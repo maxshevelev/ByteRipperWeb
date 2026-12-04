@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "609302ac6274a88b808a658d90e9cbe9080f8ebe",
-  "baselineNote": "Read only ASCII hex digits where a GUID or hex bytes are parsed (2026-11-22)"
+  "baseCommit": "8ae707aad2d1e85b78e563ef1ff8c547915c3bee",
+  "baselineNote": "Set 0.11, and say in the README what it is (2026-12-04)"
 }

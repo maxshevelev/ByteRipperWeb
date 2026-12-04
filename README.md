@@ -33,10 +33,11 @@ It opens two dumps, compares them, and lets you patch one and save it — the
 orange wash, the live `1,057 differing · 4,193,247 same` summary that follows
 your edits, Next Difference stepping by change rather than by byte,
 synchronised scrolling, and a Save that writes back to the file in Chromium and
-downloads a copy where it cannot. Search finds hex bytes or text, guesses the
-encoding from what you typed and names it once found, keeps an exact count
-however common the pattern, remembers your recent searches, and keeps named
-favourites. The minimap shows the whole file at a glance, with differences,
+downloads a copy where it cannot. Search finds hex bytes (with `??` for any
+byte), text or a GUID as code writes it, guesses the encoding from what you
+typed and names it once found, keeps an exact count however common the pattern,
+remembers your recent searches, and keeps named favourites. An address field
+takes a sum — `0x1FE000 + 4096` — and shows what it comes to. The minimap shows the whole file at a glance, with differences,
 edits and matches marked on it. Bookmarks mark the rows you come back to, and
 segments cut a dump into named pieces and join files back together.
 
@@ -46,8 +47,12 @@ fields, the **FIT Table** with microcode added, replaced and removed in place,
 and the **ME Analyzer**'s reading of the Intel ME/CSME region — the Summary's
 rows for what is checked before an image is flashed (End of Manufacturing, Boot
 Guard, the OEM public key hash, RPMC binding), the **Configuration** tab in Flash Image
-Tool's own names, and any row opened as a part over the dump. Settings
-cover the font, the theme, the grouping and the text decoding table.
+Tool's own names, and any row opened as a part over the dump. An EC chip read
+is cut into its parts, and on the Lenovo Legion boards whose layout is known its
+run-time data is read too — the boot-retry counter, the boot watchdog and the
+event log, each value with what it means. Settings cover the font, the theme,
+the grouping, the text decoding table and the keyboard shortcuts: the app's
+own, HxD's — F3, Ctrl+G, Ctrl+V inserting — or a set of your own.
 
 The **Windows build** also carries the macOS app's **agent service**: Claude
 Code, Claude Desktop or any program that speaks MCP can be connected through a
@@ -58,6 +63,8 @@ switched on in Settings ▸ Agent; nothing of it exists in the browser edition
 (`Design/PORT_AGENT.md`, `Design/AGENT_PROTOCOL.md`). It keeps the workspace and
 projects as well — every window, the unsaved changes and the undo history of
 each document, so that after a relaunch Ctrl+Z still undoes yesterday's patch.
+It, and a copy of the page kept on disk, offer a newer release once when one is
+out, and **Help ▸ Check for Update…** asks at any time.
 
 In both editions the undo history keeps the bytes of the changes on disk rather
 than in memory, within two limits set in Settings ▸ General ▸ Editing, and the
