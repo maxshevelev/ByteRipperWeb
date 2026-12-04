@@ -345,7 +345,7 @@ export function ecEventLogStopsRecording(runtime: ECRuntimeData): boolean {
  */
 export function ecEventLogOverflows(runtime: ECRuntimeData): boolean {
   const last = runtime.events[runtime.events.length - 1];
-  return last !== undefined && last.isOverflow;
+  return last?.isOverflow === true;
 }
 
 /**

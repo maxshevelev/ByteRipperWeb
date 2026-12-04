@@ -1493,6 +1493,7 @@
 "The search came round the start of the file" = "Поиск прошёл начало файла и продолжился с конца";
 "The whole file at once, shaded by content" = "Весь файл сразу, с оттенками по содержимому";
 "This browser cannot write to a chosen file, so a copy was downloaded." = "Этот браузер не умеет писать в выбранный файл, поэтому копия скачана.";
+"The selection is too large to put on the clipboard: at most 256 MB is copied at once." = "Выделение слишком велико для буфера обмена: за один раз копируется не более 256 МБ.";
 "This browser would not let the page write to the clipboard." = "Этот браузер не дал странице записать в буфер обмена.";
 "This file could not be opened." = "Этот файл не удалось открыть.";
 "This file ends at 0x%1$@." = "Этот файл кончается на 0x%1$@.";

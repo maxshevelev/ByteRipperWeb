@@ -56,4 +56,30 @@ describe("parsing hex text", () => {
     const bytes = new Uint8Array(64).map((_, i) => (i * 37) & 0xff);
     expect(asArray(parseHex(formatHex(bytes)) ?? new Uint8Array(0))).toEqual(asArray(bytes));
   });
+
+  it("refuses a bare 0x, and a token with anything but hex digits in it", () => {
+    expect(parseHex("0x")).toBeUndefined();
+    expect(parseHex("00 0x FF")).toBeUndefined();
+    expect(parseHex("00 0G")).toBeUndefined();
+    expect(parseHex("00\u0000FF")).toBeUndefined();
+  });
+
+  it("takes any whitespace and list punctuation between tokens", () => {
+    expect(asArray(parseHex("00\u00a00F | FF;0X10\r\n") ?? new Uint8Array(0))).toEqual([
+      0x00, 0x0f, 0xff, 0x10,
+    ]);
+    // Digits run on across tokens: the pairs are counted over the whole text.
+    expect(asArray(parseHex("A BC D") ?? new Uint8Array(0))).toEqual([0xab, 0xcd]);
+  });
+
+  // A whole dump's selection is what Copy puts on the clipboard (upstream copies the selection
+  // whatever its length), so the two directions are measured on tens of megabytes.
+  it("round-trips a whole dump's worth of bytes", () => {
+    const bytes = new Uint8Array(24 * 1024 * 1024 + 5).map((_, i) => (i * 131 + (i >> 9)) & 0xff);
+    const text = formatHex(bytes);
+    expect(text.length).toBe(bytes.length * 3 - 1);
+    const back = parseHex(text);
+    expect(back?.length).toBe(bytes.length);
+    expect(back?.every((byte, i) => byte === bytes[i])).toBe(true);
+  }, 20_000);
 });

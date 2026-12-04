@@ -17,15 +17,57 @@ import { bareHexNumber } from "@/core/hexText/hexText";
  * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/ClipboardCodec.swift#ClipboardCodec.hexText
  */
 export function formatHex(bytes: Uint8Array, perLine = 16): string {
-  const lines: string[] = [];
-  for (let at = 0; at < bytes.length; at += perLine) {
-    const line: string[] = [];
-    for (let i = at; i < Math.min(at + perLine, bytes.length); i++) {
-      line.push((bytes[i] ?? 0).toString(16).toUpperCase().padStart(2, "0"));
-    }
-    lines.push(line.join(" "));
+  const ascii = formatHexASCII(bytes, perLine);
+  // Turned into a string a run at a time: one call per character would be millions of calls,
+  // and one call for the whole would overflow the stack with its arguments. (`TextDecoder` is
+  // faster still, and is the clipboard's, `hexClipboardText`: it is a DOM global, which
+  // `src/core` does without.)
+  const parts: string[] = [];
+  for (let at = 0; at < ascii.length; at += 0x8000) {
+    parts.push(
+      String.fromCharCode.apply(null, ascii.subarray(at, at + 0x8000) as unknown as number[])
+    );
   }
-  return lines.join("\n");
+  return parts.join("");
+}
+
+/**
+ * `formatHex`'s text as ASCII, for a clipboard entry built as a blob: a selection past a few
+ * hundred megabytes is more text than a string can hold.
+ *
+ * @web-only upstream's `hexText` is a `String`; a JavaScript string has a length limit a
+ * clipboard blob does not
+ */
+export function formatHexASCII(bytes: Uint8Array, perLine = 16): Uint8Array<ArrayBuffer> {
+  if (bytes.length === 0) return new Uint8Array(0);
+  // Written into one buffer: a whole dump's selection is tens of megabytes of text, which a
+  // string per byte would take seconds and gigabytes to build.
+  const out = new Uint8Array(bytes.length * 3 - 1);
+  let at = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    if (i > 0) out[at++] = i % perLine === 0 ? 0x0a : 0x20;
+    const byte = bytes[i] as number;
+    out[at++] = HEX_DIGITS[byte >> 4] as number;
+    out[at++] = HEX_DIGITS[byte & 0x0f] as number;
+  }
+  return out;
+}
+
+/** `0`–`9`, `A`–`F`, as ASCII codes. */
+const HEX_DIGITS = Uint8Array.from("0123456789ABCDEF", (digit) => digit.charCodeAt(0));
+
+/** The value of a hex digit's character code, or -1 for any other character. */
+function nibbleOf(code: number): number {
+  if (code >= 0x30 && code <= 0x39) return code - 0x30;
+  const lower = code | 0x20;
+  return lower >= 0x61 && lower <= 0x66 ? lower - 0x57 : -1;
+}
+
+/** What separates tokens: whitespace, as `\s` matches it, and list punctuation. */
+function isSeparator(code: number): boolean {
+  if (code === 0x20 || (code >= 0x09 && code <= 0x0d)) return true;
+  if (code === 0x2c || code === 0x3b || code === 0x7c) return true;
+  return code >= 0x80 && /\s/.test(String.fromCharCode(code));
 }
 
 /**
@@ -44,24 +86,35 @@ export function formatHex(bytes: Uint8Array, perLine = 16): string {
  * @upstream-differs answers undefined for text that is not hex, rather than throwing invalidHexText
  */
 export function parseHex(text: string): Uint8Array | undefined {
-  let digits = "";
-  // Whitespace and list punctuation separate; upstream splits on whitespace
-  // alone, but `0x00, 0x0F, 0xFF` is what a C array puts on a clipboard and
-  // refusing it would be strictness without a purpose.
-  for (const token of text.split(/[\s,;|]+/)) {
-    if (token.length === 0) continue;
-    // A per-token `0x` prefix, as a disassembler writes it.
-    const body = /^0[xX]/.test(token) ? token.slice(2) : token;
-    if (body.length === 0 || !/^[0-9a-fA-F]+$/.test(body)) return undefined;
-    digits += body;
+  // One pass over the characters, with no token strings: a pasted dump is tens of megabytes of
+  // text. Whitespace and list punctuation separate; upstream splits on whitespace alone, but
+  // `0x00, 0x0F, 0xFF` is what a C array puts on a clipboard and refusing it would be
+  // strictness without a purpose.
+  const bytes = new Uint8Array(Math.ceil(text.length / 2));
+  let nibbles = 0;
+  let at = 0;
+  while (at < text.length) {
+    if (isSeparator(text.charCodeAt(at))) {
+      at++;
+      continue;
+    }
+    // A token: an optional per-token `0x` prefix, as a disassembler writes it, then hex digits
+    // through and through, at least one.
+    if (text.charCodeAt(at) === 0x30 && (text.charCodeAt(at + 1) | 0x20) === 0x78) at += 2;
+    const first = at;
+    for (; at < text.length; at++) {
+      const code = text.charCodeAt(at);
+      if (isSeparator(code)) break;
+      const nibble = nibbleOf(code);
+      if (nibble < 0) return undefined;
+      const index = nibbles >> 1;
+      bytes[index] = nibbles % 2 === 0 ? nibble << 4 : (bytes[index] as number) | nibble;
+      nibbles++;
+    }
+    if (at === first) return undefined;
   }
-  if (digits.length === 0 || digits.length % 2 !== 0) return undefined;
-
-  const bytes = new Uint8Array(digits.length / 2);
-  for (let i = 0; i < bytes.length; i++) {
-    bytes[i] = Number.parseInt(digits.slice(i * 2, i * 2 + 2), 16);
-  }
-  return bytes;
+  if (nibbles === 0 || nibbles % 2 !== 0) return undefined;
+  return bytes.slice(0, nibbles / 2);
 }
 
 /**

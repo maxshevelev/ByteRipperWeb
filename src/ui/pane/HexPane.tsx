@@ -19,8 +19,15 @@ import type { ByteMatchSet } from "@/core/search/byteFindContent";
 import { segmentReadout } from "@/core/segments/segmentation";
 import type { SessionView } from "@/core/session/sessionView";
 import type { ByteStorage } from "@/core/storage/byteStorage";
-import { formatHex } from "@/core/text/hexText";
-import { bytesFromClipboardData, readBytes, writeBytes } from "@/platform/clipboard/byteClipboard";
+import {
+  bytesFromClipboardData,
+  CLIPBOARD_BYTE_LIMIT,
+  clipboardCopyProblem,
+  copyBytesToClipboard,
+  hexClipboardText,
+  readBytes,
+  writeBytes,
+} from "@/platform/clipboard/byteClipboard";
 import { elementHeightLimit } from "@/platform/layout/elementHeightLimit";
 import { hexFontStack, measureFont } from "@/render/hexGrid/fontMetrics";
 import {
@@ -64,6 +71,7 @@ import {
   foldParts,
   isSlot,
   type PaneId,
+  reportAlert,
   workspaceStore,
 } from "@/state/workspaceStore";
 import { zoneStore } from "@/state/zoneStore";
@@ -399,15 +407,6 @@ function beginPaneDragFromEvent(event: React.DragEvent, paneId: PaneId, name: st
   // source, and a source changed as its drag begins is a drag the browser drops.
   requestAnimationFrame(() => foldParts());
 }
-
-/**
- * How many bytes one copy will produce, at most.
- *
- * A megabyte of bytes is three megabytes of hex text — past what any clipboard
- * is for, and past what anything would paste it into. A selection larger than
- * this copies its first megabyte.
- */
-const COPY_LIMIT = 1024 * 1024;
 
 /**
  * The renderer's view of the caret, from the document and the typing state.
@@ -1419,20 +1418,20 @@ export function HexPane({
       if (end <= start) return;
       event.preventDefault();
 
-      // Bounded: Select All on a 64 MB dump must not build a 190 MB string.
-      const count = Math.min(end - start, COPY_LIMIT);
-      const resident = doc.peek(start, count);
+      // The whole selection, as upstream copies it: a copy cut short would paste a part of it
+      // with nothing to say the rest was left behind.
+      const count = end - start;
+      const resident = count <= CLIPBOARD_BYTE_LIMIT ? doc.peek(start, count) : undefined;
       if (resident !== undefined) {
         // Written synchronously first, so the clipboard is never left empty if
         // the asynchronous write is refused.
-        event.clipboardData.setData("text/plain", formatHex(resident));
+        event.clipboardData.setData("text/plain", hexClipboardText(resident));
         void writeBytes(resident);
         return;
       }
-      void doc.read(start, count).then(async (bytes) => {
-        if (!(await writeBytes(bytes))) {
-          await navigator.clipboard?.writeText(formatHex(bytes)).catch(() => undefined);
-        }
+      // The write is asked for now, inside the gesture, with the bytes to follow.
+      void copyBytesToClipboard(count, () => doc.read(start, count)).then((outcome) => {
+        if (outcome !== "copied") reportAlert(L("Copy failed."), clipboardCopyProblem(outcome));
       });
     },
     [doc]

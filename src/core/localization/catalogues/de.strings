@@ -1494,6 +1494,7 @@
 "The search came round the start of the file" = "Die Suche ist über den Anfang der Datei hinaus am Ende weitergegangen";
 "The whole file at once, shaded by content" = "Die ganze Datei auf einmal, nach Inhalt schattiert";
 "This browser cannot write to a chosen file, so a copy was downloaded." = "Dieser Browser kann nicht in eine gewählte Datei schreiben, deshalb wurde eine Kopie geladen.";
+"The selection is too large to put on the clipboard: at most 256 MB is copied at once." = "Die Auswahl ist für die Zwischenablage zu groß: Es werden höchstens 256 MB auf einmal kopiert.";
 "This browser would not let the page write to the clipboard." = "Dieser Browser hat der Seite das Schreiben in die Zwischenablage nicht erlaubt.";
 "This file could not be opened." = "Diese Datei ließ sich nicht öffnen.";
 "This file ends at 0x%1$@." = "Diese Datei endet bei 0x%1$@.";

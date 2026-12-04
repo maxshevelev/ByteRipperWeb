@@ -3,9 +3,9 @@ import { bareHexNumber } from "@/core/hexText/hexText";
 import { L } from "@/core/localization/localization";
 import { CopyPartCodec, GatherPartCodec } from "@/core/parts/partCodec";
 import { mergeTitle, segmentLabel } from "@/core/segments/segmentation";
-import { formatHex, hexAddress } from "@/core/text/hexText";
+import { hexAddress } from "@/core/text/hexText";
 import { type SizeForm, sizeCopyText } from "@/core/text/statusLine";
-import { writeBytes } from "@/platform/clipboard/byteClipboard";
+import { clipboardCopyProblem, copyBytesToClipboard } from "@/platform/clipboard/byteClipboard";
 import { writePlainText } from "@/platform/clipboard/richClipboard";
 import { inDesktopShell } from "@/platform/desktop/desktopFiles";
 import { saveVerb } from "@/platform/files/capabilities";
@@ -763,12 +763,6 @@ function fileStem(name: string): string {
 }
 
 /**
- * The same bound the pane's own Copy uses: a megabyte of bytes is three
- * megabytes of hex text, past what any clipboard is for.
- */
-const COPY_LIMIT = 1024 * 1024;
-
-/**
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copy
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copyPaneSelection
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copySelectionBytes
@@ -776,19 +770,14 @@ const COPY_LIMIT = 1024 * 1024;
 async function copySelection(slot: PaneState, actions: PaneMenuActions): Promise<void> {
   const { start, end } = slot.document.selection;
   if (end <= start) return;
-  const bytes = await slot.document.read(start, Math.min(end - start, COPY_LIMIT));
   // The raw type first where the browser carries it, so a copy pastes back
   // losslessly; the hex text always, because that is what travels.
-  if (!(await writeBytes(bytes))) {
-    if (!(await copyText(formatHex(bytes)))) {
-      // @web-only upstream writes to `NSPasteboard` and has no refusal to
-      // report; a page's clipboard write can be denied by the browser
-      actions.onProblem(
-        L("Copy failed."),
-        L("This browser would not let the page write to the clipboard.")
-      );
-    }
-  }
+  const outcome = await copyBytesToClipboard(end - start, () =>
+    slot.document.read(start, end - start)
+  );
+  // @web-only upstream writes to `NSPasteboard` and has no refusal to report; a page's
+  // clipboard write can be denied by the browser, and a copy has a ceiling
+  if (outcome !== "copied") actions.onProblem(L("Copy failed."), clipboardCopyProblem(outcome));
 }
 
 /**
