@@ -53,6 +53,9 @@
       "icon": "build/icon.ico",
       "signExecutable": false
     },
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
