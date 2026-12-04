@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { forgetCatalogues, installCatalogue } from "@/core/localization/localization";
-import { languageStore } from "@/state/settingsStore";
+import { forgetShortcutBindings } from "@/state/keyboardShortcuts";
+import { languageStore, settingsStore } from "@/state/settingsStore";
 import {
   acceleratorOf,
   type DesktopBridge,
@@ -8,6 +9,7 @@ import {
   type NativeMenu,
   type NativeMenuItem,
   nativeMenus,
+  pauseNativeKeys,
   publishFieldMenu,
   publishNativeMenu,
 } from "@/ui/shell/desktopMenu";
@@ -126,6 +128,78 @@ describe("the list as menus", () => {
       accelerator: "CmdOrCtrl+C",
       registerAccelerator: true,
     });
+  });
+
+  // HxD gives ⌘V to Paste Insert: the Paste role takes HxD's ⌘B, and ⌘V is drawn on Paste Insert
+  // alone, for the page to answer.
+  it("moves a role off a system key the profile gives another command", () => {
+    choose("hxd");
+    const { menus } = nativeMenus(editMenu);
+    const [paste, insert] = menus[0]?.items ?? [];
+    expect(paste).toMatchObject({ role: "paste", accelerator: "CmdOrCtrl+B" });
+    expect(insert).toMatchObject({ accelerator: "CmdOrCtrl+V" });
+    expect(insert?.registerAccelerator).toBeUndefined();
+    expect(insert?.role).toBeUndefined();
+  });
+
+  it("makes a plain item of a role with no key of its own and its system key taken", () => {
+    choose("custom", JSON.stringify({ base: "hxd", changes: { "menu.edit.paste": "" } }));
+    const paste = nativeMenus(editMenu).menus[0]?.items[0];
+    expect(paste?.role).toBeUndefined();
+    expect(paste?.accelerator).toBeUndefined();
+    expect(paste?.id).toBeDefined();
+  });
+});
+
+const editMenu: MenuEntry[] = [
+  { kind: "heading", label: "Edit", opensMenu: true },
+  {
+    label: "Paste",
+    command: "menu.edit.paste",
+    shellKey: true,
+    role: "paste",
+    onSelect: () => {},
+  },
+  { label: "Paste Insert…", command: "menu.edit.paste-insert", onSelect: () => {} },
+];
+
+function choose(choice: "default" | "hxd" | "custom", custom?: string): void {
+  settingsStore.update((state) => ({ ...state, shortcutChoice: choice, shortcutsCustom: custom }));
+  forgetShortcutBindings();
+}
+
+afterEach(() => choose("default"));
+
+// While a shortcut is recorded the shell's menu answers no key: the page's items lose theirs,
+// the editing roles become plain items, and the shell is told to take the application menu's.
+describe("the menu's keys while a shortcut is recorded", () => {
+  let seen: { menus: readonly NativeMenu[]; keys: boolean | undefined }[];
+
+  beforeEach(() => {
+    seen = [];
+    (globalThis as { byteripperDesktop?: unknown }).byteripperDesktop = {
+      setMenu: (menus: readonly NativeMenu[], options?: { keys: boolean }) =>
+        seen.push({ menus, keys: options?.keys }),
+    };
+  });
+
+  afterEach(() => {
+    pauseNativeKeys(false);
+    delete (globalThis as { byteripperDesktop?: unknown }).byteripperDesktop;
+  });
+
+  it("takes every key away, and gives them back", () => {
+    publishNativeMenu(editMenu);
+    pauseNativeKeys(true);
+    const paused = seen.at(-1);
+    expect(paused?.keys).toBe(false);
+    for (const item of paused?.menus[0]?.items ?? []) {
+      expect(item.accelerator, item.label).toBeUndefined();
+      expect(item.role, item.label).toBeUndefined();
+    }
+    pauseNativeKeys(false);
+    expect(seen.at(-1)?.keys).toBe(true);
+    expect(seen.at(-1)?.menus[0]?.items[0]).toMatchObject({ role: "paste" });
   });
 });
 

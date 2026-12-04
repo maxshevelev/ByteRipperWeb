@@ -10,7 +10,11 @@ import {
   shortcutProblem,
 } from "@/core/keyBindings/shortcutRules";
 import { CustomShortcuts, shortcutChoiceFrom } from "@/core/keyBindings/shortcutSettings";
-import { isBrowserReserved, shortcutFromKeyEvent } from "@/core/keyBindings/webKeys";
+import {
+  isBrowserReserved,
+  isShellReserved,
+  shortcutFromKeyEvent,
+} from "@/core/keyBindings/webKeys";
 import { L } from "@/core/localization/localization";
 import {
   chooseShortcuts,
@@ -240,6 +244,15 @@ export function ShortcutsTab() {
       setMessage(
         L(
           "%1$@ cannot be assigned in the browser: the browser uses it itself. Type another, or press Esc.",
+          display
+        )
+      );
+      return;
+    }
+    if (!browser && isShellReserved(keyed, platform)) {
+      setMessage(
+        L(
+          "%1$@ quits, hides or closes the app and cannot be assigned. Type another, or press Esc.",
           display
         )
       );

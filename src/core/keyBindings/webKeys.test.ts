@@ -4,6 +4,7 @@ import { catalogueBindings } from "@/core/keyBindings/shortcutCatalog";
 import {
   browserReservedShortcuts,
   isBrowserReserved,
+  isShellReserved,
   type ShortcutKeyEvent,
   shortcutFromKeyEvent,
 } from "@/core/keyBindings/webKeys";
@@ -131,6 +132,15 @@ describe("the chords a browser keeps", () => {
       expect(isBrowserReserved(shortcut(chord), "windows"), chord).toBe(true);
       expect(isBrowserReserved(shortcut(chord), "mac"), chord).toBe(false);
     }
+  });
+
+  it("keep the shell's quit, hide and close chords apart from the browser's", () => {
+    for (const chord of ["primary+q", "primary+h", "option+primary+h"]) {
+      expect(isShellReserved(shortcut(chord), "mac"), chord).toBe(true);
+    }
+    expect(isShellReserved(shortcut("option+F4"), "windows")).toBe(true);
+    expect(isShellReserved(shortcut("primary+w"), "mac")).toBe(false);
+    expect(isShellReserved(shortcut("primary+q"), "windows")).toBe(false);
   });
 
   it("leave a Mac's ⌘? to the page", () => {

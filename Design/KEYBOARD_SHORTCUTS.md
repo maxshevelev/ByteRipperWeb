@@ -131,12 +131,47 @@ API, which the browser may ask the reader about — in one `clipboard.read()`,
 the raw bytes or the text taken from what it gave. In a text field every one
 of these keys acts on the field (HxD's Ctrl+B pastes text into it), never on
 the dump. A paste over a selection writes from the selection's start and keeps
-the length, as upstream's `pasteWrite`. In the shell the Edit menu's Cut, Copy
-and Paste are Electron's roles and keep the system's ⌘X/⌘C/⌘V whatever the
-profile says, since the role is what gives a field those keys at all; the
-profile's own key for them is answered by the page. While a shortcut is typed
-in Settings the shell's menu drops its accelerators (`pauseNativeKeys`), so the
-key recorded does not also run the command the menu gives it.
+the length, as upstream's `pasteWrite`.
+
+**Paste Insert on ⌘V, which order.** A key reaches the page before the menu:
+Chromium sends a Mac's key equivalents to the renderer first, and the menu
+(Chrome's in a browser, Electron's in the shell) sees only a key the page left
+alone, a round trip later. So in a browser the paste event ⌘V raises arrives
+after the key's own task, and the mark the dispatcher leaves for it lasts until
+that paste, the next key or a press, or a second (`takePasteInsert`) — not one
+`setTimeout(0)`, which the round trip could outlast. Measured in the shell over
+CDP: a keydown the page leaves alone raises no menu item from a synthetic key,
+so the order is Chromium's documented one, not observed from a real keyboard;
+the shell's design below does not depend on it.
+
+**The shell's Edit roles.** Cut, Copy and Paste are Electron's roles, which is
+what gives a field ⌘X/⌘C/⌘V in a Mac's Electron at all. A role keeps the
+system's key while the profile gives it to the same command or to none. When
+the profile gives it to another command — HxD's ⌘V, Paste Insert — the role
+takes its command's own key instead (Paste on ⌘B), so no two items show one key
+and no role answers ⌘V; with no key of its own the row is a plain item running
+the page's key action (`desktopMenu.roleOf`, `runKeyAction`). The page answers
+the system key itself: from the dump the profile's command (Paste Insert's row,
+which reads the clipboard and asks first), from a field the field's own Cut,
+Copy or Paste. Either way, whichever of page and menu sees ⌘V first, nothing in
+the shell can paste over the bytes on it. Checked in the shell under HxD
+(2026-12-04): Edit shows Paste ⌘B and Paste Insert… ⌘V; ⌘V in the dump asks
+"Paste Insert?" for 2 bytes; ⌘B overwrites; ⌘V in the Find field pastes its
+text.
+
+**Recording in the shell.** While a shortcut is typed in Settings the shell's
+menu answers no key (`pauseNativeKeys`): the page's items lose their
+accelerators, the editing roles become plain items, and on a Mac the
+application menu is rebuilt without its keys — Hide, Hide Others and Quit as
+plain items — since a role wears its key whatever it is given. The recorder
+also refuses the chords the system keeps for the app (`shellReservedShortcuts`:
+⌘Q, ⌘H, ⌥⌘H on a Mac, Alt+F4 on Windows) with a sentence of its own, where
+upstream lists Hide and Quit as commands and captures their keys: in the web's
+table they are no commands, so a profile could only give them away. Checked in
+the shell: while recording, the menu read back from the main process carries no
+accelerator; ⌘Q and ⌘H are refused and the app stays; Esc restores the
+application menu's role and its keys. Not checked: Alt+F4 on Windows, which the
+system may act on before the page.
 
 **The browser keeps some chords** (`browserReservedShortcuts`), in two kinds.
 Reserved — the browser acts and never hands them to a page: ⌘N, ⌘T, ⌘W and

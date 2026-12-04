@@ -47,6 +47,7 @@
 "%1$@ is not aligned to 16 bytes" = "%1$@ ist nicht auf 16 Bytes ausgerichtet";
 "%1$@ is outside this image" = "%1$@ liegt außerhalb dieses Images";
 "%1$@ cannot be assigned in the browser: the browser uses it itself. Type another, or press Esc." = "%1$@ lässt sich im Browser nicht zuweisen, weil der Browser diese Kombination selbst verwendet. Eine andere Kombination drücken oder Esc.";
+"%1$@ quits, hides or closes the app and cannot be assigned. Type another, or press Esc." = "%1$@ beendet, schließt oder blendet die App aus und lässt sich nicht zuweisen. Eine andere Kombination drücken oder Esc.";
 "%1$@ issues" = "%1$@ Probleme";
 "%1$@ matches" = "%1$@ stimmt überein";
 "%1$@ matches — too many to list. Refine the pattern." = "%1$@ Treffer — zu viele für eine Liste. Grenzen Sie das Muster ein.";
