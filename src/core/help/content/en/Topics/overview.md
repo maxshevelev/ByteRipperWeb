@@ -38,7 +38,7 @@ On a window with no file open, below the version, the landing screen shows the o
 
 [[edition:Loaded from its site, the application is always the newest release, and nothing is offered. A copy kept on disk and opened as a file asks github.com at launch, and once a day while its tab is in front, whether a newer version has been published.||At launch, and once a day while its window is in front, ByteRipper asks github.com whether a newer version has been published.]] When one has, a dialog names it, together with the version running and the opening paragraph of its release notes — the same paragraph the landing screen shows. [[edition:**Open Page** opens the release on github.com, where the download is.||In an installed copy, **Install and Restart** downloads the new version, asks about unsaved changes and installs it; any other copy offers **Open Page**, which opens the release on github.com, where the download is.]] Each version is offered once: after either answer the same version is not offered again, the next one is. Without a connection to the internet nothing is shown.
 
-**Check for Update…** [[edition:at the end of the **Help** block of the toolbar's menu||at the end of the **Help** menu]] asks at once and always answers: it offers a newer version, even one offered before, or says that the version running is the latest, or why the check failed.
+[[edition:In a copy kept on disk, **Check for Update…** at the end of the **Help** block of the toolbar's menu||**Check for Update…** at the end of the **Help** menu]] asks at once and always answers: it offers a newer version, even one offered before, or says that the version running is the latest, or why the check failed.
 
 ## Reaching this book
 

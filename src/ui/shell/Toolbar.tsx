@@ -41,7 +41,7 @@ import {
   toolKeyEquivalent,
 } from "@/state/toolController";
 import { nextRedo, nextUndo, redoLast, undoLast } from "@/state/undoRouter";
-import { checkForUpdate } from "@/state/updateStore";
+import { checkForUpdate, updatesOffered } from "@/state/updateStore";
 import { useStore } from "@/state/useStore";
 import { clearRecentProjects, projectsStore } from "@/state/workspace/projectRecords";
 import {
@@ -678,6 +678,18 @@ export function Toolbar({
     // @upstream-differs at the foot of Help
     { kind: "separator" },
     { label: L("About ByteRipper"), onSelect: showAbout },
+    // Only where an update is offered at all: the desktop build and a page kept on disk. A hosted
+    // page is always the newest release — loading it again is the update.
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+    // @upstream-differs at the foot of Help, where a Windows application keeps it; upstream's is
+    // under About, where a Mac application does
+    ...(updatesOffered()
+      ? ([
+          { kind: "separator" },
+          // help: menu.help.check-for-update
+          { label: L("Check for Update…"), onSelect: () => void checkForUpdate() },
+        ] satisfies MenuEntry[])
+      : []),
   ]);
 
   // The plaque's last determined answer, held through a rebuild.
@@ -824,12 +836,6 @@ export function Toolbar({
         // help: menu.window.cpuid-lookup
         { label: L("Intel CPUID Lookup"), onSelect: showCpuidLookup },
         ...barEntries.slice(at),
-        { kind: "separator" },
-        // help: menu.help.check-for-update
-        // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-        // @upstream-differs after the Help pages, where a Windows application keeps it; upstream's
-        // is under About, where a Mac application does
-        { label: L("Check for Update…"), onSelect: () => void checkForUpdate() },
       ],
       openRecent
     );

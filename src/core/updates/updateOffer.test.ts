@@ -39,4 +39,10 @@ describe("the update offer's rules", () => {
     expect(isUpdateCheckDue(0, 23 * hour)).toBe(false);
     expect(isUpdateCheckDue(0, 24 * hour)).toBe(true);
   });
+
+  it("holds a check back for a quarter of an hour after one failed", () => {
+    const minute = 60 * 1000;
+    expect(isUpdateCheckDue(undefined, 14 * minute, 0)).toBe(false);
+    expect(isUpdateCheckDue(undefined, 15 * minute, 0)).toBe(true);
+  });
 });

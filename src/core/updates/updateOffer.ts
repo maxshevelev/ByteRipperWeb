@@ -22,9 +22,27 @@ import { isNewerRelease, type Release } from "@/core/updates/releases";
  */
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-/** @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateOfferPolicy.isDue */
-export const isUpdateCheckDue = (lastCheck: number | undefined, now: number): boolean =>
-  lastCheck === undefined || now - lastCheck >= UPDATE_CHECK_INTERVAL_MS;
+/**
+ * How long a check that could not be made holds the next one back, in
+ * milliseconds.
+ *
+ * @web-only every window coming forward asks whether a check is due, and an
+ * offline bench must not spend GitHub's sixty requests an hour on the answer
+ */
+export const UPDATE_RETRY_AFTER_FAILURE_MS = 15 * 60 * 1000;
+
+/**
+ * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateOfferPolicy.isDue
+ * @upstream-differs a failure holds the next check back for a quarter of an hour
+ */
+export function isUpdateCheckDue(
+  lastCheck: number | undefined,
+  now: number,
+  lastFailure?: number | undefined
+): boolean {
+  if (lastFailure !== undefined && now - lastFailure < UPDATE_RETRY_AFTER_FAILURE_MS) return false;
+  return lastCheck === undefined || now - lastCheck >= UPDATE_CHECK_INTERVAL_MS;
+}
 
 /**
  * Whether `release` is to be offered: newer than the build running, and newer

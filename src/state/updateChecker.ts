@@ -9,11 +9,18 @@ export interface UpdateCheckerOptions {
   /** Where the question is asked — read at every check, so a test can swap it. */
   readonly source: () => ReleaseSource;
   /**
-   * Where the version offered last is kept; `undefined` keeps nothing. Asked
+   * Where the version offered last, and when the last check answered or
+   * failed, are kept; `undefined` keeps nothing. Shared by every window and
+   * tab of the app, so one offer and one daily request serve them all. Asked
    * when it is needed: a page's storage may be refused at any time.
    */
-  readonly storage: () => Pick<Storage, "getItem" | "setItem"> | undefined;
+  readonly storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined;
   readonly running: () => AppVersion | undefined;
+  /**
+   * The build as the reader is told it: "ByteRipper 0.10-4". Said even for a
+   * build with no version to compare (`running` answers `undefined`).
+   */
+  readonly runningName: () => string;
   readonly now?: (() => number) | undefined;
   /**
    * Whether the app is in front: upstream's active application is, in a page,
@@ -37,6 +44,17 @@ export interface UpdateCheckerOptions {
  * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.offeredVersionKey
  */
 export const OFFERED_VERSION_KEY = "UpdateOfferedVersion";
+
+/**
+ * The storage keys holding when a check last answered, and when one last
+ * failed — milliseconds since the epoch.
+ *
+ * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.lastCheck
+ * @upstream-differs kept in storage rather than in the one running app: every
+ * window, tab and reload is a checker of its own, and they share one day
+ */
+export const LAST_CHECK_KEY = "UpdateLastCheck";
+export const CHECK_FAILED_KEY = "UpdateCheckFailedAt";
 
 /**
  * Asks github.com whether a newer version is published and offers it, once per
@@ -64,7 +82,6 @@ export class UpdateChecker {
   private readonly options: UpdateCheckerOptions;
   private readonly now: () => number;
 
-  private lastCheckAt: number | undefined;
   private checking = false;
   /**
    * Check for Update… is waiting for its answer: a scheduled check that gets
@@ -83,7 +100,12 @@ export class UpdateChecker {
 
   /** When a source last answered; `undefined` until one has. */
   get lastCheck(): number | undefined {
-    return this.lastCheckAt;
+    return this.readTime(LAST_CHECK_KEY);
+  }
+
+  /** When a check last could not be made; `undefined` when none has failed since. */
+  get lastFailure(): number | undefined {
+    return this.readTime(CHECK_FAILED_KEY);
   }
 
   /**
@@ -108,13 +130,8 @@ export class UpdateChecker {
 
   /** @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.offeredVersion */
   get offeredVersion(): AppVersion | undefined {
-    let text: string | null | undefined;
-    try {
-      text = this.options.storage()?.getItem(OFFERED_VERSION_KEY);
-    } catch {
-      return undefined;
-    }
-    return text == null ? undefined : parseAppVersion(text);
+    const text = this.read(OFFERED_VERSION_KEY);
+    return text === undefined ? undefined : parseAppVersion(text);
   }
 
   /** @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.appBecameActive */
@@ -131,7 +148,12 @@ export class UpdateChecker {
    */
   checkIfDue(): void {
     void this.offerPendingIfActive();
-    if (!this.options.isActive() || !isUpdateCheckDue(this.lastCheckAt, this.now())) return;
+    if (
+      !this.options.isActive() ||
+      !isUpdateCheckDue(this.lastCheck, this.now(), this.lastFailure)
+    ) {
+      return;
+    }
     void this.check();
   }
 
@@ -150,9 +172,10 @@ export class UpdateChecker {
       try {
         answer = await this.latestAnswer();
       } catch {
+        this.recordFailure();
         return;
       }
-      this.lastCheckAt = this.now();
+      this.recordAnswer();
       // Check for Update… was chosen while this one waited: it has the same
       // answer and shows it.
       if (this.askedByHand) return;
@@ -179,31 +202,42 @@ export class UpdateChecker {
    * reader.
    *
    * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.checkNow
+   * @upstream-differs a build with no version to compare is told "no update"
+   * rather than nothing: someone asked, and a command that does nothing reads
+   * as broken
    */
   async checkNow(): Promise<void> {
+    if (this.presentingDialog || this.askedByHand) return;
     const running = this.options.running();
-    if (this.presentingDialog || this.askedByHand || running === undefined) return;
+    const noUpdate = () =>
+      this.showing(() =>
+        this.options.inform(
+          L("No Update Available"),
+          L("%1$@ is the latest version.", this.options.runningName())
+        )
+      );
+    // A build with no version to compare is answered rather than ignored.
+    if (running === undefined) {
+      await noUpdate();
+      return;
+    }
     this.askedByHand = true;
     try {
       let answer: Release | undefined;
       try {
         answer = await this.latestAnswer();
       } catch (error) {
+        this.recordFailure();
         if (this.presentingDialog) return;
         await this.showing(() =>
           this.options.inform(L("Could Not Check for Updates"), checkFailure(error))
         );
         return;
       }
-      this.lastCheckAt = this.now();
+      this.recordAnswer();
       if (this.presentingDialog) return;
       if (answer === undefined || !isNewerRelease(answer, running)) {
-        await this.showing(() =>
-          this.options.inform(
-            L("No Update Available"),
-            L("%1$@ is the latest version.", `ByteRipper ${running.text}`)
-          )
-        );
+        await noUpdate();
         return;
       }
       const release = answer;
@@ -247,7 +281,11 @@ export class UpdateChecker {
     }
   }
 
-  /** @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.offerPendingIfActive */
+  /**
+   * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.offerPendingIfActive
+   * @upstream-differs asks the shared storage again before it offers: upstream's
+   * one app has one checker, and here every window and tab has its own
+   */
   private async offerPendingIfActive(): Promise<void> {
     const release = this.pendingRelease;
     const running = this.options.running();
@@ -261,6 +299,9 @@ export class UpdateChecker {
       return;
     }
     this.pendingRelease = undefined;
+    // Asked again of the storage every window shares: another window may have
+    // offered it while this one waited behind it.
+    if (!shouldOfferRelease(release, running, this.offeredVersion)) return;
     // Recorded before the dialog: the answer does not matter, the version has
     // been offered.
     this.recordOffered(release);
@@ -268,10 +309,40 @@ export class UpdateChecker {
   }
 
   private recordOffered(release: Release): void {
+    this.write(OFFERED_VERSION_KEY, release.version.text);
+  }
+
+  /** Only an answer starts the day, and it clears a failure. */
+  private recordAnswer(): void {
+    this.write(LAST_CHECK_KEY, String(this.now()));
+    this.write(CHECK_FAILED_KEY, undefined);
+  }
+
+  private recordFailure(): void {
+    this.write(CHECK_FAILED_KEY, String(this.now()));
+  }
+
+  private readTime(key: string): number | undefined {
+    const text = this.read(key);
+    const time = text === undefined ? Number.NaN : Number(text);
+    return Number.isFinite(time) ? time : undefined;
+  }
+
+  private read(key: string): string | undefined {
     try {
-      this.options.storage()?.setItem(OFFERED_VERSION_KEY, release.version.text);
+      return this.options.storage()?.getItem(key) ?? undefined;
     } catch {
-      // A browser that keeps nothing offers again on the next launch.
+      return undefined;
+    }
+  }
+
+  private write(key: string, value: string | undefined): void {
+    try {
+      const storage = this.options.storage();
+      if (value !== undefined) storage?.setItem(key, value);
+      else storage?.removeItem(key);
+    } catch {
+      // A browser that keeps nothing asks and offers again on the next launch.
     }
   }
 }

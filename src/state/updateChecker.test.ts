@@ -43,12 +43,15 @@ class Source implements ReleaseSource {
 }
 
 /** Storage as `localStorage` answers it, kept in a map. */
-const memoryStorage = (): Pick<Storage, "getItem" | "setItem"> => {
+const memoryStorage = (): Pick<Storage, "getItem" | "setItem" | "removeItem"> => {
   const kept = new Map<string, string>();
   return {
     getItem: (key) => kept.get(key) ?? null,
     setItem: (key, value) => {
       kept.set(key, value);
+    },
+    removeItem: (key) => {
+      kept.delete(key);
     },
   };
 };
@@ -80,6 +83,7 @@ const checker = (
     source: () => source,
     storage: () => kept,
     running: () => version("0.9"),
+    runningName: () => "ByteRipper 0.9",
     isActive: () => true,
     isBusy: () => false,
     present: () => {},
@@ -316,5 +320,86 @@ describe("Check for Update…", () => {
     answer?.();
     await first;
     expect(updates.presenting).toBe(false);
+  });
+
+  it("answers a build with no version to compare, rather than nothing", async () => {
+    const source = new Source();
+    const told: string[] = [];
+    const updates = checker(source, {
+      running: () => undefined,
+      inform: (title) => {
+        told.push(title);
+      },
+    });
+    await updates.checkNow();
+    expect(told).toEqual(["No Update Available"]);
+    expect(source.asked).toBe(0);
+  });
+});
+
+describe("several windows", () => {
+  // Each window and tab has its own checker, and they share one storage.
+  it("offer a version once between them", async () => {
+    const source = new Source();
+    source.release = release("1.0");
+    const kept = memoryStorage();
+    let offered = 0;
+    let frontIsFirst = true;
+    const window = (first: boolean) =>
+      checker(source, {
+        storage: () => kept,
+        isActive: () => frontIsFirst === first,
+        present: () => {
+          offered += 1;
+        },
+      });
+    const first = window(true);
+    const second = window(false);
+    await second.check(); // found behind the first, so it waits
+    expect(second.pending).toBeDefined();
+    await first.check(); // the window in front offers it
+    expect(offered).toBe(1);
+
+    frontIsFirst = false;
+    second.appBecameActive();
+    await flush();
+    expect(offered).toBe(1);
+    expect(second.pending).toBeUndefined();
+  });
+
+  it("share one day: a window that comes forward does not ask again", async () => {
+    const source = new Source();
+    const kept = memoryStorage();
+    const window = () => checker(source, { storage: () => kept, now: () => 0 });
+    await window().check();
+    window().checkIfDue();
+    await flush();
+    expect(source.asked).toBe(1);
+  });
+});
+
+describe("a check that could not be made", () => {
+  it("holds the next one back for a quarter of an hour", async () => {
+    const source = new Source();
+    source.offline = true;
+    const minute = 60 * 1000;
+    let clock = 0;
+    const updates = checker(source, { now: () => clock });
+    await updates.check();
+    expect(updates.lastFailure).toBe(0);
+
+    clock += 5 * minute;
+    updates.checkIfDue();
+    await flush();
+    expect(source.asked).toBe(1);
+
+    source.offline = false;
+    clock += 11 * minute;
+    updates.checkIfDue();
+    await flush();
+    expect(source.asked).toBe(2);
+    // An answer clears the failure.
+    expect(updates.lastFailure).toBeUndefined();
+    expect(updates.lastCheck).toBe(clock);
   });
 });

@@ -10,7 +10,7 @@ import { GitHubReleases, HeldReleases, ReleaseCheckError } from "@/platform/net/
 import { createStore, type Store } from "@/state/store";
 import { UpdateChecker } from "@/state/updateChecker";
 import { reportAlert, workspaceStore } from "@/state/workspaceStore";
-import { runningVersion } from "@/ui/shell/appVersion";
+import { appNameAndVersion, runningVersion } from "@/ui/shell/appVersion";
 import { type DesktopBridge, desktopBridge, type UpdateProgress } from "@/ui/shell/desktopMenu";
 
 /**
@@ -116,6 +116,7 @@ export const updateChecker = new UpdateChecker({
   source: () => source,
   storage: () => (typeof window === "undefined" ? undefined : window.localStorage),
   running: runningVersion,
+  runningName: appNameAndVersion,
   isActive: () =>
     typeof document !== "undefined" &&
     document.visibilityState === "visible" &&
@@ -127,23 +128,32 @@ export const updateChecker = new UpdateChecker({
 });
 
 /**
- * The offer, with the opening paragraph of its notes. The shell's answer carries
- * only the tag, so the notes come from the landing screen's own question when it
- * has the same release — held a day, so usually already in hand.
+ * The offer, with the opening paragraph of its notes. Shown at once: the shell's
+ * answer carries only the tag, so the notes come from the landing screen's own
+ * question when it has the same release, and are filled in when they arrive — a
+ * request that stalls must not hold the offer, or the checker's dialog flag, back.
  *
  * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.showOffer
  * @upstream-differs the desktop build's dialog installs the release, as Check for Update… did
  * before; elsewhere it opens its page
  */
 async function presentOffer(release: Release): Promise<void> {
-  let shown = release;
+  updateStore.update((state) => ({ ...state, ask: { phase: "available", release } }));
   if (release.body === undefined) {
-    const notes = await notesSource.latestRelease().catch(() => undefined);
-    if (notes !== undefined && compareAppVersions(notes.version, release.version) === 0) {
-      shown = { ...release, body: notes.body };
-    }
+    void notesSource
+      .latestRelease()
+      .catch(() => undefined)
+      .then((notes) => {
+        if (notes?.body === undefined) return;
+        if (compareAppVersions(notes.version, release.version) !== 0) return;
+        updateStore.update((state) =>
+          // Only into the question still asked about this release.
+          state.ask?.phase === "available" && state.ask.release === release
+            ? { ...state, ask: { phase: "available", release: { ...release, body: notes.body } } }
+            : state
+        );
+      });
   }
-  updateStore.update((state) => ({ ...state, ask: { phase: "available", release: shown } }));
   await until(updateStore, (state) => state.ask === undefined);
 }
 

@@ -1,4 +1,4 @@
-@source-sha 03700e0375849921c86e8fa90ca2c7a446158c5a6eb43f784135624319310f87
+@source-sha 1e66a21d0d5e28b7afb645a8bd9c4e22e03ed0d6cdbf05da75dbdece019433e8
 # Wofür ByteRipper da ist
 
 > Ein Hex-Editor für Firmware-Images, aufgebaut um den Vergleich zweier Dumps an gleichen Adressen.
@@ -31,7 +31,7 @@ In einem Fenster ohne geöffnete Datei zeigt der Startbildschirm unter der Versi
 
 [[edition:Von ihrer Website geladen, ist die Anwendung immer die neueste Version; angeboten wird daher nichts. Eine auf der Festplatte abgelegte und als Datei geöffnete Kopie fragt beim Start und danach einmal täglich, solange ihr Tab im Vordergrund ist, bei github.com nach, ob eine neuere Version veröffentlicht wurde.||Beim Start und danach einmal täglich, solange sein Fenster im Vordergrund ist, fragt ByteRipper bei github.com nach, ob eine neuere Version veröffentlicht wurde.]] Ist das der Fall, nennt ein Dialog sie zusammen mit der laufenden Version und dem ersten Absatz ihrer Release-Notizen — demselben Absatz, den der Startbildschirm zeigt. [[edition:**Seite öffnen** öffnet den Release auf github.com, wo der Download liegt.||In einer installierten Kopie lädt **Installieren und neu starten** die neue Version herunter, fragt nach ungesicherten Änderungen und installiert sie; jede andere Kopie bietet stattdessen **Seite öffnen** an, das den Release auf github.com öffnet, wo der Download liegt.]] Jede Version wird einmal angeboten: Nach jeder Antwort wird dieselbe Version nicht erneut angeboten, die nächste schon. Ohne Internetverbindung erscheint nichts.
 
-**Nach Updates suchen…** [[edition:am Ende des Blocks **Hilfe** im Menü der Symbolleiste||am Ende des Menüs **Hilfe**]] fragt sofort nach und antwortet immer: Es bietet eine neuere Version an, auch eine bereits angebotene, meldet, dass die laufende Version die neueste ist, oder nennt den Grund, aus dem die Prüfung fehlgeschlagen ist.
+[[edition:In einer auf der Festplatte abgelegten Kopie fragt **Nach Updates suchen…** am Ende des Blocks **Hilfe** im Menü der Symbolleiste||**Nach Updates suchen…** am Ende des Menüs **Hilfe** fragt]] sofort nach und antwortet immer: Es bietet eine neuere Version an, auch eine bereits angebotene, meldet, dass die laufende Version die neueste ist, oder nennt den Grund, aus dem die Prüfung fehlgeschlagen ist.
 
 ## Zu diesem Handbuch
 
