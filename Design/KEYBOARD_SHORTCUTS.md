@@ -59,6 +59,19 @@ with Shift as a modifier, any other character as Shift produces it.
   Bytes ⌦, Select Block primary+E, Redo primary+Y.
 - **Custom** — a shipped profile and a list of changes over it.
 
+**Default on Windows.** In the desktop shell on a PC keyboard Default follows a
+Windows application's keys rather than the Mac's with Ctrl for ⌘
+(`WINDOWS_CHANGES`, `shortcutConventions()`; the owner's decision,
+2026-12-04): Close Ctrl+F4, Close Window Alt+F4, Redo Ctrl+Y, Find Next F3,
+Find Previous Shift+F3, Go To Ctrl+G, Help F1, Back Alt+←, Forward Alt+→,
+Insert Mode Ins. A Ctrl+Alt+letter chord is AltGr on many PC layouts (`ś` on
+Polish for Ctrl+Alt+S), so the commands that had one take Ctrl+Shift: Compare
+with… O, Copy to Other Pane C, Bookmarks… B, Toggle Pane Layout L, Segments…
+E; the minimap's overview, with no such key free, takes none. The Mac's Hide,
+Quit, Minimize and ⌃⌘F are taken away. HxD's changes apply over this table,
+and a Custom profile based on Default is based on it too. A browser keeps the
+Default of a Mac whatever the keyboard: it keeps Ctrl+F4, F3 and F1 for itself.
+
 Shipped profiles never change. The custom profile is always based on the
 shipped profile chosen before it: choosing Custom, or changing a shortcut while
 Default or HxD is chosen, moves it onto that profile (`CustomShortcuts.rebase`).
@@ -66,10 +79,16 @@ Only Reset Custom To discards the changes, and it always asks first.
 
 ## The rules
 
-- A key that types — letter, digit, sign — or an arrow needs primary or ⌃.
+- A key that types — letter, digit, sign — or an arrow needs primary or ⌃, and
+  where Default follows Windows (the shell on a PC) primary or Alt: Alt makes a
+  command's key there as Ctrl does (Alt+← for Back), where a Mac's ⌥ only types
+  another character and a browser keeps Alt with a letter for its own menus. In
+  a text field Alt with the keypad's digits stays the field's: it types a
+  character by its code (Alt+0169, ©).
 - primary+arrow and primary+Shift+arrow are the dump's caret jumps and are
   refused.
-- Function keys and ⌦ may be bare.
+- Function keys, ⌦ and Ins may be bare. Ins is a key of the web's own
+  (`insert`): a Mac keyboard has none, and upstream's `Key` no such case.
 - Return, Tab, Space, Escape and ⌫ cannot be shortcuts. In the editor ⌫ removes
   the shortcut and Esc cancels.
 
@@ -193,7 +212,8 @@ the browser. The shell receives them all.
 **Keys answered besides the profile's** (`shortcutDispatcher`'s aliases), only
 while the profile gives the chord to nothing: F1 opens the help; on a PC
 keyboard Ctrl+Y is Redo; in the shell on Windows Ctrl+F4 closes the file in
-front.
+front, and Ctrl+Shift+Z is Redo (Default there gives Ctrl+Y). Ins in a text
+field is the field's.
 
 **Del and Backspace.** On a PC keyboard, while bare Del is Delete Bytes (as in
 HxD), Backspace in the dump deletes the byte before the caret — HxD's

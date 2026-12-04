@@ -58,6 +58,8 @@ function macKey(key: Key): string {
       return `F${key.number}`;
     case "forwardDelete":
       return "⌦";
+    case "insert":
+      return "Insert";
     case "left":
       return "←";
     case "right":
@@ -78,6 +80,8 @@ function windowsKey(key: Key): string {
       return `F${key.number}`;
     case "forwardDelete":
       return "Del";
+    case "insert":
+      return "Ins";
     case "left":
       return "Left";
     case "right":

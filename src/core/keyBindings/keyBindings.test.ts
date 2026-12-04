@@ -4,7 +4,9 @@ import {
   catalogueBindings,
   MenuCommandID,
   SHORTCUT_PROFILES,
+  STANDARD_SHORTCUTS,
   toolCommand,
+  WINDOWS_CHANGES,
 } from "@/core/keyBindings/shortcutCatalog";
 import { displayString } from "@/core/keyBindings/shortcutDisplay";
 import {
@@ -237,5 +239,110 @@ describe("the custom profile", () => {
       expect(shortcutChoiceFrom(choice)).toBe(choice);
     }
     expect(shortcutChoiceFrom("vim")).toBeUndefined();
+  });
+});
+
+// @web-only Default on Windows (`Design/KEYBOARD_SHORTCUTS.md`, "Default on Windows")
+describe("Default on Windows", () => {
+  const tools = ["uefi", "me", "fit"];
+  const windows = (profile: "default" | "hxd") => catalogueBindings(profile, tools, "windows");
+
+  it("takes a Windows application's keys", () => {
+    const expected: Record<string, string | undefined> = {
+      [MenuCommandID.close]: "primary+F4",
+      [MenuCommandID.closeWindow]: "option+F4",
+      [MenuCommandID.redo]: "primary+y",
+      [MenuCommandID.findNext]: "F3",
+      [MenuCommandID.findPrevious]: "shift+F3",
+      [MenuCommandID.goTo]: "primary+g",
+      [MenuCommandID.helpBook]: "F1",
+      [MenuCommandID.back]: "option+left",
+      [MenuCommandID.forward]: "option+right",
+      [MenuCommandID.insertMode]: "insert",
+      [MenuCommandID.compareWith]: "shift+primary+o",
+      [MenuCommandID.copyToOtherPane]: "shift+primary+c",
+      [MenuCommandID.bookmarks]: "shift+primary+b",
+      [MenuCommandID.paneLayout]: "shift+primary+l",
+      [MenuCommandID.segments]: "shift+primary+e",
+      [MenuCommandID.minimapOverview]: undefined,
+      [MenuCommandID.quit]: undefined,
+      // The rest is Default's.
+      [MenuCommandID.save]: "primary+s",
+      [MenuCommandID.find]: "primary+f",
+      [toolCommand("uefi")]: "primary+1",
+    };
+    const bindings = windows("default");
+    for (const [command, keyed] of Object.entries(expected)) {
+      expect(bindings.get(command)?.storageString, command).toBe(keyed);
+    }
+  });
+
+  it("leaves no Ctrl+Alt+letter, which is AltGr on a PC layout", () => {
+    for (const [command, keyed] of windows("default")) {
+      const ctrlAlt = MOD.primary | MOD.option;
+      const isCharacter = keyed.key.kind === "character";
+      expect(isCharacter && (keyed.modifiers & ctrlAlt) === ctrlAlt, command).toBe(false);
+    }
+  });
+
+  it("has no conflicts and keeps a PC keyboard's rules, with HxD over it too", () => {
+    for (const profile of SHORTCUT_PROFILES) {
+      const bindings = windows(profile);
+      expect(findConflicts(bindings, []), profile).toEqual([]);
+      for (const [command, keyed] of bindings) {
+        expect(
+          shortcutProblem(keyed, "windows", "windows"),
+          `${profile} ${command} ${keyed}`
+        ).toBeUndefined();
+      }
+    }
+  });
+
+  it("puts HxD's keys over it", () => {
+    const hxd = windows("hxd");
+    expect(hxd.get(MenuCommandID.pasteInsert)?.storageString).toBe("primary+v");
+    expect(hxd.get(MenuCommandID.selectBlock)?.storageString).toBe("primary+e");
+    expect(hxd.get(MenuCommandID.close)?.storageString).toBe("primary+F4");
+  });
+
+  it("changes nothing on a Mac", () => {
+    expect(catalogueBindings("default", [])).toEqual(new Map(STANDARD_SHORTCUTS));
+    expect(WINDOWS_CHANGES.size).toBeGreaterThan(0);
+  });
+
+  it("is the base a custom profile changes", () => {
+    const custom = new CustomShortcuts("default").set(
+      shortcut("primary+k"),
+      MenuCommandID.goTo,
+      [],
+      "windows"
+    );
+    const bindings = custom.bindings([], "windows");
+    expect(bindings.get(MenuCommandID.goTo)?.storageString).toBe("primary+k");
+    expect(bindings.get(MenuCommandID.findNext)?.storageString).toBe("F3");
+    // Setting Windows Default's own key is no change.
+    expect(
+      new CustomShortcuts("default").set(shortcut("F3"), MenuCommandID.findNext, [], "windows")
+        .changes.size
+    ).toBe(0);
+  });
+});
+
+describe("a PC keyboard's keys", () => {
+  it("make a command's key with Alt as with Ctrl, in the application for Windows", () => {
+    expect(shortcutProblem(shortcut("option+left"), "windows", "windows")).toBeUndefined();
+    expect(shortcutProblem(shortcut("option+k"), "windows", "windows")).toBeUndefined();
+    expect(shortcutProblem(shortcut("left"), "windows", "windows")).toBe("needsCommandModifier");
+    // A browser on a PC keeps Alt with a letter for its own menus, and a Mac's ⌥ types.
+    expect(shortcutProblem(shortcut("option+k"), "windows")).toBe("needsCommandModifier");
+    expect(shortcutProblem(shortcut("option+left"), "mac")).toBe("needsCommandModifier");
+  });
+
+  it("include Insert, bare, written as a PC writes it", () => {
+    expect(read("insert")?.storageString).toBe("insert");
+    expect(shortcutProblem(shortcut("insert"), "windows")).toBeUndefined();
+    expect(displayString(shortcut("insert"), "windows")).toBe("Ins");
+    expect(displayString(shortcut("shift+insert"), "windows")).toBe("Shift+Ins");
+    expect(displayString(shortcut("option+left"), "windows")).toBe("Alt+Left");
   });
 });

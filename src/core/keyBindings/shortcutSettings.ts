@@ -2,6 +2,7 @@ import { KeyShortcut } from "@/core/keyBindings/keyShortcut";
 import {
   catalogueBindings,
   isShortcutProfileID,
+  type ShortcutConventions,
   type ShortcutProfileID,
 } from "@/core/keyBindings/shortcutCatalog";
 
@@ -37,8 +38,11 @@ export class CustomShortcuts {
   }
 
   /** @upstream Packages/KeyBindings/Sources/KeyBindings/ShortcutSettings.swift#CustomShortcuts.bindings */
-  bindings(toolIdentifiers: readonly string[]): Map<string, KeyShortcut> {
-    const result = catalogueBindings(this.base, toolIdentifiers);
+  bindings(
+    toolIdentifiers: readonly string[],
+    conventions: ShortcutConventions = "mac"
+  ): Map<string, KeyShortcut> {
+    const result = catalogueBindings(this.base, toolIdentifiers, conventions);
     for (const [command, keyed] of this.changes) {
       if (keyed === null) result.delete(command);
       else result.set(command, keyed);
@@ -56,9 +60,10 @@ export class CustomShortcuts {
   set(
     keyed: KeyShortcut | undefined,
     command: string,
-    toolIdentifiers: readonly string[]
+    toolIdentifiers: readonly string[],
+    conventions: ShortcutConventions = "mac"
   ): CustomShortcuts {
-    const inherited = catalogueBindings(this.base, toolIdentifiers).get(command);
+    const inherited = catalogueBindings(this.base, toolIdentifiers, conventions).get(command);
     const changes = new Map(this.changes);
     const same =
       keyed === undefined
@@ -77,11 +82,15 @@ export class CustomShortcuts {
    *
    * @upstream Packages/KeyBindings/Sources/KeyBindings/ShortcutSettings.swift#CustomShortcuts.rebase
    */
-  rebase(profile: ShortcutProfileID, toolIdentifiers: readonly string[]): CustomShortcuts {
+  rebase(
+    profile: ShortcutProfileID,
+    toolIdentifiers: readonly string[],
+    conventions: ShortcutConventions = "mac"
+  ): CustomShortcuts {
     if (profile === this.base) return this;
     let rebased = new CustomShortcuts(profile);
     for (const [command, keyed] of this.changes) {
-      rebased = rebased.set(keyed ?? undefined, command, toolIdentifiers);
+      rebased = rebased.set(keyed ?? undefined, command, toolIdentifiers, conventions);
     }
     return rebased;
   }

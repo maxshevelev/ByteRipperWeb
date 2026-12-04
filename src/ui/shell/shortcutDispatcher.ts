@@ -92,7 +92,8 @@ export const inDump = (target: Element | null): boolean =>
  * Keys a platform has for a command besides the profile's, answered only while the profile gives
  * the chord nothing: F1 for the help, which is what a web application is expected to answer; on a
  * PC keyboard Ctrl+Y for Redo, as every editor there has it; and in the shell on Windows Ctrl+F4
- * for Close, which is how a document is closed there.
+ * for Close, which is how a document is closed there, and Ctrl+Shift+Z for Redo, which Default
+ * there gives Ctrl+Y.
  *
  * @web-only upstream's menus carry one key per command
  */
@@ -101,6 +102,7 @@ export function aliasFor(keyed: KeyShortcut): string | undefined {
   if (shortcutPlatform() !== "windows") return undefined;
   if (keyed.equals(shortcut("primary+y"))) return MenuCommandID.redo;
   if (inShellEdition() && keyed.equals(shortcut("primary+F4"))) return MenuCommandID.close;
+  if (inShellEdition() && keyed.equals(shortcut("shift+primary+z"))) return MenuCommandID.redo;
   return undefined;
 }
 
@@ -187,6 +189,10 @@ export function dispatchShortcutKey(event: KeyboardEvent): void {
     }
     const ctrlAlt = MOD.option | (shortcutPlatform() === "mac" ? MOD.control : MOD.primary);
     if (keyed.key.kind === "character" && (keyed.modifiers & ctrlAlt) === ctrlAlt) return;
+    // Insert is the field's: the typing mode it switches is the dump's.
+    if (keyed.key.kind === "insert") return;
+    // Alt with the keypad's digits types a character by its code on Windows (Alt+0169, ©).
+    if (event.code?.startsWith("Numpad") === true && keyed.modifiers === MOD.option) return;
   }
   // ⌦ — bare, or with ⇧ or ⌥ — reaches a command only from the dump: anywhere else it deletes in
   // a field or removes a list's row, and with nothing focused it does nothing.
