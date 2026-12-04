@@ -6,6 +6,7 @@ import {
   acceleratorOf,
   type DesktopBridge,
   type FieldMenuLabels,
+  type KeylessAppMenu,
   type NativeMenu,
   type NativeMenuItem,
   nativeMenus,
@@ -173,13 +174,19 @@ afterEach(() => choose("default"));
 // While a shortcut is recorded the shell's menu answers no key: the page's items lose theirs,
 // the editing roles become plain items, and the shell is told to take the application menu's.
 describe("the menu's keys while a shortcut is recorded", () => {
-  let seen: { menus: readonly NativeMenu[]; keys: boolean | undefined }[];
+  let seen: {
+    menus: readonly NativeMenu[];
+    keys: boolean | undefined;
+    appMenu: KeylessAppMenu | undefined;
+  }[];
 
   beforeEach(() => {
     seen = [];
     (globalThis as { byteripperDesktop?: unknown }).byteripperDesktop = {
-      setMenu: (menus: readonly NativeMenu[], options?: { keys: boolean }) =>
-        seen.push({ menus, keys: options?.keys }),
+      setMenu: (
+        menus: readonly NativeMenu[],
+        options?: { keys: boolean; appMenu?: KeylessAppMenu }
+      ) => seen.push({ menus, keys: options?.keys, appMenu: options?.appMenu }),
     };
   });
 
@@ -193,6 +200,12 @@ describe("the menu's keys while a shortcut is recorded", () => {
     pauseNativeKeys(true);
     const paused = seen.at(-1);
     expect(paused?.keys).toBe(false);
+    // A Mac's application menu, drawn by the shell while its keys are away, in the page's words.
+    expect(paused?.appMenu).toEqual({
+      hide: "Hide ByteRipper",
+      hideOthers: "Hide Others",
+      quit: "Quit ByteRipper",
+    });
     for (const item of paused?.menus[0]?.items ?? []) {
       expect(item.accelerator, item.label).toBeUndefined();
       expect(item.role, item.label).toBeUndefined();

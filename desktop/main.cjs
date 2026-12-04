@@ -431,6 +431,10 @@ app.whenReady().then(() => {
     // typed in Settings (`keys: false`) it is the same menu without its keys — Hide, Hide Others
     // and Quit as plain items — so ⌘Q, ⌘H and ⌥⌘H reach the recorder rather than quitting or
     // hiding; the roles' own items would wear their keys whatever they were given.
+    // The page's words for the keyless menu's items, in the reader's language; the system's
+    // English where the page sent none.
+    const said = (label, fallback) =>
+      typeof label === "string" && label !== "" ? label : fallback;
     if (process.platform === "darwin")
       template.unshift(
         options?.keys === false
@@ -441,14 +445,14 @@ app.whenReady().then(() => {
                 { type: "separator" },
                 { role: "services" },
                 { type: "separator" },
-                { label: `Hide ${app.name}`, click: () => app.hide() },
+                { label: said(options.appMenu?.hide, `Hide ${app.name}`), click: () => app.hide() },
                 {
-                  label: "Hide Others",
+                  label: said(options.appMenu?.hideOthers, "Hide Others"),
                   click: () => Menu.sendActionToFirstResponder("hideOtherApplications:"),
                 },
                 { role: "unhide" },
                 { type: "separator" },
-                { label: `Quit ${app.name}`, click: () => app.quit() },
+                { label: said(options.appMenu?.quit, `Quit ${app.name}`), click: () => app.quit() },
               ],
             }
           : { role: "appMenu" }

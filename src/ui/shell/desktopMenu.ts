@@ -54,7 +54,10 @@ export interface DesktopBridge {
    * The window's menu bar. `keys: false` takes the keys off every item the page does not send —
    * a Mac's application menu, its Hide and Quit — while a shortcut is being recorded.
    */
-  setMenu(menus: readonly NativeMenu[], options?: { readonly keys: boolean }): void;
+  setMenu(
+    menus: readonly NativeMenu[],
+    options?: { readonly keys: boolean; readonly appMenu?: KeylessAppMenu }
+  ): void;
   /** The words of a text field's right-click menu, which the shell builds and shows. */
   setFieldMenu(labels: FieldMenuLabels): void;
   /** The window's page zoom, one step in or out, or back to 100 % for 0. */
@@ -394,6 +397,19 @@ export function publishNativeMenu(
   send(bridge);
 }
 
+/**
+ * The labels of a Mac's application menu while its keys are away: the shell draws that menu
+ * itself then, the system's own being drawn with its keys, and the system's words would be lost
+ * with it.
+ *
+ * @web-only upstream's recorder takes the key before the menu bar, which keeps the system's menu
+ */
+export interface KeylessAppMenu {
+  readonly hide: string;
+  readonly hideOthers: string;
+  readonly quit: string;
+}
+
 /** The menus last built, kept to be sent again when the keys pause or resume. */
 let latest: readonly NativeMenu[] | undefined;
 let keysPaused = false;
@@ -419,7 +435,19 @@ function send(bridge: DesktopBridge): void {
   const text = JSON.stringify([keysPaused, menus]);
   if (text === sent) return;
   sent = text;
-  bridge.setMenu(menus, { keys: !keysPaused });
+  bridge.setMenu(
+    menus,
+    keysPaused
+      ? {
+          keys: false,
+          appMenu: {
+            hide: L("Hide ByteRipper"),
+            hideOthers: L("Hide Others"),
+            quit: L("Quit ByteRipper"),
+          },
+        }
+      : { keys: true }
+  );
 }
 
 /**

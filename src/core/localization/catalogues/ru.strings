@@ -1939,3 +1939,8 @@
 "What the event means" = "Что означает событие";
 "What the value means" = "Что означает значение";
 "⚠ Some shortcuts are given to more than one command. Only the first of them in the menu responds; the others are marked." = "⚠ Некоторые сочетания назначены нескольким командам. Срабатывает только та из них, что стоит в меню первой; остальные помечены.";
+
+/* The desktop shell's application menu while a shortcut is being recorded: "Hide ByteRipper" and "Quit ByteRipper" copied word for word from upstream; "Hide Others" the system's own word for it */
+"Hide ByteRipper" = "Скрыть ByteRipper";
+"Hide Others" = "Скрыть остальные";
+"Quit ByteRipper" = "Завершить ByteRipper";

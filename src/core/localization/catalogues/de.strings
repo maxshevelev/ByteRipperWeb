@@ -1940,3 +1940,8 @@
 "What the event means" = "Was das Ereignis bedeutet";
 "What the value means" = "Was der Wert bedeutet";
 "⚠ Some shortcuts are given to more than one command. Only the first of them in the menu responds; the others are marked." = "⚠ Manche Kurzbefehle sind mehreren Befehlen zugewiesen. Nur der im Menü zuerst stehende reagiert; die übrigen sind markiert.";
+
+/* The desktop shell's application menu while a shortcut is being recorded: "Hide ByteRipper" and "Quit ByteRipper" copied word for word from upstream; "Hide Others" the system's own word for it */
+"Hide ByteRipper" = "ByteRipper ausblenden";
+"Hide Others" = "Andere ausblenden";
+"Quit ByteRipper" = "ByteRipper beenden";

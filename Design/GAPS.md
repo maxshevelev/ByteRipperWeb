@@ -56,6 +56,7 @@ Columns:
 
 | ID | Gap | Size | Depends on | Priority | Status |
 |---|---|---|---|---|---|
+| G128 | **NM-D562's slot 28 read as NM-D711's overflow slot.** Upstream's `ECRuntimeData.Event.isOverflow` (`ECRuntimeData.swift`) is `slot == Layout.nmD711Records` on every board, and the web's `isOverflowEvent` (`src/firmware/ecRuntimeData/ecRuntimeData.ts`) ports it as it is. On an NM-D562 read, which has 32 slots and no overflow slot, a log of 29 or more records reads one record short, its slot 28 is named "Overflow slot at 0x2B870", and a log of exactly 29 says a record lies in the overflow slot. A parser fix, so upstream's first (`board == .legionNMD711 && slot == nmD711Records`); port it, with a test of `recordsWritten` on NM-D562, when it lands. Found in the review of the `609302ac..8ae707aa` port. | S | upstream | High | Open, upstream |
 
 ### 1.2 Fragment panels
 
