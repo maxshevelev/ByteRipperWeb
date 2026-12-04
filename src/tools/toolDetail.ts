@@ -61,8 +61,11 @@ export interface DetailCell {
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Cell.tone
    *
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Cell.Tone
+   *
+   * `quiet` is words that explain the row rather than state its value, in the
+   * secondary colour.
    */
-  readonly tone: "plain" | "yes" | "no";
+  readonly tone: "plain" | "yes" | "no" | "quiet";
   /**
    * Drawn in bold: a value that stands out from the ones around it — a strap field
    * this board's build set away from the tool's default.
@@ -84,6 +87,7 @@ export type DetailSymbol =
   | "checkmark.seal"
   | "slider.horizontal.3"
   | "list.bullet.rectangle"
+  | "list.number"
   | "text.alignleft"
   | "person.text.rectangle"
   | "cable.connector"
@@ -137,6 +141,65 @@ export interface DetailTable {
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.note
    */
   readonly note?: string | undefined;
+  /**
+   * Per row, its (i), drawn after the text of `infoColumn`: the words behind the row.
+   * Absent, or undefined for a row, where there is none.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.rowInfo
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.RowInfo
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.RowInfo.help
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.RowInfo.init
+   * @upstream-differs the help itself per row, where upstream wraps it in a struct of one field
+   */
+  readonly rowInfo?: readonly (FieldHelp | undefined)[] | undefined;
+  /**
+   * The column whose text a row's (i) follows. Absent means the first.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.infoColumn
+   */
+  readonly infoColumn?: number | undefined;
+}
+
+/**
+ * What a row's `?` opens: the identifier the row is about, and the words the tool it
+ * came from has for it. The identifier is here because the row does not show it: a panel
+ * shows the tool's own name for a setting — "LAN Power Well" — while the identifier
+ * (`MELanPowerWell`) is what a document, a report or another tool calls it.
+ *
+ * The button's own words come with the help, from the panel that laid the row out: only
+ * that panel knows whose words the button opens, and a list shared by every panel must
+ * not claim one tool for all of them.
+ *
+ * Here rather than beside the list that draws it, because a detail table built in the
+ * worker carries one too: each of an EC chip read's values has its (i).
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.init
+ */
+export interface FieldHelp {
+  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.identifier */
+  readonly identifier: string;
+  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.text */
+  readonly text: string;
+  /**
+   * A line of the panel's own under the identifier — what placed the row, or what
+   * switches it off. Absent for a row with nothing to add.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.note
+   */
+  readonly note?: string | undefined;
+  /**
+   * The button's name, for a screen reader.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.buttonName
+   */
+  readonly buttonName: string;
+  /**
+   * What the button does, as its tooltip; absent where the name says it all.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.buttonTooltip
+   */
+  readonly buttonTooltip?: string | undefined;
 }
 
 /**

@@ -120,6 +120,29 @@ export function HelpPopover({
   readonly children: ReactNode;
 }) {
   const popover = useRef<HTMLDivElement>(null);
+  const opener = useRef(anchor);
+  opener.current = anchor;
+
+  // Closed — by Escape, by ✕, by a press outside — it hands the focus back to the button that
+  // opened it, as a popover does, rather than to the page: the reader's keyboard goes on from
+  // where it was. Only the focus it held, or that its going dropped: focus the reader has
+  // since put elsewhere stays there.
+  //
+  // @upstream Packages/HelpUI/Sources/HelpUI/HelpPopoverController.swift#HelpPopoverController.popoverDidClose
+  useLayoutEffect(() => {
+    const element = popover.current;
+    return () => {
+      // Once it has gone from the page: an effect taken down and set up again around a
+      // popover that stays (React's development check does) leaves the focus where it is.
+      queueMicrotask(() => {
+        if (element?.isConnected === true) return;
+        const button = opener.current;
+        const focused = document.activeElement;
+        const dropped = focused === null || focused === document.body;
+        if (dropped && button?.isConnected === true) button.focus({ preventScroll: true });
+      });
+    };
+  }, []);
 
   // Shown in the browser's top layer, as an NSPopover is a window of its own over everything:
   // nothing it opens inside — a panel's scroller, the microcode form, which is modal — cuts it

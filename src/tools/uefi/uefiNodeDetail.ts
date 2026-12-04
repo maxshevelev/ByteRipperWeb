@@ -149,6 +149,7 @@ import {
 import { acerDMIDetail, readsAcerDMI } from "@/tools/uefi/uefiAcerDMIDetail";
 import { appleDMIDetail } from "@/tools/uefi/uefiAppleDMIDetail";
 import { type DMIEntryRow, dmiEntriesTable } from "@/tools/uefi/uefiDMIEntries";
+import { ecRuntimeTablesFor } from "@/tools/uefi/uefiECRuntimeTables";
 import { hpDMIDetail } from "@/tools/uefi/uefiHPDMIDetail";
 import { lenovoDMIDetail, readsLenovoDMI } from "@/tools/uefi/uefiLenovoDMIDetail";
 import {
@@ -219,6 +220,26 @@ export function buildNodeDetail(
     image,
     reader
   );
+  return withMedia(withECRuntimeData(detail, node, image, reader), node, reader);
+}
+
+/**
+ * The run-time data of an EC chip read, after the rows of its part or one of its areas.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecRuntimeTables
+ */
+function withECRuntimeData(
+  detail: NodeDetail,
+  node: UEFINode,
+  image: UEFIImage,
+  reader: ImageReader
+): NodeDetail {
+  const tables = ecRuntimeTablesFor(node, image, reader);
+  return tables.length === 0 ? detail : { ...detail, tables: [...detail.tables, ...tables] };
+}
+
+/** The sound or the picture the node is, for the panel to play or show. */
+function withMedia(detail: NodeDetail, node: UEFINode, reader: ImageReader): NodeDetail {
   // A sound is played as well: its bytes are the whole WAV file.
   if (node.kind === "sound") {
     const sound = reader.bytes(node.body);
@@ -1629,6 +1650,15 @@ function headerFields(
 
     // Read in `buildNodeDetail`, which has the block the image sits in.
     case "ecImage":
+      break;
+
+    // What a part is, its name says; where it lies, the common fields.
+    case "ecImagePart":
+      break;
+
+    // What the area holds is read with the whole chip read, in the run-time data
+    // tables (`withECRuntimeData`).
+    case "ecRuntimeArea":
       break;
 
     // Read again: the node keeps only its name.

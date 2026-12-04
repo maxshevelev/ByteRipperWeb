@@ -557,6 +557,8 @@ const KIND_LABELS: () => Readonly<Record<UEFINodeKind, string>> = localized(() =
   startupApData: typeName(ItemType.startupApDataEntry),
   flashDeviceMapRegion: L("Flash device map region"),
   ecImage: L("EC firmware image"),
+  ecImagePart: L("EC image part"),
+  ecRuntimeArea: L("EC run-time data area"),
   fitComponent: L("FIT component"),
   hpSignatureBlock: L("HP signature block"),
   gpnvStore: L("GPNV store"),

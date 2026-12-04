@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { sourceOver } from "@/firmware/byteSource";
+import { ECPartKind } from "@/firmware/ecImage/ecParts";
+import { LEGION_NM_D562, LEGION_NM_D711 } from "@/firmware/ecRuntimeData/ecEventTable";
+import {
+  ECAreaKind,
+  ECRuntimeLayout as Layout,
+  NM_D711_LOG_PUSH,
+  readECRuntimeData,
+} from "@/firmware/ecRuntimeData/ecRuntimeData";
+import { ImageReader } from "@/firmware/imageReader";
+import { syntheticECImage } from "@/firmware/testing/ecImages";
+import { parseUefiImage } from "@/firmware/uefi/uefiImage";
+import type { UEFINode } from "@/firmware/uefi/uefiNode";
+import type { DetailTable } from "@/tools/toolDetail";
+import { ecRuntimeTables } from "@/tools/uefi/uefiECRuntimeTables";
+import { buildNodeDetail } from "@/tools/uefi/uefiNodeDetail";
+
+/**
+ * Ported from `UEFIECRuntimeTablesTests.swift`: the run-time data as the built-in parser
+ * reads it, in the tables the EC run-time data node shows — the values, and the log a row
+ * per record.
+ */
+
+/** @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.runtime */
+function runtime(edit: (bytes: Uint8Array) => void, firmware = LEGION_NM_D562) {
+  const bytes = new Uint8Array(Layout.chipSize).fill(0xff);
+  edit(bytes);
+  const found = readECRuntimeData(bytes, firmware);
+  if (found === undefined) throw new Error("no run-time data read");
+  return found;
+}
+
+const texts = (table: DetailTable | undefined) =>
+  table?.rows.map((row) => row.map((cell) => cell.text));
+
+describe("the EC run-time data tables", () => {
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.testTheValuesAndTheLog
+  it("shows the values and the log", () => {
+    const read = runtime((bytes) => {
+      bytes[Layout.bootRetries] = 3;
+      bytes[Layout.hostFlags] = 0;
+      bytes.set([0, 0xfc, 0, 0, 4, 0x20, 0x41, 0], Layout.eventLog);
+    });
+    const tables = ecRuntimeTables(read, true, "en");
+    expect(tables.length).toBe(2);
+    expect(texts(tables[0])).toEqual([
+      ["EC started", "Yes", "The EC has started from this flash"],
+      ["Board", "Lenovo Legion, NM-D562 or NM-D563", "A known build of the firmware"],
+      ["Boot retry counter", "3", "The BIOS did not confirm the last power-ons"],
+      ["Host flags", "0x00", "Settings change from the OS: not allowed"],
+      ["Auto power-on", "0xFF (erased)", "Not armed"],
+    ]);
+    expect(tables[0]?.rowInfo?.length).toBe(5);
+    expect(tables[0]?.rows[0]?.[2]?.tone).toBe("quiet");
+    expect(texts(tables[1])).toEqual([
+      [
+        "1.",
+        "0xFC",
+        "EC start after power reached the EC, or the second record of one start (probably)",
+        "",
+      ],
+      ["2.", "0x20", "The GPU stopped answering temperature reads in S0", "Processor 65 °C"],
+    ]);
+    expect(tables[1]?.note).toBe("2 of 32 records written");
+    expect(tables[1]?.infoColumn).toBe(1);
+    expect(tables[1]?.rowInfo?.[1]?.text).toContain("The EC resets itself.");
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.testOneArea
+  it("shows one area", () => {
+    const read = runtime((bytes) => {
+      bytes[Layout.bootRetries] = 1;
+    });
+    const tables = ecRuntimeTables(read, true, "en", ECAreaKind.bootRetries);
+    expect(tables.length).toBe(1);
+    expect(tables[0]?.rows.map((row) => row[0]?.text)).toEqual(["Boot retry counter"]);
+    expect(tables[0]?.rowInfo?.[0]).toBeDefined();
+  });
+
+  // NM-D711: its own codes, the pair as one event, the boot watchdog instead of the counter.
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.testNMD711
+  it("shows NM-D711's", () => {
+    const read = runtime((bytes) => {
+      bytes.set([0, 0x66, 0, 0, 4, 0x01, 0, 0], Layout.eventLog);
+      bytes[Layout.bootWatchdog] = 0x01;
+    }, LEGION_NM_D711);
+    const tables = ecRuntimeTables(read, undefined, "en");
+    expect(tables[0]?.rows.map((row) => row[0]?.text)).toEqual([
+      "Board",
+      "Host flags",
+      "Boot watchdog",
+      "Auto power-on",
+    ]);
+    expect(texts(tables[0])?.[2]).toEqual(["Boot watchdog", "0x01", "Armed by the host"]);
+    expect(tables[1]?.rows.map((row) => row[1]?.text)).toEqual(["0x66 + 0x01"]);
+    expect(tables[1]?.note).toBe("2 of 28 records written");
+    const watchdog = ecRuntimeTables(read, undefined, "en", ECAreaKind.bootWatchdog);
+    expect(watchdog.map((table) => table.rows.length)).toEqual([1]);
+  });
+});
+
+describe("the detail of an EC chip read's run-time data", () => {
+  /** A synthetic chip read, NM-D711's by its log routine, parsed as the worker parses it. */
+  function parsed() {
+    const bytes = syntheticECImage(Layout.chipSize);
+    bytes.set(NM_D711_LOG_PUSH, 0x11436);
+    bytes.set([0, 0x66, 0x30, 0x40, 4, 0x01, 0, 0], Layout.eventLog);
+    return {
+      image: parseUefiImage(sourceOver(bytes)),
+      reader: new ImageReader(sourceOver(bytes)),
+    };
+  }
+
+  const find = (nodes: readonly UEFINode[], test: (node: UEFINode) => boolean): UEFINode[] =>
+    nodes.flatMap((node) => [...(test(node) ? [node] : []), ...find(node.children, test)]);
+
+  // @web-only the detail is built in the worker, from the node and the reader
+  it("follows the part's rows with the values and the log, and an area's with its own", () => {
+    const { image, reader } = parsed();
+    const part = find(
+      image.roots,
+      (node) => node.kind === "ecImagePart" && node.subtype === ECPartKind.runtimeData
+    )[0] as UEFINode;
+    const titles = buildNodeDetail(part, image, reader).tables.map((table) => table.title);
+    expect(titles).toEqual(["Run-time data", "Event log · 0x2B800"]);
+    const log = find(part.children, (node) => node.subtype === ECAreaKind.eventLog)[0];
+    expect(buildNodeDetail(log as UEFINode, image, reader).tables.map((one) => one.title)).toEqual([
+      "Event log · 0x2B800",
+    ]);
+    const flags = find(part.children, (node) => node.subtype === ECAreaKind.hostFlags)[0];
+    const values = buildNodeDetail(flags as UEFINode, image, reader).tables;
+    expect(values.map((table) => table.rows.map((row) => row[0]?.text))).toEqual([["Host flags"]]);
+  });
+});

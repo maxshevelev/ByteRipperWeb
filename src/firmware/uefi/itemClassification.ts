@@ -49,6 +49,8 @@ const ITEM_TYPE_OF_KIND: Readonly<Record<UEFINode["kind"], number>> = {
   // them.
   flashDeviceMapRegion: ItemType.padding,
   ecImage: ItemType.padding,
+  ecImagePart: ItemType.padding,
+  ecRuntimeArea: ItemType.padding,
   fitComponent: ItemType.padding,
   picture: ItemType.padding,
   sound: ItemType.padding,
@@ -153,6 +155,8 @@ export function itemSubtype(node: UEFINode): number | undefined {
     case "padding":
     case "flashDeviceMapRegion":
     case "ecImage":
+    case "ecImagePart":
+    case "ecRuntimeArea":
     case "fitComponent":
     case "picture":
     case "sound":

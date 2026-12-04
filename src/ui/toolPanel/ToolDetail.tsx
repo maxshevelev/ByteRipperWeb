@@ -16,9 +16,12 @@ import type {
   DetailSymbol,
   DetailTable,
   DetailTableTarget,
+  FieldHelp,
   NodeDetail,
 } from "@/tools/toolDetail";
 import { HelpButton } from "@/ui/help/HelpButton";
+import { HelpPopover } from "@/ui/help/HelpPopover";
+import { HelpPopoverLayout, HelpPopoverProse } from "@/ui/help/HelpPopoverLayout";
 import { HelpTermPopover } from "@/ui/help/HelpTermPopover";
 import { TintedSymbol } from "@/ui/theme/TintedSymbol";
 import { type Box, playCardMotion } from "@/ui/toolPanel/cardMotion";
@@ -753,44 +756,7 @@ function DetailBody({
  */
 export type NameColumn = "default" | "longest";
 
-/**
- * What a row's `?` opens: the identifier the row is about, and the words the tool it
- * came from has for it. The identifier is here because the row does not show it: a panel
- * shows the tool's own name for a setting — "LAN Power Well" — while the identifier
- * (`MELanPowerWell`) is what a document, a report or another tool calls it.
- *
- * The button's own words come with the help, from the panel that laid the row out: only
- * that panel knows whose words the button opens, and a list shared by every panel must
- * not claim one tool for all of them.
- *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.init
- */
-export interface FieldHelp {
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.identifier */
-  readonly identifier: string;
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.text */
-  readonly text: string;
-  /**
-   * A line of the panel's own under the identifier — what placed the row, or what
-   * switches it off. Absent for a row with nothing to add.
-   *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.note
-   */
-  readonly note?: string | undefined;
-  /**
-   * The button's name, for a screen reader.
-   *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.buttonName
-   */
-  readonly buttonName: string;
-  /**
-   * What the button does, as its tooltip; absent where the name says it all.
-   *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.buttonTooltip
-   */
-  readonly buttonTooltip?: string | undefined;
-}
+export type { FieldHelp } from "@/tools/toolDetail";
 
 /** A field of the list: a detail's own, or a row of another list drawn the same way. */
 export interface ListedField extends DetailField {
@@ -945,14 +911,22 @@ export function DetailFields({
 function HelpRowButton({
   help,
   onHelp,
+  variant = "help",
 }: {
   readonly help: FieldHelp;
   readonly onHelp: ((help: FieldHelp, button: HTMLElement) => void) | undefined;
+  /**
+   * A field's `?` in the glyph's quiet colour, or a table row's (i) in the link colour.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableRow.infoImage
+   */
+  readonly variant?: "help" | "info";
 }) {
   return (
     <button
       type="button"
       className="tool-detail-row-help"
+      data-info={variant === "info" ? "" : undefined}
       aria-label={help.buttonName}
       title={help.buttonTooltip}
       onClick={(event) => onHelp?.(help, event.currentTarget)}
@@ -1170,11 +1144,31 @@ function DetailTableView({
     else onOutlineRange?.(target.start, target.end, target.name);
   };
   const sections = table.sections ?? [];
+  // The popover a row's (i) opened, so the next one replaces it.
+  // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.fieldHelpPopover
+  const [openedInfo, setShownInfo] = useState<
+    | {
+        readonly help: FieldHelp;
+        readonly anchor: HTMLElement;
+        readonly rows: DetailTable["rows"];
+      }
+    | undefined
+  >();
+  // Only over the rows it was opened from: another node's detail — chosen from the Agent
+  // window, its table of the same title — closes it rather than keep the last node's words.
+  const shownInfo = openedInfo?.rows === table.rows ? openedInfo : undefined;
+  const infoColumn = table.infoColumn ?? 0;
 
   const header = (key: string) => (
-    <tr key={key}>
-      {table.columns.map((column) => (
-        <th key={column} scope="col" className="tool-detail-grid-head">
+    <tr key={key} {...GRID_ROLES.row}>
+      {table.columns.map((column, at) => (
+        <th
+          key={column}
+          {...GRID_ROLES.columnheader}
+          scope="col"
+          className="tool-detail-grid-head"
+          data-last={at === table.columns.length - 1 ? "" : undefined}
+        >
           {column}
         </th>
       ))}
@@ -1183,8 +1177,13 @@ function DetailTableView({
   const row = (rowIndex: number, closesSection: boolean) => {
     const cells = table.rows[rowIndex] ?? [];
     const target = table.rowTargets?.[rowIndex];
+    const info = table.rowInfo?.[rowIndex];
     return (
-      <tr key={positional(rowIndex, "row")} data-closes-section={closesSection ? "" : undefined}>
+      <tr
+        key={positional(rowIndex, "row")}
+        {...GRID_ROLES.row}
+        data-closes-section={closesSection ? "" : undefined}
+      >
         {/* By column, whose names are unique in a table. A permission is read by its
             colour as much as by its word — a column of green with one red in it answers
             at a glance. */}
@@ -1195,6 +1194,7 @@ function DetailTableView({
           return (
             <td
               key={column}
+              {...GRID_ROLES.cell}
               className="tool-detail-grid-cell"
               data-tone={one === undefined || one.tone === "plain" ? undefined : one.tone}
               data-strong={one?.isStrong === true ? "" : undefined}
@@ -1222,6 +1222,19 @@ function DetailTableView({
               ) : (
                 text
               )}
+              {
+                // The row's (i), right after the text of its column: the words behind the
+                // row — what a value or an event means in full.
+                // @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableRow.infoColumn
+                // @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableRow.onInfo
+                at !== infoColumn || info === undefined ? null : (
+                  <HelpRowButton
+                    help={info}
+                    variant="info"
+                    onHelp={(help, anchor) => setShownInfo({ help, anchor, rows: table.rows })}
+                  />
+                )
+              }
             </td>
           );
         })}
@@ -1236,8 +1249,16 @@ function DetailTableView({
     for (const section of sections) {
       const isOpen = openSections.has(section.title);
       lines.push(
-        <tr key={`section\u0000${section.title}`} className="tool-detail-section">
-          <td colSpan={table.columns.length} className="tool-detail-section-cell">
+        <tr
+          key={`section\u0000${section.title}`}
+          {...GRID_ROLES.row}
+          className="tool-detail-section"
+        >
+          <td
+            {...GRID_ROLES.cell}
+            colSpan={table.columns.length}
+            className="tool-detail-section-cell"
+          >
             {/* The section's line is its switch, all of it but the link. A double click is
                 two presses, and the second would fold back what the first opened: only
                 the first press of one is the switch. */}
@@ -1329,8 +1350,16 @@ function DetailTableView({
         !open ? null : (
           <>
             <table
+              {...GRID_ROLES.table}
               className="tool-detail-grid"
               data-sections={sections.length > 0 ? "" : undefined}
+              // Every column as wide as its widest cell; the last one gives way, against
+              // the list's edge only.
+              style={{
+                gridTemplateColumns: `${"max-content ".repeat(
+                  Math.max(0, table.columns.length - 1)
+                )}minmax(0, max-content)`,
+              }}
             >
               <tbody>{body()}</tbody>
             </table>
@@ -1344,9 +1373,62 @@ function DetailTableView({
           </>
         )
       }
+      {shownInfo === undefined ? null : (
+        <FieldHelpPopover
+          help={shownInfo.help}
+          anchor={shownInfo.anchor}
+          onClose={() => setShownInfo(undefined)}
+        />
+      )}
     </section>
   );
 }
+
+/**
+ * What a detail table row's (i) opens: the row's name as the title and the words the
+ * panel put behind it — for the EC run-time data, what the value means in full. The
+ * shape is the help popovers' own, as a setting's in the ME panel.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover.help
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover.init
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover.show
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover.makeContent
+ * @upstream-differs beside the table that opens it, which every panel shares, rather than in
+ * the UEFI panel's own module
+ */
+// help: panel.uefi.ec-runtime-data
+function FieldHelpPopover({
+  help,
+  anchor,
+  onClose,
+}: {
+  readonly help: FieldHelp;
+  readonly anchor: HTMLElement;
+  readonly onClose: () => void;
+}) {
+  return (
+    <HelpPopover anchor={anchor} label={help.identifier} onClose={onClose}>
+      <HelpPopoverLayout title={help.identifier} note={help.note}>
+        <HelpPopoverProse text={help.text} />
+      </HelpPopoverLayout>
+    </HelpPopover>
+  );
+}
+
+/**
+ * The roles a detail table's elements have by themselves, said again: the table is laid out
+ * as a grid (`display: grid`, its body and rows `display: contents`, in the stylesheet), and
+ * some engines — Safari, older Chromium — then no longer read it as a table. Spread rather
+ * than written as attributes, which the linter would take for the redundant roles they are
+ * everywhere else.
+ */
+const GRID_ROLES = {
+  table: { role: "table" },
+  row: { role: "row" },
+  columnheader: { role: "columnheader" },
+  cell: { role: "cell" },
+} as const;
 
 /**
  * The mark before a value that is a check that passed — upstream's `checkmark`,
@@ -1394,6 +1476,8 @@ function Glyph({ symbol }: { readonly symbol: DetailSymbol }) {
       "M8 1.6l1.5 1.1 1.9-.1.7 1.8 1.6 1.1-.5 1.8.5 1.8-1.6 1.1-.7 1.8-1.9-.1L8 14.4l-1.5-1.1-1.9.1-.7-1.8-1.6-1.1.5-1.8-.5-1.8 1.6-1.1.7-1.8 1.9.1ZM5.6 8.2l1.8 1.8 3-3.4",
     "list.bullet.rectangle":
       "M2.5 2.5h11v11h-11ZM5 5.8h.8M5 8h.8M5 10.2h.8M7.6 5.8h3.6M7.6 8h3.6M7.6 10.2h3.6",
+    "list.number":
+      "M6.5 4h7M6.5 8h7M6.5 12h7M2.6 2.8l1-.6v3.4M2.4 6.8c.2-.5.6-.7 1-.7.5 0 .9.3.9.8 0 .7-1.9 1.6-1.9 2.6h2M2.4 10.6h1.8l-.9 1.1c.6 0 1 .3 1 .8s-.4.9-1 .9c-.4 0-.7-.2-.9-.5",
     "text.alignleft": "M2.5 3.5h11M2.5 6.2h7M2.5 8.9h11M2.5 11.6h7",
     "person.text.rectangle":
       "M2.5 3h11v10h-11ZM5.6 6.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2ZM4 11c.3-1 1-1.6 1.6-1.6S6.9 10 7.2 11M9 6.4h2.8M9 8.4h2.8M9 10.4h2",

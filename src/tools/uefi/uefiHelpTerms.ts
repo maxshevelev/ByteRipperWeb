@@ -104,6 +104,8 @@ export function uefiHelpTerm(node: UEFINodeSort): HelpTermId | undefined {
     case "padding":
       return isECFirmwarePadding(node) ? termId("ec-firmware") : termId("padding");
     case "ecImage":
+    case "ecImagePart":
+    case "ecRuntimeArea":
       return termId("ec-firmware");
     case "picture":
       return termId("picture");
