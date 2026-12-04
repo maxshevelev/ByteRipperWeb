@@ -37,6 +37,13 @@ describe("a key event read as a shortcut", () => {
     expect(storage(press("s", "KeyS", { metaKey: true }), "windows")).toBeUndefined();
   });
 
+  it("reads Insert, and Alt with an arrow", () => {
+    expect(storage(press("Insert", "Insert"), "windows")).toBe("insert");
+    expect(storage(press("ArrowLeft", "ArrowLeft", { altKey: true }), "windows")).toBe(
+      "option+left"
+    );
+  });
+
   it("reads Shift on a letter as a modifier and on a sign as the sign it types", () => {
     expect(storage(press("S", "KeyS", { metaKey: true, shiftKey: true }), "mac")).toBe(
       "shift+primary+s"

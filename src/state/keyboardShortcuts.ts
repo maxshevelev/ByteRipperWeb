@@ -2,6 +2,7 @@ import type { KeyShortcut } from "@/core/keyBindings/keyShortcut";
 import {
   catalogueBindings,
   MenuCommandID,
+  type ShortcutConventions,
   type ShortcutProfileID,
   toolCommand,
 } from "@/core/keyBindings/shortcutCatalog";
@@ -39,6 +40,16 @@ import { detectKeyboardPlatform } from "@/ui/pane/hexKeys";
 /** The platform shortcuts are drawn for and read on: a Mac's keyboard, or a PC's. */
 export const shortcutPlatform = (): ShortcutPlatform =>
   detectKeyboardPlatform() === "apple" ? "mac" : "windows";
+
+/**
+ * Whose keys the Default profile follows here: a Windows application's in the desktop shell on a
+ * PC, a Mac's everywhere else — a browser keeps too many of the Windows keys (Ctrl+F4, F3, F1)
+ * for them to be the page's.
+ *
+ * @web-only upstream runs on a Mac alone
+ */
+export const shortcutConventions = (): ShortcutConventions =>
+  inShellEdition() && shortcutPlatform() === "windows" ? "windows" : "mac";
 
 /**
  * Whether the page is the desktop shell's, whose menu bar answers every key, or a browser tab's,
@@ -281,8 +292,11 @@ export function keepCustomShortcuts(custom: CustomShortcuts): void {
 export function bindingsFor(choice: ShortcutChoice): Map<string, KeyShortcut> {
   const all =
     choice === "custom"
-      ? (storedCustomShortcuts() ?? new CustomShortcuts("default")).bindings(toolIdentifiers())
-      : catalogueBindings(choice, toolIdentifiers());
+      ? (storedCustomShortcuts() ?? new CustomShortcuts("default")).bindings(
+          toolIdentifiers(),
+          shortcutConventions()
+        )
+      : catalogueBindings(choice, toolIdentifiers(), shortcutConventions());
   const known = new Set(menuOrder());
   return new Map([...all].filter(([command]) => known.has(command)));
 }

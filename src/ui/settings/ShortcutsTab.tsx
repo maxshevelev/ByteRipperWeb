@@ -27,6 +27,7 @@ import {
   menuOrder,
   profileName,
   shortcutChoice,
+  shortcutConventions,
   shortcutPlatform,
   storedCustomShortcuts,
   toolIdentifiers,
@@ -123,7 +124,11 @@ export function ShortcutsTab() {
   const editCustom = (change: (custom: CustomShortcuts) => CustomShortcuts): void => {
     let base: CustomShortcuts;
     if (choice !== "custom") {
-      base = (custom ?? new CustomShortcuts(choice)).rebase(choice, toolIdentifiers());
+      base = (custom ?? new CustomShortcuts(choice)).rebase(
+        choice,
+        toolIdentifiers(),
+        shortcutConventions()
+      );
     } else {
       base = custom ?? new CustomShortcuts("default");
     }
@@ -139,7 +144,7 @@ export function ShortcutsTab() {
   const commit = (keyed: KeyShortcut | undefined, command: string): void => {
     setRecording(undefined);
     setMessage(undefined);
-    editCustom((one) => one.set(keyed, command, toolIdentifiers()));
+    editCustom((one) => one.set(keyed, command, toolIdentifiers(), shortcutConventions()));
     if (keyed !== undefined) {
       const after = findConflicts(chosenBindings(), menuOrder()).find((one) =>
         one.commands.includes(command)
@@ -216,7 +221,7 @@ export function ShortcutsTab() {
       return;
     }
     const display = show(keyed);
-    switch (shortcutProblem(keyed, platform)) {
+    switch (shortcutProblem(keyed, platform, shortcutConventions())) {
       case "needsCommandModifier":
         setMessage(
           platform === "mac"
@@ -224,10 +229,15 @@ export function ShortcutsTab() {
                 "%1$@ needs ⌘ or ⌃: without them the key is typed into the dump or a text field.",
                 display
               )
-            : L(
-                "%1$@ needs Ctrl: without it the key is typed into the dump or a text field.",
-                display
-              )
+            : shortcutConventions() === "windows"
+              ? L(
+                  "%1$@ needs Ctrl or Alt: without them the key is typed into the dump or a text field.",
+                  display
+                )
+              : L(
+                  "%1$@ needs Ctrl: without it the key is typed into the dump or a text field.",
+                  display
+                )
         );
         return;
       case "reservedForCaret":
@@ -299,7 +309,11 @@ export function ShortcutsTab() {
     setMessage(undefined);
     if (picked === "custom" && choice !== "custom") {
       keepCustomShortcuts(
-        (custom ?? new CustomShortcuts(choice)).rebase(choice, toolIdentifiers())
+        (custom ?? new CustomShortcuts(choice)).rebase(
+          choice,
+          toolIdentifiers(),
+          shortcutConventions()
+        )
       );
     }
     chooseShortcuts(picked);

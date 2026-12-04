@@ -234,6 +234,9 @@ export function acceleratorFor(keyed: KeyShortcut | undefined): string | undefin
     case "forwardDelete":
       key = "Delete";
       break;
+    case "insert":
+      key = "Insert";
+      break;
     case "left":
       key = "Left";
       break;

@@ -73,6 +73,9 @@ export type Key =
   | { readonly kind: "character"; readonly character: string }
   | { readonly kind: "function"; readonly number: number }
   | { readonly kind: "forwardDelete" }
+  // @web-only Insert, the key a PC keyboard switches the typing mode with: upstream's Mac
+  // keyboards have none
+  | { readonly kind: "insert" }
   | { readonly kind: "left" }
   | { readonly kind: "right" }
   | { readonly kind: "up" }
@@ -191,6 +194,7 @@ export function shortcut(storage: string): KeyShortcut {
 /** @upstream Packages/KeyBindings/Sources/KeyBindings/KeyShortcut.swift#KeyShortcut.namedKeys */
 const NAMED_KEYS: readonly (readonly [string, string])[] = [
   ["forwardDelete", "forward-delete"],
+  ["insert", "insert"],
   ["left", "left"],
   ["right", "right"],
   ["up", "up"],

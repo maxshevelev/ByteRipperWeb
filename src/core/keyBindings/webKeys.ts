@@ -108,6 +108,8 @@ function keyOf(event: ShortcutKeyEvent, modifiers: number): Key | undefined {
   switch (name) {
     case "Delete":
       return { kind: "forwardDelete" };
+    case "Insert":
+      return { kind: "insert" };
     case "ArrowLeft":
       return { kind: "left" };
     case "ArrowRight":

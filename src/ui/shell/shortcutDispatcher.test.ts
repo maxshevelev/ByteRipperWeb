@@ -1,5 +1,6 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
+import { type DesktopFiles, installDesktopFilesForTesting } from "@/platform/desktop/desktopFiles";
 import { forgetShortcutBindings, shortcutLabel, shortcutPlatform } from "@/state/keyboardShortcuts";
 import { settingsStore } from "@/state/settingsStore";
 import {
@@ -125,6 +126,43 @@ describe("the shortcut dispatcher", () => {
     press(dump, "F3", "F3");
     expect(ran).toEqual([MenuCommandID.goTo, MenuCommandID.findNext]);
     expect(shortcutLabel(MenuCommandID.findNext)).toBe("F3");
+  });
+
+  // @web-only Alt codes, on a PC keyboard in the application for Windows
+  it("leaves Alt with the keypad's digits to a text field, which types a character by its code", () => {
+    vi.stubGlobal("navigator", { platform: "Win32", userAgent: "Windows" });
+    installDesktopFilesForTesting({} as DesktopFiles);
+    try {
+      choose(
+        "custom",
+        JSON.stringify({ base: "default", changes: { "menu.edit.go-to": "option+1" } })
+      );
+      const alt = (target: StandIn, code: string) => {
+        const event = {
+          key: "1",
+          code,
+          target,
+          metaKey: false,
+          altKey: true,
+          ctrlKey: false,
+          shiftKey: false,
+          defaultPrevented: false,
+          preventDefault() {
+            event.defaultPrevented = true;
+          },
+          stopPropagation() {},
+        };
+        dispatchShortcutKey(event as unknown as KeyboardEvent);
+      };
+      alt(field, "Numpad1");
+      expect(ran).toEqual([]);
+      alt(field, "Digit1");
+      alt(dump, "Numpad1");
+      expect(ran).toEqual([MenuCommandID.goTo, MenuCommandID.goTo]);
+    } finally {
+      vi.unstubAllGlobals();
+      installDesktopFilesForTesting();
+    }
   });
 
   it("follows a custom profile", () => {

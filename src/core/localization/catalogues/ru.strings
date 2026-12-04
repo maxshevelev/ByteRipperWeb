@@ -54,6 +54,7 @@
 "%1$@ modules" = "модулей: %1$@";
 "%1$@ moves the caret in the dump and cannot be given to a command." = "%1$@ перемещает курсор в дампе, назначить это сочетание команде нельзя.";
 "%1$@ needs Ctrl: without it the key is typed into the dump or a text field." = "Для %1$@ нужна клавиша Ctrl: без неё клавиша вводится в дамп или в текстовое поле.";
+"%1$@ needs Ctrl or Alt: without them the key is typed into the dump or a text field." = "Для %1$@ нужна клавиша Ctrl или Alt: без них клавиша вводится в дамп или в текстовое поле.";
 "%1$@ needs ⌘ or ⌃: without them the key is typed into the dump or a text field." = "Для %1$@ нужна клавиша ⌘ или ⌃: без неё клавиша вводится в дамп или в текстовое поле.";
 "%1$@ not computed" = "%1$@ не вычисляется";
 "%1$@ of %2$@" = "%1$@ из %2$@";

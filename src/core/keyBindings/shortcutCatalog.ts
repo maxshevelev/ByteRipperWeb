@@ -194,6 +194,53 @@ export const STANDARD_SHORTCUTS: ReadonlyMap<string, KeyShortcut> = keys({
 });
 
 /**
+ * Whose conventions the Default profile follows: a Mac's, as upstream's does, or a Windows
+ * application's — the desktop shell on Windows, where the Mac's keys with Ctrl for ⌘ read as a
+ * port.
+ *
+ * @web-only upstream runs on a Mac alone
+ */
+export type ShortcutConventions = "mac" | "windows";
+
+/**
+ * What a Windows application's keys change against Default; `null` takes a command's shortcut
+ * away. Ctrl+F4 closes the document in front and Alt+F4 the window; Ctrl+Y is Redo, F3 Find
+ * Next, Ctrl+G Go To, F1 the help, Alt+← and Alt+→ Back and Forward, Insert the typing mode. A
+ * Ctrl+Alt+letter chord is AltGr on many layouts there — `ś` on Polish for Ctrl+Alt+S — and so
+ * no command's key: those commands take Ctrl+Shift instead, and the minimap's overview, with no
+ * such key free, takes none. A Mac's Hide, Quit, Minimize and ⌃⌘F take none either. HxD's
+ * changes apply over these.
+ *
+ * @web-only `Design/KEYBOARD_SHORTCUTS.md`, "Default on Windows"
+ */
+export const WINDOWS_CHANGES: ReadonlyMap<string, KeyShortcut | null> = new Map<
+  string,
+  KeyShortcut | null
+>([
+  [MenuCommandID.close, shortcut("primary+F4")],
+  [MenuCommandID.closeWindow, shortcut("option+F4")],
+  [MenuCommandID.redo, shortcut("primary+y")],
+  [MenuCommandID.findNext, shortcut("F3")],
+  [MenuCommandID.findPrevious, shortcut("shift+F3")],
+  [MenuCommandID.goTo, shortcut("primary+g")],
+  [MenuCommandID.helpBook, shortcut("F1")],
+  [MenuCommandID.back, shortcut("option+left")],
+  [MenuCommandID.forward, shortcut("option+right")],
+  [MenuCommandID.insertMode, shortcut("insert")],
+  [MenuCommandID.compareWith, shortcut("shift+primary+o")],
+  [MenuCommandID.copyToOtherPane, shortcut("shift+primary+c")],
+  [MenuCommandID.bookmarks, shortcut("shift+primary+b")],
+  [MenuCommandID.paneLayout, shortcut("shift+primary+l")],
+  [MenuCommandID.segments, shortcut("shift+primary+e")],
+  [MenuCommandID.minimapOverview, null],
+  // A Mac's: Windows hides, quits and minimizes otherwise, and has no ⌃ for full screen.
+  [MenuCommandID.hide, null],
+  [MenuCommandID.quit, null],
+  [MenuCommandID.minimize, null],
+  [MenuCommandID.fullScreen, null],
+]);
+
+/**
  * What HxD changes against Default; `null` takes a command's shortcut away.
  *
  * From HxD's Edit and Search menus. Its commands this app has no counterpart
@@ -226,7 +273,8 @@ export const HXD_CHANGES: ReadonlyMap<string, KeyShortcut | null> = new Map<
 /**
  * Every shortcut of a profile. `toolIdentifiers` are the Tools menu's
  * tool-modules in its order: they take primary+1 to primary+9 in every
- * profile, as many as there are digits for.
+ * profile, as many as there are digits for. `conventions` is whose keys Default follows (see
+ * {@link ShortcutConventions}).
  *
  * @upstream Packages/KeyBindings/Sources/KeyBindings/ShortcutCatalog.swift#ShortcutCatalog
  * @upstream Packages/KeyBindings/Sources/KeyBindings/ShortcutCatalog.swift#ShortcutCatalog.bindings
@@ -234,9 +282,16 @@ export const HXD_CHANGES: ReadonlyMap<string, KeyShortcut | null> = new Map<
  */
 export function catalogueBindings(
   profile: ShortcutProfileID,
-  toolIdentifiers: readonly string[]
+  toolIdentifiers: readonly string[],
+  conventions: ShortcutConventions = "mac"
 ): Map<string, KeyShortcut> {
   const result = new Map(STANDARD_SHORTCUTS);
+  if (conventions === "windows") {
+    for (const [command, keyed] of WINDOWS_CHANGES) {
+      if (keyed === null) result.delete(command);
+      else result.set(command, keyed);
+    }
+  }
   toolIdentifiers.slice(0, 9).forEach((identifier, index) => {
     result.set(
       toolCommand(identifier),

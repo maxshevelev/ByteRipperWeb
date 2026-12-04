@@ -1,11 +1,13 @@
 import { isArrow, type KeyShortcut, MOD } from "@/core/keyBindings/keyShortcut";
+import type { ShortcutConventions } from "@/core/keyBindings/shortcutCatalog";
 import type { ShortcutPlatform } from "@/core/keyBindings/shortcutDisplay";
 
 /**
  * Why a shortcut cannot be given to a command.
  *
  * - `needsCommandModifier` — a key that types (a letter, a digit, a sign) or an
- *   arrow, pressed without primary or ⌃. It belongs to whatever has the focus:
+ *   arrow, pressed without primary or ⌃ — or, where Default follows Windows (the desktop shell
+ *   on a PC), Alt. It belongs to whatever has the focus:
  *   the dump takes hex digits and arrows as edits and moves, and a text field
  *   takes every one of them.
  * - `reservedForCaret` — primary+arrow and primary+Shift+arrow move the caret in
@@ -31,16 +33,26 @@ export type ShortcutProblem = "needsCommandModifier" | "reservedForCaret" | "una
  */
 export function shortcutProblem(
   keyed: KeyShortcut,
-  platform: ShortcutPlatform = "mac"
+  platform: ShortcutPlatform = "mac",
+  conventions: ShortcutConventions = "mac"
 ): ShortcutProblem | undefined {
   const modifiers = keyed.modifiers;
   if (platform === "windows" && (modifiers & MOD.control) !== 0) return "unavailableOnPlatform";
   switch (keyed.key.kind) {
     case "function":
     case "forwardDelete":
+    case "insert":
       return undefined;
     default: {
-      if ((modifiers & (MOD.primary | MOD.control)) === 0) return "needsCommandModifier";
+      // In a Windows application Alt makes a command's key as Ctrl does — Alt+← for Back, as
+      // everywhere there — where a Mac's ⌥ only types another character, and a browser keeps
+      // Alt with a letter for its own menus.
+      // @web-only upstream's rules are a Mac's
+      const commandModifiers =
+        conventions === "windows"
+          ? MOD.primary | MOD.control | MOD.option
+          : MOD.primary | MOD.control;
+      if ((modifiers & commandModifiers) === 0) return "needsCommandModifier";
       const onlyPrimaryAndShift = (modifiers & ~(MOD.primary | MOD.shift)) === 0;
       if (isArrow(keyed.key) && (modifiers & MOD.primary) !== 0 && onlyPrimaryAndShift) {
         return "reservedForCaret";
