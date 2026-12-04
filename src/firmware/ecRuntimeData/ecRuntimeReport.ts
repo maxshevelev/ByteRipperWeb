@@ -17,7 +17,6 @@ import {
   ecKnowsEventCodes,
   ecSettingsChangeTokenPending,
   ecTopSwapRequested,
-  isOverflowEvent,
 } from "@/firmware/ecRuntimeData/ecRuntimeData";
 
 /** @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift#ECRuntimeReport.Value */
@@ -255,7 +254,7 @@ export function ecRuntimeReport(
 
   const slot = (event: ECEvent): string => {
     const at = hexText(Layout.eventLog + event.slot * Layout.eventRecordSize);
-    const where = isOverflowEvent(event)
+    const where = event.isOverflow
       ? LIn("Overflow slot at %1$@", language, at)
       : LIn("Slot %1$@ at %2$@", language, String(event.slot), at);
     const bytes = event.raw.map((one) => one.toString(16).toUpperCase().padStart(2, "0"));
@@ -272,7 +271,7 @@ export function ecRuntimeReport(
       event.code === 0x66 &&
       next !== undefined &&
       next.code === 0x01 &&
-      !isOverflowEvent(next)
+      !next.isOverflow
     ) {
       shown.push([event, next]);
       index += 2;
@@ -306,7 +305,7 @@ export function ecRuntimeReport(
         )
       );
     }
-    if (isOverflowEvent(event)) {
+    if (event.isOverflow) {
       explanation.push(
         LIn(
           "The record lies in the overflow slot, past the log: every record written after it overwrites it there.",
@@ -325,7 +324,7 @@ export function ecRuntimeReport(
     if (shutdown !== undefined) explanation.push(slot(shutdown));
     return { number: number + 1, code, meaning, data: data.join(", "), explanation };
   });
-  const recordsWritten = runtime.events.filter((event) => !isOverflowEvent(event)).length;
+  const recordsWritten = runtime.events.filter((event) => !event.isOverflow).length;
   const logRecords = ecBoardLogRecords(runtime.board);
   const notes = [
     LIn("%1$@ of %2$@ records written", language, String(recordsWritten), String(logRecords)),

@@ -14,7 +14,6 @@ import {
   ecRuntimeBoard,
   ecSettingsChangeTokenPending,
   ecTopSwapRequested,
-  isOverflowEvent,
   ECRuntimeLayout as Layout,
   NM_D711_LOG_PUSH,
   readECRuntimeData,
@@ -169,7 +168,7 @@ describe("the run-time data of an EC chip read", () => {
       LEGION_NM_D711
     );
     expect(overflow.events.length).toBe(29);
-    expect(isOverflowEvent(overflow.events.at(-1) as (typeof overflow.events)[number])).toBe(true);
+    expect(overflow.events.at(-1)?.isOverflow).toBe(true);
     expect(ecEventLogOverflows(overflow)).toBe(true);
     // NM-D562's defect.
     expect(ecEventLogStopsRecording(overflow)).toBe(false);
@@ -302,6 +301,24 @@ describe("the run-time data of an EC chip read", () => {
       LEGION_NM_D562
     );
     expect(ecEventLogStopsRecording(fine)).toBe(false);
+  });
+
+  // NM-D562's slot 28 is an ordinary record of its 32, not NM-D711's overflow slot:
+  // with 29 records and with a full log, none is in an overflow slot and every record
+  // counts.
+  // @upstream Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift#ECRuntimeDataTests.testNMD562sSlot28IsAnOrdinaryRecord
+  it.each([29, 32])("reads NM-D562's slot 28 as an ordinary record, with %i records", (count) => {
+    const records = Array.from({ length: count }, () => [0x01, 0x30, 0x40]);
+    const found = runtime(
+      read((bytes) => log(records, bytes)),
+      LEGION_NM_D562
+    );
+    expect(found.events.length).toBe(count);
+    expect(found.events.some((event) => event.isOverflow)).toBe(false);
+    expect(ecEventLogOverflows(found)).toBe(false);
+    const report = ecRuntimeReport(found, undefined, "en");
+    expect(report.recordsWritten).toBe(count);
+    expect(report.eventLogNote).not.toContain("overflow");
   });
 
   // Values read off bytes of another layout would be wrong: none are given.

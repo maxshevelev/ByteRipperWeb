@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "8ae707aad2d1e85b78e563ef1ff8c547915c3bee",
-  "baselineNote": "Set 0.11, and say in the README what it is (2026-12-04)"
+  "baseCommit": "35c42f682bc61e336215ef655ac3311b98ee233f",
+  "baselineNote": "EC run-time data: isOverflow is read-only outside the package (2026-12-04)"
 }

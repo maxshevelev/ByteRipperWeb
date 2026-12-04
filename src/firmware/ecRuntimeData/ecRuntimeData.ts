@@ -180,15 +180,15 @@ export interface ECEvent {
   readonly meaning: ECEventMeaning | undefined;
   /** @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeData.swift#ECRuntimeData.Event.raw */
   readonly raw: readonly number[];
+  /**
+   * NM-D711: the record lies in the overflow slot. Set where the record is read, by
+   * the board: NM-D562's slot 28 is an ordinary record of its 32, so the slot number
+   * alone cannot say it.
+   *
+   * @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeData.swift#ECRuntimeData.Event.isOverflow
+   */
+  readonly isOverflow: boolean;
 }
-
-/**
- * NM-D711: the record lies in the overflow slot.
- *
- * @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeData.swift#ECRuntimeData.Event.isOverflow
- */
-export const isOverflowEvent = (event: ECEvent): boolean =>
-  event.slot === ECRuntimeLayout.nmD711Records;
 
 /**
  * What the embedded controller wrote in its own flash, read from a dump of the
@@ -345,7 +345,7 @@ export function ecEventLogStopsRecording(runtime: ECRuntimeData): boolean {
  */
 export function ecEventLogOverflows(runtime: ECRuntimeData): boolean {
   const last = runtime.events[runtime.events.length - 1];
-  return last !== undefined && isOverflowEvent(last);
+  return last !== undefined && last.isOverflow;
 }
 
 /**
@@ -434,7 +434,8 @@ const recordAt = (bytes: Uint8Array, at: number): number[] =>
 const eventOf = (
   slot: number,
   record: readonly number[],
-  table: ReadonlyMap<number, ECEventMeaning>
+  table: ReadonlyMap<number, ECEventMeaning>,
+  isOverflow = false
 ): ECEvent => {
   const code = record[1] as number;
   const cpu = record[2] as number;
@@ -446,6 +447,7 @@ const eventOf = (
     gpuTemperature: gpu === 0 ? undefined : gpu,
     meaning: table.get(code),
     raw: record,
+    isOverflow,
   };
 };
 
@@ -516,7 +518,7 @@ export function readECRuntimeData(bytes: Uint8Array, firmware: string): ECRuntim
   if (board === "legionNMD711" && bytes[Layout.overflowSlot] !== 0xff) {
     const record = recordAt(bytes, Layout.overflowSlot);
     if (record[0] !== Layout.overflowSlot - Layout.eventLog) return undefined;
-    events.push(eventOf(records, record, table));
+    events.push(eventOf(records, record, table, true));
   }
 
   // A build told only by its log routine whose log NM-D711 could not have written — a
