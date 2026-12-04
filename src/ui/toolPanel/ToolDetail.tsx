@@ -911,14 +911,22 @@ export function DetailFields({
 function HelpRowButton({
   help,
   onHelp,
+  variant = "help",
 }: {
   readonly help: FieldHelp;
   readonly onHelp: ((help: FieldHelp, button: HTMLElement) => void) | undefined;
+  /**
+   * A field's `?` in the glyph's quiet colour, or a table row's (i) in the link colour.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableRow.infoImage
+   */
+  readonly variant?: "help" | "info";
 }) {
   return (
     <button
       type="button"
       className="tool-detail-row-help"
+      data-info={variant === "info" ? "" : undefined}
       aria-label={help.buttonName}
       title={help.buttonTooltip}
       onClick={(event) => onHelp?.(help, event.currentTarget)}
@@ -1138,15 +1146,28 @@ function DetailTableView({
   const sections = table.sections ?? [];
   // The popover a row's (i) opened, so the next one replaces it.
   // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.fieldHelpPopover
-  const [shownInfo, setShownInfo] = useState<
-    { readonly help: FieldHelp; readonly anchor: HTMLElement } | undefined
+  const [openedInfo, setShownInfo] = useState<
+    | {
+        readonly help: FieldHelp;
+        readonly anchor: HTMLElement;
+        readonly rows: DetailTable["rows"];
+      }
+    | undefined
   >();
+  // Only over the rows it was opened from: another node's detail — chosen from the Agent
+  // window, its table of the same title — closes it rather than keep the last node's words.
+  const shownInfo = openedInfo?.rows === table.rows ? openedInfo : undefined;
   const infoColumn = table.infoColumn ?? 0;
 
   const header = (key: string) => (
     <tr key={key}>
-      {table.columns.map((column) => (
-        <th key={column} scope="col" className="tool-detail-grid-head">
+      {table.columns.map((column, at) => (
+        <th
+          key={column}
+          scope="col"
+          className="tool-detail-grid-head"
+          data-last={at === table.columns.length - 1 ? "" : undefined}
+        >
           {column}
         </th>
       ))}
@@ -1203,7 +1224,8 @@ function DetailTableView({
                 at !== infoColumn || info === undefined ? null : (
                   <HelpRowButton
                     help={info}
-                    onHelp={(help, anchor) => setShownInfo({ help, anchor })}
+                    variant="info"
+                    onHelp={(help, anchor) => setShownInfo({ help, anchor, rows: table.rows })}
                   />
                 )
               }
@@ -1316,6 +1338,13 @@ function DetailTableView({
             <table
               className="tool-detail-grid"
               data-sections={sections.length > 0 ? "" : undefined}
+              // Every column as wide as its widest cell; the last one gives way, against
+              // the list's edge only.
+              style={{
+                gridTemplateColumns: `${"max-content ".repeat(
+                  Math.max(0, table.columns.length - 1)
+                )}minmax(0, max-content)`,
+              }}
             >
               <tbody>{body()}</tbody>
             </table>

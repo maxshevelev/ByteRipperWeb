@@ -3957,6 +3957,11 @@ button.uefi-title {
   user-select: none;
 }
 
+/* A table row's (i) is in the link colour: what it opens is more of the row. */
+.tool-detail-row-help[data-info] {
+  color: var(--accent);
+}
+
 .tool-detail-row-help svg {
   width: 1em;
   height: 1em;
@@ -4111,8 +4116,27 @@ button.uefi-title {
   display: none;
 }
 
+/* A table is a grid, not a table box, so its last column can give way: as wide as its
+   columns and no wider, every column as wide as its widest cell — and, in a list narrower
+   than that, the last one cut short against the list's edge, never before it. A table box
+   cannot, a cell that does not wrap being as wide as its text there whatever the room. The
+   rows and the body are only the grid's lines (`display: contents`); what reads a row reads
+   the elements, which stay a table's. The tracks come with the table
+   (`grid-template-columns`), which knows how many columns it has. */
 .tool-detail-grid {
-  border-collapse: collapse;
+  display: grid;
+  width: max-content;
+  max-width: 100%;
+}
+
+.tool-detail-grid > tbody,
+.tool-detail-grid tr {
+  display: contents;
+}
+
+/* A section's line runs across every column, as its `colspan` says. */
+.tool-detail-section-cell {
+  grid-column: 1 / -1;
 }
 
 /* Classes on the cells rather than element selectors, so these never compete
@@ -4141,8 +4165,9 @@ button.uefi-title {
 }
 
 /* The last column gives way before the others do: cut short, whole on hover. */
+.tool-detail-grid-head[data-last],
 .tool-detail-grid-cell[data-last] {
-  max-width: 40ch;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

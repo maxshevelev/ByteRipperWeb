@@ -1,9 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sourceOver } from "@/firmware/byteSource";
+import { ECRuntimeLayout, NM_D711_LOG_PUSH } from "@/firmware/ecRuntimeData/ecRuntimeData";
 import { FIT } from "@/firmware/fit/fitEntry";
 import { readFitTable } from "@/firmware/fit/fitTable";
 import { ImageReader } from "@/firmware/imageReader";
 import { LenovoDMIFormat, smbiosKey } from "@/firmware/lenovoDmi/lenovoDmiFormat";
+import { syntheticECImage } from "@/firmware/testing/ecImages";
 import { APPLE_SERIAL, appleImage } from "@/firmware/testing/testAppleDMI";
 import { BootGuardImage, bootPolicyV1 } from "@/firmware/testing/testBootGuard";
 import { fitImage, fitMicrocode } from "@/firmware/testing/testFit";
@@ -631,5 +633,25 @@ describe("an edit of the FIT over a tree nobody has opened", () => {
     expect(tree.allNodes.some((node) => node.kind === "nonUEFIData")).toBe(false);
     expect(tree.diagnostics.filter((one) => one.detail.kind === "checksumMismatch")).toEqual([]);
     expect(readFitTable(new ImageReader(sourceOver(edited)), tree).problems).toEqual([]);
+  });
+});
+
+describe("an EC chip read's run-time data in the detail", () => {
+  // The worker's lazily built tree answers the part's detail with the tables, as a parse of
+  // the whole image does.
+  // @web-only the detail is built in the worker, over the tree it has opened so far
+  it("follows the run-time part's rows with its tables", () => {
+    const bytes = syntheticECImage(ECRuntimeLayout.chipSize);
+    bytes.set(NM_D711_LOG_PUSH, 0x11436);
+    bytes.set([0, 0x66, 0x30, 0x40, 4, 0x01, 0, 0], ECRuntimeLayout.eventLog);
+    const roots = open(bytes);
+    const parts = roots[0]?.children.length === 0 ? expand([0]) : (roots[0]?.children ?? []);
+    const at = parts.findIndex((one) => one.name === "EC run-time data");
+    expect(at).toBeGreaterThan(-1);
+    const detail = ask({ kind: "firmwareDetail", id: ++job, node: [0, at] }, "firmwareDetail");
+    expect(detail.detail.tables.map((table) => table.title)).toEqual([
+      "Run-time data",
+      "Event log · 0x2B800",
+    ]);
   });
 });
