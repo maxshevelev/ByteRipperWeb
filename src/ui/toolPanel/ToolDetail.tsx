@@ -1082,13 +1082,32 @@ function breakingAtUnderscores(text: string): ReactNode {
 }
 
 /**
+ * The grid's tracks: every column as wide as its widest cell, and the one that gives way
+ * between nothing — or, wrapping, its floor (`.tool-detail-grid-cell[data-wraps]`) — and
+ * its widest cell: the last column, or the wrapping one.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableView.fit
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableView.narrowestWrap
+ * @upstream-differs the browser's grid gives the wrapping column what the others leave,
+ * where upstream works the width out at each layout
+ */
+export function gridColumns(count: number, wraps: number | undefined): string {
+  return Array.from({ length: count }, (_, at) => {
+    if (wraps === undefined) return at === count - 1 ? "minmax(0, max-content)" : "max-content";
+    return at === wraps ? "minmax(auto, max-content)" : "max-content";
+  }).join(" ");
+}
+
+/**
  * A table block: a glyph and a heading, a header line, and the cells — as wide
  * as what is in it, so a two-column table of short values reads as a table
  * rather than as two columns at opposite edges.
  *
  * The last column gives way when the list is narrower — cut short, whole on
  * hover — and the others keep their width: a column of numbers squeezed to one
- * letter says nothing.
+ * letter says nothing. In a table with a wrapping column (`DetailTable.wrapColumn`)
+ * that column gives way instead, its words running onto further lines, down to a
+ * few words a line; only past that does the table run past the list.
  *
  * A table with sections draws each under a line of its own with a disclosure
  * triangle, folded until the reader opens it; the rows of every section line up in the
@@ -1158,6 +1177,15 @@ function DetailTableView({
   // window, its table of the same title — closes it rather than keep the last node's words.
   const shownInfo = openedInfo?.rows === table.rows ? openedInfo : undefined;
   const infoColumn = table.infoColumn ?? 0;
+  // A table with a wrapping column fits the list's width by wrapping it; one without cuts
+  // its last column short.
+  const wraps =
+    sections.length === 0 &&
+    table.wrapColumn !== undefined &&
+    table.wrapColumn < table.columns.length
+      ? table.wrapColumn
+      : undefined;
+  const cutsLast = wraps === undefined;
 
   const header = (key: string) => (
     <tr key={key} {...GRID_ROLES.row}>
@@ -1167,7 +1195,8 @@ function DetailTableView({
           {...GRID_ROLES.columnheader}
           scope="col"
           className="tool-detail-grid-head"
-          data-last={at === table.columns.length - 1 ? "" : undefined}
+          data-last={cutsLast && at === table.columns.length - 1 ? "" : undefined}
+          data-wraps={at === wraps ? "" : undefined}
         >
           {column}
         </th>
@@ -1198,10 +1227,11 @@ function DetailTableView({
               className="tool-detail-grid-cell"
               data-tone={one === undefined || one.tone === "plain" ? undefined : one.tone}
               data-strong={one?.isStrong === true ? "" : undefined}
-              data-last={at === table.columns.length - 1 ? "" : undefined}
+              data-last={cutsLast && at === table.columns.length - 1 ? "" : undefined}
+              data-wraps={at === wraps ? "" : undefined}
               data-link={at === linkColumn ? "" : undefined}
               data-first-of-sections={sectioned ? "" : undefined}
-              title={at === table.columns.length - 1 ? one?.text : undefined}
+              title={cutsLast && at === table.columns.length - 1 ? one?.text : undefined}
             >
               {/* A link leads only from its own zone — the link cell's text, under a
                   pointing hand, with what it does under the pointer — and a click
@@ -1354,12 +1384,9 @@ function DetailTableView({
               className="tool-detail-grid"
               data-sections={sections.length > 0 ? "" : undefined}
               // Every column as wide as its widest cell; the last one gives way, against
-              // the list's edge only.
-              style={{
-                gridTemplateColumns: `${"max-content ".repeat(
-                  Math.max(0, table.columns.length - 1)
-                )}minmax(0, max-content)`,
-              }}
+              // the list's edge only — or, in a table with a wrapping column, that one
+              // does, by wrapping, and grows back to its widest cell as the list widens.
+              style={{ gridTemplateColumns: gridColumns(table.columns.length, wraps) }}
             >
               <tbody>{body()}</tbody>
             </table>

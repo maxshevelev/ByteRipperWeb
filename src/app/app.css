@@ -4173,6 +4173,17 @@ button.uefi-title {
   white-space: nowrap;
 }
 
+/* A wrapping column — what an EC event means — runs onto as many lines as its words
+   need, so the table fits the list instead of cutting its last column short. It is never
+   made narrower than a few words a line: upstream's 80 points at its 11-point text, in
+   `em` so it follows the zoom. A word longer than the column — a run of hex — breaks at
+   its edge rather than pushing the table past the list. */
+.tool-detail-grid-head[data-wraps],
+.tool-detail-grid-cell[data-wraps] {
+  min-width: calc(80em / 11);
+  overflow-wrap: anywhere;
+}
+
 /* A value that stands out from the ones around it — a strap field this board's build set
    away from the tool's default — in bold. */
 .tool-detail-grid-cell[data-strong] {

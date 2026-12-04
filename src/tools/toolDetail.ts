@@ -158,6 +158,18 @@ export interface DetailTable {
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.infoColumn
    */
   readonly infoColumn?: number | undefined;
+  /**
+   * The column whose words wrap onto further lines so that the table fits the panel's
+   * width — words that explain a row, of any length, such as what an EC event means.
+   * Absent for a table whose last column is cut short instead.
+   *
+   * Ignored in a table with sections: a row wraps one column, and there that column is the
+   * first, which wraps at a fixed limit so that one long field name does not push every
+   * value to the right.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.wrapColumn
+   */
+  readonly wrapColumn?: number | undefined;
 }
 
 /**

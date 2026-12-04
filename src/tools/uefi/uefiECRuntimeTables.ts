@@ -64,6 +64,7 @@ export function ecRuntimeTables(
         buttonName: LIn("What the value means", language),
       })),
       infoColumn: 0,
+      wrapColumn: 2,
     });
   }
   if (only === undefined || only === ECAreaKind.eventLog)
@@ -98,6 +99,9 @@ export function ecRuntimeLogTable(report: ECRuntimeReport, language: AppLanguage
       buttonName: LIn("What the event means", language),
     })),
     infoColumn: 1,
+    // What an event means can run to a sentence: it wraps, and the table stays within
+    // the panel.
+    wrapColumn: 2,
   };
 }
 

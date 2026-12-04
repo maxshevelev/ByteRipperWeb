@@ -52,6 +52,8 @@ describe("the EC run-time data tables", () => {
       ["Auto power-on", "0xFF (erased)", "Not armed"],
     ]);
     expect(tables[0]?.rowInfo?.length).toBe(5);
+    // What a value or an event means wraps, so each table fits the panel's width.
+    expect(tables.map((table) => table.wrapColumn)).toEqual([2, 2]);
     expect(tables[0]?.rows[0]?.[2]?.tone).toBe("quiet");
     expect(texts(tables[1])).toEqual([
       [
