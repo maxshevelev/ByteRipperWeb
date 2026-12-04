@@ -1160,10 +1160,11 @@ function DetailTableView({
   const infoColumn = table.infoColumn ?? 0;
 
   const header = (key: string) => (
-    <tr key={key}>
+    <tr key={key} {...GRID_ROLES.row}>
       {table.columns.map((column, at) => (
         <th
           key={column}
+          {...GRID_ROLES.columnheader}
           scope="col"
           className="tool-detail-grid-head"
           data-last={at === table.columns.length - 1 ? "" : undefined}
@@ -1178,7 +1179,11 @@ function DetailTableView({
     const target = table.rowTargets?.[rowIndex];
     const info = table.rowInfo?.[rowIndex];
     return (
-      <tr key={positional(rowIndex, "row")} data-closes-section={closesSection ? "" : undefined}>
+      <tr
+        key={positional(rowIndex, "row")}
+        {...GRID_ROLES.row}
+        data-closes-section={closesSection ? "" : undefined}
+      >
         {/* By column, whose names are unique in a table. A permission is read by its
             colour as much as by its word — a column of green with one red in it answers
             at a glance. */}
@@ -1189,6 +1194,7 @@ function DetailTableView({
           return (
             <td
               key={column}
+              {...GRID_ROLES.cell}
               className="tool-detail-grid-cell"
               data-tone={one === undefined || one.tone === "plain" ? undefined : one.tone}
               data-strong={one?.isStrong === true ? "" : undefined}
@@ -1243,8 +1249,16 @@ function DetailTableView({
     for (const section of sections) {
       const isOpen = openSections.has(section.title);
       lines.push(
-        <tr key={`section\u0000${section.title}`} className="tool-detail-section">
-          <td colSpan={table.columns.length} className="tool-detail-section-cell">
+        <tr
+          key={`section\u0000${section.title}`}
+          {...GRID_ROLES.row}
+          className="tool-detail-section"
+        >
+          <td
+            {...GRID_ROLES.cell}
+            colSpan={table.columns.length}
+            className="tool-detail-section-cell"
+          >
             {/* The section's line is its switch, all of it but the link. A double click is
                 two presses, and the second would fold back what the first opened: only
                 the first press of one is the switch. */}
@@ -1336,6 +1350,7 @@ function DetailTableView({
         !open ? null : (
           <>
             <table
+              {...GRID_ROLES.table}
               className="tool-detail-grid"
               data-sections={sections.length > 0 ? "" : undefined}
               // Every column as wide as its widest cell; the last one gives way, against
@@ -1400,6 +1415,20 @@ function FieldHelpPopover({
     </HelpPopover>
   );
 }
+
+/**
+ * The roles a detail table's elements have by themselves, said again: the table is laid out
+ * as a grid (`display: grid`, its body and rows `display: contents`, in the stylesheet), and
+ * some engines — Safari, older Chromium — then no longer read it as a table. Spread rather
+ * than written as attributes, which the linter would take for the redundant roles they are
+ * everywhere else.
+ */
+const GRID_ROLES = {
+  table: { role: "table" },
+  row: { role: "row" },
+  columnheader: { role: "columnheader" },
+  cell: { role: "cell" },
+} as const;
 
 /**
  * The mark before a value that is a check that passed — upstream's `checkmark`,
