@@ -1,9 +1,17 @@
+import { LocalizedText } from "@/core/localization/localization";
+import { ecFirmwareOf, isECImage } from "@/firmware/ecImage/ecFirmware";
+import { type ECPart, ECPartKind, ecFirmwareParts, ecPartKind } from "@/firmware/ecImage/ecParts";
+import {
+  type ECRuntimeData,
+  ecAreaName,
+  readECRuntimeData,
+} from "@/firmware/ecRuntimeData/ecRuntimeData";
 import type { ImageRange, ImageReader } from "@/firmware/imageReader";
 import { guidEquals } from "@/firmware/uefi/efiGuid";
 import { FlashDeviceMap } from "@/firmware/uefi/flashDeviceMapFormat";
 import { readITEFirmware } from "@/firmware/uefi/iteFirmware";
 import type { Parser } from "@/firmware/uefi/parserState";
-import { makeNode, type UEFINode } from "@/firmware/uefi/uefiNode";
+import { makeNode, namedBy, type UEFINode } from "@/firmware/uefi/uefiNode";
 
 /**
  * An embedded controller's firmware image, recognised by what it carries
@@ -257,6 +265,7 @@ export function readingECFirmware(
       node.kind === "flashDeviceMapRegion"
         ? node.body.end - node.body.start
         : Math.min(roundedUp(Math.max(first.written, 1)), node.body.end - node.body.start);
+    read.children = ecParts(parser, node.body);
     return read;
   }
   // Several: each row names its own, and the block names none of them.
@@ -276,6 +285,7 @@ export function readingECFirmware(
         header: { start: image.start, end: image.start },
         body: { start: image.start, end },
         isFixed: true,
+        children: ecParts(parser, { start: image.start, end }),
       })
     );
     at = end;
@@ -356,4 +366,139 @@ export function cuttingECFirmware(
       ...parser.padding(end, node.body.end, emptyByte),
     ],
   };
+}
+
+/**
+ * The parts of the EC image that `range` holds, read by `ECFirmware` from its bytes:
+ * the vectors, the signature, the code, the `.data` initializer, the erased space past
+ * the image, a chip read's run-time data. None when the bytes are not an image of a
+ * family `ecImage` knows, or hold more than the image and its erased tail.
+ *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#Parser.ecParts
+ */
+export function ecParts(parser: Parser, range: ImageRange): UEFINode[] {
+  const bytes = parser.reader.bytes(range);
+  if (bytes === undefined || !isECImage(bytes)) return [];
+  const firmware = ecFirmwareOf(bytes);
+  if (firmware === undefined) return [];
+  // A chip read whose run-time data this build can read starts that part at its first
+  // area, and cuts it into the areas.
+  const runtime = firmware.chipRead ? readECRuntimeData(bytes, firmware.sha256) : undefined;
+  const parts: ECPart[] = ecFirmwareParts(firmware);
+  const index = parts.findIndex((part) => part.kind === ECPartKind.runtimeData);
+  const old = parts[index];
+  if (runtime !== undefined && old !== undefined) {
+    // Never into the part before: an image that reaches past where the run-time data
+    // would start keeps its bytes.
+    const previous = parts[index - 1];
+    const floor = previous?.kind === ECPartKind.free ? previous.start : old.start;
+    const start = Math.max(runtime.start, floor);
+    parts[index] = { kind: ECPartKind.runtimeData, start, end: old.end };
+    if (previous?.kind === ECPartKind.free) {
+      parts[index - 1] = { kind: ECPartKind.free, start: previous.start, end: start };
+    } else if (old.start < start) {
+      parts.splice(index, 0, { kind: ECPartKind.free, start: old.start, end: start });
+    }
+  }
+  const offset = (value: number) => range.start + value;
+  return parts
+    .filter((part) => part.start < part.end)
+    .map((part) => {
+      const body = { start: offset(part.start), end: offset(part.end) };
+      return makeNode({
+        kind: "ecImagePart",
+        subtype: part.kind,
+        ...namedBy(ecImagePartName(part.kind)),
+        header: { start: body.start, end: body.start },
+        body,
+        isFixed: true,
+        isErased: part.kind === ECPartKind.free,
+        children:
+          part.kind === ECPartKind.runtimeData && runtime !== undefined
+            ? runtimeAreas(runtime, part, offset)
+            : [],
+      });
+    });
+}
+
+/**
+ * The run-time data's areas in `range`, with the erased space between them as free
+ * space.
+ *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#Parser.runtimeAreas
+ */
+function runtimeAreas(
+  runtime: ECRuntimeData,
+  range: { readonly start: number; readonly end: number },
+  offset: (value: number) => number
+): UEFINode[] {
+  const nodes: UEFINode[] = [];
+  let at = range.start;
+  const free = (end: number) => {
+    if (at >= end) return;
+    const body = { start: offset(at), end: offset(end) };
+    nodes.push(
+      makeNode({
+        kind: "ecImagePart",
+        subtype: ECPartKind.free,
+        ...namedBy(ecImagePartName(ECPartKind.free)),
+        header: { start: body.start, end: body.start },
+        body,
+        isFixed: true,
+        isErased: true,
+      })
+    );
+  };
+  for (const area of runtime.areas) {
+    if (area.start < at) continue;
+    free(area.start);
+    const body = { start: offset(area.start), end: offset(area.end) };
+    nodes.push(
+      makeNode({
+        kind: "ecRuntimeArea",
+        subtype: area.kind,
+        ...namedBy(ecAreaName(area.kind)),
+        header: { start: body.start, end: body.start },
+        body,
+        isFixed: true,
+        isErased: area.erased,
+      })
+    );
+    at = area.end;
+  }
+  free(range.end);
+  return nodes;
+}
+
+/**
+ * The kind of the EC image part `node` is; nothing for any other node.
+ *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImagePart
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImagePart.kind
+ */
+export const ecImagePartKind = (node: {
+  readonly kind: string;
+  readonly subtype?: number | undefined;
+}): ECPartKind | undefined => (node.kind === "ecImagePart" ? ecPartKind(node.subtype) : undefined);
+
+/**
+ * What a part of an EC image is called in the tree.
+ *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImagePart.name
+ */
+export function ecImagePartName(kind: ECPartKind): LocalizedText {
+  switch (kind) {
+    case ECPartKind.vectors:
+      return LocalizedText.of("Vector table");
+    case ECPartKind.signature:
+      return LocalizedText.of("Signature and version");
+    case ECPartKind.code:
+      return LocalizedText.of("Code and constants");
+    case ECPartKind.dataInitializer:
+      return LocalizedText.of("Initial values of variables");
+    case ECPartKind.free:
+      return LocalizedText.of("Free space");
+    case ECPartKind.runtimeData:
+      return LocalizedText.of("EC run-time data");
+  }
 }

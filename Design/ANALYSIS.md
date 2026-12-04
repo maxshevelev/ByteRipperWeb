@@ -148,6 +148,7 @@ How every part of the desktop app lands here. Four verdicts:
 | A row picked in a tool takes the dump to those bytes and draws the extent in the minimap | Same | |
 | Everything a tool writes goes through the editor's undo stack | Same | |
 | **UEFI Structure**: descriptor, regions, volumes, FFS files, sections, NVRAM, microcode, padding | Same | Port of `UEFIImage` (10.4k lines). |
+| An ITE EC image's parts, and a chip read's run-time data on the boards whose layout is known | Same | Port of `ECImage` and `ECRuntimeData` (upstream `03870f1b`). What of `ECImage` only the analysis server reads — the vectors' and the interrupt dispatch's layout for Ghidra (`ECLayout`), the flash references past the image — is dropped: the web edition has no analysis server, and the app never shows it. |
 | Lazy tree reading, one tree shared by all three tools | Same | The reason a 32 MB image opens instantly; ports directly. |
 | Checksum verification during the build, Fix Checksum as an undoable edit | Same | |
 | CPU-visible addresses anchored at the reset vector | Same | |

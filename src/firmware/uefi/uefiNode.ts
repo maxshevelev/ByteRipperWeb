@@ -128,6 +128,20 @@ export type UEFINodeKind =
    */
   | "ecImage"
   /**
+   * A part of an EC image the bytes say is there (`ECPart`): the vectors, the
+   * signature, the code, the `.data` initializer, the erased space past the image, a
+   * chip read's run-time data. The subtype is the part's kind. Padding to UEFITool, as
+   * the image is.
+   */
+  | "ecImagePart"
+  /**
+   * One area of a chip read's run-time data (`ECRuntimeData`): the boot-retry counter,
+   * the host flags, the event log, the auto power-on byte, or written bytes no area
+   * explains. The subtype is the area's kind. Padding to UEFITool, as the part it is in
+   * is.
+   */
+  | "ecRuntimeArea"
+  /**
    * A structure the FIT names — the table, the Startup ACM, a Boot Guard
    * manifest — read out of padding (`UEFI_IMAGE_FORMAT.md` §9). The subtype is the
    * FIT type that names it (`FITComponentKind`). Padding to UEFITool, as a map

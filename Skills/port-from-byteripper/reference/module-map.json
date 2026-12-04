@@ -625,7 +625,11 @@
         "Packages/UEFIImage/Tests/UEFIImageTests/StrapMapDataTests.swift": "src/firmware/uefi/strapMapData.test.ts",
         "DescriptorRegisterMap.swift": "src/firmware/uefi/descriptorRegisterMap.ts",
         "DescriptorRegisterMapData.swift": "src/firmware/uefi/descriptorRegisterMapData.ts",
-        "Packages/UEFIImage/Tests/UEFIImageTests/DescriptorRegisterMapDataTests.swift": "src/firmware/uefi/descriptorRegisterMapData.test.ts"
+        "Packages/UEFIImage/Tests/UEFIImageTests/DescriptorRegisterMapDataTests.swift": "src/firmware/uefi/descriptorRegisterMapData.test.ts",
+        "Packages/UEFIImage/Tests/UEFIImageTests/ECRuntimeTreeTests.swift": [
+          "src/firmware/uefi/ecRuntimeTree.test.ts",
+          "src/firmware/testing/ecImages.ts"
+        ]
       },
       "unported": {
         "Packages/UEFIImage/Sources/UEFIImage/UEFINode.swift#NodeID.init": "n/a — an object literal; there is nothing to construct",
@@ -785,6 +789,57 @@
         "Packages/UEFIImage/Sources/UEFIImage/StrapMap.swift#DescriptorStrapMap.Field.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
         "Packages/UEFIImage/Sources/UEFIImage/StrapMap.swift#DescriptorStrapMap.Reading.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
         "Packages/UEFIImage/Sources/UEFIImage/StrapMap.swift#DescriptorStrapMap.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port"
+      }
+    },
+    {
+      "swift": "Packages/ECImage",
+      "web": [
+        "src/firmware/ecImage",
+        "src/firmware/testing/ecImages.ts"
+      ],
+      "status": "ported",
+      "note": "An embedded controller's firmware image as bytes (upstream 03870f1b): the ITE NDS32 family's profile, the image recognised by its signature in either form, its extent read off the reset code's .data copy (or the last written byte), its identity hash with the byte the EC rewrites normalised, whether the slice is a chip read, and the parts the UEFI tree shows under it. NDS32Decode is the few instructions those walks need. The SHA-256 is the ME port's synchronous one (src/firmware/me/crypto/digest.ts). Swift's throwing init is a union here (readECFirmware), with ecFirmwareOf for upstream's `try?`. Left out: what only the analysis server reads — ECLayout and the flash references past the extent. Upstream's tests run over real images an environment variable names (GHIDRA_EC_MODULE, EC_D711_SPI, EC_D711_CHIP) and skip without them, as they do there.",
+      "files": {
+        "Packages/ECImage/Sources/ECImage/ECChipFamily.swift": "src/firmware/ecImage/ecChipFamily.ts",
+        "Packages/ECImage/Sources/ECImage/ECFirmware.swift": "src/firmware/ecImage/ecFirmware.ts",
+        "Packages/ECImage/Sources/ECImage/ECLayout.swift": "src/firmware/ecImage/ecFirmware.ts",
+        "Packages/ECImage/Sources/ECImage/ECParts.swift": "src/firmware/ecImage/ecParts.ts",
+        "Packages/ECImage/Sources/ECImage/NDS32Decode.swift": "src/firmware/ecImage/nds32Decode.ts",
+        "Packages/ECImage/Tests/ECImageTests/ECFirmwareTests.swift": [
+          "src/firmware/ecImage/ecFirmware.test.ts",
+          "src/firmware/testing/ecImages.ts"
+        ]
+      },
+      "unported": {
+        "Packages/ECImage/Sources/ECImage/ECLayout.swift#*": "n/a — the analysis server's review of the image in Ghidra; nothing in the app reads it (GAPS § 2.1)",
+        "Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.FlashReference*": "n/a — the analysis server's review of the image in Ghidra; nothing in the app reads it (GAPS § 2.1)",
+        "Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.referencesPastExtent": "n/a — the analysis server's review of the image in Ghidra; nothing in the app reads it (GAPS § 2.1)",
+        "Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.storesFlashAddress": "n/a — the analysis server's review of the image in Ghidra; nothing in the app reads it (GAPS § 2.1)",
+        "Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.layout": "n/a — the analysis server's review of the image in Ghidra; nothing in the app reads it (GAPS § 2.1)",
+        "Packages/ECImage/Tests/ECImageTests/ECFirmwareTests.swift#ECFirmwareTests.testLayout": "n/a — the analysis server's review of the image in Ghidra; nothing in the app reads it (GAPS § 2.1)",
+        "Packages/ECImage/Tests/ECImageTests/ECFirmwareTests.swift#ECFirmwareTests.testReferencesPastTheExtent": "n/a — the analysis server's review of the image in Ghidra; nothing in the app reads it (GAPS § 2.1)"
+      }
+    },
+    {
+      "swift": "Packages/ECRuntimeData",
+      "web": [
+        "src/firmware/ecRuntimeData",
+        "src/firmware/testing/ecImages.ts"
+      ],
+      "status": "ported",
+      "note": "What an EC wrote in its own flash, read from a chip read with no analysis (upstream 03870f1b): the run-time data of the Lenovo Legion NM-D562, NM-D563 and NM-D711 firmwares, the board told by the module's SHA-256 or, for a build no review has seen, by NM-D711's event-log routine in its code; the event codes' meanings per board; and the report the UEFI detail draws. The report takes the language as upstream's does and says its words through LIn, so a test asks for English whatever the app speaks. Every one of upstream's tests; the real chip reads come from the folder EC_CHIP_READS names and skip without it.",
+      "files": {
+        "Packages/ECRuntimeData/Sources/ECRuntimeData/ECEventTable.swift": "src/firmware/ecRuntimeData/ecEventTable.ts",
+        "Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeData.swift": "src/firmware/ecRuntimeData/ecRuntimeData.ts",
+        "Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift": "src/firmware/ecRuntimeData/ecRuntimeReport.ts",
+        "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift": [
+          "src/firmware/ecRuntimeData/ecRuntimeData.test.ts",
+          "src/firmware/testing/ecImages.ts"
+        ]
+      },
+      "unported": {
+        "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift#ECRuntimeDataTests.Layout": "n/a — test scaffolding: an import alias here",
+        "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift#ECRuntimeDataTests.d562": "n/a — test scaffolding: the constant is imported"
       }
     },
     {
@@ -1319,7 +1374,10 @@
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIContentResultsView.swift": "src/tools/uefi/UefiContentResults.tsx",
         "Modules/UEFITool/Sources/UEFITool/UEFIAppleDMIDetail.swift": "src/tools/uefi/uefiAppleDMIDetail.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFIDMIEntries.swift": "src/tools/uefi/uefiDMIEntries.ts",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFIAppleDMIDetailTests.swift": "src/tools/uefi/uefiVendorDMIDetail.test.ts"
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIAppleDMIDetailTests.swift": "src/tools/uefi/uefiVendorDMIDetail.test.ts",
+        "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeTables.swift": "src/tools/uefi/uefiECRuntimeTables.ts",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift": "src/tools/uefi/uefiECRuntimeTables.test.ts",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift": "src/ui/toolPanel/ToolDetail.tsx"
       },
       "unported": {
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentNodeData.swift#UEFIAgentNodeData.Bytes*": "n/a — a plain record here (`NodeBytes`)",
@@ -1415,7 +1473,8 @@
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.findPreviousMatch": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFISearchBar.swift#UEFISearchBar.iconPointSize": "n/a — the glyphs are the Find bar's SVGs (findGlyphs.tsx), sized there",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.nodeMenuTitlesForTesting": "n/a — a test seam",
-        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port"
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.Layout": "n/a — test scaffolding: an import alias here"
       }
     },
     {

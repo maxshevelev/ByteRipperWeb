@@ -4224,6 +4224,12 @@ button.uefi-title {
   font-weight: 600;
 }
 
+/* Words that explain the row rather than state its value, in the secondary colour: what an
+   EC chip read's value or event means. */
+.tool-detail-grid-cell[data-tone="quiet"] {
+  color: var(--text-muted);
+}
+
 /* MARK: - The FIT panel */
 
 .fit-tool {
