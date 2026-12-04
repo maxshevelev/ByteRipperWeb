@@ -12,6 +12,15 @@ export interface MenuAction {
   readonly label: string;
   /** Shown greyed at the right — the shortcut, not a second control. */
   readonly shortcut?: string | undefined;
+  /**
+   * The command the row is, by its identifier (`menu.edit.find`): the chosen shortcut profile
+   * gives it its key, and a key the profile gives it runs the row
+   * (`src/ui/shell/shortcutDispatcher.ts`).
+   *
+   * @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.command
+   * @upstream-differs a field of the row, where AppKit sets the item's identifier
+   */
+  readonly command?: string | undefined;
   readonly disabled?: boolean | undefined;
   /** Drawn with a tick: a setting that is on, or the chosen one of a group. */
   readonly checked?: boolean | undefined;

@@ -16,6 +16,7 @@ import type { HelpLink } from "@/core/help/helpIds";
 import { linkKey } from "@/core/help/helpIds";
 import { spellHelpKey } from "@/core/help/helpKeys";
 import type { HelpBlock, HelpSpan } from "@/core/help/helpMarkup";
+import { helpChord } from "@/state/keyboardShortcuts";
 import { detectKeyboardPlatform } from "@/ui/pane/hexKeys";
 
 /**
@@ -48,7 +49,11 @@ function Span({
     // command, and this is the one place the spelling is decided — so `Ctrl+F`
     // on a Windows bench and `⌘F` on a Mac come from the same page.
     case "key":
-      return <kbd className="help-key">{spellHelpKey(span.command, detectKeyboardPlatform())}</kbd>;
+      return (
+        <kbd className="help-key">
+          {helpChord(span.command) ?? spellHelpKey(span.command, detectKeyboardPlatform())}
+        </kbd>
+      );
     case "link":
       return (
         <button type="button" className="help-link" onClick={() => onFollow(span.link)}>

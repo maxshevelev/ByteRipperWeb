@@ -18,6 +18,11 @@
  *
  * Pure: it takes the platform it is asked for and returns the spelling, so a
  * test can pin the whole mapping without a browser or a shell.
+ *
+ * The table is the Default profile's: the page in front asks the chosen profile
+ * first (`helpChord` in `src/state/keyboardShortcuts.ts`), and reads a spelling
+ * here only for a chord outside it — the shell's zoom — and where no page is at
+ * hand, as the search index's plain text.
  */
 
 /** A Mac-style keyboard, where the primary modifier is Command, or one that is not. */
@@ -34,6 +39,7 @@ export type HelpCommand =
   | "undo"
   | "redo"
   | "selectAll"
+  | "copyToOtherPane"
   | "save"
   | "copy"
   | "cut"
@@ -95,6 +101,7 @@ export const HELP_KEY_SPELLINGS: Readonly<Record<HelpCommand, KeySpelling>> = {
   undo: { apple: "⌘Z", other: "Ctrl+Z" },
   redo: { apple: "⇧⌘Z", other: "Ctrl+Shift+Z" },
   selectAll: { apple: "⌘A", other: "Ctrl+A" },
+  copyToOtherPane: { apple: "⌥⌘C", other: "Ctrl+Alt+C" },
   save: { apple: "⌘S", other: "Ctrl+S" },
   copy: { apple: "⌘C", other: "Ctrl+C" },
   cut: { apple: "⌘X", other: "Ctrl+X" },
@@ -102,7 +109,7 @@ export const HELP_KEY_SPELLINGS: Readonly<Record<HelpCommand, KeySpelling>> = {
   find: { apple: "⌘F", other: "Ctrl+F" },
   findNext: { apple: "⌘G", other: "Ctrl+G" },
   goTo: { apple: "⌘L", other: "Ctrl+L" },
-  minimap: { apple: "⌘M", other: "Ctrl+M" },
+  minimap: { apple: "⇧⌘M", other: "Ctrl+Shift+M" },
   bookmark: { apple: "⌘D", other: "Ctrl+D" },
   editBookmark: { apple: "⇧⌘D", other: "Ctrl+Shift+D" },
   back: { apple: "⌘[", other: "Ctrl+[" },

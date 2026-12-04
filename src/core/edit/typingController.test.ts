@@ -638,6 +638,20 @@ describe("paste", () => {
     expect(await t.content()).toEqual([1, 2, 3, 4]);
     expect(t.doc.canUndo).toBe(false);
   });
+
+  // Paste Insert inserts in overwrite mode too, and Paste overwrites in insert mode: HxD's ⌘V and
+  // ⌘B name the command, not the mode.
+  it("does what the command says, whatever the mode", async () => {
+    const t = setUp([1, 2, 3]);
+    t.doc.setSelection(caretAt(1, t.doc.size));
+    await t.typing.pasteBytes(new Uint8Array([0xaa]), true);
+    expect(await t.content()).toEqual([1, 0xaa, 2, 3]);
+
+    await t.typing.setInsertMode(true);
+    t.doc.setSelection(caretAt(0, t.doc.size));
+    await t.typing.pasteBytes(new Uint8Array([0xbb]), false);
+    expect(await t.content()).toEqual([0xbb, 0xaa, 2, 3]);
+  });
 });
 
 describe("fill", () => {
@@ -687,6 +701,21 @@ describe("Delete Bytes", () => {
     await t.typing.deleteBytes();
     expect(await t.content()).toEqual([1, 2, 3]);
     expect(t.doc.isDirty).toBe(false);
+  });
+
+  // Edit ▸ Delete Bytes… takes the byte at the caret, and HxD's Backspace the one before it.
+  it("takes the caret's byte, or the one before it, when asked to", async () => {
+    const t = setUp([1, 2, 3, 4]);
+    t.doc.setSelection(caretAt(1, t.doc.size));
+    await t.typing.deleteBytes("forward");
+    expect(await t.content()).toEqual([1, 3, 4]);
+    expect(t.doc.caret).toBe(1);
+    await t.typing.deleteBytes("backward");
+    expect(await t.content()).toEqual([3, 4]);
+    expect(t.doc.caret).toBe(0);
+    // Nothing before the first byte.
+    await t.typing.deleteBytes("backward");
+    expect(await t.content()).toEqual([3, 4]);
   });
 
   it("asks before shifting, even in overwrite mode", async () => {

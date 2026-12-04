@@ -50,12 +50,6 @@ export type HexCommand =
   | { readonly kind: "character"; readonly character: string }
   | { readonly kind: "delete"; readonly forward: boolean }
   | { readonly kind: "toggleInsertMode" }
-  | { readonly kind: "undo"; readonly batch: boolean }
-  | { readonly kind: "redo" }
-  | { readonly kind: "save" }
-  | { readonly kind: "saveAs" }
-  | { readonly kind: "copy" }
-  | { readonly kind: "paste" }
   | { readonly kind: "switchColumn" }
   /** Move the caret by a signed number of bytes. */
   | { readonly kind: "moveBy"; readonly delta: number; readonly extend: boolean }
@@ -64,18 +58,8 @@ export type HexCommand =
   /** Scroll without moving the caret — the Mac's Home/End/Page behaviour. */
   | { readonly kind: "scrollByPage"; readonly down: boolean }
   | { readonly kind: "scrollTo"; readonly edge: "top" | "bottom" }
-  | { readonly kind: "selectAll" }
-  | { readonly kind: "goToPosition" }
-  | { readonly kind: "find" }
-  | { readonly kind: "toggleMinimap" }
-  /** Mark the caret's row, or unmark it (§20.3). */
-  | { readonly kind: "toggleBookmark" }
-  /** Edit the mark on the caret's row, its address and its name (§20.3). */
-  | { readonly kind: "editBookmark" }
   /** Shift+F10 or the Menu key: the platform's ask for a context menu. */
-  | { readonly kind: "contextMenu" }
-  | { readonly kind: "findNext" }
-  | { readonly kind: "findPrevious" };
+  | { readonly kind: "contextMenu" };
 
 /**
  * Targets the pane resolves, because they depend on the file size and the
@@ -160,39 +144,11 @@ export function resolveHexKey(
   // reserved for difference navigation from M3.
   if (event.altKey) return undefined;
 
+  // The named commands — Select All, Find, Go To, Undo, Save, Copy and the rest — are the menus'
+  // (`src/ui/shell/shortcutDispatcher.ts`), on whatever keys the chosen shortcut profile gives
+  // them; the dump keeps the keys that move its caret.
   if (primary) {
     switch (shortcutKey(event)) {
-      case "a":
-        // help: menu.edit.select-all
-        return { kind: "selectAll" };
-      case "l":
-        return { kind: "goToPosition" };
-      case "f":
-        return { kind: "find" };
-      case "m":
-        return { kind: "toggleMinimap" };
-      case "d":
-        // ⇧⌘D edits the row's mark; ⌘D marks and names it, or unmarks it.
-        return extend ? { kind: "editBookmark" } : { kind: "toggleBookmark" };
-      case "g":
-        // The other spelling of Find Next, and Shift for the other direction.
-        return extend ? { kind: "findPrevious" } : { kind: "findNext" };
-      case "z":
-        // Shift+Cmd/Ctrl+Z is Redo everywhere this app runs. Shift is read from
-        // the modifier, not from the letter's case: with Cmd held, a Mac's
-        // browser reports the key as "z" whether Shift is down or not.
-        return extend ? { kind: "redo" } : { kind: "undo", batch: false };
-      case "y":
-        // Windows and Linux also spell Redo as Ctrl+Y.
-        return platform === "other" ? { kind: "redo" } : undefined;
-      case "s":
-        return extend ? { kind: "saveAs" } : { kind: "save" };
-      case "c":
-        // help: menu.edit.copy
-        return { kind: "copy" };
-      case "v":
-        // help: menu.edit.paste
-        return { kind: "paste" };
       // The Mac's caret jumps. They work elsewhere too under Ctrl, where they
       // cost nothing: Ctrl+arrow is not spoken for in a browser.
       case "ArrowLeft":

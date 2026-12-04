@@ -27,8 +27,8 @@ import {
   shareAnnotationsAcrossWindows,
   showHandedAnnotation,
 } from "@/state/agent/annotationWindows";
-import { editBookmarkInPane, toggleBookmarkInPane } from "@/state/bookmarkEditStore";
-import { bookmarksStore, marksFor, restoreBookmarks } from "@/state/bookmarksStore";
+import { toggleBookmarkInPane } from "@/state/bookmarkEditStore";
+import { bookmarksStore, restoreBookmarks } from "@/state/bookmarksStore";
 import { diffStore, noteEdit, watchWorkspaceForComparison } from "@/state/diffStore";
 import { editStore } from "@/state/editStore";
 import { manageFavoritesRequests, restoreFavorites } from "@/state/favoritesStore";
@@ -36,19 +36,8 @@ import { openFileAtPath } from "@/state/fileReopen";
 import { noteFirmwareOperations } from "@/state/firmwareStore";
 import { forgetReopeningInBrowser } from "@/state/forgetReopening";
 import { startHelpAddress } from "@/state/helpAddress";
-import { showHelp } from "@/state/helpStore";
-import {
-  forgetPartMinimap,
-  noteMinimapEdit,
-  toggleMinimap,
-  watchForMinimap,
-} from "@/state/minimapStore";
-import {
-  navigateBack,
-  navigateForward,
-  noteCaretIfOnScreen,
-  recordJump,
-} from "@/state/navigationStore";
+import { forgetPartMinimap, noteMinimapEdit, watchForMinimap } from "@/state/minimapStore";
+import { noteCaretIfOnScreen, recordJump } from "@/state/navigationStore";
 import {
   type OpenPanePlacement,
   type OpenPlan,
@@ -94,19 +83,16 @@ import {
 } from "@/state/searchStore";
 import { segmentsFor } from "@/state/segmentsStore";
 import { languageStore } from "@/state/settingsStore";
-import { isTextEntry } from "@/state/textFocusStore";
 import {
-  menuState,
   paneClosed,
   panesSwapped,
   sessionOn,
   toolController,
-  toolKeyEquivalent,
   zoneSelected,
 } from "@/state/toolController";
 import { forgetTransientMessage, showTransientMessage } from "@/state/transientMessageStore";
 import { keyboardIsInTreePanel, openTreeSearch } from "@/state/uefiSearchSettings";
-import { redoLast, undoHooks, undoLast } from "@/state/undoRouter";
+import { undoHooks } from "@/state/undoRouter";
 import { watchForUnsavedWork } from "@/state/unsavedWork";
 import { useStore } from "@/state/useStore";
 import { openOnce, openOnceHooks, revealOpenFile } from "@/state/workspace/openOnce";
@@ -164,7 +150,6 @@ import {
   workspaceStore,
 } from "@/state/workspaceStore";
 import { zoneHooks } from "@/state/zoneStore";
-import { TOOLS } from "@/tools/registry";
 import { zoneStretchContaining, zoneStretches } from "@/tools/zone";
 import { AlertDialog } from "@/ui/dialogs/AlertDialog";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
@@ -201,14 +186,13 @@ import { usePartLink } from "@/ui/fragments/usePartLink";
 import { MinimapPanel } from "@/ui/minimap/MinimapPanel";
 import { NoteFormDialog } from "@/ui/notes/NoteFormDialog";
 import { HexPane } from "@/ui/pane/HexPane";
-import { detectKeyboardPlatform, shortcutKey } from "@/ui/pane/hexKeys";
 import { scrollLink } from "@/ui/pane/scrollLink";
 import { FindBar, focusFindInput } from "@/ui/search/FindBar";
 import { addCut, saveAllPieces, segmentAsks } from "@/ui/segments/segmentCommands";
 import { SettingsDialog, type SettingsTab } from "@/ui/settings/SettingsDialog";
 import { AboutDialog } from "@/ui/shell/AboutDialog";
-import { activateTool } from "@/ui/shell/activateTool";
 import { ContextMenuHost, openContextMenu } from "@/ui/shell/ContextMenu";
+import { installClipboardKeys } from "@/ui/shell/clipboardCommands";
 import { desktopBridge } from "@/ui/shell/desktopMenu";
 import { EmptyState } from "@/ui/shell/EmptyState";
 import { windowTitle } from "@/ui/shell/emptyWindow";
@@ -222,6 +206,7 @@ import {
   textMenu,
   type UpdateItem,
 } from "@/ui/shell/paneMenus";
+import { dispatchShortcutKey } from "@/ui/shell/shortcutDispatcher";
 import { Toolbar } from "@/ui/shell/Toolbar";
 import { TransientNotice } from "@/ui/shell/TransientNotice";
 import { UpdateDialogs } from "@/ui/shell/UpdateDialogs";
@@ -307,12 +292,6 @@ function documentKey(document: object): number {
     documentKeys.set(document, key);
   }
   return key;
-}
-
-/** Whether a file is open in either pane: the window is not the empty one. */
-function workspaceHasFile(): boolean {
-  const { panes } = workspaceStore.getSnapshot();
-  return panes.a !== undefined || panes.b !== undefined;
 }
 
 /**
@@ -1166,151 +1145,23 @@ export function AppShell() {
   }, [state.panes.a, state.panes.b]);
 
   /**
-   * The app's own shortcuts, from anywhere.
+   * The app's shortcuts, from anywhere: one listener at the window, ahead of the dump and the
+   * fields, reads a key as the chosen profile's shortcut and runs the menu row it names
+   * (`shortcutDispatcher`, `Design/KEYBOARD_SHORTCUTS.md`). The browser is waiting behind ⌘F and
+   * ⌘S with answers of its own, so a command is taken here before anything else can have it.
+   * Cut, Copy and Paste on a key that is not the browser's own chord read and write the clipboard
+   * through their key actions.
    *
-   * The panes map these too, but only while one of them holds the keyboard —
-   * and something else usually does: a toolbar button that was just clicked,
-   * the find bar's field, the menu. Worse, the browser is waiting behind
-   * Cmd/Ctrl+F with a find bar of its own. These are commands about the
-   * workspace rather than about a pane's caret, so they are taken at the window
-   * before anything else can have them.
-   *
-   * Find pressed while the bar is already up re-selects the field, which is
-   * what makes the shortcut a way of starting a new search rather than a no-op.
+   * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.apply
+   * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#ShortcutTextGuard.install
    */
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      // The help is the one command that does not need a file: a reader who
-      // has opened nothing yet is exactly who asks for it. F1 is what a web
-      // application is expected to answer, and ⌘/ is the chord that is free —
-      // upstream's ⌘? is ⌘⇧/ in a browser, which several engines have spent.
-      //
-      // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeHelpMenu
-      if (event.key === "F1" || ((event.metaKey || event.ctrlKey) && shortcutKey(event) === "/")) {
-        event.preventDefault();
-        showHelp();
-        return;
-      }
-      if (!(event.metaKey || event.ctrlKey)) return;
-      // Nothing open to act on: leave the keys to the browser.
-      const { panes } = workspaceStore.getSnapshot();
-      if (panes.a === undefined && panes.b === undefined) return;
-
-      // Alt is the bookmark list's own modifier and difference navigation's;
-      // everything else below is Alt-free. The dump has no handler for it, so
-      // it is taken here wherever the keyboard is.
-      if (event.altKey) {
-        const key = shortcutKey(event);
-        if (key === "b") {
-          event.preventDefault();
-          setGoTo("bookmarks");
-          return;
-        }
-        // Difference and matching-block navigation. The Mac's hand is ⌥⌘→, with
-        // ⇧ for the matching block; the same position on Windows is Ctrl+Alt+→,
-        // and the mapping is the menu's own (⌘→Ctrl, ⌥→Alt, ⇧→Shift). `navigate`
-        // no-ops when there is no comparison or nowhere to go, so it is safe to
-        // call on every Alt+arrow.
-        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigateBlock
-        // @upstream-differs taken as a window-level key handler, so it works wherever
-        // the keyboard is and maps ⌘→Ctrl on Windows, rather than as a menu key equivalent
-        if (key === "ArrowRight" || key === "ArrowLeft") {
-          event.preventDefault();
-          navigateRef.current(
-            event.shiftKey ? "same" : "difference",
-            key === "ArrowRight" ? 1 : -1
-          );
-          return;
-        }
-        return;
-      }
-
-      // Back and Forward (§10.6): ⌘[ and ⌘], which a browser also means for its own history —
-      // the page answers first, and only while it has a window with a file. Taken wherever the
-      // keyboard is, since the dump has no handler for them.
-      // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeViewMenu
-      // @upstream-differs a window-level key handler, ⌘→Ctrl on Windows, rather than a menu key equivalent
-      const history = shortcutKey(event);
-      if (history === "[" || history === "]") {
-        event.preventDefault();
-        if (history === "[") navigateBack();
-        else navigateForward();
-        return;
-      }
-
-      // The dump has its own handler for every shortcut below, and this one
-      // runs first because it captures at the window. Acting on both is acting
-      // twice — which for a toggle is doing nothing at all, measured: Cmd+M
-      // with the keyboard in the dump left the minimap exactly as it was. So
-      // where the dump will handle it, this stands aside.
-      const target = event.target;
-      if (target instanceof Element && target.closest(".hex-scroller") !== null) return;
-
-      const chord = shortcutKey(event);
-      switch (chord) {
-        case "f":
-          event.preventDefault();
-          // With the keyboard in the UEFI tree or its details ⌘F is the tree's search; with
-          // it anywhere else it is the dump's Find.
-          // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.findPattern
-          if (keyboardIsInTreePanel(target instanceof Element ? target : null)) {
-            openTreeSearch();
-            return;
-          }
-          // The bar of the surface in front: the panel's that is up, or the tab's.
-          // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.frontFind
-          openSearch(frontSurface());
-          focusFindInput(frontSurface());
-          return;
-        case "l":
-          event.preventDefault();
-          setGoTo("offset");
-          return;
-        case "m":
-          event.preventDefault();
-          // The empty window has no map to show or hide.
-          if (workspaceHasFile()) toggleMinimap();
-          return;
-        case "d": {
-          // The pane's own handler has this too, but only while the dump has
-          // the keyboard — and marking a row is a workspace command.
-          event.preventDefault();
-          // The marks of whatever is in front, read at its own offsets: the
-          // workspace's list for its panes, the same list at the part's offsets
-          // for a panel (§20.7). A panel showing a decompressed body has none,
-          // and both keys are off there — there is no row of the file to mark.
-          const inFront = paneInFront();
-          const slot = paneState(inFront);
-          if (slot === undefined || marksFor(inFront) === undefined) return;
-          // ⇧⌘D edits the caret row's mark; ⌘D marks and names it, or unmarks it.
-          if (event.shiftKey) editBookmarkInPane(inFront, slot.document.selection.start);
-          else toggleBookmarkInPane(inFront, slot.document.selection.start);
-          return;
-        }
-        case "z":
-        case "y": {
-          // The Annotations cards have their own: it takes back a removal there.
-          if (target instanceof Element && target.closest(".notes-cards") !== null) return;
-          // Undo and Redo belong to the Edit menu and act on the active pane
-          // wherever the keyboard is — after a click on the toolbar, say. A text
-          // field keeps its own: undoing a typed character is not undoing a cut.
-          if (target instanceof HTMLElement && isTextEntry(target)) return;
-          const redo = chord === "y" ? detectKeyboardPlatform() === "other" : event.shiftKey;
-          if (chord === "y" && !redo) return;
-          event.preventDefault();
-          // Undo means the document in front: an edit made in a part is undone
-          // in the part, not in the file it is lying over.
-          const inFront = paneInFront();
-          if (redo) void redoLast(inFront);
-          else void undoLast(inFront, false);
-          return;
-        }
-        default:
-          return;
-      }
+    const stopClipboard = installClipboardKeys();
+    window.addEventListener("keydown", dispatchShortcutKey, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", dispatchShortcutKey, { capture: true });
+      stopClipboard();
     };
-    window.addEventListener("keydown", onKeyDown, { capture: true });
-    return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
   }, []);
 
   /**
@@ -2479,7 +2330,9 @@ export function AppShell() {
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
    */
   const doDeleteBytes = useCallback(() => {
-    void paneState(paneInFront())?.typing.deleteBytes();
+    // With nothing selected, the byte at the caret, as upstream's Delete Bytes takes it.
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
+    void paneState(paneInFront())?.typing.deleteBytes("forward");
   }, []);
 
   /**
@@ -2774,10 +2627,6 @@ export function AppShell() {
         typing={pane.typing}
         saved={pane.saved}
         untitled={pane.untitled}
-        onSave={() => void doSave(false)}
-        onSaveAs={() => void doSave(true)}
-        onGoTo={() => setGoTo("offset")}
-        onFind={openFind}
         matches={resultsFor(search, id).matches}
         listedMatches={resultsFor(search, id).listed}
         currentMatch={resultsFor(search, id).current}
@@ -2868,10 +2717,6 @@ export function AppShell() {
         onCollapse={foldParts}
         onSelectionChanged={reportSelection(pane)}
         revealRequest={reveal[pane]}
-        onSave={() => void doSave(false)}
-        onSaveAs={() => void doSave(true)}
-        onGoTo={() => setGoTo("offset")}
-        onFind={openFind}
         matches={resultsFor(search, pane).matches}
         listedMatches={resultsFor(search, pane).listed}
         currentMatch={resultsFor(search, pane).current}
@@ -2913,67 +2758,6 @@ export function AppShell() {
         }
       : { previousDifference: false, nextDifference: false };
 
-  /**
-   * The File menu's own keys: ⌘O, ⌘S, ⇧⌘S — and, where the window is the
-   * app's rather than a browser's, ⌘N and ⌘W (Ctrl+F4 as well, Windows' own
-   * close), which a browser keeps for its own windows and tabs and never hands
-   * to a page. Upstream's File menu
-   * carries the same five. Each runs what its menu item runs.
-   *
-   * ⌘S with the keyboard in the dump is the dump's (`hexKeys`), as the other
-   * shortcuts are, so it is not answered twice.
-   *
-   * @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeFileMenu
-   */
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.defaultPrevented) return;
-      const key = shortcutKey(event);
-      const { panes } = workspaceStore.getSnapshot();
-      const anyOpen = panes.a !== undefined || panes.b !== undefined;
-      // Ctrl+F4 is how Windows closes a document.
-      if (event.key === "F4" && event.ctrlKey && !event.shiftKey && anyOpen) {
-        event.preventDefault();
-        void closeWithWarning(front);
-        return;
-      }
-      if (key === "o" && !event.shiftKey) {
-        event.preventDefault();
-        void open();
-      } else if (key === "n" && !event.shiftKey) {
-        event.preventDefault();
-        openEmptyInPane(slotForNewFile());
-      } else if (key === "w" && !event.shiftKey && anyOpen) {
-        event.preventDefault();
-        void closeWithWarning(front);
-      } else if (key === "w" && !event.shiftKey && desktopBridge() !== undefined) {
-        // Nothing left to close in the shell's window: the window goes, as upstream's ⌘W steps
-        // down to it (Design/DESKTOP_WINDOWS.md).
-        event.preventDefault();
-        desktopBridge()?.closeWindow();
-      } else if (
-        desktopBridge() !== undefined &&
-        !event.shiftKey &&
-        TOOLS.some((_, index) => toolKeyEquivalent(index) === key)
-      ) {
-        // The Tools menu's keys, in the menu's order; the row's own enabled state
-        // decides, as a menu item's validation does — a tool needs a file.
-        const tool = TOOLS.find((_, index) => toolKeyEquivalent(index) === key);
-        if (tool === undefined || !menuState(tool.id, paneState(front) !== undefined).enabled)
-          return;
-        event.preventDefault();
-        activateTool(tool.id);
-      } else if (key === "s" && anyOpen) {
-        const target = event.target;
-        if (target instanceof Element && target.closest(".hex-scroller") !== null) return;
-        event.preventDefault();
-        void doSave(event.shiftKey);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, doSave, closeWithWarning, front]);
-
   return (
     <div className="app-shell" data-dragging={dragging ? "" : undefined}>
       <Toolbar
@@ -2987,6 +2771,11 @@ export function AppShell() {
         onRevert={doRevert}
         onFill={() => setFillOpen(true)}
         onDeleteBytes={doDeleteBytes}
+        onSelectBlock={() => {
+          const inFront = paneInFront();
+          const slot = paneState(inFront);
+          if (slot !== undefined) setSelectBlock({ pane: inFront, start: slot.document.caret });
+        }}
         onGoTo={() => setGoTo("offset")}
         onBookmarks={() => setGoTo("bookmarks")}
         // Joining a donor file into a pane is a pane's command: a panel has one

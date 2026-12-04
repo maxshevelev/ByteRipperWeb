@@ -46,6 +46,7 @@ import {
   setHelpQuery,
   toggleHelpContents,
 } from "@/state/helpStore";
+import { helpChord } from "@/state/keyboardShortcuts";
 import { showNotice } from "@/state/noticeStore";
 import { useStore } from "@/state/useStore";
 import { DockPanelHeader, HelpGlyph } from "@/ui/fragments/DockPanelHeader";
@@ -61,7 +62,7 @@ import { LinkShapes } from "@/ui/pane/linkGlyphs";
  * rather than failing the module.
  */
 const platformKeyResolver: HelpKeyResolver = (command) =>
-  spellHelpKey(command, detectKeyboardPlatform());
+  helpChord(command) ?? spellHelpKey(command, detectKeyboardPlatform());
 
 /**
  * The whole panel: a header that says where the reader is and how to leave, and
@@ -204,7 +205,7 @@ function Inline({ text }: { readonly text: string }) {
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: the run's place in the line is its identity
             <kbd key={index} className="help-key">
-              {spellHelpKey(span.command, detectKeyboardPlatform())}
+              {helpChord(span.command) ?? spellHelpKey(span.command, detectKeyboardPlatform())}
             </kbd>
           );
         if (span.kind === "code")

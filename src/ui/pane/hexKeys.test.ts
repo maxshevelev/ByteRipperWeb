@@ -39,10 +39,7 @@ describe("the primary modifier", () => {
 // the chord is read from the physical key when the character is not Latin.
 describe("shortcuts on another layout", () => {
   it("resolve by the physical key when the character is not a Latin letter", () => {
-    const ctrl = (k: string, code: string) => key({ key: k, code, ctrlKey: true });
-    expect(resolveHexKey(ctrl("с", "KeyC"), "other")).toEqual({ kind: "copy" });
-    expect(resolveHexKey(ctrl("ф", "KeyA"), "other")).toEqual({ kind: "selectAll" });
-    expect(resolveHexKey(ctrl("а", "KeyF"), "other")).toEqual({ kind: "find" });
+    expect(shortcutKey({ key: "с", code: "KeyC" })).toBe("c");
     expect(shortcutKey({ key: ".", code: "Slash" })).toBe("/");
   });
 
@@ -69,17 +66,6 @@ describe("the press that opens the context menu", () => {
   it("is not a plain click", () => {
     expect(isContextClick({ button: 0, ctrlKey: false }, "apple")).toBe(false);
     expect(isContextClick({ button: 0, ctrlKey: false }, "other")).toBe(false);
-  });
-});
-
-describe("the bookmark keys", () => {
-  it("mark with ⌘D and edit with ⇧⌘D", () => {
-    expect(resolveHexKey(key({ key: "d", metaKey: true }), "apple")).toEqual({
-      kind: "toggleBookmark",
-    });
-    expect(resolveHexKey(key({ key: "D", metaKey: true, shiftKey: true }), "apple")).toEqual({
-      kind: "editBookmark",
-    });
   });
 });
 
@@ -172,12 +158,13 @@ describe("Home, End, Page Up and Page Down", () => {
 });
 
 describe("the commands with names", () => {
-  it("selects all and opens Go To under the primary modifier", () => {
-    expect(resolveHexKey(key({ key: "a", metaKey: true }), "apple")).toEqual({ kind: "selectAll" });
-    expect(resolveHexKey(key({ key: "A", ctrlKey: true }), "other")).toEqual({ kind: "selectAll" });
-    expect(resolveHexKey(key({ key: "l", ctrlKey: true }), "other")).toEqual({
-      kind: "goToPosition",
-    });
+  it("leaves the menus' commands to the menus", () => {
+    // Select All, Go To, Find, the bookmarks, Undo, Save, Copy and Paste answer whatever keys the
+    // chosen shortcut profile gives them (src/ui/shell/shortcutDispatcher.ts), not the dump.
+    for (const letter of ["a", "l", "f", "m", "d", "g", "z", "y", "s", "c", "v"]) {
+      expect(resolveHexKey(key({ key: letter, metaKey: true }), "apple"), letter).toBeUndefined();
+      expect(resolveHexKey(key({ key: letter, ctrlKey: true }), "other"), letter).toBeUndefined();
+    }
   });
 
   it("lets the wrong modifier through to the browser", () => {
@@ -286,39 +273,10 @@ describe("the editing commands", () => {
     expect(resolveHexKey(key({ key: "Tab" }), "other")).toEqual({ kind: "switchColumn" });
   });
 
-  it("maps undo and redo, in both spellings", () => {
-    expect(resolveHexKey(key({ key: "z", metaKey: true }), "apple")).toEqual({
-      kind: "undo",
-      batch: false,
-    });
-    expect(resolveHexKey(key({ key: "Z", metaKey: true, shiftKey: true }), "apple")).toEqual({
-      kind: "redo",
-    });
-    // What Chrome on a Mac actually sends for ⇧⌘Z: the letter stays lower case.
-    expect(resolveHexKey(key({ key: "z", metaKey: true, shiftKey: true }), "apple")).toEqual({
-      kind: "redo",
-    });
-    expect(resolveHexKey(key({ key: "z", ctrlKey: true, shiftKey: true }), "other")).toEqual({
-      kind: "redo",
-    });
-    // Ctrl+Y is Redo on Windows and Linux, and nothing on a Mac.
-    expect(resolveHexKey(key({ key: "y", ctrlKey: true }), "other")).toEqual({ kind: "redo" });
-    expect(resolveHexKey(key({ key: "y", metaKey: true }), "apple")).toBeUndefined();
-  });
-
-  it("maps save, save as, copy and paste", () => {
-    expect(resolveHexKey(key({ key: "s", ctrlKey: true }), "other")).toEqual({ kind: "save" });
-    expect(resolveHexKey(key({ key: "S", ctrlKey: true, shiftKey: true }), "other")).toEqual({
-      kind: "saveAs",
-    });
-    expect(resolveHexKey(key({ key: "c", metaKey: true }), "apple")).toEqual({ kind: "copy" });
-    expect(resolveHexKey(key({ key: "v", metaKey: true }), "apple")).toEqual({ kind: "paste" });
-  });
-
   it("does not treat a modified letter as typing", () => {
     // Cmd+G is not the hex digit G — and more to the point, Ctrl+S must save
     // rather than write 0x05 into the file.
-    expect(resolveHexKey(key({ key: "s", ctrlKey: true }), "other")).toEqual({ kind: "save" });
+    expect(resolveHexKey(key({ key: "s", ctrlKey: true }), "other")).toBeUndefined();
     expect(resolveHexKey(key({ key: "b", ctrlKey: true }), "other", "hex")).toBeUndefined();
   });
 });

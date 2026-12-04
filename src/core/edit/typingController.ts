@@ -668,20 +668,15 @@ export class TypingController {
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pasteWrite
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pasteInsert
    */
-  pasteBytes(bytes: Uint8Array): Promise<void> {
+  pasteBytes(bytes: Uint8Array, insert?: boolean): Promise<void> {
     if (bytes.length === 0) return Promise.resolve();
     return this.run(async () => {
-      // A paste into an insert-mode pane is upstream's Paste Insert, and its
-      // warning counts the bytes going in.
-      if (
-        !(await this.allowShift({
-          kind: "paste",
-          at: this.doc.selection.start,
-          count: bytes.length,
-        }))
-      ) {
-        return;
-      }
+      // `insert` names the command — Paste Insert inserts, Paste overwrites — and with
+      // none the mode decides, so a paste into an insert-mode pane is upstream's Paste Insert.
+      // Either way the warning counts the bytes going in.
+      const inserting = insert ?? this.insertMode;
+      const edit = { kind: "paste", at: this.doc.selection.start, count: bytes.length } as const;
+      if (inserting && !(await this.confirmShiftOnce(edit))) return;
       await this.closeGroup();
       this.closeSeries();
       this.nibbleIndex = 0;
@@ -690,7 +685,7 @@ export class TypingController {
       const selection = this.doc.selection;
       const at = selection.start;
 
-      if (this.insertMode) {
+      if (inserting) {
         // A selection in insert mode is replaced: pasting over a highlighted
         // span is what the highlight is for, and leaving it would be the only
         // operation in the app that ignored it.
@@ -755,11 +750,22 @@ export class TypingController {
    * Distinct from Delete, which only removes bytes in insert mode: this is the
    * explicit command, so it does what it says and asks first.
    *
+   * With no selection it does nothing, unless `atCaret` names the byte to take
+   * instead: Edit ▸ Delete Bytes… takes the byte at the caret, as upstream's does,
+   * and a PC keyboard's Backspace under a profile that gives Del to Delete Bytes
+   * takes the byte before it.
+   *
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.deleteBytes
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
    */
-  deleteBytes(): Promise<void> {
+  deleteBytes(atCaret?: "forward" | "backward"): Promise<void> {
     return this.run(async () => {
-      const { start, end } = this.doc.selection;
+      const range =
+        this.doc.selection.end > this.doc.selection.start || atCaret === undefined
+          ? this.doc.selection
+          : this.deletionRange(atCaret === "forward");
+      if (range === undefined) return;
+      const { start, end } = range;
       if (end <= start) return;
       // Upstream asks this one whatever the mode — a delete moves the tail left
       // in both — and its warning counts the bytes leaving.

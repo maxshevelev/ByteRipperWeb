@@ -51,6 +51,7 @@ import { HelpButton } from "@/ui/help/HelpButton";
 import { AgentTab } from "@/ui/settings/AgentTab";
 import { FavoritesTab } from "@/ui/settings/FavoritesTab";
 import { monospacedFontFamilies } from "@/ui/settings/fontFamilies";
+import { ShortcutsTab } from "@/ui/settings/ShortcutsTab";
 import {
   formatFontSize,
   formatScale,
@@ -59,7 +60,7 @@ import {
   snapRowHeightScale,
 } from "@/ui/settings/settingsText";
 
-export type SettingsTab = "general" | "view" | "textDecoding" | "favorites" | "agent";
+export type SettingsTab = "general" | "view" | "shortcuts" | "textDecoding" | "favorites" | "agent";
 
 /**
  * The tabs, in upstream's toolbar order, built when the dialog is drawn. File
@@ -74,6 +75,9 @@ export type SettingsTab = "general" | "view" | "textDecoding" | "favorites" | "a
 const tabs = (): readonly { readonly id: SettingsTab; readonly label: string }[] => [
   { id: "general", label: L("General") },
   { id: "view", label: L("View", { context: "settings" }) },
+  // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.shortcutsItemID
+  // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.shortcutsController
+  { id: "shortcuts", label: L("Shortcuts") },
   { id: "textDecoding", label: L("Text Decoding") },
   { id: "favorites", label: L("Search Patterns") },
   // Only where the shell can serve one: the desktop build (Design/PORT_AGENT.md).
@@ -162,6 +166,7 @@ export function SettingsDialog({ open, onClose, tab: requested }: SettingsDialog
         <div className="settings-pane" role="tabpanel">
           {tab === "general" ? <GeneralTab /> : null}
           {tab === "view" ? <ViewTab /> : null}
+          {tab === "shortcuts" ? <ShortcutsTab /> : null}
           {tab === "textDecoding" ? <TextDecodingTab /> : null}
           {tab === "favorites" ? <FavoritesTab /> : null}
           {tab === "agent" ? <AgentTab /> : null}

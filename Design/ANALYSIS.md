@@ -228,6 +228,13 @@ save, `Cmd/Ctrl+F` find, `Cmd/Ctrl+L` go to, `Cmd/Ctrl+D` bookmark,
 `Cmd/Ctrl+V`. Modifiers are normalised so a Windows bench presses Ctrl and a Mac
 bench presses Cmd for the same command.
 
+The menu commands' keys are a setting, as upstream's are: Settings ▸ Shortcuts
+chooses the Default profile, HxD's, or a custom one edited there
+(`Design/KEYBOARD_SHORTCUTS.md`). **Adapted:** in the browser a command whose
+key is one the browser keeps shows no key and cannot be given one — the
+recorder refuses those chords — and on a PC keyboard under HxD Backspace
+deletes as HxD's does. The desktop shell receives every chord.
+
 The ☰ at the head of the toolbar opens the commands menu — the menu bar's
 replacement, in two levels: the section names at the first, and the commands
 of the section that is open at the second, beside their name.

@@ -15,7 +15,7 @@
 @covers menu.view.forward
 @covers toolbar.history
 
-**About the keys below.** [[edition:⌘ is the Command key on a Mac and the Control key on Windows and Linux; ⌥ is Option, or Alt. The app takes these keys before the browser does, so [[key:find]] is this app's search and not the browser's find bar.||A chord is written in the order the menu writes it: Ctrl first, then Alt, then Shift, then the key. A chord printed with the glyphs ⌘ and ⌥ is the macOS application's: ⌘ is its Command key, ⌥ its Option. The application takes these keys for itself, so [[key:find]] is its search and nothing else in the window answers to them.]]
+**About the keys below.** [[edition:⌘ is the Command key on a Mac and the Control key on Windows and Linux; ⌥ is Option, or Alt. The app takes these keys before the browser does, so [[key:find]] is this app's search and not the browser's find bar.||A chord is written in the order the menu writes it: Ctrl first, then Shift, then Alt, then the key. A chord printed with the glyphs ⌘ and ⌥ is the macOS application's: ⌘ is its Command key, ⌥ its Option. The application takes these keys for itself, so [[key:find]] is its search and nothing else in the window answers to them.]]
 
 ## Between differences
 
