@@ -76,6 +76,13 @@ export class HeldReleases implements ReleaseSource {
     this.now = now;
   }
 
+  /**
+   * The held answer within the day; with `refresh`, asked again and waited
+   * for whatever is held — a failed request is thrown, and the held answer
+   * stays for the landing screen.
+   *
+   * @upstream ByteRipperApp/Updates/GitHubReleases.swift#GitHubReleases.refreshedLatestRelease
+   */
   latestRelease(options?: { readonly refresh?: boolean }): Promise<Release | undefined> {
     const held = this.held;
     if (options?.refresh !== true && held !== undefined && this.now() - held.at < HOLD_MS) {

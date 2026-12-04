@@ -108,6 +108,7 @@ import { forgetTransientMessage, showTransientMessage } from "@/state/transientM
 import { keyboardIsInTreePanel, openTreeSearch } from "@/state/uefiSearchSettings";
 import { redoLast, undoHooks, undoLast } from "@/state/undoRouter";
 import { watchForUnsavedWork } from "@/state/unsavedWork";
+import { startUpdateChecks } from "@/state/updateStore";
 import { useStore } from "@/state/useStore";
 import { openOnce, openOnceHooks, revealOpenFile } from "@/state/workspace/openOnce";
 import {
@@ -468,6 +469,8 @@ export function AppShell() {
   useEffect(() => watchForUnsavedWork(), []);
   // The address names the help page that is up, and a link to one opens it (G65).
   useEffect(() => startHelpAddress(), []);
+  // A newer version is offered once, at launch or on a daily check while the window is in front.
+  useEffect(() => startUpdateChecks(), []);
   // A crash or a killed tab leaves scratch files nothing will ever read again.
   useEffect(() => {
     void sweepOrphanedScratch();

@@ -1,4 +1,5 @@
 import { L } from "@/core/localization/localization";
+import { releaseSummary } from "@/core/updates/releaseNotes";
 import { acceptUpdate, cancelInstall, dismissUpdate, updateStore } from "@/state/updateStore";
 import { useStore } from "@/state/useStore";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
@@ -7,19 +8,26 @@ import { appNameAndVersion } from "@/ui/shell/appVersion";
 import { desktopBridge, type UpdateProgress } from "@/ui/shell/desktopMenu";
 
 /**
- * The two questions of **Check for Update…**: whether to move to the newer
- * build, and — while the desktop shell fetches it — how far it has got.
+ * The two questions of the update offer and **Check for Update…**: whether to
+ * move to the newer build, with the opening paragraph of its notes, and —
+ * while the desktop shell fetches it — how far it has got.
  *
- * @web-only upstream announces a newer build and leaves the rest to the reader
+ * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.showOffer
+ * @upstream-differs the desktop build installs the release from here, and the progress is
+ * the web's own; the question keeps the web's wording and buttons
  */
 export function UpdateDialogs() {
   const { ask } = useStore(updateStore);
   const installable = desktopBridge()?.canInstallUpdate === true;
   const release = ask?.release;
   const version = release?.version.text ?? "";
+  // The opening paragraph of its notes — the landing screen's summary — under the question.
+  const summary = release === undefined ? "" : releaseSummary(release);
+  const notes = summary === "" ? "" : `\n\n${summary}`;
 
   return (
     <>
+      {/* help: shell.update-offer */}
       <ConfirmDialog
         open={ask?.phase === "available"}
         title={L("Version %1$@ Is Available", version)}
@@ -28,11 +36,11 @@ export function UpdateDialogs() {
             ? L(
                 "You are running %1$@. Download the new version and restart ByteRipper to install it? Unsaved changes are asked about first.",
                 appNameAndVersion()
-              )
+              ) + notes
             : L(
                 "You are running %1$@. Open its page on GitHub to download it?",
                 appNameAndVersion()
-              )
+              ) + notes
         }
         confirmLabel={installable ? L("Install and Restart") : L("Open Page")}
         onConfirm={() => {

@@ -7,20 +7,23 @@ import {
   releaseToAnnounce,
 } from "@/core/updates/releases";
 import { GitHubReleases, HeldReleases, ReleaseCheckError } from "@/platform/net/githubReleases";
-import { createStore } from "@/state/store";
-import { reportAlert } from "@/state/workspaceStore";
-import { appNameAndVersion, runningVersion } from "@/ui/shell/appVersion";
+import { createStore, type Store } from "@/state/store";
+import { UpdateChecker } from "@/state/updateChecker";
+import { reportAlert, workspaceStore } from "@/state/workspaceStore";
+import { runningVersion } from "@/ui/shell/appVersion";
 import { type DesktopBridge, desktopBridge, type UpdateProgress } from "@/ui/shell/desktopMenu";
 
 /**
  * Whether a newer build has been published, and the desktop build's way of
  * moving to it.
  *
- * Two questions share one source. The landing screen asks quietly, once a day
- * at most, and says nothing when anything goes wrong — offline is the normal
- * state of a bench. **Check for Update…** is a person asking: it asks again,
- * and answers every way it can, including "you have the newest" and "could not
- * reach github.com", because the person is waiting for one.
+ * Three questions share one source. The landing screen asks quietly, once a
+ * day at most, and says nothing when anything goes wrong — offline is the
+ * normal state of a bench. The update offer asks at launch and daily while the
+ * window is in front, and offers each newer version once (`updateChecker`).
+ * **Check for Update…** is a person asking: it asks again, and answers every
+ * way it can, including "you have the newest" and "could not reach
+ * github.com", because the person is waiting for one.
  *
  * Installing is the desktop shell's: a page cannot replace the program that
  * runs it. The page asks, the shell downloads and checks the file and runs it
@@ -104,51 +107,109 @@ export const releaseAnnouncementForNotes = (): Promise<ReleaseAnnouncement | und
   releaseToAnnounce(notesSource, runningVersion());
 
 /**
- * What to tell a person whose check failed, for the reason it failed: a network
- * that is down is theirs to look at, a limit that is spent only has to wait, and
- * an answer that is an error is GitHub's own trouble.
+ * The window's update checker: the scheduled offer and **Check for Update…**,
+ * one request for both.
+ *
+ * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.shared
  */
-export function checkFailure(error: unknown, now: number = Date.now()): string {
-  if (error instanceof ReleaseCheckError) {
-    if (error.kind === "rateLimit") {
-      const minutes =
-        error.retryAt === undefined
-          ? undefined
-          : Math.max(1, Math.ceil((error.retryAt - now) / 60_000));
-      return minutes === undefined
-        ? L("GitHub is limiting requests from this network for now. Try again in about an hour.")
-        : L(
-            "GitHub is limiting requests from this network for now. Try again in %1$@ minutes.",
-            String(minutes)
-          );
-    }
-    if (error.kind === "status") {
-      return L("github.com answered %1$@. Try again in a few minutes.", String(error.status ?? ""));
+export const updateChecker = new UpdateChecker({
+  source: () => source,
+  storage: () => (typeof window === "undefined" ? undefined : window.localStorage),
+  running: runningVersion,
+  isActive: () =>
+    typeof document !== "undefined" &&
+    document.visibilityState === "visible" &&
+    document.hasFocus(),
+  // An open `<dialog>` is upstream's modal panel or sheet: the offer waits for it to close.
+  isBusy: () => typeof document !== "undefined" && document.querySelector("dialog[open]") !== null,
+  present: (release) => presentOffer(release),
+  inform: (title, text) => informOnce(title, text),
+});
+
+/**
+ * The offer, with the opening paragraph of its notes. The shell's answer carries
+ * only the tag, so the notes come from the landing screen's own question when it
+ * has the same release — held a day, so usually already in hand.
+ *
+ * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.showOffer
+ * @upstream-differs the desktop build's dialog installs the release, as Check for Update… did
+ * before; elsewhere it opens its page
+ */
+async function presentOffer(release: Release): Promise<void> {
+  let shown = release;
+  if (release.body === undefined) {
+    const notes = await notesSource.latestRelease().catch(() => undefined);
+    if (notes !== undefined && compareAppVersions(notes.version, release.version) === 0) {
+      shown = { ...release, body: notes.body };
     }
   }
-  return L("github.com could not be reached. Check the internet connection and try again.");
+  updateStore.update((state) => ({ ...state, ask: { phase: "available", release: shown } }));
+  await until(updateStore, (state) => state.ask === undefined);
 }
 
-/** File ▸ Check for Update…: a person asking, and told the answer either way. */
-export async function checkForUpdate(): Promise<void> {
-  const running = runningVersion();
-  let release: Release | undefined;
-  try {
-    release = await source.latestRelease({ refresh: true });
-  } catch (error) {
-    reportAlert(L("Could Not Check for Updates"), checkFailure(error));
-    return;
-  }
-  if (
-    release === undefined ||
-    running === undefined ||
-    compareAppVersions(release.version, running) <= 0
-  ) {
-    reportAlert(L("No Update Available"), L("%1$@ is the latest version.", appNameAndVersion()));
-    return;
-  }
-  updateStore.update((state) => ({ ...state, ask: { phase: "available", release } }));
+/**
+ * The answer of a check someone asked for, as the window's alert; settles when
+ * the alert is dismissed.
+ *
+ * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.showAnswer
+ */
+async function informOnce(title: string, text: string): Promise<void> {
+  reportAlert(title, text);
+  const shown = workspaceStore.getSnapshot().alert;
+  await until(workspaceStore, (state) => state.alert !== shown);
 }
+
+/** Settles once `done` holds of the store's state. */
+function until<T>(store: Store<T>, done: (state: T) => boolean): Promise<void> {
+  return new Promise((resolve) => {
+    if (done(store.getSnapshot())) {
+      resolve();
+      return;
+    }
+    const stop = store.subscribe(() => {
+      if (!done(store.getSnapshot())) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+/**
+ * Checks now — the launch — and from then on whenever the window is in front
+ * and a day has passed: on coming forward, and on an hourly tick for a window
+ * that stays in front. Answers the way to stop.
+ *
+ * Only where an update is offered at all (`updatesOffered`): a hosted page is
+ * replaced by loading it again, so it is offered nothing.
+ *
+ * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.start
+ * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.stop
+ * @upstream-differs coming forward is the tab becoming visible or the window taking the focus;
+ * and a hosted page runs no schedule
+ */
+export function startUpdateChecks(): () => void {
+  if (!updatesOffered()) return () => {};
+  const forward = () => updateChecker.appBecameActive();
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") forward();
+  };
+  window.addEventListener("focus", forward);
+  document.addEventListener("visibilitychange", onVisibility);
+  const tick = window.setInterval(() => updateChecker.checkIfDue(), 60 * 60 * 1000);
+  void updateChecker.check();
+  return () => {
+    window.removeEventListener("focus", forward);
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.clearInterval(tick);
+  };
+}
+
+/**
+ * File ▸ Check for Update…: a person asking, and told the answer either way.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.checkForUpdate
+ */
+export const checkForUpdate = (): Promise<void> => updateChecker.checkNow();
 
 /**
  * Whether this window has an update to be offered at all. The desktop build

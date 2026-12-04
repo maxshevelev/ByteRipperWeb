@@ -1,6 +1,6 @@
 // Replacing the program with a newer build of itself.
 //
-// The page asks (File ▸ Check for Update…, after it has compared versions and
+// The page asks (the update offer or Help ▸ Check for Update…, after it has compared versions and
 // the reader has said yes); this does the part a page cannot: fetch the
 // release's setup, check it, and run it once the window has closed.
 //

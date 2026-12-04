@@ -421,4 +421,40 @@ describe("a held database", () => {
     expect(cache.status?.changedAt).toBe(start);
     expect(cache.status?.checkedAt).toBe(clock.now);
   });
+
+  // MARK: Asked to check now
+
+  // @upstream Packages/FreshData/Tests/FreshDataTests/FreshenedTests.swift#FreshenedTests.testRefreshAsksAndWaitsWhateverIsHeld
+  it("asks and waits on refresh, whatever is held", async () => {
+    const clock = new TestClock();
+    const cache = new Freshened<string>({ now: () => clock.now });
+    await cache.value(
+      async () => ({ kind: "fresh", value: "yesterday", validator: undefined }) as const
+    );
+
+    const fresh = await cache.refresh(
+      async () => ({ kind: "fresh", value: "today", validator: undefined }) as const
+    );
+
+    expect(fresh).toBe("today");
+    // Within the day, so what is held answers without a check.
+    expect(await cache.value(async () => ({ kind: "unchanged" }) as const)).toBe("today");
+  });
+
+  // @upstream Packages/FreshData/Tests/FreshDataTests/FreshenedTests.swift#FreshenedTests.testAFailedRefreshThrowsAndKeepsTheHeldValue
+  it("throws a failed refresh and keeps the held value", async () => {
+    const clock = new TestClock();
+    const cache = new Freshened<string>({ now: () => clock.now });
+    await cache.value(
+      async () => ({ kind: "fresh", value: "yesterday", validator: undefined }) as const
+    );
+
+    await expect(
+      cache.refresh(async () => {
+        throw new Offline();
+      })
+    ).rejects.toBeInstanceOf(Offline);
+
+    expect(await cache.value(async () => ({ kind: "unchanged" }) as const)).toBe("yesterday");
+  });
 });

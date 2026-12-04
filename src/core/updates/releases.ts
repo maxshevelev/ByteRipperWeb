@@ -51,7 +51,11 @@ export interface ReleaseSource {
    * The newest published release, or `undefined` when the repository has
    * published none. Rejects when the question could not be asked at all.
    * `refresh` asks again even if an answer is held — for a person who pressed
-   * a button, rather than for a screen that was drawn.
+   * a button, and for the daily update check, which must not be answered by an
+   * answer a day old — rather than for a screen that was drawn.
+   *
+   * @upstream ByteRipperApp/Updates/GitHubReleases.swift#ReleaseSource.refreshedLatestRelease
+   * @upstream-differs an option of the one method rather than a second method with a default
    */
   latestRelease(options?: { readonly refresh?: boolean }): Promise<Release | undefined>;
 }

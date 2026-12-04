@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseAppVersion } from "@/core/updates/appVersion";
 import { NO_RELEASES, releaseFromJson, releaseToAnnounce } from "@/core/updates/releases";
-import { GitHubReleases, REPOSITORY, ReleaseCheckError } from "@/platform/net/githubReleases";
-import { checkFailure } from "@/state/updateStore";
+import {
+  GitHubReleases,
+  HeldReleases,
+  REPOSITORY,
+  ReleaseCheckError,
+} from "@/platform/net/githubReleases";
+import { checkFailure } from "@/state/updateChecker";
 
 const running = (text: string) => parseAppVersion(text);
 
@@ -111,6 +116,39 @@ describe("the github source", () => {
     expect(calls).toHaveLength(2);
   });
 
+  // The daily check is asked of github.com again, not answered by what the
+  // landing screen's earlier question left held.
+  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testTheRefreshedReleaseIsNotTheHeldOne
+  it("answers a refresh with a new answer, and holds that one", async () => {
+    let tag = "v0.9.1";
+    const source = new HeldReleases(
+      async () => releaseFromJson({ ...payload, tag_name: tag }, REPOSITORY),
+      () => 0
+    );
+    expect((await source.latestRelease())?.version.text).toBe("0.9.1");
+    tag = "v0.9.2";
+    expect((await source.latestRelease({ refresh: true }))?.version.text).toBe("0.9.2");
+    // And the landing screen gets it too.
+    expect((await source.latestRelease())?.version.text).toBe("0.9.2");
+  });
+
+  it("keeps the held answer when a refresh fails", async () => {
+    let offline = false;
+    const source = new HeldReleases(
+      async () => {
+        if (offline) throw new ReleaseCheckError("network");
+        return releaseFromJson(payload, REPOSITORY);
+      },
+      () => 0
+    );
+    await source.latestRelease();
+    offline = true;
+    await expect(source.latestRelease({ refresh: true })).rejects.toMatchObject({
+      kind: "network",
+    });
+    expect((await source.latestRelease())?.version.text).toBe("0.8.5-2");
+  });
+
   it("takes two callers at once for one request", async () => {
     const { calls, request } = answering(200);
     const source = new GitHubReleases(request, () => 0);
@@ -180,6 +218,7 @@ describe("why a check fails", () => {
   });
 });
 
+// @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testFailureSentences
 describe("the words for it", () => {
   it("says how long to wait, rounded up", () => {
     const error = new ReleaseCheckError("rateLimit", 403, 10 * 60_000 + 1);

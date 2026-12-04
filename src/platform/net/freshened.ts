@@ -31,6 +31,9 @@
  *   failure is remembered for `retryInterval` only, so a day without a network
  *   does not put a fetch timeout in front of every file opened.
  * - **Two callers at once.** One call to the closure.
+ * - **Asked to check now** (`refresh()`). The check runs and is waited for,
+ *   whatever the clock says; a check that fails is thrown, and the held value
+ *   stays for every other reader.
  *
  * @upstream Packages/FreshData/Sources/FreshData/Freshened.swift#Freshened
  */
@@ -162,6 +165,26 @@ export class Freshened<Value> {
   }
 
   /**
+   * Checks now and waits for the answer — for a caller that must not be
+   * answered by what is held, such as a daily question whose whole point is
+   * today's answer.
+   *
+   * A check already running is waited for first, so the two never race; then
+   * this one runs. A check that fails is thrown rather than answered with the
+   * held value, which is kept: the other readers still have it.
+   *
+   * @upstream Packages/FreshData/Sources/FreshData/Freshened.swift#Freshened.refresh
+   */
+  async refresh(check: FreshenedCheck<Value>): Promise<Value> {
+    while (this.inFlight !== undefined) {
+      await this.inFlight.catch(() => undefined);
+    }
+    const task = this.run(check, true);
+    this.inFlight = task;
+    return task;
+  }
+
+  /**
    * Every value that *replaced* one already held — a background check that
    * found something new. The first fetch is not announced here: it is the
    * return of `value()`, and a consumer that acted on both would do its work
@@ -244,7 +267,11 @@ export class Freshened<Value> {
     return true;
   }
 
-  private async run(check: FreshenedCheck<Value>): Promise<Value> {
+  /**
+   * @param raising throw a failed check even with a value held (`refresh`),
+   *   rather than answering with the held value.
+   */
+  private async run(check: FreshenedCheck<Value>, raising = false): Promise<Value> {
     try {
       let outcome: FreshenedOutcome<Value>;
       try {
@@ -255,6 +282,7 @@ export class Freshened<Value> {
         // check that could not be made nor hold the next one back.
         if (held === undefined || isCancel(error)) throw error;
         this.checkFailedAt = this.now();
+        if (raising) throw error;
         return held.value;
       }
 

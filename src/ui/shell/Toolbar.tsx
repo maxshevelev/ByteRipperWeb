@@ -824,9 +824,11 @@ export function Toolbar({
         // help: menu.window.cpuid-lookup
         { label: L("Intel CPUID Lookup"), onSelect: showCpuidLookup },
         ...barEntries.slice(at),
-        // After the Help pages, where a Windows application keeps it.
-        // @web-only the desktop build replaces itself; a page is replaced by loading it again
         { kind: "separator" },
+        // help: menu.help.check-for-update
+        // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+        // @upstream-differs after the Help pages, where a Windows application keeps it; upstream's
+        // is under About, where a Mac application does
         { label: L("Check for Update…"), onSelect: () => void checkForUpdate() },
       ],
       openRecent

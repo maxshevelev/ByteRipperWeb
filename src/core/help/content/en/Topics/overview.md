@@ -5,6 +5,8 @@
 @covers shell.empty-state
 @covers shell.empty-state.release-notes
 @covers shell.empty-state.recent-files
+@covers shell.update-offer
+@covers menu.help.check-for-update
 @covers menu.help.book
 @covers toolbar.help
 
@@ -31,6 +33,12 @@ This is a deliberate property. A flash dump has a fixed layout in which an addre
 ## What the landing screen shows
 
 On a window with no file open, below the version, the landing screen shows the opening paragraph of the notes of the newest published release: of the build running, or of a newer release when one has been published. To the left of the release notes stand the recent files — [[edition:the files opened before that this browser still holds a reference to, in the browsers that can keep one||the same list as **File ▸ Open Recent**]]; one click on a row opens the file. When the window has bookmarks, they take that place instead. The complete notes are on the release's page on github.com.
+
+## New versions
+
+[[edition:Loaded from its site, the application is always the newest release, and nothing is offered. A copy kept on disk and opened as a file asks github.com at launch, and once a day while its tab is in front, whether a newer version has been published.||At launch, and once a day while its window is in front, ByteRipper asks github.com whether a newer version has been published.]] When one has, a dialog names it, together with the version running and the opening paragraph of its release notes — the same paragraph the landing screen shows. [[edition:**Open Page** opens the release on github.com, where the download is.||In an installed copy, **Install and Restart** downloads the new version, asks about unsaved changes and installs it; any other copy offers **Open Page**, which opens the release on github.com, where the download is.]] Each version is offered once: after either answer the same version is not offered again, the next one is. Without a connection to the internet nothing is shown.
+
+**Check for Update…** [[edition:at the end of the **Help** block of the toolbar's menu||at the end of the **Help** menu]] asks at once and always answers: it offers a newer version, even one offered before, or says that the version running is the latest, or why the check failed.
 
 ## Reaching this book
 

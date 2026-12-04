@@ -2825,6 +2825,11 @@
         "ByteRipperTests/OffsetColumnAddressTests.swift": "tests/e2e",
         "ByteRipperTests/OffsetContextMenuTests.swift": "tests/e2e",
         "ByteRipperTests/OpenPlacementTests.swift": "src/state/openPlacement.test.ts",
+        "ByteRipperTests/UpdateCheckerTests.swift": [
+          "src/state/updateChecker.test.ts",
+          "src/core/updates/updateOffer.test.ts",
+          "src/platform/net/githubReleases.test.ts"
+        ],
         "ByteRipperTests/PaneDragTests.swift": "tests/e2e",
         "ByteRipperTests/FileDragZonesTests.swift": "tests/e2e",
         "ByteRipperTests/PaneHeaderIconTests.swift": "tests/e2e",
@@ -3213,6 +3218,8 @@
         "ByteRipperTests/EmptyStateBookmarksTests.swift#EmptyStateBookmarksTests.testTheHeadingLinesUpWithTheList": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/EmptyStateViewTests.swift#EmptyStateViewTests": "n/a — test scaffolding",
         "ByteRipperTests/EmptyStateViewTests.swift#EmptyStateViewTests.makeEmptyView": "n/a — test scaffolding",
+        "ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.setUp": "n/a — test scaffolding",
+        "ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.tearDown": "n/a — test scaffolding",
         "ByteRipperTests/EmptyStateViewTests.swift#EmptyStateViewTests.testOpenFileIconReplacesTitledButtonUnderTheHeadlineAndHint": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.files": "n/a — test scaffolding",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.controller": "n/a — test scaffolding",
@@ -5492,13 +5499,20 @@
         "src/platform/net/githubReleases.ts",
         "src/state/updateStore.ts",
         "src/ui/shell/appVersion.ts",
-        "src/ui/shell/UpdateDialogs.tsx"
+        "src/ui/shell/UpdateDialogs.tsx",
+        "src/core/updates/updateOffer.ts",
+        "src/state/updateChecker.ts"
       ],
       "status": "ported",
-      "note": "The version line and the newer-build notice: the app's version compared part by part — with this edition's own `-n` build number after upstream's three — and the GitHub releases check that answers with a newer one, held for a day, everything that can go wrong answering nothing. The releases are this edition's own (ByteRipperWeb), not the macOS app's. On top of it the desktop build's File ▸ Check for Update… (web-only): asks again, and an installed build downloads the release's setup, checks it against SHA256SUMS and runs it after the window closes (`desktop/update.cjs`).",
+      "note": "The version line and the newer-build notice: the app's version compared part by part — with this edition's own `-n` build number after upstream's three — and the GitHub releases check that answers with a newer one, held for a day, everything that can go wrong answering nothing. The releases are this edition's own (ByteRipperWeb), not the macOS app's. The update offer (UpdateChecker): asked at launch and daily while the window is in front — the tab visible and focused — each version offered once (localStorage `UpdateOfferedVersion`), waiting while a `<dialog>` is open, one dialog at a time and one request shared with Check for Update…. Only where an update is offered at all: the desktop build and a page kept on disk; a hosted page is replaced by loading it again. The offer is the web's own update dialog with the notes' first paragraph added, and an installed desktop build installs from it: it downloads the release's setup, checks it against SHA256SUMS and runs it after the window closes (`desktop/update.cjs`). Check for Update… sits at the end of the Help menu, where a Windows application keeps it.",
       "files": {
         "ByteRipperApp/Updates/AppVersion.swift": "src/core/updates/appVersion.ts",
-        "ByteRipperApp/Updates/GitHubReleases.swift": "src/core/updates/releases.ts"
+        "ByteRipperApp/Updates/GitHubReleases.swift": "src/core/updates/releases.ts",
+        "ByteRipperApp/Updates/UpdateChecker.swift": [
+          "src/core/updates/updateOffer.ts",
+          "src/state/updateChecker.ts",
+          "src/state/updateStore.ts"
+        ]
       }
     },
     {
