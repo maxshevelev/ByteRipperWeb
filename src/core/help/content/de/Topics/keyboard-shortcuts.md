@@ -1,4 +1,4 @@
-@source-sha 4ffb1e1e1553c80310bb9c5eb4e705d076155f06441822c3f27533ee17b7ebf4
+@source-sha 1081e7e7eedf5889e9b630854bed926ac7e2214ed26579fed6692dda93a5ff3e
 # Kurzbefehle
 
 > **Ablage ▸ Einstellungen…**, Bereich **Kurzbefehle** — auf welche Tasten die Menübefehle reagieren: ein mitgeliefertes Profil oder ein eigener Satz.
