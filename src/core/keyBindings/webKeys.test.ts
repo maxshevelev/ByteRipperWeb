@@ -58,6 +58,40 @@ describe("a key event read as a shortcut", () => {
     expect(storage(press("с", "KeyC", { ctrlKey: true }), "windows")).toBe("primary+c");
   });
 
+  it("reads a letter the same with Caps Lock on: Shift is the Shift key's alone", () => {
+    expect(storage(press("S", "KeyS", { ctrlKey: true }), "windows")).toBe("primary+s");
+    expect(storage(press("S", "KeyS", { metaKey: true }), "mac")).toBe("primary+s");
+    expect(storage(press("s", "KeyS", { ctrlKey: true, shiftKey: true }), "windows")).toBe(
+      "shift+primary+s"
+    );
+  });
+
+  it("makes no shortcut of a key typed with AltGr", () => {
+    const altGr = (key: string, code: string) =>
+      press(key, code, {
+        ctrlKey: true,
+        altKey: true,
+        getModifierState: (modifier) => modifier === "AltGraph",
+      });
+    expect(storage(altGr("@", "KeyQ"), "windows")).toBeUndefined();
+    expect(storage(altGr("€", "KeyE"), "windows")).toBeUndefined();
+    // Ctrl+Alt held as themselves is still a chord.
+    expect(storage(press("e", "KeyE", { ctrlKey: true, altKey: true }), "windows")).toBe(
+      "option+primary+e"
+    );
+  });
+
+  it("reads a German keyboard by the letters it types", () => {
+    // Z and Y swap places: the letter is the shortcut, not the key's US name.
+    expect(storage(press("z", "KeyY", { ctrlKey: true }), "windows")).toBe("primary+z");
+    expect(storage(press("y", "KeyZ", { ctrlKey: true }), "windows")).toBe("primary+y");
+    // Its own letters are keys of their own, never the US sign that sits there.
+    expect(storage(press("ü", "BracketLeft", { ctrlKey: true }), "windows")).toBeUndefined();
+    expect(storage(press("ö", "Semicolon", { ctrlKey: true }), "windows")).toBeUndefined();
+    expect(storage(press("ß", "Minus", { ctrlKey: true }), "windows")).toBeUndefined();
+    expect(storage(press("ü", "BracketLeft", { metaKey: true }), "mac")).toBeUndefined();
+  });
+
   it("reads function keys, Del and the arrows", () => {
     expect(storage(press("F3", "F3"), "windows")).toBe("F3");
     expect(storage(press("F3", "F3", { shiftKey: true }), "mac")).toBe("shift+F3");
@@ -90,6 +124,17 @@ describe("the chords a browser keeps", () => {
       }
     }
     expect(isBrowserReserved(shortcut("primary+s"), "mac")).toBe(false);
+  });
+
+  it("include closing the tab, Alt+F4 and clearing the history on Windows, and not on a Mac", () => {
+    for (const chord of ["primary+F4", "option+F4", "shift+primary+forward-delete", "F11", "F12"]) {
+      expect(isBrowserReserved(shortcut(chord), "windows"), chord).toBe(true);
+      expect(isBrowserReserved(shortcut(chord), "mac"), chord).toBe(false);
+    }
+  });
+
+  it("leave a Mac's ⌘? to the page", () => {
+    expect(isBrowserReserved(shortcut("primary+?"), "mac")).toBe(false);
   });
 
   it("leave HxD's keys alone", () => {

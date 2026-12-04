@@ -16,8 +16,23 @@ import type { HelpLink } from "@/core/help/helpIds";
 import { linkKey } from "@/core/help/helpIds";
 import { spellHelpKey } from "@/core/help/helpKeys";
 import type { HelpBlock, HelpSpan } from "@/core/help/helpMarkup";
-import { helpChord } from "@/state/keyboardShortcuts";
+import { helpKeyRun } from "@/state/keyboardShortcuts";
 import { detectKeyboardPlatform } from "@/ui/pane/hexKeys";
+
+/**
+ * A chord the page names, as the reader's keyboard spells it under the chosen profile. A command
+ * the profile gives no key is named by its place in the menus, in bold as the help names a menu
+ * item — never drawn as keys.
+ *
+ * @web-only the shape of {@link helpKeyRun}'s two answers
+ */
+export function HelpKey({ command }: { readonly command: string }) {
+  const run = helpKeyRun(command);
+  if (run?.form === "path") return <strong>{run.text}</strong>;
+  return (
+    <kbd className="help-key">{run?.text ?? spellHelpKey(command, detectKeyboardPlatform())}</kbd>
+  );
+}
 
 /**
  * One run of text.
@@ -49,11 +64,7 @@ function Span({
     // command, and this is the one place the spelling is decided — so `Ctrl+F`
     // on a Windows bench and `⌘F` on a Mac come from the same page.
     case "key":
-      return (
-        <kbd className="help-key">
-          {helpChord(span.command) ?? spellHelpKey(span.command, detectKeyboardPlatform())}
-        </kbd>
-      );
+      return <HelpKey command={span.command} />;
     case "link":
       return (
         <button type="button" className="help-link" onClick={() => onFollow(span.link)}>

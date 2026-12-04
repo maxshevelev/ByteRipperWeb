@@ -15,13 +15,13 @@ The program ships ready-made profiles: **Default**, its own shortcuts, and **HxD
 
 **Custom** is a profile of your own. It is always based on one of the ready-made profiles — the one chosen before it — and holds only the shortcuts you changed; every other command has the shortcut of the base profile. Choosing **Custom**, or changing a shortcut while a ready-made profile is chosen, makes that profile its base, and the shortcuts you changed are kept. **Reset Custom To**, shown while the Custom profile is chosen, discards every change and makes the Custom profile a plain copy of a ready-made one; the program asks first.
 
-Whatever the profile, an edit that changes the length of the file asks for confirmation first, unless that is turned off in **General** ([[topic:editing|Editing Bytes]]). On a PC keyboard, while bare Del deletes bytes — as it does in the HxD profile — Backspace in the dump deletes the byte before the cursor.
+Whatever the profile, an edit that changes the length of the file asks for confirmation first, unless that is turned off in **General** ([[topic:editing|Editing Bytes]]). On a PC keyboard, while Del without modifiers deletes bytes — as it does in the HxD profile — Backspace in the dump deletes the byte before the cursor.
 
 Some keys work in every profile: F1 opens this help, and on a PC keyboard Ctrl+Y is also Redo[[edition:||, and Ctrl+F4 also closes the file in front]] — each only while the profile gives that combination to no other command.
 
 [[edition:## Keys the browser keeps
 
-A browser keeps some combinations for itself — a new tab or window, closing the tab, switching to a tab by its number, the page zoom, its developer tools, and on a Mac quitting, hiding and its own settings — and never passes them to a page. A command whose shortcut is one of them shows no shortcut in the menu, and in the list its shortcut is struck through; the field where a new shortcut is typed refuses them.
+A browser uses some combinations for itself — a new tab or window, closing the tab, switching to a tab by its number, the page zoom, full screen, its developer tools, on a Mac quitting, hiding and its own settings, and on a PC clearing its history — so they cannot be assigned in the browser. A command whose shortcut is one of them shows no shortcut in the menu, and in the list its shortcut is struck through.
 
 ||]]## The list of commands
 

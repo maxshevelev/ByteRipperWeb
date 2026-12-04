@@ -599,12 +599,12 @@ describe("paste", () => {
     expect(t.doc.caret).toBe(3);
   });
 
-  it("replaces a selection, shrinking the file when it is shorter", async () => {
+  it("writes over a selection from its start, keeping the length", async () => {
     const t = setUp([1, 2, 3, 4, 5]);
     t.doc.setSelection(selection(1, 4, t.doc.size));
     await t.typing.pasteBytes(new Uint8Array([0xff]));
 
-    expect(await t.content()).toEqual([1, 0xff, 5]);
+    expect(await t.content()).toEqual([1, 0xff, 3, 4, 5]);
   });
 
   // @upstream ByteRipperTests/PaneViewModelTests.swift#PaneViewModelTests.testPasteInsertShiftsOffsets
@@ -651,6 +651,19 @@ describe("paste", () => {
     t.doc.setSelection(caretAt(0, t.doc.size));
     await t.typing.pasteBytes(new Uint8Array([0xbb]), false);
     expect(await t.content()).toEqual([0xbb, 0xaa, 2, 3]);
+  });
+
+  it("writes over a selection from its start without changing the length", async () => {
+    // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pasteWrite
+    const longer = setUp([1, 2, 3, 4, 5, 6, 7, 8]);
+    longer.doc.setSelection(selection(1, 5, longer.doc.size));
+    await longer.typing.pasteBytes(new Uint8Array([0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5]), false);
+    expect(await longer.content()).toEqual([1, 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 8]);
+
+    const shorter = setUp([1, 2, 3, 4, 5, 6]);
+    shorter.doc.setSelection(selection(1, 5, shorter.doc.size));
+    await shorter.typing.pasteBytes(new Uint8Array([0xbb]), false);
+    expect(await shorter.content()).toEqual([1, 0xbb, 3, 4, 5, 6]);
   });
 });
 

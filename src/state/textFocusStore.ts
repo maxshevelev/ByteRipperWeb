@@ -14,6 +14,17 @@ export const textFocusStore = createStore<{ readonly field: HTMLElement | undefi
   field: undefined,
 });
 
+/**
+ * Whether the keyboard is in the Annotations panel: Undo and Redo then take back a removal of
+ * cards rather than an edit of the dump. Decided by the focus, not by the panel being up — with
+ * the panel up and the keyboard in the dump, ⌘Z is the dump's. Kept across a menu's own focus, as
+ * the field is.
+ *
+ * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.removals
+ * @upstream-differs AppKit sends Undo to the key window's first responder; a page has one window
+ */
+export const notesFocusStore = createStore<boolean>(false);
+
 /** Whether typing here edits text of its own, which keeps its own undo. */
 export const isTextEntry = (element: Element): boolean =>
   (element instanceof HTMLElement && element.isContentEditable) ||
@@ -69,6 +80,10 @@ if (typeof document !== "undefined") {
     (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
+      if (!isMenu(target)) {
+        const inNotes = target.closest(".notes-panel") !== null;
+        if (notesFocusStore.getSnapshot() !== inNotes) notesFocusStore.update(() => inNotes);
+      }
       if (isTextEntry(target) && target instanceof HTMLElement) {
         if (textFocusStore.getSnapshot().field !== target)
           textFocusStore.update(() => ({ field: target }));

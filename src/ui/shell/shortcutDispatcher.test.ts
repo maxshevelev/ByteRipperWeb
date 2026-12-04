@@ -19,18 +19,19 @@ import { dispatchShortcutKey, publishMenuCommands } from "@/ui/shell/shortcutDis
  * @upstream ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testFunctionKeysStillReachTheMenuFromText
  * @upstream ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testAConflictGivesTheKeyToTheFirstCommandOnly
  * @upstream ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testTheMenuBarAnswersABareKeyBeforeTheFocusedView
+ * @upstream ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testForwardDeleteStillRemovesABookmarkUnderHxD
  * @upstream-differs the rows are published to the dispatcher by hand, where upstream's tests drive
  * the app's own menu bar
  */
 
-/** An element that is a dump (`.hex-scroller`) or a text field (`input`), and nothing else. */
+/** An element that is a dump (`.hex-scroller`), a text field (`input`), or neither (a list). */
 class StandIn {
-  readonly kind: "dump" | "field";
-  constructor(kind: "dump" | "field") {
+  readonly kind: "dump" | "field" | "list";
+  constructor(kind: "dump" | "field" | "list") {
     this.kind = kind;
   }
   closest(selector: string): StandIn | null {
-    const wanted = this.kind === "dump" ? ".hex-scroller" : "input";
+    const wanted = { dump: ".hex-scroller", field: "input", list: "[role=listbox]" }[this.kind];
     return selector.split(",").some((one) => one.trim() === wanted) ? this : null;
   }
 }
@@ -65,15 +66,15 @@ function press(
   target: StandIn,
   key: string,
   code: string,
-  modifiers: { primary?: boolean; shiftKey?: boolean } = {}
+  modifiers: { primary?: boolean; shiftKey?: boolean; ctrlAlt?: boolean } = {}
 ): Pressed {
   const event = {
     key,
     code,
     target,
     metaKey: modifiers.primary === true && mac,
-    altKey: false,
-    ctrlKey: modifiers.primary === true && !mac,
+    altKey: modifiers.ctrlAlt === true,
+    ctrlKey: (modifiers.primary === true && !mac) || modifiers.ctrlAlt === true,
     shiftKey: modifiers.shiftKey === true,
     defaultPrevented: false,
     preventDefault() {
@@ -88,6 +89,7 @@ function press(
 describe("the shortcut dispatcher", () => {
   const dump = new StandIn("dump");
   const field = new StandIn("field");
+  const list = new StandIn("list");
 
   beforeEach(() => {
     ran.length = 0;
@@ -140,12 +142,38 @@ describe("the shortcut dispatcher", () => {
     expect(ran).toEqual([MenuCommandID.selectAll]);
   });
 
+  it("leaves Select All to whatever holds the keyboard, outside the dump", () => {
+    choose("default");
+    const event = press(list, "a", "KeyA", { primary: true });
+    expect(ran).toEqual([]);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("never runs a Ctrl+Alt character from a text field, which is how AltGr types there", () => {
+    // ⌃⌥E on a Mac, Ctrl+Alt+E on a PC: the chord a layout without AltGr's own report types € on.
+    const chord = mac ? "control+option+e" : "option+primary+e";
+    choose("custom", JSON.stringify({ base: "default", changes: { "menu.edit.go-to": chord } }));
+    const event = press(field, "e", "KeyE", { ctrlAlt: true });
+    expect(ran).toEqual([]);
+    expect(event.defaultPrevented).toBe(false);
+    press(dump, "e", "KeyE", { ctrlAlt: true });
+    expect(ran).toEqual([MenuCommandID.goTo]);
+  });
+
   it("gives Del to Delete Bytes from the dump only", () => {
     choose("hxd");
     press(field, "Delete", "Delete");
     expect(ran).toEqual([]);
     press(dump, "Delete", "Delete");
     expect(ran).toEqual([MenuCommandID.deleteBytes]);
+  });
+
+  it("leaves ⌦ to a list under HxD, where it removes the selected row", () => {
+    // The Go To form's bookmark list: Delete Bytes must not take its key.
+    choose("hxd");
+    const event = press(list, "Delete", "Delete");
+    expect(ran).toEqual([]);
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it("lets a function key reach the menu from a text field", () => {

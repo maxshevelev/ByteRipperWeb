@@ -35,7 +35,12 @@ import { recentFilesStore } from "@/state/recentFilesStore";
 import { barFor, closeSearch, searchStore, stepSearch } from "@/state/searchStore";
 import { segmentsStore } from "@/state/segmentsStore";
 import { settingsStore, wordSizeFrom } from "@/state/settingsStore";
-import { selectAllInTextField, textFocusStore, undoInTextField } from "@/state/textFocusStore";
+import {
+  notesFocusStore,
+  selectAllInTextField,
+  textFocusStore,
+  undoInTextField,
+} from "@/state/textFocusStore";
 import { frontSession, menuState, panesSwapped, toolController } from "@/state/toolController";
 import { nextRedo, nextUndo, redoLast, undoLast } from "@/state/undoRouter";
 import { checkForUpdate } from "@/state/updateStore";
@@ -160,7 +165,7 @@ export function Toolbar({
   readonly onFill: () => void;
   readonly onDeleteBytes: () => void;
   /**
-   * Edit ▸ Select Block…: the form, from the caret of the pane in front.
+   * Edit ▸ Select Block…: the form for the pane in front, opened with no preset.
    *
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectBlock
    */
@@ -219,7 +224,9 @@ export function Toolbar({
   // With the Annotations panel up, Undo and Redo are its: a removal of cards taken back or made
   // again, named by nothing but the verb.
   // @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.removals
-  const notesUp = notesPanelIsUp(state);
+  // Up and holding the keyboard: with the keyboard in the dump, Undo is the dump's.
+  const notesFocused = useStore(notesFocusStore);
+  const notesUp = notesPanelIsUp(state) && notesFocused;
   // A text field being typed in takes Undo and Redo for its own typing.
   const typing = useStore(textFocusStore).field !== undefined;
   const undoable = notesUp
@@ -581,8 +588,7 @@ export function Toolbar({
       onSelect: () => void copySelectionToOtherPane(state.activePane),
     },
     { kind: "separator" },
-    // Select Block… from the caret of the pane in front: the form the dump's menu opens from a
-    // byte, opened from where the caret is (HxD's Ctrl+E).
+    // Select Block…: the form for the pane in front, with nothing filled in.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
     {
       label: L("Select Block…"),
@@ -666,7 +672,8 @@ export function Toolbar({
       disabled: active === undefined || marksFor(front) === undefined,
       onSelect: onToggleBookmark,
     },
-    // Edit Bookmark…: the name and address of the mark on the caret's row.
+    // Edit Bookmark…: the name and address of the mark on the row the selection starts in — the
+    // row the form opens, so the row is on only where there is a mark to edit.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.editBookmark
     {
@@ -675,7 +682,7 @@ export function Toolbar({
       disabled:
         active === undefined ||
         marksFor(front) === undefined ||
-        bookmarkAt(front, active.document.caret) === undefined,
+        bookmarkAt(front, active.document.selection.start) === undefined,
       onSelect: () => {
         if (active !== undefined) editBookmarkInPane(front, active.document.selection.start);
       },
