@@ -42,7 +42,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
     },
     file: (request) => ipcRenderer.invoke("file:read", request),
   },
-  setMenu: (menus) => ipcRenderer.send("menu:set", menus),
+  setMenu: (menus, options) => ipcRenderer.send("menu:set", menus, options),
   setFieldMenu: (labels) => ipcRenderer.send("menu:field", labels),
   zoom: (step) => ipcRenderer.send("zoom", step),
   quit: () => ipcRenderer.send("quit"),

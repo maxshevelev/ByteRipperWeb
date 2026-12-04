@@ -374,7 +374,7 @@ app.whenReady().then(() => {
   // back as an id; the page runs the command. The shortcuts are drawn beside
   // the items but not registered — the page answers its own keys, and a menu
   // that answered them too would run every command twice.
-  ipcMain.on("menu:set", (event, menus) => {
+  ipcMain.on("menu:set", (event, menus, options) => {
     if (!fromApp(event)) return;
     // The page's command runs as a user gesture: Chromium shows a file picker
     // — Open…, Save As… — only to code handling one, and a message over IPC
@@ -427,8 +427,32 @@ app.whenReady().then(() => {
         ),
       ]);
     const template = menus.map((menu) => ({ label: menu.label, submenu: items(menu.items) }));
-    // A Mac's first menu is the application's, whatever it is given.
-    if (process.platform === "darwin") template.unshift({ role: "appMenu" });
+    // A Mac's first menu is the application's, whatever it is given. While a shortcut is being
+    // typed in Settings (`keys: false`) it is the same menu without its keys — Hide, Hide Others
+    // and Quit as plain items — so ⌘Q, ⌘H and ⌥⌘H reach the recorder rather than quitting or
+    // hiding; the roles' own items would wear their keys whatever they were given.
+    if (process.platform === "darwin")
+      template.unshift(
+        options?.keys === false
+          ? {
+              label: app.name,
+              submenu: [
+                { role: "about" },
+                { type: "separator" },
+                { role: "services" },
+                { type: "separator" },
+                { label: `Hide ${app.name}`, click: () => app.hide() },
+                {
+                  label: "Hide Others",
+                  click: () => Menu.sendActionToFirstResponder("hideOtherApplications:"),
+                },
+                { role: "unhide" },
+                { type: "separator" },
+                { label: `Quit ${app.name}`, click: () => app.quit() },
+              ],
+            }
+          : { role: "appMenu" }
+      );
     // Each window's own: the commands in it run in that window's page.
     const window = BrowserWindow.fromWebContents(event.sender);
     if (window) windows.setMenu(window, Menu.buildFromTemplate(template));

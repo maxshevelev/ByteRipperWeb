@@ -80,7 +80,7 @@ import { MenuButton } from "@/ui/shell/MenuButton";
 import { compactEntries, isMenuAction, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
 import { revertItem } from "@/ui/shell/paneMenus";
 import { SectionMenu } from "@/ui/shell/SectionMenu";
-import { publishMenuCommands } from "@/ui/shell/shortcutDispatcher";
+import { publishMenuCommands, runKeyAction } from "@/ui/shell/shortcutDispatcher";
 import {
   AgentGlyph,
   BackwardGlyph,
@@ -514,6 +514,8 @@ export function Toolbar({
     // Cut, Copy and Paste, in the desktop shell: its menu answers the keys, so it runs the
     // system's editing commands, which a text field answers with its text and the dump with its
     // bytes (its own copy and paste events). A browser keeps these keys for itself.
+    // Where the profile leaves one of them no role (`desktopMenu.nativeMenus`), its row runs the
+    // key action its key would.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
     ...(nativeMenuBar
       ? ([
@@ -523,7 +525,7 @@ export function Toolbar({
             ...bound(MenuCommandID.cut),
             shellKey: true,
             role: "cut",
-            onSelect: () => {},
+            onSelect: () => runKeyAction(MenuCommandID.cut),
           },
           // help: menu.edit.copy
           {
@@ -531,7 +533,7 @@ export function Toolbar({
             ...bound(MenuCommandID.copy),
             shellKey: true,
             role: "copy",
-            onSelect: () => {},
+            onSelect: () => runKeyAction(MenuCommandID.copy),
           },
           // help: menu.edit.paste
           {
@@ -539,7 +541,7 @@ export function Toolbar({
             ...bound(MenuCommandID.paste),
             shellKey: true,
             role: "paste",
-            onSelect: () => {},
+            onSelect: () => runKeyAction(MenuCommandID.paste),
           },
         ] satisfies MenuEntry[])
       : []),

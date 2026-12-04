@@ -47,6 +47,7 @@
 "%1$@ is not aligned to 16 bytes" = "%1$@ не выровнен по 16 байтам";
 "%1$@ is outside this image" = "%1$@ за пределами этого образа";
 "%1$@ cannot be assigned in the browser: the browser uses it itself. Type another, or press Esc." = "Сочетание %1$@ в браузере назначить нельзя: браузер использует его сам. Нажмите другое сочетание или Esc.";
+"%1$@ quits, hides or closes the app and cannot be assigned. Type another, or press Esc." = "Сочетание %1$@ завершает, скрывает или закрывает приложение, и назначить его нельзя. Нажмите другое сочетание или Esc.";
 "%1$@ issues" = "проблем: %1$@";
 "%1$@ matches" = "%1$@ совпал";
 "%1$@ matches — too many to list. Refine the pattern." = "Совпадений: %1$@ — слишком много для списка. Уточните шаблон.";

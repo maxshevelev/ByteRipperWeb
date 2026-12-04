@@ -206,7 +206,7 @@ import {
   textMenu,
   type UpdateItem,
 } from "@/ui/shell/paneMenus";
-import { dispatchShortcutKey } from "@/ui/shell/shortcutDispatcher";
+import { dispatchShortcutKey, forgetPasteInsert } from "@/ui/shell/shortcutDispatcher";
 import { Toolbar } from "@/ui/shell/Toolbar";
 import { TransientNotice } from "@/ui/shell/TransientNotice";
 import { UpdateDialogs } from "@/ui/shell/UpdateDialogs";
@@ -1158,8 +1158,10 @@ export function AppShell() {
   useEffect(() => {
     const stopClipboard = installClipboardKeys();
     window.addEventListener("keydown", dispatchShortcutKey, { capture: true });
+    window.addEventListener("pointerdown", forgetPasteInsert, { capture: true });
     return () => {
       window.removeEventListener("keydown", dispatchShortcutKey, { capture: true });
+      window.removeEventListener("pointerdown", forgetPasteInsert, { capture: true });
       stopClipboard();
     };
   }, []);

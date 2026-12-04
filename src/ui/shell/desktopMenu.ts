@@ -1,6 +1,6 @@
-import { type KeyShortcut, MOD } from "@/core/keyBindings/keyShortcut";
+import { type KeyShortcut, MOD, shortcut } from "@/core/keyBindings/keyShortcut";
 import { L } from "@/core/localization/localization";
-import { shortcutFor } from "@/state/keyboardShortcuts";
+import { commandForShortcut, shortcutFor } from "@/state/keyboardShortcuts";
 import { languageStore } from "@/state/settingsStore";
 import { isMenuAction, type MenuEntry } from "@/ui/shell/menuModel";
 
@@ -50,7 +50,11 @@ export interface FieldMenuLabels {
 
 /** What the shell's preload script exposes. */
 export interface DesktopBridge {
-  setMenu(menus: readonly NativeMenu[]): void;
+  /**
+   * The window's menu bar. `keys: false` takes the keys off every item the page does not send —
+   * a Mac's application menu, its Hide and Quit — while a shortcut is being recorded.
+   */
+  setMenu(menus: readonly NativeMenu[], options?: { readonly keys: boolean }): void;
   /** The words of a text field's right-click menu, which the shell builds and shows. */
   setFieldMenu(labels: FieldMenuLabels): void;
   /** The window's page zoom, one step in or out, or back to 100 % for 0. */
@@ -172,8 +176,32 @@ export function acceleratorOf(shortcut: string | undefined): string | undefined 
   return [...modifiers, key].join("+");
 }
 
-/** The system's own keys for the editing roles. */
+/** The system's own keys for the editing roles, as accelerators and as the profile writes them. */
 const SYSTEM_EDIT_KEYS = { cut: "CmdOrCtrl+X", copy: "CmdOrCtrl+C", paste: "CmdOrCtrl+V" } as const;
+const SYSTEM_EDIT_CHORDS = { cut: "primary+x", copy: "primary+c", paste: "primary+v" } as const;
+
+/**
+ * How Cut, Copy or Paste stands in the native Edit menu: Electron's role, on the system's key while
+ * the profile gives that key to this command or to none — the role raises the event a field and
+ * the dump answer, and a Mac's Electron has no ⌘X, ⌘C or ⌘V in a field without it. When the profile
+ * gives the system's key to another command (HxD's ⌘V, Paste Insert), the role takes the command's
+ * own key instead (HxD's ⌘B for Paste), so no two items show one key and the menu never answers
+ * the other command's key with this one; the page answers the system's key itself
+ * (`shortcutDispatcher`). With no key of its own then, the row is a plain item: a role on no key
+ * would wear the system's by default.
+ *
+ * @web-only AppKit's menu takes any key for these items; Electron's roles keep theirs
+ */
+function roleOf(
+  role: keyof typeof SYSTEM_EDIT_KEYS,
+  command: string | undefined
+): { readonly role?: typeof role; readonly accelerator: string | undefined } | undefined {
+  const owner = commandForShortcut(shortcut(SYSTEM_EDIT_CHORDS[role]));
+  if (owner === undefined || owner === command)
+    return { role, accelerator: SYSTEM_EDIT_KEYS[role] };
+  const own = command === undefined ? undefined : acceleratorFor(shortcutFor(command));
+  return own === undefined ? undefined : { role, accelerator: own };
+}
 
 /**
  * A profile's shortcut in Electron's accelerator form: `shift+primary+s` is `CmdOrCtrl+Shift+S`,
@@ -257,14 +285,12 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
     const id = `c${commands.size}`;
     commands.set(id, entry.onSelect);
     // A command's key is the chosen profile's; a row that is no command of the profile's — the
-    // shell's zoom — spells its own. Cut, Copy and Paste keep the system's ⌘X, ⌘C and ⌘V whatever
-    // the profile: their role is what gives a field those keys at all in a Mac's Electron, and
-    // what raises the paste event HxD's ⌘V (Paste Insert) inserts with. A profile key of their own
-    // (HxD's ⌘B for Paste) is the page's to answer (`installClipboardKeys`), so it never pastes twice.
-    // @upstream-differs AppKit's menu takes any key for these items; Electron's roles keep theirs
+    // shell's zoom — spells its own. Cut, Copy and Paste are Electron's roles, which is what gives
+    // a field those keys at all in a Mac's Electron.
+    const role = entry.role === undefined ? undefined : roleOf(entry.role, entry.command);
     const accelerator =
-      entry.role !== undefined
-        ? SYSTEM_EDIT_KEYS[entry.role]
+      role !== undefined
+        ? role.accelerator
         : entry.command === undefined
           ? acceleratorOf(entry.shortcut)
           : acceleratorFor(shortcutFor(entry.command));
@@ -276,7 +302,7 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
       ...(entry.checked === undefined ? {} : { checked: entry.checked }),
       ...(accelerator === undefined ? {} : { accelerator }),
       ...(entry.shellKey === true ? { registerAccelerator: true } : {}),
-      ...(entry.role === undefined ? {} : { role: entry.role }),
+      ...(role === undefined ? {} : { role: role.role }),
     });
   }
   // What came before the first menu — Settings… — closes it, set apart, where
@@ -372,12 +398,15 @@ export function publishNativeMenu(
 let latest: readonly NativeMenu[] | undefined;
 let keysPaused = false;
 
-/** The menus with no accelerator the shell would answer, the system's editing roles aside. */
+/**
+ * The menus with no accelerator the shell would answer. The editing roles go too, as plain items
+ * running the page's command: a role keeps its system key whatever it is given.
+ */
 function withoutKeys(items: readonly NativeMenuItem[]): NativeMenuItem[] {
   return items.map((one) => {
     if (one.submenu !== undefined) return { ...one, submenu: withoutKeys(one.submenu) };
-    if (one.role !== undefined || one.accelerator === undefined) return one;
-    const { accelerator: _drawn, registerAccelerator: _answered, ...rest } = one;
+    if (one.accelerator === undefined && one.role === undefined) return one;
+    const { accelerator: _drawn, registerAccelerator: _answered, role: _role, ...rest } = one;
     return rest;
   });
 }
@@ -387,10 +416,10 @@ function send(bridge: DesktopBridge): void {
   const menus = keysPaused
     ? latest.map((menu) => ({ ...menu, items: withoutKeys(menu.items) }))
     : latest;
-  const text = JSON.stringify(menus);
+  const text = JSON.stringify([keysPaused, menus]);
   if (text === sent) return;
   sent = text;
-  bridge.setMenu(menus);
+  bridge.setMenu(menus, { keys: !keysPaused });
 }
 
 /**

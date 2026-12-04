@@ -65,6 +65,17 @@ export function registerKeyAction(command: string, action: KeyAction): () => voi
   };
 }
 
+/**
+ * Runs `command`'s key action on whatever has the keyboard, as its key would: the shell's Cut,
+ * Copy and Paste rows when the profile leaves them no role (`desktopMenu.nativeMenus`).
+ *
+ * @web-only the rows Electron's roles stand for when the profile moves their keys
+ */
+export function runKeyAction(command: string): void {
+  const target = typeof document === "undefined" ? null : document.activeElement;
+  keyActions.get(command)?.(target);
+}
+
 function menuRow(command: string): CommandAction | undefined {
   for (const rows of fromMenus.values()) {
     const row = rows.get(command);
@@ -101,16 +112,33 @@ function clipboardChord(keyed: KeyShortcut): string | undefined {
   return undefined;
 }
 
-let insertingPaste = false;
+/** When ⌘V was pressed in the dump for Paste Insert, until the paste it raises or the next key. */
+let insertingPasteAt: number | undefined;
+
+/**
+ * How long a ⌘V waits for its paste event. The event does not come in the key's own task: on a
+ * Mac the browser's Edit menu raises it once the page has left the key alone, a round trip later.
+ */
+const PASTE_INSERT_WINDOW_MS = 1000;
 
 /**
  * Whether the paste event in hand is a Paste Insert — ⌘V under a profile that gives Paste Insert
- * the browser's own paste chord, as HxD's does. Read once by the dump's paste handler.
+ * the browser's own paste chord, as HxD's does. Read once by the dump's paste handler; a paste
+ * after another key, a press, or too long after, is the profile's Paste.
  */
 export function takePasteInsert(): boolean {
-  const inserting = insertingPaste;
-  insertingPaste = false;
-  return inserting;
+  const at = insertingPasteAt;
+  insertingPasteAt = undefined;
+  return at !== undefined && performance.now() - at < PASTE_INSERT_WINDOW_MS;
+}
+
+/**
+ * A press anywhere ends a ⌘V's wait: a paste after it came from a menu, not from the key.
+ *
+ * @web-only the browser's paste event, which upstream's menu does not wait for
+ */
+export function forgetPasteInsert(): void {
+  insertingPasteAt = undefined;
 }
 
 /** Whether a modal dialog stands between the menus and the workspace. */
@@ -132,6 +160,7 @@ const ownsCommand = (element: Element | null, command: string): boolean =>
  * else, or leaves the event as it was.
  */
 export function dispatchShortcutKey(event: KeyboardEvent): void {
+  insertingPasteAt = undefined;
   if (event.defaultPrevented || modalOpen()) return;
   const keyed = shortcutFromKeyEvent(event, shortcutPlatform());
   if (keyed === undefined) return;
@@ -143,7 +172,19 @@ export function dispatchShortcutKey(event: KeyboardEvent): void {
   // PC keyboard every Ctrl+Alt character, which is how a layout without AltGr's own report types
   // its third-level characters (ł, €, @).
   if (target !== null && isTextEntry(target)) {
-    if (TEXT_FIELD_SHORTCUTS.some((text) => text.equals(keyed))) return;
+    if (TEXT_FIELD_SHORTCUTS.some((text) => text.equals(keyed))) {
+      // In the shell a system chord the profile gives another command — HxD's ⌘V, Paste Insert —
+      // is on no Edit menu role (`desktopMenu.nativeMenus`), and a Mac's Electron has no other
+      // way to it: the field's own Cut, Copy or Paste is run here.
+      const chord = clipboardChord(keyed);
+      if (inShellEdition() && chord !== undefined && chord !== command) {
+        if (keyActions.get(chord)?.(target) === true) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }
+      return;
+    }
     const ctrlAlt = MOD.option | (shortcutPlatform() === "mac" ? MOD.control : MOD.primary);
     if (keyed.key.kind === "character" && (keyed.modifiers & ctrlAlt) === ctrlAlt) return;
   }
@@ -166,11 +207,16 @@ export function dispatchShortcutKey(event: KeyboardEvent): void {
   // receive.
   const chord = clipboardChord(keyed);
   if (chord !== undefined && chord === command) return;
-  if (chord === MenuCommandID.paste && command === MenuCommandID.pasteInsert && inDump(target)) {
-    insertingPaste = true;
-    setTimeout(() => {
-      insertingPaste = false;
-    }, 0);
+  // In the browser, Paste Insert on ⌘V marks the paste the dump is about to receive. In the shell
+  // no menu role carries the chord then (`desktopMenu.nativeMenus`), so the command's own row
+  // reads the clipboard, inserting, whichever of page and menu sees a key first.
+  if (
+    chord === MenuCommandID.paste &&
+    command === MenuCommandID.pasteInsert &&
+    inDump(target) &&
+    !inShellEdition()
+  ) {
+    insertingPasteAt = performance.now();
     return;
   }
 

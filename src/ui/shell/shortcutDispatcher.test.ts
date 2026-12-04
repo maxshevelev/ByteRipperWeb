@@ -2,7 +2,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { forgetShortcutBindings, shortcutLabel, shortcutPlatform } from "@/state/keyboardShortcuts";
 import { settingsStore } from "@/state/settingsStore";
-import { dispatchShortcutKey, publishMenuCommands } from "@/ui/shell/shortcutDispatcher";
+import {
+  dispatchShortcutKey,
+  forgetPasteInsert,
+  publishMenuCommands,
+  takePasteInsert,
+} from "@/ui/shell/shortcutDispatcher";
 
 /**
  * The menu bar for the keyboard: the chosen profile names the command, and the command's row runs.
@@ -158,6 +163,28 @@ describe("the shortcut dispatcher", () => {
     expect(event.defaultPrevented).toBe(false);
     press(dump, "e", "KeyE", { ctrlAlt: true });
     expect(ran).toEqual([MenuCommandID.goTo]);
+  });
+
+  // The browser's Edit menu raises ⌘V's paste a round trip after the key, not in its own task.
+  it("keeps ⌘V's Paste Insert for the paste that follows, until another key or a press", async () => {
+    choose("hxd");
+    takePasteInsert();
+    press(dump, "v", "KeyV", { primary: true });
+    await new Promise((settle) => setTimeout(settle, 5));
+    expect(takePasteInsert()).toBe(true);
+    expect(takePasteInsert()).toBe(false);
+
+    press(dump, "v", "KeyV", { primary: true });
+    forgetPasteInsert();
+    expect(takePasteInsert()).toBe(false);
+
+    press(dump, "v", "KeyV", { primary: true });
+    press(dump, "k", "KeyK", { primary: true, shiftKey: true });
+    expect(takePasteInsert()).toBe(false);
+
+    choose("default");
+    press(dump, "v", "KeyV", { primary: true });
+    expect(takePasteInsert()).toBe(false);
   });
 
   it("gives Del to Delete Bytes from the dump only", () => {

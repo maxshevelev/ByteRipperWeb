@@ -209,6 +209,24 @@ export function browserReservedShortcuts(platform: ShortcutPlatform): readonly K
   return [...reserved, ...leftToTheBrowser].map(shortcut);
 }
 
+/**
+ * The chords the desktop shell's system keeps for the app itself, outside the page's menus: on a
+ * Mac the application menu's Quit, Hide and Hide Others, on Windows Alt+F4, which closes the
+ * window. A command is never given one, so recording one cannot quit, hide or close the app.
+ *
+ * @web-only upstream's Hide and Quit are commands of its own menu, which a profile lists
+ */
+export function shellReservedShortcuts(platform: ShortcutPlatform): readonly KeyShortcut[] {
+  return (platform === "mac" ? ["primary+q", "primary+h", "option+primary+h"] : ["option+F4"]).map(
+    shortcut
+  );
+}
+
+/** Whether the shell's system keeps `keyed` for the app (see {@link shellReservedShortcuts}). */
+export function isShellReserved(keyed: KeyShortcut, platform: ShortcutPlatform): boolean {
+  return shellReservedShortcuts(platform).some((reserved) => reserved.equals(keyed));
+}
+
 /** Whether a browser keeps `keyed` for itself on `platform` (see {@link browserReservedShortcuts}). */
 export function isBrowserReserved(keyed: KeyShortcut, platform: ShortcutPlatform): boolean {
   return browserReservedShortcuts(platform).some((reserved) => reserved.equals(keyed));
