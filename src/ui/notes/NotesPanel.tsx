@@ -24,6 +24,8 @@ import {
 } from "@/core/agent/annotationOrder";
 import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { hexExtent } from "@/core/hexText/hexText";
+import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
+import { shortcutFromKeyEvent } from "@/core/keyBindings/webKeys";
 import { L } from "@/core/localization/localization";
 import {
   agentAnnotationStore,
@@ -41,14 +43,15 @@ import {
   onWindowsChanged,
   showAnnotation,
 } from "@/state/agent/annotationWindows";
+import { commandForShortcut, shortcutPlatform } from "@/state/keyboardShortcuts";
 import { askNote } from "@/state/noteFormStore";
 import { useStore } from "@/state/useStore";
 import { workspaceStore } from "@/state/workspaceStore";
 import { DockPanelHeader } from "@/ui/fragments/DockPanelHeader";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { NotesGlyph } from "@/ui/notes/NotesGlyph";
-import { detectKeyboardPlatform, shortcutKey } from "@/ui/pane/hexKeys";
 import { PartBadge } from "@/ui/parts/PartBadge";
+import { aliasFor } from "@/ui/shell/shortcutDispatcher";
 import { AgentGlyph } from "@/ui/shell/ToolbarIcons";
 import { prefersReducedMotion } from "@/ui/toolPanel/cardMotion";
 
@@ -165,6 +168,12 @@ const orderWhileCarried = (order: readonly string[], ids: readonly string[]): st
  * where upstream caches the card's drawing
  */
 // help: window.notes
+/** The menu command the chosen profile gives a key, or nothing: Undo, Redo and Select All here. */
+const commandOf = (event: KeyboardEvent<HTMLElement>): string | undefined => {
+  const keyed = shortcutFromKeyEvent(event.nativeEvent, shortcutPlatform());
+  return keyed === undefined ? undefined : (commandForShortcut(keyed) ?? aliasFor(keyed));
+};
+
 export function NotesPanel() {
   const state = useStore(agentAnnotationStore);
   // Whether each file is open, which the cards' dots say, moves with the workspace — and in the
@@ -258,12 +267,10 @@ export function NotesPanel() {
    * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.removeAgain
    */
   const undoKeys = (event: KeyboardEvent<HTMLElement>): boolean => {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey) return false;
-    const chord = shortcutKey(event);
-    const redo = chord === "y" ? detectKeyboardPlatform() === "other" : event.shiftKey;
-    if (chord !== "z" && !(chord === "y" && redo)) return false;
+    const command = commandOf(event);
+    if (command !== MenuCommandID.undo && command !== MenuCommandID.redo) return false;
     event.preventDefault();
-    if (chord === "z" && !redo) undoRemoval();
+    if (command === MenuCommandID.undo) undoRemoval();
     else redoRemoval();
     return true;
   };
@@ -287,7 +294,7 @@ export function NotesPanel() {
     // Select All takes every card, not the page's text.
     // @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.selectAll
     // @upstream ByteRipperApp/Agent/AgentAnnotationCards.swift#AgentAnnotationCards.selectAll
-    if ((event.metaKey || event.ctrlKey) && !event.altKey && shortcutKey(event) === "a") {
+    if (commandOf(event) === MenuCommandID.selectAll) {
       event.preventDefault();
       selectAnnotations(ids);
       return;
@@ -582,6 +589,8 @@ export function NotesPanel() {
     <section
       className="notes-panel"
       aria-label={L("Annotations")}
+      // Undo, Redo and Select All are the panel's while the keyboard is in it (`shortcutDispatcher`).
+      data-own-shortcuts={`${MenuCommandID.undo} ${MenuCommandID.redo} ${MenuCommandID.selectAll}`}
       ref={panel}
       tabIndex={-1}
       onKeyDown={(event) => {

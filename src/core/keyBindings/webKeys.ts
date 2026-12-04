@@ -23,6 +23,11 @@ export interface ShortcutKeyEvent {
   readonly ctrlKey: boolean;
   readonly altKey: boolean;
   readonly shiftKey: boolean;
+  /**
+   * The browser's own question about a modifier: AltGr is asked as `AltGraph`. Windows reports
+   * AltGr as Ctrl+Alt, so without it a Polish `ł` (AltGr+L) would read as Ctrl+Alt+L.
+   */
+  readonly getModifierState?: (key: string) => boolean;
 }
 
 /**
@@ -56,8 +61,9 @@ const CODE_CHARACTERS: Readonly<Record<string, readonly [string, string]>> = {
 
 /**
  * The shortcut a key-down is, or nothing for a key no shortcut can be made of —
- * Return, Tab, Space, Escape, ⌫, a modifier alone — and for a chord with the
- * Windows key, which is the system's.
+ * Return, Tab, Space, Escape, ⌫, a modifier alone — for a chord with the
+ * Windows key, which is the system's, and for a character typed with AltGr,
+ * which is a character and not a chord.
  *
  * The modifiers are read for the platform: ⌘ is primary on a Mac and ⌃ is
  * control; Ctrl is primary everywhere else. The key is the character the key
@@ -75,6 +81,7 @@ export function shortcutFromKeyEvent(
   event: ShortcutKeyEvent,
   platform: ShortcutPlatform
 ): KeyShortcut | undefined {
+  if (event.getModifierState?.("AltGraph") === true) return undefined;
   let modifiers = MOD.none;
   if (platform === "mac") {
     if (event.metaKey) modifiers |= MOD.primary;
@@ -113,48 +120,68 @@ function keyOf(event: ShortcutKeyEvent, modifiers: number): Key | undefined {
       break;
   }
   const code = event.code ?? "";
-  // A Latin letter on whatever layout: the physical key's name, as a menu's
-  // shortcuts answer to it.
   const letter = /^Key([A-Z])$/.exec(code);
-  if (letter !== null && !/^[a-z]$/i.test(name)) {
-    return { kind: "character", character: (letter[1] ?? "").toLowerCase() };
-  }
+  const codeLetter = letter === null ? undefined : (letter[1] ?? "").toLowerCase();
   const characters = Array.from(name);
   const single = characters.length === 1 ? characters[0] : undefined;
-  const printable =
-    single !== undefined && single.charCodeAt(0) > 0x20 && single.charCodeAt(0) !== 0x7f;
-  const ascii = single !== undefined && /^[\x21-\x7e]$/.test(single);
-  // ⌥ composes another character on a Mac, and a dead key composes none: the
-  // key's own character is the one the shortcut is written with.
-  const composed = (modifiers & MOD.option) !== 0 || !ascii;
-  if (composed) {
+  // A Latin letter is the letter, lowercase whatever Caps Lock says: Shift is a modifier only
+  // when Shift is held, so Caps Lock never turns Ctrl+S into Save As.
+  if (single !== undefined && /^[a-z]$/i.test(single)) {
+    return { kind: "character", character: single.toLowerCase() };
+  }
+  // ⌥ composes another character on a Mac (¬ for ⌥L), and a dead key composes none: the key's
+  // own character, as it is on a US layout, is the one the shortcut is written with.
+  if ((modifiers & MOD.option) !== 0 || name === "Dead") {
     const pair = CODE_CHARACTERS[code];
     if (pair !== undefined) return { kind: "character", character: pair[event.shiftKey ? 1 : 0] };
-    if (letter !== null) return { kind: "character", character: (letter[1] ?? "").toLowerCase() };
+    if (codeLetter !== undefined) return { kind: "character", character: codeLetter };
   }
-  if (!printable || single === undefined) return undefined;
-  return { kind: "character", character: single };
+  if (single === undefined) return undefined;
+  const ascii = /^[\x21-\x7e]$/.test(single);
+  if (ascii) return { kind: "character", character: single };
+  // A letter of another script — Cyrillic, Greek — answers as the key it is on, as a menu's
+  // shortcuts do on such a layout: the key that types `с` is ⌘C.
+  if (/\p{L}/u.test(single) && !/\p{Script=Latin}/u.test(single)) {
+    if (codeLetter !== undefined) return { kind: "character", character: codeLetter };
+    const pair = CODE_CHARACTERS[code];
+    if (pair !== undefined) return { kind: "character", character: pair[event.shiftKey ? 1 : 0] };
+    return undefined;
+  }
+  // A Latin letter beyond ASCII (ü, ß, ł) or a sign beyond it (§) is a key of its own, which no
+  // shortcut is written with: it is not the US key that sits where it does.
+  return undefined;
 }
 
 /**
- * The chords a browser keeps for itself and never hands to a page, or hands to
- * it only after it has acted: new and closed windows and tabs, the tab digits,
- * the developer tools, the page zoom, and on a Mac the application menu's own
- * keys. A shortcut on one of them is a shortcut that never runs, so the browser
- * edition leaves it off the menu and the recorder refuses it.
+ * The chords the browser edition does not use, in two kinds.
  *
- * The desktop shell owns its keys, and keeps none of these.
+ * - **Reserved**: the browser acts on them and never hands them to a page —
+ *   new, closed and restored tabs and windows, a private window, quitting; on
+ *   Windows Ctrl+F4 (close the tab), Alt+F4 and Ctrl+Shift+Del (clear data).
+ *   Chromium's reserved set (`IsReservedCommandOrKey`) and Firefox's.
+ * - **Left to the browser**: a page could take them with `preventDefault`, and
+ *   this one does not, as it never has — switching to a tab by its number, the
+ *   page zoom (which is this edition's zoom), the developer tools, and on a Mac
+ *   Hide, the browser's own settings and full screen.
+ *
+ * A shortcut on either is left off the menu and refused by the recorder; the
+ * desktop shell owns its keys and keeps none of these.
  *
  * @web-only upstream's menu bar answers every key it is given
  */
 export function browserReservedShortcuts(platform: ShortcutPlatform): readonly KeyShortcut[] {
-  const both = [
+  const reserved = [
     "primary+n",
     "primary+t",
     "primary+w",
     "shift+primary+n",
     "shift+primary+t",
     "shift+primary+w",
+    ...(platform === "mac"
+      ? ["primary+q"]
+      : ["primary+F4", "option+F4", "shift+primary+forward-delete"]),
+  ];
+  const leftToTheBrowser = [
     "primary+1",
     "primary+2",
     "primary+3",
@@ -168,21 +195,18 @@ export function browserReservedShortcuts(platform: ShortcutPlatform): readonly K
     "primary+=",
     "primary+-",
     "primary+plus",
-  ];
-  const own =
-    platform === "mac"
+    ...(platform === "mac"
       ? [
-          "primary+q",
           "primary+h",
           "primary+,",
-          "primary+?",
           "option+primary+i",
           "option+primary+j",
           "option+primary+c",
           "control+primary+f",
         ]
-      : ["shift+primary+i", "shift+primary+j", "shift+primary+c", "F11", "F12", "option+F4"];
-  return [...both, ...own].map(shortcut);
+      : ["shift+primary+i", "shift+primary+j", "shift+primary+c", "F11", "F12"]),
+  ];
+  return [...reserved, ...leftToTheBrowser].map(shortcut);
 }
 
 /** Whether a browser keeps `keyed` for itself on `platform` (see {@link browserReservedShortcuts}). */

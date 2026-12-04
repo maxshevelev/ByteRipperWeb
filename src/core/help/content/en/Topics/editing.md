@@ -29,7 +29,7 @@ This follows from the structure of a firmware image, in which an address is a po
 
 ## Copying into the other pane
 
-**Edit ▸ Copy to Other Pane** writes the selection of the active pane into the other pane, over the same addresses. It is copy and paste in one step, without the clipboard and without selecting the range a second time. It requires two open files and a selection. The same command is in the right-click menu over a selection; there it copies from the pane that was clicked, whether or not that pane is active. Its shortcut is [[key:copyToOtherPane]][[edition:, except in a browser on a Mac, which keeps that combination for its own developer tools||]].
+**Edit ▸ Copy to Other Pane** writes the selection of the active pane into the other pane, over the same addresses. It is copy and paste in one step, without the clipboard and without selecting the range a second time. It requires two open files and a selection. The same command is in the right-click menu over a selection; there it copies from the pane that was clicked, whether or not that pane is active. Its shortcut is [[key:copyToOtherPane]][[edition:, unless the browser keeps that combination for itself||]].
 
 The copy overwrites, like [[key:paste]], and is one undo step in the file it was written into. After it the range is selected in that file. The step is undone there: the pane is made active and [[key:undo]] is pressed.
 

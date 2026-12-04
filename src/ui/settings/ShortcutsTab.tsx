@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TOPIC, topicLink } from "@/core/help/helpIds";
 import type { KeyShortcut } from "@/core/keyBindings/keyShortcut";
 import { SHORTCUT_PROFILES, type ShortcutProfileID } from "@/core/keyBindings/shortcutCatalog";
@@ -32,6 +32,7 @@ import { useStore } from "@/state/useStore";
 import { askAlertChoice } from "@/state/workspaceStore";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
+import { pauseNativeKeys } from "@/ui/shell/desktopMenu";
 
 /**
  * The Shortcuts tab of Settings (`Design/KEYBOARD_SHORTCUTS.md`): which profile the menus answer
@@ -63,7 +64,7 @@ export function ShortcutsTab() {
   // Every change goes through the store, and the tab draws from it.
   useStore(settingsStore);
   const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState<string | undefined>(undefined);
+  const [picked, setSelected] = useState<string | undefined>(undefined);
   const [recording, setRecording] = useState<string | undefined>(undefined);
   const [message, setMessage] = useState<string | undefined>(undefined);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -95,6 +96,8 @@ export function ShortcutsTab() {
     else groups.push({ menu: command.menu, rows: [command] });
   }
   const shown = groups.flatMap((group) => group.rows.map((row) => row.id));
+  // A row the filter hides is not selected: no button and no key acts on a command out of sight.
+  const selected = picked !== undefined && shown.includes(picked) ? picked : undefined;
 
   const focusList = () => listRef.current?.focus();
   const rowId = (command: string) => `shortcut-row-${command.replaceAll(".", "-")}`;
@@ -172,6 +175,14 @@ export function ShortcutsTab() {
     setMessage(undefined);
   };
 
+  // In the shell the menu bar answers its own accelerators: they rest while a key is being typed,
+  // and come back when the recording ends, or the tab goes.
+  const isRecording = recording !== undefined;
+  useEffect(() => {
+    pauseNativeKeys(isRecording);
+    return () => pauseNativeKeys(false);
+  }, [isRecording]);
+
   /**
    * A key pressed while a shortcut is being typed: Esc cancels, ⌫ removes the shortcut, and
    * anything else is the new shortcut — or a sentence on why it cannot be one.
@@ -228,7 +239,7 @@ export function ShortcutsTab() {
     if (browser && isBrowserReserved(keyed, platform)) {
       setMessage(
         L(
-          "%1$@ is the browser's own: the page never receives it. Type another, or press Esc.",
+          "%1$@ cannot be assigned in the browser: the browser uses it itself. Type another, or press Esc.",
           display
         )
       );
@@ -493,7 +504,16 @@ export function ShortcutsTab() {
             "The menu commands and their shortcuts. Double-click a shortcut to type a new one."
           )}
           onKeyDown={listKey}
-          onBlur={stopRecording}
+          // Focus moving to a row of the list is still the list's: a click on the row being
+          // recorded leaves the recording alone, as upstream's does.
+          onBlur={(event) => {
+            if (
+              event.relatedTarget instanceof Node &&
+              listRef.current?.contains(event.relatedTarget)
+            )
+              return;
+            stopRecording();
+          }}
         >
           {groups.map((group) => (
             <div key={group.menu} className="shortcuts-group" role="presentation">
@@ -516,7 +536,9 @@ export function ShortcutsTab() {
                         pathOf(conflictResponder(conflict))
                       )
                     : reserved
-                      ? L("The browser keeps this shortcut for itself: the page never receives it.")
+                      ? L(
+                          "This shortcut cannot be assigned in the browser: the browser uses it itself."
+                        )
                       : undefined;
                 const classes = [
                   "shortcuts-row",

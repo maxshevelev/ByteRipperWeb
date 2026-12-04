@@ -1,4 +1,4 @@
-@source-sha 7856a6022a94307daf1535743aa3a0a069d5a611899932ba180487c467d84615
+@source-sha 4ffb1e1e1553c80310bb9c5eb4e705d076155f06441822c3f27533ee17b7ebf4
 # Kurzbefehle
 
 > **Ablage ▸ Einstellungen…**, Bereich **Kurzbefehle** — auf welche Tasten die Menübefehle reagieren: ein mitgeliefertes Profil oder ein eigener Satz.
@@ -17,7 +17,7 @@ Einige Tasten gelten in jedem Profil: F1 öffnet diese Hilfe, auf einer PC-Tasta
 
 [[edition:## Tasten, die der Browser behält
 
-Einige Kombinationen behält der Browser für sich — ein neuer Tab oder ein neues Fenster, das Schließen des Tabs, der Wechsel zu einem Tab über seine Nummer, der Seitenzoom, die Entwicklerwerkzeuge und auf dem Mac außerdem Beenden, Ausblenden und seine eigenen Einstellungen — und gibt sie nie an eine Seite weiter. Hat ein Befehl eine dieser Kombinationen als Kurzbefehl, zeigt das Menü bei ihm keinen Kurzbefehl, und in der Liste ist er durchgestrichen; das Eingabefeld für einen neuen Kurzbefehl nimmt solche Kombinationen nicht an.
+Einige Kombinationen verwendet der Browser selbst — ein neuer Tab oder ein neues Fenster, das Schließen des Tabs, der Wechsel zu einem Tab über seine Nummer, der Seitenzoom, der Vollbildmodus, die Entwicklerwerkzeuge, auf dem Mac außerdem Beenden, Ausblenden und seine eigenen Einstellungen und auf einem PC das Löschen des Verlaufs —, daher lassen sie sich im Browser nicht zuweisen. Hat ein Befehl eine dieser Kombinationen als Kurzbefehl, zeigt das Menü bei ihm keinen Kurzbefehl, und in der Liste ist er durchgestrichen.
 
 ||]]## Die Befehlsliste
 

@@ -698,14 +698,11 @@ export class TypingController {
           await this.doc.insert(at, bytes);
         }
         this.options.onEdit?.({ kind: "insert", at, length: bytes.length });
-      } else if (selection.end > selection.start) {
-        await this.doc.replace(selection.start, selection.end, bytes);
-        this.options.onEdit?.(
-          bytes.length === selection.end - selection.start
-            ? { kind: "overwrite", start: at, end: at + bytes.length }
-            : { kind: "delete", start: at, end: selection.end }
-        );
       } else {
+        // Paste writes the clipboard's bytes from the selection's start, over whatever is there,
+        // and never shifts the file: a selection says where, not how much. A paste running past
+        // the end grows the file, as typing there does.
+        // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pasteWrite
         await this.doc.overwrite(at, bytes);
         this.options.onEdit?.({ kind: "overwrite", start: at, end: at + bytes.length });
       }

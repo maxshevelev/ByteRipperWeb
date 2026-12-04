@@ -2777,7 +2777,9 @@ export function AppShell() {
         onSelectBlock={() => {
           const inFront = paneInFront();
           const slot = paneState(inFront);
-          if (slot !== undefined) setSelectBlock({ pane: inFront, start: slot.document.caret });
+          // No preset: the form opens empty, in End mode, as upstream's does.
+          // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectBlock
+          if (slot !== undefined) setSelectBlock({ pane: inFront, start: undefined });
         }}
         onGoTo={() => setGoTo("offset")}
         onBookmarks={() => setGoTo("bookmarks")}

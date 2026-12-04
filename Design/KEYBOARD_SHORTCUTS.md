@@ -89,8 +89,12 @@ names the Default profile's.
 ## The web edition
 
 **One table decides.** The command menu (`Toolbar`), the desktop shell's
-native accelerators (`desktopMenu.nativeMenus`), the key dispatcher and the
-help's chords all read `effectiveBindings()`; none writes a key of its own.
+native accelerators (`desktopMenu.nativeMenus`) and the key dispatcher read
+`effectiveBindings()`, the browser's chords taken out; the help's chords read
+the same resolved table before that step (`helpKeyRun`), since a page names a
+browser's chord only in the shell's half of an edition phrase. A command the
+profile gives no key is named in the help by its menu path, in bold, never as
+a key. None writes a key of its own.
 
 **The dispatcher is the menu bar.** One `keydown` listener at the window, in
 the capture phase, reads the event as a shortcut, asks the profile for the
@@ -104,23 +108,45 @@ were three hand-written handlers (the window's, the File keys', the dump's
 **The text guard is written out.** A capture listener sees a key before the
 focused field, as AppKit's menu bar does, so `ShortcutTextGuard` is ported as
 rules rather than left to the browser: in a text field ⌘X/C/V/A/Z/⇧Z stay
-with the field; ⌦ (bare, ⇧, ⌥) reaches a command only from the dump; an
-element can claim a command's key with `data-own-shortcuts` (the bookmark
-popover keeps Add/Remove Bookmark's key, to unmark the row it edits).
+with the field, and so does a ⌃⌥ (Ctrl+Alt) chord on a character, which is how
+AltGr types on a PC; ⌦ (bare, ⇧, ⌥) reaches a command only from the dump;
+Select All on any key selects the dump only from the dump; an element can claim
+a command's key with `data-own-shortcuts` (the bookmark popover keeps
+Add/Remove Bookmark's key, to unmark the row it edits; the notes panel keeps
+Undo, Redo and Select All while it has the keyboard). A key typed with AltGr
+held is no shortcut at all.
+
+**A key is the key on the keyboard.** A Latin letter is read lowercase, so Caps
+Lock changes nothing and ⇧ comes from the Shift key alone; a letter of another
+script (Cyrillic, Greek) is read as the US key it sits on; a Latin letter
+beyond ASCII (ü, ß, ł) or a sign beyond it is a key of its own, which no
+shortcut is written with.
 
 **The clipboard is the browser's.** Cut, Copy and Paste on the browser's own
 chords are left to its clipboard events, which carry the bytes. Paste Insert on
 ⌘V (HxD) marks the paste event the dump is about to receive as an insert. Any
 other key for Cut/Copy raises the clipboard event itself, and any other key for
 Paste or the menu's Paste Insert… row reads the clipboard through the async
-API, which the browser may ask the reader about.
+API, which the browser may ask the reader about — in one `clipboard.read()`,
+the raw bytes or the text taken from what it gave. In a text field every one
+of these keys acts on the field (HxD's Ctrl+B pastes text into it), never on
+the dump. A paste over a selection writes from the selection's start and keeps
+the length, as upstream's `pasteWrite`. In the shell the Edit menu's Cut, Copy
+and Paste are Electron's roles and keep the system's ⌘X/⌘C/⌘V whatever the
+profile says, since the role is what gives a field those keys at all; the
+profile's own key for them is answered by the page. While a shortcut is typed
+in Settings the shell's menu drops its accelerators (`pauseNativeKeys`), so the
+key recorded does not also run the command the menu gives it.
 
-**The browser keeps some chords.** A browser never hands a page ⌘N, ⌘T, ⌘W
-and their ⇧ forms, ⌘1…⌘9, the zoom chords, its developer tools, and on a Mac
-⌘Q, ⌘H, ⌘, and ⌃⌘F (`browserReservedShortcuts`). In the browser edition the
-effective bindings leave them out, so the menu promises nothing the page will
-not receive; the Settings list shows such a shortcut struck through, and the
-recorder refuses one with a sentence of its own. The shell receives them all.
+**The browser keeps some chords** (`browserReservedShortcuts`), in two kinds.
+Reserved — the browser acts and never hands them to a page: ⌘N, ⌘T, ⌘W and
+their ⇧ forms, on a Mac ⌘Q, on Windows Ctrl+F4, Alt+F4 and Ctrl+Shift+Del.
+Left to the browser — a page could take them, and this one does not: ⌘1…⌘9 and
+⌘0, the zoom chords, the developer tools, on a Mac ⌘H, ⌘, and ⌃⌘F, on Windows
+F11 and F12. In the browser edition the effective bindings leave both out, so
+the menu promises nothing the page will not act on; the Settings list shows
+such a shortcut struck through, and the recorder says it cannot be assigned in
+the browser. The shell receives them all.
 
 **Three keys differ from upstream's table.**
 - ByteRipper Help is primary+/, not primary+? (⇧⌘/): several browsers have

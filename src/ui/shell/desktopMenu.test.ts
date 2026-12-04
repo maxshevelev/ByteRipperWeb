@@ -106,10 +106,19 @@ describe("the list as menus", () => {
 
   // Cut, Copy and Paste run the system's editing commands, which raise the focused element's
   // events: a text field answers with its text, the dump with its bytes.
+  // They keep the system's keys whatever the profile gives the command: the role is what gives a
+  // field ⌘C at all, and a profile's own key is the page's to answer.
   it("hands Cut, Copy and Paste to the shell as its own roles, keys and all", () => {
     const { menus } = nativeMenus([
       { kind: "heading", label: "Edit", opensMenu: true },
-      { label: "Copy", shortcut: "⌘C", shellKey: true, role: "copy", onSelect: () => {} },
+      {
+        label: "Copy",
+        command: "menu.edit.copy",
+        shortcut: "⌘K",
+        shellKey: true,
+        role: "copy",
+        onSelect: () => {},
+      },
     ]);
 
     expect(menus[0]?.items[0]).toMatchObject({

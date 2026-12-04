@@ -106,11 +106,28 @@ export function bytesFromClipboardData(data: DataTransfer): Uint8Array | undefin
  * @upstream-differs a browser asks before a page reads the clipboard, so this is a promise
  */
 export async function readPastedBytes(): Promise<Uint8Array | undefined> {
-  const raw = await readBytes();
-  if (raw !== undefined) return raw;
-  if (typeof navigator === "undefined" || navigator.clipboard?.readText === undefined) {
-    return undefined;
+  if (typeof navigator === "undefined" || navigator.clipboard === undefined) return undefined;
+  // One read, and both types taken from what it gave: a second read is a second question in
+  // Firefox and Safari, and in Safari it comes after the gesture that allowed the first is spent.
+  if (navigator.clipboard.read !== undefined) {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        if (item.types.includes(RAW_TYPE)) {
+          return new Uint8Array(await (await item.getType(RAW_TYPE)).arrayBuffer());
+        }
+      }
+      for (const item of items) {
+        if (item.types.includes("text/plain")) {
+          return parseHex(await (await item.getType("text/plain")).text());
+        }
+      }
+      return undefined;
+    } catch {
+      return undefined;
+    }
   }
+  if (navigator.clipboard.readText === undefined) return undefined;
   try {
     return parseHex(await navigator.clipboard.readText());
   } catch {

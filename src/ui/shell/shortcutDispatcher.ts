@@ -85,7 +85,7 @@ export const inDump = (target: Element | null): boolean =>
  *
  * @web-only upstream's menus carry one key per command
  */
-function aliasFor(keyed: KeyShortcut): string | undefined {
+export function aliasFor(keyed: KeyShortcut): string | undefined {
   if (keyed.equals(shortcut("F1"))) return MenuCommandID.helpBook;
   if (shortcutPlatform() !== "windows") return undefined;
   if (keyed.equals(shortcut("primary+y"))) return MenuCommandID.redo;
@@ -139,13 +139,13 @@ export function dispatchShortcutKey(event: KeyboardEvent): void {
   if (command === undefined) return;
   const target = event.target instanceof Element ? event.target : null;
 
-  // A text field keeps its own editing keys, whatever command the profile gives them.
-  if (
-    target !== null &&
-    isTextEntry(target) &&
-    TEXT_FIELD_SHORTCUTS.some((text) => text.equals(keyed))
-  ) {
-    return;
+  // A text field keeps its own editing keys, whatever command the profile gives them — and on a
+  // PC keyboard every Ctrl+Alt character, which is how a layout without AltGr's own report types
+  // its third-level characters (ł, €, @).
+  if (target !== null && isTextEntry(target)) {
+    if (TEXT_FIELD_SHORTCUTS.some((text) => text.equals(keyed))) return;
+    const ctrlAlt = MOD.option | (shortcutPlatform() === "mac" ? MOD.control : MOD.primary);
+    if (keyed.key.kind === "character" && (keyed.modifiers & ctrlAlt) === ctrlAlt) return;
   }
   // ⌦ — bare, or with ⇧ or ⌥ — reaches a command only from the dump: anywhere else it deletes in
   // a field or removes a list's row, and with nothing focused it does nothing.
@@ -157,6 +157,9 @@ export function dispatchShortcutKey(event: KeyboardEvent): void {
     return;
   }
   if (ownsCommand(target, command)) return;
+  // Select All belongs to whatever holds the keyboard: the dump's bytes from the dump, and a tool's
+  // details, the help or a tree select their own — as they did before the profiles.
+  if (command === MenuCommandID.selectAll && !inDump(target)) return;
 
   // The browser's own clipboard chords carry their bytes in its own events: Cut, Copy and Paste on
   // their own chords are left to them, and Paste Insert on ⌘V marks the paste the dump is about to

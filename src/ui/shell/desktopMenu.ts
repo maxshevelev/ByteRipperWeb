@@ -172,6 +172,9 @@ export function acceleratorOf(shortcut: string | undefined): string | undefined 
   return [...modifiers, key].join("+");
 }
 
+/** The system's own keys for the editing roles. */
+const SYSTEM_EDIT_KEYS = { cut: "CmdOrCtrl+X", copy: "CmdOrCtrl+C", paste: "CmdOrCtrl+V" } as const;
+
 /**
  * A profile's shortcut in Electron's accelerator form: `shift+primary+s` is `CmdOrCtrl+Shift+S`,
  * `shift+F3` is `Shift+F3`, `forward-delete` is `Delete` — or nothing for one Electron cannot
@@ -254,11 +257,17 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
     const id = `c${commands.size}`;
     commands.set(id, entry.onSelect);
     // A command's key is the chosen profile's; a row that is no command of the profile's — the
-    // shell's zoom — spells its own.
+    // shell's zoom — spells its own. Cut, Copy and Paste keep the system's ⌘X, ⌘C and ⌘V whatever
+    // the profile: their role is what gives a field those keys at all in a Mac's Electron, and
+    // what raises the paste event HxD's ⌘V (Paste Insert) inserts with. A profile key of their own
+    // (HxD's ⌘B for Paste) is the page's to answer (`installClipboardKeys`), so it never pastes twice.
+    // @upstream-differs AppKit's menu takes any key for these items; Electron's roles keep theirs
     const accelerator =
-      entry.command === undefined
-        ? acceleratorOf(entry.shortcut)
-        : acceleratorFor(shortcutFor(entry.command));
+      entry.role !== undefined
+        ? SYSTEM_EDIT_KEYS[entry.role]
+        : entry.command === undefined
+          ? acceleratorOf(entry.shortcut)
+          : acceleratorFor(shortcutFor(entry.command));
     into.push({
       type: entry.checked === undefined ? "normal" : entry.exclusive ? "radio" : "checkbox",
       id,
@@ -355,10 +364,48 @@ export function publishNativeMenu(
   const built = nativeMenus(entries);
   commands = built.commands;
   if (openRecent !== undefined) injectOpenRecent(built.menus, built.commands, openRecent);
-  const text = JSON.stringify(built.menus);
+  latest = built.menus;
+  send(bridge);
+}
+
+/** The menus last built, kept to be sent again when the keys pause or resume. */
+let latest: readonly NativeMenu[] | undefined;
+let keysPaused = false;
+
+/** The menus with no accelerator the shell would answer, the system's editing roles aside. */
+function withoutKeys(items: readonly NativeMenuItem[]): NativeMenuItem[] {
+  return items.map((one) => {
+    if (one.submenu !== undefined) return { ...one, submenu: withoutKeys(one.submenu) };
+    if (one.role !== undefined || one.accelerator === undefined) return one;
+    const { accelerator: _drawn, registerAccelerator: _answered, ...rest } = one;
+    return rest;
+  });
+}
+
+function send(bridge: DesktopBridge): void {
+  if (latest === undefined) return;
+  const menus = keysPaused
+    ? latest.map((menu) => ({ ...menu, items: withoutKeys(menu.items) }))
+    : latest;
+  const text = JSON.stringify(menus);
   if (text === sent) return;
   sent = text;
-  bridge.setMenu(built.menus);
+  bridge.setMenu(menus);
+}
+
+/**
+ * Takes the native menu's keys away while a shortcut is being typed in Settings, and gives them
+ * back after: the key typed is the new shortcut, and must not also run the command the menu bar
+ * gives it — ⌘O opening a file under the recorder.
+ *
+ * @web-only AppKit's recorder takes the key before the menu bar sees it; Electron's menu answers
+ * its accelerators itself
+ */
+export function pauseNativeKeys(paused: boolean): void {
+  if (keysPaused === paused) return;
+  keysPaused = paused;
+  const bridge = desktopBridge();
+  if (bridge !== undefined) send(bridge);
 }
 
 /**

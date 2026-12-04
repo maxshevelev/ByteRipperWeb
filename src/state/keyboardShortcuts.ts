@@ -468,8 +468,8 @@ function helpMenuCommand(helpCommand: string): string | undefined {
 /**
  * How the help spells a chord it names, `[[key:find]]`: the chosen profile's shortcut for the
  * command, as this keyboard writes it — or, where the profile gives the command none, its place in
- * the menus. A chord outside the profile, the shell's zoom, answers nothing and is spelled by the
- * help's own table.
+ * the menus, which is a path to read rather than keys to press. A chord outside the profile, the
+ * shell's zoom, answers nothing and is spelled by the help's own table.
  *
  * The browser's own chords are named still: a page names them only in the shell's half of an
  * edition phrase.
@@ -478,11 +478,23 @@ function helpMenuCommand(helpCommand: string): string | undefined {
  * @upstream-differs the help resolves its chords at read time (`helpKeys.ts`), so the book follows
  * the profile without a page of its own per profile
  */
-export function helpChord(helpCommand: string): string | undefined {
+export function helpKeyRun(
+  helpCommand: string
+): { readonly text: string; readonly form: "chord" | "path" } | undefined {
   const command = helpMenuCommand(helpCommand);
   if (command === undefined) return undefined;
   const keyed = current().resolved.get(command);
-  if (keyed !== undefined) return displayString(keyed, shortcutPlatform());
+  if (keyed !== undefined) return { text: displayString(keyed, shortcutPlatform()), form: "chord" };
   const found = menuCommands().find((one) => one.id === command);
-  return found === undefined ? undefined : commandPath(found);
+  return found === undefined ? undefined : { text: commandPath(found), form: "path" };
+}
+
+/**
+ * {@link helpKeyRun} as plain text, for the places that read the book as words: search and the
+ * plain titles.
+ *
+ * @web-only the words of {@link helpKeyRun}, where only words are drawn
+ */
+export function helpChord(helpCommand: string): string | undefined {
+  return helpKeyRun(helpCommand)?.text;
 }

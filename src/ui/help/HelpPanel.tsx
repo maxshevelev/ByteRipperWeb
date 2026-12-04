@@ -48,9 +48,10 @@ import {
 } from "@/state/helpStore";
 import { helpChord } from "@/state/keyboardShortcuts";
 import { showNotice } from "@/state/noticeStore";
-import { useStore } from "@/state/useStore";
+import { settingsStore } from "@/state/settingsStore";
+import { useStore, useStoreSelector } from "@/state/useStore";
 import { DockPanelHeader, HelpGlyph } from "@/ui/fragments/DockPanelHeader";
-import { HelpBlocks } from "@/ui/help/HelpBlocks";
+import { HelpBlocks, HelpKey } from "@/ui/help/HelpBlocks";
 import { helpNameOf, plainHelpName } from "@/ui/help/helpNames";
 import { detectKeyboardPlatform } from "@/ui/pane/hexKeys";
 import { LinkShapes } from "@/ui/pane/linkGlyphs";
@@ -70,6 +71,9 @@ const platformKeyResolver: HelpKeyResolver = (command) =>
  */
 export function HelpPanel() {
   const state = useStore(helpStore);
+  // The page's chords are the chosen profile's: a profile chosen or a key recorded in Settings, in
+  // this window or another, redraws the page under it.
+  useStoreSelector(settingsStore, (one) => `${one.shortcutChoice}\n${one.shortcutsCustom ?? ""}`);
   const { book, query } = state;
   const here = helpHere(state);
   const searchFocused = useRef(false);
@@ -204,9 +208,7 @@ function Inline({ text }: { readonly text: string }) {
         if (span.kind === "key")
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: the run's place in the line is its identity
-            <kbd key={index} className="help-key">
-              {helpChord(span.command) ?? spellHelpKey(span.command, detectKeyboardPlatform())}
-            </kbd>
+            <HelpKey key={index} command={span.command} />
           );
         if (span.kind === "code")
           return (
