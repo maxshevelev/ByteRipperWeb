@@ -473,7 +473,7 @@
 "Copy Screenshot" = "Скопировать снимок";
 "Copy size" = "Скопировать размер";
 "Copy Summary" = "Скопировать сводку";
-"Copy to Other Pane" = "Скопировать в другую файловую панель";
+"Copy to Other Pane" = "Скопировать в соседнюю панель";
 "Could not be checked, or wants a second look" = "Проверить не удалось либо требуется дополнительная проверка";
 "Could not duplicate the file." = "Не удалось создать копию файла.";
 "Could not join the pane." = "Не удалось присоединить файловую панель.";
