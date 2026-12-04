@@ -2440,9 +2440,31 @@
       }
     },
     {
+      "swift": "Packages/KeyBindings",
+      "web": [
+        "src/core/keyBindings"
+      ],
+      "status": "ported",
+      "note": "The keyboard shortcut profiles (8386b36e … c78afff7, Design/KEYBOARD_SHORTCUTS.md): KeyShortcut and its stored form, the rules, the shipped profiles (Default, HxD), the custom profile over a base, the choice between them and the conflicts — pure TypeScript, tested against KeyBindingsTests. MenuCommandID is one object literal; the web table adds menu.edit.bookmarks, gives Help primary+/ and Tools ▸ None no key (@upstream-differs in shortcutCatalog.ts). webKeys.ts is the web's own: a KeyboardEvent read as a shortcut, and the chords a browser keeps.",
+      "files": {
+        "Sources/KeyBindings/KeyShortcut.swift": "src/core/keyBindings/keyShortcut.ts",
+        "Sources/KeyBindings/ShortcutCatalog.swift": "src/core/keyBindings/shortcutCatalog.ts",
+        "Sources/KeyBindings/ShortcutDisplay.swift": "src/core/keyBindings/shortcutDisplay.ts",
+        "Sources/KeyBindings/ShortcutRules.swift": "src/core/keyBindings/shortcutRules.ts",
+        "Sources/KeyBindings/ShortcutSettings.swift": "src/core/keyBindings/shortcutSettings.ts",
+        "Packages/KeyBindings/Tests/KeyBindingsTests/KeyBindingsTests.swift": "src/core/keyBindings/keyBindings.test.ts"
+      },
+      "unported": {
+        "Packages/KeyBindings/Sources/KeyBindings/ShortcutCatalog.swift#MenuCommandID.*": "n/a — a key of the MenuCommandID object literal (src/core/keyBindings/shortcutCatalog.ts), anchored as a whole"
+      }
+    },
+    {
       "swift": "ByteRipperApp/Settings",
       "web": [
-        "src/ui/settings"
+        "src/state/keyboardShortcuts.ts",
+        "src/ui/settings",
+        "src/ui/shell/clipboardCommands.ts",
+        "src/ui/shell/shortcutDispatcher.ts"
       ],
       "status": "ported",
       "unported": {
@@ -2569,7 +2591,31 @@
         "ByteRipperApp/Settings/EditingSettings.swift#EditingSettingsViewController.chooseHistorySize": "n/a — a test's way to pick from the popup; a suite here reads and sets the select in the DOM",
         "ByteRipperApp/Settings/EditingSettings.swift#EditingSettingsViewController.chooseHistorySteps": "n/a — a test's way to pick from the popup; a suite here reads and sets the select in the DOM",
         "ByteRipperApp/Settings/EditingSettings.swift#EditingSettingsViewController.historySizeShownMiB": "n/a — a test's way to read the popup; a suite here reads the select in the DOM",
-        "ByteRipperApp/Settings/EditingSettings.swift#EditingSettingsViewController.historyStepsShown": "n/a — a test's way to read the popup; a suite here reads the select in the DOM"
+        "ByteRipperApp/Settings/EditingSettings.swift#EditingSettingsViewController.historyStepsShown": "n/a — a test's way to read the popup; a suite here reads the select in the DOM",
+        "ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.forgetCommands": "n/a — the command list is a table of the page's (commandTable), not read back from a menu bar, so there is nothing to forget when the bar is rebuilt",
+        "ByteRipperApp/Settings/KeyboardShortcuts.swift#MenuCommand.isCommandID": "n/a — a menu row carries its command in MenuAction.command; nothing is told apart by an identifier's prefix",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutCellView*": "n/a — AppKit's cell view; a row of the list is two spans whose classes carry the tone (is-conflict, is-changed, is-reserved)",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutRecorderField*": "n/a — AppKit's drawn field; the recorder is a span drawn in the row while the list takes the keys",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutOutlineView.*": "n/a — AppKit's outline view hooks; the list is a listbox whose onKeyDown (listKey, recordKey), onDoubleClick and onBlur do the same",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.viewWillAppear": "n/a — the tab subscribes to the settings store while it is mounted",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.viewWillDisappear": "n/a — the tab subscribes to the settings store while it is mounted; leaving it ends a recording with the list's blur",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.outlineViewSelectionDidChange": "n/a — the selection is React state, and a click on another row ends a recording (the row's onClick)",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.handleDoubleClick": "n/a — the row's onDoubleClick, which opens the field only over the shortcut column",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.recordingCommand": "n/a — React state (`recording`)",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.choose": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.filter": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.*ForTesting": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.isNextConflictOffered": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.isRecorderShown": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.isResetOffered": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.pickRowMenuItem": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.pressNextConflict": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.resetCustom": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.rowMenuItems": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.shownChoice": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.shownCommands": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.shownShortcut": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.statusText": "n/a — a hook for upstream's AppKit UI tests"
       },
       "files": {
         "ByteRipperApp/Settings/AppearanceSettings.swift": "",
@@ -2582,7 +2628,9 @@
         "ByteRipperApp/Settings/LayoutSettingsViewController.swift": "",
         "ByteRipperApp/Settings/SettingsWindowController.swift": "",
         "ByteRipperApp/Settings/TextDecodingSettingsViewController.swift": "",
-        "ByteRipperApp/Settings/ViewSettingsViewController.swift": "src/ui/settings/SettingsDialog.tsx"
+        "ByteRipperApp/Settings/ViewSettingsViewController.swift": "src/ui/settings/SettingsDialog.tsx",
+        "ByteRipperApp/Settings/KeyboardShortcuts.swift": "src/state/keyboardShortcuts.ts",
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift": "src/ui/settings/ShortcutsTab.tsx"
       }
     },
     {
@@ -2809,8 +2857,9 @@
     {
       "swift": "ByteRipperTests",
       "web": [
-        "tests/e2e",
-        "src/state/openPlacement.test.ts"
+        "src/state/openPlacement.test.ts",
+        "src/ui/shell/shortcutDispatcher.test.ts",
+        "tests/e2e"
       ],
       "status": "in-progress",
       "note": "App flow tests. Each is anchored to the web test that checks the same behaviour, or listed in unported with its file's reason; a test upstream adds is a gap.",
@@ -2953,7 +3002,8 @@
         "ByteRipperTests/HoverCalloutTests.swift": "tests/e2e",
         "ByteRipperTests/FixtureProcessorTables.swift": "src/state/intelCpuidRepository.ts",
         "ByteRipperTests/FindBarPlacementTests.swift": "src/state/surfaceFind.test.ts",
-        "ByteRipperTests/CPUIDLookupWindowTests.swift": "src/ui/cpuidLookup/cpuidLookupPanel.test.tsx"
+        "ByteRipperTests/CPUIDLookupWindowTests.swift": "src/ui/cpuidLookup/cpuidLookupPanel.test.tsx",
+        "ByteRipperTests/KeyboardShortcutsTests.swift": "src/ui/shell/shortcutDispatcher.test.ts"
       },
       "unported": {
         "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests": "n/a — test scaffolding",
@@ -4456,6 +4506,8 @@
         "ByteRipperTests/SelectBlockSheetTests.swift#SelectBlockSheetTests.testASheetIsAsTallAsItsRows": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/SelectBlockSheetTests.swift#SelectBlockSheetTests.testTheValidationMessageLinesUpWithTheFields": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/SelectBlockSheetTests.swift#SelectBlockSheetTests.testDefaultStateEndActiveLengthDisabled": "later — an app flow test; the port has no component or end-to-end test for it yet",
+        "ByteRipperTests/SelectBlockSheetTests.swift#SelectBlockSheetTests.testChoosingARadioFocusesItsField": "later — an app flow test; the port has no component or end-to-end test for it yet",
+        "ByteRipperTests/SelectBlockSheetTests.swift#SelectBlockSheetTests.testTheFieldsKeepTheRightMargin": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/SelectBlockSheetTests.swift#SelectBlockSheetTests.testFocusPositionsCaretAfterThe0xPrefixInEveryField": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/SelectBlockSheetTests.swift#SelectBlockSheetTests.testSwitchingTheActiveFieldDisablesTheOtherButKeepsItsValue": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/SelectBlockSheetTests.swift#SelectBlockSheetTests.testEndModeSubmitBuildsStartEndSelection": "later — an app flow test; the port has no component or end-to-end test for it yet",
@@ -5135,7 +5187,27 @@
         "ByteRipperTests/CutEditPopoverTests.swift#CutEditPopoverTests.testReturnAndEscInTheAddressFieldReachThePopover": "n/a — AppKit's field editor and its command dispatch; the web's field takes its keys in its own keydown",
         "ByteRipperTests/CutEditPopoverTests.swift#CutEditPopoverTests.testDownInTheAddressFieldOpensTheList": "n/a — AppKit's field editor and its command dispatch; the web's field takes its keys in its own keydown",
         "ByteRipperTests/CutEditPopoverTests.swift#CutEditPopoverTests.testAClickOutsideKeepsAnUnfinishedSum": "n/a — the web's cut form is a modal dialog, and a press outside one is its Cancel",
-        "ByteRipperTests/CutEditPopoverTests.swift#CutEditPopoverTests.testSwitchingAppsKeepsAnUnfinishedSumQuietly": "n/a — the web's cut form is a modal dialog, and a press outside one is its Cancel"
+        "ByteRipperTests/CutEditPopoverTests.swift#CutEditPopoverTests.testSwitchingAppsKeepsAnUnfinishedSumQuietly": "n/a — the web's cut form is a modal dialog, and a press outside one is its Cancel",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests": "n/a — test scaffolding",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testACellReadsOnASelectedRow": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testADoubleClickOnTheShortcutOpensTheField": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testBackspaceOnASelectedCommandRemovesItsShortcut": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testEditingMakesACustomCopyAndMarksTheConflict": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testResetAsksBeforeDiscardingChanges": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testResetAsksEvenWithNothingChanged": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testResetIsHiddenWithAReadyMadeProfile": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testTheFilterFindsByNameOnly": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testTheListKeepsItsPlaceAfterAChange": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testTheRecorderFieldReplacesTheText": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testTheRowMenu": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testTheCustomProfileIsBasedOnTheChosenShippedOne": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testTheCommandListNamesCommandsByTheirOwnNames": "later — G24: the Settings ▸ Shortcuts tab has no component test here (the suite brings no DOM)",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testGroupsHaveNoDisclosureTriangle": "n/a — an NSOutlineView's disclosure triangle; the list draws a menu's name as a heading row",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testAKeyEventReadsAsAShortcut": "n/a — an NSEvent; a browser's key event is read in webKeys.test.ts",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testAKeyThatTypesIsRefused": "n/a — the rule is shortcutProblem's, tested in keyBindings.test.ts; the recorder's sentence is G24's",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testDefaultKeepsTheKeysTheMenuAlwaysHad": "n/a — upstream's menu bar read back; the web's table is the catalogue, tested in keyBindings.test.ts",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testEveryCommandOfTheBarHasAnIdentifier": "later — G24: the command menu is built by a component, with no test that renders it",
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testThePaneHeaderMenuShowsTheProfilesKeys": "later — G24: the command menu is built by a component, with no test that renders it"
       }
     },
     {

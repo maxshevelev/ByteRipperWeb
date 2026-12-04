@@ -1,4 +1,6 @@
+import { type KeyShortcut, MOD } from "@/core/keyBindings/keyShortcut";
 import { L } from "@/core/localization/localization";
+import { shortcutFor } from "@/state/keyboardShortcuts";
 import { languageStore } from "@/state/settingsStore";
 import { isMenuAction, type MenuEntry } from "@/ui/shell/menuModel";
 
@@ -170,6 +172,50 @@ export function acceleratorOf(shortcut: string | undefined): string | undefined 
   return [...modifiers, key].join("+");
 }
 
+/**
+ * A profile's shortcut in Electron's accelerator form: `shift+primary+s` is `CmdOrCtrl+Shift+S`,
+ * `shift+F3` is `Shift+F3`, `forward-delete` is `Delete` — or nothing for one Electron cannot
+ * spell.
+ *
+ * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.put
+ * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.menuKeyEquivalent
+ * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.eventModifiers
+ * @upstream-differs Electron's accelerator string, where AppKit takes a key equivalent and a mask
+ */
+export function acceleratorFor(keyed: KeyShortcut | undefined): string | undefined {
+  if (keyed === undefined) return undefined;
+  const modifiers: string[] = [];
+  if ((keyed.modifiers & MOD.primary) !== 0) modifiers.push("CmdOrCtrl");
+  if ((keyed.modifiers & MOD.control) !== 0) modifiers.push("Ctrl");
+  if ((keyed.modifiers & MOD.option) !== 0) modifiers.push("Alt");
+  if ((keyed.modifiers & MOD.shift) !== 0) modifiers.push("Shift");
+  let key: string;
+  switch (keyed.key.kind) {
+    case "character":
+      key = keyed.key.character === "+" ? "Plus" : keyed.key.character.toUpperCase();
+      break;
+    case "function":
+      key = `F${keyed.key.number}`;
+      break;
+    case "forwardDelete":
+      key = "Delete";
+      break;
+    case "left":
+      key = "Left";
+      break;
+    case "right":
+      key = "Right";
+      break;
+    case "up":
+      key = "Up";
+      break;
+    case "down":
+      key = "Down";
+      break;
+  }
+  return [...modifiers, key].join("+");
+}
+
 /** Windows reads `&` as the next letter's mnemonic; a label means it literally. */
 const plain = (label: string) => label.replaceAll("&", "&&");
 
@@ -207,7 +253,12 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
     if (!isMenuAction(entry)) continue;
     const id = `c${commands.size}`;
     commands.set(id, entry.onSelect);
-    const accelerator = acceleratorOf(entry.shortcut);
+    // A command's key is the chosen profile's; a row that is no command of the profile's — the
+    // shell's zoom — spells its own.
+    const accelerator =
+      entry.command === undefined
+        ? acceleratorOf(entry.shortcut)
+        : acceleratorFor(shortcutFor(entry.command));
     into.push({
       type: entry.checked === undefined ? "normal" : entry.exclusive ? "radio" : "checkbox",
       id,

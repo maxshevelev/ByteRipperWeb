@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
+import { shortcutFromKeyEvent } from "@/core/keyBindings/webKeys";
 import { L } from "@/core/localization/localization";
 import { hexAddress } from "@/core/text/hexText";
 import {
@@ -9,6 +11,7 @@ import {
   editedBookmarkRow,
 } from "@/state/bookmarkEditStore";
 import { removeBookmark } from "@/state/bookmarksStore";
+import { commandForShortcut, shortcutPlatform } from "@/state/keyboardShortcuts";
 import { paneInFront } from "@/state/workspaceStore";
 import { AddressField } from "@/ui/controls/AddressField";
 import {
@@ -16,7 +19,6 @@ import {
   isUnfinished,
   recordAddressInHistory,
 } from "@/ui/controls/addressEvaluation";
-import { shortcutKey } from "@/ui/pane/hexKeys";
 
 /**
  * The popover that names or edits a bookmark (§20.3), in the shape Xcode gives a
@@ -157,6 +159,8 @@ export function BookmarkEditPopover({
       className={`bookmark-popover${above ? " is-above" : ""}`}
       style={{ top, left }}
       aria-label={isNew ? L("Name bookmark") : L("Edit bookmark")}
+      // Add/Remove Bookmark's key is the popover's own while it is up (`shortcutDispatcher`).
+      data-own-shortcuts={MenuCommandID.toggleBookmark}
       onSubmit={submit}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -168,14 +172,11 @@ export function BookmarkEditPopover({
           onKeyboardClose();
           return;
         }
-        // ⌘D reaches the workspace through the popover, as upstream's menu key
-        // equivalent does: the row is unmarked, and the popover goes with it.
-        if (
-          (event.metaKey || event.ctrlKey) &&
-          !event.shiftKey &&
-          !event.altKey &&
-          shortcutKey(event) === "d"
-        ) {
+        // Add/Remove Bookmark's key — ⌘D unless the profile says otherwise — reaches the
+        // workspace through the popover, as upstream's menu key equivalent does: the row is
+        // unmarked, and the popover goes with it.
+        const keyed = shortcutFromKeyEvent(event.nativeEvent, shortcutPlatform());
+        if (keyed !== undefined && commandForShortcut(keyed) === MenuCommandID.toggleBookmark) {
           event.preventDefault();
           removeBookmark(session.pane ?? paneInFront(), session.row);
           onKeyboardClose();

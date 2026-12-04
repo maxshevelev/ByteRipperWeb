@@ -1,9 +1,9 @@
-@source-sha 73ed7b4bafdaed66d06fae1e1c81bfdc8fd68a74527704bda4480bac67ca4dd6
+@source-sha 240356c375340078a2cf929f4a3c2168778322555dc4b11c6411a51cd5e7f4d4
 # Sich bewegen
 
 > Zwischen Unterschieden springen, zu einer Adresse springen oder auf einem Byte stehen und ablesen, wo man ist.
 
-**Zu den Tasten unten.** [[edition:⌘ ist die Command-Taste auf dem Mac und die Control-Taste unter Windows und Linux; ⌥ ist Option, also Alt. Das Programm nimmt diese Tasten vor dem Browser, sodass [[key:find]] die Suche dieses Programms ist und nicht die Suchleiste des Browsers.||Ein Akkord ist in der Reihenfolge geschrieben, in der das Menü ihn schreibt: zuerst Strg, dann Alt, dann Umschalt, dann die Taste. Ein Akkord, der mit den Glyphen ⌘ und ⌥ gedruckt ist, ist der der macOS-Ausgabe: ⌘ ist ihre Command-Taste, ⌥ ihre Option. Das Programm nimmt diese Tasten für sich, sodass [[key:find]] seine Suche ist und nichts anderes im Fenster darauf antwortet.]]
+**Zu den Tasten unten.** [[edition:⌘ ist die Command-Taste auf dem Mac und die Control-Taste unter Windows und Linux; ⌥ ist Option, also Alt. Das Programm nimmt diese Tasten vor dem Browser, sodass [[key:find]] die Suche dieses Programms ist und nicht die Suchleiste des Browsers.||Ein Akkord ist in der Reihenfolge geschrieben, in der das Menü ihn schreibt: zuerst Strg, dann Umschalt, dann Alt, dann die Taste. Ein Akkord, der mit den Glyphen ⌘ und ⌥ gedruckt ist, ist der der macOS-Ausgabe: ⌘ ist ihre Command-Taste, ⌥ ihre Option. Das Programm nimmt diese Tasten für sich, sodass [[key:find]] seine Suche ist und nichts anderes im Fenster darauf antwortet.]]
 
 ## Zwischen Unterschieden
 

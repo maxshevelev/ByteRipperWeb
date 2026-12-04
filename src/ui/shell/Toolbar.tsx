@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { agentStatusText } from "@/core/agent/agentStatus";
+import { MenuCommandID, toolCommand } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
 import { desktopOwnWindows } from "@/platform/desktop/desktopWindows";
 import { saveVerb } from "@/platform/files/capabilities";
@@ -15,10 +16,12 @@ import {
   undoRemoval,
 } from "@/state/agent/agentAnnotationStore";
 import { agentService } from "@/state/agent/agentService";
+import { editBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarkAt, bookmarksStore, marksFor } from "@/state/bookmarksStore";
 import { showCpuidLookup } from "@/state/cpuidLookupStore";
 import { diffStore } from "@/state/diffStore";
-import { editStore } from "@/state/editStore";
+import { editStore, noteDocumentChanged } from "@/state/editStore";
+import { shortcutLabel } from "@/state/keyboardShortcuts";
 import { frontMap, minimapStore, toggleMinimap } from "@/state/minimapStore";
 import {
   canNavigateBack,
@@ -29,17 +32,11 @@ import {
 } from "@/state/navigationStore";
 import type { OpenPanePlacement } from "@/state/openPlacement";
 import { recentFilesStore } from "@/state/recentFilesStore";
-import { barFor, closeSearch, searchStore } from "@/state/searchStore";
+import { barFor, closeSearch, searchStore, stepSearch } from "@/state/searchStore";
 import { segmentsStore } from "@/state/segmentsStore";
-import { wordSizeFrom } from "@/state/settingsStore";
+import { settingsStore, wordSizeFrom } from "@/state/settingsStore";
 import { selectAllInTextField, textFocusStore, undoInTextField } from "@/state/textFocusStore";
-import {
-  frontSession,
-  menuState,
-  panesSwapped,
-  toolController,
-  toolKeyEquivalent,
-} from "@/state/toolController";
+import { frontSession, menuState, panesSwapped, toolController } from "@/state/toolController";
 import { nextRedo, nextUndo, redoLast, undoLast } from "@/state/undoRouter";
 import { checkForUpdate, updatesOffered } from "@/state/updateStore";
 import { useStore } from "@/state/useStore";
@@ -67,17 +64,18 @@ import {
 } from "@/state/workspaceStore";
 import { TOOLS } from "@/tools/registry";
 import { NotesGlyph } from "@/ui/notes/NotesGlyph";
-import { detectKeyboardPlatform } from "@/ui/pane/hexKeys";
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
 import { activateTool } from "@/ui/shell/activateTool";
 import { ChevronShapes } from "@/ui/shell/chevronGlyph";
+import { pasteFromClipboard } from "@/ui/shell/clipboardCommands";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
 import { desktopBridge, publishNativeMenu } from "@/ui/shell/desktopMenu";
 import { helpMenuEntries } from "@/ui/shell/helpMenu";
 import { MenuButton } from "@/ui/shell/MenuButton";
-import { compactEntries, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
+import { compactEntries, isMenuAction, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
 import { revertItem } from "@/ui/shell/paneMenus";
 import { SectionMenu } from "@/ui/shell/SectionMenu";
+import { publishMenuCommands } from "@/ui/shell/shortcutDispatcher";
 import {
   AgentGlyph,
   BackwardGlyph,
@@ -134,6 +132,7 @@ export function Toolbar({
   onRevert,
   onFill,
   onDeleteBytes,
+  onSelectBlock,
   onGoTo,
   onBookmarks,
   onToggleBookmark,
@@ -160,6 +159,12 @@ export function Toolbar({
   readonly onRevert: () => void;
   readonly onFill: () => void;
   readonly onDeleteBytes: () => void;
+  /**
+   * Edit ▸ Select Block…: the form, from the caret of the pane in front.
+   *
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectBlock
+   */
+  readonly onSelectBlock: () => void;
   readonly onGoTo: () => void;
   readonly onBookmarks: () => void;
   readonly onToggleBookmark: () => void;
@@ -192,6 +197,8 @@ export function Toolbar({
   const projects = useStore(projectsStore);
   // Subscribed for the nudge; the document itself is the truth.
   useStore(editStore);
+  // The keys beside the rows are the chosen shortcut profile's, and change with it.
+  useStore(settingsStore);
   // The history changes on every jump, and what draws Back and Forward follows it.
   useStore(navigationStore);
   const history = { back: canNavigateBack(), forward: canNavigateForward() };
@@ -255,6 +262,19 @@ export function Toolbar({
   const revert = revertItem(active);
 
   /**
+   * A row's command and the key the chosen profile gives it (`Design/KEYBOARD_SHORTCUTS.md`): the
+   * menu writes no key of its own. In a browser a key the browser keeps for itself — ⌘N, ⌘W, the
+   * tab digits — is left off, since the page never hears it.
+   *
+   * @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.command
+   * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.apply
+   */
+  const bound = (command: string) => ({
+    command,
+    shortcut: shortcutLabel(command),
+  });
+
+  /**
    * The commands, in the macOS app's own sections and order.
    *
    * The list is the menu bar's, and a web page keeps it in two levels where the
@@ -288,11 +308,11 @@ export function Toolbar({
   const nativeMenuBar = desktopBridge() !== undefined;
   const entries = compactEntries([
     { kind: "heading", label: L("File", { context: "menu" }), opensMenu: true },
-    // Upstream's five File keys. ⌘N and ⌘W only where the window is the
-    // app's: a browser keeps both for its own windows and tabs, and a menu
-    // promising a key the page never receives would be lying.
+    // Every key is the chosen profile's. ⌘N and ⌘W show only where the window is the app's: a
+    // browser keeps both for its own windows and tabs, and a menu promising a key the page never
+    // receives would be lying.
     // help: menu.file.new
-    { label: L("New File"), shortcut: nativeMenuBar ? "⌘N" : undefined, onSelect: onNew },
+    { label: L("New File"), ...bound(MenuCommandID.newFile), onSelect: onNew },
     // The desktop shell's windows (Design/DESKTOP_WINDOWS.md): the one File command that acts on
     // no document, so the shell answers its key itself.
     // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindow
@@ -301,23 +321,27 @@ export function Toolbar({
           // help: menu.file.new-window
           {
             label: L("New Window"),
-            shortcut: "⇧⌘N",
+            ...bound(MenuCommandID.newWindow),
             shellKey: true,
             onSelect: () => desktopBridge()?.newWindow(),
           },
         ] satisfies MenuEntry[])
       : []),
     // help: menu.file.open
-    { label: L("Open…"), shortcut: "⌘O", onSelect: () => onOpen() },
+    {
+      label: L("Open…"),
+      ...bound(MenuCommandID.open),
+      onSelect: () => onOpen(),
+    },
     // Compare with… opens into the pane the active one is compared with — the
     // free one, otherwise the one that is not active — so it needs a file to
     // compare with. With none open the command to reach for is Open….
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentCompareWithPanel
-    // @upstream-differs no key equivalent, ⌥⌘O being a combination a browser may keep for
-    // itself; and the Open Recent row has no ⌥ twin, a menu here having no alternate items
+    // @upstream-differs the Open Recent row has no ⌥ twin, a menu here having no alternate items
     {
       // help: menu.file.compare-with
       label: L("Compare with…"),
+      ...bound(MenuCommandID.compareWith),
       disabled: !panesReachable || state.panes[state.activePane] === undefined,
       onSelect: () => onOpen(undefined, "otherPane"),
     },
@@ -329,7 +353,10 @@ export function Toolbar({
       ? ([
           { kind: "separator" },
           // help: menu.file.open-project
-          { label: L("Open Project…"), onSelect: () => void openProjectFromPicker() },
+          {
+            label: L("Open Project…"),
+            onSelect: () => void openProjectFromPicker(),
+          },
           ...(projects.recent.length === 0
             ? []
             : ([
@@ -340,14 +367,22 @@ export function Toolbar({
                   checked: one.id === projects.current?.id,
                   onSelect: () => void openRecentProject(one.id),
                 })),
-                { label: L("Clear Menu"), onSelect: () => void clearRecentProjects() },
+                {
+                  label: L("Clear Menu"),
+                  onSelect: () => void clearRecentProjects(),
+                },
                 { kind: "separator" },
               ] satisfies MenuEntry[])),
           // help: menu.file.save-as-project
-          { label: L("Save as Project…"), onSelect: () => void saveAsProject() },
+          {
+            label: L("Save as Project…"),
+            ...bound(MenuCommandID.saveAsProject),
+            onSelect: () => void saveAsProject(),
+          },
           // help: menu.file.close-project
           {
             label: L("Close Project"),
+            ...bound(MenuCommandID.closeProject),
             disabled: projects.current === undefined,
             onSelect: () => void closeProject(),
           },
@@ -357,14 +392,14 @@ export function Toolbar({
     {
       // help: menu.file.save
       label: verb === "Save" ? L("Save") : L("Download"),
-      shortcut: "⌘S",
+      ...bound(MenuCommandID.save),
       disabled: active === undefined || (!dirty && savesInPlace),
       onSelect: onSave,
     },
     {
       // help: menu.file.save-as
       label: verb === "Save" ? L("Save As…") : L("Download As…"),
-      shortcut: "⇧⌘S",
+      ...bound(MenuCommandID.saveAs),
       disabled: active === undefined,
       onSelect: onSaveAs,
     },
@@ -372,17 +407,24 @@ export function Toolbar({
     // that pane goes back to. The three below it act on the workspace's own
     // panes instead: a part has no pane beside it.
     // help: menu.file.revert
-    { label: revert.title, disabled: !revert.enabled, onSelect: onRevert },
+    {
+      label: revert.title,
+      ...bound(MenuCommandID.revert),
+      disabled: !revert.enabled,
+      onSelect: onRevert,
+    },
     { kind: "separator" },
     {
       // help: menu.file.insert-at-start
       label: L("Insert File at Start…"),
+      ...bound(MenuCommandID.insertAtStart),
       disabled: active === undefined || !panesReachable,
       onSelect: () => onJoin("start"),
     },
     {
       // help: menu.file.append
       label: L("Append File…"),
+      ...bound(MenuCommandID.append),
       disabled: active === undefined || !panesReachable,
       onSelect: () => onJoin("end"),
     },
@@ -390,15 +432,16 @@ export function Toolbar({
     {
       // help: menu.file.duplicate
       label: L("Duplicate"),
+      ...bound(MenuCommandID.duplicate),
       disabled: active === undefined || !panesReachable,
       onSelect: onDuplicate,
     },
     // help: menu.file.close
     {
       label: L("Close"),
-      // Ctrl+F4 closes a document on Windows; a Mac's is ⌘W. The page takes
-      // Ctrl+W as well, for the hand that learnt it in a browser.
-      shortcut: nativeMenuBar ? (detectKeyboardPlatform() === "apple" ? "⌘W" : "⌃F4") : undefined,
+      // The profile's key; in the shell on Windows Ctrl+F4 closes a document too, as it does
+      // there (`shortcutDispatcher`'s aliases).
+      ...bound(MenuCommandID.close),
       // In the shell, with nothing left to close in it, Close closes the window, as upstream's
       // steps down from the panel to the pane to the window.
       // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closeDocument
@@ -411,7 +454,7 @@ export function Toolbar({
           // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closeWindow
           {
             label: L("Close Window"),
-            shortcut: "⇧⌘W",
+            ...bound(MenuCommandID.closeWindow),
             shellKey: true,
             onSelect: () => desktopBridge()?.closeWindow(),
           },
@@ -419,13 +462,17 @@ export function Toolbar({
       : []),
     // The application menu's Settings…, which has nowhere else to go: the
     // first level holds the section names only, so it sits at the foot of
-    // File, where the shell's File menu puts it (nativeMenus). No ⌘, — in a
-    // browser that is the browser's own settings.
+    // File, where the shell's File menu puts it (nativeMenus). Its ⌘, shows in
+    // the shell only — in a browser that is the browser's own settings.
     // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showSettings
     // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.settingsWindowController
-    // @upstream-differs at the foot of File, with no key equivalent
+    // @upstream-differs at the foot of File
     { kind: "separator" },
-    { label: L("Settings…"), onSelect: onSettings },
+    {
+      label: L("Settings…"),
+      ...bound(MenuCommandID.settings),
+      onSelect: onSettings,
+    },
 
     { kind: "separator" },
     { kind: "heading", label: L("Edit", { context: "menu" }), opensMenu: true },
@@ -438,7 +485,7 @@ export function Toolbar({
       // help: menu.edit.undo
       // Typing in a text field, the field's own typing is what it takes back.
       label: typing || undoable?.label === undefined ? L("Undo") : L("Undo %1$@", undoable.label),
-      shortcut: "⌘Z",
+      ...bound(MenuCommandID.undo),
       disabled: !typing && undoable === undefined,
       onSelect: () => {
         if (undoInTextField(false)) return;
@@ -449,7 +496,7 @@ export function Toolbar({
     {
       // help: menu.edit.redo
       label: typing || redoable?.label === undefined ? L("Redo") : L("Redo %1$@", redoable.label),
-      shortcut: "⇧⌘Z",
+      ...bound(MenuCommandID.redo),
       disabled: !typing && redoable === undefined,
       onSelect: () => {
         if (undoInTextField(true)) return;
@@ -466,15 +513,41 @@ export function Toolbar({
           { kind: "separator" },
           {
             label: L("Cut", { context: "edit" }),
-            shortcut: "⌘X",
+            ...bound(MenuCommandID.cut),
             shellKey: true,
             role: "cut",
             onSelect: () => {},
           },
-          { label: L("Copy"), shortcut: "⌘C", shellKey: true, role: "copy", onSelect: () => {} },
-          { label: L("Paste"), shortcut: "⌘V", shellKey: true, role: "paste", onSelect: () => {} },
+          // help: menu.edit.copy
+          {
+            label: L("Copy"),
+            ...bound(MenuCommandID.copy),
+            shellKey: true,
+            role: "copy",
+            onSelect: () => {},
+          },
+          // help: menu.edit.paste
+          {
+            label: L("Paste"),
+            ...bound(MenuCommandID.paste),
+            shellKey: true,
+            role: "paste",
+            onSelect: () => {},
+          },
         ] satisfies MenuEntry[])
       : []),
+    // Paste Insert…: the clipboard's bytes go in at the caret and the rest of the file moves,
+    // whatever the mode — after the question every shifting edit asks. In a browser the menu row
+    // reads the clipboard as the page may, which the browser asks the reader about; the key —
+    // HxD's ⌘V — pastes from the browser's own paste event.
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
+    {
+      label: L("Paste Insert…"),
+      ...bound(MenuCommandID.pasteInsert),
+      disabled: active === undefined,
+      onSelect: () => void pasteFromClipboard(front, true),
+    },
     {
       // A text field being typed in selects its own text, the Annotations panel every card, and
       // only a dump with the focus every byte. In the desktop shell the menu answers the key, so
@@ -484,7 +557,7 @@ export function Toolbar({
       // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectAll
       // @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.selectAll
       label: L("Select All"),
-      shortcut: "⌘A",
+      ...bound(MenuCommandID.selectAll),
       shellKey: true,
       disabled: !typing && !notesUp && active === undefined,
       onSelect: () => {
@@ -503,32 +576,82 @@ export function Toolbar({
       // @upstream-differs no ⌥⌘C — the chord is the browser's developer tools
       // help: menu.edit.copy-to-other-pane
       label: L("Copy to Other Pane"),
+      ...bound(MenuCommandID.copyToOtherPane),
       disabled: !canCopyToOtherPane(state, state.activePane),
       onSelect: () => void copySelectionToOtherPane(state.activePane),
     },
     { kind: "separator" },
+    // Select Block… from the caret of the pane in front: the form the dump's menu opens from a
+    // byte, opened from where the caret is (HxD's Ctrl+E).
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
+    {
+      label: L("Select Block…"),
+      ...bound(MenuCommandID.selectBlock),
+      disabled: active === undefined,
+      onSelect: onSelectBlock,
+    },
     // help: menu.edit.fill
-    { label: L("Fill Selection with…"), disabled: active === undefined, onSelect: onFill },
+    {
+      label: L("Fill Selection with…"),
+      ...bound(MenuCommandID.fill),
+      disabled: active === undefined,
+      onSelect: onFill,
+    },
     // help: menu.edit.delete-bytes
-    { label: L("Delete Bytes…"), disabled: active === undefined, onSelect: onDeleteBytes },
+    {
+      label: L("Delete Bytes…"),
+      ...bound(MenuCommandID.deleteBytes),
+      disabled: active === undefined,
+      onSelect: onDeleteBytes,
+    },
+    // Insert Mode, ticked while the pane in front inserts: the Insert key and the status line's
+    // OVR/INS switch it too.
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleInsertMode
+    {
+      label: L("Insert Mode"),
+      ...bound(MenuCommandID.insertMode),
+      checked: active?.typing.isInsertMode === true,
+      disabled: active === undefined,
+      onSelect: () => void active?.typing.toggleInsertMode().then(noteDocumentChanged),
+    },
     { kind: "separator" },
     {
       // help: menu.edit.find
       label: L("Find…"),
-      shortcut: "⌘F",
+      ...bound(MenuCommandID.find),
       disabled: active === undefined,
       onSelect: onFind,
+    },
+    // Find Next and Find Previous step through the search in hand from the caret, the bar open
+    // or not.
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
+    {
+      label: L("Find Next"),
+      ...bound(MenuCommandID.findNext),
+      disabled: active === undefined,
+      onSelect: () => stepSearch("forward"),
+    },
+    {
+      label: L("Find Previous"),
+      ...bound(MenuCommandID.findPrevious),
+      disabled: active === undefined,
+      onSelect: () => stepSearch("backward"),
     },
     {
       // help: menu.edit.go-to
       label: L("Go To Position…"),
-      shortcut: "⌘L",
+      ...bound(MenuCommandID.goTo),
       disabled: active === undefined,
       onSelect: onGoTo,
     },
 
     { kind: "separator" },
-    { kind: "heading", label: L("Bookmarks", { context: "menu" }), opensMenu: true },
+    {
+      kind: "heading",
+      label: L("Bookmarks", { context: "menu" }),
+      opensMenu: true,
+    },
     // The marks of whatever is in front, read at its own offsets: the
     // workspace's list for its panes, the same list at the part's offsets for a
     // panel (§20.7). A panel showing a decompressed body has none, and ⌘D is
@@ -539,25 +662,49 @@ export function Toolbar({
         active !== undefined && bookmarkAt(front, active.document.caret) !== undefined
           ? L("Delete Bookmark")
           : L("Add Bookmark"),
-      shortcut: "⌘D",
+      ...bound(MenuCommandID.toggleBookmark),
       disabled: active === undefined || marksFor(front) === undefined,
       onSelect: onToggleBookmark,
+    },
+    // Edit Bookmark…: the name and address of the mark on the caret's row.
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.editBookmark
+    {
+      label: L("Edit Bookmark…"),
+      ...bound(MenuCommandID.editBookmark),
+      disabled:
+        active === undefined ||
+        marksFor(front) === undefined ||
+        bookmarkAt(front, active.document.caret) === undefined,
+      onSelect: () => {
+        if (active !== undefined) editBookmarkInPane(front, active.document.selection.start);
+      },
     },
     {
       // help: menu.edit.bookmark-edit
       label: L("Bookmarks…"),
-      shortcut: "⌥⌘B",
+      ...bound(MenuCommandID.bookmarks),
       disabled: active === undefined,
       onSelect: onBookmarks,
     },
 
     { kind: "separator" },
-    { kind: "heading", label: L("Segments", { context: "menu" }), opensMenu: true },
+    {
+      kind: "heading",
+      label: L("Segments", { context: "menu" }),
+      opensMenu: true,
+    },
     // help: menu.edit.add-cut
-    { label: L("Split Here…"), disabled: active === undefined, onSelect: onSplitHere },
+    {
+      label: L("Split Here…"),
+      ...bound(MenuCommandID.addCut),
+      disabled: active === undefined,
+      onSelect: onSplitHere,
+    },
     {
       // help: menu.edit.merge
       label: L("Merge"),
+      ...bound(MenuCommandID.merge),
       disabled: active === undefined || pieceCount < 2,
       onSelect: () => {
         const piece = pieceAt(front, active?.document.caret ?? 0);
@@ -565,7 +712,12 @@ export function Toolbar({
       },
     },
     // help: menu.edit.segments
-    { label: L("Segments…"), disabled: active === undefined, onSelect: onSegments },
+    {
+      label: L("Segments…"),
+      ...bound(MenuCommandID.segments),
+      disabled: active === undefined,
+      onSelect: onSegments,
+    },
     {
       // help: dialog.segments
       label: L("Save All as Separate Files…"),
@@ -579,12 +731,14 @@ export function Toolbar({
       label:
         // help: menu.view.pane-layout
         state.layout === "sideBySide" ? L("Stack the Panes") : L("Put the Panes Side by Side"),
+      ...bound(MenuCommandID.paneLayout),
       disabled: !bothOpen || !panesReachable,
       onSelect: () => setLayout(state.layout === "sideBySide" ? "stacked" : "sideBySide"),
     },
     {
       // help: menu.view.swap-panes
       label: L("Swap Panes"),
+      ...bound(MenuCommandID.swapPanes),
       disabled: !bothOpen || !panesReachable,
       onSelect: () => {
         panesSwapped();
@@ -594,7 +748,7 @@ export function Toolbar({
     {
       // help: menu.view.minimap
       label: minimap.visible ? L("Hide Minimap") : L("Show Minimap"),
-      shortcut: "⌘M",
+      ...bound(MenuCommandID.minimap),
       // No file open, no map to show: the empty window's panel is hidden and
       // the item has nothing to switch.
       disabled: state.panes.a === undefined && state.panes.b === undefined,
@@ -606,14 +760,14 @@ export function Toolbar({
     {
       // help: menu.view.back
       label: L("Back"),
-      shortcut: "⌘[",
+      ...bound(MenuCommandID.back),
       disabled: !history.back,
       onSelect: navigateBack,
     },
     {
       // help: menu.view.forward
       label: L("Forward"),
-      shortcut: "⌘]",
+      ...bound(MenuCommandID.forward),
       disabled: !history.forward,
       onSelect: navigateForward,
     },
@@ -621,22 +775,22 @@ export function Toolbar({
     {
       // help: menu.view.next-difference
       label: L("Next Difference"),
-      // The page answers the key wherever the keyboard is (AppShell's window
-      // handler); the menu only draws the designation, so no shellKey.
-      shortcut: "⌥⌘→",
+      // The page answers the key wherever the keyboard is (the shortcut
+      // dispatcher); the menu only draws the designation, so no shellKey.
+      ...bound(MenuCommandID.nextDifference),
       disabled: !canNavigate,
       onSelect: () => onNavigate("difference", 1),
     },
     {
       // help: menu.view.previous-difference
       label: L("Previous Difference"),
-      shortcut: "⌥⌘←",
+      ...bound(MenuCommandID.previousDifference),
       disabled: !canNavigate,
       onSelect: () => onNavigate("difference", -1),
     },
     {
       label: L("Next Same Block"),
-      shortcut: "⇧⌥⌘→",
+      ...bound(MenuCommandID.nextSame),
       disabled: !canNavigate,
       // help: menu.view.next-same
       onSelect: () => onNavigate("same", 1),
@@ -644,7 +798,7 @@ export function Toolbar({
     {
       // help: menu.view.previous-same
       label: L("Previous Same Block"),
-      shortcut: "⇧⌥⌘←",
+      ...bound(MenuCommandID.previousSame),
       disabled: !canNavigate,
       onSelect: () => onNavigate("same", -1),
     },
@@ -654,9 +808,17 @@ export function Toolbar({
     // menu is built below, with the windows the shell has.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
     { kind: "separator" },
-    { kind: "heading", label: L("Window", { context: "menu" }), opensMenu: true },
+    {
+      kind: "heading",
+      label: L("Window", { context: "menu" }),
+      opensMenu: true,
+    },
     // help: menu.window.cpuid-lookup
-    { label: L("Intel CPUID Lookup"), onSelect: showCpuidLookup },
+    {
+      label: L("Intel CPUID Lookup"),
+      ...bound(MenuCommandID.cpuidLookup),
+      onSelect: showCpuidLookup,
+    },
 
     // The Help menu, which has nowhere else to go: there is no menu bar here.
     // Upstream's five destinations, in upstream's order — the book, the two
@@ -664,20 +826,28 @@ export function Toolbar({
     // knowledge comes from. Each carries a `HelpLink` and nothing matches on a
     // title (`Design/HELP.md`).
     //
-    // No ⌘? beside the first: in a browser that chord is ⌘⇧/, which several
-    // engines have spent. F1 and ⌘/ open the book instead.
+    // ⌘/ beside the first, not upstream's ⌘?: in a browser that chord is ⌘⇧/,
+    // which several engines have spent. F1 opens the book too.
     //
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeHelpMenu
     // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showHelpBook
     { kind: "separator" },
     { kind: "heading", label: L("Help", { context: "menu" }), opensMenu: true },
-    ...helpMenuEntries(),
+    ...helpMenuEntries().map((entry) =>
+      isMenuAction(entry) && entry.command !== undefined
+        ? { ...entry, shortcut: shortcutLabel(entry.command) }
+        : entry
+    ),
     // Where upstream's is the application menu's first item, and a page has no
     // application menu.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
     // @upstream-differs at the foot of Help
     { kind: "separator" },
-    { label: L("About ByteRipper"), onSelect: showAbout },
+    {
+      label: L("About ByteRipper"),
+      ...bound(MenuCommandID.about),
+      onSelect: showAbout,
+    },
     // Only where an update is offered at all: the desktop build and a page kept on disk. A hosted
     // page is always the newest release — loading it again is the update.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
@@ -687,7 +857,11 @@ export function Toolbar({
       ? ([
           { kind: "separator" },
           // help: menu.help.check-for-update
-          { label: L("Check for Update…"), onSelect: () => void checkForUpdate() },
+          {
+            label: L("Check for Update…"),
+            ...bound(MenuCommandID.checkForUpdate),
+            onSelect: () => void checkForUpdate(),
+          },
         ] satisfies MenuEntry[])
       : []),
   ]);
@@ -734,23 +908,30 @@ export function Toolbar({
     {
       // help: menu.tools.none
       label: L("None"),
+      ...bound(MenuCommandID.noTool),
       onSelect: () => activateTool(undefined),
     },
     { kind: "separator" },
-    ...TOOLS.map((tool, index) => {
+    ...TOOLS.map((tool) => {
       const row = menuState(tool.id, active !== undefined);
-      const key = toolKeyEquivalent(index);
       return {
         label: tool.title,
-        // ⌘1, ⌘2, … only where the window is the app's: a browser keeps them for its
+        // ⌘1, ⌘2, … show only where the window is the app's: a browser keeps them for its
         // own tabs and never hands them to a page.
-        shortcut: nativeMenuBar && key !== undefined ? `⌘${key}` : undefined,
+        ...bound(toolCommand(tool.id)),
         checked: row.checked,
         disabled: !row.enabled,
         onSelect: () => activateTool(tool.id),
       };
     }),
   ]);
+
+  // The keyboard runs these rows as they are drawn now (`shortcutDispatcher`): a key the profile
+  // gives a command does what its row does, and nothing while the row is greyed.
+  // @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.apply
+  useEffect(() => {
+    publishMenuCommands("page", [...entries, ...toolEntries]);
+  });
 
   // In the optional Windows shell the command menu is the window's menu bar,
   // with the Tools pull-down as its own menu before Help — where upstream's
@@ -798,47 +979,79 @@ export function Toolbar({
     // File ▸ Open Recent, the shell only: each row re-opens its own file, and
     // Clear Menu forgets them. @web-only a browser tab has no menu bar to hang it on
     const openRecent = {
-      rows: recent.rows.map((row, index) => ({ name: row.name, open: () => onOpenRecent(index) })),
+      rows: recent.rows.map((row, index) => ({
+        name: row.name,
+        open: () => onOpenRecent(index),
+      })),
       clear: onClearRecent,
     };
-    publishNativeMenu(
-      [
-        ...barEntries.slice(0, Math.max(file, 0)),
-        ...exit,
-        ...barEntries.slice(Math.max(file, 0), viewEnd),
-        { kind: "separator" },
-        { label: L("Zoom In"), shortcut: "⌘+", shellKey: true, onSelect: zoom(1) },
-        { label: L("Zoom Out"), shortcut: "⌘-", shellKey: true, onSelect: zoom(-1) },
-        { label: L("Actual Size"), shortcut: "⌘0", shellKey: true, onSelect: zoom(0) },
-        ...barEntries.slice(viewEnd, at),
-        { kind: "heading", label: L("Tools"), opensMenu: true },
-        ...toolEntries,
-        // The Window menu, where upstream's menu bar has it, before Help: the Annotations window,
-        // the Agent — the service's state and the log of what agents have asked, only where there
-        // is a service to show — and Intel CPUID Lookup, each a window of the app's own (D7).
-        // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-        { kind: "heading", label: L("Window", { context: "menu" }), opensMenu: true },
-        // help: menu.window.notes
-        // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-        ...(desktopOwnWindows() === undefined
-          ? []
-          : [{ label: L("Annotations"), onSelect: openNotesPanel }]),
-        // help: menu.window.agent
-        ...(agentService.isAvailable
-          ? ([
-              {
-                label: L("Agent"),
-                checked: agentPanelIsUp(state),
-                onSelect: () => agentService.toggleWindow(),
-              },
-            ] satisfies MenuEntry[])
-          : []),
-        // help: menu.window.cpuid-lookup
-        { label: L("Intel CPUID Lookup"), onSelect: showCpuidLookup },
-        ...barEntries.slice(at),
-      ],
-      openRecent
-    );
+    const bar: MenuEntry[] = [
+      ...barEntries.slice(0, Math.max(file, 0)),
+      ...exit,
+      ...barEntries.slice(Math.max(file, 0), viewEnd),
+      { kind: "separator" },
+      {
+        label: L("Zoom In"),
+        shortcut: "⌘+",
+        shellKey: true,
+        onSelect: zoom(1),
+      },
+      {
+        label: L("Zoom Out"),
+        shortcut: "⌘-",
+        shellKey: true,
+        onSelect: zoom(-1),
+      },
+      {
+        label: L("Actual Size"),
+        shortcut: "⌘0",
+        shellKey: true,
+        onSelect: zoom(0),
+      },
+      ...barEntries.slice(viewEnd, at),
+      { kind: "heading", label: L("Tools"), opensMenu: true },
+      ...toolEntries,
+      // The Window menu, where upstream's menu bar has it, before Help: the Annotations window,
+      // the Agent — the service's state and the log of what agents have asked, only where there
+      // is a service to show — and Intel CPUID Lookup, each a window of the app's own (D7).
+      // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+      {
+        kind: "heading",
+        label: L("Window", { context: "menu" }),
+        opensMenu: true,
+      },
+      // help: menu.window.notes
+      // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+      ...(desktopOwnWindows() === undefined
+        ? []
+        : [
+            {
+              label: L("Annotations"),
+              ...bound(MenuCommandID.notes),
+              onSelect: openNotesPanel,
+            },
+          ]),
+      // help: menu.window.agent
+      ...(agentService.isAvailable
+        ? ([
+            {
+              label: L("Agent"),
+              ...bound(MenuCommandID.agent),
+              checked: agentPanelIsUp(state),
+              onSelect: () => agentService.toggleWindow(),
+            },
+          ] satisfies MenuEntry[])
+        : []),
+      // help: menu.window.cpuid-lookup
+      {
+        label: L("Intel CPUID Lookup"),
+        ...bound(MenuCommandID.cpuidLookup),
+        onSelect: showCpuidLookup,
+      },
+      ...barEntries.slice(at),
+    ];
+    publishMenuCommands("shell", bar);
+    publishNativeMenu(bar, openRecent);
   });
 
   const keyed: { readonly id: ToolbarItemId; readonly key: string }[] = [];

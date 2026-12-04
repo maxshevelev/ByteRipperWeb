@@ -1,4 +1,4 @@
-@source-sha 64a44815e2d3f95b6a1267307c9b882a4de98685416734dbb058ec41a524fc02
+@source-sha 398df8ac628a9835685b17d1a6828180eecc345df83a5dcfd5a3d1ac47b92620
 # Bytes bearbeiten
 
 > Tippen überschreibt die vorhandenen Bytes. Jeder Vorgang, der die Länge der Datei ändert, fragt vorher nach.
@@ -18,7 +18,7 @@ Das folgt aus dem Aufbau eines Firmware-Images, in dem eine Adresse eine Positio
 
 ## In den anderen Bereich kopieren
 
-**Bearbeiten ▸ In den anderen Bereich kopieren** schreibt die Auswahl des aktiven Bereichs in den anderen Bereich, über dieselben Adressen. Das ist Kopieren und Einsetzen in einem Schritt — ohne Zwischenablage und ohne den Bereich ein zweites Mal auszuwählen. Der Befehl braucht zwei geöffnete Dateien und eine Auswahl. Derselbe Befehl steht im Kontextmenü über einer Auswahl; dort kopiert er aus dem Bereich, auf den geklickt wurde, ob dieser aktiv ist oder nicht. Ein Tastenkürzel hat er hier nicht: [[edition:das ⌥⌘C der macOS-Ausgabe behält jeder Browser auf dem Mac seinen eigenen Entwicklerwerkzeugen vor||die macOS-Ausgabe hat dafür ⌥⌘C, und diese Ausgabe weist ihm keine Taste zu]].
+**Bearbeiten ▸ In den anderen Bereich kopieren** schreibt die Auswahl des aktiven Bereichs in den anderen Bereich, über dieselben Adressen. Das ist Kopieren und Einsetzen in einem Schritt — ohne Zwischenablage und ohne den Bereich ein zweites Mal auszuwählen. Der Befehl braucht zwei geöffnete Dateien und eine Auswahl. Derselbe Befehl steht im Kontextmenü über einer Auswahl; dort kopiert er aus dem Bereich, auf den geklickt wurde, ob dieser aktiv ist oder nicht. Sein Tastenkürzel ist [[key:copyToOtherPane]][[edition:, außer in einem Browser auf dem Mac, der diese Kombination seinen eigenen Entwicklerwerkzeugen vorbehält||]].
 
 Die Kopie überschreibt wie [[key:paste]] und ist ein Widerrufsschritt in der Datei, in die sie geschrieben wurde. Danach ist der Bereich in dieser Datei ausgewählt. Widerrufen wird der Schritt dort: Der Bereich wird aktiv gemacht, dann [[key:undo]].
 

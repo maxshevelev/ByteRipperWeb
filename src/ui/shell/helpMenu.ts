@@ -13,12 +13,13 @@
  *
  * @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeHelpMenu
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showHelpBook
- * @upstream-differs no key equivalent on the first item: upstream's ⌘? is ⌘⇧/
- * in a browser, which several engines have spent, so F1 and ⌘/ carry it and are
- * taken at the window (`AppShell`)
+ * @upstream-differs the first item's key is ⌘/, not upstream's ⌘?: ⌘? is ⌘⇧/ in a
+ * browser, which several engines have spent; F1 opens the book as well
+ * (`shortcutDispatcher`'s aliases)
  */
 
 import { TOPIC, termId, termLink, topicLink } from "@/core/help/helpIds";
+import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
 import { showHelp } from "@/state/helpStore";
 import type { MenuEntry } from "@/ui/shell/menuModel";
@@ -26,16 +27,34 @@ import type { MenuEntry } from "@/ui/shell/menuModel";
 export function helpMenuEntries(): MenuEntry[] {
   return [
     // help: menu.help.book
-    { label: L("ByteRipper Help"), onSelect: () => showHelp(topicLink(TOPIC.overview)) },
-    { label: L("Getting Started"), onSelect: () => showHelp(topicLink(TOPIC.firstComparison)) },
-    { label: L("Editing Constraints"), onSelect: () => showHelp(topicLink(TOPIC.benchSafety)) },
+    {
+      label: L("ByteRipper Help"),
+      command: MenuCommandID.helpBook,
+      onSelect: () => showHelp(topicLink(TOPIC.overview)),
+    },
+    {
+      label: L("Getting Started"),
+      command: MenuCommandID.gettingStarted,
+      onSelect: () => showHelp(topicLink(TOPIC.firstComparison)),
+    },
+    {
+      label: L("Editing Constraints"),
+      command: MenuCommandID.editingConstraints,
+      onSelect: () => showHelp(topicLink(TOPIC.benchSafety)),
+    },
     {
       label: L("Glossary: UEFI Images"),
+      command: MenuCommandID.glossaryUEFI,
       onSelect: () => showHelp(termLink(termId("flash-descriptor"))),
     },
-    { label: L("Glossary: Intel ME"), onSelect: () => showHelp(termLink(termId("fpt"))) },
+    {
+      label: L("Glossary: Intel ME"),
+      command: MenuCommandID.glossaryME,
+      onSelect: () => showHelp(termLink(termId("fpt"))),
+    },
     {
       label: L("Where This Knowledge Comes From"),
+      command: MenuCommandID.provenance,
       onSelect: () => showHelp(topicLink(TOPIC.provenance)),
     },
   ];

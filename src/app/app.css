@@ -5548,6 +5548,99 @@ button.uefi-title {
   color: var(--text-muted);
 }
 
+/* Settings ▸ Shortcuts: the profile, then the menus' commands under each menu's name, two
+   columns, drawn as the Search Patterns table is. */
+.settings-shortcuts-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-shortcuts-filter {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8px 0 6px;
+}
+
+.shortcuts-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 0 6px 0 18px;
+}
+
+.shortcuts-row.is-head {
+  padding-left: 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.shortcuts-body {
+  min-height: calc(8 * 22px);
+  max-height: calc(16 * 22px);
+  overflow-y: auto;
+  outline: none;
+}
+
+.shortcuts-body:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.shortcuts-group-title {
+  padding: 4px 6px 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.shortcuts-body .shortcuts-row:nth-child(even) {
+  background: var(--surface-raised);
+}
+
+.shortcuts-body .shortcuts-row.is-selected {
+  background: var(--selection);
+}
+
+/* A shortcut changed in the custom profile is bold; one given to two commands is marked ⚠ and
+   drawn in the colour of a problem — form and colour both, as every state here is. */
+.shortcuts-key.is-changed {
+  font-weight: 600;
+}
+
+.shortcuts-row.is-conflict .shortcuts-key {
+  color: var(--semantic-bad);
+}
+
+/* The browser keeps the chord: drawn struck through, since the page never receives it. */
+.shortcuts-key.is-reserved {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.shortcuts-recorder {
+  padding: 0 4px;
+  border: 1px solid var(--focus-ring);
+  border-radius: 3px;
+  color: var(--text-muted);
+}
+
+.settings-shortcuts .favorites-footer {
+  align-items: center;
+}
+
+.settings-shortcuts-status {
+  flex: 1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.settings-shortcuts-status.is-problem {
+  color: var(--semantic-bad);
+}
+
 /* The resolver (§11): four columns, so wider than a question. */
 .conflict-dialog {
   max-width: min(48rem, 94vw);

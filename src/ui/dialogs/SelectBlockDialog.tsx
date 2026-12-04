@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { hexNumber } from "@/core/hexText/hexText";
 import { L } from "@/core/localization/localization";
 import { AddressField } from "@/ui/controls/AddressField";
@@ -80,6 +80,23 @@ export function SelectBlockDialog({
    */
   const [line, setLine] = useState<SelectBlockLine>(QUIET_LINE);
   const group = useId();
+  const startField = useRef<HTMLInputElement | null>(null);
+  const endField = useRef<HTMLInputElement | null>(null);
+  const lengthField = useRef<HTMLInputElement | null>(null);
+  /**
+   * The field the keyboard is to land in, asked for on open and when an option
+   * is chosen. A disabled field cannot take it, so the request waits for the
+   * render that enables the field, and a new object asks again for a field
+   * asked for before. Not `autoFocus`: the dialog stays mounted, so that runs
+   * once while it is shut, and `showModal` then focuses the first field.
+   */
+  const [focusWanted, setFocusWanted] = useState<{ readonly field: SelectBlockField }>();
+  useEffect(() => {
+    if (focusWanted === undefined) return;
+    const { field } = focusWanted;
+    (field === "start" ? startField : field === "end" ? endField : lengthField).current?.focus();
+    setFocusWanted(undefined);
+  }, [focusWanted]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,6 +107,7 @@ export function SelectBlockDialog({
     // With the start already filled in, the length is the user's job, so that
     // is the active option and the field the keyboard lands in.
     setMode(presetStart === undefined ? "end" : "length");
+    setFocusWanted({ field: presetStart === undefined ? "start" : "length" });
     setLine(QUIET_LINE);
   }, [open, presetStart]);
 
@@ -107,6 +125,8 @@ export function SelectBlockDialog({
   /** @upstream ByteRipperApp/Documents/SheetControllers.swift#SelectBlockSheetController.modeRadioChanged */
   const choose = (next: SelectBlockMode) => {
     setMode(next);
+    // The field just switched on is the one the user means to type in.
+    setFocusWanted({ field: next });
     setLine((current) => selectBlockModeSwitched({ ...form, mode: next }, current));
   };
 
@@ -198,7 +218,7 @@ export function SelectBlockDialog({
         <div className="dialog-field">
           {L("Start")}
           <AddressField
-            autoFocus={presetStart === undefined}
+            ref={startField}
             value={start}
             onChange={(text) => type("start", text)}
             aria-label={L("Start")}
@@ -216,6 +236,7 @@ export function SelectBlockDialog({
             {L("End")}
           </label>
           <AddressField
+            ref={endField}
             value={end}
             disabled={mode !== "end"}
             onChange={(text) => type("end", text)}
@@ -234,7 +255,7 @@ export function SelectBlockDialog({
             {L("Length")}
           </label>
           <AddressField
-            autoFocus={presetStart !== undefined}
+            ref={lengthField}
             value={length}
             disabled={mode !== "length"}
             onChange={(text) => type("length", text)}

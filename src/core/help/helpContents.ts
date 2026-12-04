@@ -83,7 +83,7 @@ export const HELP_SECTIONS: readonly HelpSectionShape[] = [
       TOPIC.recipeChecksums,
     ],
   },
-  { id: "settings", topics: [TOPIC.settings, TOPIC.workspace] },
+  { id: "settings", topics: [TOPIC.settings, TOPIC.keyboardShortcuts, TOPIC.workspace] },
 ];
 
 /**

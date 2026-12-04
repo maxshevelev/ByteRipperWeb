@@ -1,4 +1,5 @@
 import { setCurrentUndoLimits, type UndoLimits } from "@/core/edit/undoJournal";
+import { type ShortcutChoice, shortcutChoiceFrom } from "@/core/keyBindings/shortcutSettings";
 import {
   type LanguageChoice,
   resolveLanguage,
@@ -429,6 +430,19 @@ export interface SettingsState {
   readonly undoHistoryMiB: number;
   /** @upstream ByteRipperApp/Settings/EditingSettings.swift#EditingSettings.undoSteps */
   readonly undoSteps: number;
+  /**
+   * The keyboard shortcut profile the menus answer to (`Design/KEYBOARD_SHORTCUTS.md`).
+   *
+   * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.choice
+   */
+  readonly shortcutChoice: ShortcutChoice;
+  /**
+   * The custom profile in its stored form (`CustomShortcuts.encoded`); nothing until someone
+   * first edits one.
+   *
+   * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.storedCustom
+   */
+  readonly shortcutsCustom: string | undefined;
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -441,6 +455,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
   restoresWorkspace: false,
   undoHistoryMiB: DEFAULT_UNDO_HISTORY_MIB,
   undoSteps: DEFAULT_UNDO_STEPS,
+  shortcutChoice: "default",
+  shortcutsCustom: undefined,
 };
 
 /**
@@ -486,6 +502,8 @@ export async function loadSettings(): Promise<WorkspaceSettings> {
     warns,
     undoHistoryMiB,
     undoSteps,
+    shortcutChoice,
+    shortcutsCustom,
   ] = await Promise.all(
     [
       FONT_FAMILY_KEY,
@@ -501,6 +519,8 @@ export async function loadSettings(): Promise<WorkspaceSettings> {
       WARNS_BEFORE_SHIFTING_EDITS_KEY,
       UNDO_HISTORY_MIB_KEY,
       UNDO_STEPS_KEY,
+      SHORTCUT_CHOICE_KEY,
+      SHORTCUTS_CUSTOM_KEY,
     ].map((key) => store.get<unknown>(key))
   );
 
@@ -515,6 +535,8 @@ export async function loadSettings(): Promise<WorkspaceSettings> {
       textDecoding: textDecodingFrom(identifier, placeholder),
       undoHistoryMiB: undoHistoryMiBFrom(undoHistoryMiB),
       undoSteps: undoStepsFrom(undoSteps),
+      shortcutChoice: shortcutChoiceFrom(shortcutChoice) ?? "default",
+      shortcutsCustom: typeof shortcutsCustom === "string" ? shortcutsCustom : undefined,
     };
     // Read again for another window's change, what that change left alone is not redrawn.
     return JSON.stringify(read) === JSON.stringify(state) ? state : read;
@@ -666,6 +688,51 @@ export function setTextDecoding(textDecoding: TextDecodingSettings): void {
 export function resetTextDecoding(): void {
   forget(DECODER_IDENTIFIER_KEY, PLACEHOLDER_KEY);
   settingsStore.update((state) => ({ ...state, textDecoding: DEFAULT_TEXT_DECODING }));
+}
+
+// MARK: - Keyboard shortcuts
+
+/** @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.choiceKey */
+export const SHORTCUT_CHOICE_KEY = "KeyboardShortcutProfile";
+/** @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.customKey */
+export const SHORTCUTS_CUSTOM_KEY = "KeyboardShortcutsCustom";
+
+/**
+ * Remembers which profile the menus answer to.
+ *
+ * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.set
+ */
+export function setShortcutChoice(choice: ShortcutChoice): void {
+  remember(SHORTCUT_CHOICE_KEY, choice);
+  settingsStore.update((state) =>
+    state.shortcutChoice === choice ? state : { ...state, shortcutChoice: choice }
+  );
+}
+
+/**
+ * Remembers the custom profile, in its stored form.
+ *
+ * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.set
+ */
+export function setShortcutsCustom(encoded: string): void {
+  remember(SHORTCUTS_CUSTOM_KEY, encoded);
+  settingsStore.update((state) =>
+    state.shortcutsCustom === encoded ? state : { ...state, shortcutsCustom: encoded }
+  );
+}
+
+/**
+ * Back to Default with no custom profile.
+ *
+ * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.resetToDefaults
+ */
+export function resetShortcuts(): void {
+  forget(SHORTCUT_CHOICE_KEY, SHORTCUTS_CUSTOM_KEY);
+  settingsStore.update((state) => ({
+    ...state,
+    shortcutChoice: "default",
+    shortcutsCustom: undefined,
+  }));
 }
 
 // MARK: - The agent service

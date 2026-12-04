@@ -35,9 +35,7 @@ import { agentAnnotationStore, drawnIn } from "@/state/agent/agentAnnotationStor
 import {
   type BookmarkEditSession,
   bookmarkEditStore,
-  editBookmarkInPane,
   handleOffsetDoubleClick,
-  toggleBookmarkInPane,
 } from "@/state/bookmarkEditStore";
 import {
   bookmarkAt,
@@ -48,16 +46,15 @@ import {
   pointerRow,
 } from "@/state/bookmarksStore";
 import { editStore } from "@/state/editStore";
-import { toggleMinimap } from "@/state/minimapStore";
+import { backspaceDeletesBytes } from "@/state/keyboardShortcuts";
 // Both aliased: this pane already has a `beginDrag`/`endDrag` pair of its own
 // for a selection, and the two must not be confused for each other.
 import { beginPartDrag, beginPaneDrag as startPaneDrag } from "@/state/paneDragStore";
-import { panelOf, surfaceOf } from "@/state/paneId";
-import { type SearchStatus, stepSearch } from "@/state/searchStore";
+import { panelOf } from "@/state/paneId";
+import type { SearchStatus } from "@/state/searchStore";
 import { baselineFor } from "@/state/segmentSources";
 import { segmentsStore } from "@/state/segmentsStore";
 import { settingsStore } from "@/state/settingsStore";
-import { redoLast, undoLast } from "@/state/undoRouter";
 import { useStore } from "@/state/useStore";
 import { endLocalPaneDrag } from "@/state/workspace/paneTransfer";
 import { describedElsewhere } from "@/state/workspace/parentLinks";
@@ -109,6 +106,7 @@ import { RenameField } from "@/ui/pane/RenameField";
 import { remeasuredTop, scrollLink } from "@/ui/pane/scrollLink";
 import { PartBadge } from "@/ui/parts/PartBadge";
 import { SearchResults } from "@/ui/search/SearchResults";
+import { takePasteInsert } from "@/ui/shell/shortcutDispatcher";
 import { observeHexColors, readHexColors, readSegmentTints } from "@/ui/theme/hexColors";
 
 /**
@@ -333,10 +331,6 @@ export interface HexPaneProps {
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.isUntitled
    */
   readonly untitled?: boolean | undefined;
-  readonly onSave?: (() => void) | undefined;
-  readonly onSaveAs?: (() => void) | undefined;
-  readonly onGoTo?: (() => void) | undefined;
-  readonly onFind?: (() => void) | undefined;
   /**
    * The search matches to grey in this pane, when a search is active.
    *
@@ -475,10 +469,6 @@ export function HexPane({
   typing,
   saved,
   untitled,
-  onSave,
-  onSaveAs,
-  onGoTo,
-  onFind,
   matches,
   listedMatches,
   currentMatch,
@@ -1336,30 +1326,6 @@ export function HexPane({
         case "scrollTo":
           if (scroller !== null) scrollPaneTo(command.edge === "top" ? 0 : scroller.maxTop);
           break;
-        case "selectAll":
-          // With the dump in focus, every byte; a text field answers ⌘A itself first.
-          // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectAll
-          // Through the controller, which anchors the selection at the file's
-          // start and resets the editing state — so a following Shift+Left
-          // shortens the selection from its end.
-          void typing.selectAll().then(syncTypingReadout);
-          break;
-        case "toggleMinimap":
-          toggleMinimap();
-          break;
-        case "goToPosition":
-          onGoTo?.();
-          break;
-        case "find":
-          onFind?.();
-          break;
-        case "findNext":
-          stepSearch("forward", surfaceOf(paneId));
-          break;
-        case "findPrevious":
-          stepSearch("backward", surfaceOf(paneId));
-          break;
-
         case "hexDigit":
           void typing.typeHexDigit(command.digit).then(refreshCaret);
           break;
@@ -1372,6 +1338,14 @@ export function HexPane({
           break;
         }
         case "delete":
+          // Under a profile that gives Del to Delete Bytes, as HxD's does, a PC keyboard's
+          // Backspace deletes too — the byte before the caret, the file shrinking — and asks
+          // first, as every shifting edit does (`Design/KEYBOARD_SHORTCUTS.md`, "The web edition").
+          // Del itself never arrives here then: the menu took it.
+          if (!command.forward && backspaceDeletesBytes()) {
+            void typing.deleteBytes("backward");
+            break;
+          }
           void (command.forward ? typing.deleteForward() : typing.deleteBackward());
           break;
         case "toggleInsertMode":
@@ -1383,26 +1357,6 @@ export function HexPane({
           void typing.setInputRegion(next).then(refreshCaret);
           break;
         }
-        case "undo":
-          // Through the router: a cut is undoable too, and the last thing done
-          // is what a press should take back.
-          void undoLast(paneId, command.batch);
-          break;
-        case "redo":
-          void redoLast(paneId);
-          break;
-        case "save":
-          onSave?.();
-          break;
-        case "saveAs":
-          onSaveAs?.();
-          break;
-        case "toggleBookmark":
-          toggleBookmarkInPane(paneId, doc.selection.start);
-          break;
-        case "editBookmark":
-          editBookmarkInPane(paneId, doc.selection.start);
-          break;
         case "contextMenu": {
           // Shift+F10 and the Menu key are the platform's own way of asking for
           // a context menu, and the caret is what they aim at. The caret is
@@ -1440,30 +1394,10 @@ export function HexPane({
           }
           break;
         }
-        case "copy":
-        case "paste":
-          // The clipboard needs the browser's own event to carry the data, so
-          // these are handled by onCopy/onPaste below rather than here. Falling
-          // through without preventDefault is what lets that happen.
-          return;
       }
       event.preventDefault();
     },
-    [
-      doc,
-      syncTypingReadout,
-      region,
-      onSave,
-      onSaveAs,
-      onGoTo,
-      onFind,
-      onDumpMenu,
-      paneId,
-      typing,
-      refreshCaret,
-      scrollPaneTo,
-      isRowVisible,
-    ]
+    [doc, syncTypingReadout, region, onDumpMenu, typing, refreshCaret, scrollPaneTo, isRowVisible]
   );
 
   /**
@@ -1510,14 +1444,17 @@ export function HexPane({
       // The raw type first, when the clipboard carries it: it needs no parsing
       // and cannot be misread. The event's own text is the fallback, and is
       // what every browser has.
+      // ⌘V under a profile that gives it to Paste Insert, as HxD's does, inserts whatever the
+      // mode; the profile's Paste keeps to the mode.
+      const insert = takePasteInsert() ? true : undefined;
       const fromEvent = bytesFromClipboardData(event.clipboardData);
       if (fromEvent !== undefined && fromEvent.length > 0) {
-        void typing.pasteBytes(fromEvent);
+        void typing.pasteBytes(fromEvent, insert);
         return;
       }
       void readBytes().then((bytes: Uint8Array | undefined) => {
         // Text that is not unambiguously hex is refused rather than guessed at.
-        if (bytes !== undefined && bytes.length > 0) void typing.pasteBytes(bytes);
+        if (bytes !== undefined && bytes.length > 0) void typing.pasteBytes(bytes, insert);
       });
     },
     [typing]

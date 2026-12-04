@@ -93,3 +93,27 @@ export async function readBytes(): Promise<Uint8Array | undefined> {
 export function bytesFromClipboardData(data: DataTransfer): Uint8Array | undefined {
   return parseHex(data.getData("text/plain"));
 }
+
+/**
+ * Reads bytes from the clipboard for a paste no paste event carries — a menu command, or a key
+ * the profile gave Paste that is not the browser's own: the raw type first, then the text when it
+ * unambiguously reads as hex.
+ *
+ * `undefined` when there is nothing that reads as bytes, or the browser refused to let the page
+ * read the clipboard.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#pasteboardBytes
+ * @upstream-differs a browser asks before a page reads the clipboard, so this is a promise
+ */
+export async function readPastedBytes(): Promise<Uint8Array | undefined> {
+  const raw = await readBytes();
+  if (raw !== undefined) return raw;
+  if (typeof navigator === "undefined" || navigator.clipboard?.readText === undefined) {
+    return undefined;
+  }
+  try {
+    return parseHex(await navigator.clipboard.readText());
+  } catch {
+    return undefined;
+  }
+}
