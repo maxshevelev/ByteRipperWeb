@@ -30,14 +30,23 @@ import {
  * the app's own menu bar
  */
 
-/** An element that is a dump (`.hex-scroller`), a text field (`input`), or neither (a list). */
+/**
+ * An element that is a dump (`.hex-scroller`), a text field (`input`), a toolbar's button
+ * (`.toolbar`), or none of them (a list).
+ */
 class StandIn {
-  readonly kind: "dump" | "field" | "list";
-  constructor(kind: "dump" | "field" | "list") {
+  readonly kind: "dump" | "field" | "list" | "toolbar";
+  readonly tagName = "DIV";
+  constructor(kind: "dump" | "field" | "list" | "toolbar") {
     this.kind = kind;
   }
   closest(selector: string): StandIn | null {
-    const wanted = { dump: ".hex-scroller", field: "input", list: "[role=listbox]" }[this.kind];
+    const wanted = {
+      dump: ".hex-scroller",
+      field: "input",
+      list: "[role=listbox]",
+      toolbar: ".toolbar",
+    }[this.kind];
     return selector.split(",").some((one) => one.trim() === wanted) ? this : null;
   }
 }
@@ -159,6 +168,59 @@ describe("the shortcut dispatcher", () => {
       alt(field, "Digit1");
       alt(dump, "Numpad1");
       expect(ran).toEqual([MenuCommandID.goTo, MenuCommandID.goTo]);
+    } finally {
+      vi.unstubAllGlobals();
+      installDesktopFilesForTesting();
+    }
+  });
+
+  // @web-only the shell's menu answers Select All, but off a Mac the page hears the key first
+  it("runs Select All from the dump in the shell on Windows, whose menu never hears Ctrl+A", () => {
+    const shellRow = { ...row(MenuCommandID.selectAll), shellKey: true };
+    const ctrlA = (target: StandIn, metaKey: boolean) => {
+      const event = {
+        key: "a",
+        code: "KeyA",
+        target,
+        metaKey,
+        altKey: false,
+        ctrlKey: !metaKey,
+        shiftKey: false,
+        defaultPrevented: false,
+        preventDefault() {
+          event.defaultPrevented = true;
+        },
+        stopPropagation() {},
+      };
+      dispatchShortcutKey(event as unknown as KeyboardEvent);
+      return event;
+    };
+    installDesktopFilesForTesting({} as DesktopFiles);
+    try {
+      publishMenuCommands("test", [shellRow]);
+      vi.stubGlobal("navigator", { platform: "Win32", userAgent: "Windows" });
+      choose("default");
+      const event = ctrlA(dump, false);
+      expect(ran).toEqual([MenuCommandID.selectAll]);
+      expect(event.defaultPrevented).toBe(true);
+      // A field and a list still select their own; with the toolbar's button, or with nothing
+      // focused, it is the active pane's bytes, as the menu's on a Mac.
+      ctrlA(field, false);
+      ctrlA(list, false);
+      expect(ran).toEqual([MenuCommandID.selectAll]);
+      expect(ctrlA(new StandIn("toolbar"), false).defaultPrevented).toBe(true);
+      ctrlA({} as StandIn, false);
+      expect(ran).toEqual([
+        MenuCommandID.selectAll,
+        MenuCommandID.selectAll,
+        MenuCommandID.selectAll,
+      ]);
+
+      vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "Macintosh" });
+      choose("default");
+      ran.length = 0;
+      expect(ctrlA(dump, true).defaultPrevented).toBe(false);
+      expect(ran).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
       installDesktopFilesForTesting();

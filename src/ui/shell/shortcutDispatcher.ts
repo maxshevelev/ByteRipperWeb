@@ -153,6 +153,19 @@ function modalOpen(): boolean {
   }
 }
 
+/**
+ * Whether the keyboard is with nothing that selects its own: no control has it, or the
+ * toolbar's button does. In the shell on a Mac the menu then answers Select All with the
+ * active pane's bytes; off a Mac the page hears Ctrl+A first, so the dispatcher answers it.
+ *
+ * @web-only the key a Mac's menu sees before the page
+ */
+const withNothingToSelect = (target: Element | null): boolean =>
+  target === null ||
+  target.tagName === "BODY" ||
+  target.tagName === "HTML" ||
+  target.closest(".toolbar") !== null;
+
 /** Whether `element` takes `command`'s key itself (`data-own-shortcuts`). */
 const ownsCommand = (element: Element | null, command: string): boolean =>
   element?.closest(`[data-own-shortcuts~="${command}"]`) !== null && element !== null;
@@ -205,8 +218,16 @@ export function dispatchShortcutKey(event: KeyboardEvent): void {
   }
   if (ownsCommand(target, command)) return;
   // Select All belongs to whatever holds the keyboard: the dump's bytes from the dump, and a tool's
-  // details, the help or a tree select their own — as they did before the profiles.
-  if (command === MenuCommandID.selectAll && !inDump(target)) return;
+  // details, the help or a tree select their own — as they did before the profiles. In the shell
+  // off a Mac, with nothing that selects its own, it is the active pane's, as the menu's on a Mac.
+  const pageFirst = command === MenuCommandID.selectAll && shortcutPlatform() !== "mac";
+  if (
+    command === MenuCommandID.selectAll &&
+    !inDump(target) &&
+    !(pageFirst && inShellEdition() && withNothingToSelect(target))
+  ) {
+    return;
+  }
 
   // The browser's own clipboard chords carry their bytes in its own events: Cut, Copy and Paste on
   // their own chords are left to them, and Paste Insert on ⌘V marks the paste the dump is about to
@@ -234,8 +255,11 @@ export function dispatchShortcutKey(event: KeyboardEvent): void {
   }
   const row = menuRow(command);
   // The shell's menu registers this row's key and answers it itself; running it here too would
-  // open a second window.
-  if (row === undefined || (row.shellKey && inShellEdition())) return;
+  // open a second window. Except Select All off a Mac: there the page hears a key before the
+  // menu, and the page's own select-all takes Ctrl+A, so the menu never sees it. Selecting
+  // every byte twice, should both answer, selects them once.
+  if (row === undefined) return;
+  if (row.shellKey && inShellEdition() && !pageFirst) return;
   // A greyed command takes its key and does nothing, while a file is open — the browser's own
   // answer to ⌘S or ⌘F would be a stranger one. With nothing open the key is the browser's.
   const { panes } = workspaceStore.getSnapshot();

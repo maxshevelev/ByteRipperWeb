@@ -560,7 +560,8 @@ export function Toolbar({
     {
       // A text field being typed in selects its own text, the Annotations panel every card, and
       // only a dump with the focus every byte. In the desktop shell the menu answers the key, so
-      // it decides there what the browser's field would have decided by itself.
+      // it decides there what the browser's field would have decided by itself — on a Mac; on
+      // Windows the page hears Ctrl+A first, and the dump's is run by the dispatcher.
       // help: menu.edit.select-all
       // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
       // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectAll
