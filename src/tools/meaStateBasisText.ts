@@ -29,7 +29,13 @@ export function fileSystemStateEvidence(_state: MFSState, basis: MFSStateBasis):
       }
       break;
     case "efs":
-      clauses.push("EFS: holds files");
+      // A table MEA.py does not have located the files: say whose, so the reader knows this
+      // step is upstream's own.
+      clauses.push(
+        basis.efsFileTable === undefined
+          ? "EFS: holds files"
+          : `EFS: holds files, by the Flash Image Tool ${basis.efsFileTable} table`
+      );
       break;
     case "configuration":
       clauses.push(`configuration: ${basis.configuration.join(", ")}`);

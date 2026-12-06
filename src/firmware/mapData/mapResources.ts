@@ -14,7 +14,7 @@ import { MapDataError, MapFile } from "@/firmware/mapData/mapFile";
  * `Skills/port-from-byteripper/scripts/sync_maps.py`.
  */
 
-/** The six families, named as `MAP_DATA_VERSIONS` names them. */
+/** The seven families, named as `MAP_DATA_VERSIONS` names them. */
 export type MapFamily = keyof typeof MAP_DATA_VERSIONS;
 
 /** A family's bytes, or `undefined` where the source has none. */
@@ -28,6 +28,7 @@ export const MAP_FILE_NAMES: Readonly<Record<MapFamily, string>> = {
   uep: "UEPMaps.bin",
   gpio: "GPIOMaps.bin",
   layout: "LayoutMaps.bin",
+  fileTable: "FileTables.bin",
 };
 
 /** Until the app's own copy is installed (`src/platform/mapData/bundledMaps.ts`), there is none. */

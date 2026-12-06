@@ -480,6 +480,15 @@ export interface EFSVolume {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#EFSVolume.files
    */
   readonly files: readonly EFSFile[];
+  /**
+   * The Flash Image Tool table the files were located with (`MFITFileTable.id`),
+   * where `FileTable.dat` had none for this volume and one of the tools' tables
+   * fit it (`chooseMFITFileTable`). Absent when the files come from
+   * `FileTable.dat`, or are not located at all.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#EFSVolume.fileTable
+   */
+  readonly fileTable?: string | undefined;
 }
 
 /**

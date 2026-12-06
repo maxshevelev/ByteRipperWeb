@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "8c96b17488b32090c58f542f22d8440e0c866e47",
-  "baselineNote": "Set 0.11.1 (2026-12-04)"
+  "baseCommit": "6b4f92762381e185b01a88e73011494380ed183f",
+  "baselineNote": "CSME 18+ EFS volumes are located with the Flash Image Tools' own file tables (2026-12-06)"
 }

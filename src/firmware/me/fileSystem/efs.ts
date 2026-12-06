@@ -30,9 +30,9 @@ import type {
  * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser
  * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.pageSize
  */
-const PAGE_SIZE = 0x1000;
+export const PAGE_SIZE = 0x1000;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.pageHeaderSize */
-const PAGE_HEADER_SIZE = 0x10;
+export const PAGE_HEADER_SIZE = 0x10;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.crcLength */
 const CRC_LENGTH = 0x04;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.indexPaddingLength */
@@ -328,7 +328,7 @@ function efsDataPageBases(buffer: Uint8Array): number[] {
  * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.pageFooterSize
  * @upstream-differs the footer is read as its CRC, at PAGE_SIZE - CRC_LENGTH
  */
-const FOOTER_SIZE = 0x08;
+export const FOOTER_SIZE = 0x08;
 /**
  * `EFS_File_Metadata`: two 16-bit words in front of every file's content.
  *

@@ -186,6 +186,15 @@ export interface MFSStateBasis {
   readonly configuration: readonly string[];
   /** Which step set the state. */
   readonly decidedBy: MFSStateStep;
+  /**
+   * The Flash Image Tool whose table located the EFS volume's files
+   * (`18.0.10.2285`), where `FileTable.dat` had none for it — upstream's own,
+   * past MEA.py, so the row can say that step 2 read a table MEA.py does not
+   * have. Absent when the files came from `FileTable.dat` or were not located.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#MFSStateBasis.efsFileTable
+   */
+  readonly efsFileTable?: string | undefined;
 }
 
 /**

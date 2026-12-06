@@ -4,6 +4,7 @@ import type {
   FileTableEntry,
   FileTableResolution,
 } from "@/firmware/me/data/fileTable";
+import { mfitFileTable, mfitToolLabel } from "@/firmware/me/data/mfitFileTables";
 import type { EFSVolume } from "@/firmware/me/models/fileSystemFacts";
 
 /**
@@ -67,6 +68,22 @@ export class EFSFileNames {
    */
   readonly hasTable: boolean;
 
+  /**
+   * The Flash Image Tool whose table named the files (`18.0.10.2285`), where
+   * the engine located them with one (`EFSVolume.fileTable`). `undefined` when
+   * the names come from `FileTable.dat`.
+   *
+   * @upstream Packages/MEPresentation/Sources/MEPresentation/EFSFileNames.swift#EFSFileNames.tool
+   */
+  readonly tool: string | undefined;
+
+  /**
+   * The dictionary of the tool's table, for its label.
+   *
+   * @upstream Packages/MEPresentation/Sources/MEPresentation/EFSFileNames.swift#EFSFileNames.toolDictionary
+   */
+  readonly toolDictionary: number | undefined;
+
   /** @upstream Packages/MEPresentation/Sources/MEPresentation/EFSFileNames.swift#EFSFileNames.init */
   constructor(options: {
     readonly names: ReadonlyMap<number, FileTableEFSEntry>;
@@ -74,12 +91,16 @@ export class EFSFileNames {
     readonly resolution: FileTableResolution | undefined;
     readonly revision: number | undefined;
     readonly hasTable: boolean;
+    readonly tool?: string | undefined;
+    readonly toolDictionary?: number | undefined;
   }) {
     this.names = options.names;
     this.records = options.records;
     this.resolution = options.resolution;
     this.revision = options.revision;
     this.hasTable = options.hasTable;
+    this.tool = options.tool;
+    this.toolDictionary = options.toolDictionary;
   }
 
   /**
@@ -108,6 +129,8 @@ export class EFSFileNames {
       resolution: held.resolution,
       revision: held.revision,
       hasTable: held.hasTable,
+      tool: held.tool,
+      toolDictionary: held.toolDictionary,
     });
   }
 
@@ -129,6 +152,11 @@ export class EFSFileNames {
     readonly dictionary: number;
   }): EFSFileNames {
     const { table, volume, platform, dictionary } = options;
+    // The engine located the files with a tool's table: name them with the
+    // same one, or the rows would carry names from a table that does not
+    // describe the volume.
+    const named = EFSFileNames.fromToolTableOf(volume);
+    if (named !== undefined) return named;
     if (table.isEmpty) return EFSFileNames.none;
     const resolution = table.resolve(platform, dictionary);
     const revision = volume.dictionaryRevision;
@@ -142,6 +170,29 @@ export class EFSFileNames {
       resolution.dictionary
     );
     return new EFSFileNames({ names, records, resolution, revision, hasTable });
+  }
+
+  /**
+   * The names from the Flash Image Tool table the engine located the files
+   * with, or `undefined` when it used none. Needs no download: the tools'
+   * tables ship with the app.
+   *
+   * @upstream Packages/MEPresentation/Sources/MEPresentation/EFSFileNames.swift#EFSFileNames.init
+   */
+  static fromToolTableOf(volume: EFSVolume): EFSFileNames | undefined {
+    const table = volume.fileTable === undefined ? undefined : mfitFileTable(volume.fileTable);
+    if (table === undefined) return undefined;
+    const names = new Map<number, FileTableEFSEntry>();
+    for (const entry of table.entries) names.set(entry.fileID, entry);
+    return new EFSFileNames({
+      names,
+      records: table.records,
+      resolution: undefined,
+      revision: table.revision,
+      hasTable: true,
+      tool: mfitToolLabel(table),
+      toolDictionary: table.dictionary,
+    });
   }
 
   /**
@@ -182,6 +233,13 @@ export class EFSFileNames {
    * @upstream Packages/MEPresentation/Sources/MEPresentation/EFSFileNames.swift#EFSFileNames.tableLabel
    */
   get tableLabel(): string | undefined {
+    if (
+      this.tool !== undefined &&
+      this.toolDictionary !== undefined &&
+      this.revision !== undefined
+    ) {
+      return `Flash Image Tool ${this.tool}, dictionary ${hexByte(this.toolDictionary)} rev ${hexByte(this.revision)}`;
+    }
     const resolution = this.resolution;
     if (resolution === undefined || this.revision === undefined) return undefined;
     let text = `${hexByte(resolution.platform)} / ${hexByte(resolution.dictionary)} rev ${hexByte(this.revision)}`;

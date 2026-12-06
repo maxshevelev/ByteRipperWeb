@@ -60,7 +60,10 @@ export async function meAgentReading(pane: PaneId): Promise<MeAgentReading> {
   if (fileTableWanted(analysis)) {
     const fileTable = (await settled(fileTableStore, () => loadFileTable())).body?.text;
     const ask = meFileNamesAsk(analysis);
-    if (fileTable !== undefined && ask !== undefined) {
+    // Without `FileTable.dat` a volume the engine located with a Flash Image Tool's own
+    // table is still named: those tables ship with the app.
+    const named = fileTable !== undefined || analysis.efsVolume?.fileTable !== undefined;
+    if (named && ask !== undefined) {
       const found = await fileNamesPaneMe(pane, {
         mfs: ask.mfs,
         efs: ask.efs,

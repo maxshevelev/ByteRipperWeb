@@ -3,7 +3,8 @@ import { decodeUtf8 } from "@/core/text/utf";
 /**
  * One compiled map file (`BRM1`): the envelope every family of descriptions
  * ships in — the descriptor's strap tables and registers, the ME
- * configuration, the UEP/FPF layouts, the GPIO pins and CSME 18's layouts.
+ * configuration, the UEP/FPF layouts, the GPIO pins, CSME 18's layouts and the
+ * Flash Image Tools' EFS file tables.
  *
  * The descriptions are maintained upstream as JSON and compiled there by
  * `Skills/me-eom-structures/scripts/map_bin.py`; the web takes the binaries as
@@ -26,6 +27,7 @@ export const MapKind = {
   gpio: 4,
   register: 5,
   layout: 6,
+  fileTable: 7,
 } as const;
 export type MapKind = (typeof MapKind)[keyof typeof MapKind];
 
@@ -39,7 +41,7 @@ export const MapSection = {
   maps: 2,
   fields: 3,
   options: 4,
-  // Kind 2 uses its own record sections:
+  // Kind 2 uses its own record sections (and kind 7 its EFS files):
   files: 5,
   settings: 6,
   // Kind 5:

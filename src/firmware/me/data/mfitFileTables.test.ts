@@ -1,0 +1,204 @@
+import { describe, expect, it } from "vitest";
+import { MAP_DATA_VERSIONS } from "@/firmware/mapData/mapDataVersions";
+import { MapDataError, MapFile } from "@/firmware/mapData/mapFile";
+import { mapFileOf } from "@/firmware/mapData/mapResources";
+import type { FileTableEFSEntry } from "@/firmware/me/data/fileTable";
+import {
+  allMFITFileTables,
+  chooseMFITFileTable,
+  decodeMFITFileTables,
+  type MFITFileTable,
+  mfitFileTable,
+  mfitFileTableFailure,
+  mfitIntegrityFileIDs,
+  mfitToolLabel,
+  mfitWrittenFiles,
+} from "@/firmware/me/data/mfitFileTables";
+import type { FITVersion } from "@/firmware/me/models/firmwareFacts";
+
+/**
+ * The EFS file tables the Flash Image Tools carry (`FileTables.bin`), and the choice of one for a
+ * volume `FileTable.dat` has no table for.
+ *
+ * @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests
+ */
+
+const version = (major: number, minor: number, hotfix: number, build: number): FITVersion => ({
+  major,
+  minor,
+  hotfix,
+  build,
+});
+
+describe("the resource", () => {
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testTheResourceLoadsWithTheVersionTheCodeWasMarkedWith
+  it("loads with the version the code was marked with", () => {
+    expect(mfitFileTableFailure()).toBeUndefined();
+    const tools = new Set(allMFITFileTables().map(mfitToolLabel));
+    expect(tools).toEqual(
+      new Set(["18.0.10.2285", "18.1.18.2749", "19.0.0.1854", "20.0.0.1482", "21.0.2.1482"])
+    );
+    // Five dictionaries per tool, as each tool's blob carries them.
+    expect(allMFITFileTables()).toHaveLength(25);
+  });
+
+  // The table the CSME 18 dumps at hand were built from, as MFIT 18.0 states it: where its files
+  // sit, and which of them carry an Integrity table.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testTheCSME18TableKeepsTheToolsPlacesAndFlags
+  it("keeps the CSME 18 tool's places and flags", () => {
+    const table = mfitFileTable("mfit-18.0.10.2285-0B");
+    if (table === undefined) throw new Error("no mfit-18.0.10.2285-0B");
+    expect(table.tool).toEqual(version(18, 0, 10, 2285));
+    expect(table.dictionary).toBe(0x0b);
+    expect(table.revision).toBe(1);
+    expect(table.committedPages).toBe(12);
+    expect(table.reservedPages).toBe(6);
+    expect(table.entries).toHaveLength(18);
+    const offsets = table.entries.map((entry) => entry.dataOffset);
+    expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+
+    const smip = table.entries.find((entry) => entry.name === "SMIP");
+    expect(smip?.fileID).toBe(19);
+    expect(smip?.page).toBe(3);
+    expect(smip?.pageOffset).toBe(132);
+    // A Data page holds 0xFE8 bytes of files.
+    expect(smip?.dataOffset).toBe(3 * 0xfe8 + 132);
+    expect(smip?.size).toBe(2104);
+    expect(table.records.get(19)?.path).toBe("/home/rbe/smip");
+    expect(table.records.get(19)?.integrity).toBe(true);
+    expect(table.records.get(19)?.fileID).toBe("10023E00");
+
+    // The tool's `_UNLOCK` variants have no FTBL row, and stay unflagged.
+    const unlock = table.entries.find((entry) => entry.name === "ICC_MPHYTBL_UNLOCK");
+    if (unlock === undefined) throw new Error("no ICC_MPHYTBL_UNLOCK");
+    expect(table.records.get(unlock.fileID)).toBeUndefined();
+    expect(mfitIntegrityFileIDs(table).has(19)).toBe(true);
+    expect(mfitIntegrityFileIDs(table).has(unlock.fileID)).toBe(false);
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testAStaleVersionIsRefusedBeforeAnySectionIsRead
+  it("refuses a stale version before any section is read", () => {
+    const bytes = new Uint8Array(mapFileOf("fileTable").bytes);
+    const expected = MAP_DATA_VERSIONS.fileTable.version;
+    const wrong = expected + 1;
+    new DataView(bytes.buffer).setUint32(8, wrong, true);
+    let failure: unknown;
+    try {
+      decodeMFITFileTables(new MapFile(bytes, expected));
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeInstanceOf(MapDataError);
+    expect((failure as MapDataError).failure).toEqual({
+      kind: "versionMismatch",
+      file: wrong,
+      code: expected,
+    });
+  });
+});
+
+describe("choosing a table", () => {
+  /** A table of three files at 0, 0x10 and 0x20, each with the room given. */
+  const table = (
+    id: string,
+    tool: FITVersion,
+    options: {
+      offsets?: readonly number[];
+      sizes?: readonly number[];
+      dictionary?: number;
+      committed?: number;
+    } = {}
+  ): MFITFileTable => {
+    const { offsets = [0, 0x10, 0x20], sizes = [8, 8, 8], dictionary = 0x0b } = options;
+    const entries: FileTableEFSEntry[] = offsets.map((offset, index) => ({
+      dataOffset: offset,
+      page: 0,
+      pageOffset: offset,
+      size: sizes[index] ?? 0,
+      fileID: index,
+      reserved: 0,
+      name: `FILE${index}`,
+    }));
+    return {
+      id,
+      tool,
+      dictionary,
+      revision: 1,
+      committedPages: options.committed ?? 12,
+      reservedPages: 6,
+      entries,
+      records: new Map(),
+    };
+  };
+
+  /**
+   * A data area with a 6-byte file at 0, nothing written at 0x10, and a 4-byte file at 0x20:
+   * each file is its 4-byte metadata (`Size`, unknown) and then its bytes; the rest is erased
+   * flash.
+   */
+  const area = (): Uint8Array => {
+    const bytes = new Uint8Array(0x40).fill(0xff);
+    bytes.set([6, 0, 0x12, 0x34, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41], 0);
+    bytes.set([4, 0, 0x12, 0x34, 0x42, 0x42, 0x42, 0x42], 0x20);
+    return bytes;
+  };
+
+  const eighteen = version(18, 0, 5, 2098);
+  const tool18 = version(18, 0, 10, 2285);
+
+  const choose = (tables: readonly MFITFileTable[], firmware: FITVersion = eighteen) =>
+    chooseMFITFileTable({
+      from: tables,
+      dataArea: area(),
+      dictionary: 0x0b,
+      revision: 1,
+      committedPages: 12,
+      reservedPages: 6,
+      firmware,
+    });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testATableWhoseFilesTheAreaHoldsIsChosen
+  it("chooses a table whose files the area holds", () => {
+    const fits = table("fits", tool18);
+    expect(mfitWrittenFiles(fits, area())).toBe(2);
+    expect(choose([fits])?.id).toBe("fits");
+  });
+
+  // A wrong table reads its metadata out of the middle of a file: the "size" there is the file's
+  // own content, larger than the room the table gives — upstream's "wrong EFST".
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testATableThatReadsAFileLargerThanItsRoomIsRefused
+  it("refuses a table that reads a file larger than its room", () => {
+    const shifted = table("shifted", tool18, { offsets: [0, 0x06, 0x20] });
+    expect(mfitWrittenFiles(shifted, area())).toBeUndefined();
+    expect(choose([shifted])).toBeUndefined();
+
+    // A 6-byte file in 4 bytes of room.
+    expect(choose([table("cramped", tool18, { sizes: [4, 8, 8] })])).toBeUndefined();
+    // Metadata that does not fit in the area.
+    expect(choose([table("pastTheEnd", tool18, { offsets: [0, 0x10, 0x3e] })])).toBeUndefined();
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testOnlyTheFirmwaresOwnGenerationAndTheVolumesShapeAreCandidates
+  it("takes only the firmware's own generation and the volume's shape", () => {
+    // A CSME 20 tool's table is not a CSME 18 volume's.
+    expect(choose([table("twenty", version(20, 0, 0, 1482))])).toBeUndefined();
+    expect(choose([table("dict", tool18, { dictionary: 0x0a })])).toBeUndefined();
+    expect(choose([table("pages", tool18, { committed: 23 })])).toBeUndefined();
+  });
+
+  // The table that finds more written files wins; between two that read the same, the tool
+  // nearest the firmware's version is the label.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testTheTableThatFindsMostFilesAndThenTheNearestToolWins
+  it("prefers the table that finds most files, then the nearest tool", () => {
+    const nearer = table("18.0", tool18);
+    const farther = table("18.1", version(18, 1, 18, 2749));
+    expect(choose([farther, nearer])?.id).toBe("18.0");
+    expect(choose([nearer, farther], version(18, 1, 20, 2800))?.id).toBe("18.1");
+
+    // A table that misses the file at 0x20 reads erased flash where the other reads a file: it
+    // finds fewer, and loses however near it is.
+    const missing = table("missing", version(18, 0, 5, 2098), { offsets: [0, 0x10, 0x30] });
+    expect(mfitWrittenFiles(missing, area())).toBe(1);
+    expect(choose([missing, farther])?.id).toBe("18.1");
+  });
+});

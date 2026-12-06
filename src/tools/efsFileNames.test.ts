@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { FileTable } from "@/firmware/me/data/fileTable";
 import type { EFSVolume, MFSIntegrityTable, MFSVolume } from "@/firmware/me/models/fileSystemFacts";
+import type { MFSStateBasis } from "@/firmware/me/models/firmwareFacts";
 import { EFSFileNames } from "@/tools/efsFileNames";
+import { fileSystemStateText } from "@/tools/meaStateBasisText";
 import { analysisWith } from "@/tools/meaTesting";
 import { type MEANode, presentMEA } from "@/tools/meaTree";
 
@@ -295,5 +297,48 @@ describe("EFSFileNames rows", () => {
     expect(orphan?.title).toBe("File 70");
     expect(orphan === undefined ? undefined : field("Path", orphan)).toBeUndefined();
     expect(orphan === undefined ? undefined : field("VFS ID", orphan)).toBe("70");
+  });
+
+  // A volume the engine located with a Flash Image Tool table is named with that same table,
+  // whatever `FileTable.dat` holds: a name from another table would sit on bytes it does not
+  // describe.
+  // @upstream Packages/MEPresentation/Tests/MEPresentationTests/EFSFileNamesTests.swift#EFSFileNamesTests.testAVolumeLocatedWithAToolsTableIsNamedWithIt
+  it("names a volume located with a tool's table with that table", () => {
+    const located: EFSVolume = {
+      ...volume({ files: [{ id: 19, offset: 3 * 0xfe8 + 132 }], split: new Set([19]) }),
+      fileTable: "mfit-18.0.10.2285-0B",
+    };
+    const found = EFSFileNames.forVolume({
+      table: table(),
+      volume: located,
+      platform: 0x12,
+      dictionary: 0x0b,
+    });
+    expect(found.tool).toBe("18.0.10.2285");
+    expect(found.name(19)).toBe("SMIP");
+    expect(found.record(19)?.path).toBe("/home/rbe/smip");
+    expect(found.tableLabel).toBe("Flash Image Tool 18.0.10.2285, dictionary 0B rev 01");
+    // And needs no download to say so.
+    expect(EFSFileNames.fromToolTableOf(located)).toEqual(found);
+    // What crosses back from the worker keeps the tool's half of the label.
+    expect(EFSFileNames.received(structuredClone(found)).tableLabel).toBe(found.tableLabel);
+
+    expect(EFSFileNames.fromToolTableOf({ ...located, fileTable: undefined })).toBeUndefined();
+  });
+
+  // The File System State's brackets say when step 2 read a tool's table, which MEA.py does not
+  // have.
+  // @upstream Packages/MEPresentation/Tests/MEPresentationTests/EFSFileNamesTests.swift#EFSFileNamesTests.testTheStateSaysWhoseTableLocatedTheFiles
+  it("says whose table located the files in the state's brackets", () => {
+    const basis: MFSStateBasis = {
+      reservedFiles: { kind: "notRead" },
+      efs: { kind: "holdsFiles" },
+      configuration: ["FITC", "CDMD"],
+      decidedBy: "efs",
+      efsFileTable: "18.0.10.2285",
+    };
+    expect(fileSystemStateText("initialized", basis)).toBe(
+      "Initialized (EFS: holds files, by the Flash Image Tool 18.0.10.2285 table)"
+    );
   });
 });

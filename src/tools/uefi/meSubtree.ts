@@ -359,7 +359,10 @@ export function useMeSubtree(
     setNames(MFSFileNames.none);
     setEfsNames(EFSFileNames.none);
     setConfigPaths(ConfigRecordPaths.none);
-    if (analysis === undefined || fileTableText === undefined) return;
+    if (analysis === undefined) return;
+    // Without `FileTable.dat` only a volume the engine located with a Flash Image Tool's
+    // own table can be named: those tables ship with the app.
+    if (fileTableText === undefined && analysis.efsVolume?.fileTable === undefined) return;
     const ask = meFileNamesAsk(analysis);
     if (ask === undefined) return;
     const job = ++fileNamesJob.current;

@@ -206,11 +206,13 @@ scope.onmessage = (event: MessageEvent<MeWorkerRequest>) => {
       const table =
         request.fileTableText === undefined ? undefined : parsedFileTable(request.fileTableText);
       if (table === undefined || table.isEmpty) {
+        // Offline, a volume the engine located with a Flash Image Tool table
+        // can still be named: those tables ship with the app.
         post({
           kind: "meFileNames",
           id: request.id,
           mfs: undefined,
-          efs: undefined,
+          efs: request.efs === undefined ? undefined : EFSFileNames.fromToolTableOf(request.efs),
           config: undefined,
         });
         return;

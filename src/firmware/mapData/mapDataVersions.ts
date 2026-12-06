@@ -41,4 +41,10 @@ export const MAP_DATA_VERSIONS = {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Configuration/LayoutMapDataVersion.swift#LayoutMapDataVersion.version
    */
   layout: { formatVersion: 1, version: 1 },
+  /**
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableDataVersion.swift#MFITFileTableDataVersion
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableDataVersion.swift#MFITFileTableDataVersion.formatVersion
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableDataVersion.swift#MFITFileTableDataVersion.version
+   */
+  fileTable: { formatVersion: 1, version: 1 },
 } as const;

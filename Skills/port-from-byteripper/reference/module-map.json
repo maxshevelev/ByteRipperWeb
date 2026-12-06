@@ -966,6 +966,9 @@
         "Configuration/UEPMapDataVersion.swift": "src/firmware/mapData/mapDataVersions.ts",
         "Configuration/GPIOPinMapDataVersion.swift": "src/firmware/mapData/mapDataVersions.ts",
         "Configuration/LayoutMapDataVersion.swift": "src/firmware/mapData/mapDataVersions.ts",
+        "Data/MFITFileTableDataVersion.swift": "src/firmware/mapData/mapDataVersions.ts",
+        "Data/MFITFileTableData.swift": "src/firmware/me/data/mfitFileTables.ts",
+        "Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift": "src/firmware/me/data/mfitFileTables.test.ts",
         "FileSystem/Manufacturing.swift": "src/firmware/me/fileSystem/manufacturing.ts",
         "Layout/BootGuard.swift": [
           "src/firmware/me/layout/bootGuard.ts"
@@ -1083,6 +1086,10 @@
         "Packages/MEFirmware/Sources/MEFirmware/Configuration/MEConfigurationData.swift#MEConfigurationData.resourceURL": "n/a — no bundle: the worker installs the build's `.bin` assets (`installBundledMaps`) and `mapFileOf` reads them",
         "Packages/MEFirmware/Sources/MEFirmware/Configuration/MEConfigurationData.swift#MEConfigurationData.expectedVersion": "n/a — checked once, for every file, in `mapFileOf` against the generated `mapDataVersions.ts`",
         "Packages/MEFirmware/Sources/MEFirmware/Configuration/MEConfigurationData.swift#MEConfigurationData.formatVersion": "n/a — checked once, for every file, in `mapFileOf` against the generated `mapDataVersions.ts`",
+        "Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.bundledData": "n/a — no bundle: the worker installs the build's `.bin` assets (`installBundledMaps`) and `mapFileOf` reads them",
+        "Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.resourceURL": "n/a — no bundle: the worker installs the build's `.bin` assets (`installBundledMaps`) and `mapFileOf` reads them",
+        "Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.expectedVersion": "n/a — checked once, for every file, in `mapFileOf` against the generated `mapDataVersions.ts`",
+        "Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.formatVersion": "n/a — checked once, for every file, in `mapFileOf` against the generated `mapDataVersions.ts`",
         "Packages/MEFirmware/Sources/MEFirmware/Configuration/LayoutMapData.swift#LayoutMapData.bundledData": "n/a — no bundle: the worker installs the build's `.bin` assets (`installBundledMaps`) and `mapFileOf` reads them",
         "Packages/MEFirmware/Sources/MEFirmware/Configuration/LayoutMapData.swift#LayoutMapData.resourceURL": "n/a — no bundle: the worker installs the build's `.bin` assets (`installBundledMaps`) and `mapFileOf` reads them",
         "Packages/MEFirmware/Sources/MEFirmware/Configuration/LayoutMapData.swift#LayoutMapData.expectedVersion": "n/a — checked once, for every file, in `mapFileOf` against the generated `mapDataVersions.ts`",

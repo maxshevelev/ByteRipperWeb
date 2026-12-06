@@ -55,6 +55,18 @@ describe("the File System State's basis", () => {
       "present: file 2, file 8, which mean Initialized"
     );
   });
+
+  // An agent is told when the EFS files were located with a Flash Image Tool's table, and what
+  // is missing when no table describes the volume.
+  // @upstream Modules/MEATool/Tests/MEAToolTests/MEAAgentQueriesTests.swift#MEAAgentQueriesTests.testTheEFSStepSaysWhichTableLocatedTheFiles
+  it("says which table located the EFS files", () => {
+    expect(efsText({ kind: "holdsFiles" }, "18.0.10.2285")).toBe(
+      "the EFS volume holds file content, its files located by the Flash Image Tool 18.0.10.2285 table (FileTable.dat has none for this volume), which means Initialized"
+    );
+    expect(efsText({ kind: "filesNotNamed" })).toBe(
+      "the EFS volume was read, but its files are known only from a file table, and neither the firmware database's FileTable.dat nor the Flash Image Tool tables describe it"
+    );
+  });
 });
 
 describe("the Manufacturing verdict's basis", () => {

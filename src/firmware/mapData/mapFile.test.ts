@@ -89,6 +89,7 @@ describe("the map file envelope", () => {
       uep: MapKind.uep,
       gpio: MapKind.gpio,
       layout: MapKind.layout,
+      fileTable: MapKind.fileTable,
     };
     for (const family of Object.keys(MAP_DATA_VERSIONS) as MapFamily[]) {
       const file = mapFileOf(family);

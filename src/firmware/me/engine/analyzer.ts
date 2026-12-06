@@ -1,8 +1,14 @@
 import { crc32 } from "@/firmware/me/crypto/checksum";
 import { hex, sha256, sha384 } from "@/firmware/me/crypto/digest";
 import { validateSignature } from "@/firmware/me/crypto/rsa";
-import type { FileTable } from "@/firmware/me/data/fileTable";
+import type { FileTable, FileTableEFSEntry } from "@/firmware/me/data/fileTable";
 import { MEADatabase } from "@/firmware/me/data/meaDatabase";
+import {
+  chooseMFITFileTable,
+  mfitFileTable,
+  mfitIntegrityFileIDs,
+  mfitToolLabel,
+} from "@/firmware/me/data/mfitFileTables";
 import {
   decompressHuffman,
   dictionaryFor,
@@ -267,37 +273,85 @@ function ftblFiles(
  * is the honest answer about a volume that names nothing itself. No Issue — a
  * missing database is not a finding about the firmware.
  *
+ * Upstream's own engine, past MEA.py: where `FileTable.dat` names nothing for
+ * the volume, or names it only through a platform it had to assume (CSME 18
+ * and later write platform 0x12, which the file does not carry), the tables
+ * the Flash Image Tools themselves carry are tried (`chooseMFITFileTable`) —
+ * the one that fits the volume's bytes locates its files, and the volume says
+ * which (`fileTable`).
+ *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Engine/MEFirmwareAnalyzer.swift#MEFirmwareAnalyzer
  */
 function efsWithFiles(
   volume: EFSVolume,
   info: MFSVolumeInfo | undefined,
   table: FileTable | undefined,
-  identity: { readonly variant: string; readonly major: number; readonly minor: number },
+  identity: {
+    readonly family: string;
+    readonly variant: string;
+    readonly major: number;
+    readonly minor: number;
+    readonly hotfix: number;
+    readonly build: number;
+  },
   bytes: Uint8Array,
   baseOffset: number,
   regions: readonly { readonly name: string; readonly offset: number; readonly size: number }[]
 ): EFSVolume {
-  if (table === undefined || table.isEmpty) return volume;
   const region = regions.find((one) => one.name === "EFS");
   if (region === undefined) return volume;
-  const resolution = table.resolve(info?.ftblPlatform ?? -1, info?.ftblDictionary ?? -1);
-  if (resolution.missing) return volume;
-  const entries = table.efsEntries(
-    resolution.platform,
-    resolution.dictionary,
-    volume.dictionaryRevision
-  );
-  if (entries === undefined || entries.length === 0) return volume;
-  const integrityFileIDs = new Set<number>();
-  for (const [index, record] of table.recordsForFileIndices(
-    entries.map((entry) => entry.fileID),
-    resolution.platform,
-    resolution.dictionary
-  )) {
-    if (record.integrity) integrityFileIDs.add(index);
-  }
   const area = efsDataArea(bytes, region.offset - baseOffset, region.size, volume.dataPageOrder);
+  let located:
+    | {
+        readonly entries: readonly FileTableEFSEntry[];
+        readonly integrityFileIDs: ReadonlySet<number>;
+        readonly platform: number;
+        readonly table: string | undefined;
+      }
+    | undefined;
+  let assumedPlatform = true;
+  if (table !== undefined && !table.isEmpty) {
+    const resolution = table.resolve(info?.ftblPlatform ?? -1, info?.ftblDictionary ?? -1);
+    assumedPlatform = resolution.assumedPlatform;
+    const entries = resolution.missing
+      ? undefined
+      : table.efsEntries(resolution.platform, resolution.dictionary, volume.dictionaryRevision);
+    if (entries !== undefined && entries.length > 0) {
+      const integrityFileIDs = new Set<number>();
+      for (const [index, record] of table.recordsForFileIndices(
+        entries.map((entry) => entry.fileID),
+        resolution.platform,
+        resolution.dictionary
+      )) {
+        if (record.integrity) integrityFileIDs.add(index);
+      }
+      located = { entries, integrityFileIDs, platform: resolution.platform, table: undefined };
+    }
+  }
+  if ((located === undefined || assumedPlatform) && identity.family === "csme") {
+    const chosen = chooseMFITFileTable({
+      dataArea: area,
+      dictionary: info?.ftblDictionary ?? volume.dictionary,
+      revision: volume.dictionaryRevision,
+      committedPages: volume.dataPagesCommitted,
+      reservedPages: volume.dataPagesReserved,
+      firmware: {
+        major: identity.major,
+        minor: identity.minor,
+        hotfix: identity.hotfix,
+        build: identity.build,
+      },
+    });
+    if (chosen !== undefined) {
+      located = {
+        entries: chosen.entries,
+        integrityFileIDs: mfitIntegrityFileIDs(chosen),
+        platform: info?.ftblPlatform ?? -1,
+        table: chosen.id,
+      };
+    }
+  }
+  if (located === undefined) return volume;
   // Where each file is in the image: its stored bytes, after the 4-byte
   // metadata, through the pages the area was read from.
   const pages = efsDataAreaPages(
@@ -310,17 +364,18 @@ function efsWithFiles(
     ...volume,
     files: efsFiles({
       dataArea: area,
-      entries,
-      integrityFileIDs,
+      entries: located.entries,
+      integrityFileIDs: located.integrityFileIDs,
       variant: identity.variant,
       major: identity.major,
       minor: identity.minor,
-      platform: resolution.platform,
+      platform: located.platform,
     }).map((file) => {
       const start = file.dataOffset + EFS_METADATA_SIZE;
       const extents = efsExtents({ start, end: start + file.storedSize }, pages);
       return extents === undefined ? file : { ...file, extents };
     }),
+    ...(located.table === undefined ? {} : { fileTable: located.table }),
   };
 }
 
@@ -1114,7 +1169,7 @@ function analyze(
   // Step 1 of row 17 asks the *identity* selector, not the volume header's FTBL triple:
   // upstream reads the reserved files by index whenever the volume's files do not start
   // at 0 (`get_vfs_start_0`, MEA.py 7465/7888), and names them through FTBL separately.
-  const fileSystemState = decideMfsState({
+  const decided = decideMfsState({
     vfsStartsAtZero: vfsStartsAtZero(identity.variant, identity.major, identity.minor),
     presentFileIndices: (mfsInfo?.files ?? [])
       .filter((one) => one.content.length > 0)
@@ -1122,6 +1177,15 @@ function analyze(
     efs: efsEvidence,
     configuration: configurationFound,
   });
+  // Which tool's table located the EFS files, where `FileTable.dat` had none for them.
+  const efsTool =
+    efsVolumeForWalk?.fileTable === undefined
+      ? undefined
+      : mfitFileTable(efsVolumeForWalk.fileTable);
+  const fileSystemState =
+    efsTool === undefined
+      ? decided
+      : { ...decided, basis: { ...decided.basis, efsFileTable: mfitToolLabel(efsTool) } };
 
   // The facts a repair bench asks that MEAnalyzer does not print (`benchFacts.ts`).
   const bench = readBenchFacts({

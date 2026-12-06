@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Bring the compiled map files across from ByteRipper, or check they are level.
 
-Upstream keeps six families of descriptions — strap tables, descriptor
-registers, ME configuration, UEP, GPIO and CSME 18 layouts — as JSON and
-compiles each into a BRM1 binary with a version mark the reading code carries
-too (upstream's Design/MAP_DATA.md). The JSON stays upstream; the web takes the
+Upstream keeps seven families of descriptions — strap tables, descriptor
+registers, ME configuration, UEP, GPIO, CSME 18 layouts and the Flash Image
+Tools' EFS file tables — as JSON and compiles each into a BRM1 binary with a
+version mark the reading code carries too (upstream's Design/MAP_DATA.md). The JSON stays upstream; the web takes the
 binaries byte for byte and marks its readers with the same versions.
 
-This copies each binary into src/firmware/mapData/data/ and writes the six
+This copies each binary into src/firmware/mapData/data/ and writes the seven
 marks, read from upstream's generated *DataVersion.swift files, into
 src/firmware/mapData/mapDataVersions.ts. With --check it writes nothing and
 fails when either differs from upstream's, so a stale pair is reported rather
@@ -60,6 +60,11 @@ FAMILIES = {
         "Packages/MEFirmware/Sources/MEFirmware/Resources/LayoutMaps/LayoutMaps.bin",
         "Packages/MEFirmware/Sources/MEFirmware/Configuration/LayoutMapDataVersion.swift",
         "LayoutMapDataVersion",
+    ),
+    "fileTable": (
+        "Packages/MEFirmware/Sources/MEFirmware/Resources/FileTables/FileTables.bin",
+        "Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableDataVersion.swift",
+        "MFITFileTableDataVersion",
     ),
 }
 

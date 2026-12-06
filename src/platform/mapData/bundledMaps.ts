@@ -21,6 +21,7 @@ const URLS: Readonly<Record<MapFamily, URL>> = {
   uep: new URL("../../firmware/mapData/data/UEPMaps.bin", import.meta.url),
   gpio: new URL("../../firmware/mapData/data/GPIOMaps.bin", import.meta.url),
   layout: new URL("../../firmware/mapData/data/LayoutMaps.bin", import.meta.url),
+  fileTable: new URL("../../firmware/mapData/data/FileTables.bin", import.meta.url),
 };
 
 const FAMILIES = Object.keys(URLS) as MapFamily[];
@@ -60,7 +61,7 @@ const fetchBytes: MapBytesFetch = async (url) => {
 
 /**
  * Puts the app's own copy in place for the page. A page may not make the worker's
- * synchronous request — `arraybuffer` is refused on the main thread — so the six
+ * synchronous request — `arraybuffer` is refused on the main thread — so the seven
  * files are fetched first and handed over from memory; the page waits for them
  * before it draws, as it waits for its settings. A file that cannot be had is left
  * out, and its readers answer as upstream's do for a missing resource.

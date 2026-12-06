@@ -149,7 +149,7 @@ export function basisJson(state: MFSState, basis: MFSStateBasis): Json {
   return {
     decided_by: stepName(basis.decidedBy),
     reserved_files: reservedText(basis.reservedFiles),
-    efs: efsText(basis.efs),
+    efs: efsText(basis.efs, basis.efsFileTable),
     configuration: [...basis.configuration],
     complete: !mfsStateBasisIsIncomplete(basis),
     explanation: explanation(state, basis),
@@ -177,7 +177,7 @@ const list = (indices: readonly number[]): string =>
 export function reservedText(files: MFSStateReservedFiles): string {
   switch (files.kind) {
     case "notRead":
-      return "not read: this volume names its files through its own tables (CSME 15/16), so no state is claimed from file indices";
+      return "not read: this volume names its files through its own tables (CSME 13.30, 15 and later), so no state is claimed from file indices";
     case "none":
       return "none of the reserved low-level files (0–5, 7, 8, 9) is present";
     case "initializing":
@@ -188,14 +188,18 @@ export function reservedText(files: MFSStateReservedFiles): string {
 }
 
 /** @upstream Modules/MEATool/Sources/MEATool/MEAAgentQueries.swift#MEAAgentQueries.efsText */
-export function efsText(efs: MFSStateEFS): string {
+export function efsText(efs: MFSStateEFS, table?: string | undefined): string {
+  const located =
+    table === undefined
+      ? ""
+      : `, its files located by the Flash Image Tool ${table} table (FileTable.dat has none for this volume)`;
   switch (efs.kind) {
     case "holdsFiles":
-      return "the EFS volume holds file content, which means Initialized";
+      return `the EFS volume holds file content${located}, which means Initialized`;
     case "noFileContent":
-      return "the EFS volume was read and holds no file content";
+      return `the EFS volume was read and holds no file content${located}`;
     case "filesNotNamed":
-      return "the EFS volume was read, but its files are known only from the firmware database's file table, which was not available";
+      return "the EFS volume was read, but its files are known only from a file table, and neither the firmware database's FileTable.dat nor the Flash Image Tool tables describe it";
     case "unreadable":
       return `unreadable: the partition table lists an EFS partition at ${hexNumber(efs.offset)}, but no EFS volume could be read there`;
     case "noPartition":
