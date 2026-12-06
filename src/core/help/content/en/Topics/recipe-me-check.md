@@ -45,7 +45,7 @@ The row reports the state of the [[term:mfs|MFS]] file system inside the region.
 
 A transition connects the states. The first power-on of a board carrying a clean region in the **Configured** state, with a working chipset, initializes it: the engine creates the files and binds the region to that chipset, which is to say moves it to **Initialized**.
 
-Two qualifications apply to the criteria:
+Three qualifications apply to the criteria:
 
 - On CSME 13.30 and on CSME 15 and later the volume's files begin at offset 0 of the system area, so its file indices say nothing and the parser claims nothing from them. Such a volume is decided by the two remaining rules only. A volume that names its files through its own tables yet begins them past offset 0 — a CSME 14 image built that way — is read by index like any other, the tables serving only to name its files.
 - An EFS volume carries no directory: where each of its files lies, and how long it is, is stated by a file table. The parser takes that table from the upstream project's database. For CSME 18 and later, which that database does not cover, it uses the tables carried by Intel's Flash Image Tool, versions 18 to 21, and picks the one that the volume's contents fit. The brackets then give the tool's version: `EFS: holds files, by the Flash Image Tool 18.0.10.2285 table`. This criterion is this tool's own; the upstream project reports **Configured** for such an image.

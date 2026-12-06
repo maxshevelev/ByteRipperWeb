@@ -1,4 +1,4 @@
-@source-sha 1cc138406dbffae6002b7819f10dd8a611b63f9d7eef3a43507addab0f22f12a
+@source-sha c1748902a79ff9668676fd5ada3de46250f9e7ace709aa4106a310b6f64d340c
 # Den ME-Bericht lesen
 
 > Was die Registerkarten des ME Analyzer enthalten und wie die einzelnen Zeilen der Übersicht zu lesen sind.
@@ -43,7 +43,7 @@ Die Zeile meldet den Zustand des Dateisystems [[term:mfs|MFS]] in der Region und
 
 Ein Übergang verbindet die Zustände. Das erste Einschalten einer Platine mit einer sauberen Region im Zustand **Configured** und einem funktionsfähigen Chipsatz initialisiert sie: Die Engine legt die Dateien an und bindet die Region an diesen Chipsatz, überführt sie also in den Zustand **Initialized**.
 
-Zu diesen Merkmalen gehören zwei Einschränkungen:
+Zu diesen Merkmalen gehören drei Einschränkungen:
 
 - Bei CSME 13.30 sowie ab CSME 15 beginnen die Dateien des Volumes am Offset 0 des Systembereichs, die Dateiindizes besagen dort also nichts, und der Parser leitet aus ihnen nichts ab. Ein solches Volume wird allein über die beiden übrigen Regeln bestimmt. Ein Volume, das seine Dateien über eigene Tabellen benennt, sie aber nicht am Offset 0 beginnen lässt — so ist ein CSME-14-Image gebaut —, wird wie jedes andere über die Indizes gelesen; die Tabellen benennen darin nur die Dateien.
 - Ein EFS-Volume enthält kein Verzeichnis: Wo jede seiner Dateien liegt und wie lang sie ist, gibt eine Dateitabelle an. Der Parser entnimmt sie der Datenbank des zugrunde liegenden Projekts. Für CSME 18 und neuer, die diese Datenbank nicht abdeckt, verwendet er die Tabellen, die Intels Flash Image Tool in den Versionen 18 bis 21 mitbringt, und wählt diejenige, zu der der Inhalt des Volumes passt. Die Klammern nennen dann die Version des Werkzeugs: `EFS: holds files, by the Flash Image Tool 18.0.10.2285 table`. Dieses Kriterium stammt von diesem Werkzeug, nicht vom zugrunde liegenden Projekt; jenes meldet für ein solches Image **Configured**.

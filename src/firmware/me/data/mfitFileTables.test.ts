@@ -7,6 +7,7 @@ import {
   allMFITFileTables,
   chooseMFITFileTable,
   decodeMFITFileTables,
+  MFIT_PAGE_DATA_SIZE,
   type MFITFileTable,
   mfitFileTable,
   mfitFileTableFailure,
@@ -160,7 +161,7 @@ describe("choosing a table", () => {
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testATableWhoseFilesTheAreaHoldsIsChosen
   it("chooses a table whose files the area holds", () => {
     const fits = table("fits", tool18);
-    expect(mfitWrittenFiles(fits, area())).toBe(2);
+    expect(mfitWrittenFiles(fits, area())).toHaveLength(2);
     expect(choose([fits])?.id).toBe("fits");
   });
 
@@ -186,7 +187,7 @@ describe("choosing a table", () => {
     expect(choose([table("pages", tool18, { committed: 23 })])).toBeUndefined();
   });
 
-  // The table that finds more written files wins; between two that read the same, the tool
+  // The table that finds more written files wins; between two that read the same files, the tool
   // nearest the firmware's version is the label.
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testTheTableThatFindsMostFilesAndThenTheNearestToolWins
   it("prefers the table that finds most files, then the nearest tool", () => {
@@ -198,7 +199,109 @@ describe("choosing a table", () => {
     // A table that misses the file at 0x20 reads erased flash where the other reads a file: it
     // finds fewer, and loses however near it is.
     const missing = table("missing", version(18, 0, 5, 2098), { offsets: [0, 0x10, 0x30] });
-    expect(mfitWrittenFiles(missing, area())).toBe(1);
+    expect(mfitWrittenFiles(missing, area())).toHaveLength(1);
     expect(choose([missing, farther])?.id).toBe("18.1");
+  });
+
+  // A volume with nothing written fits every table and confirms none: an erased or never-booted
+  // EFS is not named after the nearest tool.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testAnAreaWithNothingWrittenConfirmsNoTable
+  it("confirms no table from an area with nothing written", () => {
+    const erased = new Uint8Array(0x40).fill(0xff);
+    const tool = table("18.0", tool18);
+    expect(mfitWrittenFiles(tool, erased)).toHaveLength(0);
+    expect(
+      chooseMFITFileTable({
+        from: [tool],
+        dataArea: erased,
+        dictionary: 0x0b,
+        revision: 1,
+        committedPages: 12,
+        reservedPages: 6,
+        firmware: eighteen,
+      })
+    ).toBeUndefined();
+  });
+
+  // Two tables that find as many files but read them differently — another file at an offset, or
+  // another size — leave the bytes unable to say which tool built the volume: nothing is chosen,
+  // however near one is.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testBestTablesThatReadDifferentFilesChooseNothing
+  it("chooses nothing when the best tables read different files", () => {
+    // Both find two files; the second reads the file at 0x20 as file 7.
+    const one = table("one", version(18, 0, 5, 2098));
+    const renamed = [...one.entries];
+    renamed[2] = {
+      dataOffset: 0x20,
+      page: 0,
+      pageOffset: 0x20,
+      size: 8,
+      fileID: 7,
+      reserved: 0,
+      name: "OTHER",
+    };
+    const other: MFITFileTable = {
+      ...one,
+      id: "other",
+      tool: version(18, 1, 18, 2749),
+      entries: renamed,
+    };
+    expect(choose([one, other])).toBeUndefined();
+  });
+});
+
+describe("the shipped 18.x tables", () => {
+  const eighteen = version(18, 0, 5, 2098);
+  const page = MFIT_PAGE_DATA_SIZE;
+  const write = (area: Uint8Array, size: number, offset: number) => {
+    area.set([size & 0xff, size >> 8, 0x12, 0x34], offset);
+    area.fill(0x5a, offset + 4, offset + 4 + size);
+  };
+
+  // MFIT 18.1 lays out 0A as 18.0 does plus two files (30, 31) at the end. A volume with those
+  // written is 18.1's whatever the firmware's version; one without them reads the same through
+  // both, and the nearer tool is the label.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testOn0ATheShipped18xTablesAreToldApartByTheirExtraFiles
+  it("tells the 0A tables apart by 18.1's extra files", () => {
+    const area = new Uint8Array(18 * page).fill(0xff);
+    write(area, 0x10, 3 * page + 132); // SMIP, in both
+    const pick = (firmware: FITVersion) =>
+      chooseMFITFileTable({
+        from: allMFITFileTables(),
+        dataArea: area,
+        dictionary: 0x0a,
+        revision: 1,
+        committedPages: 12,
+        reservedPages: 6,
+        firmware,
+      })?.id;
+    expect(pick(eighteen)).toBe("mfit-18.0.10.2285-0A");
+    expect(pick(version(18, 1, 20, 2800))).toBe("mfit-18.1.18.2749-0A");
+
+    const extra = mfitFileTable("mfit-18.1.18.2749-0A")?.entries.find(
+      (entry) => entry.fileID === 30
+    );
+    if (extra === undefined) throw new Error("no file 30 in 18.1's 0A");
+    write(area, 0x20, extra.dataOffset);
+    // 18.0's table does not see file 30, so it finds fewer.
+    expect(pick(eighteen)).toBe("mfit-18.1.18.2749-0A");
+  });
+
+  // 0C is the same in both 18.x tools: the nearer one is the label.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testOn0CTheIdentical18xTablesGiveTheNearerTool
+  it("labels the identical 0C tables with the nearer tool", () => {
+    const area = new Uint8Array(18 * page).fill(0xff);
+    area.set([2, 0, 0x12, 0x34, 0x5a, 0x5a], 3 * page + 132);
+    const pick = (firmware: FITVersion) =>
+      chooseMFITFileTable({
+        dataArea: area,
+        dictionary: 0x0c,
+        revision: 1,
+        committedPages: 12,
+        reservedPages: 6,
+        firmware,
+      })?.id;
+    expect(pick(eighteen)).toBe("mfit-18.0.10.2285-0C");
+    expect(pick(version(18, 1, 20, 2800))).toBe("mfit-18.1.18.2749-0C");
   });
 });

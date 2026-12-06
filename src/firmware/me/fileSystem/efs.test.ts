@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { crc32 } from "@/firmware/me/crypto/checksum";
 import { hex, sha256 } from "@/firmware/me/crypto/digest";
 import type { FileTableEFSEntry } from "@/firmware/me/data/fileTable";
+import { efsEvidence, locateEFSFiles } from "@/firmware/me/engine/analyzer";
 import {
   efsDataArea,
   efsDataAreaPages,
@@ -11,6 +12,8 @@ import {
   parseEfs,
   parseFitc,
 } from "@/firmware/me/fileSystem/efs";
+import { decideMfsState, vfsStartsAtZero } from "@/firmware/me/fileSystem/mfs";
+import { mfsStateBasisIsIncomplete } from "@/firmware/me/models/firmwareFacts";
 
 /**
  * The EFS volume and the FITC partition. Ported from upstream's `EFSTests`; the
@@ -538,5 +541,95 @@ describe("the EFS file walk", () => {
     expect(files[0]?.storedSize).toBe(0x10);
     expect(files[0]?.contentSize).toBe(0);
     expect(files[0]?.integrity).toBeUndefined();
+  });
+});
+
+describe("CSME 18 and later: the tools' tables", () => {
+  /**
+   * A CSME 18-shaped volume (dictionary 0B, 12 + 6 Data pages, index in order), its Data pages
+   * erased unless `written` puts metadata and bytes at a data-area offset.
+   */
+  const body = PAGE_SIZE - PAGE_HEADER_SIZE - 0x08;
+  function csme18Volume(
+    written: readonly { readonly offset: number; readonly size: number }[] = []
+  ): Uint8Array {
+    const order = Array.from({ length: 18 }, (_, at) => at);
+    const pages = order.map(() => dataPage(0, true));
+    for (const file of written) {
+      const bytes = [file.size & 0xff, file.size >> 8, 0x12, 0x34, ...Array(file.size).fill(0x5a)];
+      bytes.forEach((byte, index) => {
+        const at = file.offset + index;
+        const page = pages[Math.floor(at / body)];
+        if (page !== undefined) page[PAGE_HEADER_SIZE + (at % body)] = byte;
+      });
+    }
+    return concat(systemPage({ dictionary: 0x000b, committed: 12, reserved: 6, order }), ...pages);
+  }
+
+  /**
+   * The EFS step as the analyzer takes it, on a CSME 18.0.5 image whose MFS volume names platform
+   * 0x12 / dictionary 0B and with FITC and CDMD present: the volume located (or not), the
+   * evidence, the state.
+   */
+  function csme18State(region: Uint8Array) {
+    const parsed = parse(region, 0, 0x0b);
+    if (parsed === undefined) throw new Error("no EFS volume");
+    const area = efsDataArea(region, 0, region.length, parsed.dataPageOrder);
+    const located = locateEFSFiles({
+      area,
+      volume: parsed,
+      fileTable: undefined,
+      mfsPlatform: 0x12,
+      mfsDictionary: 0x0b,
+      family: "csme",
+      firmware: { major: 18, minor: 0, hotfix: 5, build: 2098 },
+    });
+    const volume =
+      located === undefined
+        ? parsed
+        : {
+            ...parsed,
+            files: efsFiles({
+              dataArea: area,
+              entries: located.entries,
+              integrityFileIDs: located.protected,
+              variant: "CSME",
+              major: 18,
+              minor: 0,
+              platform: located.platform,
+            }),
+            fileTable: located.table,
+          };
+    const decided = decideMfsState({
+      vfsStartsAtZero: vfsStartsAtZero("CSME", 18, 0),
+      presentFileIndices: [],
+      efs: efsEvidence(volume, 0),
+      configuration: ["FITC", "CDMD"],
+    });
+    return { located, ...decided };
+  }
+
+  // What a fresh CSME 18 image reads: an EFS with nothing written confirms no tool's table, so its
+  // files stay unnamed and the state is the configuration's — Configured, with the step that was
+  // not taken said.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testAnErasedCSME18VolumeStaysConfiguredWithItsFilesUnnamed
+  it("keeps an erased CSME 18 volume Configured, its files unnamed", () => {
+    const result = csme18State(csme18Volume());
+    expect(result.located).toBeUndefined();
+    expect(result.state).toBe("configured");
+    expect(result.basis.efs).toEqual({ kind: "filesNotNamed" });
+    expect(result.basis.decidedBy).toBe("configuration");
+    expect(mfsStateBasisIsIncomplete(result.basis)).toBe(true);
+  });
+
+  // A booted one: a file written where MFIT 18's table puts SMIP locates the volume with the
+  // nearer 18.x tool's table, and the state is Initialized on the EFS step.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testAWrittenCSME18VolumeIsLocatedWithTheToolsTableAndInitialized
+  it("locates a written CSME 18 volume with the tool's table and reads it Initialized", () => {
+    const result = csme18State(csme18Volume([{ offset: 3 * body + 132, size: 0x40 }]));
+    expect(result.located?.table).toBe("mfit-18.0.10.2285-0B");
+    expect(result.state).toBe("initialized");
+    expect(result.basis.efs).toEqual({ kind: "holdsFiles" });
+    expect(result.basis.decidedBy).toBe("efs");
   });
 });

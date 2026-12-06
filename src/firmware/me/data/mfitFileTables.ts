@@ -140,7 +140,8 @@ export function mfitFileTable(id: string): MFITFileTable | undefined {
 }
 
 /**
- * The table this volume was built from, or `undefined` when none fits.
+ * The table this volume was built from, or `undefined` when none can be said
+ * to be.
  *
  * The candidates are the tables of the firmware's own generation (the tool's
  * major is the firmware's) for the volume's dictionary and EFST revision, that
@@ -152,11 +153,18 @@ export function mfitFileTable(id: string): MFITFileTable | undefined {
  * larger than its room is what that looks like — the same test upstream's
  * `efs_anl` makes before it trusts a file ("wrong EFST").
  *
- * Of the tables that fit, the one that finds the most written files wins — a
- * table that misses files reads 0xFFFF where another reads content — and of
- * those, the tool whose version is nearest the firmware's. Two tools that
- * agree on a volume name the same files, so the nearest is a label, not a
- * different reading.
+ * A table confirms itself only by the files it finds written: a volume with
+ * none (erased, or never booted) fits every candidate and confirms none, so
+ * nothing is chosen and the volume stays unnamed. Of the tables that fit,
+ * those that find the most written files are the best; a table that misses a
+ * file reads erased flash where another reads content.
+ *
+ * Two builds of one generation can lay a dictionary out differently — MFIT
+ * 18.1 adds two files to 18.0's 0A, 0B and 1E. The best tables must therefore
+ * agree on what they read: the same files, at the same offsets, of the same
+ * sizes. Then the reading is one and the same whichever is named, and the tool
+ * whose version is nearest the firmware's is the label. If they disagree, the
+ * bytes do not say which tool built the volume, and nothing is chosen.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.choose
  */
@@ -170,7 +178,7 @@ export function chooseMFITFileTable(options: {
   readonly firmware: FITVersion;
 }): MFITFileTable | undefined {
   const { dataArea, dictionary, revision, committedPages, reservedPages, firmware } = options;
-  let best: { table: MFITFileTable; written: number; distance: readonly number[] } | undefined;
+  const fitting: { readonly table: MFITFileTable; readonly written: readonly WrittenFile[] }[] = [];
   for (const table of options.from ?? allMFITFileTables()) {
     if (
       table.tool.major !== firmware.major ||
@@ -182,19 +190,48 @@ export function chooseMFITFileTable(options: {
       continue;
     }
     const written = mfitWrittenFiles(table, dataArea);
-    if (written === undefined) continue;
-    const distance = [
-      Math.abs(table.tool.minor - firmware.minor),
-      Math.abs(table.tool.hotfix - firmware.hotfix),
-      Math.abs(table.tool.build - firmware.build),
-    ];
-    if (best !== undefined) {
-      if (written < best.written) continue;
-      if (written === best.written && !precedes(distance, best.distance)) continue;
-    }
-    best = { table, written, distance };
+    if (written === undefined || written.length === 0) continue;
+    fitting.push({ table, written });
   }
-  return best?.table;
+  if (fitting.length === 0) return undefined;
+  const most = Math.max(...fitting.map((one) => one.written.length));
+  const best = fitting.filter((one) => one.written.length === most);
+  const reading = readingKey(best[0]?.written ?? []);
+  if (!best.every((one) => readingKey(one.written) === reading)) return undefined;
+  const distance = (tool: FITVersion): readonly number[] => [
+    Math.abs(tool.minor - firmware.minor),
+    Math.abs(tool.hotfix - firmware.hotfix),
+    Math.abs(tool.build - firmware.build),
+  ];
+  let nearest = best[0];
+  for (const one of best) {
+    if (nearest === undefined || precedes(distance(one.table.tool), distance(nearest.table.tool))) {
+      nearest = one;
+    }
+  }
+  return nearest?.table;
+}
+
+/**
+ * One file a table finds written: which file, where, and how long.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.WrittenFile
+ */
+export interface WrittenFile {
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.WrittenFile.fileID */
+  readonly fileID: number;
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.WrittenFile.dataOffset */
+  readonly dataOffset: number;
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.WrittenFile.size */
+  readonly size: number;
+}
+
+/** A reading as one comparable value: upstream compares two `Set<WrittenFile>`. */
+function readingKey(files: readonly WrittenFile[]): string {
+  return files
+    .map((file) => `${file.fileID}:${file.dataOffset}:${file.size}`)
+    .sort()
+    .join(",");
 }
 
 /** Swift's `lexicographicallyPrecedes` over two distances of one length. */
@@ -208,20 +245,23 @@ function precedes(left: readonly number[], right: readonly number[]): boolean {
 }
 
 /**
- * How many files the table finds written in the area, or `undefined` when a
- * file it places cannot be where it says.
+ * The files the table finds written in the area, or `undefined` when a file
+ * it places cannot be where it says.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.writtenFiles
  */
-export function mfitWrittenFiles(table: MFITFileTable, area: Uint8Array): number | undefined {
-  let written = 0;
+export function mfitWrittenFiles(
+  table: MFITFileTable,
+  area: Uint8Array
+): readonly WrittenFile[] | undefined {
+  const written: WrittenFile[] = [];
   for (const entry of table.entries) {
     const start = entry.dataOffset;
     if (start < 0 || start + METADATA_SIZE > area.length) return undefined;
     const size = (area[start] ?? 0) | ((area[start + 1] ?? 0) << 8);
     if (size === 0xffff) continue;
     if (size > entry.size || start + METADATA_SIZE + size > area.length) return undefined;
-    written += 1;
+    written.push({ fileID: entry.fileID, dataOffset: start, size });
   }
   return written;
 }
