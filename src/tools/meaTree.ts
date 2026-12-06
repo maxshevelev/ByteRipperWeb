@@ -1003,7 +1003,7 @@ function efsGroup(a: FirmwareAnalysis, names: EFSFileNames): Draft | undefined {
   if (names.tableLabel !== undefined) fields.push(field("File Table", names.tableLabel));
 
   const children: Draft[] = [];
-  if (efs.files.length > 0) {
+  if (efs.files !== undefined && efs.files.length > 0) {
     const rows = efs.files.map((one): Draft => efsFileRow(one, names));
     children.push({ title: L("Files"), subtitle: countText(rows.length, "file"), children: rows });
   }

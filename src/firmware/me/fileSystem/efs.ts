@@ -197,7 +197,6 @@ export function parseEfs(
     dataPageHeaderCRCsValid,
     dataPageFooterCRCsValid,
     matchesMFSDictionary: mfsDictionary === undefined ? undefined : dictionary === mfsDictionary,
-    files: [],
   };
 }
 

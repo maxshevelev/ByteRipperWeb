@@ -64,7 +64,14 @@ export const ME_SUMMARY = {
   properties: {},
 } as const;
 
-/** @upstream Modules/MEATool/Sources/MEATool/MEAAgentQueries.swift#MEAAgentQueries.summary */
+/**
+ * `me_summary`'s answer: the Summary tab's blocks, and beside the verdicts whose evidence is not
+ * in the row the facts they were read from. The rows are matched by the labels the Summary gives
+ * them.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEAAgentQueries.swift#MEAAgentQueries.summary
+ * @upstream Modules/MEATool/Sources/MEATool/MEAAgentQueries.swift#MEAAgentQueries.summaryJSON
+ */
 export function meSummaryAnswer(analysis: FirmwareAnalysis): Json {
   const blocks = buildSummary(analysis);
   return {
@@ -86,11 +93,9 @@ export function meSummaryAnswer(analysis: FirmwareAnalysis): Json {
           ) {
             entry.basis = basisJson(analysis.mfsState, analysis.mfsStateBasis);
           }
-          // The Manufacturing verdict's evidence likewise: the two pages of the setting, and
-          // the descriptor's state.
-          // @upstream-differs matched by the row's label as the Summary now names it, "EOM on
-          // First Boot": upstream still asks for "Manufacturing", a label no row carries since
-          // c6e5f94f, so its answer never has the basis
+          // The EOM on First Boot verdict's evidence likewise: the two pages of the setting, and
+          // the descriptor's state — which a reader (or an agent) must see before acting on
+          // "will close".
           if (
             row.label === "EOM on First Boot" &&
             isSummaryValue(row.value) &&

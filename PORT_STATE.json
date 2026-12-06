@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "296e3f75c4932ca1c188a782a9bef8c2c85de024",
-  "baselineNote": "EFS tables: a volume confirms a table only by files it finds written (2026-12-06)"
+  "baseCommit": "f6a731527f71ddce1787656f3df10064a9693ab6",
+  "baselineNote": "EFS: no assumed-platform table for CSME 18+; help names the EOM on First Boot row (2026-12-06)"
 }

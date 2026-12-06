@@ -136,8 +136,7 @@ describe("me_summary", () => {
   // The Manufacturing verdict's evidence rides on the row the Summary names "EOM on First
   // Boot", and the Boot Guard row carries the profile and its index beside its words.
   // @upstream Modules/MEATool/Sources/MEATool/MEAAgentQueries.swift#MEAAgentQueries.summary
-  // @upstream-differs upstream attaches the basis to a row labelled "Manufacturing", which no row
-  // has carried since c6e5f94f; the web matches "EOM on First Boot"
+  // @upstream Modules/MEATool/Tests/MEAToolTests/MEASummaryTests.swift#MEASummaryTests.testTheAgentSummaryGivesTheEOMRowItsBasis
   it("attaches the Manufacturing basis to the EOM on First Boot row, and the profile to Boot Guard", () => {
     const answer = withEnglish(() =>
       meSummaryAnswer(
@@ -164,6 +163,7 @@ describe("me_summary", () => {
     expect(member(eom, "tone")).toBe("good");
     const basis = member(eom, "basis");
     expect(member(basis, "flag")).toBe(false);
+    expect(member(basis, "flag_page")).toBe("imageConfiguration");
     expect(member(basis, "descriptor")).toBe("open");
     expect(member(basis, "explanation")).toBe("Will not close (EOM: off, descriptor: open)");
     expect(rows.find((row) => member(row, "label") === "Manufacturing")).toBeUndefined();

@@ -4,6 +4,7 @@ import { validateSignature } from "@/firmware/me/crypto/rsa";
 import type { FileTable, FileTableEFSEntry } from "@/firmware/me/data/fileTable";
 import { MEADatabase } from "@/firmware/me/data/meaDatabase";
 import {
+  allMFITFileTables,
   chooseMFITFileTable,
   type MFITFileTable,
   mfitFileTable,
@@ -380,6 +381,12 @@ export interface EFSLocation {
  * (`chooseMFITFileTable`, CSME only). `undefined` when neither does — the
  * volume is then left unnamed.
  *
+ * For a generation the tools' tables cover (CSME 18 and later), an assumed
+ * platform is another generation's table: when no tool's table is confirmed,
+ * that one is not used either, and the volume stays unnamed rather than read
+ * by a layout it does not have. A table found through the volume's own
+ * platform stands.
+ *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Engine/MEFirmwareAnalyzer.swift#MEFirmwareAnalyzer.locateEFSFiles
  */
 export function locateEFSFiles(options: {
@@ -418,24 +425,27 @@ export function locateEFSFiles(options: {
       };
     }
   }
-  if ((located === undefined || assumedPlatform) && family === "csme") {
-    const chosen = chooseMFITFileTable({
-      ...(options.tables === undefined ? {} : { from: options.tables }),
-      dataArea: area,
-      dictionary: mfsDictionary >= 0 ? mfsDictionary : volume.dictionary,
-      revision: volume.dictionaryRevision,
-      committedPages: volume.dataPagesCommitted,
-      reservedPages: volume.dataPagesReserved,
-      firmware,
-    });
-    if (chosen !== undefined) {
-      located = {
-        entries: chosen.entries,
-        protected: mfitIntegrityFileIDs(chosen),
-        platform: mfsPlatform,
-        table: chosen.id,
-      };
-    }
+  if (!((located === undefined || assumedPlatform) && family === "csme")) return located;
+  const tables = options.tables ?? allMFITFileTables();
+  const chosen = chooseMFITFileTable({
+    from: tables,
+    dataArea: area,
+    dictionary: mfsDictionary >= 0 ? mfsDictionary : volume.dictionary,
+    revision: volume.dictionaryRevision,
+    committedPages: volume.dataPagesCommitted,
+    reservedPages: volume.dataPagesReserved,
+    firmware,
+  });
+  if (chosen !== undefined) {
+    return {
+      entries: chosen.entries,
+      protected: mfitIntegrityFileIDs(chosen),
+      platform: mfsPlatform,
+      table: chosen.id,
+    };
+  }
+  if (assumedPlatform && tables.some((table) => table.tool.major === firmware.major)) {
+    return undefined;
   }
   return located;
 }
@@ -448,8 +458,6 @@ export function locateEFSFiles(options: {
  * a size.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Engine/MEFirmwareAnalyzer.swift#MEFirmwareAnalyzer.efsEvidence
- * @upstream-differs `files` is never absent here, so a volume with none listed is the one no
- * table named
  */
 export function efsEvidence(
   volume: EFSVolume | undefined,
@@ -457,7 +465,7 @@ export function efsEvidence(
 ): MFSStateEFS {
   if (volume !== undefined) {
     const files = volume.files;
-    if (files.length === 0) return { kind: "filesNotNamed" };
+    if (files === undefined) return { kind: "filesNotNamed" };
     return (files.at(-1)?.storedSize ?? 0) > 0 ? { kind: "holdsFiles" } : { kind: "noFileContent" };
   }
   return partitionOffset === undefined

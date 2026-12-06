@@ -474,12 +474,13 @@ export interface EFSVolume {
    */
   readonly matchesMFSDictionary: boolean | undefined;
   /**
-   * The volume's files, in data-area order — empty until the EFS table that
-   * locates them has been read, and on a volume no table describes.
+   * The volume's files, in data-area order. Absent until a table has located
+   * them, and on a volume no table describes; empty when one did and the
+   * volume has written none.
    *
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#EFSVolume.files
    */
-  readonly files: readonly EFSFile[];
+  readonly files?: readonly EFSFile[] | undefined;
   /**
    * The Flash Image Tool table the files were located with (`MFITFileTable.id`),
    * where `FileTable.dat` had none for this volume and one of the tools' tables

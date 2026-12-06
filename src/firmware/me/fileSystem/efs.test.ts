@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { crc32 } from "@/firmware/me/crypto/checksum";
 import { hex, sha256 } from "@/firmware/me/crypto/digest";
-import type { FileTableEFSEntry } from "@/firmware/me/data/fileTable";
+import { FileTable, type FileTableEFSEntry } from "@/firmware/me/data/fileTable";
 import { efsEvidence, locateEFSFiles } from "@/firmware/me/engine/analyzer";
 import {
   efsDataArea,
@@ -117,9 +117,9 @@ describe("the EFS volume", () => {
       dataPageHeaderCRCsValid: true,
       dataPageFooterCRCsValid: true,
       matchesMFSDictionary: true,
-      // Nothing to list until the EFS table that locates the files is read.
-      files: [],
     });
+    // Nothing to list until a table locates the files.
+    expect(parse(makeVolume(), 0x1000, 0x0a)?.files).toBeUndefined();
   });
 
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testMatchesMFSDictionaryNilWhenNoMFS
@@ -571,15 +571,15 @@ describe("CSME 18 and later: the tools' tables", () => {
    * 0x12 / dictionary 0B and with FITC and CDMD present: the volume located (or not), the
    * evidence, the state.
    */
-  function csme18State(region: Uint8Array) {
+  function csme18State(region: Uint8Array, fileTable?: FileTable, platform = 0x12) {
     const parsed = parse(region, 0, 0x0b);
     if (parsed === undefined) throw new Error("no EFS volume");
     const area = efsDataArea(region, 0, region.length, parsed.dataPageOrder);
     const located = locateEFSFiles({
       area,
       volume: parsed,
-      fileTable: undefined,
-      mfsPlatform: 0x12,
+      fileTable,
+      mfsPlatform: platform,
       mfsDictionary: 0x0b,
       family: "csme",
       firmware: { major: 18, minor: 0, hotfix: 5, build: 2098 },
@@ -631,5 +631,51 @@ describe("CSME 18 and later: the tools' tables", () => {
     expect(result.state).toBe("initialized");
     expect(result.basis.efs).toEqual({ kind: "holdsFiles" });
     expect(result.basis.decidedBy).toBe("efs");
+  });
+
+  /**
+   * A `FileTable.dat` whose `FTBL` and `EFST` for 0B revision 1 sit on `platform` — the real file
+   * has an `FTBL` for 01/0B — and whose `EFST` puts one 0x40-byte file at the start of the data
+   * area, a layout no CSME 18 volume has.
+   */
+  function otherGenerationTable(platform: string): FileTable {
+    const table = FileTable.parse(`{ "${platform}": { "0B": {
+      "FTBL": { "10009900": "/home/old/file,1,0,0,0,0,99,0,0" },
+      "EFST": { "01": { "00000000": "0,0,64,99,0,OLD" } } } } }`);
+    expect(table.resolve(Number.parseInt(platform, 16), 0x0b).missing).toBe(false);
+    return table;
+  }
+
+  // The real `FileTable.dat` has no EFST on the default platform (01), so today 0x12 resolves to
+  // no table at all; were one added, an erased CSME 18 volume must still be left unnamed, not read
+  // by it as "no content".
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testAnAssumedOtherGenerationTableIsNotUsedForAnErasedCSME18Volume
+  it("does not read an erased CSME 18 volume by another generation's assumed table", () => {
+    const result = csme18State(csme18Volume(), otherGenerationTable("01"));
+    expect(result.located).toBeUndefined();
+    expect(result.basis.efs).toEqual({ kind: "filesNotNamed" });
+    expect(mfsStateBasisIsIncomplete(result.basis)).toBe(true);
+  });
+
+  // Nor may it name a written one the tools' tables cannot agree on — and where one is
+  // confirmed, that one is used instead.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testAnAssumedOtherGenerationTableGivesWayToTheToolsTable
+  it("lets another generation's assumed table give way to the tool's", () => {
+    const result = csme18State(
+      csme18Volume([{ offset: 3 * body + 132, size: 0x40 }]),
+      otherGenerationTable("01")
+    );
+    expect(result.located?.table).toBe("mfit-18.0.10.2285-0B");
+    expect(result.state).toBe("initialized");
+  });
+
+  // A table reached through the volume's own platform is not a guess: it stands even where no
+  // tool's table is confirmed.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testATableForTheVolumesOwnPlatformStands
+  it("keeps a table found through the volume's own platform", () => {
+    const result = csme18State(csme18Volume(), otherGenerationTable("12"));
+    expect(result.located).toBeDefined();
+    expect(result.located?.table).toBeUndefined();
+    expect(result.basis.efs).toEqual({ kind: "noFileContent" });
   });
 });

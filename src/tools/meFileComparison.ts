@@ -1,6 +1,6 @@
 import type { ImageRange } from "@/firmware/imageReader";
 import { hex, sha256 } from "@/firmware/me/crypto/digest";
-import type { EFSVolume, MFSIntegrityTable } from "@/firmware/me/models/fileSystemFacts";
+import type { MFSIntegrityTable } from "@/firmware/me/models/fileSystemFacts";
 import type { FirmwareAnalysis } from "@/firmware/me/models/firmwareAnalysis";
 import { EFSFileNames } from "@/tools/efsFileNames";
 import { MFSFileNames } from "@/tools/mfsFileNames";
@@ -273,9 +273,8 @@ function filesOf(volume: MEFileVolume, analysis: FirmwareAnalysis): Files {
       reason: analysis.regions.some((one) => one.name === "EFS") ? "unreadable" : "absent",
     };
   }
-  // @upstream-differs the web's \`EFSVolume.files\` is never absent, so this is true only of a model that
-  // lacks it (as one decoded before the field existed); an empty list is a volume with no files.
-  const efsFiles = (efs as { readonly files?: EFSVolume["files"] }).files;
+  // Absent: no table located the files; an empty list is a volume with no files written.
+  const efsFiles = efs.files;
   if (efsFiles === undefined) return { kind: "missing", reason: "filesNotNamed" };
   const sides = new Map<number, MEFileSide>();
   for (const file of efsFiles) {
