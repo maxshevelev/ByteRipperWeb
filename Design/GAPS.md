@@ -71,6 +71,7 @@ Nothing open: the last row, G7, is in [Closed](#3-closed).
 | ID | Gap | Size | Depends on | Priority | Status |
 |---|---|---|---|---|---|
 | G127 | **The date a catalogue was fetched is not shown.** CLAUDE.md ("Third-party data") and help `databases` promise that what is held is shown with the date it was fetched, so yesterday's data is never mistaken for today's; every source keeps it (`fetchedAt` in the GUID, ME, microcode and CPUID stores) and no panel draws it. Found while porting the CPUID table (G125). Also: at `raw.githubusercontent.com` the script sees `200` on the browser's own revalidation, so the kept "changed" date moves at every daily check. | S | — | P2 | open |
+| G129 | **No room made before a row opens near the table's end** (upstream `4c8fec692`, `ToolOutlineMotion.shouldExpand`). Upstream holds a row shut while the table scrolls, in motion, to where its rows will be, then opens it; `useTreeMotion` (`treeMotion.ts`) opens the row where it stands, so a branch opened at the bottom of the UEFI, ME or FIT table grows below the view and the reader has to scroll to see it. The rest of that commit — one change at a time, the held height, a key pressed mid-change — is AppKit's and n/a here, the hook measuring each change after it lands. | S | — | P2 | open |
 
 ### 1.5 Dump and minimap
 

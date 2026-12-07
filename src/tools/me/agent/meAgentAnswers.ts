@@ -48,7 +48,8 @@ export const ME_SUMMARY = {
     "not be taken — an EFS partition that could not be read, or whose files no table names; the " +
     'row then reads "Undetermined" rather than a state it cannot stand behind — and an ' +
     "`explanation`, which is the row's own line: the state and, in brackets, the evidence it was " +
-    "read from. Say the evidence when you report the state. Rows of our own answer what a bench asks of a dump it is about " +
+    "read from. Say the evidence when you report the state. Rows of our own answer what a " +
+    "bench asks of a dump it is about " +
     'to flash: "EOM on First Boot" (whether the platform closes End of Manufacturing on the first ' +
     'boot of this image — "Will close on the EOM flag" or "Will close on the descriptor\'s rights" ' +
     "(the two mechanisms: the flag only MFIT sets, and the access rights a serial image relies " +

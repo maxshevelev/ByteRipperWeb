@@ -484,8 +484,8 @@ export interface FirmwareAnalysis {
    */
   readonly downgradeBlacklist: DowngradeBlacklist | undefined;
   /**
-   * OEM Configuration: an OEM-signed key module or a populated OEM or unlock
-   * partition. Nothing where no firmware was identified.
+   * OEM Signing / Unlock (upstream's "OEM Configuration" row): an OEM-signed key module or a
+   * populated OEM or unlock partition. Nothing where no firmware was identified.
    *
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#FirmwareAnalysis.oemCustomized
    */
