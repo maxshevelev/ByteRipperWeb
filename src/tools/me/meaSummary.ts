@@ -4,6 +4,7 @@ import {
   type PowerDownMitigation,
   powerDownMitigationText,
 } from "@/firmware/me/models/firmwareFacts";
+import { fileSystemStateReading } from "@/tools/fileSystemStateReading";
 import {
   bootGuardProfileText,
   hardwareBindingText,
@@ -12,7 +13,6 @@ import {
   manufacturingStateText,
   oemPublicKeyHashText,
 } from "@/tools/meaBenchFactsText";
-import { fileSystemStateEvidence } from "@/tools/meaStateBasisText";
 import {
   chipsetSteppingText,
   downgradeBlacklistText,
@@ -27,7 +27,6 @@ import {
 } from "@/tools/meaText";
 import {
   bootGuardProfileTone,
-  fileSystemStateWithBasis,
   hardwareBindingTone,
   manufacturingLockTone,
   manufacturingStateTone,
@@ -227,12 +226,21 @@ export function buildSummary(
       a.patsburgSupport === undefined ? undefined : yesNo(a.patsburgSupport)
     );
   }
-  // 14 · OEM Configuration.
+  // 14 · OEM Signing / Unlock — upstream's "OEM Configuration" row, renamed: it says whether the
+  // vendor signed the image or left an OEM or unlock partition in it, not whether Flash Image Tool
+  // configured it (the FITC partition, which Full Info calls OEM Configuration). A Yes carries in
+  // brackets what made it.
   if (isOEMFamily(a) && identified) {
-    add(
-      "OEM Configuration",
-      a.oemCustomized === undefined ? COMING_SOON : shown(yesNo(a.oemCustomized))
-    );
+    if (a.oemCustomized === undefined) {
+      add("OEM Signing / Unlock", COMING_SOON);
+    } else {
+      const evidence = a.oemCustomized ? (a.oemCustomizationEvidence ?? []).join(", ") : "";
+      const answer = yesNo(a.oemCustomized);
+      add(
+        "OEM Signing / Unlock",
+        evidence.length === 0 ? shown(answer) : verdict(answer, evidence)
+      );
+    }
   }
   // 15 · FWUpdate Support.
   if (a.family === "csme" && major >= 12) {
@@ -252,14 +260,9 @@ export function buildSummary(
     } else if (a.mfsState !== undefined) {
       // The state, with what it rests on in brackets after it — the evidence in the ordinary
       // font and colour, the caution for a step that could not be taken on the state itself.
-      add(
-        "File System State",
-        verdict(
-          titleText(a.mfsState),
-          a.mfsStateBasis === undefined ? "" : fileSystemStateEvidence(a.mfsState, a.mfsStateBasis)
-        ),
-        fileSystemStateWithBasis(a.mfsState, a.mfsStateBasis)
-      );
+      // Word and colour are one reading.
+      const reading = fileSystemStateReading(a.mfsState, a.mfsStateBasis);
+      add("File System State", verdict(reading.name, reading.evidence), reading.tone);
     } else if (identified) {
       add("File System State", COMING_SOON);
     }

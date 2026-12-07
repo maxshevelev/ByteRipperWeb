@@ -184,7 +184,7 @@ describe("the identity", () => {
   // one: the same tone the Summary tab's row carries, so a reader comparing the
   // two panels cannot find two colours for one fact.
   // @upstream Packages/MEPresentation/Sources/MEPresentation/MEACurator.swift#MEACurator.firmware
-  // @upstream Packages/MEPresentation/Sources/MEPresentation/MEATones.swift#MEATones.fileSystemState
+  // @upstream Packages/MEPresentation/Sources/MEPresentation/FileSystemStateReading.swift#FileSystemStateReading.tone
   it("carries the File System State's status on the field", () => {
     const state = (mfsState: FirmwareAnalysis["mfsState"]) =>
       presentMEA(analysisWith({ mfsState }), undefined)[0];
@@ -201,7 +201,7 @@ describe("the identity", () => {
 
 describe("the state's basis", () => {
   // The state's own field carries what it rests on in brackets, as the Manufacturing row does: a
-  // caution when the EFS step could not be taken, green and plainly worded when it could.
+  // Undetermined, in the ordinary colour, when the EFS step could not be taken, green and plainly worded when it could.
   // @upstream Packages/MEPresentation/Tests/MEPresentationTests/MEACuratorTests.swift#MEACuratorTests.testTheStateFieldCarriesWhatItRestsOn
   it("is carried in brackets on the state's own field", () => {
     const firmware = (efs: MFSStateEFS) =>
@@ -223,13 +223,14 @@ describe("the state's basis", () => {
 
     const unread = firmware({ kind: "unreadable", offset: 0x267000 });
     const state = stateField(unread);
-    // A state the unread EFS left standing is not drawn as settled.
-    expect(state?.tone).toBe("caution");
-    expect(state?.value).toBe("Configured");
+    // A state the unread EFS left unknown is not said.
+    // The tree keeps no tone for the ordinary colour.
+    expect(state?.tone).toBeUndefined();
+    expect(state?.value).toBe("Undetermined");
     // The evidence is kept apart, so it is not drawn in the state's tone.
     expect(state?.evidence).toBe("configuration: FITC; EFS: unreadable");
     expect(state === undefined ? undefined : meaFieldText(state)).toBe(
-      "Configured (configuration: FITC; EFS: unreadable)"
+      "Undetermined (configuration: FITC; EFS: unreadable)"
     );
     expect(unread?.fields.find((one) => one.label === "State basis")).toBeUndefined();
 
@@ -360,6 +361,38 @@ describe("the code partition and manifest", () => {
     expect(field("Tag", signed)).toBe("0x0F");
     expect(field("partitionName", signed)).toBe("NVM0");
     expect(field("arbSvn", signed)).toBe("6");
+  });
+
+  // CSME 18+'s Signed Package Information v2 is named and shows the VCN and ARB SVN the Summary
+  // reports.
+  // @upstream Packages/MEPresentation/Tests/MEPresentationTests/MEACuratorTests.swift#MEACuratorTests.testExt23IsNamedAndDumped
+  it("names and dumps Signed Package v2", () => {
+    const cpd = presentMEA(
+      analysisWith({
+        codePartition: codePartitionFixture([
+          {
+            tag: 0x23,
+            size: 0x28 + 3 * 0x44,
+            offset: 0x1048,
+            signedPackageV2: {
+              partitionName: "RBEP",
+              vcn: 7,
+              arbSvn: 4,
+              usage: 3,
+              fwType: 3,
+              fwSku: 1,
+              moduleCount: 3,
+            },
+          },
+        ]),
+      }),
+      undefined
+    )[1];
+    const sp = find("Signed Package v2", find("Extensions", cpd?.children)?.children);
+    expect(field("Tag", sp)).toBe("0x23");
+    expect(field("partitionName", sp)).toBe("RBEP");
+    expect(field("vcn", sp)).toBe("7");
+    expect(field("arbSvn", sp)).toBe("4");
   });
 
   // @upstream Packages/MEPresentation/Tests/MEPresentationTests/MEACuratorTests.swift#MEACuratorTests.testHuffmanModuleGetsNoRange
@@ -657,6 +690,24 @@ describe("the unlock token", () => {
 });
 
 describe("what is not known yet", () => {
+  // The EFS volume's row shows what the model says of a moved System page and of a volume known
+  // empty without a table.
+  // @upstream Packages/MEPresentation/Tests/MEPresentationTests/MEACuratorTests.swift#MEACuratorTests.testTheEFSRowShowsARetiredSystemPageAndAKnownEmptyVolume
+  it("shows a retired System page and a known-empty volume on the EFS row", () => {
+    const efs = {
+      ...efsVolumeFixture(),
+      files: [],
+      retiredSystemPageCount: 1,
+      emptyUnderEveryTable: true,
+    };
+    const row = find(
+      "EFS Volume",
+      presentMEA(analysisWith({ mfsState: "configured", efsVolume: efs }), undefined)
+    );
+    expect(field("retiredSystemPageCount", row)).toBe("1");
+    expect(field("emptyUnderEveryTable", row)).toBe("Yes");
+  });
+
   // @upstream Packages/MEPresentation/Tests/MEPresentationTests/MEACuratorTests.swift#MEACuratorTests.testFileSystemStateWaitsForTheFileTableOnlyWithAnEFSVolume
   it("makes the File System State of an EFS image wait for the file table, and no other", () => {
     const withEfs = analysisWith({ mfsState: "configured", efsVolume: efsVolumeFixture() });

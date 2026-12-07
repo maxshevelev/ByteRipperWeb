@@ -17,6 +17,7 @@ import type { CPDExtension } from "@/firmware/me/partition/extensions";
 import { UNLOCK_TOKEN_FLAGS_SIZE } from "@/firmware/me/partition/unlockToken";
 import { ConfigRecordPaths } from "@/tools/configRecordPaths";
 import { EFSFileNames } from "@/tools/efsFileNames";
+import { fileSystemStateReading } from "@/tools/fileSystemStateReading";
 import {
   bootGuardProfileText,
   hardwareBindingText,
@@ -25,7 +26,6 @@ import {
   manufacturingStateText,
   oemPublicKeyHashText,
 } from "@/tools/meaBenchFactsText";
-import { fileSystemStateEvidence } from "@/tools/meaStateBasisText";
 import {
   countText,
   dateText,
@@ -41,7 +41,6 @@ import {
 } from "@/tools/meaText";
 import {
   bootGuardProfileTone,
-  fileSystemStateWithBasis,
   hardwareBindingTone,
   manufacturingLockTone,
   manufacturingStateTone,
@@ -387,14 +386,9 @@ function firmware(a: FirmwareAnalysis, pending: MEAPending): Draft {
   } else if (a.mfsState !== undefined) {
     // The state, and in brackets what it rests on — the evidence kept apart, so it is drawn in
     // the ordinary font and colour beside the state's.
-    fields.rows.push(
-      field(
-        "File System State",
-        titleText(a.mfsState),
-        fileSystemStateWithBasis(a.mfsState, a.mfsStateBasis),
-        a.mfsStateBasis === undefined ? "" : fileSystemStateEvidence(a.mfsState, a.mfsStateBasis)
-      )
-    );
+    // Word and colour are one reading.
+    const reading = fileSystemStateReading(a.mfsState, a.mfsStateBasis);
+    fields.rows.push(field("File System State", reading.name, reading.tone, reading.evidence));
   }
   benchFields(a, pending, fields.rows);
   // A non-IFWI image's $FPT header FIT; an IFWI's sits on each boot BPDT.
@@ -617,6 +611,7 @@ const EXTENSION_NAMES: () => Readonly<Record<number, string>> = localized(() => 
   13: "User Info",
   15: "Signed Package",
   22: "Partition Info",
+  35: "Signed Package v2",
 }));
 
 /**
@@ -639,7 +634,8 @@ function payloadOf(ext: CPDExtension): unknown {
     wrapped(ext.mmioRows) ??
     ext.specialFiles ??
     wrapped(ext.lockedRanges) ??
-    wrapped(ext.userInfoRows)
+    wrapped(ext.userInfoRows) ??
+    ext.signedPackageV2
   );
 }
 

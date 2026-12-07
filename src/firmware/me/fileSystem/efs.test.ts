@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { crc32 } from "@/firmware/me/crypto/checksum";
 import { hex, sha256 } from "@/firmware/me/crypto/digest";
 import { FileTable, type FileTableEFSEntry } from "@/firmware/me/data/fileTable";
-import { efsEvidence, locateEFSFiles } from "@/firmware/me/engine/analyzer";
+import { efsDefects, efsEvidence, locateEFSFiles } from "@/firmware/me/engine/analyzer";
 import {
   efsDataArea,
   efsDataAreaPages,
@@ -53,12 +53,13 @@ function systemPage(options: {
   dictionary?: number;
   committed?: number;
   reserved?: number;
+  revision?: number;
   order: readonly number[];
 }): Uint8Array {
   const page = new Uint8Array(PAGE_SIZE).fill(0xff);
   put16(page, 0, 0x0001);
   put16(page, 2, options.dictionary ?? 0x000a);
-  put32(page, 4, 1);
+  put32(page, 4, options.revision ?? 1);
   page[8] = 2;
   page[9] = options.committed ?? 2;
   page[10] = options.reserved ?? 0;
@@ -90,10 +91,114 @@ function dataPage(seed: number, reserved = false): Uint8Array {
 /** A System page and two Data pages; the order [1, 0] proves the permutation is read. */
 const makeVolume = () => concat(systemPage({ order: [1, 0] }), dataPage(0x00), dataPage(0x40));
 
+/** A retired System page: an all-zero header over the index areas it held while live. */
+function retiredSystemPage(order: readonly number[]): Uint8Array {
+  const page = systemPage({ committed: 2, reserved: 0, order });
+  page.fill(0, 0, PAGE_HEADER_SIZE);
+  return page;
+}
+
 const parse = (region: Uint8Array, absoluteOffset = 0, mfsDictionary?: number) =>
   parseEfs(region, 0, region.length, absoluteOffset, mfsDictionary);
 
 describe("the EFS volume", () => {
+  // A volume the firmware has run on: the System page has moved to its second slot and the first
+  // one's header is zeroed. Upstream skips it; it is read, and the old page is neither a Data page
+  // nor a Scratch page with data in it.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testASystemPageMovedToItsSecondSlotIsRead
+  it("reads a volume whose System page moved to its second slot", () => {
+    const region = concat(
+      retiredSystemPage([0, 1]),
+      systemPage({ order: [1, 0] }),
+      dataPage(0x00),
+      dataPage(0x40)
+    );
+    const vol = parse(region, 0, 0x0a);
+    expect(vol).toBeDefined();
+    if (vol === undefined) return;
+    expect(vol.systemPageCount).toBe(1);
+    expect(vol.retiredSystemPageCount).toBe(1);
+    expect(vol.dataPageCount).toBe(2);
+    expect(vol.scratchPageCount).toBe(0);
+    expect(vol.scratchPagesEmpty).toBe(true);
+    expect(vol.dataPageCountMatchesSystem).toBe(true);
+    expect(vol.systemHeaderCRCValid).toBe(true);
+    expect(vol.indexesCRCValid).toBe(true);
+    expect(vol.dataPageOrder).toEqual([1, 0]);
+    expect(vol.dataPageHeaderCRCsValid).toBe(true);
+    expect(vol.dataPageFooterCRCsValid).toBe(true);
+    expect(vol.matchesMFSDictionary).toBe(true);
+    const area = efsDataArea(region, 0, region.length, vol.dataPageOrder);
+    const body = PAGE_SIZE - PAGE_HEADER_SIZE - 8;
+    expect(area.length).toBe(2 * body);
+    expect(area[0]).toBe(0x40);
+    expect(area[body]).toBe(0x00);
+    expect(area[body + 1]).toBe(0x01);
+  });
+
+  // The page moves back too: System page on page 0 again, page 1 retired.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testASystemPageMovedBackToItsFirstSlotIsRead
+  it("reads a volume whose System page moved back to its first slot", () => {
+    const region = concat(
+      systemPage({ revision: 3, order: [1, 0] }),
+      retiredSystemPage([0, 1]),
+      dataPage(0x00),
+      dataPage(0x40)
+    );
+    const vol = parse(region, 0, 0x0a);
+    expect(vol?.systemPageCount).toBe(1);
+    expect(vol?.retiredSystemPageCount).toBe(1);
+    expect(vol?.dataPageCount).toBe(2);
+    expect(vol?.revision).toBe(3);
+    expect(vol?.dataPageOrder).toEqual([1, 0]);
+    const area = efsDataArea(region, 0, region.length, vol?.dataPageOrder ?? []);
+    const body = PAGE_SIZE - PAGE_HEADER_SIZE - 8;
+    expect(area[0]).toBe(0x40);
+    expect(area[body]).toBe(0x00);
+  });
+
+  // A dump read while the page was moving holds two System pages: the higher Revision is live,
+  // wherever it is, and the two are still reported.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testOfTwoSystemPagesTheHigherRevisionIsLive
+  it("takes the System page with the higher Revision as the live one", () => {
+    const region = concat(
+      systemPage({ revision: 3, order: [0, 1] }),
+      systemPage({ revision: 4, order: [1, 0] }),
+      dataPage(0x00),
+      dataPage(0x40)
+    );
+    const vol = parse(region, 0, 0x0a);
+    if (vol === undefined) throw new Error("no EFS volume");
+    expect(vol.systemPageCount).toBe(2);
+    expect(vol.revision).toBe(4);
+    expect(vol.dataPageOrder).toEqual([1, 0]);
+    expect(efsDefects(vol)).toContain("detected 2 System page(s), expected 1");
+  });
+
+  // Revision counts the System page's moves: any value from 1 is a volume as it should be.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testRevisionAboveOneIsNoDefectAndZeroIs
+  it("takes any Revision from 1 as no defect, and 0 as one", () => {
+    const defects = (revision: number): string[] => {
+      const vol = parse(
+        concat(systemPage({ revision, order: [1, 0] }), dataPage(0x00), dataPage(0x40)),
+        0,
+        0x0a
+      );
+      if (vol === undefined) throw new Error("no EFS volume");
+      return efsDefects(vol).filter((one) => one.startsWith("Revision"));
+    };
+    expect(defects(1)).toEqual([]);
+    expect(defects(4)).toEqual([]);
+    expect(defects(0)).toHaveLength(1);
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testARetiredSystemPageAloneIsNoVolume
+  it("reads no volume from a retired System page alone", () => {
+    expect(
+      parse(concat(retiredSystemPage([0, 1]), dataPage(0x00), dataPage(0x40)))
+    ).toBeUndefined();
+  });
+
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testParsesSystemVolumeFacts
   it("reads the System page's facts", () => {
     expect(parse(makeVolume(), 0x1000, 0x0a)).toEqual({
@@ -117,6 +222,7 @@ describe("the EFS volume", () => {
       dataPageHeaderCRCsValid: true,
       dataPageFooterCRCsValid: true,
       matchesMFSDictionary: true,
+      retiredSystemPageCount: 0,
     });
     // Nothing to list until a table locates the files.
     expect(parse(makeVolume(), 0x1000, 0x0a)?.files).toBeUndefined();
@@ -599,6 +705,7 @@ describe("CSME 18 and later: the tools' tables", () => {
               platform: located.platform,
             }),
             fileTable: located.table,
+            ...(located.emptyUnderEveryTable === true ? { emptyUnderEveryTable: true } : {}),
           };
     const decided = decideMfsState({
       vfsStartsAtZero: vfsStartsAtZero("CSME", 18, 0),
@@ -609,16 +716,41 @@ describe("CSME 18 and later: the tools' tables", () => {
     return { located, ...decided };
   }
 
-  // What a fresh CSME 18 image reads: an EFS with nothing written confirms no tool's table, so its
-  // files stay unnamed and the state is the configuration's — Configured, with the step that was
-  // not taken said.
-  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testAnErasedCSME18VolumeStaysConfiguredWithItsFilesUnnamed
-  it("keeps an erased CSME 18 volume Configured, its files unnamed", () => {
+  // What a fresh CSME 18 image reads: an EFS with nothing written confirms no tool's table, but
+  // every table that could have built it reads it as empty, and nothing else is in it — so it is
+  // known to hold no file, and the state is Configured, complete.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testAnErasedCSME18VolumeIsKnownEmptyAndConfigured
+  it("knows an erased CSME 18 volume empty, and reads it Configured", () => {
     const result = csme18State(csme18Volume());
-    expect(result.located).toBeUndefined();
+    expect(result.located?.emptyUnderEveryTable).toBe(true);
+    expect(result.located?.table).toBeUndefined();
     expect(result.state).toBe("configured");
-    expect(result.basis.efs).toEqual({ kind: "filesNotNamed" });
+    expect(result.basis.efs).toEqual({ kind: "noFileContent" });
     expect(result.basis.decidedBy).toBe("configuration");
+    expect(mfsStateBasisIsIncomplete(result.basis)).toBe(false);
+  });
+
+  // The same, as MFIT lays a volume out: every slot's metadata written with a Size of 0xFFFF and
+  // its second word set. Still empty.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testUnwrittenSlotMetadataLeavesTheVolumeEmpty
+  it("leaves a volume of unwritten slot metadata empty", () => {
+    const region = csme18Volume();
+    for (const at of [0, 0x303c, 0x3878, 0x6fd6]) {
+      const page = PAGE_SIZE * (1 + Math.floor(at / body)) + PAGE_HEADER_SIZE + (at % body);
+      region.set([0xff, 0xff, 0x6c, 0x2d], page);
+    }
+    const result = csme18State(region);
+    expect(result.located?.emptyUnderEveryTable).toBe(true);
+    expect(result.basis.efs).toEqual({ kind: "noFileContent" });
+  });
+
+  // A file written where no candidate table places one is not missed: the volume is not called
+  // empty, and the state stays Undetermined.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testAFileNoCandidatePlacesKeepsTheVolumeUnknown
+  it("keeps a volume unknown when a file sits where no candidate places one", () => {
+    const result = csme18State(csme18Volume([{ offset: 0x3878, size: 0x20 }]));
+    expect(result.located).toBeUndefined();
+    expect(result.basis.efs).toEqual({ kind: "filesNotNamed" });
     expect(mfsStateBasisIsIncomplete(result.basis)).toBe(true);
   });
 
@@ -652,9 +784,12 @@ describe("CSME 18 and later: the tools' tables", () => {
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift#EFSTests.testAnAssumedOtherGenerationTableIsNotUsedForAnErasedCSME18Volume
   it("does not read an erased CSME 18 volume by another generation's assumed table", () => {
     const result = csme18State(csme18Volume(), otherGenerationTable("01"));
-    expect(result.located).toBeUndefined();
-    expect(result.basis.efs).toEqual({ kind: "filesNotNamed" });
-    expect(mfsStateBasisIsIncomplete(result.basis)).toBe(true);
+    // The other generation's table places nothing: the volume is known empty through the tools'
+    // own tables instead.
+    expect(result.located?.entries).toEqual([]);
+    expect(result.located?.emptyUnderEveryTable).toBe(true);
+    expect(result.basis.efs).toEqual({ kind: "noFileContent" });
+    expect(mfsStateBasisIsIncomplete(result.basis)).toBe(false);
   });
 
   // Nor may it name a written one the tools' tables cannot agree on — and where one is

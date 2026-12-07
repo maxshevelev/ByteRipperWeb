@@ -22,8 +22,20 @@ import { presentMEA } from "@/tools/meaTree";
  */
 
 describe("the File System State's basis", () => {
-  // @upstream Modules/MEATool/Tests/MEAToolTests/MEAAgentQueriesTests.swift#MEAAgentQueriesTests.testAConfiguredStateWithAnUnreadableEFSSaysWhatIsUnknown
-  it("says what is unknown when the EFS could not be read", () => {
+  // An EFS known empty without a named table says how it is known, so an agent can tell it from
+  // an empty volume `FileTable.dat` located.
+  // @upstream Modules/MEATool/Tests/MEAToolTests/MEAAgentQueriesTests.swift#MEAAgentQueriesTests.testAnEmptyEFSWithNoTableSaysHowItIsKnown
+  it("says how an EFS known empty without a table is known", () => {
+    expect(efsText({ kind: "noFileContent" })).toBe(
+      "the EFS volume was read and holds no file content"
+    );
+    expect(efsText({ kind: "noFileContent" }, undefined, true)).toBe(
+      "the EFS volume was read and holds no file content (no table could be named for it, but every Flash Image Tool table that could have built it reads it as empty, and its bytes hold nothing but unwritten file slots)"
+    );
+  });
+
+  // @upstream Modules/MEATool/Tests/MEAToolTests/MEAAgentQueriesTests.swift#MEAAgentQueriesTests.testAStateAnUnreadableEFSLeftUnknownIsUndetermined
+  it("says Undetermined for a state an unreadable EFS left unknown", () => {
     const basis: MFSStateBasis = {
       reservedFiles: { kind: "notRead" },
       efs: { kind: "unreadable", offset: 0x267000 },
@@ -34,7 +46,7 @@ describe("the File System State's basis", () => {
     // address of the EFS partition it could not read is in the structured fields beside it, where
     // the panel has room for it.
     const text = withEnglish(() => explanation("configured", basis));
-    expect(text).toBe("Configured (configuration: FITC; EFS: unreadable)");
+    expect(text).toBe("Undetermined (configuration: FITC; EFS: unreadable)");
     expect(efsText(basis.efs)).toBe(
       "unreadable: the partition table lists an EFS partition at 0x267000, but no EFS volume could be read there"
     );

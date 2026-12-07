@@ -1673,6 +1673,11 @@
         "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showBusy": "n/a — the busy, notice and retry lines are rendered from state",
         "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.endBusy": "n/a — the busy, notice and retry lines are rendered from state",
         "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.say": "n/a — the busy, notice and retry lines are rendered from state",
+        "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAOutlineRow*": "n/a — an NSOutlineView needs one object per row to keep its selection; the React tree keys its rows by path and keeps the open ones in state (meTool.tsx), so a click or a re-show never rebuilds them",
+        "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.outlineViewItemDidExpand": "n/a — opening a row is a change to the open set in meTool.tsx, animated by useTreeMotion",
+        "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showFocus": "n/a — a click sets the focused path in state; only the detail and the zones follow, the tree is not rebuilt",
+        "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testChoosingARowKeepsTheTreeAsItWas": "later — an app flow test; the port has no component or end-to-end test for it yet. The behaviour holds by construction: rows are keyed by path and the open set is state",
+        "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testNamesMissingOfflineAreAskedForOncePerReading": "later — an app flow test; the port has no component or end-to-end test for it yet. The behaviour holds by construction: the names are asked for in an effect keyed on the analysis and the databases, once per reading",
         "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showRetry": "n/a — the busy, notice and retry lines are rendered from state",
         "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testANewDatabaseMakesThePanelReadAgain": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testASummaryCopyIsConfirmedOverTheWindowWithItsButtonsGlyph": "later — an app flow test; the port has no component or end-to-end test for it yet",
@@ -1703,6 +1708,7 @@
       "note": "The ME presentation layer upstream split out of MEATool into its own package: the tree's nodes, curators, zones and value text, the row marks, the tones, and the three name tables (MFS, EFS, ConfigRecordPaths) that name the tree's row groups from FileTable.dat. Two tools present it now — the ME Analyzer and the UEFI Structure's grafted ME sub-tree (G57) — so it lives in shared code at the top of src/tools rather than inside either.",
       "files": {
         "MEANode.swift": "src/tools/meaTree.ts",
+        "FileSystemStateReading.swift": "src/tools/fileSystemStateReading.ts",
         "MEACurator.swift": "src/tools/meaTree.ts",
         "MEAValueText.swift": "src/tools/meaText.ts",
         "MEATones.swift": "src/tools/meaTones.ts",
@@ -1731,6 +1737,8 @@
       "unported": {
         "Packages/MEPresentation/Sources/MEPresentation/MEANode.swift#MEANode.isExpandable": "n/a — children.length > 0 where it is asked",
         "Packages/MEPresentation/Sources/MEPresentation/MEANode.swift#MEANode.init": "n/a — an object literal",
+        "Packages/MEPresentation/Sources/MEPresentation/MEANode.swift#MEATree.shape": "n/a — the panel compares shapes to keep NSOutlineView row objects across a reload; the React tree keys rows by path, so nothing compares them",
+        "Packages/MEPresentation/Tests/MEPresentationTests/MEATreeShapeTests.swift#*": "n/a — tests of MEATree.shape, which the web does not need",
         "Packages/MEPresentation/Tests/MEPresentationTests/MEACuratorTests.swift#MEACuratorTests.testEveryHelpTermANodeNamesIsInTheGlossary": "later — a test of the curator's help terms; `Skills/help-coverage` and `help-names` check the web book's",
         "Packages/MEPresentation/Tests/MEPresentationTests/MEACuratorTests.swift#MEACuratorTests.testTheFirmwareAndPartitionTableRowsExplainThemselves": "later — a test of the curator's help terms; `Skills/help-coverage` and `help-names` check the web book's",
         "Packages/MEPresentation/Sources/MEPresentation/MEAPending.swift#MEAPending.init": "n/a — an object literal",

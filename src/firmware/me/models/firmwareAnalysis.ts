@@ -491,6 +491,13 @@ export interface FirmwareAnalysis {
    */
   readonly oemCustomized: boolean | undefined;
   /**
+   * What made `oemCustomized` Yes, in the order the detector looks: `oem.key`, then each
+   * populated `OEMP`, `UTOK` or `STKN` partition, once per name. Empty when the answer is No.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#FirmwareAnalysis.oemCustomizationEvidence
+   */
+  readonly oemCustomizationEvidence?: readonly string[] | undefined;
+  /**
    * Whether FWUpdate can update the image in place; CSME 12 and newer only.
    *
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#FirmwareAnalysis.fwUpdateSupport

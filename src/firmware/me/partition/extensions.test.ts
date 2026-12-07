@@ -387,7 +387,7 @@ describe("extensionFacts", () => {
 
     expect(extensionFacts(chain)).toMatchObject({
       arbSvn: 5,
-      vcnFromPartitionInfo: 11,
+      vcnDirect: 11,
       vcnFromSignedPackage: 3,
       nvmCompatibility: 1,
     });
@@ -400,7 +400,7 @@ describe("extensionFacts", () => {
     );
 
     expect(facts.arbSvn).toBe(9);
-    expect(facts.vcnFromPartitionInfo).toBeUndefined();
+    expect(facts.vcnDirect).toBeUndefined();
     expect(facts.vcnFromSignedPackage).toBe(11);
   });
 
@@ -436,15 +436,74 @@ describe("extensionFacts", () => {
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ExtensionTests.swift#ExtensionHoistTests.testHoistIgnores016AndEnvelopeOnlyBlocks
   it("ignores the second partition-information tag, which carries no VCN", () => {
     expect(
-      extensionFacts(chainOf([extPartitionInfo(0x16, true)], "csme15")).vcnFromPartitionInfo
+      extensionFacts(chainOf([extPartitionInfo(0x16, true)], "csme15")).vcnDirect
     ).toBeUndefined();
+  });
+
+  // CSME 18 and later carry their VCN and ARB SVN in 0x23, Signed Package Information v2, and no
+  // 0x0F or 0x03 at all. Distinct values, so a swapped offset shows; the module rows after the
+  // 0x28 header are walked past.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ExtensionTests.swift#ExtensionHoistTests.testExt23CarriesTheVCNAndARBSVNOfCSME18
+  it("reads the VCN and ARB SVN of CSME 18 from 0x23", () => {
+    const block = extBlock(0x23, 0x28, 0x44 * 3);
+    block.set([0x52, 0x42, 0x45, 0x50], 0x08);
+    putU32(block, 0x0c, 7);
+    putU32(block, 0x10, 4);
+    block[0x14] = 0x03;
+    block[0x15] = 0x00;
+    block[0x16] = 0x03;
+    block[0x17] = 0x01;
+    block[0x18] = 0x03;
+    const exts = chainOf([block, extBlock(0x16, 0x68)], "csme15");
+    expect(exts.map((one) => one.tag)).toEqual([0x23, 0x16]);
+    expect(exts[0]?.signedPackageV2).toEqual({
+      partitionName: "RBEP",
+      vcn: 7,
+      arbSvn: 4,
+      usage: 3,
+      fwType: 3,
+      fwSku: 1,
+      moduleCount: 3,
+    });
+    const facts = extensionFacts(exts);
+    expect(facts.arbSvn).toBe(4);
+    expect(facts.vcnDirect).toBe(7);
+    expect(facts.vcnFromSignedPackage).toBeUndefined();
+  });
+
+  // 0x03 and 0x23 both set the VCN outright, so the later one in the chain wins; 0x0F never
+  // overrides either.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ExtensionTests.swift#ExtensionHoistTests.testHoistTakesTheVCNOf03And23InChainOrder
+  it("takes the VCN of 0x03 and 0x23 in chain order", () => {
+    const ext23 = (vcn: number): CPDExtension => ({
+      tag: 0x23,
+      size: 0x28,
+      offset: 0,
+      signedPackageV2: {
+        partitionName: "RBEP",
+        vcn,
+        arbSvn: 1,
+        usage: 0,
+        fwType: 0,
+        fwSku: 0,
+        moduleCount: 0,
+      },
+    });
+    const [ext03] = chainOf([extPartitionInfo(0x03, true, { vcn: 3 })], "csme15");
+    const [ext0F] = chainOf([extSignedPackage(true, { arbSvn: 2, vcn: 9 })], "csme15");
+    if (ext03 === undefined || ext0F === undefined) throw new Error("no block");
+    expect(extensionFacts([ext03, ext23(5)]).vcnDirect).toBe(5);
+    expect(extensionFacts([ext23(5), ext03]).vcnDirect).toBe(3);
+    const withOF = extensionFacts([ext23(5), ext0F]);
+    expect(withOF.vcnDirect).toBe(5);
+    expect(withOF.vcnFromSignedPackage).toBe(9);
   });
 
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ExtensionTests.swift#ExtensionHoistTests.testHoistEmptyChainIsAllNil
   it("finds nothing in an empty chain", () => {
     expect(extensionFacts([])).toEqual({
       arbSvn: undefined,
-      vcnFromPartitionInfo: undefined,
+      vcnDirect: undefined,
       vcnFromSignedPackage: undefined,
       nvmCompatibility: undefined,
       workstation: undefined,

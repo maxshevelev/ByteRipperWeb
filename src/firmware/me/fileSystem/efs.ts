@@ -60,9 +60,15 @@ const u32 = (bytes: Uint8Array, at: number): number | undefined =>
 const allErased = (bytes: Uint8Array): boolean => bytes.every((byte) => byte === 0xff);
 
 /**
- * The EFS volume in `bytes[offset, offset + size)`. Nothing when it does not open
- * with a System page — a Dictionary that is neither 0x0000 nor 0xFFFF, which is
- * what upstream's fixed format pattern amounts to.
+ * The EFS volume in `bytes[offset, offset + size)`. Nothing when it holds no
+ * System page.
+ *
+ * Ours, past upstream: upstream reads only a volume whose page 0 is the System
+ * page — a volume as the Flash Image Tool builds it. The System page has two
+ * slots, pages 0 and 1, and the firmware moves it between them, zeroing the old
+ * page's header; a board that has run for a while has its System page on page 1.
+ * Here the System page is found wherever it is, and a page whose header is all
+ * zero is a retired System page — a Data page's header never is.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.parse
  */
@@ -77,32 +83,45 @@ export function parseEfs(
   const buffer = bytes.subarray(offset, offset + size);
   const pageCount = Math.floor(buffer.length / PAGE_SIZE);
   if (pageCount < 1) return undefined;
-  const firstDictionary = u16(buffer, 0x02);
-  if (firstDictionary === undefined || firstDictionary === 0x0000 || firstDictionary === 0xffff) {
-    return undefined;
-  }
 
-  // System pages carry a Dictionary; Data pages a Dictionary of 0 or 0xFFFF with a
-  // written Unknown0; everything else is a Scratch page, which must be erased.
+  // Page inventory by header (`efsPageKind`). Scratch pages must be erased; a
+  // retired System page keeps its old index areas and is not checked.
   const systemPages: number[] = [];
   const dataPages: number[] = [];
+  let retiredSystemPageCount = 0;
   let scratchPageCount = 0;
   let scratchPagesEmpty = true;
   for (let page = 0; page < pageCount; page++) {
     const base = page * PAGE_SIZE;
-    const dictionary = u16(buffer, base + 0x02) ?? 0;
-    const unknown0 = u16(buffer, base) ?? 0xffff;
-    if (dictionary !== 0x0000 && dictionary !== 0xffff) {
-      systemPages.push(base);
-    } else if (unknown0 !== 0xffff) {
-      dataPages.push(base);
-    } else {
-      if (!allErased(buffer.subarray(base, base + PAGE_SIZE))) scratchPagesEmpty = false;
-      scratchPageCount++;
+    switch (efsPageKind(buffer, base)) {
+      case "system":
+        systemPages.push(base);
+        break;
+      case "data":
+        dataPages.push(base);
+        break;
+      case "retiredSystem":
+        retiredSystemPageCount++;
+        break;
+      case "scratch":
+        if (!allErased(buffer.subarray(base, base + PAGE_SIZE))) scratchPagesEmpty = false;
+        scratchPageCount++;
+        break;
     }
   }
-
-  const system = systemPages[0] ?? 0;
+  // No System page anywhere: no EFS volume. Of two — a dump read while the page
+  // was moving — the live one has the higher Revision, which each move raises.
+  let liveSystem: number | undefined;
+  for (const base of systemPages) {
+    if (
+      liveSystem === undefined ||
+      (u32(buffer, liveSystem + 0x04) ?? 0) < (u32(buffer, base + 0x04) ?? 0)
+    ) {
+      liveSystem = base;
+    }
+  }
+  if (liveSystem === undefined) return undefined;
+  const system = liveSystem;
   const dictionary = u16(buffer, system + 0x02) ?? 0;
   const revision = u32(buffer, system + 0x04) ?? 0;
   const unknown1 = buffer[system + 0x08] ?? 0;
@@ -197,6 +216,7 @@ export function parseEfs(
     dataPageHeaderCRCsValid,
     dataPageFooterCRCsValid,
     matchesMFSDictionary: mfsDictionary === undefined ? undefined : dictionary === mfsDictionary,
+    retiredSystemPageCount,
   };
 }
 
@@ -304,20 +324,44 @@ export function efsExtents(
 
 /**
  * The physical bases of the volume's Data pages, in page order — the same
- * classification `parseEfs` makes: a Data page carries a Dictionary of
- * 0x0000/0xFFFF and a written Unknown0.
+ * classification `parseEfs` makes (`efsPageKind`).
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.dataPageBases
  */
 function efsDataPageBases(buffer: Uint8Array): number[] {
   const bases: number[] = [];
   for (let page = 0; page < Math.floor(buffer.length / PAGE_SIZE); page++) {
-    const base = page * PAGE_SIZE;
-    const dictionary = u16(buffer, base + 0x02) ?? 0;
-    const unknown0 = u16(buffer, base) ?? 0xffff;
-    if ((dictionary === 0x0000 || dictionary === 0xffff) && unknown0 !== 0xffff) {
-      bases.push(base);
-    }
+    if (efsPageKind(buffer, page * PAGE_SIZE) === "data") bases.push(page * PAGE_SIZE);
   }
   return bases;
+}
+
+/**
+ * What a page is, by its header: `system` (a Dictionary in neither 0x0000 nor
+ * 0xFFFF), `retiredSystem` (a header of nothing but zeros — the slot the System
+ * page moved away from), `data` (a written Unknown0) or `scratch` (anything
+ * else — an erased page).
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.PageKind
+ */
+export type EFSPageKind = "system" | "data" | "retiredSystem" | "scratch";
+
+/**
+ * What the page at `base` is, by its header (`EFSPageKind`).
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.pageKind
+ */
+export function efsPageKind(buffer: Uint8Array, base: number): EFSPageKind {
+  const dictionary = u16(buffer, base + 0x02) ?? 0;
+  const unknown0 = u16(buffer, base) ?? 0xffff;
+  if (dictionary !== 0x0000 && dictionary !== 0xffff) return "system";
+  if (
+    base + PAGE_HEADER_SIZE <= buffer.length &&
+    buffer.subarray(base, base + PAGE_HEADER_SIZE).every((byte) => byte === 0)
+  ) {
+    return "retiredSystem";
+  }
+  return unknown0 !== 0xffff ? "data" : "scratch";
 }
 
 /**

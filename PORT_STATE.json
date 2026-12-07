@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "f6a731527f71ddce1787656f3df10064a9693ab6",
-  "baselineNote": "EFS: no assumed-platform table for CSME 18+; help names the EOM on First Boot row (2026-12-06)"
+  "baseCommit": "101aa67e3f4328f2f8ad4a17a2795c5cdcf11d0d",
+  "baselineNote": "ME: file names are asked for once per reading (2026-12-07)"
 }

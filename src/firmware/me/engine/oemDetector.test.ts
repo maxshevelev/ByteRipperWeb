@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { oemCustomized } from "@/firmware/me/engine/oemDetector";
+import { oemCustomized, oemEvidence } from "@/firmware/me/engine/oemDetector";
 import type { FPTPartition, FPTResult } from "@/firmware/me/layout/fpt";
 import type { BootPartition, CodePartition } from "@/firmware/me/models/firmwareAnalysis";
 
 /**
- * Row 14's OEM Configuration. Ported from upstream's `OEMDetectorTests`: each
+ * Row 14's OEM Signing / Unlock (upstream's OEM Configuration). Ported from upstream's `OEMDetectorTests`: each
  * test drives one fact to one side with the exact bytes that fact reads, so a
  * false "Yes" from a misread placeholder cannot pass.
  */
@@ -143,5 +143,31 @@ describe("a stock image", () => {
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMDetectorTests.swift#OEMDetectorTests.testStockWithNoOEMFactsIsNotOEM
   it("reads false with no OEM facts at all", () => {
     expect(detect({ fpt: fpt([]), bootPartitions: [] })).toBe(false);
+  });
+});
+
+describe("the evidence", () => {
+  // Every fact that gives a Yes is named, each once, the key first; a stock image names nothing.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMDetectorTests.swift#OEMDetectorTests.testTheEvidenceNamesEachFactOnce
+  it("names each fact once, the key first", () => {
+    const base = {
+      bytes: live(),
+      baseOffset: 0x1000,
+      codePartition: codePartition(),
+      fpt: fpt([partition("UTOK", 0x1000, 0x100), partition("OEMP", 0x1200, 0x100)]),
+      bootPartitions: [
+        boot([{ name: "UTOK", type: 0, offset: 0x2400, size: 0x100, empty: false }]),
+      ],
+    };
+    expect(oemEvidence(base)).toEqual(["oem.key", "UTOK", "OEMP"]);
+    expect(
+      oemEvidence({
+        fpt: fpt([]),
+        bootPartitions: undefined,
+        codePartition: undefined,
+        bytes: live(),
+        baseOffset: 0,
+      })
+    ).toEqual([]);
   });
 });

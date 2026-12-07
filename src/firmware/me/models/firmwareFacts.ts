@@ -195,6 +195,14 @@ export interface MFSStateBasis {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#MFSStateBasis.efsFileTable
    */
   readonly efsFileTable?: string | undefined;
+  /**
+   * True when step 2 found the EFS empty without naming a table: every Flash
+   * Image Tool table that could have built it reads it as empty
+   * (`EFSVolume.emptyUnderEveryTable`). Absent otherwise.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#MFSStateBasis.efsEmptyUnderEveryTable
+   */
+  readonly efsEmptyUnderEveryTable?: boolean | undefined;
 }
 
 /**

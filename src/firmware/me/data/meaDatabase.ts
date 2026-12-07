@@ -154,6 +154,46 @@ export class MEADatabase {
   }
 
   /**
+   * The newest firmware major the database knows of, for one variant token (`CSME`, `CSTXE`, `ME`
+   * …). Two places name one, and the larger wins: the version note of its `RSAPKEY_<variant>_…`
+   * lines — `(16.1 PRD)` gives 16, `(7-8 PRD)` 8, `(4.x PRD)` 4 — and the firmware rows of its own
+   * section (`*** … (<variant>) ***`), which open with the version. `undefined` when neither names
+   * a number.
+   *
+   * Upstream's own, past MEA.py: the database stopped at CSME 16, so a newer generation cannot
+   * have a firmware row in it. Read from the data, so a database that learns a newer generation
+   * brings the note back.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MEADatabase.swift#MEADatabase.newestKnownMajor
+   */
+  newestKnownMajor(variant: string): number | undefined {
+    const leadingNumber = (text: string): number | undefined => {
+      const digits = /^[0-9]+/.exec(text)?.[0];
+      return digits === undefined ? undefined : Number.parseInt(digits, 10);
+    };
+    const keyPrefix = `RSAPKEY_${variant}_`;
+    const sectionTail = `(${variant}) ***`;
+    let newest: number | undefined;
+    const take = (major: number | undefined) => {
+      if (major !== undefined) newest = Math.max(newest ?? major, major);
+    };
+    let inSection = false;
+    for (const line of this.lines) {
+      if (line.startsWith("***")) {
+        inSection = line.endsWith(sectionTail);
+        continue;
+      }
+      if (inSection) take(leadingNumber(line));
+      if (!line.startsWith(keyPrefix)) continue;
+      const open = line.indexOf("(");
+      if (open < 0) continue;
+      const note = /^[^ )]*/.exec(line.slice(open + 1))?.[0] ?? "";
+      for (const part of note.split("-")) take(leadingNumber(part));
+    }
+    return newest;
+  }
+
+  /**
    * The manual cells of a firmware's own row: its SKU, the chipset stepping,
    * and the power-down mitigation token.
    *

@@ -326,10 +326,10 @@ describe("EFSFileNames rows", () => {
     expect(EFSFileNames.fromToolTableOf({ ...located, fileTable: undefined })).toBeUndefined();
   });
 
-  // The File System State's brackets say when step 2 read a tool's table, which MEA.py does not
-  // have.
-  // @upstream Packages/MEPresentation/Tests/MEPresentationTests/EFSFileNamesTests.swift#EFSFileNamesTests.testTheStateSaysWhoseTableLocatedTheFiles
-  it("says whose table located the files in the state's brackets", () => {
+  // The File System State's brackets say the EFS holds files and no more: which table located them
+  // is the EFS volume's row's to say.
+  // @upstream Packages/MEPresentation/Tests/MEPresentationTests/EFSFileNamesTests.swift#EFSFileNamesTests.testTheStateDoesNotNameTheTableThatLocatedTheFiles
+  it("does not name the table that located the files in the state's brackets", () => {
     const basis: MFSStateBasis = {
       reservedFiles: { kind: "notRead" },
       efs: { kind: "holdsFiles" },
@@ -337,8 +337,6 @@ describe("EFSFileNames rows", () => {
       decidedBy: "efs",
       efsFileTable: "18.0.10.2285",
     };
-    expect(fileSystemStateText("initialized", basis)).toBe(
-      "Initialized (EFS: holds files, by the Flash Image Tool 18.0.10.2285 table)"
-    );
+    expect(fileSystemStateText("initialized", basis)).toBe("Initialized (EFS: holds files)");
   });
 });

@@ -150,6 +150,31 @@ export interface SignedPackageExtension {
   readonly nvmCompatibility: number | undefined;
 }
 
+/**
+ * Tag `0x23` Signed Package Information v2 (`CSE_Ext_23`, MEA.py 4984) — what CSME 18 and later
+ * carry in place of `0x0F`: the partition's Version Control Number and its FPF Anti-Rollback
+ * Security Version Number. `fwType`/`fwSku` are raw (bits 0–2), and upstream does not read them
+ * yet. The `_Mod` rows are not decoded.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#SignedPackageV2Extension
+ */
+export interface SignedPackageV2Extension {
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#SignedPackageV2Extension.partitionName */
+  readonly partitionName: string;
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#SignedPackageV2Extension.vcn */
+  readonly vcn: number;
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#SignedPackageV2Extension.arbSvn */
+  readonly arbSvn: number;
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#SignedPackageV2Extension.usage */
+  readonly usage: number;
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#SignedPackageV2Extension.fwType */
+  readonly fwType: number;
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#SignedPackageV2Extension.fwSku */
+  readonly fwSku: number;
+  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#SignedPackageV2Extension.moduleCount */
+  readonly moduleCount: number;
+}
+
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#ModuleAttributesExtension */
 export interface ModuleAttributesExtension {
   /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#ModuleAttributesExtension.compression */
@@ -378,6 +403,12 @@ export interface CPDExtension {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#UserInfoExtension.rows
    */
   readonly userInfoRows?: readonly UserInfoRow[];
+  /**
+   * Tag 0x23, the CSME 18+ successor of 0x0F.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#CPDExtension.signedPackageV2
+   */
+  readonly signedPackageV2?: SignedPackageV2Extension;
 }
 
 // MARK: - Walking the chain
@@ -549,6 +580,10 @@ function decodeBlock(
         },
       };
     }
+    case 0x23:
+      // Only the unsuffixed header (upstream's `(0x23, "")`).
+      if (revised || !has(bytes, at, 0x28)) return {};
+      return { signedPackageV2: decodeSignedPackageV2(bytes, at) };
     case 0x04: {
       if (!has(bytes, at, 0x1c)) return {};
       return {
@@ -631,6 +666,25 @@ function decodeBlock(
       // whole of what is claimed, and it is still worth showing.
       return {};
   }
+}
+
+/**
+ * `CSE_Ext_23` Signed Package Information v2 (MEA.py 4984): PartitionName[4] @0x08, VCN @0x0C,
+ * ARBSVN @0x10, Usage u16 @0x14, FWType @0x16 and FWSKU @0x17 (bits 0–2 each), ModuleCount @0x18 —
+ * a 0x28 header, then the `_Mod` rows.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Partition/Extensions.swift#CPDExtensionParser.decodeSignedPackageV2
+ */
+function decodeSignedPackageV2(bytes: Uint8Array, at: number): SignedPackageV2Extension {
+  return {
+    partitionName: asciiTag(bytes, at + 0x08, 4),
+    vcn: u32(bytes, at + 0x0c),
+    arbSvn: u32(bytes, at + 0x10),
+    usage: u16(bytes, at + 0x14),
+    fwType: u8(bytes, at + 0x16) & 0x7,
+    fwSku: u8(bytes, at + 0x17) & 0x7,
+    moduleCount: u8(bytes, at + 0x18),
+  };
 }
 
 function decodePartitionInfo(
@@ -735,12 +789,17 @@ export interface ExtensionFacts {
   /** @upstream Packages/MEFirmware/Sources/MEFirmware/Partition/Extensions.swift#CPDExtensionParser.Hoist.arbSvn */
   readonly arbSvn: number | undefined;
   /**
-   * The first partition-information tag's version control number.
+   * The VCN of the last `CSE_Ext_03` or `CSE_Ext_23`, in chain order: upstream sets `vcn` from
+   * either outright, so the later block wins.
    *
-   * @upstream Packages/MEFirmware/Sources/MEFirmware/Partition/Extensions.swift#CPDExtensionParser.Hoist.vcn03
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Partition/Extensions.swift#CPDExtensionParser.Hoist.vcnDirect
    */
-  readonly vcnFromPartitionInfo: number | undefined;
-  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Partition/Extensions.swift#CPDExtensionParser.Hoist.vcn0F */
+  readonly vcnDirect: number | undefined;
+  /**
+   * The VCN of the last `CSE_Ext_0F`, which upstream takes only when neither of the above set one.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Partition/Extensions.swift#CPDExtensionParser.Hoist.vcn0F
+   */
   readonly vcnFromSignedPackage: number | undefined;
   /** @upstream Packages/MEFirmware/Sources/MEFirmware/Partition/Extensions.swift#CPDExtensionParser.Hoist.nvm */
   readonly nvmCompatibility: number | undefined;
@@ -751,7 +810,7 @@ export interface ExtensionFacts {
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Partition/Extensions.swift#CPDExtensionParser.hoist */
 export function extensionFacts(extensions: readonly CPDExtension[]): ExtensionFacts {
   let arbSvn: number | undefined;
-  let vcnFromPartitionInfo: number | undefined;
+  let vcnDirect: number | undefined;
   let vcnFromSignedPackage: number | undefined;
   let nvmCompatibility: number | undefined;
   let workstation: boolean | undefined;
@@ -766,12 +825,16 @@ export function extensionFacts(extensions: readonly CPDExtension[]): ExtensionFa
       // leaves what a revised one before it found, rather than clearing it.
       if (signed.nvmCompatibility !== undefined) nvmCompatibility = signed.nvmCompatibility;
     }
+    if (extension.signedPackageV2 !== undefined) {
+      arbSvn = extension.signedPackageV2.arbSvn;
+      vcnDirect = extension.signedPackageV2.vcn;
+    }
     if (extension.tag === 0x03 && extension.partitionInfo?.vcn !== undefined) {
-      vcnFromPartitionInfo = extension.partitionInfo.vcn;
+      vcnDirect = extension.partitionInfo.vcn;
     }
     if (extension.clientSystemInfo !== undefined) {
       workstation = extension.clientSystemInfo.workstation;
     }
   }
-  return { arbSvn, vcnFromPartitionInfo, vcnFromSignedPackage, nvmCompatibility, workstation };
+  return { arbSvn, vcnDirect, vcnFromSignedPackage, nvmCompatibility, workstation };
 }

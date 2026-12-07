@@ -41,10 +41,29 @@ export function oemCustomized(options: {
   readonly bytes: Uint8Array;
   readonly baseOffset: number;
 }): boolean {
-  return (
-    oemKeySigned(options.codePartition, options.bytes, options.baseOffset) ||
-    oemOrUnlockPartition(options)
-  );
+  return oemEvidence(options).length > 0;
+}
+
+/**
+ * What gives the answer its Yes, each fact once: `oem.key` for a real signing key, then the names
+ * of the populated `OEMP`/`UTOK`/`STKN` partitions in the order the inventories list them. Empty
+ * for a stock image. Upstream's own: MEA.py folds the three into one bool and says no more.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Engine/OEMDetector.swift#OEMDetector.evidence
+ */
+export function oemEvidence(options: {
+  readonly fpt: FPTResult | undefined;
+  readonly bootPartitions: readonly BootPartition[] | undefined;
+  readonly codePartition: CodePartition | undefined;
+  readonly bytes: Uint8Array;
+  readonly baseOffset: number;
+}): string[] {
+  const found: string[] = [];
+  if (oemKeySigned(options.codePartition, options.bytes, options.baseOffset)) found.push("oem.key");
+  for (const name of oemOrUnlockPartitions(options)) {
+    if (!found.includes(name)) found.push(name);
+  }
+  return found;
 }
 
 /**
@@ -102,12 +121,12 @@ function oemKeySigned(
   return false;
 }
 
-function oemOrUnlockPartition(options: {
+function oemOrUnlockPartitions(options: {
   readonly fpt: FPTResult | undefined;
   readonly bootPartitions: readonly BootPartition[] | undefined;
   readonly bytes: Uint8Array;
   readonly baseOffset: number;
-}): boolean {
+}): string[] {
   const { bytes, baseOffset } = options;
   const candidates = [
     ...(options.fpt?.partitions ?? []),
@@ -116,19 +135,21 @@ function oemOrUnlockPartition(options: {
       boot.entries.map((entry) => ({ ...entry, offset: entry.offset - baseOffset }))
     ),
   ];
-  return candidates.some((part) => {
-    if (part.name !== "OEMP" && part.name !== "UTOK" && part.name !== "STKN") return false;
-    if (part.empty || part.size <= 0) return false;
-    if (part.offset < 0 || part.offset >= bytes.length) return false;
-    // Only an entirely erased *full* 0x10 window disqualifies it, so a head cut
-    // short by the end of the region stays a candidate.
-    if (filledWith(bytes, part.offset, 0x10, 0xff)) return false;
-    const end = Math.min(part.offset + part.size, bytes.length);
-    return !(
-      part.name === "OEMP" &&
-      containsPlaceholder(bytes, part.offset, Math.min(part.offset + 0x50, end))
-    );
-  });
+  return candidates
+    .filter((part) => {
+      if (part.name !== "OEMP" && part.name !== "UTOK" && part.name !== "STKN") return false;
+      if (part.empty || part.size <= 0) return false;
+      if (part.offset < 0 || part.offset >= bytes.length) return false;
+      // Only an entirely erased *full* 0x10 window disqualifies it, so a head cut
+      // short by the end of the region stays a candidate.
+      if (filledWith(bytes, part.offset, 0x10, 0xff)) return false;
+      const end = Math.min(part.offset + part.size, bytes.length);
+      return !(
+        part.name === "OEMP" &&
+        containsPlaceholder(bytes, part.offset, Math.min(part.offset + 0x50, end))
+      );
+    })
+    .map((part) => part.name);
 }
 
 /**

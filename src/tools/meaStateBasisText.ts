@@ -1,6 +1,6 @@
 import type { MFSState, MFSStateBasis } from "@/firmware/me/models/firmwareFacts";
 import { mfsStateBasisIsIncomplete } from "@/firmware/me/models/firmwareFacts";
-import { titleText } from "@/tools/meaText";
+import { fileSystemStateReading } from "@/tools/fileSystemStateReading";
 
 /**
  * What the File System State was decided from, as short as it can be put: the state is the
@@ -29,13 +29,10 @@ export function fileSystemStateEvidence(_state: MFSState, basis: MFSStateBasis):
       }
       break;
     case "efs":
-      // A table MEA.py does not have located the files: say whose, so the reader knows this
-      // step is upstream's own.
-      clauses.push(
-        basis.efsFileTable === undefined
-          ? "EFS: holds files"
-          : `EFS: holds files, by the Flash Image Tool ${basis.efsFileTable} table`
-      );
+      // Which table located the files (`efsFileTable`) is not said here: a bench needs to know
+      // the EFS holds files, not whose table found them. The table is named on the EFS volume's
+      // own row in Full Info, and in the agent's `basis`.
+      clauses.push("EFS: holds files");
       break;
     case "configuration":
       clauses.push(`configuration: ${basis.configuration.join(", ")}`);
@@ -54,14 +51,11 @@ export function fileSystemStateEvidence(_state: MFSState, basis: MFSStateBasis):
 }
 
 /**
- * The row as one line for a copy of it: the state, then its evidence in brackets where there
- * is any.
+ * The row as one line for a copy of it: the word, then its evidence in brackets where there is
+ * any (`FileSystemStateReading.line`).
  *
  * @upstream Packages/MEPresentation/Sources/MEPresentation/MEAStateBasisText.swift#MEAText.fileSystemState
  */
 export function fileSystemStateText(state: MFSState, basis: MFSStateBasis | undefined): string {
-  const name = titleText(state);
-  if (basis === undefined) return name;
-  const evidence = fileSystemStateEvidence(state, basis);
-  return evidence.length === 0 ? name : `${name} (${evidence})`;
+  return fileSystemStateReading(state, basis).line;
 }

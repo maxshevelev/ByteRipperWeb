@@ -9,6 +9,7 @@ import {
   type MFITFileTable,
   mfitFileTable,
   mfitIntegrityFileIDs,
+  mfitNoneFindsAFile,
   mfitToolLabel,
 } from "@/firmware/me/data/mfitFileTables";
 import {
@@ -34,7 +35,7 @@ import {
 } from "@/firmware/me/engine/fwUpdateSupport";
 import { metAttributes } from "@/firmware/me/engine/huffmanNeed";
 import { selectOperationalManifest } from "@/firmware/me/engine/manifestSelection";
-import { fitConfiguration, oemCustomized } from "@/firmware/me/engine/oemDetector";
+import { fitConfiguration, oemEvidence } from "@/firmware/me/engine/oemDetector";
 import {
   METADATA_SIZE as EFS_METADATA_SIZE,
   efsDataArea,
@@ -342,6 +343,7 @@ function efsWithFiles(
       return extents === undefined ? file : { ...file, extents };
     }),
     ...(located.table === undefined ? {} : { fileTable: located.table }),
+    ...(located.emptyUnderEveryTable === true ? { emptyUnderEveryTable: true } : {}),
   };
 }
 
@@ -371,6 +373,14 @@ export interface EFSLocation {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Engine/MEFirmwareAnalyzer.swift#MEFirmwareAnalyzer.EFSLocation.table
    */
   readonly table: string | undefined;
+  /**
+   * No table was named, but every one that could have built the volume finds it
+   * empty, and its bytes hold nothing else (`mfitNoneFindsAFile`): `entries` is
+   * empty, and so are the files read through it.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Engine/MEFirmwareAnalyzer.swift#MEFirmwareAnalyzer.EFSLocation.emptyUnderEveryTable
+   */
+  readonly emptyUnderEveryTable?: boolean;
 }
 
 /**
@@ -379,7 +389,9 @@ export interface EFSLocation {
  * and, where that names nothing or reaches the volume only through a platform
  * it had to assume, a Flash Image Tool table that fits the data area
  * (`chooseMFITFileTable`, CSME only). `undefined` when neither does — the
- * volume is then left unnamed.
+ * volume is then left unnamed — unless every tool's table that could have
+ * built it finds it empty: then it is known to hold no file
+ * (`EFSLocation.emptyUnderEveryTable`).
  *
  * For a generation the tools' tables cover (CSME 18 and later), an assumed
  * platform is another generation's table: when no tool's table is confirmed,
@@ -427,7 +439,7 @@ export function locateEFSFiles(options: {
   }
   if (!((located === undefined || assumedPlatform) && family === "csme")) return located;
   const tables = options.tables ?? allMFITFileTables();
-  const chosen = chooseMFITFileTable({
+  const query = {
     from: tables,
     dataArea: area,
     dictionary: mfsDictionary >= 0 ? mfsDictionary : volume.dictionary,
@@ -435,7 +447,8 @@ export function locateEFSFiles(options: {
     committedPages: volume.dataPagesCommitted,
     reservedPages: volume.dataPagesReserved,
     firmware,
-  });
+  };
+  const chosen = chooseMFITFileTable(query);
   if (chosen !== undefined) {
     return {
       entries: chosen.entries,
@@ -444,10 +457,57 @@ export function locateEFSFiles(options: {
       table: chosen.id,
     };
   }
+  // Ours: a volume as the tool builds it, never booted, confirms no table —
+  // but when every table that could have built it reads it as empty, and its
+  // bytes hold nothing else, it is known to hold no file: Configured, not
+  // Undetermined.
+  if (mfitNoneFindsAFile(query)) {
+    return {
+      entries: [],
+      protected: new Set(),
+      platform: mfsPlatform,
+      table: undefined,
+      emptyUnderEveryTable: true,
+    };
+  }
   if (assumedPlatform && tables.some((table) => table.tool.major === firmware.major)) {
     return undefined;
   }
   return located;
+}
+
+/**
+ * The structural findings an EFS volume raises, upstream's list (Issue 15) but
+ * for `Revision`, which counts the System page's moves: 1 as the tool builds
+ * the volume, one more each time the firmware starts the other slot. Only 0 is
+ * not a value it takes.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Engine/MEFirmwareAnalyzer.swift#MEFirmwareAnalyzer.efsDefects
+ */
+export function efsDefects(efs: EFSVolume): string[] {
+  const defects: string[] = [];
+  if (efs.systemPageCount !== 1) {
+    defects.push(`detected ${efs.systemPageCount} System page(s), expected 1`);
+  }
+  if (!efs.scratchPagesEmpty) defects.push("data in Empty/Scratch page(s)");
+  if (efs.revision === 0 || efs.unknown1 !== 2) {
+    defects.push(
+      `Revision,Unknown1 = 0x${efs.revision.toString(16).toUpperCase()},` +
+        `0x${efs.unknown1.toString(16).toUpperCase()}, expected Revision ≥ 0x1 and 0x2`
+    );
+  }
+  if (!efs.systemHeaderCRCValid) defects.push("System Page Header CRC-32 is INVALID");
+  if (!efs.firstIndexPaddingEmpty) defects.push("data in System Page 1st Index Area Padding");
+  if (!efs.indexesCRCValid) defects.push("System Page Indexes CRC-32 is INVALID");
+  if (!efs.dataPageCountMatchesSystem) {
+    defects.push(
+      `detected ${efs.dataPageCount} Data Page(s), ` +
+        `expected ${efs.dataPagesCommitted + efs.dataPagesReserved}`
+    );
+  }
+  if (!efs.dataPageHeaderCRCsValid) defects.push("a Data Page Header CRC-32 is INVALID");
+  if (!efs.dataPageFooterCRCsValid) defects.push("a Data Page Footer CRC-32 is INVALID");
+  return defects;
 }
 
 /**
@@ -864,7 +924,12 @@ function analyze(
       message:
         "RSA public key not found in the firmware database; variant could not be determined.",
     });
-  } else if (identity.databaseName === undefined) {
+  } else if (
+    identity.databaseName === undefined &&
+    // Ours, past upstream: not said of a generation newer than any key or firmware row the
+    // database holds (CSME 18+ against a database that stops at 16) — it could not be in it.
+    !beyondDatabase(database, identity.variant, identity.major)
+  ) {
     issues.push({ id: 3, severity: "note", message: "This firmware is not in the database." });
   }
   // The LZMA half: every module whose `.met` advertises LZMA and no encryption
@@ -1004,7 +1069,7 @@ function analyze(
     bytes,
   });
 
-  const oem = oemCustomized({
+  const oemFound = oemEvidence({
     fpt,
     bootPartitions: boots,
     codePartition,
@@ -1267,10 +1332,14 @@ function analyze(
     efsVolumeForWalk?.fileTable === undefined
       ? undefined
       : mfitFileTable(efsVolumeForWalk.fileTable);
-  const fileSystemState =
-    efsTool === undefined
-      ? decided
-      : { ...decided, basis: { ...decided.basis, efsFileTable: mfitToolLabel(efsTool) } };
+  const fileSystemState = {
+    ...decided,
+    basis: {
+      ...decided.basis,
+      ...(efsTool === undefined ? {} : { efsFileTable: mfitToolLabel(efsTool) }),
+      ...(efsVolumeForWalk?.emptyUnderEveryTable === true ? { efsEmptyUnderEveryTable: true } : {}),
+    },
+  };
 
   // The facts a repair bench asks that MEAnalyzer does not print (`benchFacts.ts`).
   const bench = readBenchFacts({
@@ -1363,7 +1432,7 @@ function analyze(
     arbSvn: facts.arbSvn,
     // The partition's own number where the chain gives one, then the signed
     // package's, then the pre-CSE manifest's own field.
-    vcn: facts.vcnFromPartitionInfo ?? facts.vcnFromSignedPackage ?? manifest.vcn,
+    vcn: facts.vcnDirect ?? facts.vcnFromSignedPackage ?? manifest.vcn,
     nvmCompatibility: facts.nvmCompatibility,
     workstationSupport: facts.workstation,
     rsaSignatureValid,
@@ -1384,7 +1453,8 @@ function analyze(
       identity.family === "me" && identity.major === 7
         ? blacklist(bytes, manifest.base)
         : undefined,
-    oemCustomized: oem,
+    oemCustomized: oemFound.length > 0,
+    oemCustomizationEvidence: oemFound,
     fwUpdateSupport: fwUpdate,
     independentFirmware: independent.length === 0 ? undefined : independent,
     mfsVolume,
@@ -1722,32 +1792,10 @@ function decodeFileSystems(
         severity: "warning",
         message:
           `Skipped EFS partition at 0x${lowerHex(efsRegion.offset)}: ` +
-          "unrecognizable format (no leading System page).",
+          "unrecognizable format (no System page).",
       });
     } else {
-      const efs = efsVolume;
-      const defects: string[] = [];
-      if (efs.systemPageCount !== 1) {
-        defects.push(`detected ${efs.systemPageCount} System page(s), expected 1`);
-      }
-      if (!efs.scratchPagesEmpty) defects.push("data in Empty/Scratch page(s)");
-      if (efs.revision !== 1 || efs.unknown1 !== 2) {
-        defects.push(
-          `Revision,Unknown1 = 0x${efs.revision.toString(16).toUpperCase()},` +
-            `0x${efs.unknown1.toString(16).toUpperCase()}, expected 0x1,0x2`
-        );
-      }
-      if (!efs.systemHeaderCRCValid) defects.push("System Page Header CRC-32 is INVALID");
-      if (!efs.firstIndexPaddingEmpty) defects.push("data in System Page 1st Index Area Padding");
-      if (!efs.indexesCRCValid) defects.push("System Page Indexes CRC-32 is INVALID");
-      if (!efs.dataPageCountMatchesSystem) {
-        defects.push(
-          `detected ${efs.dataPageCount} Data Page(s), ` +
-            `expected ${efs.dataPagesCommitted + efs.dataPagesReserved}`
-        );
-      }
-      if (!efs.dataPageHeaderCRCsValid) defects.push("a Data Page Header CRC-32 is INVALID");
-      if (!efs.dataPageFooterCRCsValid) defects.push("a Data Page Footer CRC-32 is INVALID");
+      const defects = efsDefects(efsVolume);
       if (defects.length > 0) {
         fsIssues.push({
           id: 15,
@@ -2553,4 +2601,10 @@ function signatureVerdict(manifest: Manifest, bytes: Uint8Array): boolean | unde
     signature,
     protectedData,
   })?.valid;
+}
+
+/** Whether the image's generation is newer than anything the database knows of its variant. */
+function beyondDatabase(database: MEADatabase, variant: string, major: number): boolean {
+  const newest = database.newestKnownMajor(variant);
+  return newest !== undefined && major > newest;
 }

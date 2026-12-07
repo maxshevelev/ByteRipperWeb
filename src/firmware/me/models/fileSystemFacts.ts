@@ -490,6 +490,23 @@ export interface EFSVolume {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#EFSVolume.fileTable
    */
   readonly fileTable?: string | undefined;
+  /**
+   * Pages whose header is all zero: the slot the System page moved away from on
+   * a volume the firmware has run on (`efsPageKind`). Absent on a payload
+   * written before the field existed.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#EFSVolume.retiredSystemPageCount
+   */
+  readonly retiredSystemPageCount?: number | undefined;
+  /**
+   * True when no table could be named for the volume but every Flash Image Tool
+   * table that could have built it reads it as empty, and its bytes hold nothing
+   * else (`mfitNoneFindsAFile`): `files` is then `[]` because the volume is known
+   * to hold none. Absent otherwise.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#EFSVolume.emptyUnderEveryTable
+   */
+  readonly emptyUnderEveryTable?: boolean | undefined;
 }
 
 /**

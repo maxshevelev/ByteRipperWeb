@@ -7,11 +7,13 @@ import {
   allMFITFileTables,
   chooseMFITFileTable,
   decodeMFITFileTables,
+  holdsOnlyUnwrittenMetadata,
   MFIT_PAGE_DATA_SIZE,
   type MFITFileTable,
   mfitFileTable,
   mfitFileTableFailure,
   mfitIntegrityFileIDs,
+  mfitNoneFindsAFile,
   mfitToolLabel,
   mfitWrittenFiles,
 } from "@/firmware/me/data/mfitFileTables";
@@ -247,6 +249,52 @@ describe("choosing a table", () => {
       entries: renamed,
     };
     expect(choose([one, other])).toBeUndefined();
+  });
+});
+
+describe("a volume no table names", () => {
+  // A never-booted volume names no table, but when every table that could have built it finds it
+  // empty, it is known to hold no file. With no candidate, or one that finds a file, nothing is
+  // known that way.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MFITFileTableTests.swift#MFITFileTableTests.testAVolumeEveryCandidateFindsEmptyHoldsNoFile
+  it("knows a volume every candidate finds empty to hold no file", () => {
+    const empty = new Uint8Array(18 * MFIT_PAGE_DATA_SIZE).fill(0xff);
+    const tables = allMFITFileTables();
+    const firmware = (major: number): FITVersion => ({
+      major,
+      minor: 0,
+      hotfix: 5,
+      build: 2066,
+    });
+    const query = (area: Uint8Array, major = 18) => ({
+      from: tables,
+      dataArea: area,
+      dictionary: 0x0a,
+      revision: 1,
+      committedPages: 12,
+      reservedPages: 6,
+      firmware: firmware(major),
+    });
+    const none = (area: Uint8Array, major = 18) => mfitNoneFindsAFile(query(area, major));
+    expect(chooseMFITFileTable(query(empty))).toBeUndefined();
+    expect(none(empty)).toBe(true);
+    expect(none(empty, 22)).toBe(false);
+    const slots = empty.slice();
+    slots.set([0xff, 0xff, 0x6c, 0x2d], 0x100);
+    expect(none(slots)).toBe(true);
+    const stray = empty.slice();
+    stray.set([0x20, 0x00, 0x12, 0x34], 0x100);
+    expect(none(stray)).toBe(false);
+    expect(holdsOnlyUnwrittenMetadata(slots)).toBe(true);
+    const lowFF = empty.slice();
+    lowFF.set([0xff, 0x01, 0x6c, 0xff, 0x5a, 0x5a, 0x5a, 0x5a], 0x100);
+    expect(holdsOnlyUnwrittenMetadata(lowFF)).toBe(false);
+    expect(holdsOnlyUnwrittenMetadata(Uint8Array.from([0x6c, 0x2d, 0xff]))).toBe(false);
+    const written = empty.slice();
+    const smip = 3 * MFIT_PAGE_DATA_SIZE + 132;
+    written[smip] = 0x10;
+    written[smip + 1] = 0x00;
+    expect(none(written)).toBe(false);
   });
 });
 

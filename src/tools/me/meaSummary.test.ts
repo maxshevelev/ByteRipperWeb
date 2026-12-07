@@ -16,6 +16,7 @@ import {
   PENDING,
   shown,
   summaryValueText,
+  verdict,
 } from "@/tools/me/meaSummary";
 import {
   analysisWith,
@@ -86,7 +87,7 @@ describe("the primary table, filled in", () => {
       "ARB Security Version Number",
       "Version Control Number",
       "Production Ready",
-      "OEM Configuration",
+      "OEM Signing / Unlock",
       "FWUpdate Support",
       "Date",
       "File System State",
@@ -116,7 +117,7 @@ describe("the primary table, filled in", () => {
     expect(value("ARB Security Version Number", rows)).toEqual(shown("2"));
     expect(value("Version Control Number", rows)).toEqual(shown("7"));
     expect(value("Production Ready", rows)).toEqual(shown("Yes"));
-    expect(value("OEM Configuration", rows)).toEqual(COMING_SOON);
+    expect(value("OEM Signing / Unlock", rows)).toEqual(COMING_SOON);
     expect(value("FWUpdate Support", rows)).toEqual(shown("No"));
     expect(value("Date", rows)).toEqual(shown("2018-05-06"));
     expect(value("File System State", rows)).toEqual(shown("Initialized"));
@@ -138,17 +139,25 @@ describe("the primary table, filled in", () => {
   });
 
   // @upstream Modules/MEATool/Tests/MEAToolTests/MEASummaryTests.swift#MEASummaryTests.testOEMConfigurationRowSaysYesOrNo
-  it("says Yes or No for OEM Configuration, only for the OEM families", () => {
-    expect(value("OEM Configuration", tableRows(identified({ oemCustomized: true })))).toEqual(
+  it("says Yes or No for OEM Signing / Unlock, only for the OEM families", () => {
+    expect(value("OEM Signing / Unlock", tableRows(identified({ oemCustomized: true })))).toEqual(
       shown("Yes")
     );
-    expect(value("OEM Configuration", tableRows(identified({ oemCustomized: false })))).toEqual(
+    // What made the Yes is said in brackets.
+    const why = tableRows(
+      identified({ oemCustomized: true, oemCustomizationEvidence: ["oem.key", "UTOK"] })
+    );
+    expect(value("OEM Signing / Unlock", why)).toEqual(verdict("Yes", "oem.key, UTOK"));
+    expect(text("OEM Signing / Unlock", why)).toBe("Yes (oem.key, UTOK)");
+    // Not upstream's name: Full Info's OEM Configuration is the FITC partition.
+    expect(value("OEM Configuration", why)).toBeUndefined();
+    expect(value("OEM Signing / Unlock", tableRows(identified({ oemCustomized: false })))).toEqual(
       shown("No")
     );
-    expect(value("OEM Configuration", tableRows(identified()))).toEqual(COMING_SOON);
+    expect(value("OEM Signing / Unlock", tableRows(identified()))).toEqual(COMING_SOON);
     expect(
       value(
-        "OEM Configuration",
+        "OEM Signing / Unlock",
         tableRows(identified({ family: "me", variant: "ME", oemCustomized: true }))
       )
     ).toBeUndefined();
@@ -191,8 +200,8 @@ describe("the primary table, filled in", () => {
   });
 
   // The Summary states what the File System State rests on in brackets on its own row — one
-  // line, in the same words as Full Info — and a state an unread EFS left standing is not green.
-  // The case is a dump whose EFS system page was erased: Configured from the FITC alone.
+  // line, in the same words as Full Info — and a state an unread EFS left unknown is not said.
+  // The case is a dump whose EFS system page was erased: the FITC alone says only that it is configured.
   // @upstream Modules/MEATool/Tests/MEAToolTests/MEASummaryTests.swift#MEASummaryTests.testTheStateCarriesWhatItRestsOn
   it("carries what the File System State rests on in brackets on its own row", () => {
     const basis = (efs: MFSStateEFS): MFSStateBasis => ({
@@ -205,14 +214,14 @@ describe("the primary table, filled in", () => {
     const rows = tableRows(identified({ mfsState: "configured", mfsStateBasis: unread }));
     expect(value("File System State", rows)).toEqual({
       kind: "verdict",
-      text: "Configured",
+      text: "Undetermined",
       evidence: "configuration: FITC; EFS: unreadable",
     });
     expect(text("File System State", rows)).toBe(
-      "Configured (configuration: FITC; EFS: unreadable)"
+      "Undetermined (configuration: FITC; EFS: unreadable)"
     );
-    // An incomplete state is not green.
-    expect(tone("File System State", rows)).toBe("caution");
+    // An unknown state has no state's colour.
+    expect(tone("File System State", rows)).toBe("standard");
     // The basis is in the brackets now.
     expect(value("State basis", rows)).toBeUndefined();
 
@@ -465,7 +474,7 @@ describe("what is promised and what is kept off the table", () => {
       "ARB Security Version Number",
       "Version Control Number",
       "Production Ready",
-      "OEM Configuration",
+      "OEM Signing / Unlock",
       "FWUpdate Support",
       "Date",
       "File System State",

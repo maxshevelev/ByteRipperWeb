@@ -151,6 +151,21 @@ describe("analyzeMeRegion", () => {
     expect(result.issues.map((one) => one.id)).toEqual([3]);
   });
 
+  // A generation newer than every key and row the database holds could not have a row in it, so
+  // the note is not given. Here the image is 15, the key's note says 14.5 and the CSME section's
+  // one row is a 14.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/IdentificationTests.swift#IdentificationTests.testNoNoteForAGenerationTheDatabaseDoesNotCover
+  it("gives no note for a generation the database does not cover", () => {
+    const text = csmeDatabaseText({ signature: UNKNOWN_SIGNATURE_HASH })
+      .replace("(15.40 PRD)", "(14.5 PRD)")
+      .replace("15.40.37.3121_SVR", "14.5.12.1500_SVR");
+    const result = analyze(text, region());
+
+    expect(result.family).toBe("csme");
+    expect(result.databaseName).toBeUndefined();
+    expect(result.issues.map((one) => one.id)).toEqual([]);
+  });
+
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/FirmwareAnalysisTests.swift#AnalyzerTests.testAnalyzeWithoutFPTNotesAbsence
   it("notes a region with no partition table", () => {
     const result = analyzeMeRegion({ bytes: manifest() });

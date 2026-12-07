@@ -1,8 +1,3 @@
-import {
-  type MFSState,
-  type MFSStateBasis,
-  mfsStateBasisIsIncomplete,
-} from "@/firmware/me/models/firmwareFacts";
 import type {
   BootGuardProfile,
   HardwareBinding,
@@ -22,46 +17,8 @@ import type { ToolValueTone } from "@/tools/toolValueTone";
  * @upstream Packages/MEPresentation/Sources/MEPresentation/MEATones.swift#MEATones
  */
 
-/**
- * The File System State's tone, before what it rests on is known. The two settled states — the volume has no
- * files yet (`unconfigured`) and it is fully set up (`configured`) — read as
- * green; a volume mid-lifecycle (`initialized`) is brown; a failed decode
- * (`error`) is red.
- *
- * @upstream Packages/MEPresentation/Sources/MEPresentation/MEATones.swift#MEATones.fileSystemState
- */
-export function fileSystemState(state: MFSState): ToolValueTone {
-  switch (state) {
-    case "unconfigured":
-    case "configured":
-      return "good";
-    case "initialized":
-      return "caution";
-    case "error":
-      return "bad";
-  }
-}
-
-/**
- * The File System State's tone once what it rests on is known. A state a step that could not be
- * taken left standing — an EFS partition that could not be read, whose files would have made it
- * Initialized — is not a settled one, and green would say it is: it reads as a caution at best,
- * and keeps red where the state itself is an error.
- *
- * @upstream Packages/MEPresentation/Sources/MEPresentation/MEATones.swift#MEATones.fileSystemState
- */
-export function fileSystemStateWithBasis(
-  state: MFSState,
-  basis: MFSStateBasis | undefined
-): ToolValueTone {
-  const own = fileSystemState(state);
-  if (basis === undefined || !mfsStateBasisIsIncomplete(basis)) return own;
-  return own === "bad" ? "bad" : "caution";
-}
-
-// The State basis row has no tone of its own any more: it is drawn in brackets on the state's
-// row, in the ordinary font and colour, and the caution for a step that could not be taken sits on
-// the state itself (`fileSystemStateWithBasis`).
+// The File System State's tone is not here: its word and its colour are one reading
+// (`fileSystemStateReading`), so that neither can be changed without the other.
 
 /**
  * The Manufacturing row's tone. A machine that will **not** close Manufacturing boots on and

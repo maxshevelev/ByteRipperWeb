@@ -177,18 +177,9 @@ export function chooseMFITFileTable(options: {
   readonly reservedPages: number;
   readonly firmware: FITVersion;
 }): MFITFileTable | undefined {
-  const { dataArea, dictionary, revision, committedPages, reservedPages, firmware } = options;
+  const { dataArea, firmware } = options;
   const fitting: { readonly table: MFITFileTable; readonly written: readonly WrittenFile[] }[] = [];
-  for (const table of options.from ?? allMFITFileTables()) {
-    if (
-      table.tool.major !== firmware.major ||
-      table.dictionary !== dictionary ||
-      table.revision !== revision ||
-      table.committedPages !== committedPages ||
-      table.reservedPages !== reservedPages
-    ) {
-      continue;
-    }
+  for (const table of mfitCandidates(options)) {
     const written = mfitWrittenFiles(table, dataArea);
     if (written === undefined || written.length === 0) continue;
     fitting.push({ table, written });
@@ -210,6 +201,83 @@ export function chooseMFITFileTable(options: {
     }
   }
   return nearest?.table;
+}
+
+/**
+ * True when the volume is known to hold no file, though no table can be named
+ * for it: there are candidates, every one fits the area and finds no file
+ * written, and the area itself holds nothing but erased bytes and unwritten
+ * metadata (`holdsOnlyUnwrittenMetadata`), so a file the candidates do not place
+ * is not missed. False with no candidate: then nothing is known.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.noneFindsAFile
+ */
+export function mfitNoneFindsAFile(options: {
+  readonly from?: readonly MFITFileTable[];
+  readonly dataArea: Uint8Array;
+  readonly dictionary: number;
+  readonly revision: number;
+  readonly committedPages: number;
+  readonly reservedPages: number;
+  readonly firmware: FITVersion;
+}): boolean {
+  const found = mfitCandidates(options);
+  return (
+    found.length > 0 &&
+    found.every((table) => mfitWrittenFiles(table, options.dataArea)?.length === 0) &&
+    holdsOnlyUnwrittenMetadata(options.dataArea)
+  );
+}
+
+/**
+ * True when every byte of the area is erased (0xFF) except the second half of
+ * unwritten file metadata: the Flash Image Tool lays out every file slot with a
+ * `Size` of 0xFFFF and a written 16-bit word beside it, so an empty volume holds
+ * runs of at most two non-erased bytes, each right after a 0xFFFF. A written
+ * file's `Size` is under 0xFF00, so its high byte joins the word beside it in a
+ * run of three or more.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.holdsOnlyUnwrittenMetadata
+ */
+export function holdsOnlyUnwrittenMetadata(area: Uint8Array): boolean {
+  let index = 0;
+  while (index < area.length) {
+    if (area[index] === 0xff) {
+      index += 1;
+      continue;
+    }
+    let end = index;
+    while (end < area.length && area[end] !== 0xff) end += 1;
+    if (end - index > 2 || index < 2 || area[index - 1] !== 0xff || area[index - 2] !== 0xff) {
+      return false;
+    }
+    index = end;
+  }
+  return true;
+}
+
+/**
+ * The tables of the firmware's own generation for the volume's dictionary and
+ * EFST revision that commit and reserve its page counts.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.candidates
+ */
+function mfitCandidates(options: {
+  readonly from?: readonly MFITFileTable[];
+  readonly dictionary: number;
+  readonly revision: number;
+  readonly committedPages: number;
+  readonly reservedPages: number;
+  readonly firmware: FITVersion;
+}): MFITFileTable[] {
+  return (options.from ?? allMFITFileTables()).filter(
+    (table) =>
+      table.tool.major === options.firmware.major &&
+      table.dictionary === options.dictionary &&
+      table.revision === options.revision &&
+      table.committedPages === options.committedPages &&
+      table.reservedPages === options.reservedPages
+  );
 }
 
 /**
