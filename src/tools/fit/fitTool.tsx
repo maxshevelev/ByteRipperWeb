@@ -78,6 +78,7 @@ import { PaneDivider } from "@/ui/shell/PaneDivider";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { RowMarkIcon } from "@/ui/toolPanel/RowMarkIcon";
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
+import { roomTarget, rowTopIn, useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
 import { ToolDetail } from "@/ui/toolPanel/ToolDetail";
 import { ToolRowMarksLegend, useShowsMarkings } from "@/ui/toolPanel/ToolRowMarksLegend";
 import { ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
@@ -703,6 +704,8 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
   // CPUIDs, so the motion places every row where it was measured, not by its index.
   const tableRef = useRef<HTMLTableElement | null>(null);
   const motion = useTreeMotion(outline, outlineRowKey, tableRef, ROW_HEIGHT, listElement);
+  /** Room made before a microcode opens near the table's end (`roomBeforeOpening.ts`). */
+  const room = useRoomBeforeOpening(listElement);
 
   /**
    * The outline row that reads as chosen: the entry in focus.
@@ -749,10 +752,34 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.outlineViewItemDidExpand
    * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.outlineViewItemDidCollapse
    */
-  const toggle = useCallback((row: FITOutlineRow) => {
-    if (!row.expandable) return;
-    setOpenings((now) => withOpening(now, row.item, !row.isOpen));
-  }, []);
+  const toggle = useCallback(
+    (row: FITOutlineRow) => {
+      if (!row.expandable) return;
+      const flip = () => setOpenings((now) => withOpening(now, row.item, !row.isOpen));
+      const element = listElement.current;
+      const line = element?.querySelector<HTMLElement>(`[${ROW_KEY_ATTRIBUTE}="${row.id}"]`);
+      const entry = entryOf(row.item);
+      if (row.isOpen || element === null || line === null || line === undefined || !entry) {
+        flip();
+        return;
+      }
+      // What a microcode opens into: the plate of its CPUIDs, a line each.
+      const childrenHeight = cpuidLines(entry).length * CPUID_LINE_HEIGHT + CPUID_PLATE_PADDING;
+      room.openWithRoom({
+        target: roomTarget({
+          scrollTop: element.scrollTop,
+          clientHeight: element.clientHeight,
+          headerHeight: element.querySelector<HTMLElement>("thead")?.offsetHeight ?? 0,
+          rowTop: rowTopIn(element, line),
+          rowHeight: line.offsetHeight,
+          childrenHeight,
+        }),
+        room: childrenHeight,
+        open: flip,
+      });
+    },
+    [entryOf, room.openWithRoom]
+  );
 
   /**
    * A CPUID's `ⓘ`: the processors behind it, in a popover off the `ⓘ`.
@@ -984,6 +1011,8 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
                 ))}
               </tbody>
             </table>
+            {/* Room below the end while the table scrolls to where a microcode's CPUIDs will be. */}
+            {room.reserve > 0 && <div aria-hidden="true" style={{ height: room.reserve }} />}
           </div>
 
           <ToolRowMarksLegend
@@ -1287,6 +1316,10 @@ function FitCpuidLines({
 
 /** One row's height, which a row not measured is placed by. */
 const ROW_HEIGHT = 22;
+
+/** A CPUID line's height under a microcode, and the plate's padding (`.fit-cpuid-line`). */
+const CPUID_LINE_HEIGHT = 20;
+const CPUID_PLATE_PADDING = 5;
 
 /** An outline row's key, which the rows' motion follows it by. */
 const outlineRowKey = (row: FITOutlineRow): string => row.id;

@@ -78,6 +78,7 @@ import { ColumnResizer } from "@/ui/toolPanel/ColumnResizer";
 import { columnTemplate, type TableColumn, useColumnWidths } from "@/ui/toolPanel/columnWidths";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
+import { roomTarget, rowTopIn, useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
 import {
   DetailFields,
   detailSelectionHandlers,
@@ -566,15 +567,48 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     [context]
   );
 
-  const toggle = useCallback((node: MEANode) => {
-    const key = keyOf(node.path);
-    setOpen((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
+  /** Room made before a row opens near the tree's end (`roomBeforeOpening.ts`). */
+  const room = useRoomBeforeOpening(treeRef);
+  const openRef = useRef(open);
+  openRef.current = open;
+  /**
+   * A row opened or shut by the reader. One whose rows would open below what is seen is held
+   * shut while the tree scrolls to where they will be.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.outlineView
+   */
+  const toggle = useCallback(
+    (node: MEANode) => {
+      const key = keyOf(node.path);
+      const flip = () =>
+        setOpen((current) => {
+          const next = new Set(current);
+          if (next.has(key)) next.delete(key);
+          else next.add(key);
+          return next;
+        });
+      const element = treeRef.current;
+      const row = element?.querySelector<HTMLElement>(`[${ROW_KEY_ATTRIBUTE}="${key}"]`);
+      if (openRef.current.has(key) || element === null || row === null || row === undefined) {
+        flip();
+        return;
+      }
+      const childrenHeight = rowsOf(node.children, openRef.current).length * ROW_HEIGHT;
+      room.openWithRoom({
+        target: roomTarget({
+          scrollTop: element.scrollTop,
+          clientHeight: element.clientHeight,
+          headerHeight: element.querySelector<HTMLElement>(".me-tree-head")?.offsetHeight ?? 0,
+          rowTop: rowTopIn(element, row),
+          rowHeight: row.offsetHeight,
+          childrenHeight,
+        }),
+        room: childrenHeight,
+        open: flip,
+      });
+    },
+    [room.openWithRoom]
+  );
 
   const showRow = useCallback((key: string) => {
     // After the render that put the row in the list.
@@ -939,6 +973,8 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
                     onOpen={openRow}
                   />
                 ))}
+                {/* Room below the end while the tree scrolls to where a row's rows will be. */}
+                {room.reserve > 0 && <div aria-hidden="true" style={{ height: room.reserve }} />}
               </div>
 
               <ToolRowMarksLegend

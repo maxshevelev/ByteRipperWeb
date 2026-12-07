@@ -5814,6 +5814,7 @@
         "src/ui/toolPanel/RowMarkIcon.tsx",
         "src/ui/toolPanel/ToolRowMarksLegend.tsx",
         "src/ui/toolPanel/treeMotion.ts",
+        "src/ui/toolPanel/roomBeforeOpening.ts",
         "src/tools/toolZoneSelection.ts",
         "src/state/parkedToolState.ts",
         "src/tools/toolParkedState.ts"
@@ -5821,14 +5822,11 @@
       "status": "in-progress",
       "note": "The tool seam: ToolModule and ToolSession are a module object and its View component; ToolHost is the ToolContext plus the stores a tool reads; transactions and zones are ported with their tests, and the seam is both ways — `ToolSession.zoneSelected` comes back as a request left in a store (toolZoneSelection.ts) because a React panel cannot be called. The row marks a firmware panel dresses its rows with, and the legend that explains them, are here too (ROW_MARKS.md): ToolRowMarks and ToolRowMarkStyle are the value, the catalogue and the symbols (toolRowMarks.ts, toolRowMarkStyle.ts), the legend is a React component that takes its room in the panel's own pane (ToolRowMarksLegend.tsx), and what upstream draws in ToolPanelRowView and ToolPanelTable becomes attributes on the row element and icons inside it (RowMarks.tsx, RowMarkIcon.tsx) read by the rules in src/app/app.css.",
       "unported": {
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolOutlineMotion.swift#ToolOutlineMotion.shouldExpand": "later — room made before a row opens: a row whose rows would open below the view is held shut while the table scrolls to where they will be. useTreeMotion (treeMotion.ts) opens the row where it stands; G129 in GAPS.md",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolOutlineMotion.swift#ToolOutlineMotion*": "n/a — the web has always had one motion for every tree, useTreeMotion (treeMotion.ts): it measures each change after it lands and plays it from where the rows were, so no queue of changes, no held key and no held height are needed; a fold near the end keeps its fading rows in the list (exitingExtent) and glides to the new end with them",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelClickViews.swift#ToolPanelOutlineView.heldHeight": "n/a — the list keeps its fading rows in its height (exitingExtent)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelClickViews.swift#ToolPanelOutlineView.holdsKey": "n/a — a key moves over the rows in state, which are already where they will be",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelClickViews.swift#ToolPanelOutlineView.keyDown": "n/a — a key moves over the rows in state, which are already where they will be",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelClickViews.swift#ToolPanelOutlineView.setFrameSize": "n/a — the list keeps its fading rows in its height (exitingExtent)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolOutlineMotionTests.swift#ToolOutlineMotionTests.testRoomIsMadeOnlyForRowsThatWouldOpenOffScreen": "later — with ToolOutlineMotion.shouldExpand",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolOutlineMotionTests.swift#ToolOutlineMotionTests.testRoomCountsTheDelegatesHeightsUnlessTheCountIsGiven": "later — with ToolOutlineMotion.shouldExpand",
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolOutlineMotionTests.swift#ToolOutlineMotionTests.*": "n/a — tests of the queue of changes and the held key, which the web does not need (see ToolOutlineMotion*)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.isReadOnly": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.caret": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
@@ -5939,6 +5937,7 @@
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarksLegend+Pane.swift": [
           "src/ui/toolPanel/ToolRowMarksLegend.tsx",
         "src/ui/toolPanel/treeMotion.ts",
+        "src/ui/toolPanel/roomBeforeOpening.ts",
           "src/app/app.css"
         ],
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift": [

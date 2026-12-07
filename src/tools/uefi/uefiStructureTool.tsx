@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentToolError } from "@/core/agent/agentTool";
 import { TOPIC } from "@/core/help/helpIds";
 import { L, LocalizedText, localized } from "@/core/localization/localization";
@@ -139,6 +139,7 @@ import {
 } from "@/ui/toolPanel/columnWidths";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
+import { useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
 import { forgetTableFolds, ToolDetail } from "@/ui/toolPanel/ToolDetail";
 import { ToolRowMarksLegend, useShowsMarkings } from "@/ui/toolPanel/ToolRowMarksLegend";
 import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
@@ -461,15 +462,6 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
   /** A row to bring into view with what it holds, once its branch is there. */
   const [showStretchOf, setShowStretchOf] = useState<string | undefined>(undefined);
   /**
-   * Rows of room the list keeps below its end while it scrolls to where a row's rows will
-   * be: the row opens when the table stands still, and the room is given back.
-   *
-   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.opensAfterMakingRoom
-   */
-  const [reservedRows, setReservedRows] = useState(0);
-  /** A scroll making room for rows about to open, and the opening it ends in. */
-  const [room, setRoom] = useState<{ readonly target: number; readonly open: () => void }>();
-  /**
    * The reveal reached empty padding the tree hides: the way to it, while the reader is asked
    * whether to show it.
    *
@@ -736,6 +728,12 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
   const spacerRef = useRef<HTMLDivElement | null>(null);
   const motion = useTreeMotion(rows, rowKeyOf, spacerRef, ROW_HEIGHT, scrollRef);
   /**
+   * Room made before a row opens: the scroll and the room the list keeps while it runs.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.makeRoom
+   */
+  const room = useRoomBeforeOpening(scrollRef);
+  /**
    * Opens a row. One whose rows would not be in view is held shut while the table scrolls,
    * smoothly, to where they will be, and opens once the table stands still: a scroll made
    * while the rows slid in would show them over a moving table. An Alt-click, and a row
@@ -753,7 +751,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
     const node = firmwareNodeAt(roots ?? [], pathOf(key));
     if (immediately) motion.skipNext();
     if (immediately || element === null || index < 0 || node === undefined) {
-      open();
+      room.openWithRoom({ target: undefined, room: 0, open, immediately });
       return;
     }
     const count = listed(node.children, showsEmptyPadding).length;
@@ -765,49 +763,12 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       row: index,
       last: index + count,
     });
-    if (count === 0 || Math.abs(target - element.scrollTop) < 1) {
-      open();
-      return;
-    }
-    // The list has to be long enough to scroll to where the rows will be: it grows first, and
-    // the scroll starts once it has (`room` below).
-    setReservedRows(count);
-    setRoom({ target, open });
+    room.openWithRoom({
+      target: count === 0 ? undefined : target,
+      room: count * ROW_HEIGHT,
+      open,
+    });
   };
-
-  /**
-   * Scrolls, smoothly, to where the rows about to open will be in view, and opens them once the
-   * table stands still — after the list has grown by them, which a scroll asked for in the same
-   * turn as the growth would not have found: the scroll went nowhere, and the row opened with a
-   * jump when the fallback ran out.
-   *
-   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.makeRoom
-   */
-  useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (room === undefined || element === null) return;
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      element.removeEventListener("scrollend", finish);
-      clearTimeout(fallback);
-      setRoom(undefined);
-      setReservedRows(0);
-      room.open();
-    };
-    element.addEventListener("scrollend", finish);
-    // Where no `scrollend` is sent, a smooth scroll's longest run.
-    const fallback = window.setTimeout(finish, 700);
-    const smooth =
-      typeof matchMedia !== "function" || !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    element.scrollTo({ top: room.target, behavior: smooth ? "smooth" : "auto" });
-    if (!smooth) finish();
-    return () => {
-      element.removeEventListener("scrollend", finish);
-      clearTimeout(fallback);
-    };
-  }, [room]);
 
   const maxDepth = useMemo(
     () => rows.reduce((deepest, row) => Math.max(deepest, row.depth), 0),
@@ -2507,7 +2468,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
               ref={spacerRef}
               style={{
                 height: Math.max(
-                  (rows.length + reservedRows) * ROW_HEIGHT,
+                  rows.length * ROW_HEIGHT + room.reserve,
                   exitingExtent(motion.exiting, ROW_HEIGHT)
                 ),
                 minWidth,
