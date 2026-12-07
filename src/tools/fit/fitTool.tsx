@@ -757,7 +757,9 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
       if (!row.expandable) return;
       const flip = () => setOpenings((now) => withOpening(now, row.item, !row.isOpen));
       const element = listElement.current;
-      const line = element?.querySelector<HTMLElement>(`[${ROW_KEY_ATTRIBUTE}="${row.id}"]`);
+      const line = element?.querySelector<HTMLElement>(
+        `[${ROW_KEY_ATTRIBUTE}="${CSS.escape(row.id)}"]`
+      );
       const entry = entryOf(row.item);
       if (row.isOpen || element === null || line === null || line === undefined || !entry) {
         flip();

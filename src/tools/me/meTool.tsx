@@ -587,13 +587,19 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
           else next.add(key);
           return next;
         });
+      // An opening that waits for its scroll opens, whatever opened or shut the row meanwhile.
+      const openIt = () => setOpen((current) => new Set([...current, key]));
       const element = treeRef.current;
-      const row = element?.querySelector<HTMLElement>(`[${ROW_KEY_ATTRIBUTE}="${key}"]`);
+      const row = element?.querySelector<HTMLElement>(
+        `[${ROW_KEY_ATTRIBUTE}="${CSS.escape(key)}"]`
+      );
       if (openRef.current.has(key) || element === null || row === null || row === undefined) {
         flip();
         return;
       }
-      const childrenHeight = rowsOf(node.children, openRef.current).length * ROW_HEIGHT;
+      // @upstream-differs every row the opening shows, the branches under it that were open and
+      // open again included — upstream counts the direct children only
+      const childrenHeight = rowsOf(node.children, openRef.current).length * row.offsetHeight;
       room.openWithRoom({
         target: roomTarget({
           scrollTop: element.scrollTop,
@@ -604,7 +610,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
           childrenHeight,
         }),
         room: childrenHeight,
-        open: flip,
+        open: openIt,
       });
     },
     [room.openWithRoom]

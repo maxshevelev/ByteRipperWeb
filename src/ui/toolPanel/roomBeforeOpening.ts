@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useLayoutEffect, useState } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
 
 /**
  * Room made before a row opens, the same in every tree of a tool panel — the UEFI Structure,
@@ -59,10 +59,11 @@ export function rowTopIn(scroller: HTMLElement, row: HTMLElement): number {
  *
  * `openWithRoom` opens at once when there is nothing to scroll for (`target` undefined), when
  * asked to (`immediately`: an Alt-click opening everything under the row, too many rows to make
- * room for). Under reduced motion the scroll jumps rather than glides. Otherwise the list grows by `room` — it has to be long
- * enough to scroll to where the rows will be, and a scroll asked for in the same turn as the
- * growth would not find it — and the scroll starts once it has; the row opens when the scroll
- * ends, and the room is given back. The list adds `reserve` to its height.
+ * room for). Otherwise the list grows by `room` — it has to be long enough to scroll to where
+ * the rows will be, and a scroll asked for in the same turn as the growth would not find it —
+ * and the scroll starts once it has; the row opens when the scroll ends, and the room is given
+ * back. The list adds `reserve` to its height. Under reduced motion the scroll jumps rather than
+ * glides.
  *
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolOutlineMotion.swift#ToolOutlineMotion.opensAfterMakingRoom
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolOutlineMotion.swift#ToolOutlineMotion.makeRoom
@@ -78,6 +79,16 @@ export function useRoomBeforeOpening(scroller: RefObject<HTMLElement | null>): {
 } {
   const [reserve, setReserve] = useState(0);
   const [pending, setPending] = useState<{ readonly target: number; readonly open: () => void }>();
+  /**
+   * The opening still waiting for its scroll. A second one asked for meanwhile does not drop it:
+   * the first opens at once, and the scroll goes on for the second — upstream queues both.
+   */
+  const waiting = useRef<(() => void) | undefined>(undefined);
+  const flushWaiting = useCallback(() => {
+    const open = waiting.current;
+    waiting.current = undefined;
+    open?.();
+  }, []);
 
   const openWithRoom = useCallback(
     (options: {
@@ -88,6 +99,7 @@ export function useRoomBeforeOpening(scroller: RefObject<HTMLElement | null>): {
     }) => {
       const element = scroller.current;
       const { target, open } = options;
+      flushWaiting();
       if (
         options.immediately === true ||
         element === null ||
@@ -97,10 +109,11 @@ export function useRoomBeforeOpening(scroller: RefObject<HTMLElement | null>): {
         open();
         return;
       }
+      waiting.current = open;
       setReserve(Math.max(0, options.room));
       setPending({ target, open });
     },
-    [scroller]
+    [scroller, flushWaiting]
   );
 
   useLayoutEffect(() => {
@@ -114,7 +127,7 @@ export function useRoomBeforeOpening(scroller: RefObject<HTMLElement | null>): {
       clearTimeout(fallback);
       setPending(undefined);
       setReserve(0);
-      pending.open();
+      if (waiting.current === pending.open) flushWaiting();
     };
     element.addEventListener("scrollend", finish);
     // Where no `scrollend` is sent, a smooth scroll's longest run.
@@ -126,7 +139,7 @@ export function useRoomBeforeOpening(scroller: RefObject<HTMLElement | null>): {
       element.removeEventListener("scrollend", finish);
       clearTimeout(fallback);
     };
-  }, [pending, scroller]);
+  }, [pending, scroller, flushWaiting]);
 
   return { reserve, openWithRoom };
 }
