@@ -67,6 +67,8 @@ export function rowTopIn(scroller: HTMLElement, row: HTMLElement): number {
  *
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolOutlineMotion.swift#ToolOutlineMotion.opensAfterMakingRoom
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolOutlineMotion.swift#ToolOutlineMotion.makeRoom
+ * @upstream-differs a second opening asked for during the scroll opens at once beside the first, rather
+ * than queuing for a scroll of its own
  */
 export function useRoomBeforeOpening(scroller: RefObject<HTMLElement | null>): {
   readonly reserve: number;
@@ -81,7 +83,7 @@ export function useRoomBeforeOpening(scroller: RefObject<HTMLElement | null>): {
   const [pending, setPending] = useState<{ readonly target: number; readonly open: () => void }>();
   /**
    * The opening still waiting for its scroll. A second one asked for meanwhile does not drop it:
-   * the first opens at once, and the scroll goes on for the second — upstream queues both.
+   * both open at once, with no second scroll.
    */
   const waiting = useRef<(() => void) | undefined>(undefined);
   const flushWaiting = useCallback(() => {
@@ -99,8 +101,12 @@ export function useRoomBeforeOpening(scroller: RefObject<HTMLElement | null>): {
     }) => {
       const element = scroller.current;
       const { target, open } = options;
+      // A second opening while one waits for its scroll: the first opens, and the second opens
+      // at once with it — its target was measured before the first one's rows went in above it.
+      const interrupted = waiting.current !== undefined;
       flushWaiting();
       if (
+        interrupted ||
         options.immediately === true ||
         element === null ||
         target === undefined ||
