@@ -72,8 +72,18 @@ export interface DesktopBridge {
    * `handover` to take up as it comes up, when it is torn off with a pane or files (D5).
    */
   newWindow(handover?: unknown): void;
-  /** File ▸ Close Window: this window, as its ✕ closes it. */
+  /** File ▸ Close Window: this window, every tab in it, as its ✕ closes it. */
   closeWindow(): void;
+  /**
+   * File ▸ New Tab: an empty tab beside this one, in this window (Design/DESKTOP_TABS.md). Absent
+   * from a shell built before tabs.
+   */
+  newTab?(): void;
+  /**
+   * Close on a tab with nothing left in it: this tab, as its ✕ on the strip closes it — the
+   * window with its last tab, the app with its last window.
+   */
+  closeTab?(): void;
   /**
    * Whether this build can replace itself: an installed one can, a portable
    * `.exe` or an unpacked `.zip` has nothing to install over.

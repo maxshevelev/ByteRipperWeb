@@ -18,6 +18,7 @@ const {
   screen,
   session,
   shell,
+  WebContentsView,
 } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -26,6 +27,7 @@ const agent = require("./agent.cjs");
 const updates = require("./update.cjs");
 const appWindows = require("./windows.cjs");
 const projects = require("./projects.cjs");
+const { makeFrames } = require("./tabs.cjs");
 const hostDisk = require("./hostDisk.cjs");
 const { pathsOfCommandLine, handedFilesBatch } = require("./handedFiles.cjs");
 
@@ -54,6 +56,12 @@ const LEAVE_PROMPT = {
     message: "Mit ungesicherten Änderungen schließen?",
     detail: "Ihre Änderungen gehen verloren.",
   },
+};
+/** The tab strip's words, in the system's language: upstream's New Tab, and the tab's ✕. */
+const STRIP_WORDS = {
+  en: { lang: "en", newTab: "New Tab", closeTab: "Close Tab" },
+  ru: { lang: "ru", newTab: "Новая вкладка", closeTab: "Закрыть вкладку" },
+  de: { lang: "de", newTab: "Neuer Tab", closeTab: "Tab schließen" },
 };
 const ZOOM_STEP = 0.5;
 const ZOOM_MIN = -3;
@@ -247,13 +255,30 @@ function showFieldMenu(window, params) {
     { role: "paste", label: words.paste, enabled: can.canPaste },
     { type: "separator" },
     { role: "selectAll", label: words.selectAll, enabled: can.canSelectAll },
-  ]).popup({ window });
+  ]).popup({ window: owner(window) });
+}
+
+/** The app's tabs and their frames (Design/DESKTOP_TABS.md), once the app is ready. */
+let frames;
+
+/** The `BrowserWindow` a dialog or a menu goes over: a tab's frame, or the window itself. */
+function owner(window) {
+  return frames?.windowOf(window) ?? window;
+}
+
+/**
+ * What an IPC message's page is to the windows: its tab, or the app's own window it is in. The
+ * windows of the workspace are tabs (`tabs.cjs`); the help, the annotations, the agent and the
+ * CPUID lookup stay windows of their own.
+ */
+function holderOf(contents) {
+  return frames?.pageOf(contents) ?? BrowserWindow.fromWebContents(contents);
 }
 
 /** Asks over `window` whether to leave its unsaved work, in the system's language. */
 function confirmLeave(window) {
   const words = LEAVE_PROMPT[app.getLocale().slice(0, 2)] ?? LEAVE_PROMPT.en;
-  const choice = dialog.showMessageBoxSync(window, {
+  const choice = dialog.showMessageBoxSync(owner(window), {
     type: "warning",
     buttons: [words.leave, words.stay],
     defaultId: 1,
@@ -264,53 +289,89 @@ function confirmLeave(window) {
   return choice === 0;
 }
 
-/** A window holding the page: at the bounds given, or the launch size where the system puts it. */
-function createWindow(bounds, launch, shown = true) {
-  const window = new BrowserWindow({
+/** The options of a window of the app: at the bounds given, or the launch size. */
+function windowOptions(bounds) {
+  return {
     ...(bounds ?? { width: 1400, height: launchHeight(900) }),
-    show: shown,
     title: "ByteRipper",
     backgroundColor: "#ffffff",
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      preload: path.join(__dirname, "preload.cjs"),
-    },
-  });
+  };
+}
+
+const PAGE_PREFERENCES = {
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+  preload: path.join(__dirname, "preload.cjs"),
+};
+
+/**
+ * The app's page in `contents`, with what keeps it the app's: links out go to the system's
+ * browser, the field menu, the question about unsaved work over `window()`, its zoom, and the
+ * launch it is to settle.
+ */
+function preparePage(contents, window, launch) {
   // A link out of the help — [[web:https://…]] — opens in the system's
   // browser, never in a second app window.
-  window.webContents.setWindowOpenHandler(({ url }) => {
+  contents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) void shell.openExternal(url);
     return { action: "deny" };
   });
   // The window shows the app and nothing else: a link that would take it away —
   // a file dropped on it, a page that sets `location` — goes nowhere, and a web
   // link goes to the system's browser as the help's links do.
-  window.webContents.on("will-navigate", (event, url) => {
+  contents.on("will-navigate", (event, url) => {
     if (isApp(url)) return;
     event.preventDefault();
     if (url.startsWith("https://")) void shell.openExternal(url);
   });
-  window.webContents.on("will-redirect", (event, url) => {
+  contents.on("will-redirect", (event, url) => {
     if (!isApp(url)) event.preventDefault();
   });
-  window.webContents.on("will-attach-webview", (event) => event.preventDefault());
-  window.webContents.on("context-menu", (_event, params) => showFieldMenu(window, params));
+  contents.on("will-attach-webview", (event) => event.preventDefault());
+  contents.on("context-menu", (_event, params) => showFieldMenu(window(), params));
   // The page arms `beforeunload` while anything is unsaved. A browser asks the
   // reader; Electron, given no handler, silently keeps the window open — Exit
   // and the window's ✕ would do nothing. So the shell asks, in the system's
   // language, and lets the window go when the answer is to leave.
-  window.webContents.on("will-prevent-unload", (event) => {
-    if (confirmLeave(window)) event.preventDefault();
-    else updates.stayed();
+  contents.on("will-prevent-unload", (event) => {
+    if (confirmLeave(window())) {
+      event.preventDefault();
+    } else {
+      frames?.stayed(contents);
+      updates.stayed();
+    }
   });
   // Electron does not keep a page's zoom between runs. It is set again once the
   // page is up, which is when the zoom of its origin exists to be set.
-  window.webContents.once("did-finish-load", () => window.webContents.setZoomLevel(savedZoom()));
-  launches.set(window.webContents, launch ?? { adopt: false });
-  void window.loadURL(`${SCHEME}://${HOST}${BASE}index.html`);
+  contents.once("did-finish-load", () => contents.setZoomLevel(savedZoom()));
+  launches.set(contents, launch ?? { adopt: false });
+  void contents.loadURL(`${SCHEME}://${HOST}${BASE}index.html`);
+}
+
+/** One of the app's own windows — the help, the annotations, the agent, the CPUID lookup. */
+function createWindow(bounds, launch, shown = true) {
+  const window = new BrowserWindow({
+    ...windowOptions(bounds),
+    show: shown,
+    webPreferences: PAGE_PREFERENCES,
+  });
+  preparePage(window.webContents, () => window, launch);
   return window;
+}
+
+/**
+ * A tab of the workspace (Design/DESKTOP_TABS.md): the page in a view of its own, in a frame of its
+ * own at the bounds given — or, `beside` a tab, the next tab of that one's frame.
+ */
+function createPage(bounds, launch, shown = true, beside = undefined) {
+  const view = new WebContentsView({ webPreferences: PAGE_PREFERENCES });
+  view.setBackgroundColor("#ffffff");
+  const frame =
+    beside !== undefined && !beside.isDestroyed() ? beside.frame : frames.newFrame(bounds, shown);
+  const page = frames.attach(frame, view, beside);
+  preparePage(view.webContents, () => page, launch);
+  return page;
 }
 
 /** The app's windows, once the app is ready. */
@@ -318,23 +379,34 @@ let windows;
 
 app.whenReady().then(() => {
   if (!primary) return;
+  frames = makeFrames({
+    BrowserWindow,
+    WebContentsView,
+    ipcMain,
+    frameOptions: windowOptions,
+    strip: {
+      file: path.join(__dirname, "tabstrip.html"),
+      preload: path.join(__dirname, "tabstrip-preload.cjs"),
+    },
+    words: STRIP_WORDS[app.getLocale().slice(0, 2)] ?? STRIP_WORDS.en,
+  });
   windows = appWindows.register({
     BrowserWindow,
     Menu,
     screen,
     app,
-    create: createWindow,
+    create: createPage,
     store: structureStore,
     projects: { ...projects, recent: recentProjects },
     // A project is a folder: the system's own panel picks one, and gives its path.
     pickProjectToOpen: async (window) => {
-      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      const { canceled, filePaths } = await dialog.showOpenDialog(owner(window), {
         properties: ["openDirectory"],
       });
       return canceled ? undefined : filePaths[0];
     },
     pickProjectToSave: async (window, name) => {
-      const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      const { canceled, filePath } = await dialog.showSaveDialog(owner(window), {
         defaultPath: path.join(app.getPath("documents"), name),
         properties: ["createDirectory", "showOverwriteConfirmation"],
       });
@@ -350,6 +422,7 @@ app.whenReady().then(() => {
       ),
     ownFrames: ownFramesStore,
   });
+  frames.connect({ newTab: (beside) => windows.makeTab(beside), quit: () => void windows.quit() });
   protocol.handle(SCHEME, (request) => {
     const file = fileFor(request.url);
     if (file === undefined) return new Response("Not found", { status: 404 });
@@ -458,7 +531,7 @@ app.whenReady().then(() => {
           : { role: "appMenu" }
       );
     // Each window's own: the commands in it run in that window's page.
-    const window = BrowserWindow.fromWebContents(event.sender);
+    const window = holderOf(event.sender);
     if (window) windows.setMenu(window, Menu.buildFromTemplate(template));
   });
 
@@ -494,7 +567,7 @@ app.whenReady().then(() => {
   // The page says which workspace it is, and whether it records it.
   ipcMain.on("workspace:hold", (event, id, restores) => {
     if (!fromApp(event) || typeof id !== "string") return;
-    const window = BrowserWindow.fromWebContents(event.sender);
+    const window = holderOf(event.sender);
     if (window) windows.hold(window, id, restores === true);
   });
   // File ▸ New Window and File ▸ Close Window.
@@ -513,8 +586,22 @@ app.whenReady().then(() => {
     windows.makeWindow(valid ? { handover } : undefined);
   });
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closeWindow
+  // A tab's page closes its frame, every tab in it; an app's own window, itself.
   ipcMain.on("window:close", (event) => {
-    if (fromApp(event)) BrowserWindow.fromWebContents(event.sender)?.close();
+    if (!fromApp(event)) return;
+    const page = frames.pageOf(event.sender);
+    if (page !== undefined) frames.closeFrameOf(page);
+    else BrowserWindow.fromWebContents(event.sender)?.close();
+  });
+  // File ▸ New Tab, and Close on a tab with nothing left in it (Design/DESKTOP_TABS.md, T1).
+  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindowForTab
+  ipcMain.on("tab:new", (event) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) windows.makeTab(page);
+  });
+  ipcMain.on("tab:close", (event) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) void page.close();
   });
   // The app's own windows (D7): Help ▸ …, Window ▸ Annotations and Agent open the one window of
   // the kind, or bring it forward, at what the page names.
@@ -525,7 +612,7 @@ app.whenReady().then(() => {
   // Projects (D3): every window's, written by this process into the folder of the one open. A page
   // names a key to keep bytes under, never a path to write; the one path it may name is a recent
   // project's, to open it.
-  const sender = (event) => (fromApp(event) ? BrowserWindow.fromWebContents(event.sender) : null);
+  const sender = (event) => (fromApp(event) ? holderOf(event.sender) : null);
   const openFolder = () => {
     const folder = windows.currentProject();
     if (folder === undefined) throw new Error("No project is open.");
@@ -611,7 +698,12 @@ app.whenReady().then(() => {
     window.focus();
   });
 
-  updates.register(ipcMain, BrowserWindow, fromApp, () => void windows.quit());
+  updates.register(
+    ipcMain,
+    { fromWebContents: (contents) => owner(holderOf(contents)) },
+    fromApp,
+    () => void windows.quit()
+  );
   // The agent service runs in the Agent window's page (D7d): it is made, out of sight, when a
   // window turns the service on, and only that page holds the endpoint.
   agent.register(ipcMain, fromApp, app, {

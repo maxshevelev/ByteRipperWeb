@@ -1,0 +1,10 @@
+// The tab strip's bridge (Design/DESKTOP_TABS.md): the frame's tabs in, the reader's choice out.
+// The strip is a page of the shell's own, not the app's: it is given nothing else.
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("tabStrip", {
+  onState: (callback) => ipcRenderer.on("strip:state", (_event, state) => callback(state)),
+  select: (id) => ipcRenderer.send("strip:select", id),
+  close: (id) => ipcRenderer.send("strip:close", id),
+  newTab: () => ipcRenderer.send("strip:new"),
+});

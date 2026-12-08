@@ -34,9 +34,12 @@
   carets, segments, tool panels). The page's code does not learn it is in a tab.
 - **A window is a `BrowserWindow` holding a tab strip and the selected tab's
   view.**
-  - The strip is a small view of its own (`tabstrip.html`) in the title bar.
-  - The title bar comes from `titleBarStyle: "hidden"` and `titleBarOverlay`, so
-    the system keeps drawing the window's minimise, maximise and close buttons.
+  - The strip is a small view of its own (`tabstrip.html`, `tabstrip-preload.cjs`)
+    along the top of the window's content, under the menu bar.
+  - **Not in the title bar, as first planned.** On Windows the menu bar belongs to
+    the native frame: `titleBarStyle: "hidden"` takes it away with the title bar,
+    and the app's menus would then have to be drawn by the app. Revisit only with
+    a menu of the app's own.
   - The tabs that are not selected stay alive but out of the view tree.
 - **Moving a tab reparents its view** to another window's `contentView`. Nothing
   is reloaded or serialised: the page, its undo and its panels stay as they are.
@@ -46,15 +49,17 @@
 
 ## The main process as a window manager
 
-- It lays out the strip and the selected view when the window is resized or the
-  title bar's height changes.
+- It lays out the strip and the selected view when the window is resized,
+  maximised or put in full screen.
 - It moves focus between the strip and the page, and back to the page when a tab
   is chosen.
 - It shows the menu of the selected tab. On Windows each window has a menu of
   its own, and the enabled state of every item follows the selected tab, as it
   follows the window today.
-- It takes **Ctrl+Tab** and **Ctrl+Shift+Tab** in `before-input-event`, before
-  the page sees them. **Ctrl+1…9** choose a tab.
+- It takes **Ctrl+Tab** and **Ctrl+Shift+Tab**, and Windows' **Ctrl+Page Down**
+  and **Ctrl+Page Up**, in `before-input-event`, before the page sees them.
+  **Ctrl+1…9 do not choose a tab:** they are the tools' (Tools ▸ …) in every
+  profile, as upstream's ⌘1…⌘9 are.
 - On closing a tab with unsaved work, it asks the same question a window's close
   asks today, scoped to that tab's sessions.
 - The workspace structure it writes gains tabs (below).
@@ -84,7 +89,8 @@
 |---|---|
 | ⌘T, the bar's `+` | Ctrl+T, `+` on the strip. A new tab opens empty, as a new window does |
 | ⌘W: closes the file, then the tab | Ctrl+F4 and Ctrl+W: the same rule (above) |
-| ⌃Tab / ⌃⇧Tab | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+1…9 |
+| ⌃Tab / ⌃⇧Tab | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+Page Down / Up |
+| Tab closed by its ✕ | The ✕, or the middle mouse button |
 | Reordering tabs by dragging | Dragging within the strip |
 | Move Tab to New Window, Merge All Windows | The same items in the Window menu and the tab's context menu |
 | A tab dropped on another window's bar | HTML drag and drop between the strips. The main process carries the view |
@@ -107,11 +113,23 @@
 Each phase ends with `npm run check` and the desktop tests green, and the shell
 driven through what the phase changed.
 
-- [ ] **T1 — a tab is a view.**
-  - `WebContentsView` per tab and the strip in the title bar.
+- [x] **T1 — a tab is a view.**
+  - `WebContentsView` per tab and the strip under the menu bar (`tabs.cjs`).
+    `windows.cjs` keeps its code: a tab answers what it asked of a window, so the
+    workspace, the quit walk and the projects work one record per tab.
   - New Tab, closing a tab under the Ctrl+F4 rule, switching tabs, the selected
     tab's menu, the unsaved-work question.
-  - A tab's memory measured.
+  - Help: `opening-files` in en, ru and de; the chords `newTab`, `nextTab` and
+    `previousTab`.
+  - **Measured** in Electron 44 on a Mac: an empty tab is a renderer of about
+    95 MB resident (four new tabs took the renderers from 400 to 787 MB).
+  - **Until T2**, the structure records each tab as a window of its own, at its
+    frame's place: a relaunch opens the tabs as windows, losing nothing.
+  - Driven over the DevTools protocol: New Tab from the menu and the strip's `+`,
+    the strip's ✕, Close on an empty tab, Close Window with another window open.
+    Ctrl+Tab is a key the protocol's synthetic input does not raise in
+    `before-input-event`, so it is covered by `tabs.test.cjs` and checked by
+    hand.
 - [ ] **T2 — the workspace.** The version, the migration step, the fixture, and
   the tabs restored on launch. Projects follow.
 - [ ] **T3 — tabs between windows from the menu.** Move Tab to New Window, Merge

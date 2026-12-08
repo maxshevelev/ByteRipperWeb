@@ -2817,8 +2817,6 @@
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.isReady": "n/a — the macOS application lifecycle",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.openDocuments": "n/a — the macOS application lifecycle",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.applicationDidFinishLaunching": "n/a — the macOS application lifecycle",
-        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindowForTab": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
-        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.newTab": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.makeWindow": "n/a — the desktop shell's main process (desktop/windows.cjs), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs (cascaded off the window in front); a browser tab makes none",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.frontmostWindowController": "n/a — the desktop shell's main process (desktop/windows.cjs), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs (front)",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.applicationDidBecomeActive": "n/a — the macOS application lifecycle",

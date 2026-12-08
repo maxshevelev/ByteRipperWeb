@@ -1,0 +1,379 @@
+// Tabs in the desktop shell (Design/DESKTOP_TABS.md, T1): a window is a frame — a `BrowserWindow`
+// with a tab strip along its top — and each tab is a page in a `WebContentsView` of its own, what
+// a window's page was before. The frame shows the selected tab's view under the strip; the other
+// tabs stay alive out of the view tree.
+//
+// What `windows.cjs` calls a window is a tab now: a `Page` here answers what it asks of one —
+// `webContents`, `show`, `focus`, the frame's bounds, `close` and `destroy`, and the events
+// `focus`, `move`, `resize`, `close` and `closed` — so the workspace, the quit walk and the
+// projects keep their own code, one record per tab.
+//
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindowForTab
+// @upstream-differs one implementation on every platform, a tab strip of the app's own: AppKit's
+//   window tabbing on a Mac, nothing on Windows (the owner's decision, 2026-12-08)
+
+const { EventEmitter } = require("node:events");
+
+/** The strip's height, in the page's CSS pixels at 100 %. */
+const STRIP_HEIGHT = 34;
+
+/** Where the strip and the selected page stand in a frame whose content is `width` × `height`. */
+function frameLayout(width, height, stripHeight = STRIP_HEIGHT) {
+  const strip = Math.min(stripHeight, Math.max(0, height));
+  return {
+    strip: { x: 0, y: 0, width, height: strip },
+    page: { x: 0, y: strip, width, height: Math.max(0, height - strip) },
+  };
+}
+
+/**
+ * The tab selected once `closing` goes from `ids`, with `selected` selected now: the selected tab
+ * stays when another one closes; the selected one hands over to its right-hand neighbour, or to its
+ * left-hand one when it was the last. Nothing when no tab is left.
+ *
+ * @upstream-differs AppKit's own choice, which upstream leaves to it
+ */
+function selectedAfterClosing(ids, selected, closing) {
+  const rest = ids.filter((id) => id !== closing);
+  if (rest.length === 0) return undefined;
+  if (selected !== closing && rest.includes(selected)) return selected;
+  const at = ids.indexOf(closing);
+  return rest[Math.min(Math.max(at, 0), rest.length - 1)];
+}
+
+/** The tab `step` places from `selected` along `ids`, round the ends. */
+function cycled(ids, selected, step) {
+  if (ids.length === 0) return undefined;
+  const at = Math.max(0, ids.indexOf(selected));
+  return ids[(((at + step) % ids.length) + ids.length) % ids.length];
+}
+
+/**
+ * The step through the tabs a key asks for, from Electron's `before-input-event` input, or
+ * nothing: Ctrl+Tab and Ctrl+Page Down the next tab, Ctrl+Shift+Tab and Ctrl+Page Up the one
+ * before, on every platform, as AppKit's ⌃Tab and a Windows application's. Ctrl+1…9 are the
+ * tools' (Tools ▸ …), so a tab is not chosen by number.
+ *
+ * @upstream-differs AppKit's Show Next Tab / Show Previous Tab answer ⌃Tab and ⌃⇧Tab; Ctrl+Page
+ *   Down / Up are Windows' own
+ */
+function tabStep(input) {
+  // A key going down is `keyDown`, or `rawKeyDown` where Chromium has not made a character of it.
+  const down = input?.type === "keyDown" || input?.type === "rawKeyDown";
+  if (!down || input.control !== true || input.alt === true) return undefined;
+  if (input.meta === true) return undefined;
+  if (input.key === "Tab") return input.shift === true ? -1 : 1;
+  if (input.shift === true) return undefined;
+  if (input.key === "PageDown") return 1;
+  if (input.key === "PageUp") return -1;
+  return undefined;
+}
+
+/**
+ * @param deps.BrowserWindow Electron's
+ * @param deps.WebContentsView Electron's
+ * @param deps.ipcMain Electron's, for the strip's requests
+ * @param deps.frameOptions the `BrowserWindow` options of a frame at `bounds` (or the launch size)
+ * @param deps.strip `{ file, preload }`: the strip's page and its preload
+ * @param deps.words the strip's words in the system's language: `{ newTab, closeTab }`
+ * @param deps.newTab makes a tab beside the page given, selected
+ * @param deps.quit the app's quit walk, for the last frame closing
+ */
+function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, strip, words }) {
+  /** Every frame, and each page by its contents. */
+  const frames = new Set();
+  const pages = new Map();
+  /** Each strip's contents → its frame. */
+  const strips = new Map();
+  let newTab = () => undefined;
+  let quit = () => undefined;
+  /** Set once the app is going: a frame closes with its pages, asking nothing. */
+  let leaving = false;
+
+  /** The frame's tabs as its strip shows them. */
+  function stripState(frame) {
+    return {
+      tabs: frame.tabs.map((page) => ({
+        id: page.id,
+        title: page.webContents.isDestroyed() ? "" : page.webContents.getTitle() || "ByteRipper",
+      })),
+      selected: frame.selected?.id,
+      words,
+    };
+  }
+
+  function refresh(frame) {
+    if (frame.window.isDestroyed()) return;
+    if (!frame.strip.webContents.isDestroyed()) {
+      frame.strip.webContents.send("strip:state", stripState(frame));
+    }
+    const title = frame.selected?.webContents.getTitle();
+    frame.window.setTitle(title || "ByteRipper");
+  }
+
+  function layout(frame) {
+    if (frame.window.isDestroyed()) return;
+    const { width, height } = frame.window.getContentBounds();
+    const placed = frameLayout(width, height);
+    frame.strip.setBounds(placed.strip);
+    frame.selected?.view.setBounds(placed.page);
+  }
+
+  /** Shows `page` in its frame: its view under the strip, its menu, its title. */
+  function select(page) {
+    const frame = page.frame;
+    if (page.destroyed || frame.window.isDestroyed()) return;
+    const was = frame.selected;
+    if (was !== page) {
+      if (was !== undefined && !was.destroyed) frame.window.contentView.removeChildView(was.view);
+      frame.selected = page;
+      frame.window.contentView.addChildView(page.view);
+    }
+    layout(frame);
+    if (process.platform !== "darwin") frame.window.setMenu(page.menu ?? null);
+    refresh(frame);
+    if (frame.window.isFocused()) {
+      page.webContents.focus();
+      if (was !== page) page.emit("focus");
+    }
+  }
+
+  /** A frame of its own, at `bounds`. */
+  function newFrame(bounds, shown = true) {
+    const window = new BrowserWindow({ ...frameOptions(bounds), show: shown });
+    const view = new WebContentsView({
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        preload: strip.preload,
+      },
+    });
+    const frame = { window, strip: view, tabs: [], selected: undefined };
+    frames.add(frame);
+    strips.set(view.webContents, frame);
+    window.contentView.addChildView(view);
+    view.webContents.on("did-finish-load", () => refresh(frame));
+    view.webContents.on("before-input-event", (event, input) => stepKey(frame, event, input));
+    // The strip shows the app's tabs and nothing else.
+    view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    view.webContents.on("will-navigate", (event) => event.preventDefault());
+    void view.webContents.loadFile(strip.file);
+    window.on("resize", () => layout(frame));
+    window.on("maximize", () => layout(frame));
+    window.on("unmaximize", () => layout(frame));
+    window.on("enter-full-screen", () => layout(frame));
+    window.on("leave-full-screen", () => layout(frame));
+    window.on("focus", () => {
+      const page = frame.selected;
+      if (page === undefined || page.destroyed) return;
+      page.webContents.focus();
+      page.emit("focus");
+    });
+    window.on("move", () => {
+      for (const page of frame.tabs) page.emit("move");
+    });
+    window.on("resize", () => {
+      for (const page of frame.tabs) page.emit("resize");
+    });
+    // The ✕ and Close Window: every tab closes, each asking about its own work. In the last
+    // frame that is the quit, which asks every tab and writes the workspace first.
+    window.on("close", (event) => {
+      if (leaving || frame.tabs.length === 0) return;
+      event.preventDefault();
+      void closeFrame(frame);
+    });
+    window.on("closed", () => {
+      frames.delete(frame);
+      strips.delete(view.webContents);
+      for (const page of [...frame.tabs]) page.destroy();
+      if (!view.webContents.isDestroyed()) view.webContents.close();
+    });
+    layout(frame);
+    return frame;
+  }
+
+  /** Ctrl+Tab and its kin, in the page or in the strip: the tab they ask for, selected. */
+  function stepKey(frame, event, input) {
+    const step = tabStep(input);
+    if (step === undefined || frame.tabs.length < 2) return;
+    event.preventDefault();
+    const ids = frame.tabs.map((page) => page.id);
+    const next = frame.tabs.find((page) => page.id === cycled(ids, frame.selected?.id, step));
+    if (next !== undefined) focusPage(next);
+  }
+
+  function focusPage(page) {
+    select(page);
+    if (page.frame.window.isMinimized()) page.frame.window.restore();
+    page.frame.window.focus();
+    page.webContents.focus();
+  }
+
+  /** The page in `view`, the frame's tab after `after` — or its last — and selected. */
+  function attach(frame, view, after) {
+    const page = Object.assign(new EventEmitter(), {
+      id: view.webContents.id,
+      view,
+      frame,
+      webContents: view.webContents,
+      menu: undefined,
+      destroyed: false,
+      /** While a close waits for the page's word: settles it, true once it has gone. */
+      settle: undefined,
+    });
+    // A page closed or crashed by itself leaves the frame as a closed tab does.
+    view.webContents.once("destroyed", () => finish(page));
+    view.webContents.on("page-title-updated", () => refresh(frame));
+    view.webContents.on("before-input-event", (event, input) => stepKey(frame, event, input));
+    Object.assign(page, {
+      isDestroyed: () => page.destroyed,
+      isFocused: () => !page.destroyed && frame.selected === page && frame.window.isFocused(),
+      isMinimized: () => frame.window.isMinimized(),
+      restore: () => frame.window.restore(),
+      getBounds: () => frame.window.getBounds(),
+      getNormalBounds: () => frame.window.getNormalBounds(),
+      show() {
+        if (page.destroyed) return;
+        select(page);
+        frame.window.show();
+      },
+      focus() {
+        if (!page.destroyed) focusPage(page);
+      },
+      setMenu(menu) {
+        page.menu = menu;
+        if (frame.selected === page && process.platform !== "darwin") frame.window.setMenu(menu);
+      },
+      // The tab's ✕, Close on an empty tab: asked first whether the app goes with it — the last
+      // tab of the last frame is the quit — and otherwise the tab goes once its page agrees.
+      close() {
+        if (page.destroyed) return Promise.resolve(true);
+        const event = {
+          defaultPrevented: false,
+          preventDefault() {
+            this.defaultPrevented = true;
+          },
+        };
+        page.emit("close", event);
+        if (event.defaultPrevented) return Promise.resolve(false);
+        return closeAsking(page);
+      },
+      // At once, asking nothing: the quit, a project replacing every window.
+      destroy() {
+        if (page.destroyed) return;
+        finish(page);
+        if (!view.webContents.isDestroyed()) view.webContents.close();
+      },
+    });
+    const at = after === undefined ? -1 : frame.tabs.indexOf(after);
+    frame.tabs.splice(at < 0 ? frame.tabs.length : at + 1, 0, page);
+    pages.set(view.webContents, page);
+    select(page);
+    return page;
+  }
+
+  /** Closes `page` once its page agrees; answers whether it went. */
+  function closeAsking(page) {
+    if (page.destroyed) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      page.settle = resolve;
+      page.webContents.close({ waitForBeforeUnload: true });
+    });
+  }
+
+  /** The page's word on leaving was to stay: its close is over. */
+  function stayed(contents) {
+    const page = pages.get(contents);
+    const settle = page?.settle;
+    if (page !== undefined) page.settle = undefined;
+    settle?.(false);
+  }
+
+  /** The tab gone: out of its frame, the next one selected, and the frame with it when empty. */
+  function finish(page) {
+    if (page.destroyed) return;
+    page.destroyed = true;
+    const frame = page.frame;
+    pages.delete(page.webContents);
+    const ids = frame.tabs.map((one) => one.id);
+    const next = selectedAfterClosing(ids, frame.selected?.id, page.id);
+    frame.tabs.splice(frame.tabs.indexOf(page), 1);
+    if (!frame.window.isDestroyed()) {
+      try {
+        frame.window.contentView.removeChildView(page.view);
+      } catch {
+        // A view already out of the tree.
+      }
+    }
+    if (frame.selected === page) frame.selected = undefined;
+    page.emit("closed");
+    const settle = page.settle;
+    page.settle = undefined;
+    settle?.(true);
+    if (frame.tabs.length === 0) {
+      if (!frame.window.isDestroyed()) frame.window.destroy();
+      return;
+    }
+    const chosen = frame.tabs.find((one) => one.id === next);
+    if (chosen !== undefined) select(chosen);
+    else refresh(frame);
+  }
+
+  /**
+   * Close Window and the frame's ✕: its tabs close one after another, each asking about its own
+   * work; one whose reader stays keeps the frame open with it. The last frame of the app quits
+   * instead, as the last window did.
+   */
+  async function closeFrame(frame) {
+    const others = [...frames].some((one) => one !== frame && one.tabs.length > 0);
+    if (!others) {
+      quit();
+      return;
+    }
+    for (const page of [...frame.tabs]) {
+      select(page);
+      if (!(await closeAsking(page))) return;
+    }
+  }
+
+  ipcMain.on("strip:select", (event, id) => {
+    const frame = strips.get(event.sender);
+    const page = frame?.tabs.find((one) => one.id === id);
+    if (page !== undefined) focusPage(page);
+  });
+  ipcMain.on("strip:close", (event, id) => {
+    const frame = strips.get(event.sender);
+    const page = frame?.tabs.find((one) => one.id === id);
+    if (page !== undefined) void page.close();
+  });
+  ipcMain.on("strip:new", (event) => {
+    const frame = strips.get(event.sender);
+    if (frame?.selected !== undefined) newTab(frame.selected);
+  });
+
+  return {
+    newFrame,
+    attach,
+    stayed,
+    /** The tab whose page is `contents`, or nothing. */
+    pageOf: (contents) => pages.get(contents),
+    /** The frame of the page `page`, as the `BrowserWindow` a dialog goes over. */
+    windowOf: (page) => page?.frame?.window,
+    /** Closes the frame `page` is in, as its ✕ would. */
+    closeFrameOf: (page) => {
+      if (page?.frame !== undefined && !page.frame.window.isDestroyed()) page.frame.window.close();
+    },
+    frames: () => [...frames],
+    leave: () => {
+      leaving = true;
+    },
+    /** What the strip's `+` and the app's quit call, given once the windows are registered. */
+    connect: (handlers) => {
+      newTab = handlers.newTab;
+      quit = handlers.quit;
+    },
+  };
+}
+
+module.exports = { makeFrames, frameLayout, selectedAfterClosing, cycled, tabStep, STRIP_HEIGHT };

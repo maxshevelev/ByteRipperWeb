@@ -47,6 +47,9 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   zoom: (step) => ipcRenderer.send("zoom", step),
   quit: () => ipcRenderer.send("quit"),
   newWindow: (handover) => ipcRenderer.send("window:new", handover),
+  // Tabs (Design/DESKTOP_TABS.md): File ▸ New Tab, and Close on a tab with nothing left in it.
+  newTab: () => ipcRenderer.send("tab:new"),
+  closeTab: () => ipcRenderer.send("tab:close"),
   // Files the system handed the app — dropped on its shortcut, opened from Explorer — that the
   // shell gave this window: told when some come, and taken once the page is up.
   handed: {

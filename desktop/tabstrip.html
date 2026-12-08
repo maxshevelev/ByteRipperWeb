@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    />
+    <title>Tabs</title>
+    <style>
+      :root {
+        --strip: #e9e9ec;
+        --tab: transparent;
+        --tab-hover: #dcdce0;
+        --selected: #ffffff;
+        --text: #1d1d1f;
+        --faint: #6e6e73;
+        --line: #c8c8cc;
+        --close-hover: #c9c9ce;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --strip: #1f1f22;
+          --tab-hover: #2c2c30;
+          --selected: #3a3a3e;
+          --text: #f2f2f4;
+          --faint: #a1a1a6;
+          --line: #3a3a3e;
+          --close-hover: #4a4a4f;
+        }
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--strip);
+        color: var(--text);
+        font: 12px system-ui, "Segoe UI", sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #strip {
+        display: flex;
+        align-items: flex-end;
+        height: 100%;
+        box-sizing: border-box;
+        padding: 4px 6px 0;
+        gap: 2px;
+        border-bottom: 1px solid var(--line);
+      }
+      .tab {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 0 1 220px;
+        min-width: 48px;
+        height: 29px;
+        box-sizing: border-box;
+        padding: 0 4px 0 12px;
+        border-radius: 7px 7px 0 0;
+        background: var(--tab);
+        cursor: default;
+      }
+      .tab:hover {
+        background: var(--tab-hover);
+      }
+      .tab[aria-selected="true"] {
+        background: var(--selected);
+        box-shadow: 0 0 0 1px var(--line);
+        clip-path: inset(-1px -1px 0 -1px);
+      }
+      .title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .tab[aria-selected="false"] .title {
+        color: var(--faint);
+      }
+      button {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+        line-height: 22px;
+      }
+      button:hover {
+        background: var(--close-hover);
+      }
+      .new {
+        margin: 0 0 3px 2px;
+        font-size: 17px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="strip" role="tablist"></div>
+    <script>
+      const strip = document.getElementById("strip");
+      const render = (state) => {
+        document.documentElement.lang = state.words.lang ?? "en";
+        strip.replaceChildren();
+        for (const tab of state.tabs) {
+          const element = document.createElement("div");
+          element.className = "tab";
+          element.setAttribute("role", "tab");
+          element.setAttribute("aria-selected", String(tab.id === state.selected));
+          element.title = tab.title;
+          const title = document.createElement("span");
+          title.className = "title";
+          title.textContent = tab.title;
+          const close = document.createElement("button");
+          close.textContent = "×";
+          close.title = state.words.closeTab;
+          close.setAttribute("aria-label", state.words.closeTab);
+          close.addEventListener("click", (event) => {
+            event.stopPropagation();
+            window.tabStrip.close(tab.id);
+          });
+          element.addEventListener("mousedown", (event) => {
+            if (event.button === 0) window.tabStrip.select(tab.id);
+          });
+          // The middle button closes a tab, as in every strip of tabs.
+          element.addEventListener("auxclick", (event) => {
+            if (event.button === 1) window.tabStrip.close(tab.id);
+          });
+          element.append(title, close);
+          strip.append(element);
+        }
+        const add = document.createElement("button");
+        add.className = "new";
+        add.textContent = "+";
+        add.title = state.words.newTab;
+        add.setAttribute("aria-label", state.words.newTab);
+        add.addEventListener("click", () => window.tabStrip.newTab());
+        strip.append(add);
+      };
+      window.tabStrip.onState(render);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,266 @@
+// Tabs in the desktop shell (Design/DESKTOP_TABS.md, T1): which tab is selected after a close, the
+// keys that step through them, and how a frame closes with its tabs.
+const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
+const test = require("node:test");
+const {
+  makeFrames,
+  frameLayout,
+  selectedAfterClosing,
+  cycled,
+  tabStep,
+  STRIP_HEIGHT,
+} = require("../tabs.cjs");
+
+test("the strip takes the top of the frame and the selected page the rest", () => {
+  assert.deepEqual(frameLayout(1200, 800), {
+    strip: { x: 0, y: 0, width: 1200, height: STRIP_HEIGHT },
+    page: { x: 0, y: STRIP_HEIGHT, width: 1200, height: 800 - STRIP_HEIGHT },
+  });
+  assert.equal(frameLayout(1200, 10).page.height, 0);
+});
+
+test("closing another tab keeps the selection; closing the selected one hands it to the right", () => {
+  assert.equal(selectedAfterClosing([1, 2, 3], 1, 3), 1);
+  assert.equal(selectedAfterClosing([1, 2, 3], 2, 2), 3);
+  // The last tab hands over to its left-hand neighbour.
+  assert.equal(selectedAfterClosing([1, 2, 3], 3, 3), 2);
+  assert.equal(selectedAfterClosing([1], 1, 1), undefined);
+});
+
+test("stepping through the tabs goes round the ends", () => {
+  assert.equal(cycled([1, 2, 3], 3, 1), 1);
+  assert.equal(cycled([1, 2, 3], 1, -1), 3);
+  assert.equal(cycled([], undefined, 1), undefined);
+});
+
+test("Ctrl+Tab and Ctrl+Page Down step forward, with Shift and Page Up back; nothing else does", () => {
+  const key = (key, more = {}) => ({ type: "keyDown", control: true, key, ...more });
+  assert.equal(tabStep(key("Tab")), 1);
+  assert.equal(tabStep(key("Tab", { shift: true })), -1);
+  assert.equal(tabStep(key("PageDown")), 1);
+  assert.equal(tabStep(key("PageUp")), -1);
+  // Ctrl+1 is a tool's, Alt+Tab the system's, and a key going up is no step.
+  assert.equal(tabStep(key("1")), undefined);
+  assert.equal(tabStep(key("Tab", { alt: true })), undefined);
+  assert.equal(tabStep({ ...key("Tab"), type: "keyUp" }), undefined);
+  assert.equal(tabStep({ type: "keyDown", key: "Tab" }), undefined);
+});
+
+/** Electron's windows and views, as far as the frames use them. */
+function fakeElectron() {
+  let nextId = 1;
+  const handlers = new Map();
+  class FakeContents extends EventEmitter {
+    constructor() {
+      super();
+      this.id = nextId++;
+      this.destroyed = false;
+      this.sent = [];
+      /** What the page answers a close: leave, or stay. */
+      this.asks = false;
+    }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    getTitle() {
+      return `Tab ${this.id}`;
+    }
+    send(channel, value) {
+      this.sent.push([channel, value]);
+    }
+    focus() {}
+    loadFile() {
+      return Promise.resolve();
+    }
+    setWindowOpenHandler() {}
+    close(options) {
+      if (options?.waitForBeforeUnload === true && this.asks) {
+        this.emit("will-prevent-unload");
+        return;
+      }
+      this.destroyed = true;
+      this.emit("destroyed");
+    }
+  }
+  class WebContentsView {
+    constructor() {
+      this.webContents = new FakeContents();
+    }
+    setBounds(bounds) {
+      this.bounds = bounds;
+    }
+  }
+  class BrowserWindow extends EventEmitter {
+    constructor(options) {
+      super();
+      this.options = options;
+      this.destroyed = false;
+      this.focused = true;
+      this.children = [];
+      this.contentView = {
+        addChildView: (view) => this.children.push(view),
+        removeChildView: (view) => {
+          this.children = this.children.filter((one) => one !== view);
+        },
+      };
+    }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    isFocused() {
+      return this.focused;
+    }
+    isMinimized() {
+      return false;
+    }
+    getContentBounds() {
+      return { x: 0, y: 0, width: 1000, height: 700 };
+    }
+    setTitle(title) {
+      this.title = title;
+    }
+    setMenu(menu) {
+      this.menu = menu;
+    }
+    focus() {}
+    show() {}
+    close() {
+      const event = {
+        defaultPrevented: false,
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+      };
+      this.emit("close", event);
+      if (!event.defaultPrevented) this.destroy();
+    }
+    destroy() {
+      if (this.destroyed) return;
+      this.destroyed = true;
+      this.emit("closed");
+    }
+  }
+  const ipcMain = { on: (channel, handler) => handlers.set(channel, handler) };
+  return { BrowserWindow, WebContentsView, ipcMain, handlers };
+}
+
+function setUp() {
+  const electron = fakeElectron();
+  const frames = makeFrames({
+    ...electron,
+    frameOptions: (bounds) => ({ ...bounds }),
+    strip: { file: "tabstrip.html", preload: "tabstrip-preload.cjs" },
+    words: { newTab: "New Tab", closeTab: "Close Tab" },
+  });
+  let quits = 0;
+  frames.connect({ newTab: () => undefined, quit: () => quits++ });
+  const page = (frame, after) => {
+    const view = new electron.WebContentsView();
+    // The page's own handler, as main.cjs's: a page that asks hears the reader stay.
+    view.webContents.on("will-prevent-unload", () => frames.stayed(view.webContents));
+    return frames.attach(frame, view, after);
+  };
+  return { electron, frames, page, quits: () => quits };
+}
+
+test("a new tab goes after the one it is made beside, and is selected", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const first = page(frame);
+  const second = page(frame);
+  const between = page(frame, first);
+  assert.deepEqual(
+    frame.tabs.map((one) => one.id),
+    [first.id, between.id, second.id]
+  );
+  assert.equal(frame.selected, between);
+  // Only the selected tab's view is in the frame, beside the strip.
+  assert.deepEqual(frame.window.children, [frame.strip, between.view]);
+});
+
+test("closing the selected tab selects its right-hand neighbour; the last tab takes the frame", async () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const first = page(frame);
+  const second = page(frame);
+  first.focus();
+  assert.equal(await first.close(), true);
+  assert.equal(frame.selected, second);
+  assert.equal(await second.close(), true);
+  assert.equal(frame.window.isDestroyed(), true);
+});
+
+test("a tab whose reader stays is kept, and so is its frame", async () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const kept = page(frame);
+  kept.webContents.asks = true;
+  assert.equal(await kept.close(), false);
+  assert.equal(kept.isDestroyed(), false);
+  assert.equal(frame.window.isDestroyed(), false);
+});
+
+test("closing a frame closes its tabs in turn and stops at the first whose reader stays", async () => {
+  const { frames, page } = setUp();
+  const other = frames.newFrame();
+  page(other);
+  const frame = frames.newFrame();
+  const first = page(frame);
+  const second = page(frame);
+  second.webContents.asks = true;
+  frame.window.close();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(first.isDestroyed(), true);
+  assert.equal(second.isDestroyed(), false);
+  assert.equal(frame.window.isDestroyed(), false);
+});
+
+test("closing the last frame is the quit", async () => {
+  const { frames, page, quits } = setUp();
+  const frame = frames.newFrame();
+  page(frame);
+  page(frame);
+  frame.window.close();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(quits(), 1);
+  assert.equal(frame.window.isDestroyed(), false);
+});
+
+test("a tab's close asks first whether the app goes with it", async () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const only = page(frame);
+  only.on("close", (event) => event.preventDefault());
+  assert.equal(await only.close(), false);
+  assert.equal(only.isDestroyed(), false);
+});
+
+test("the strip hears the frame's tabs and which is selected", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const first = page(frame);
+  const second = page(frame);
+  const [channel, state] = frame.strip.webContents.sent.at(-1);
+  assert.equal(channel, "strip:state");
+  assert.deepEqual(
+    state.tabs.map((one) => one.id),
+    [first.id, second.id]
+  );
+  assert.equal(state.selected, second.id);
+  assert.equal(frame.window.title, `Tab ${second.id}`);
+});
+
+test("the strip's choice selects a tab of its own frame only", () => {
+  const { electron, frames, page } = setUp();
+  const frame = frames.newFrame();
+  const first = page(frame);
+  page(frame);
+  const elsewhere = frames.newFrame();
+  const stranger = page(elsewhere);
+  const select = electron.handlers.get("strip:select");
+  select({ sender: frame.strip.webContents }, stranger.id);
+  assert.notEqual(frame.selected, stranger);
+  select({ sender: frame.strip.webContents }, first.id);
+  assert.equal(frame.selected, first);
+});

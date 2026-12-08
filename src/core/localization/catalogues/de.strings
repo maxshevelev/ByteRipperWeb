@@ -717,6 +717,7 @@
 "Name the piece that starts there" = "Name des Stücks, das dort beginnt";
 "Name:" = "Name:";
 "New File" = "Neue Datei";
+"New Tab" = "Neuer Tab";
 "New Window" = "Neues Fenster";
 "Close Window" = "Fenster schließen";
 "Close “%1$@”" = "„%1$@“ schließen";

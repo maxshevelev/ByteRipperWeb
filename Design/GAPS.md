@@ -100,7 +100,7 @@ too (G99–G104, in Closed). What is left:
 
 | ID | Gap | Size | Depends on | Priority | Status |
 |---|---|---|---|---|---|
-| G105 | **Window tabs** — New Tab, the tab bar, Merge All Windows, Move Tab to New Window — in the shell, on `WebContentsView` ([maxshevelev/ByteRipperWeb#1](https://github.com/maxshevelev/ByteRipperWeb/issues/1)). `MultiWindowTests`' tab tests. | `TABS_PLAN.md` | G99 | P3 | open |
+| G105 | **Window tabs** — New Tab, the tab bar, Merge All Windows, Move Tab to New Window — in the shell, on `WebContentsView` ([maxshevelev/ByteRipperWeb#1](https://github.com/maxshevelev/ByteRipperWeb/issues/1)). `MultiWindowTests`' tab tests. | `TABS_PLAN.md`, `Design/DESKTOP_TABS.md` (T1 done 2026-12-08: tabs, the strip, New Tab, closing, Ctrl+Tab) | G99 | P3 | in progress |
 
 ### 1.8 Tests, hardening and delivery (M12)
 
@@ -119,7 +119,7 @@ too (G99–G104, in Closed). What is left:
 | Feature | Why | Recorded in |
 |---|---|---|
 | In-app tabs (⌘T), several windows, tearing a tab off — **in a browser** | One workspace per browser tab (D11): a second comparison is a second browser tab. The desktop shell has several windows (§1.10), and its tabs are G105. | ANALYSIS.md § Tabs, windows, panes |
-| ⌘W stepping down pane → tab → window — **in a browser** | Nothing to step down through; each pane has its own close control. The shell steps down to the window (no tabs). | ANALYSIS.md |
+| ⌘W stepping down pane → tab → window — **in a browser** | Nothing to step down through; each pane has its own close control. The shell steps down to the tab, and with the last tab to the window (`Design/DESKTOP_TABS.md`). | ANALYSIS.md |
 | "This file is already open" arbitration, moving a pane between tabs — **in a browser** | Two browser tabs cannot know about each other. **A real loss:** the desktop guarantees a file is open in one place at a time. The shell's windows will (G101). | ANALYSIS.md |
 | Reparenting a pane into another window, tearing a pane off, moving a pane between tabs | Two browser tabs cannot know about each other: a pane is dragged within its own workspace and no further. **A real loss:** the desktop hands a pane to another window. | ANALYSIS.md, module map (`notApplicable ByteRipperApp/DragDrop/PaneDrag`) |
 | Tearing a fragment panel off into a tab of its own — **in a browser** | No tab to tear off into (D11): a part stays in the dock of the workspace it came out of, and with the panel's header drag being the fold, `7a11bed` — a panel let go on a window's free half becomes that pane — has nothing to do there either. The desktop shell carries a panel into a window or onto a pane by its pill (G103). | GAPS §1.2 (G48), module map (`ByteRipperApp/Fragments`) |

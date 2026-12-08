@@ -290,8 +290,8 @@ export function Toolbar({
    * open stand at the second, beside their name (SectionMenu, `sectionsOf`).
    * What does not port is left out rather than stubbed: New Window and New Tab
    * belong to a window manager a browser tab does not have (D11) — the desktop
-   * shell, which has several windows, offers New Window and Close Window
-   * (Design/DESKTOP_WINDOWS.md) — and Enter Full Screen is the browser's own
+   * shell, which has windows and tabs, offers New Window, New Tab and Close
+   * Window (Design/DESKTOP_WINDOWS.md, DESKTOP_TABS.md) — and Enter Full Screen is the browser's own
    * key.
    *
    * The list has a fixed shape, as a menu bar does: a command that does not
@@ -331,6 +331,14 @@ export function Toolbar({
             ...bound(MenuCommandID.newWindow),
             shellKey: true,
             onSelect: () => desktopBridge()?.newWindow(),
+          },
+          // help: menu.file.new-tab
+          // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.newTab
+          {
+            label: L("New Tab"),
+            ...bound(MenuCommandID.newTab),
+            shellKey: true,
+            onSelect: () => desktopBridge()?.newTab?.(),
           },
         ] satisfies MenuEntry[])
       : []),
@@ -449,11 +457,17 @@ export function Toolbar({
       // The profile's key; in the shell on Windows Ctrl+F4 closes a document too, as it does
       // there (`shortcutDispatcher`'s aliases).
       ...bound(MenuCommandID.close),
-      // In the shell, with nothing left to close in it, Close closes the window, as upstream's
-      // steps down from the panel to the pane to the window.
+      // In the shell, with nothing left to close in it, Close closes the tab — and the window with
+      // its last tab — as upstream's ⌘W steps down from the panel to the pane to the tab.
+      // (Design/DESKTOP_TABS.md: Ctrl+F4 is ⌘W.)
       // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closeDocument
       disabled: active === undefined && !nativeMenuBar,
-      onSelect: () => (active === undefined ? desktopBridge()?.closeWindow() : onClose()),
+      onSelect: () => {
+        const bridge = desktopBridge();
+        if (active !== undefined) onClose();
+        else if (bridge?.closeTab !== undefined) bridge.closeTab();
+        else bridge?.closeWindow();
+      },
     },
     ...(nativeMenuBar
       ? ([

@@ -35,6 +35,9 @@ export type HelpPlatform = "apple" | "other";
  */
 export type HelpCommand =
   | "newWindow"
+  | "newTab"
+  | "nextTab"
+  | "previousTab"
   | "closeWindow"
   | "undo"
   | "redo"
@@ -97,6 +100,9 @@ export type HelpKeyResolver = (command: string) => string;
  */
 export const HELP_KEY_SPELLINGS: Readonly<Record<HelpCommand, KeySpelling>> = {
   newWindow: { apple: "⇧⌘N", other: "Ctrl+Shift+N" },
+  newTab: { apple: "⌘T", other: "Ctrl+T" },
+  nextTab: { apple: "⌃⇥", other: "Ctrl+Tab" },
+  previousTab: { apple: "⌃⇧⇥", other: "Ctrl+Shift+Tab" },
   closeWindow: { apple: "⇧⌘W", other: "Ctrl+Shift+W" },
   undo: { apple: "⌘Z", other: "Ctrl+Z" },
   redo: { apple: "⇧⌘Z", other: "Ctrl+Shift+Z" },
@@ -154,7 +160,8 @@ export function macToOther(macChord: string): string {
     else if (glyph === "⇧") modifiers.push("Shift");
     // The Mac menu prints the minus as U+2212; the shell prints the hyphen it
     // binds, so the rule carries the glyph over with the modifiers.
-    else key = glyph === "−" ? "-" : glyph;
+    // The Tab key is a word where it is not a Mac's ⇥.
+    else key = glyph === "−" ? "-" : glyph === "⇥" ? "Tab" : glyph;
   }
   // Windows and Linux read Control first, then Alt, then Shift; a modifier the
   // chord does not carry is left out, and Control may only come once (Command

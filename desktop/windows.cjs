@@ -1,5 +1,7 @@
 // The app's windows (Design/DESKTOP_WINDOWS.md): one process, several windows, one workspace over
-// them, as upstream's AppDelegate keeps them. Each window holds the page — what a browser tab is, a
+// them, as upstream's AppDelegate keeps them. What this file calls a window is a tab now
+// (Design/DESKTOP_TABS.md): `create` makes the page in a tab, in a frame of its own or beside
+// another tab (`tabs.cjs`), and answers it with what a window answered here. Each window holds the page — what a browser tab is, a
 // window is here — and records its own tab under its workspace id, as a browser tab does. This
 // keeps the rest: the windows front to back, each one's frame and id, written down so a launch
 // opens them all again (D2); making a new one cascaded off the one in front (D1); quitting — every
@@ -74,8 +76,9 @@ function structureOf(entries, project) {
  * @param deps.Menu Electron's
  * @param deps.screen Electron's
  * @param deps.app Electron's
- * @param deps.create makes a window's `BrowserWindow` at the bounds given (or the system's place),
- *   handing its page the launch it is to settle (`{ id?, adopt, keep?, project? }`)
+ * @param deps.create makes a window's page at the bounds given (or the system's place), handing it
+ *   the launch it is to settle (`{ id?, adopt, keep?, project? }`); given a window as its fourth
+ *   argument, as a tab beside that one instead
  * @param deps.store reads and writes the structure (`read()` → value or undefined, `write(value)`)
  * @param deps.projects projects on disk (`projects.cjs`), with `recent` its list of recent ones
  * @param deps.pickProjectToOpen asks, over a window, for a folder to open a project from
@@ -236,25 +239,32 @@ function register({
    *
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.makeWindow
    */
-  function makeWindow(restored) {
+  function makeWindow(restored, beside) {
     const anchor = front();
     const bounds =
-      restored?.frame !== undefined
-        ? reachableFrame(
-            restored.frame,
-            screen.getAllDisplays().map((display) => display.workArea)
-          )
-        : anchor === undefined
-          ? undefined
-          : cascadeFrom(anchor.getBounds(), screen.getDisplayMatching(anchor.getBounds()).workArea);
+      beside !== undefined
+        ? undefined
+        : restored?.frame !== undefined
+          ? reachableFrame(
+              restored.frame,
+              screen.getAllDisplays().map((display) => display.workArea)
+            )
+          : anchor === undefined
+            ? undefined
+            : cascadeFrom(
+                anchor.getBounds(),
+                screen.getDisplayMatching(anchor.getBounds()).workArea
+              );
     const info = projectInfo();
-    const window = create(bounds, {
+    const launch = {
       ...(restored?.id === undefined ? {} : { id: restored.id }),
       adopt: restored?.adopt === true,
       ...(restored?.keep === undefined ? {} : { keep: restored.keep }),
       ...(info === undefined ? {} : { project: info }),
       ...(restored?.handover === undefined ? {} : { handover: restored.handover }),
-    });
+    };
+    const window =
+      beside === undefined ? create(bounds, launch) : create(undefined, launch, true, beside);
     if (restored?.seed !== undefined) projectSeeds.set(window, restored.seed);
     order.unshift(window);
     window.on("focus", () => {
@@ -383,6 +393,19 @@ function register({
     return undefined;
   }
 
+  /**
+   * File ▸ New Tab and the strip's `+`: an empty tab beside `beside`, in its frame, selected
+   * (Design/DESKTOP_TABS.md, T1). While a project is open the tab is the project's.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindowForTab
+   */
+  function makeTab(beside) {
+    if (beside === undefined || beside.isDestroyed()) return makeWindow();
+    const window = makeWindow(undefined, beside);
+    window.focus();
+    return window;
+  }
+
   /** The window's page says which workspace it is, and whether it records it. */
   function hold(window, id, restores) {
     holds.set(window, { id: String(id), restores: restores === true });
@@ -392,8 +415,10 @@ function register({
   /** The window's menu bar, from the page in it. */
   function setMenu(window, menu) {
     menus.set(window, menu);
+    // A tab shows its menu only while it is the frame's selected one (`tabs.cjs`).
+    const focused = window.isFocused?.() ?? BrowserWindow.getFocusedWindow() === window;
     if (process.platform === "darwin") {
-      if (BrowserWindow.getFocusedWindow() === window) Menu.setApplicationMenu(menu);
+      if (focused) Menu.setApplicationMenu(menu);
     } else {
       window.setMenu(menu);
     }
@@ -715,6 +740,7 @@ function register({
 
   return {
     makeWindow,
+    makeTab,
     launch,
     handFiles,
     takeHanded,
