@@ -83,6 +83,7 @@ textarea,
      another, and the row reads as boxes of different sizes. The icon buttons and
      the two pop-ups all read this. */
   --toolbar-control-height: 30px;
+  --toolbar-glyph: color-mix(in srgb, var(--text) 70%, var(--surface-raised));
   grid-row: 1;
   display: flex;
   align-items: center;
@@ -536,7 +537,8 @@ textarea,
   border: 1px solid transparent;
   border-radius: 6px;
   background: none;
-  color: var(--text);
+  /* A shade lighter than the text, as upstream's toolbar draws its glyphs. */
+  color: var(--toolbar-glyph);
   cursor: pointer;
 }
 
@@ -7483,6 +7485,10 @@ body[data-pulling-panel] * {
 .toolbar .menu-trigger > svg:not(.menu-chevron) {
   width: 19px;
   height: 19px;
+}
+
+.toolbar .menu-trigger > svg:not(.menu-chevron) {
+  color: var(--toolbar-glyph);
 }
 
 .toolbar .menu-trigger > svg.help-glyph {
