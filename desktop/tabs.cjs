@@ -20,6 +20,31 @@ const STRIP_HEIGHT = 34;
 /** How far a new frame is cascaded off the one it comes from, as windows.cjs cascades windows. */
 const CASCADE = 26;
 
+/** How long a strip is given to say where a tab let go across it goes. */
+const STRIP_ANSWER_MS = 300;
+
+/**
+ * Where a window torn off `source` at the screen point `point` stands: the source's size as it is
+ * when not maximised, the pointer on its strip a little in from the left edge, and the whole of it
+ * within `workArea`, title bar first, when one is given.
+ */
+function tornOffFrame(source, point, workArea) {
+  const normal = source.getNormalBounds?.() ?? source.getBounds();
+  const bounds = source.getBounds();
+  const content = source.getContentBounds();
+  let width = normal.width;
+  let height = normal.height;
+  let x = Math.round(point.x - (content.x - bounds.x) - 60);
+  let y = Math.round(point.y - (content.y - bounds.y) - STRIP_HEIGHT / 2);
+  if (workArea !== undefined) {
+    width = Math.min(width, workArea.width);
+    height = Math.min(height, workArea.height);
+    x = Math.max(workArea.x, Math.min(x, workArea.x + workArea.width - width));
+    y = Math.max(workArea.y, Math.min(y, workArea.y + workArea.height - height));
+  }
+  return { x, y, width, height };
+}
+
 /** The colours a page may hand the strip: its theme's, by name, each a plain CSS colour. */
 const COLOR_NAMES = ["strip", "tab", "border", "text", "muted"];
 const COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\))$/i;
@@ -108,9 +133,12 @@ function makeFrames({
   strip,
   words,
   cascade = (bounds) => ({ ...bounds, x: bounds.x + CASCADE, y: bounds.y + CASCADE }),
+  cursor,
+  workAreaAt,
 }) {
   /** Every frame, and each page by its contents. */
   const frames = new Set();
+  let fronts = 0;
   const pages = new Map();
   /** Each strip's contents → its frame. */
   const strips = new Map();
@@ -193,6 +221,11 @@ function makeFrames({
     view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     view.webContents.on("will-navigate", (event) => event.preventDefault());
     void view.webContents.loadFile(strip.file);
+    // The order the frames were last in front, for a tab let go where strips overlap.
+    frame.frontAt = ++fronts;
+    window.on("focus", () => {
+      frame.frontAt = ++fronts;
+    });
     window.on("resize", () => layout(frame));
     window.on("maximize", () => layout(frame));
     window.on("unmaximize", () => layout(frame));
@@ -462,54 +495,59 @@ function makeFrames({
     focusPage(page);
   }
 
-  /** The frame whose strip lies under the screen point `point`, other than `except`, if any. */
+  /**
+   * The frame whose strip lies under the screen point `point`, other than `except`: of several,
+   * the one last in front, whose strip is the one the reader sees there.
+   */
   function stripUnder(point, except) {
+    let found;
     for (const frame of frames) {
-      if (frame === except || frame.closing || held(frame)) continue;
+      if (frame === except || !open(frame)) continue;
       const window = frame.window;
-      if (window.isDestroyed() || !window.isVisible() || window.isMinimized()) continue;
+      if (!window.isVisible() || window.isMinimized()) continue;
       const content = window.getContentBounds();
       const inside =
         point.x >= content.x &&
         point.x < content.x + content.width &&
         point.y >= content.y &&
         point.y < content.y + STRIP_HEIGHT;
-      if (inside) return frame;
+      if (inside && (found === undefined || frame.frontAt > found.frontAt)) found = frame;
     }
-    return undefined;
+    return found;
+  }
+
+  /** Whether a tab may be carried into `frame`: not closing, not held by a dialog, still there. */
+  function open(frame) {
+    return !frame.window.isDestroyed() && frame.closing !== true && !held(frame);
   }
 
   /**
-   * A tab dragged out of its strip and let go at the screen point `point` (T4): onto another
-   * window's strip it joins that window where the pointer is; anywhere else it opens a window of
-   * its own under the pointer, the strip where the pointer is. A window of one tab let go
-   * anywhere but on another strip stays as it is.
+   * A tab dragged out of its strip and let go (T4): onto another window's strip it joins that
+   * window where the pointer is; anywhere else it opens a window of its own under the pointer, the
+   * strip where the pointer is. A window of one tab let go anywhere but on another strip stays as
+   * it is. The point is the system's cursor where it can be read, in the same coordinates as the
+   * windows' bounds; the strip's own `given` only stands in for it.
    *
    * @upstream-differs AppKit's tab dragging, which upstream leaves to it; the window does not
    *   follow the pointer while the tab is out (Design/DESKTOP_TABS.md)
    */
-  async function dropTab(page, point) {
+  async function dropTab(page, given) {
     if (page.destroyed || busy(page) || held(page.frame)) return;
+    const point = cursor?.() ?? given;
     const from = page.frame;
     const into = stripUnder(point, from);
     if (into !== undefined) {
       const index = await stripIndexAt(into, point.x - into.window.getContentBounds().x);
-      if (page.destroyed || busy(page) || into.window.isDestroyed()) return;
+      // Anything may have happened while the strip answered.
+      if (page.destroyed || busy(page) || page.frame === into) return;
+      if (held(page.frame) || !open(into)) return;
       moveTab(page, into, index);
       into.window.focus();
       focusPage(page);
       return;
     }
     if (from.tabs.length < 2) return;
-    const bounds = from.window.getBounds();
-    const content = from.window.getContentBounds();
-    // The pointer keeps its place on the tab's strip, a little in from the window's left edge.
-    const frame = newFrame({
-      x: Math.round(point.x - (content.x - bounds.x) - 60),
-      y: Math.round(point.y - (content.y - bounds.y) - STRIP_HEIGHT / 2),
-      width: bounds.width,
-      height: bounds.height,
-    });
+    const frame = newFrame(tornOffFrame(from.window, point, workAreaAt?.(point)));
     moveTab(page, frame);
     focusPage(page);
   }
@@ -517,9 +555,12 @@ function makeFrames({
   /** The place in `frame`'s strip for a tab let go at `x` across it; its end when it cannot say. */
   async function stripIndexAt(frame, x) {
     try {
-      const index = await frame.strip.webContents.executeJavaScript(
+      const asked = frame.strip.webContents.executeJavaScript(
         `window.stripIndexAt?.(${Number(x)})`
       );
+      // A strip still loading or hung does not keep the tab waiting.
+      const late = new Promise((resolve) => setTimeout(resolve, STRIP_ANSWER_MS));
+      const index = await Promise.race([asked, late]);
       return Number.isInteger(index) ? index : undefined;
     } catch {
       return undefined;
@@ -654,5 +695,6 @@ module.exports = {
   selectedAfterClosing,
   cycled,
   tabStep,
+  tornOffFrame,
   STRIP_HEIGHT,
 };

@@ -419,6 +419,10 @@ app.whenReady().then(() => {
     // Move Tab to New Window cascades as New Window does, kept on the display.
     cascade: (bounds) =>
       appWindows.cascadeFrom(bounds, screen.getDisplayMatching(bounds).workArea) ?? bounds,
+    // A tab let go is placed by the system's cursor, in the windows' own coordinates on every
+    // display, and a window torn off is kept on the display it is let go on.
+    cursor: () => screen.getCursorScreenPoint(),
+    workAreaAt: (point) => screen.getDisplayNearestPoint(point).workArea,
   });
   windows = appWindows.register({
     BrowserWindow,

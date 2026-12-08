@@ -201,7 +201,7 @@
           // and the release never hears its click.
           element.addEventListener("mousedown", (event) => {
             if (event.button !== 0 || event.target.closest("button") !== null) return;
-            drag = { id: tab.id, x: event.clientX, moved: false };
+            drag = { id: tab.id, x: event.clientX, y: event.clientY, moved: false };
             if (tab.id !== state.selected) window.tabStrip.select(tab.id);
           });
           // The tab's own menu: Move Tab to New Window, Merge All Windows, Close Tab.
@@ -238,6 +238,8 @@
       /** How far off the strip, up or down, a dragged tab is pulled out of it. */
       const OUT = 24;
       /** The place for a tab from another window let go at `x` across this strip (T4). */
+      // `x` is across the strip's own page, which lays the tabs out from its left edge unzoomed:
+      // offsetLeft is measured from there too.
       window.stripIndexAt = (x) => {
         const at = tabs().findIndex((one) => x < one.offsetLeft + one.offsetWidth / 2);
         return at < 0 ? tabs().length : at;
@@ -258,12 +260,16 @@
       window.addEventListener("mousemove", (event) => {
         if (drag === undefined) return;
         if ((event.buttons & 1) === 0) {
-          // The button went up outside the strip: the gesture is dropped, the tab put back.
-          settle();
+          // The button went up where the strip did not hear it: a tab out is let go there, one
+          // still on the strip is put back.
+          const was = drag;
           drag = undefined;
+          settle();
+          if (was.moved && was.out) window.tabStrip.drop(was.id, event.screenX, event.screenY);
           return;
         }
-        if (!drag.moved && Math.abs(event.clientX - drag.x) < 5) return;
+        // Five pixels in any direction: a tab is torn off by pulling it straight down too.
+        if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
         drag.moved = true;
         const element = dragged();
         if (element === undefined) return;

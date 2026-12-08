@@ -5,6 +5,7 @@ const { EventEmitter } = require("node:events");
 const test = require("node:test");
 const {
   makeFrames,
+  tornOffFrame,
   frameLayout,
   selectedAfterClosing,
   cycled,
@@ -468,4 +469,65 @@ test("a tab let go on a strip goes in at its place; let go elsewhere it opens a 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(a.frame, two);
   assert.equal(one.window.isDestroyed(), true);
+});
+
+test("of strips overlapping where a tab is let go, the window last in front takes it", async () => {
+  const { electron, frames, page } = setUp();
+  const one = frames.newFrame();
+  const a = page(one);
+  page(one);
+  const back = frames.newFrame();
+  page(back);
+  const front = frames.newFrame();
+  page(front);
+  for (const frame of [back, front])
+    frame.window.content = { x: 2000, y: 100, width: 800, height: 600 };
+  back.window.emit("focus");
+  front.window.emit("focus");
+  electron.handlers.get("strip:drop")({ sender: one.strip.webContents }, a.id, 2100, 110);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(a.frame, front);
+});
+
+test("a tab is not carried into a window that began closing or put up a dialog while its strip answered", async () => {
+  for (const meanwhile of [
+    (into) => (into.closing = true),
+    (into) => (into.selected.modal = true),
+  ]) {
+    const { electron, frames, page } = setUp();
+    const one = frames.newFrame();
+    const a = page(one);
+    page(one);
+    const two = frames.newFrame();
+    page(two);
+    two.window.content = { x: 2000, y: 100, width: 800, height: 600 };
+    let answer;
+    two.strip.webContents.executeJavaScript = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    electron.handlers.get("strip:drop")({ sender: one.strip.webContents }, a.id, 2100, 110);
+    meanwhile(two);
+    answer(0);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(a.frame, one);
+  }
+});
+
+test("a window torn off keeps the source's normal size and stays within the work area", () => {
+  const source = {
+    getBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+    getNormalBounds: () => ({ x: 100, y: 100, width: 1000, height: 700 }),
+    getContentBounds: () => ({ x: 0, y: 30, width: 1920, height: 1050 }),
+  };
+  const area = { x: 0, y: 25, width: 1920, height: 1050 };
+  assert.deepEqual(tornOffFrame(source, { x: 500, y: 5 }, area), {
+    x: 440,
+    y: 25,
+    width: 1000,
+    height: 700,
+  });
+  const corner = tornOffFrame(source, { x: 1900, y: 1070 }, area);
+  assert.equal(corner.x + corner.width, 1920);
+  assert.equal(corner.y + corner.height, 1075);
 });
