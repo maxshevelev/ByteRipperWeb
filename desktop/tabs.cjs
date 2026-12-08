@@ -612,7 +612,7 @@ function makeFrames({
   async function liftGhost(frame, rect, grab) {
     dropGhost();
     if (cursor === undefined || !isRect(rect)) return;
-    const mine = { frame, grab: { x: grab?.x ?? 0, y: grab?.y ?? 0 } };
+    const mine = { frame, grab: { x: grab?.x ?? 0, y: grab?.y ?? 0 }, width: rect.width };
     ghost = mine;
     const width = Math.round(rect.width);
     const height = Math.round(rect.height);
@@ -651,6 +651,8 @@ function makeFrames({
     const window = ghost.window;
     if (window === undefined || window.isDestroyed()) return;
     if (!shown) {
+      incoming(ghost.over, undefined);
+      ghost.over = undefined;
       clearInterval(ghost.timer);
       ghost.timer = undefined;
       window.hide();
@@ -660,14 +662,30 @@ function makeFrames({
       if (ghost === undefined || window.isDestroyed()) return;
       const point = cursor();
       window.setPosition(Math.round(point.x - ghost.grab.x), Math.round(point.y - ghost.grab.y));
+      // The strip it is over makes room where it would go in.
+      const over = stripUnder(point, ghost.frame);
+      if (over !== ghost.over) {
+        incoming(ghost.over, undefined);
+        ghost.over = over;
+      }
+      if (over !== undefined) {
+        incoming(over, { x: point.x - over.window.getContentBounds().x, width: ghost.width });
+      }
     };
     follow();
     window.showInactive();
     if (ghost.timer === undefined) ghost.timer = setInterval(follow, 16);
   }
 
+  /** Tells `frame`'s strip a tab from elsewhere is over it at `at`, or no longer is. */
+  function incoming(frame, at) {
+    if (frame === undefined || frame.strip.webContents.isDestroyed()) return;
+    frame.strip.webContents.send("strip:incoming", at ?? null);
+  }
+
   function dropGhost() {
     if (ghost === undefined) return;
+    incoming(ghost.over, undefined);
     clearInterval(ghost.timer);
     if (ghost.window !== undefined && !ghost.window.isDestroyed()) ghost.window.destroy();
     ghost = undefined;

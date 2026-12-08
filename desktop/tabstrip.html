@@ -319,7 +319,13 @@
         drag.out = out;
         element.classList.toggle("out", drag.out);
         drag.target = indexAt(event.clientX);
-        makeRoom(element, drag.out ? tabs().indexOf(element) : drag.target);
+        // Out, it has left the strip: the tabs after it and the + close up over its place.
+        makeRoom(element, drag.out ? tabs().length - 1 : drag.target);
+        if (add !== null && drag.out) {
+          add.classList.remove("following");
+          add.classList.add("making-room");
+          add.style.transform = `translateX(${-element.getBoundingClientRect().width}px)`;
+        } else add?.classList.remove("making-room");
       });
 
       /**
@@ -339,6 +345,20 @@
           one.style.transform = shift === 0 ? "" : `translateX(${shift}px)`;
         });
       };
+      // A tab from another window over this strip (tabs.cjs, `incoming`): the tabs from where it
+      // would go in, and the +, step aside by its width; gone, they come back.
+      window.tabStrip.onIncoming((at) => {
+        if (drag !== undefined) return;
+        const all = tabs();
+        const from = at === null ? all.length : window.stripIndexAt(at.x);
+        const add = strip.querySelector(".new");
+        for (const [index, one] of [...all, add].entries()) {
+          if (one === null) continue;
+          one.classList.add("making-room");
+          const shift = at !== null && index >= from ? at.width : 0;
+          one.style.transform = shift === 0 ? "" : `translateX(${shift}px)`;
+        }
+      });
       /** Every tab back where the strip puts it. */
       const settle = () => {
         if (document.documentElement.classList.contains("lifted")) {
