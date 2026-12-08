@@ -614,7 +614,7 @@ function makeFrames({
       "background:transparent;font:12px system-ui,'Segoe UI',sans-serif\">" +
       `<div style="box-sizing:border-box;width:${width}px;height:${height}px;padding:0 12px;` +
       `display:flex;align-items:center;background:${tab};color:${text};` +
-      `border:1px solid ${border};border-radius:8px;opacity:0.92;` +
+      `border:1px solid ${border};border-radius:8px;` +
       'white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
       `<span style="overflow:hidden;text-overflow:ellipsis">${title}</span></div>`
     );

@@ -146,7 +146,20 @@
         transition: none;
       }
       .tab.dragging.snapping {
-        transition: transform 140ms ease-out;
+        transition:
+          transform 140ms ease-out,
+          border-radius 140ms ease-out,
+          box-shadow 140ms ease-out;
+      }
+      .tab.dragging.loose {
+        border-radius: 8px;
+        background: var(--tab);
+        box-shadow:
+          0 0 0 1px var(--border),
+          0 4px 12px rgb(0 0 0 / 0.25);
+      }
+      .tab.dragging.loose .foot {
+        visibility: hidden;
       }
       .tab.dragging.gone {
         visibility: hidden;
@@ -332,6 +345,8 @@
           // it then hands over to its picture, which follows the pointer beyond the window too.
           clearTimeout(drag.snap);
           element.classList.add("snapping");
+          // Off the strip it is a card of its own, rounded all round; back on, a tab again.
+          element.classList.toggle("loose", out);
           if (!out) {
             element.classList.remove("gone");
             window.tabStrip.out(false);
@@ -411,7 +426,7 @@
         }
         for (const one of [...tabs(), strip.querySelector(".new")]) {
           if (one === null) continue;
-          one.classList.remove("dragging", "making-room", "following", "snapping", "gone");
+          one.classList.remove("dragging", "making-room", "following", "snapping", "gone", "loose");
           one.style.transform = "";
         }
       };
