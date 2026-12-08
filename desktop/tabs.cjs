@@ -536,6 +536,7 @@ function makeFrames({
    *   follow the pointer while the tab is out (Design/DESKTOP_TABS.md)
    */
   async function dropTab(page, given) {
+    dropGhost();
     if (page.destroyed || busy(page) || held(page.frame)) return;
     const point = cursor?.() ?? given;
     const from = page.frame;
@@ -569,6 +570,107 @@ function makeFrames({
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * The picture of a tab dragged off its strip: a small window of its own that follows the
+   * system's cursor, over every window and beyond them, until the tab is let go.
+   */
+  let ghost;
+
+  function isRect(rect) {
+    return (
+      rect !== null &&
+      typeof rect === "object" &&
+      ["x", "y", "width", "height"].every((key) => Number.isFinite(rect[key])) &&
+      rect.width > 0 &&
+      rect.height > 0
+    );
+  }
+
+  /** The picture drawn as the strip draws the tab: its title on the theme's tab colour. */
+  function ghostPage(page, width, height) {
+    const colors = page?.colors ?? {};
+    const tab = colors.tab ?? "#f6f6f7";
+    const text = colors.text ?? "#1b1b1f";
+    const border = colors.border ?? "#d6d6da";
+    const title = (page?.webContents.getTitle() || "ByteRipper").replace(
+      /[&<>"]/g,
+      (one) => `&#${one.charCodeAt(0)};`
+    );
+    return (
+      '<!doctype html><meta charset="utf-8"><body style="margin:0;overflow:hidden;' +
+      "background:transparent;font:12px system-ui,'Segoe UI',sans-serif\">" +
+      `<div style="box-sizing:border-box;width:${width}px;height:${height}px;padding:0 12px;` +
+      `display:flex;align-items:center;background:${tab};color:${text};` +
+      `border:1px solid ${border};border-radius:8px;opacity:0.92;` +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+      `<span style="overflow:hidden;text-overflow:ellipsis">${title}</span></div>`
+    );
+  }
+
+  async function liftGhost(frame, rect, grab) {
+    dropGhost();
+    if (cursor === undefined || !isRect(rect)) return;
+    const mine = { frame, grab: { x: grab?.x ?? 0, y: grab?.y ?? 0 } };
+    ghost = mine;
+    const width = Math.round(rect.width);
+    const height = Math.round(rect.height);
+    const window = new BrowserWindow({
+      width,
+      height,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      focusable: false,
+      skipTaskbar: true,
+      hasShadow: true,
+      alwaysOnTop: true,
+      show: false,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        javascript: false,
+      },
+    });
+    window.setIgnoreMouseEvents(true);
+    mine.window = window;
+    const html = ghostPage(frame.selected, width, height);
+    try {
+      await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    } catch {
+      return;
+    }
+    if (ghost === mine && mine.shown) showGhost(true);
+  }
+
+  function showGhost(shown) {
+    if (ghost === undefined) return;
+    ghost.shown = shown;
+    const window = ghost.window;
+    if (window === undefined || window.isDestroyed()) return;
+    if (!shown) {
+      clearInterval(ghost.timer);
+      ghost.timer = undefined;
+      window.hide();
+      return;
+    }
+    const follow = () => {
+      if (ghost === undefined || window.isDestroyed()) return;
+      const point = cursor();
+      window.setPosition(Math.round(point.x - ghost.grab.x), Math.round(point.y - ghost.grab.y));
+    };
+    follow();
+    window.showInactive();
+    if (ghost.timer === undefined) ghost.timer = setInterval(follow, 16);
+  }
+
+  function dropGhost() {
+    if (ghost === undefined) return;
+    clearInterval(ghost.timer);
+    if (ghost.window !== undefined && !ghost.window.isDestroyed()) ghost.window.destroy();
+    ghost = undefined;
   }
 
   /** Whether `frame`'s selected tab has a dialog up, which holds the strip and the tab commands. */
@@ -633,11 +735,18 @@ function makeFrames({
     if (page !== undefined && Number.isFinite(x) && Number.isFinite(y))
       void dropTab(page, { x, y });
   });
-  ipcMain.on("strip:lift", (event, up) => {
+  ipcMain.on("strip:lift", (event, up, rect, grab) => {
     const frame = strips.get(event.sender);
     if (frame === undefined || frame.window.isDestroyed()) return;
     frame.lifted = up === true;
     layout(frame);
+    if (frame.lifted) void liftGhost(frame, rect, grab);
+    else dropGhost();
+  });
+  ipcMain.on("strip:out", (event, out) => {
+    const frame = strips.get(event.sender);
+    if (frame === undefined || ghost?.frame !== frame) return;
+    showGhost(out === true);
   });
   ipcMain.on("strip:menu", (event, id) => {
     const page = stripTab(event, id);
