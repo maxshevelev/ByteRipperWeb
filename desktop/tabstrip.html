@@ -126,8 +126,9 @@
         padding: 4px;
         border: 1px solid var(--border);
         border-radius: 8px;
-        background: var(--tab);
-        box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+        /* Raised off the band and the page under it in either theme. */
+        background: color-mix(in srgb, var(--tab) 92%, var(--text));
+        box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
         color: var(--text);
       }
       .menu-item {
@@ -144,9 +145,11 @@
         color: var(--muted);
         opacity: 0.6;
       }
+      /* The item pointed at or the keyboard is on: the text's colour laid over the list, so it
+         shows on a list of any shade, a dark one too. */
       .menu-item:not([aria-disabled="true"]):hover,
       .menu-item[data-open] {
-        background: var(--hover);
+        background: color-mix(in srgb, var(--text) 16%, transparent);
       }
       /* The keyboard on the menu: the access keys underlined, the title it is on marked. */
       html.keyed .access {
@@ -505,9 +508,16 @@
       const titleElement = (at) => menubar.querySelector(`[data-at="${at}"]`);
       const head = new URLSearchParams(location.search).get("part") === "head";
       document.documentElement.classList.toggle("head", head);
+      let drawn;
       const drawMenubar = (state) => {
         if (!head) return;
         document.documentElement.classList.toggle("titled", state.titled === true);
+        tellOverlay();
+        // The page sends its menu again whenever anything in it may have changed: unchanged, the
+        // bar and an open list stay as they are, the item the keyboard is on with them.
+        const described = JSON.stringify(state.menu ?? []);
+        if (described === drawn) return;
+        drawn = described;
         menu = state.menu ?? [];
         menubar.replaceChildren();
         for (const at of titles()) {
@@ -531,9 +541,19 @@
           menubar.append(title);
         }
         // A list open while the menu changed is drawn again from the new one.
+        // The items marked in each list are marked again by their place, not reset to the first.
         if (openTitle !== undefined) {
+          const marks = opened.map((_, depth) => marked(depth)?.path);
           if (menu[openTitle]?.submenu === undefined) closeMenus();
-          else openMenu(openTitle, keyed);
+          else {
+            openMenu(openTitle, false);
+            marks.forEach((path, depth) => {
+              const row = rows(depth).find((one) => String(one.path) === String(path));
+              if (row === undefined) return;
+              if (row.item.submenu !== undefined && depth + 1 < marks.length) mark(depth, row, false);
+              else row.toggleAttribute("data-open", true);
+            });
+          }
         } else if (keyed && !titles().includes(keyTitle)) leaveKeys();
         markTitles();
         tellOverlay();
