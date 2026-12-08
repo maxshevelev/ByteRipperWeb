@@ -15,7 +15,7 @@
 const { EventEmitter } = require("node:events");
 
 /** The strip's height, in the page's CSS pixels at 100 %. */
-const STRIP_HEIGHT = 40;
+const STRIP_HEIGHT = 41;
 /** The strip's height as its page lays it out (`strip:height`); `STRIP_HEIGHT` until it says. */
 let stripHeight = STRIP_HEIGHT;
 

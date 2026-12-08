@@ -28,14 +28,15 @@
       }
       /* The strip a shade darker than the theme's sunken surface, so the tabs stand out on it. */
       :root {
-        /* The strip's measures, all from these: the hover card stands --card-top clear of the
-           tab's top and --card-side clear of its sides and its foot; the title and the + sit in
-           the middle of the card's row. */
-        --strip-top: 5px;
-        --card-top: 3px;
-        --card-side: 6px;
+        /* The strip's measures, all from one gap: the hover card stands --gap clear of its tab's
+           every edge, the + is the card's height and stands --gap clear of the tab before it, of
+           the tabs' top and of the strip's foot, and the tabs --gap below the window's top. */
+        --gap: 5px;
         --card-height: 26px;
-        --plus: 24px;
+        --strip-top: var(--gap);
+        --card-top: var(--gap);
+        --card-side: var(--gap);
+        --plus: var(--card-height);
         --tab-height: calc(var(--card-top) + var(--card-height) + var(--card-side));
         --tab-lift: calc(var(--card-side) - var(--card-top));
         --row: calc(var(--tab-height) - var(--tab-lift));
