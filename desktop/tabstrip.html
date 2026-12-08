@@ -84,10 +84,16 @@
         display: none;
       }
       /* As Chrome's: a rounded card a shade darker than the strip, clear of the strip's foot. */
-      .tab:not([aria-selected="true"]):hover {
-        background: color-mix(in srgb, var(--strip-shade) 88%, black) padding-box;
-        border-bottom: 4px solid transparent;
+      .tab {
+        isolation: isolate;
+      }
+      .tab:not([aria-selected="true"]):hover::after {
+        content: "";
+        position: absolute;
+        inset: 3px 6px;
+        z-index: -1;
         border-radius: 8px;
+        background: color-mix(in srgb, var(--strip-shade) 88%, black);
       }
       .tab:not([aria-selected="true"]):hover::before,
       .tab:not([aria-selected="true"]):hover + .tab::before {
