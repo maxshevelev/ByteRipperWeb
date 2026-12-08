@@ -87,7 +87,7 @@ textarea,
   grid-row: 1;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
   padding: 0.4rem 0.75rem;
   /* No `overflow-x: auto` here any more. It let a crowded toolbar scroll, but
      it also clipped the commands menu to the bar's own height — an overflow on
@@ -531,7 +531,7 @@ textarea,
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 34px;
+  width: 30px;
   height: var(--toolbar-control-height);
   padding: 0;
   border: 1px solid transparent;
