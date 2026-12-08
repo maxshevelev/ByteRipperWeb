@@ -689,7 +689,7 @@ function makeFrames({
       mine.over = undefined;
       clearInterval(mine.timer);
       mine.timer = undefined;
-      if (ghostWindow !== undefined && !ghostWindow.isDestroyed()) ghostWindow.hide();
+      hideGhostWindow();
       return;
     }
     const window = ghostWindowNow();
@@ -697,6 +697,7 @@ function makeFrames({
     void mine.loaded.then((loaded) => {
       if (!loaded || ghost !== mine || !mine.shown || window.isDestroyed()) return;
       follow();
+      window.setOpacity?.(1);
       window.showInactive();
       if (mine.timer === undefined) mine.timer = setInterval(follow, 16);
       // The strip hides its own tab now, not before: the tab is never nowhere.
@@ -742,7 +743,17 @@ function makeFrames({
     ghost = undefined;
     if (mine.over !== into) incoming(mine.over, undefined);
     clearInterval(mine.timer);
-    if (ghostWindow !== undefined && !ghostWindow.isDestroyed()) ghostWindow.hide();
+    hideGhostWindow();
+  }
+
+  /**
+   * The picture's window out of sight at once: made see-through before it is hidden, since a
+   * system that animates a window's going would leave it over the tab already in its place.
+   */
+  function hideGhostWindow() {
+    if (ghostWindow === undefined || ghostWindow.isDestroyed()) return;
+    ghostWindow.setOpacity?.(0);
+    ghostWindow.hide();
   }
 
   /**

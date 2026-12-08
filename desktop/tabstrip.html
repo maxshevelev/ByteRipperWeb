@@ -339,19 +339,10 @@
       window.addEventListener("mousemove", (event) => {
         if (drag === undefined) return;
         if ((event.buttons & 1) === 0) {
-          // The button went up where the strip did not hear it: a tab out is let go there, one
-          // still on the strip is put back.
+          // The button went up where the strip did not hear it: let go there all the same.
           const was = drag;
           drag = undefined;
-          // Let go before the strip settles, so the strip it lands on keeps the room it made.
-          if (was.moved && was.out) window.tabStrip.drop(was.id, event.screenX, event.screenY);
-          // Let go on the strip, it takes the place the others made for it, as a heard release does.
-          else if (was.moved && was.target !== undefined) {
-            settling = setTimeout(settle, 250);
-            window.tabStrip.move(was.id, was.target);
-            return;
-          }
-          settle();
+          release(was, event);
           return;
         }
         // Five pixels in any direction: a tab is torn off by pulling it straight down too.
@@ -494,17 +485,15 @@
       window.addEventListener("mouseup", (event) => {
         const was = drag;
         drag = undefined;
-        if (was === undefined || !was.moved) return;
+        if (was !== undefined) release(was, event);
+      });
+      /** The tab of drag `was` let go, the pointer at `event`'s point. */
+      const release = (was, event) => {
+        if (!was.moved) return;
         // Let go off the strip: onto another window's strip, or out into a window of its own,
         // before the strip settles, so the strip it lands on keeps the room it made.
         if (was.out) {
           window.tabStrip.drop(was.id, event.screenX, event.screenY);
-          settle();
-          return;
-        }
-        // Where the other tabs made room, whatever the pointer did since the last move.
-        const index = was.target;
-        if (index === undefined) {
           settle();
           return;
         }
@@ -514,13 +503,15 @@
         const element = dragged(was);
         if (was.floating) window.tabStrip.out(false);
         element?.classList.remove("gone");
-        if (element === undefined || index === tabs().indexOf(element)) {
+        // Where the other tabs made room, whatever the pointer did since the last move.
+        const index = was.target;
+        if (element === undefined || index === undefined || index === tabs().indexOf(element)) {
           settle();
           return;
         }
         settling = setTimeout(settle, 250);
         window.tabStrip.move(was.id, index);
-      });
+      };
     </script>
   </body>
 </html>
