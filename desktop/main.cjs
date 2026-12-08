@@ -338,7 +338,12 @@ function frameOptions(bounds) {
     titleBarStyle: "hidden",
     ...(process.platform === "darwin"
       ? { trafficLightPosition: { x: 12, y: 10 } }
-      : { titleBarOverlay: { color: "#ececee", symbolColor: "#1b1b1f", height: TITLE_HEIGHT } }),
+      : {
+          // The system's theme until the strip says the app's (`strip:overlay`).
+          titleBarOverlay: nativeTheme.shouldUseDarkColors
+            ? { color: "#131316", symbolColor: "#ececee", height: TITLE_HEIGHT }
+            : { color: "#e2e2e4", symbolColor: "#1b1b1f", height: TITLE_HEIGHT },
+        }),
   };
 }
 

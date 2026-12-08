@@ -771,11 +771,15 @@
         if (openTitle !== undefined || keyed) closeMenus();
       });
       /** The title bar's colours, for the system's window buttons drawn over it. */
-      const canvas = document.createElement("canvas").getContext("2d");
+      const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      // Drawn and read back as a pixel: a colour mixed in CSS computes to `color(srgb …)`, which
+      // the system's window buttons do not take.
       const hex = (color) => {
-        canvas.fillStyle = "#000000";
+        canvas.clearRect(0, 0, 1, 1);
         canvas.fillStyle = color;
-        return canvas.fillStyle;
+        canvas.fillRect(0, 0, 1, 1);
+        const [r, g, b] = canvas.getImageData(0, 0, 1, 1).data;
+        return `#${[r, g, b].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
       };
       let toldOverlay;
       const tellOverlay = () => {
