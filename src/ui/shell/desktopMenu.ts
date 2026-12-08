@@ -523,9 +523,9 @@ export function publishTabColors(): void {
     const style = getComputedStyle(document.documentElement);
     const read = (name: string) => style.getPropertyValue(name).trim();
     bridge.setTabColors?.({
-      // The menu, the toolbar and the strip of tabs are one band, the toolbar's surface; the
-      // selected tab is the surface under it, which it runs into.
-      strip: read("--surface-raised"),
+      // The menu, the toolbar and the strip of tabs are one band, a shade under the page
+      // (app.css, the shell's toolbar); the selected tab is the page's surface, which it runs into.
+      strip: read("--surface-sunken"),
       tab: read("--surface"),
       border: read("--border"),
       text: read("--text"),

@@ -111,6 +111,8 @@ textarea,
 :root[style*="--shell-tabs-gap"] .toolbar {
   margin-bottom: var(--shell-tabs-gap);
   border-bottom: 0;
+  /* A shade under the page, for the tabs and the page to stand out from the band. */
+  background: var(--surface-sunken);
 }
 
 .toolbar-title {
