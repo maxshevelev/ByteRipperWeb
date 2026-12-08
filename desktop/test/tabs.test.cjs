@@ -461,7 +461,7 @@ test("a tab let go on a strip goes in at its place; let go elsewhere it opens a 
   const drop = electron.handlers.get("strip:drop");
   // Under the other window's strip, not on it: a window of its own instead.
   const count = frames.frames().length;
-  drop({ sender: one.strip.webContents }, b.id, 2100, 100 + 40);
+  drop({ sender: one.strip.webContents }, b.id, 2100, 100 + STRIP_HEIGHT);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(frames.frames().length, count + 1);
   frames.moveTab(b, one);
