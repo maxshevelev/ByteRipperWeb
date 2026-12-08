@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { HelpLink } from "@/core/help/helpIds";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { CloseButton } from "@/ui/shell/CloseButton";
+import { desktopBridge } from "@/ui/shell/desktopMenu";
 
 /**
  * A modal, on the browser's own `<dialog>`.
@@ -54,6 +55,23 @@ export interface DialogProps {
  * @upstream ByteRipperApp/Documents/SheetControllers.swift#SheetViewController
  * @upstream-differs a <dialog> each form fills with its own fields
  */
+/**
+ * How many of the page's dialogs are up. In the desktop shell a dialog is modal to the whole
+ * window, its tab strip too: the shell is told when the first opens and the last closes, and holds
+ * the strip and the tab keys meanwhile (Design/DESKTOP_TABS.md).
+ *
+ * @web-only upstream's sheets are the window's, and AppKit holds its tab bar under them
+ */
+let dialogsUp = 0;
+function dialogOpened(): void {
+  dialogsUp += 1;
+  if (dialogsUp === 1) desktopBridge()?.setModal?.(true);
+}
+function dialogClosed(): void {
+  dialogsUp = Math.max(0, dialogsUp - 1);
+  if (dialogsUp === 0) desktopBridge()?.setModal?.(false);
+}
+
 export function Dialog({
   open,
   title,
@@ -78,6 +96,13 @@ export function Dialog({
       if (closeButton === true) element.focus();
     } else if (!open && element.open) element.close();
   }, [open, closeButton]);
+
+  // Counted while it is open, and on unmount if it was.
+  useEffect(() => {
+    if (!open) return;
+    dialogOpened();
+    return dialogClosed;
+  }, [open]);
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard's way out is Escape, which <dialog> handles itself

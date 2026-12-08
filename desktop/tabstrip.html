@@ -118,6 +118,19 @@
       button:hover {
         background: color-mix(in srgb, var(--text) 12%, transparent);
       }
+      /* A dialog is up in the tab: the strip lies under its shade, and takes nothing. */
+      body.modal #strip {
+        pointer-events: none;
+      }
+      body.modal::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgb(0 0 0 / 0.35);
+      }
+      .new.following {
+        transition: none;
+      }
       .tab.making-room {
         transition: transform 150ms ease;
       }
@@ -156,6 +169,8 @@
       const strip = document.getElementById("strip");
       const render = (state) => {
         document.documentElement.lang = state.words.lang ?? "en";
+        document.body.classList.toggle("modal", state.modal === true);
+        if (state.modal === true) drag = undefined;
         // The page's theme, when it has said: the same surface as its toolbar.
         for (const [name, value] of Object.entries(state.colors ?? {})) {
           document.documentElement.style.setProperty(`--${name}`, value);
@@ -245,8 +260,16 @@
         const first = all[0].offsetLeft;
         const last = all[all.length - 1];
         const end = last.offsetLeft + last.offsetWidth - element.offsetWidth;
-        const shift = Math.min(Math.max(event.clientX - drag.x, first - home), end - home);
+        // Past the last tab the + goes along, just right of the tab, as far as the strip reaches.
+        const add = strip.querySelector(".new");
+        const room = add === null ? 0 : strip.clientWidth - add.offsetLeft - add.offsetWidth - 8;
+        const shift = Math.min(Math.max(event.clientX - drag.x, first - home), end - home + room);
         element.style.transform = `translateX(${shift}px)`;
+        if (add !== null) {
+          const past = Math.max(0, home + shift - end);
+          add.classList.add("following");
+          add.style.transform = past === 0 ? "" : `translateX(${past}px)`;
+        }
         makeRoom(element, indexAt(event.clientX));
       });
 
@@ -269,8 +292,9 @@
       };
       /** Every tab back where the strip puts it. */
       const settle = () => {
-        for (const one of tabs()) {
-          one.classList.remove("dragging", "making-room");
+        for (const one of [...tabs(), strip.querySelector(".new")]) {
+          if (one === null) continue;
+          one.classList.remove("dragging", "making-room", "following");
           one.style.transform = "";
         }
       };

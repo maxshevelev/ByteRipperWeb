@@ -127,6 +127,8 @@ function makeFrames({
         title: page.webContents.isDestroyed() ? "" : page.webContents.getTitle() || "ByteRipper",
       })),
       selected: frame.selected?.id,
+      // The selected tab has a dialog up: the strip takes nothing until it goes.
+      modal: held(frame),
       words,
       colors: frame.selected?.colors,
     };
@@ -228,8 +230,9 @@ function makeFrames({
   /** Ctrl+Tab and its kin, in the page or in the strip: the tab they ask for, selected. */
   function stepKey(frame, event, input) {
     const step = tabStep(input);
-    if (step === undefined || frame.tabs.length < 2) return;
+    if (step === undefined) return;
     event.preventDefault();
+    if (frame.tabs.length < 2 || held(frame)) return;
     const ids = frame.tabs.map((page) => page.id);
     const next = frame.tabs.find((page) => page.id === cycled(ids, frame.selected?.id, step));
     if (next !== undefined) focusPage(next);
@@ -435,7 +438,7 @@ function makeFrames({
    */
   function moveToNewWindow(page) {
     if (page.destroyed || page.frame.tabs.length < 2) return;
-    if (busy(page)) return;
+    if (busy(page) || held(page.frame)) return;
     const frame = newFrame(cascade(page.frame.window.getBounds()));
     moveTab(page, frame);
     focusPage(page);
@@ -448,15 +451,27 @@ function makeFrames({
    * @upstream-differs AppKit's `mergeAllWindows:`, which upstream's menu takes from the system
    */
   function mergeAll(page) {
-    if (page.destroyed) return;
+    if (page.destroyed || held(page.frame)) return;
     const into = page.frame;
     for (const frame of [...frames]) {
       // A frame closing, or one with a tab asking about its work, is left as it is: its question
       // and the dialogs over it stay where the reader is answering them.
-      if (frame === into || frame.closing || frame.tabs.some(busy)) continue;
+      if (frame === into || frame.closing || frame.tabs.some(busy) || held(frame)) continue;
       for (const one of [...frame.tabs]) moveTab(one, into);
     }
     focusPage(page);
+  }
+
+  /** Whether `frame`'s selected tab has a dialog up, which holds the strip and the tab commands. */
+  function held(frame) {
+    return frame.selected?.modal === true;
+  }
+
+  /** The strip's request from `event`, for its own frame's tab `id`, unless a dialog holds it. */
+  function stripTab(event, id) {
+    const frame = strips.get(event.sender);
+    if (frame === undefined || held(frame)) return undefined;
+    return id === undefined ? frame : frame.tabs.find((one) => one.id === id);
   }
 
   /** A tab whose page is answering whether it may close, and so not to be carried anywhere. */
@@ -493,33 +508,40 @@ function makeFrames({
   }
 
   ipcMain.on("strip:select", (event, id) => {
-    const frame = strips.get(event.sender);
-    const page = frame?.tabs.find((one) => one.id === id);
+    const page = stripTab(event, id);
     if (page !== undefined) focusPage(page);
   });
   ipcMain.on("strip:close", (event, id) => {
-    const frame = strips.get(event.sender);
-    const page = frame?.tabs.find((one) => one.id === id);
+    const page = stripTab(event, id);
     if (page !== undefined) void page.close();
   });
   ipcMain.on("strip:move", (event, id, index) => {
-    const frame = strips.get(event.sender);
-    const page = frame?.tabs.find((one) => one.id === id);
+    const page = stripTab(event, id);
     if (page !== undefined && Number.isInteger(index)) reorder(page, index);
   });
   ipcMain.on("strip:menu", (event, id) => {
-    const frame = strips.get(event.sender);
-    const page = frame?.tabs.find((one) => one.id === id);
+    const page = stripTab(event, id);
     if (page !== undefined) tabMenu(page);
   });
   ipcMain.on("strip:new", (event) => {
-    const frame = strips.get(event.sender);
+    const frame = stripTab(event);
     if (frame?.selected !== undefined) newTab(frame.selected);
   });
 
   return {
     newFrame,
     attach,
+    /**
+     * The tab's page has a dialog up, or the last one went: while it is up the strip, the tab keys
+     * and the tab commands of its window do nothing, so the dialog is modal to the window.
+     */
+    setModal(page, up) {
+      if (page.destroyed) return;
+      page.modal = up === true;
+      if (page.frame.selected === page) refresh(page.frame);
+    },
+    /** Whether a dialog in `page`'s window holds its tabs. */
+    held: (page) => page !== undefined && !page.destroyed && held(page.frame),
     /** The tab's page says which colours its theme draws the strip in. */
     setColors(page, given) {
       const colors = stripColors(given);

@@ -395,3 +395,28 @@ test("a merge leaves alone a frame whose tab is asking, and closing it never clo
   assert.equal(other.isDestroyed(), false);
   assert.equal(other.frame, front);
 });
+
+test("a dialog up in the selected tab holds the strip, the tab keys and the tab commands", () => {
+  const { electron, frames, page } = setUp();
+  const frame = frames.newFrame();
+  const first = page(frame);
+  const second = page(frame);
+  frames.setModal(second, true);
+  assert.equal(frame.strip.webContents.sent.at(-1)[1].modal, true);
+  electron.handlers.get("strip:select")({ sender: frame.strip.webContents }, first.id);
+  assert.equal(frame.selected, second);
+  const key = { preventDefault() {} };
+  second.webContents.emit("before-input-event", key, {
+    type: "keyDown",
+    control: true,
+    key: "Tab",
+  });
+  assert.equal(frame.selected, second);
+  const other = frames.newFrame();
+  const elsewhere = page(other);
+  frames.mergeAll(elsewhere);
+  assert.deepEqual(frame.tabs, [first, second], "a held window is not merged away");
+  frames.setModal(second, false);
+  electron.handlers.get("strip:select")({ sender: frame.strip.webContents }, first.id);
+  assert.equal(frame.selected, first);
+});

@@ -89,6 +89,11 @@ export interface DesktopBridge {
    * window with its last tab, the app with its last window.
    */
   closeTab?(): void;
+  /**
+   * A dialog of the page's is up, or the last one went: the shell holds the window's tab strip and
+   * its tab keys meanwhile, so the dialog is modal to the window. Missing before tabs.
+   */
+  setModal?(up: boolean): void;
   /** Window ▸ Move Tab to New Window: this tab in a window of its own. Missing before tabs. */
   moveTabToNewWindow?(): void;
   /** Window ▸ Merge All Windows: every window's tabs into this one's. Missing before tabs. */

@@ -652,7 +652,7 @@ app.whenReady().then(() => {
   // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindowForTab
   ipcMain.on("tab:new", (event) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
-    if (page !== undefined) windows.makeTab(page);
+    if (page !== undefined && !frames.held(page)) windows.makeTab(page);
   });
   // Window ▸ Move Tab to New Window and Merge All Windows (T3).
   ipcMain.on("tab:move-to-new-window", (event) => {
@@ -662,6 +662,10 @@ app.whenReady().then(() => {
   ipcMain.on("tab:merge-all", (event) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
     if (page !== undefined) frames.mergeAll(page);
+  });
+  ipcMain.on("tab:modal", (event, up) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) frames.setModal(page, up === true);
   });
   ipcMain.on("tab:close", (event) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
