@@ -163,7 +163,7 @@
         z-index: 2;
         transition: none;
       }
-      .tab.dragging.gone {
+      .tab.gone {
         visibility: hidden;
       }
       /* The + is drawn, not typed: a font's + sits off the middle of the circle behind it. */
@@ -198,7 +198,6 @@
       const render = (state) => {
         document.documentElement.lang = state.words.lang ?? "en";
         document.body.classList.toggle("modal", state.modal === true);
-        if (state.modal === true) drag = undefined;
         // The page's theme, when it has said: the same surface as its toolbar.
         for (const [name, value] of Object.entries(state.colors ?? {})) {
           document.documentElement.style.setProperty(`--${name}`, value);
@@ -259,7 +258,27 @@
         add.setAttribute("aria-label", state.words.newTab);
         add.addEventListener("click", () => window.tabStrip.newTab());
         strip.append(add);
+        // The order a tab was let go into is drawn: the tabs stand where they are drawn, and the
+        // strip goes back to its height without gliding them back first.
+        if (settling !== undefined && drag === undefined) {
+          clearTimeout(settling);
+          settling = undefined;
+          settle(true);
+        }
         slide(before);
+        // A dialog up ends a drag; anything else drawn mid-drag keeps it as it stood.
+        if (state.modal === true && drag !== undefined) {
+          drag = undefined;
+          settle();
+        } else if (drag?.moved === true) {
+          const element = dragged();
+          if (element !== undefined) {
+            element.classList.add("dragging");
+            element.classList.toggle("gone", drag.floating);
+            element.style.transform = drag.transform ?? "";
+            if (drag.target !== undefined) makeRoom(element, drag.out ? tabs().length - 1 : drag.target);
+          }
+        }
       };
       /**
        * The tabs and the + that the strip drew somewhere else glide there from where they stood:
@@ -395,12 +414,13 @@
         const shift = floating ? dx : Math.min(Math.max(dx, first - home), end - home + room);
         if (floating !== drag.floating) {
           drag.floating = floating;
-          // Hidden on the strip only once its window shows (`onFloating`), so it never vanishes.
-          if (!floating) element.classList.remove("gone");
+          // Hidden on the strip only once its window shows (`onFloating`), and shown again only
+          // once it is gone (`onLanded`): never nowhere, never twice.
           window.tabStrip.out(floating);
         }
         drag.out = out;
-        element.style.transform = floating ? `translate(${dx}px, ${dy}px)` : `translateX(${shift}px)`;
+        drag.transform = floating ? `translate(${dx}px, ${dy}px)` : `translateX(${shift}px)`;
+        element.style.transform = drag.transform;
         if (add !== null) {
           const past = Math.max(0, home + shift - end);
           add.classList.add("following");
@@ -446,6 +466,11 @@
         drag = undefined;
         settle();
       });
+      // The tab's window is hidden: the tab is drawn on the strip again.
+      window.tabStrip.onLanded(() => {
+        if (drag?.floating === true) return;
+        for (const one of tabs()) one.classList.remove("gone");
+      });
       window.tabStrip.onIncoming((at) => {
         if (drag !== undefined) return;
         const all = tabs();
@@ -459,9 +484,12 @@
           one.style.transform = shift === 0 ? "" : `translateX(${shift}px)`;
         }
       });
-      /** Every tab back where the strip puts it. */
+      /**
+       * Every tab back where the strip puts it. `hidden`: the one let go stays hidden until its
+       * window is (`onLanded`), or until the strip draws it where it went.
+       */
       let settling;
-      const settle = () => {
+      const settle = (hidden = false) => {
         clearTimeout(settling);
         settling = undefined;
         if (document.documentElement.classList.contains("lifted")) {
@@ -472,7 +500,8 @@
         const back = [];
         for (const one of [...tabs(), strip.querySelector(".new")]) {
           if (one === null) continue;
-          one.classList.remove("dragging", "making-room", "following", "gone");
+          one.classList.remove("dragging", "making-room", "following");
+          if (!hidden) one.classList.remove("gone");
           if (one.style.transform === "") continue;
           one.style.transition = "transform 150ms ease";
           one.style.transform = "";
@@ -494,7 +523,7 @@
         // before the strip settles, so the strip it lands on keeps the room it made.
         if (was.out) {
           window.tabStrip.drop(was.id, event.screenX, event.screenY);
-          settle();
+          settle(true);
           return;
         }
         // Its window gone, the tab is itself again where it was let go, and flies from there to its
@@ -502,14 +531,13 @@
         // in its old place, nothing is drawn, and it glides back.
         const element = dragged(was);
         if (was.floating) window.tabStrip.out(false);
-        element?.classList.remove("gone");
         // Where the other tabs made room, whatever the pointer did since the last move.
         const index = was.target;
         if (element === undefined || index === undefined || index === tabs().indexOf(element)) {
-          settle();
+          settle(true);
           return;
         }
-        settling = setTimeout(settle, 250);
+        settling = setTimeout(() => settle(true), 250);
         window.tabStrip.move(was.id, index);
       };
     </script>

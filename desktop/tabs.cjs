@@ -261,7 +261,7 @@ function makeFrames({
     });
     // The reader gone to another app mid-drag let go somewhere the strip never heard.
     window.on("blur", () => {
-      if (frame.lifted === true && ghost?.frame === frame && ghost.shown === true) endLift(frame);
+      if (frame.lifted === true) endLift(frame);
     });
     window.on("closed", () => {
       if (ghost?.frame === frame) dropGhost();
@@ -469,12 +469,13 @@ function makeFrames({
     const from = frame.tabs.indexOf(page);
     if (from < 0) return;
     const to = Math.max(0, Math.min(index, frame.tabs.length - 1));
-    if (from === to) return;
+    if (from === to) return false;
     frame.tabs.splice(from, 1);
     frame.tabs.splice(to, 0, page);
     refresh(frame);
     // The strip order is what the workspace writes.
     page.emit("move");
+    return true;
   }
 
   /**
@@ -547,7 +548,10 @@ function makeFrames({
    */
   async function dropTab(page, given) {
     const shown = ghost;
-    if (page.destroyed || busy(page) || held(page.frame)) return;
+    if (page.destroyed || busy(page) || held(page.frame)) {
+      if (ghost === shown) dropGhost();
+      return false;
+    }
     const point = cursor?.() ?? given;
     const from = page.frame;
     const into = stripUnder(point, from);
@@ -557,17 +561,21 @@ function makeFrames({
       const middle = shown === undefined ? point.x : point.x - shown.grab.x + shown.width / 2;
       const index = await stripIndexAt(into, middle - into.window.getContentBounds().x);
       // Anything may have happened while the strip answered.
-      if (page.destroyed || busy(page) || page.frame === into) return;
-      if (held(page.frame) || !open(into)) return;
+      if (page.destroyed || busy(page) || page.frame === into || held(page.frame) || !open(into)) {
+        // The room it made given back: no tab comes to fill it.
+        incoming(into, undefined);
+        return false;
+      }
       moveTab(page, into, index);
       into.window.focus();
       focusPage(page);
-      return;
+      return true;
     }
-    if (from.tabs.length < 2) return;
+    if (from.tabs.length < 2) return false;
     const frame = newFrame(tornOffFrame(from.window, point, workAreaAt?.(point)));
     moveTab(page, frame);
     focusPage(page);
+    return true;
   }
 
   /** The place in `frame`'s strip for a tab let go at `x` across it; its end when it cannot say. */
@@ -753,6 +761,8 @@ function makeFrames({
   function hideGhostWindow() {
     if (ghostWindow === undefined || ghostWindow.isDestroyed()) return;
     ghostWindow.setOpacity?.(0);
+    // Off every display too: Windows may ignore the opacity of a see-through window.
+    ghostWindow.setPosition(-32000, -32000);
     ghostWindow.hide();
   }
 
@@ -824,12 +834,22 @@ function makeFrames({
   });
   ipcMain.on("strip:move", (event, id, index) => {
     const page = stripTab(event, id);
-    if (page !== undefined && Number.isInteger(index)) reorder(page, index);
+    const moved = page !== undefined && Number.isInteger(index) && reorder(page, index);
+    // Not moved: the strip is told so, and puts the tab back where it was.
+    const frame = strips.get(event.sender);
+    if (!moved && frame !== undefined) refresh(frame);
   });
   ipcMain.on("strip:drop", (event, id, x, y) => {
     const page = stripTab(event, id);
-    if (page !== undefined && Number.isFinite(x) && Number.isFinite(y))
-      void dropTab(page, { x, y });
+    const frame = strips.get(event.sender);
+    const dropped =
+      page !== undefined && Number.isFinite(x) && Number.isFinite(y)
+        ? dropTab(page, { x, y })
+        : Promise.resolve(false);
+    // Kept hidden on its strip until it lands; not carried anywhere, it is drawn back there.
+    void dropped.then((moved) => {
+      if (!moved && frame !== undefined) refresh(frame);
+    });
   });
   ipcMain.on("strip:lift", (event, up, id, rect, grab) => {
     const frame = strips.get(event.sender);
@@ -841,8 +861,12 @@ function makeFrames({
   });
   ipcMain.on("strip:out", (event, out) => {
     const frame = strips.get(event.sender);
-    if (frame === undefined || ghost?.frame !== frame) return;
-    showGhost(out === true);
+    if (frame === undefined) return;
+    if (ghost?.frame === frame) showGhost(out === true);
+    // The picture is gone now: the strip shows its tab again (`onLanded`).
+    if (out !== true && !frame.strip.webContents.isDestroyed()) {
+      frame.strip.webContents.send("strip:landed");
+    }
   });
   ipcMain.on("strip:menu", (event, id) => {
     const page = stripTab(event, id);
@@ -863,6 +887,8 @@ function makeFrames({
     setModal(page, up) {
       if (page.destroyed) return;
       page.modal = up === true;
+      // A dialog up mid-drag ends the drag: the lifted strip would cover the dialog.
+      if (page.modal && page.frame.selected === page) endLift(page.frame);
       if (page.frame.selected === page) refresh(page.frame);
     },
     /** Whether a dialog in `page`'s window holds its tabs. */

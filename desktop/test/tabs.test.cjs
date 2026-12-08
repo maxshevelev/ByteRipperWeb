@@ -569,7 +569,7 @@ async function pullOut(electron, frame, page) {
 }
 
 test("the picture of a tab pulled out goes when its frame closes, its strip reloads, or the app is left", async () => {
-  for (const end of ["closed", "reload", "blur"]) {
+  for (const end of ["closed", "reload", "blur", "dialog"]) {
     const { electron, frames, page } = setUp({ cursor: () => ({ x: 400, y: 400 }) });
     const frame = frames.newFrame();
     page(frame);
@@ -582,6 +582,7 @@ test("the picture of a tab pulled out goes when its frame closes, its strip relo
     if (end === "closed") frame.window.destroy();
     if (end === "reload") frame.strip.webContents.emit("did-finish-load");
     if (end === "blur") frame.window.emit("blur");
+    if (end === "dialog") frames.setModal(frame.selected, true);
     assert.equal(ghosts()[0].visible, false, end);
     if (end !== "closed") {
       assert.equal(frame.lifted, false, end);
@@ -615,4 +616,39 @@ test("a press and a pull along the strip shows no picture, and one window serves
   assert.equal(ghosts()[0].visible, true);
   electron.handlers.get("strip:lift")(sender, false);
   assert.equal(ghosts()[0].visible, false);
+});
+
+test("a drag along the strip ends when the app is left, the picture never shown", () => {
+  const { electron, frames, page } = setUp({ cursor: () => ({ x: 400, y: 400 }) });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  page(frame);
+  const sender = { sender: frame.strip.webContents };
+  electron.handlers.get("strip:lift")(sender, true, a.id, { x: 0, y: 5, width: 200, height: 29 });
+  frame.window.emit("blur");
+  assert.equal(frame.lifted, false);
+  assert.ok(frame.strip.webContents.sent.some(([channel]) => channel === "strip:cancel"));
+});
+
+test("a tab let go back on its strip is told its picture is gone, and a move refused redraws it", () => {
+  const { electron, frames, page } = setUp({ cursor: () => ({ x: 400, y: 400 }) });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  page(frame);
+  const sender = { sender: frame.strip.webContents };
+  electron.handlers.get("strip:out")(sender, false);
+  assert.equal(frame.strip.webContents.sent.at(-1)[0], "strip:landed");
+  electron.handlers.get("strip:move")(sender, a.id, frame.tabs.indexOf(a));
+  assert.equal(frame.strip.webContents.sent.at(-1)[0], "strip:state");
+});
+
+test("a tab of a window of one let go off every strip is drawn back on its strip", async () => {
+  const { electron, frames, page } = setUp({ cursor: () => ({ x: 4000, y: 4000 }) });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  frame.strip.webContents.sent.length = 0;
+  electron.handlers.get("strip:drop")({ sender: frame.strip.webContents }, a.id, 4000, 4000);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(frame.tabs.length, 1);
+  assert.equal(frame.strip.webContents.sent.at(-1)?.[0], "strip:state");
 });
