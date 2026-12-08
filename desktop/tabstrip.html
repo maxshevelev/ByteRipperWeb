@@ -143,7 +143,9 @@
       }
       .tab.dragging {
         z-index: 2;
-        transition: none;
+        transition:
+          border-radius 120ms ease-out,
+          box-shadow 120ms ease-out;
       }
       .tab.dragging.snapping {
         transition:
@@ -264,6 +266,8 @@
       const SNAP = 140;
       /** How much of a pull up or down a tab on its strip follows. */
       const PULL = 0.3;
+      /** How far up or down a tab is lifted before it is a card rather than a tab, in px. */
+      const LOOSE = 2;
       /** The place for a tab from another window let go at `x` across this strip (T4). */
       // `x` is across the strip's own page, which lays the tabs out from its left edge unzoomed:
       // offsetLeft is measured from there too.
@@ -345,8 +349,6 @@
           // it then hands over to its picture, which follows the pointer beyond the window too.
           clearTimeout(drag.snap);
           element.classList.add("snapping");
-          // Off the strip it is a card of its own, rounded all round; back on, a tab again.
-          element.classList.toggle("loose", out);
           if (!out) {
             element.classList.remove("gone");
             window.tabStrip.out(false);
@@ -360,6 +362,8 @@
           }, SNAP);
         }
         drag.out = out;
+        // Lifted off the strip at all, it is a card rounded all round; laid back on it, a tab.
+        element.classList.toggle("loose", out || Math.abs(rise) >= LOOSE);
         element.style.transform = `translate(${shift}px, ${rise}px)`;
         if (add !== null) {
           const past = Math.max(0, home + shift - end);
