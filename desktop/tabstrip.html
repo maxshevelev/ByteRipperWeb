@@ -278,13 +278,17 @@
           // still on the strip is put back.
           const was = drag;
           drag = undefined;
-          settle();
+          clearTimeout(was.snap);
+          // Let go before the strip settles, so the strip it lands on keeps the room it made.
           if (was.moved && was.out) window.tabStrip.drop(was.id, event.screenX, event.screenY);
+          settle();
           return;
         }
         // Five pixels in any direction: a tab is torn off by pulling it straight down too.
         if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
         if (!drag.moved) {
+          // The last drag's tabs put back now, not in the middle of this one.
+          if (settling !== undefined) settle();
           // The strip's view takes the whole window while the tab is dragged (tabs.cjs, `lift`).
           document.documentElement.classList.add("lifted");
           // The tab as it stands, for the picture of it that follows the pointer off the strip,
@@ -295,7 +299,7 @@
               ? undefined
               : { x: held.offsetLeft, y: held.offsetTop, width: held.offsetWidth, height: held.offsetHeight };
           const grab = rect === undefined ? undefined : { x: drag.x - rect.x, y: drag.y - rect.y };
-          window.tabStrip.lift(true, rect, grab);
+          window.tabStrip.lift(true, drag.id, rect, grab);
         }
         drag.moved = true;
         const element = dragged();
@@ -376,6 +380,13 @@
       };
       // A tab from another window over this strip (tabs.cjs, `incoming`): the tabs from where it
       // would go in, and the +, step aside by its width; gone, they come back.
+      // The main process ended the drag itself (tabs.cjs, `endLift`).
+      window.tabStrip.onCancel(() => {
+        const was = drag;
+        drag = undefined;
+        clearTimeout(was?.snap);
+        settle();
+      });
       window.tabStrip.onIncoming((at) => {
         if (drag !== undefined) return;
         const all = tabs();
@@ -389,7 +400,11 @@
         }
       });
       /** Every tab back where the strip puts it. */
+      let settling;
       const settle = () => {
+        clearTimeout(settling);
+        settling = undefined;
+        clearTimeout(drag?.snap);
         if (document.documentElement.classList.contains("lifted")) {
           document.documentElement.classList.remove("lifted");
           window.tabStrip.lift(false);
@@ -404,10 +419,12 @@
         const was = drag;
         drag = undefined;
         if (was === undefined || !was.moved) return;
-        // Let go off the strip: onto another window's strip, or out into a window of its own.
+        clearTimeout(was.snap);
+        // Let go off the strip: onto another window's strip, or out into a window of its own,
+        // before the strip settles, so the strip it lands on keeps the room it made.
         if (was.out) {
-          settle();
           window.tabStrip.drop(was.id, event.screenX, event.screenY);
+          settle();
           return;
         }
         // Where the other tabs made room, whatever the pointer did since the last move.
@@ -419,7 +436,7 @@
         // The tabs stay where the drag left them until the strip is drawn in its new order, so
         // nothing jumps back first; where the order did not change, nothing is drawn, and they
         // settle by themselves.
-        setTimeout(settle, 250);
+        settling = setTimeout(settle, 250);
         window.tabStrip.move(was.id, index);
       });
     </script>

@@ -52,6 +52,7 @@ test("Ctrl+Tab and Ctrl+Page Down step forward, with Shift and Page Up back; not
 function fakeElectron() {
   let nextId = 1;
   const handlers = new Map();
+  const created = [];
   class FakeContents extends EventEmitter {
     constructor() {
       super();
@@ -100,6 +101,7 @@ function fakeElectron() {
     constructor(options) {
       super();
       this.options = options;
+      created.push(this);
       this.destroyed = false;
       this.focused = true;
       this.children = [];
@@ -134,6 +136,22 @@ function fakeElectron() {
     setMenu(menu) {
       this.menu = menu;
     }
+    setIgnoreMouseEvents() {}
+    setBounds(bounds) {
+      this.bounds = bounds;
+    }
+    setPosition(x, y) {
+      this.position = [x, y];
+    }
+    loadURL() {
+      return Promise.resolve();
+    }
+    showInactive() {
+      this.visible = true;
+    }
+    hide() {
+      this.visible = false;
+    }
     focus() {}
     show() {}
     close() {
@@ -153,13 +171,14 @@ function fakeElectron() {
     }
   }
   const ipcMain = { on: (channel, handler) => handlers.set(channel, handler) };
-  return { BrowserWindow, WebContentsView, ipcMain, handlers };
+  return { BrowserWindow, WebContentsView, ipcMain, handlers, created };
 }
 
-function setUp() {
+function setUp(more = {}) {
   const electron = fakeElectron();
   const frames = makeFrames({
     ...electron,
+    ...more,
     frameOptions: (bounds) => ({ ...bounds }),
     strip: { file: "tabstrip.html", preload: "tabstrip-preload.cjs" },
     words: { newTab: "New Tab", closeTab: "Close Tab" },
@@ -530,4 +549,70 @@ test("a window torn off keeps the source's normal size and stays within the work
   const corner = tornOffFrame(source, { x: 1900, y: 1070 }, area);
   assert.equal(corner.x + corner.width, 1920);
   assert.equal(corner.y + corner.height, 1075);
+});
+
+/** A tab of `frame` taken hold of and pulled off its strip, as the strip reports it. */
+async function pullOut(electron, frame, page) {
+  const sender = { sender: frame.strip.webContents };
+  electron.handlers.get("strip:lift")(
+    sender,
+    true,
+    page.id,
+    { x: 0, y: 5, width: 200, height: 29 },
+    {
+      x: 10,
+      y: 10,
+    }
+  );
+  electron.handlers.get("strip:out")(sender, true);
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
+test("the picture of a tab pulled out goes when its frame closes, its strip reloads, or the app is left", async () => {
+  for (const end of ["closed", "reload", "blur"]) {
+    const { electron, frames, page } = setUp({ cursor: () => ({ x: 400, y: 400 }) });
+    const frame = frames.newFrame();
+    page(frame);
+    const b = page(frame);
+    await pullOut(electron, frame, b);
+    assert.equal(frame.lifted, true);
+    const ghosts = () => electron.created.filter((one) => one.options.alwaysOnTop === true);
+    assert.equal(ghosts().length, 1);
+    assert.equal(ghosts()[0].visible, true);
+    if (end === "closed") frame.window.destroy();
+    if (end === "reload") frame.strip.webContents.emit("did-finish-load");
+    if (end === "blur") frame.window.emit("blur");
+    assert.equal(ghosts()[0].visible, false, end);
+    if (end !== "closed") {
+      assert.equal(frame.lifted, false, end);
+      assert.deepEqual(frame.strip.bounds, frameLayout(1000, 700).strip, end);
+      assert.ok(
+        frame.strip.webContents.sent.some(([channel]) => channel === "strip:cancel"),
+        end
+      );
+    }
+  }
+});
+
+test("a press and a pull along the strip makes no picture, and one window serves every drag", async () => {
+  const { electron, frames, page } = setUp({ cursor: () => ({ x: 400, y: 400 }) });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const b = page(frame);
+  const sender = { sender: frame.strip.webContents };
+  const ghosts = () => electron.created.filter((one) => one.options.alwaysOnTop === true);
+  electron.handlers.get("strip:lift")(sender, true, a.id, { x: 0, y: 5, width: 200, height: 29 });
+  electron.handlers.get("strip:lift")(sender, false);
+  assert.equal(ghosts().length, 0);
+  await pullOut(electron, frame, b);
+  electron.handlers.get("strip:lift")(sender, false);
+  await pullOut(electron, frame, a);
+  assert.equal(ghosts().length, 1);
+  // Another frame's strip says nothing about this drag.
+  const other = frames.newFrame();
+  page(other);
+  electron.handlers.get("strip:out")({ sender: other.strip.webContents }, false);
+  assert.equal(ghosts()[0].visible, true);
+  electron.handlers.get("strip:lift")(sender, false);
+  assert.equal(ghosts()[0].visible, false);
 });

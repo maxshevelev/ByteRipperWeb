@@ -219,7 +219,12 @@ function makeFrames({
     frames.add(frame);
     strips.set(view.webContents, frame);
     window.contentView.addChildView(view);
-    view.webContents.on("did-finish-load", () => refresh(frame));
+    view.webContents.on("did-finish-load", () => {
+      // A strip loaded again knows of no drag: one the main process still holds is over.
+      endLift(frame);
+      refresh(frame);
+    });
+    view.webContents.on("render-process-gone", () => endLift(frame));
     view.webContents.on("before-input-event", (event, input) => stepKey(frame, event, input));
     // The strip shows the app's tabs and nothing else.
     view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -254,7 +259,12 @@ function makeFrames({
       event.preventDefault();
       void closeFrame(frame);
     });
+    // The reader gone to another app mid-drag let go somewhere the strip never heard.
+    window.on("blur", () => {
+      if (frame.lifted === true && ghost?.frame === frame && ghost.shown === true) endLift(frame);
+    });
     window.on("closed", () => {
+      if (ghost?.frame === frame) dropGhost();
       frames.delete(frame);
       strips.delete(view.webContents);
       for (const page of [...frame.tabs]) page.destroy();
@@ -536,11 +546,12 @@ function makeFrames({
    *   follow the pointer while the tab is out (Design/DESKTOP_TABS.md)
    */
   async function dropTab(page, given) {
-    dropGhost();
+    const shown = ghost;
     if (page.destroyed || busy(page) || held(page.frame)) return;
     const point = cursor?.() ?? given;
     const from = page.frame;
     const into = stripUnder(point, from);
+    if (ghost === shown) dropGhost(into);
     if (into !== undefined) {
       const index = await stripIndexAt(into, point.x - into.window.getContentBounds().x);
       // Anything may have happened while the strip answered.
@@ -609,72 +620,96 @@ function makeFrames({
     );
   }
 
-  async function liftGhost(frame, rect, grab) {
-    dropGhost();
-    if (cursor === undefined || !isRect(rect)) return;
-    const mine = { frame, grab: { x: grab?.x ?? 0, y: grab?.y ?? 0 }, width: rect.width };
-    ghost = mine;
-    const width = Math.round(rect.width);
-    const height = Math.round(rect.height);
-    const window = new BrowserWindow({
-      width,
-      height,
-      frame: false,
-      transparent: true,
-      resizable: false,
-      focusable: false,
-      skipTaskbar: true,
-      hasShadow: true,
-      alwaysOnTop: true,
-      show: false,
-      webPreferences: {
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        javascript: false,
-      },
-    });
-    window.setIgnoreMouseEvents(true);
-    mine.window = window;
-    const html = ghostPage(frame.selected, width, height);
-    try {
-      await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-    } catch {
-      return;
+  /**
+   * The one window the picture is drawn in, made the first time a tab comes off its strip and
+   * kept hidden between drags, so a press and a pull along the strip costs no window.
+   */
+  let ghostWindow;
+
+  function ghostWindowNow() {
+    if (ghostWindow === undefined || ghostWindow.isDestroyed()) {
+      ghostWindow = new BrowserWindow({
+        width: 200,
+        height: 30,
+        frame: false,
+        transparent: true,
+        resizable: false,
+        focusable: false,
+        skipTaskbar: true,
+        hasShadow: true,
+        alwaysOnTop: true,
+        show: false,
+        webPreferences: {
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          javascript: false,
+        },
+      });
+      ghostWindow.setIgnoreMouseEvents(true);
     }
-    if (ghost === mine && mine.shown) showGhost(true);
+    return ghostWindow;
   }
 
+  /** A tab of `frame` taken hold of on its strip: what its picture will need, nothing shown yet. */
+  function liftGhost(frame, id, rect, grab) {
+    dropGhost();
+    if (cursor === undefined || !isRect(rect)) return;
+    const page = frame.tabs.find((one) => one.id === id) ?? frame.selected;
+    ghost = {
+      frame,
+      page,
+      grab: { x: grab?.x ?? 0, y: grab?.y ?? 0 },
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+    };
+  }
+
+  /** The tab off its strip, or back on it: the picture shown following the cursor, or hidden. */
   function showGhost(shown) {
-    if (ghost === undefined) return;
-    ghost.shown = shown;
-    const window = ghost.window;
-    if (window === undefined || window.isDestroyed()) return;
+    const mine = ghost;
+    if (mine === undefined) return;
+    mine.shown = shown;
     if (!shown) {
-      incoming(ghost.over, undefined);
-      ghost.over = undefined;
-      clearInterval(ghost.timer);
-      ghost.timer = undefined;
-      window.hide();
+      incoming(mine.over, undefined);
+      mine.over = undefined;
+      clearInterval(mine.timer);
+      mine.timer = undefined;
+      if (ghostWindow !== undefined && !ghostWindow.isDestroyed()) ghostWindow.hide();
       return;
     }
-    const follow = () => {
-      if (ghost === undefined || window.isDestroyed()) return;
+    const window = ghostWindowNow();
+    if (mine.loaded === undefined) {
+      window.setBounds({ x: 0, y: 0, width: mine.width, height: mine.height });
+      const html = ghostPage(mine.page, mine.width, mine.height);
+      mine.loaded = window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).then(
+        () => true,
+        () => false
+      );
+    }
+    void mine.loaded.then((loaded) => {
+      if (!loaded || ghost !== mine || !mine.shown || window.isDestroyed()) return;
+      follow();
+      window.showInactive();
+      if (mine.timer === undefined) mine.timer = setInterval(follow, 16);
+    });
+    function follow() {
+      if (ghost !== mine || window.isDestroyed()) return;
       const point = cursor();
-      window.setPosition(Math.round(point.x - ghost.grab.x), Math.round(point.y - ghost.grab.y));
-      // The strip it is over makes room where it would go in.
-      const over = stripUnder(point, ghost.frame);
-      if (over !== ghost.over) {
-        incoming(ghost.over, undefined);
-        ghost.over = over;
+      window.setPosition(Math.round(point.x - mine.grab.x), Math.round(point.y - mine.grab.y));
+      // The strip it is over makes room where it would go in; told again only when that moves.
+      const over = stripUnder(point, mine.frame);
+      if (over !== mine.over) {
+        incoming(mine.over, undefined);
+        mine.over = over;
+        mine.at = undefined;
       }
-      if (over !== undefined) {
-        incoming(over, { x: point.x - over.window.getContentBounds().x, width: ghost.width });
-      }
-    };
-    follow();
-    window.showInactive();
-    if (ghost.timer === undefined) ghost.timer = setInterval(follow, 16);
+      if (over === undefined) return;
+      const x = Math.round(point.x - over.window.getContentBounds().x);
+      if (x === mine.at) return;
+      mine.at = x;
+      incoming(over, { x, width: mine.width });
+    }
   }
 
   /** Tells `frame`'s strip a tab from elsewhere is over it at `at`, or no longer is. */
@@ -683,12 +718,30 @@ function makeFrames({
     frame.strip.webContents.send("strip:incoming", at ?? null);
   }
 
-  function dropGhost() {
-    if (ghost === undefined) return;
-    incoming(ghost.over, undefined);
-    clearInterval(ghost.timer);
-    if (ghost.window !== undefined && !ghost.window.isDestroyed()) ghost.window.destroy();
+  /**
+   * The drag is over: the picture hidden and its timer stopped. `into`, the strip the tab is let
+   * go on, keeps the room it made until the tab is drawn in it.
+   */
+  function dropGhost(into) {
+    const mine = ghost;
+    if (mine === undefined) return;
     ghost = undefined;
+    if (mine.over !== into) incoming(mine.over, undefined);
+    clearInterval(mine.timer);
+    if (ghostWindow !== undefined && !ghostWindow.isDestroyed()) ghostWindow.hide();
+  }
+
+  /**
+   * `frame`'s drag ends without the strip saying so — the frame closing, its strip reloaded or
+   * gone, the app left for another: the strip back to its height, the picture away, the strip
+   * told to put its tabs back.
+   */
+  function endLift(frame) {
+    if (ghost?.frame === frame) dropGhost();
+    if (frame.lifted !== true) return;
+    frame.lifted = false;
+    layout(frame);
+    if (!frame.strip.webContents.isDestroyed()) frame.strip.webContents.send("strip:cancel");
   }
 
   /** Whether `frame`'s selected tab has a dialog up, which holds the strip and the tab commands. */
@@ -753,13 +806,13 @@ function makeFrames({
     if (page !== undefined && Number.isFinite(x) && Number.isFinite(y))
       void dropTab(page, { x, y });
   });
-  ipcMain.on("strip:lift", (event, up, rect, grab) => {
+  ipcMain.on("strip:lift", (event, up, id, rect, grab) => {
     const frame = strips.get(event.sender);
     if (frame === undefined || frame.window.isDestroyed()) return;
     frame.lifted = up === true;
     layout(frame);
-    if (frame.lifted) void liftGhost(frame, rect, grab);
-    else dropGhost();
+    if (frame.lifted) liftGhost(frame, id, rect, grab);
+    else if (ghost?.frame === frame) dropGhost();
   });
   ipcMain.on("strip:out", (event, out) => {
     const frame = strips.get(event.sender);
