@@ -36,10 +36,10 @@
   view.**
   - The strip is a small view of its own (`tabstrip.html`, `tabstrip-preload.cjs`)
     along the top of the window's content, under the menu bar.
-  - **Not in the title bar, as first planned.** On Windows the menu bar belongs to
-    the native frame: `titleBarStyle: "hidden"` takes it away with the title bar,
-    and the app's menus would then have to be drawn by the app. Revisit only with
-    a menu of the app's own.
+  - **Under the title bar until T7.** On Windows the menu bar belongs to the
+    native frame: `titleBarStyle: "hidden"` takes it away with the title bar, so
+    the menu in the title bar is a menu the app draws (T7, the owner's decision,
+    2026-12-08).
   - The tabs that are not selected stay alive but out of the view tree.
 - **Moving a tab reparents its view** to another window's `contentView`. Nothing
   is reloaded or serialised: the page, its undo and its panels stay as they are.
@@ -162,6 +162,22 @@ driven through what the phase changed.
   - The help, in en, ru and de: pages with edition phrases for
     `menu.file.new-tab` and the Window menu, and the chords as `[[key:…]]`.
     `help_names` and `help_editions` are clean.
+
+- [ ] **T7 — the menu in the title bar** (the owner's decision, 2026-12-08). On Windows
+  the window's title bar is the strip's: the menu at its left, the window's title in the
+  middle, the system's minimise, maximise and close over its right end
+  (`titleBarOverlay`, coloured as the strip). The rest of the row moves the window.
+  - **Step 1, done:** the row and its lists. The strip draws the selected tab's
+    `Menu`, described by the main process (`describeMenu`); an item chosen is run by
+    the main process as the menu bar would run it (`runMenu`: its role or its click,
+    with the window and the page). The window keeps the menu, hidden, so its keys
+    work as before. A list dropped down covers the window with the strip's view
+    (`strip:cover`), as a dragged tab does. On a Mac the shell keeps the system's
+    menu bar; `BYTERIPPER_TITLED=1` turns the row on there to debug it.
+  - **Step 2:** the keyboard as Windows has it — Alt and F10 to the menu, the access
+    keys (`&File`) underlined and answered, the arrows, Enter and Esc in the lists.
+  - **Step 3:** checked on Windows by hand: Snap Layouts on maximise, the double
+    click on the row, dark and light themes, the help's words on where the menu is.
 
 ## Docs this changes
 

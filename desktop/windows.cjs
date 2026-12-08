@@ -483,11 +483,9 @@ function register({
     menus.set(window, menu);
     // A tab shows its menu only while it is the frame's selected one (`tabs.cjs`).
     const focused = window.isFocused?.() ?? BrowserWindow.getFocusedWindow() === window;
-    if (process.platform === "darwin") {
-      if (focused) Menu.setApplicationMenu(menu);
-    } else {
-      window.setMenu(menu);
-    }
+    if (process.platform === "darwin" && focused) Menu.setApplicationMenu(menu);
+    // A tab keeps it on a Mac as well, for a title bar that draws it (`tabs.cjs`, T7).
+    if (process.platform !== "darwin" || window.frame !== undefined) window.setMenu(menu);
   }
 
   /** The page's last snapshot, written, and whether leaving it would lose work it must ask about. */

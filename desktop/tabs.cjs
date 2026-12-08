@@ -125,6 +125,10 @@ function tabStep(input) {
  *   `cascadeFrom`, as New Window cascades)
  * @param deps.newTab makes a tab beside the page given, selected
  * @param deps.quit the app's quit walk, for the last frame closing
+ * @param deps.titled the window's title bar is the strip's (T7): the menu drawn in it, the
+ *   system's window buttons over its right end
+ * @param deps.titleHeight the height of that title row, so a frame is laid out right before its
+ *   strip has said how tall it is
  */
 function makeFrames({
   BrowserWindow,
@@ -136,11 +140,13 @@ function makeFrames({
   cascade = (bounds) => ({ ...bounds, x: bounds.x + CASCADE, y: bounds.y + CASCADE }),
   cursor,
   workAreaAt,
+  titled = false,
+  titleHeight = 0,
 }) {
   /** Every frame, and each page by its contents. */
   const frames = new Set();
   /** The strip's height as its page lays it out (`strip:height`). */
-  let stripHeight = STRIP_HEIGHT;
+  let stripHeight = STRIP_HEIGHT + (titled ? titleHeight : 0);
   let fronts = 0;
   const pages = new Map();
   /** Each strip's contents → its frame. */
@@ -162,6 +168,10 @@ function makeFrames({
       modal: held(frame),
       words,
       colors: frame.selected?.colors,
+      // The title bar is the strip's (T7): the window's title and the selected tab's menu.
+      titled,
+      title: frame.selected?.webContents.getTitle() || "ByteRipper",
+      menu: titled ? describeMenu(frame.selected?.menu) : undefined,
     };
   }
 
@@ -179,7 +189,9 @@ function makeFrames({
     const { width, height } = frame.window.getContentBounds();
     const placed = frameLayout(width, height, stripHeight);
     // A tab dragged: the strip's view over the whole window, the tab drawn wherever it is pulled.
-    frame.strip.setBounds(frame.lifted ? { x: 0, y: 0, width, height } : placed.strip);
+    // A menu dropped down from the title bar: the same, for the list to hang over the page.
+    const over = frame.lifted === true || frame.covered === true;
+    frame.strip.setBounds(over ? { x: 0, y: 0, width, height } : placed.strip);
     frame.selected?.view.setBounds(placed.page);
   }
 
@@ -196,13 +208,54 @@ function makeFrames({
     }
     // The menu bar comes and goes with a tab's menu, and the content area with it, which Electron
     // reports as no resize: the views are laid out again after it.
-    if (process.platform !== "darwin") frame.window.setMenu(page.menu ?? null);
+    if (process.platform !== "darwin") showMenu(frame.window, page.menu);
     layout(frame);
     refresh(frame);
     if (frame.window.isFocused()) {
       page.webContents.focus();
       if (was !== page) page.emit("focus");
     }
+  }
+
+  /**
+   * `menu` as `window`'s: in its menu bar, or — the title bar being the strip's — held by the
+   * window for its keys and drawn by the strip.
+   */
+  function showMenu(window, menu) {
+    window.setMenu(menu ?? null);
+    if (titled) window.setMenuBarVisibility?.(false);
+  }
+
+  /** `menu` as the strip draws it: what each item says and whether it can be chosen. */
+  function describeMenu(menu) {
+    if (menu === undefined || menu === null) return undefined;
+    return menu.items.map((item) => ({
+      label: item.label ?? "",
+      type: item.type ?? "normal",
+      enabled: item.enabled !== false,
+      checked: item.checked === true,
+      visible: item.visible !== false,
+      accelerator: typeof item.accelerator === "string" ? item.accelerator : undefined,
+      submenu: describeMenu(item.submenu),
+    }));
+  }
+
+  /** The item at `path` — indices down the menu — of `frame`'s selected tab's menu, chosen. */
+  function runMenu(frame, path) {
+    const page = frame.selected;
+    if (page === undefined || page.destroyed || !Array.isArray(path) || path.length === 0) return;
+    let items = page.menu?.items;
+    let item;
+    for (const at of path) {
+      if (!Number.isInteger(at)) return;
+      item = items?.[at];
+      items = item?.submenu?.items;
+    }
+    if (item === undefined || item.enabled === false || item.visible === false) return;
+    if (item.submenu !== undefined && item.submenu !== null) return;
+    if (item.type === "separator") return;
+    // As the menu bar would: the role run, or the click, with its window and page.
+    item.click(undefined, frame.window, page.webContents);
   }
 
   /** A frame of its own, at `bounds`. */
@@ -340,9 +393,11 @@ function makeFrames({
       setMenu(menu) {
         page.menu = menu;
         if (page.frame.selected === page && process.platform !== "darwin") {
-          page.frame.window.setMenu(menu);
+          showMenu(page.frame.window, menu);
           layout(page.frame);
         }
+        // The strip draws it in the title bar.
+        if (titled && page.frame.selected === page) refresh(page.frame);
       },
       // The tab's ✕, Close on an empty tab: asked first whether the app goes with it — the last
       // tab of the last frame is the quit — and otherwise the tab goes once its page agrees.
@@ -875,6 +930,28 @@ function makeFrames({
     }
   });
   // The strip says how tall its page draws it: every frame laid out to that.
+  // A menu of the title bar chosen (T7).
+  ipcMain.on("strip:run", (event, path) => {
+    const frame = stripTab(event);
+    if (frame !== undefined) runMenu(frame, path);
+  });
+  // A menu dropped down from the title bar, or folded: the strip's view over the window, or back.
+  ipcMain.on("strip:cover", (event, cover) => {
+    const frame = strips.get(event.sender);
+    if (frame === undefined || frame.window.isDestroyed()) return;
+    frame.covered = cover === true;
+    layout(frame);
+  });
+  // The colours the strip draws the title bar in, for the system's window buttons over it.
+  ipcMain.on("strip:overlay", (event, colors) => {
+    const frame = strips.get(event.sender);
+    if (frame === undefined || !titled || frame.window.isDestroyed()) return;
+    const color = typeof colors?.color === "string" ? colors.color : undefined;
+    const symbol = typeof colors?.symbol === "string" ? colors.symbol : undefined;
+    if (color === undefined || symbol === undefined) return;
+    if (!COLOR.test(color) || !COLOR.test(symbol)) return;
+    frame.window.setTitleBarOverlay?.({ color, symbolColor: symbol, height: titleHeight });
+  });
   ipcMain.on("strip:height", (event, height) => {
     if (!strips.has(event.sender)) return;
     if (!Number.isFinite(height) || height <= 0 || height > 200) return;

@@ -322,6 +322,26 @@ function windowOptions(bounds) {
   };
 }
 
+/**
+ * The window's title bar is the strip's, with the menu in it (Design/DESKTOP_TABS.md, T7): on
+ * Windows, and on a Mac only to debug it (`BYTERIPPER_TITLED=1`), whose own menu bar stays.
+ */
+const TITLED = process.platform !== "darwin" || process.env.BYTERIPPER_TITLED === "1";
+/** The title row's height, which the system's window buttons over its right end take too. */
+const TITLE_HEIGHT = 32;
+
+/** A tab frame's window options: a window's, with the title bar handed to the strip when titled. */
+function frameOptions(bounds) {
+  if (!TITLED) return windowOptions(bounds);
+  return {
+    ...windowOptions(bounds),
+    titleBarStyle: "hidden",
+    ...(process.platform === "darwin"
+      ? { trafficLightPosition: { x: 12, y: 10 } }
+      : { titleBarOverlay: { color: "#ececee", symbolColor: "#1b1b1f", height: TITLE_HEIGHT } }),
+  };
+}
+
 const PAGE_PREFERENCES = {
   contextIsolation: true,
   nodeIntegration: false,
@@ -410,7 +430,9 @@ app.whenReady().then(() => {
     BrowserWindow,
     WebContentsView,
     ipcMain,
-    frameOptions: windowOptions,
+    frameOptions,
+    titled: TITLED,
+    titleHeight: TITLE_HEIGHT,
     strip: {
       file: path.join(__dirname, "tabstrip.html"),
       preload: path.join(__dirname, "tabstrip-preload.cjs"),

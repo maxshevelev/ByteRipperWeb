@@ -62,8 +62,106 @@
       /* While a tab is dragged the strip's view covers the whole window, so the tab can be pulled
          off it and drawn there: everything but the strip itself is see-through. */
       html.lifted,
-      html.lifted body {
+      html.lifted body,
+      html.covered,
+      html.covered body {
         background: transparent;
+      }
+      /* The title bar, when the window's is the strip's (T7): the menu at its left, the window's
+         title in the middle, the system's window buttons over its right end. The window is
+         moved by it, the menu's titles excepted. */
+      #titlebar {
+        display: none;
+        align-items: center;
+        gap: 2px;
+        height: var(--title-height);
+        box-sizing: border-box;
+        padding: 0 var(--buttons-right) 0 var(--buttons-left);
+        background: var(--strip-shade);
+        -webkit-app-region: drag;
+      }
+      html.titled #titlebar {
+        display: flex;
+      }
+      :root {
+        --title-height: 32px;
+        /* What the system's window buttons take: Windows' three at the right, a Mac's at the left. */
+        --buttons-right: 140px;
+        --buttons-left: 6px;
+      }
+      html.mac {
+        --buttons-right: 8px;
+        --buttons-left: 78px;
+      }
+      #menubar {
+        display: flex;
+        height: 100%;
+        align-items: center;
+        flex: none;
+      }
+      #menubar .menu-title {
+        width: auto;
+        height: calc(var(--title-height) - 2 * var(--gap));
+        padding: 0 8px;
+        border-radius: 5px;
+        font-size: 12px;
+        line-height: normal;
+        -webkit-app-region: no-drag;
+      }
+      #menubar .menu-title:hover,
+      #menubar .menu-title[aria-expanded="true"] {
+        background: var(--hover);
+      }
+      #title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        text-align: center;
+        color: var(--muted);
+      }
+      /* A menu dropped down from the title bar, and a submenu out of it. */
+      .menu-list {
+        position: fixed;
+        z-index: 10;
+        min-width: 200px;
+        max-height: calc(100vh - var(--title-height) - 8px);
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 4px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--tab);
+        box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+        color: var(--text);
+      }
+      .menu-item {
+        display: grid;
+        grid-template-columns: 16px 1fr auto 12px;
+        align-items: center;
+        gap: 6px;
+        height: 24px;
+        padding: 0 6px;
+        border-radius: 5px;
+        white-space: nowrap;
+      }
+      .menu-item[aria-disabled="true"] {
+        color: var(--muted);
+        opacity: 0.6;
+      }
+      .menu-item:not([aria-disabled="true"]):hover,
+      .menu-item[data-open] {
+        background: var(--hover);
+      }
+      .menu-item .keys {
+        color: var(--muted);
+        padding-left: 18px;
+      }
+      .menu-separator {
+        height: 1px;
+        margin: 4px 6px;
+        background: var(--border);
       }
       #strip {
         display: flex;
@@ -211,12 +309,14 @@
     </style>
   </head>
   <body>
+    <div id="titlebar"><div id="menubar" role="menubar"></div><div id="title"></div></div>
     <div id="strip" role="tablist"></div>
     <script>
       const strip = document.getElementById("strip");
       const render = (state) => {
         document.documentElement.lang = state.words.lang ?? "en";
         document.body.classList.toggle("modal", state.modal === true);
+        document.documentElement.classList.toggle("mac", navigator.platform.startsWith("Mac"));
         // The page's theme, when it has said: the same surface as its toolbar.
         for (const [name, value] of Object.entries(state.colors ?? {})) {
           document.documentElement.style.setProperty(`--${name}`, value);
@@ -231,6 +331,7 @@
           const light = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
           document.documentElement.classList.toggle("dark", light < 128);
         }
+        drawMenubar(state);
         // Where every tab and the + stand now, to slide them from there to where they go.
         const before = new Map();
         for (const one of strip.children) {
@@ -341,8 +442,167 @@
         }, 200);
       };
       window.tabStrip.onState(render);
-      // The main process lays the strip's view out to the height the strip draws.
-      window.tabStrip.height(strip.getBoundingClientRect().height);
+      // The main process lays the strip's view out to the height the strip draws: the title bar
+      // with it, when it has one.
+      let told;
+      const tellHeight = () => {
+        const height = strip.getBoundingClientRect().bottom;
+        if (height === told) return;
+        told = height;
+        window.tabStrip.height(height);
+      };
+      tellHeight();
+
+      // The title bar (Design/DESKTOP_TABS.md, T7): the selected tab's menu, drawn here since the
+      // window's own title bar is gone; a title opens its list, an item is run by the main process.
+      const titlebar = document.getElementById("titlebar");
+      const menubar = document.getElementById("menubar");
+      let menu;
+      /** The open lists: the title's, then each submenu out of it. */
+      let opened = [];
+      let openTitle;
+      /** "CmdOrCtrl+Shift+S" as the reader's keyboard says it. */
+      const keysOf = (accelerator) =>
+        accelerator === undefined
+          ? ""
+          : accelerator
+              .replace(/CmdOrCtrl|CommandOrControl/g, document.documentElement.classList.contains("mac") ? "⌘" : "Ctrl")
+              .replace(/\bPlus\b/g, "+");
+      /** A label's text without its access-key ampersand ("&&" is a literal "&"). */
+      const plain = (label) => label.replace(/&(&?)/g, "$1");
+      const drawMenubar = (state) => {
+        document.documentElement.classList.toggle("titled", state.titled === true);
+        document.getElementById("title").textContent = state.title ?? "";
+        menu = state.menu ?? [];
+        menubar.replaceChildren();
+        menu.forEach((item, at) => {
+          if (!item.visible || item.submenu === undefined) return;
+          const title = document.createElement("button");
+          title.className = "menu-title";
+          title.textContent = plain(item.label);
+          title.setAttribute("role", "menuitem");
+          title.setAttribute("aria-haspopup", "true");
+          title.setAttribute("aria-expanded", String(openTitle === at));
+          title.addEventListener("mousedown", (event) => {
+            event.preventDefault();
+            if (openTitle === at) closeMenus();
+            else openMenu(at);
+          });
+          // With a list open, pointing at another title opens its list instead.
+          title.addEventListener("mouseenter", () => {
+            if (openTitle !== undefined && openTitle !== at) openMenu(at);
+          });
+          menubar.append(title);
+        });
+        // A list open while the menu changed is drawn again from the new one.
+        if (openTitle !== undefined) {
+          if (menu[openTitle]?.submenu === undefined) closeMenus();
+          else openMenu(openTitle);
+        }
+        tellHeight();
+        tellOverlay();
+      };
+      const closeMenus = () => {
+        for (const list of opened) list.remove();
+        opened = [];
+        if (openTitle === undefined) return;
+        openTitle = undefined;
+        for (const one of menubar.children) one.setAttribute("aria-expanded", "false");
+        document.documentElement.classList.remove("covered");
+        window.tabStrip.cover(false);
+      };
+      const openMenu = (at) => {
+        for (const list of opened) list.remove();
+        opened = [];
+        const title = menubar.children[[...menu.keys()].filter((i) => menu[i].visible && menu[i].submenu !== undefined).indexOf(at)];
+        if (title === undefined) return;
+        if (openTitle === undefined) {
+          document.documentElement.classList.add("covered");
+          window.tabStrip.cover(true);
+        }
+        openTitle = at;
+        for (const one of menubar.children) one.setAttribute("aria-expanded", String(one === title));
+        const box = title.getBoundingClientRect();
+        showList(menu[at].submenu, [at], box.left, box.bottom + 2, 0);
+      };
+      /** `items` as a list at `x`, `y`, `depth` lists deep; `path` leads to them. */
+      const showList = (items, path, x, y, depth) => {
+        for (const list of opened.splice(depth)) list.remove();
+        const list = document.createElement("div");
+        list.className = "menu-list";
+        list.setAttribute("role", "menu");
+        items.forEach((item, at) => {
+          if (!item.visible) return;
+          if (item.type === "separator") {
+            const line = document.createElement("div");
+            line.className = "menu-separator";
+            list.append(line);
+            return;
+          }
+          const row = document.createElement("div");
+          row.className = "menu-item";
+          row.setAttribute("role", "menuitem");
+          if (!item.enabled) row.setAttribute("aria-disabled", "true");
+          const check = document.createElement("span");
+          check.textContent = item.checked ? "✓" : "";
+          const label = document.createElement("span");
+          label.textContent = plain(item.label);
+          const keys = document.createElement("span");
+          keys.className = "keys";
+          keys.textContent = keysOf(item.accelerator);
+          const more = document.createElement("span");
+          more.textContent = item.submenu !== undefined ? "›" : "";
+          row.append(check, label, keys, more);
+          row.addEventListener("mouseenter", () => {
+            for (const one of list.children) one.removeAttribute("data-open");
+            if (item.submenu !== undefined && item.enabled) {
+              row.setAttribute("data-open", "");
+              const box = row.getBoundingClientRect();
+              showList(item.submenu, [...path, at], box.right + 2, box.top - 5, depth + 1);
+            } else for (const deeper of opened.splice(depth + 1)) deeper.remove();
+          });
+          row.addEventListener("mouseup", () => {
+            if (!item.enabled || item.submenu !== undefined) return;
+            closeMenus();
+            window.tabStrip.run([...path, at]);
+          });
+          list.append(row);
+        });
+        document.body.append(list);
+        // Kept within the window: a list too far right opens to the left of where it would.
+        const width = list.offsetWidth;
+        const left = x + width > window.innerWidth ? Math.max(0, (depth === 0 ? window.innerWidth : x - 4) - width - (depth === 0 ? 0 : opened[depth - 1]?.offsetWidth ?? 0)) : x;
+        list.style.left = `${left}px`;
+        list.style.top = `${Math.min(y, Math.max(0, window.innerHeight - list.offsetHeight))}px`;
+        opened.push(list);
+      };
+      // A press anywhere but on a list or a title folds the menu; so does Esc, and leaving the app.
+      window.addEventListener("mousedown", (event) => {
+        if (openTitle === undefined) return;
+        if (event.target.closest(".menu-list, .menu-title") !== null) return;
+        closeMenus();
+      }, true);
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") closeMenus();
+      });
+      window.addEventListener("blur", () => closeMenus());
+      /** The title bar's colours, for the system's window buttons drawn over it. */
+      const canvas = document.createElement("canvas").getContext("2d");
+      const hex = (color) => {
+        canvas.fillStyle = "#000000";
+        canvas.fillStyle = color;
+        return canvas.fillStyle;
+      };
+      let toldOverlay;
+      const tellOverlay = () => {
+        if (!document.documentElement.classList.contains("titled")) return;
+        const style = getComputedStyle(titlebar);
+        const colors = { color: hex(style.backgroundColor), symbol: hex(style.color) };
+        const key = `${colors.color} ${colors.symbol}`;
+        if (key === toldOverlay) return;
+        toldOverlay = key;
+        window.tabStrip.overlay(colors);
+      };
 
       // Dragging a tab along the strip reorders it (Design/DESKTOP_TABS.md, T3). The strip is
       // redrawn while the drag runs — the press selected the tab — so the tab is found again by
@@ -434,8 +694,8 @@
         // Off the window to either side is out too, at the strip's height as well: that is where
         // another window's strip lies when the two stand side by side.
         const out =
-          event.clientY < -OUT ||
-          event.clientY > strip.clientHeight + OUT ||
+          event.clientY < strip.offsetTop - OUT ||
+          event.clientY > strip.offsetTop + strip.clientHeight + OUT ||
           event.clientX < 0 ||
           event.clientX > window.innerWidth;
         const dx = event.clientX - drag.x;

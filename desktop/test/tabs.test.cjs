@@ -695,3 +695,46 @@ test("only a strip says how tall the strips are", () => {
   electron.handlers.get("strip:height")({ sender: {} }, 80);
   assert.equal(frame.strip.bounds.height, STRIP_HEIGHT);
 });
+
+test("a titled frame's strip draws the selected tab's menu, and an item chosen there runs", () => {
+  const { electron, frames, page } = setUp({ titled: true, titleHeight: 32 });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const ran = [];
+  const menu = {
+    items: [
+      {
+        label: "&File",
+        type: "submenu",
+        submenu: {
+          items: [
+            { label: "New Tab", accelerator: "CmdOrCtrl+T", click: (...args) => ran.push(args) },
+            { type: "separator", label: "" },
+            { label: "Close", enabled: false, click: () => ran.push("closed") },
+          ],
+        },
+      },
+    ],
+  };
+  a.setMenu(menu);
+  const state = frame.strip.webContents.sent.filter(([channel]) => channel === "strip:state").at(-1)[1];
+  assert.equal(state.titled, true);
+  assert.equal(state.menu[0].label, "&File");
+  assert.equal(state.menu[0].submenu[0].accelerator, "CmdOrCtrl+T");
+  assert.equal(state.menu[0].submenu[2].enabled, false);
+  const run = electron.handlers.get("strip:run");
+  const sender = { sender: frame.strip.webContents };
+  run(sender, [0, 2]);
+  run(sender, [0, 1]);
+  run(sender, [0]);
+  run(sender, ["x"]);
+  assert.equal(ran.length, 0);
+  run(sender, [0, 0]);
+  assert.equal(ran.length, 1);
+  assert.equal(ran[0][1], frame.window);
+  // A list dropped down: the strip over the window, then back.
+  electron.handlers.get("strip:cover")(sender, true);
+  assert.equal(frame.strip.bounds.height, 700);
+  electron.handlers.get("strip:cover")(sender, false);
+  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT + 32);
+});
