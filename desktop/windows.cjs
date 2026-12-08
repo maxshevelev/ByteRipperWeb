@@ -68,7 +68,64 @@ function structureOf(entries, project) {
     return { version: 1, windows: [] };
   }
   if (project !== undefined) return { version: 1, project, windows: [] };
-  return { version: 1, windows: entries.map(({ id, frame }) => ({ id, frame })) };
+  return { version: 1, windows: entries.map(({ restores: _restores, ...one }) => tabEntry(one)) };
+}
+
+/**
+ * One tab as the structure and a project write it: its id and its frame's place, and — where the
+ * window holds tabs — which window it is in (`window`, the same number for every tab of one window,
+ * the windows numbered front to back) and whether it is the one the window shows (`selected`).
+ * Both are optional: a build before tabs reads each tab as a window of its own, and loses nothing
+ * (Design/DESKTOP_TABS.md, T2).
+ */
+function tabEntry({ id, frame, window, selected, ...rest }) {
+  return {
+    ...(id === undefined ? {} : { id }),
+    frame,
+    ...(window === undefined ? {} : { window }),
+    ...(selected === true ? { selected } : {}),
+    ...rest,
+  };
+}
+
+/**
+ * `windows` — the app's tabs, front to back — as they are written: the windows front to back, the
+ * tabs of each in the order of its strip, each with the number of its window and whether it is
+ * shown. A window with no frame of its own (a test's) is a window of one tab.
+ */
+function inStripOrder(windows) {
+  const frames = [];
+  const tabsOf = new Map();
+  for (const window of windows) {
+    const key = window.frameKey?.() ?? window;
+    if (!tabsOf.has(key)) {
+      frames.push(key);
+      tabsOf.set(key, []);
+    }
+    tabsOf.get(key).push(window);
+  }
+  return frames.flatMap((key, index) =>
+    tabsOf
+      .get(key)
+      .sort((a, b) => (a.tabIndex?.() ?? 0) - (b.tabIndex?.() ?? 0))
+      .map((window) => ({ window, index, selected: window.isSelectedTab?.() === true }))
+  );
+}
+
+/**
+ * The entries read back, as the windows to make: consecutive entries with the same `window` are
+ * the tabs of one, in strip order; an entry without one is a window of its own.
+ */
+function groupedWindows(entries) {
+  const groups = [];
+  let last;
+  for (const entry of entries) {
+    const key = entry.window;
+    if (key === undefined || key !== last || groups.length === 0) groups.push([entry]);
+    else groups[groups.length - 1].push(entry);
+    last = key;
+  }
+  return groups;
 }
 
 /**
@@ -150,9 +207,15 @@ function register({
   /** The structure as it stands now. */
   function structure() {
     return structureOf(
-      live().map((window) => {
+      inStripOrder(live()).map(({ window, index, selected }) => {
         const hold = holds.get(window);
-        return { id: hold?.id, restores: hold?.restores, frame: frameOf(window) };
+        return {
+          id: hold?.id,
+          restores: hold?.restores,
+          frame: frameOf(window),
+          window: index,
+          selected,
+        };
       }),
       project
     );
@@ -193,13 +256,16 @@ function register({
     pendingProjectWrite = undefined;
     if (project === undefined) return false;
     const windows = live();
-    const entries = windows
-      .filter((window) => projectTabs.has(window))
-      .map((window) => ({
-        ...(holds.get(window)?.id === undefined ? {} : { id: holds.get(window).id }),
-        frame: frameOf(window),
-        workspace: projectTabs.get(window),
-      }));
+    const entries = inStripOrder(windows.filter((window) => projectTabs.has(window))).map(
+      ({ window, index, selected }) =>
+        tabEntry({
+          id: holds.get(window)?.id,
+          frame: frameOf(window),
+          window: index,
+          selected,
+          workspace: projectTabs.get(window),
+        })
+    );
     try {
       projects.write(project, entries);
       if (windows.every((window) => projectKeys.has(window))) {
@@ -493,11 +559,36 @@ function register({
     order.length = 0;
     projectTabs = new WeakMap();
     projectKeys = new WeakMap();
-    const list = windows.length === 0 ? [{}] : windows;
-    for (const one of [...list].reverse()) makeWindow(one);
+    const shown = makeAll(windows.length === 0 ? [{}] : windows);
     switching = false;
-    front()?.focus();
+    (shown ?? front())?.focus();
     writeNow();
+  }
+
+  /**
+   * The windows `list` holds, front to back — its entries grouped into windows of tabs
+   * (`groupedWindows`) — made back to front, so the front one ends up in front: each window's tabs
+   * in strip order, and the one it showed shown. `last` goes to the tab made last. Answers the tab
+   * the front window shows.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+   */
+  function makeAll(list, last = {}) {
+    let made = 0;
+    let shown;
+    for (const group of groupedWindows(list).reverse()) {
+      let previous;
+      let chosen;
+      for (const one of group) {
+        made += 1;
+        const restored = made === list.length ? { ...one, ...last } : one;
+        previous = makeWindow(restored, previous);
+        if (one.selected === true || chosen === undefined) chosen = previous;
+      }
+      chosen?.show?.();
+      shown = chosen;
+    }
+    return shown;
   }
 
   /** The windows a project holds, opened in place of every window open now. */
@@ -507,6 +598,8 @@ function register({
       windows.map((one) => ({
         ...(typeof one.id === "string" ? { id: one.id } : {}),
         ...(one.frame === undefined ? {} : { frame: one.frame }),
+        ...(one.window === undefined ? {} : { window: one.window }),
+        ...(one.selected === true ? { selected: true } : {}),
         seed: one.workspace,
       }))
     );
@@ -675,16 +768,18 @@ function register({
       return;
     }
     const keep = windows.map((one) => one.id);
-    for (const [index, one] of [...windows].reverse().entries()) {
-      // The one made last — the front one — is told which workspaces the app still holds, so the
-      // records of windows closed for good can go.
-      makeWindow({
+    // The tab made last — in the front window — is told which workspaces the app still holds, so
+    // the records of tabs closed for good can go.
+    const shown = makeAll(
+      windows.map((one) => ({
         id: one.id,
         frame: one.frame,
-        ...(index === windows.length - 1 ? { keep } : {}),
-      });
-    }
-    front()?.focus();
+        ...(Number.isInteger(one.window) ? { window: one.window } : {}),
+        ...(one.selected === true ? { selected: true } : {}),
+      })),
+      { keep }
+    );
+    (shown ?? front())?.focus();
   }
 
   /** The window a launch that restored nothing made, for the first files handed to take. */
@@ -770,4 +865,13 @@ function register({
  */
 const OWN_KINDS = ["help", "notes", "agent", "cpuid"];
 
-module.exports = { register, cascadeFrom, reachableFrame, structureOf, CASCADE, OWN_KINDS };
+module.exports = {
+  register,
+  cascadeFrom,
+  reachableFrame,
+  structureOf,
+  inStripOrder,
+  groupedWindows,
+  CASCADE,
+  OWN_KINDS,
+};

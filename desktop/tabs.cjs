@@ -248,6 +248,11 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
     view.webContents.on("page-title-updated", () => refresh(frame));
     view.webContents.on("before-input-event", (event, input) => stepKey(frame, event, input));
     Object.assign(page, {
+      // Which frame the tab is in, where on its strip, and whether it is the one shown: what the
+      // workspace records of it (windows.cjs, `inStripOrder`).
+      frameKey: () => frame,
+      tabIndex: () => frame.tabs.indexOf(page),
+      isSelectedTab: () => frame.selected === page,
       isDestroyed: () => page.destroyed,
       isFocused: () => !page.destroyed && frame.selected === page && frame.window.isFocused(),
       isMinimized: () => frame.window.isMinimized(),

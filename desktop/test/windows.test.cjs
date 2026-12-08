@@ -82,10 +82,16 @@ function harness({ saved, toOpen, toSave, ownFrames } = {}) {
       read: () => ownFrames,
       write: (value) => framesWritten.push(JSON.parse(JSON.stringify(value))),
     },
-    create: (bounds, launch) => {
+    // A tab, in a frame of its own or beside another (tabs.cjs): the frame shares its bounds.
+    create: (bounds, launch, _shown, beside) => {
       let destroyed = false;
+      const frame = beside?.tabFrame ?? { tabs: [], selected: undefined };
       const window = Object.assign(new EventEmitter(), {
-        bounds: bounds ?? { x: 10, y: 35, width: 1400, height: 900 },
+        tabFrame: frame,
+        frameKey: () => frame,
+        tabIndex: () => frame.tabs.indexOf(window),
+        isSelectedTab: () => frame.selected === window,
+        bounds: beside?.bounds ?? bounds ?? { x: 10, y: 35, width: 1400, height: 900 },
         launch,
         asks: false,
         leaves: true,
@@ -99,6 +105,7 @@ function harness({ saved, toOpen, toSave, ownFrames } = {}) {
         visible: true,
         show: () => {
           window.visible = true;
+          frame.selected = window;
         },
         hide: () => {
           window.visible = false;
@@ -130,6 +137,10 @@ function harness({ saved, toOpen, toSave, ownFrames } = {}) {
           },
         },
       });
+      // As tabs.cjs: after the tab it is made beside, and selected.
+      const at = beside === undefined ? -1 : frame.tabs.indexOf(beside);
+      frame.tabs.splice(at < 0 ? frame.tabs.length : at + 1, 0, window);
+      frame.selected = window;
       made.push(window);
       return window;
     },
@@ -241,10 +252,68 @@ test("the structure is the windows front to back with their ids and frames", () 
   assert.deepEqual(windows.structure(), {
     version: 1,
     windows: [
-      { id: "w-front", frame: made[1].bounds },
-      { id: "w-back", frame: made[0].bounds },
+      { id: "w-front", frame: made[1].bounds, window: 0, selected: true },
+      { id: "w-back", frame: made[0].bounds, window: 1, selected: true },
     ],
   });
+});
+
+// Design/DESKTOP_TABS.md, T2: a window of tabs is written as its tabs, in strip order, each with
+// its window's number and the shown one marked; read back, it is one window again.
+test("a window's tabs are written in strip order under one window, the shown one marked", () => {
+  const { made, windows } = harness();
+  const first = windows.makeWindow();
+  const second = windows.makeTab(first);
+  first.show();
+  windows.makeWindow();
+  windows.hold(made[0], "t-one", true);
+  windows.hold(made[1], "t-two", true);
+  windows.hold(made[2], "w-other", true);
+  assert.deepEqual(
+    windows.structure().windows.map(({ id, window, selected }) => ({ id, window, selected })),
+    [
+      { id: "w-other", window: 0, selected: true },
+      { id: "t-one", window: 1, selected: true },
+      { id: "t-two", window: 1, selected: undefined },
+    ]
+  );
+  assert.equal(second.tabFrame, first.tabFrame);
+});
+
+test("a launch makes a window's tabs again in one window, showing the one it showed", () => {
+  const frame = { x: 50, y: 60, width: 1000, height: 700 };
+  const { made, windows } = harness({
+    saved: {
+      version: 1,
+      windows: [
+        { id: "w-front", frame, window: 0 },
+        { id: "t-one", frame, window: 1 },
+        { id: "t-two", frame, window: 1, selected: true },
+      ],
+    },
+  });
+  windows.launch();
+  const byId = (id) => made.find((one) => one.launch.id === id);
+  assert.equal(byId("t-one").tabFrame, byId("t-two").tabFrame);
+  assert.notEqual(byId("w-front").tabFrame, byId("t-one").tabFrame);
+  assert.equal(byId("t-two").isSelectedTab(), true);
+  // Strip order is kept: the first tab first.
+  assert.deepEqual(
+    byId("t-one").tabFrame.tabs.map((one) => one.launch.id),
+    ["t-one", "t-two"]
+  );
+  // The tab made last is told what the app still holds.
+  assert.deepEqual(made.at(-1).launch.keep, ["w-front", "t-one", "t-two"]);
+});
+
+test("entries without a window are windows of their own, as a build before tabs wrote them", () => {
+  const { groupedWindows } = require("../windows.cjs");
+  assert.deepEqual(
+    groupedWindows([{ id: "a" }, { id: "b" }, { id: "c", window: 2 }, { id: "d", window: 2 }]).map(
+      (group) => group.map((one) => one.id)
+    ),
+    [["a"], ["b"], ["c", "d"]]
+  );
 });
 
 test("with the workspace not reopened at launch the structure names no window", () => {

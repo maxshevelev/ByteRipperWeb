@@ -66,22 +66,19 @@
 
 ## The workspace
 
-- **`Windows.json`.**
-  - Each window gains `tabs[]`, front to back as the strip shows them, and
-    `selectedTab`.
-  - A tab carries the id of its page's record.
-  - This is a change an earlier record cannot be read through, so:
-    - `WORKSPACE_VERSION` goes up, together with its copy in
-      `desktop/projects.cjs`;
-    - `MIGRATION_STEPS` gains the step "a window becomes a window with one tab,
-      whose id is the window's id";
-    - the new version gets its fixture.
-  - The fixtures already there are not rewritten.
-- **The page's record in IndexedDB stays as it is.** Only its owner changes, from
-  a window to a tab. The migration keeps the ids, so the record is found under
-  the same key.
-- **A project** (`Project.json`) records the windows and their tabs in the same
-  shape, under the same version rule.
+- **`Windows.json` and a project's `Project.json` gain two optional fields per
+  entry**, and no version:
+  - `window`: the same number for every tab of one window, the windows
+    numbered front to back;
+  - `selected`: the tab the window shows.
+- Entries stay one per tab, as they were one per window: the windows front to
+  back, the tabs of each in strip order. Each tab's record in IndexedDB is
+  found under its id as before.
+- **Why no version.** CLAUDE.md: "An added optional field needs nothing." A
+  build before tabs reads each tab as a window of its own and loses nothing; a
+  file written before tabs has no `window`, and each entry is a window of one
+  tab. A version raised here would have made an older build refuse the session
+  for no gain.
 
 ## Behaviour, against upstream
 
@@ -123,15 +120,16 @@ driven through what the phase changed.
     `previousTab`.
   - **Measured** in Electron 44 on a Mac: an empty tab is a renderer of about
     95 MB resident (four new tabs took the renderers from 400 to 787 MB).
-  - **Until T2**, the structure records each tab as a window of its own, at its
-    frame's place: a relaunch opens the tabs as windows, losing nothing.
   - Driven over the DevTools protocol: New Tab from the menu and the strip's `+`,
     the strip's ✕, Close on an empty tab, Close Window with another window open.
     Ctrl+Tab is a key the protocol's synthetic input does not raise in
     `before-input-event`, so it is covered by `tabs.test.cjs`; the owner checked
     it by hand, with the strip's ✕, on 2026-12-08.
-- [ ] **T2 — the workspace.** The version, the migration step, the fixture, and
-  the tabs restored on launch. Projects follow.
+- [x] **T2 — the workspace.** The tabs of a window are written under one
+  `window` with the shown one `selected` (`windows.cjs`: `inStripOrder`,
+  `tabEntry`, `groupedWindows`, `makeAll`), and a launch, a project opened and
+  a project closed make them again in one window, in strip order, the shown one
+  shown. Tested in `desktop/test/windows.test.cjs`.
 - [ ] **T3 — tabs between windows from the menu.** Move Tab to New Window, Merge
   All Windows, reordering within the strip.
 - [ ] **T4 — tabs dragged.** Onto another window's strip, and torn off into a new

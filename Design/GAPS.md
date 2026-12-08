@@ -100,7 +100,7 @@ too (G99–G104, in Closed). What is left:
 
 | ID | Gap | Size | Depends on | Priority | Status |
 |---|---|---|---|---|---|
-| G105 | **Window tabs** — New Tab, the tab bar, Merge All Windows, Move Tab to New Window — in the shell, on `WebContentsView` ([maxshevelev/ByteRipperWeb#1](https://github.com/maxshevelev/ByteRipperWeb/issues/1)). `MultiWindowTests`' tab tests. | `TABS_PLAN.md`, `Design/DESKTOP_TABS.md` (T1 done 2026-12-08: tabs, the strip, New Tab, closing, Ctrl+Tab) | G99 | P3 | in progress |
+| G105 | **Window tabs** — New Tab, the tab bar, Merge All Windows, Move Tab to New Window — in the shell, on `WebContentsView` ([maxshevelev/ByteRipperWeb#1](https://github.com/maxshevelev/ByteRipperWeb/issues/1)). `MultiWindowTests`' tab tests. | `TABS_PLAN.md`, `Design/DESKTOP_TABS.md` (T1 and T2 done 2026-12-08: tabs, the strip, New Tab, closing, Ctrl+Tab; tabs kept across a relaunch and in projects) | G99 | P3 | in progress |
 
 ### 1.8 Tests, hardening and delivery (M12)
 
