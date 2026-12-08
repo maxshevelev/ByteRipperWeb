@@ -23,9 +23,9 @@ test("the strip takes the top of the frame and the selected page the rest", () =
 });
 
 test("with the page's toolbar known the strip lies under it, and the page takes all under the title bar", () => {
-  assert.deepEqual(frameLayout(1200, 800, 41, 32, 47), {
+  assert.deepEqual(frameLayout(1200, 800, 36, 32, 47), {
     head: { x: 0, y: 0, width: 1200, height: 32 },
-    strip: { x: 0, y: 79, width: 1200, height: 41 },
+    strip: { x: 0, y: 79, width: 1200, height: 36 },
     page: { x: 0, y: 32, width: 1200, height: 768 },
   });
 });
@@ -694,7 +694,7 @@ test("STRIP_HEIGHT is the height the strip's measures add up to", () => {
   );
   const px = (name) => Number(html.match(new RegExp(`--${name}: (\\d+)px;`))[1]);
   // The strip's top, then the tab: its card with a gap above and below.
-  assert.equal(STRIP_HEIGHT, px("gap") + px("gap") + px("card-height") + px("gap"));
+  assert.equal(STRIP_HEIGHT, px("strip-top") + px("gap") + px("card-height") + px("gap"));
 });
 
 test("only a strip says how tall the strips are", () => {

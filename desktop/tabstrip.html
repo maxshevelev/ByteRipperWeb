@@ -30,10 +30,11 @@
       :root {
         /* The strip's measures, all from one gap: the hover card stands --gap clear of its tab's
            every edge, the + is the card's height and stands --gap clear of the tab before it, of
-           the tabs' top and of the strip's foot, and the tabs --gap below the window's top. */
+           the tabs' top and of the strip's foot; the tabs straight under the toolbar. */
         --gap: 5px;
         --card-height: 26px;
-        --strip-top: var(--gap);
+        /* Nothing over the tabs: the toolbar above them leaves room enough. */
+        --strip-top: 0px;
         --card-top: var(--gap);
         --card-side: var(--gap);
         --plus: var(--card-height);

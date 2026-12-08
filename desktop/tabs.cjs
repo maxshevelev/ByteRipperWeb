@@ -16,7 +16,7 @@ const { EventEmitter } = require("node:events");
 
 /** The strip's height, in the page's CSS pixels at 100 %. */
 /** The strip's height until its page says how tall it draws it (`strip:height`). */
-const STRIP_HEIGHT = 41;
+const STRIP_HEIGHT = 36;
 
 /** How far a new frame is cascaded off the one it comes from, as windows.cjs cascades windows. */
 const CASCADE = 26;
