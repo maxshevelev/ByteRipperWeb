@@ -232,12 +232,16 @@
       let drag;
       const tabs = () => [...strip.querySelectorAll(".tab")];
       const dragged = () => tabs().find((one) => one.dataset.id === String(drag?.id));
-      /** The strip position the pointer at `x` asks for: before the first tab whose middle is right of it. */
+      /**
+       * The strip position the pointer at `x` asks for: before the first tab whose middle is right
+       * of it. Measured where the strip lays the tabs out, not where they have stepped aside to,
+       * so the place does not flicker as they move.
+       */
       const indexAt = (x) => {
         const others = tabs().filter((one) => one.dataset.id !== String(drag.id));
         const at = others.findIndex((one) => {
-          const box = one.getBoundingClientRect();
-          return x < box.left + box.width / 2;
+          const origin = one.offsetParent?.getBoundingClientRect().left ?? 0;
+          return x < origin + one.offsetLeft + one.offsetWidth / 2;
         });
         return at < 0 ? others.length : at;
       };
@@ -270,7 +274,8 @@
           add.classList.add("following");
           add.style.transform = past === 0 ? "" : `translateX(${past}px)`;
         }
-        makeRoom(element, indexAt(event.clientX));
+        drag.target = indexAt(event.clientX);
+        makeRoom(element, drag.target);
       });
 
       /**
@@ -302,9 +307,12 @@
         const was = drag;
         drag = undefined;
         if (was === undefined || !was.moved) return;
-        drag = was;
-        const index = indexAt(event.clientX);
-        drag = undefined;
+        // Where the other tabs made room, whatever the pointer did since the last move.
+        const index = was.target;
+        if (index === undefined) {
+          settle();
+          return;
+        }
         // The tabs stay where the drag left them until the strip is drawn in its new order, so
         // nothing jumps back first; where the order did not change, nothing is drawn, and they
         // settle by themselves.
