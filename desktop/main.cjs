@@ -13,6 +13,7 @@ const {
   ipcMain,
   Menu,
   MessageChannelMain,
+  nativeTheme,
   net,
   protocol,
   screen,
@@ -272,7 +273,12 @@ function owner(window) {
  * CPUID lookup stay windows of their own.
  */
 function holderOf(contents) {
-  return frames?.pageOf(contents) ?? BrowserWindow.fromWebContents(contents);
+  const page = frames?.pageOf(contents);
+  if (page !== undefined) return page;
+  // Only a window whose own page this is: a tab's view also answers to its frame, and a tab on its
+  // way out must not be taken for the frame.
+  const window = BrowserWindow.fromWebContents(contents);
+  return window?.webContents === contents ? window : null;
 }
 
 /** Asks over `window` whether to leave its unsaved work, in the system's language. */
@@ -335,6 +341,8 @@ function preparePage(contents, window, launch) {
   // and the window's ✕ would do nothing. So the shell asks, in the system's
   // language, and lets the window go when the answer is to leave.
   contents.on("will-prevent-unload", (event) => {
+    // A tab asks about its own work in front, not over whichever tab the frame shows.
+    frames?.pageOf(contents)?.show();
     if (confirmLeave(window())) {
       event.preventDefault();
     } else {
@@ -366,7 +374,8 @@ function createWindow(bounds, launch, shown = true) {
  */
 function createPage(bounds, launch, shown = true, beside = undefined) {
   const view = new WebContentsView({ webPreferences: PAGE_PREFERENCES });
-  view.setBackgroundColor("#ffffff");
+  // The theme's ground until the page paints its own, so a new tab does not flash white in a dark one.
+  view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff");
   const frame =
     beside !== undefined && !beside.isDestroyed() ? beside.frame : frames.newFrame(bounds, shown);
   const page = frames.attach(frame, view, beside);

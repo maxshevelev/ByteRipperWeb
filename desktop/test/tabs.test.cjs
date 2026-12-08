@@ -264,3 +264,29 @@ test("the strip's choice selects a tab of its own frame only", () => {
   select({ sender: frame.strip.webContents }, first.id);
   assert.equal(frame.selected, first);
 });
+
+test("a close asked for again while the page answers waits for the same answer", async () => {
+  const { frames, page } = setUp();
+  page(frames.newFrame());
+  const frame = frames.newFrame();
+  const first = page(frame);
+  page(frame);
+  // The page takes its time over beforeunload: two closes, one answer.
+  first.webContents.close = () => {};
+  const once = first.close();
+  const again = first.close();
+  assert.equal(once, again);
+  first.webContents.destroyed = true;
+  first.webContents.emit("destroyed");
+  assert.equal(await once, true);
+});
+
+test("focusing the tab already selected still says it is in front", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const only = page(frame);
+  let heard = 0;
+  only.on("focus", () => heard++);
+  only.focus();
+  assert.equal(heard, 1);
+});

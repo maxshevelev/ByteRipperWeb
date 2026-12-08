@@ -87,8 +87,6 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
   const strips = new Map();
   let newTab = () => undefined;
   let quit = () => undefined;
-  /** Set once the app is going: a frame closes with its pages, asking nothing. */
-  let leaving = false;
 
   /** The frame's tabs as its strip shows them. */
   function stripState(frame) {
@@ -129,8 +127,10 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
       frame.selected = page;
       frame.window.contentView.addChildView(page.view);
     }
-    layout(frame);
+    // The menu bar comes and goes with a tab's menu, and the content area with it, which Electron
+    // reports as no resize: the views are laid out again after it.
     if (process.platform !== "darwin") frame.window.setMenu(page.menu ?? null);
+    layout(frame);
     refresh(frame);
     if (frame.window.isFocused()) {
       page.webContents.focus();
@@ -179,7 +179,7 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
     // The ✕ and Close Window: every tab closes, each asking about its own work. In the last
     // frame that is the quit, which asks every tab and writes the workspace first.
     window.on("close", (event) => {
-      if (leaving || frame.tabs.length === 0) return;
+      if (frame.tabs.length === 0) return;
       event.preventDefault();
       void closeFrame(frame);
     });
@@ -208,6 +208,9 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
     if (page.frame.window.isMinimized()) page.frame.window.restore();
     page.frame.window.focus();
     page.webContents.focus();
+    // The tab in front, told so even when it was selected already: a tab made a moment ago was
+    // selected before anyone listened, and a Mac's menu bar follows this.
+    if (page.frame.window.isFocused()) page.emit("focus");
   }
 
   /** The page in `view`, the frame's tab after `after` — or its last — and selected. */
@@ -222,7 +225,8 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
       /** While a close waits for the page's word: settles it, true once it has gone. */
       settle: undefined,
     });
-    // A page closed or crashed by itself leaves the frame as a closed tab does.
+    // A page closed by itself leaves the frame as a closed tab does. (A crashed one stays, as a
+    // window's crashed page did.)
     view.webContents.once("destroyed", () => finish(page));
     view.webContents.on("page-title-updated", () => refresh(frame));
     view.webContents.on("before-input-event", (event, input) => stepKey(frame, event, input));
@@ -243,7 +247,10 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
       },
       setMenu(menu) {
         page.menu = menu;
-        if (frame.selected === page && process.platform !== "darwin") frame.window.setMenu(menu);
+        if (frame.selected === page && process.platform !== "darwin") {
+          frame.window.setMenu(menu);
+          layout(frame);
+        }
       },
       // The tab's ✕, Close on an empty tab: asked first whether the app goes with it — the last
       // tab of the last frame is the quit — and otherwise the tab goes once its page agrees.
@@ -276,10 +283,15 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
   /** Closes `page` once its page agrees; answers whether it went. */
   function closeAsking(page) {
     if (page.destroyed) return Promise.resolve(true);
-    return new Promise((resolve) => {
-      page.settle = resolve;
+    // A close asked for again while the page is still answering waits for the same answer.
+    page.closing ??= new Promise((resolve) => {
+      page.settle = (gone) => {
+        page.closing = undefined;
+        resolve(gone);
+      };
       page.webContents.close({ waitForBeforeUnload: true });
     });
+    return page.closing;
   }
 
   /** The page's word on leaving was to stay: its close is over. */
@@ -365,9 +377,6 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
       if (page?.frame !== undefined && !page.frame.window.isDestroyed()) page.frame.window.close();
     },
     frames: () => [...frames],
-    leave: () => {
-      leaving = true;
-    },
     /** What the strip's `+` and the app's quit call, given once the windows are registered. */
     connect: (handlers) => {
       newTab = handlers.newTab;

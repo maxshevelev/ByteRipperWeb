@@ -2826,6 +2826,7 @@
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.mainViewController": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.frameAutosaveName": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.init": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
+        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindowForTab": "n/a — the desktop shell's main process (desktop/tabs.cjs, windows.cjs `makeTab`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.newWindowForTab": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.launchWidth": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.showWindow": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
