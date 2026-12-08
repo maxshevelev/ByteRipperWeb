@@ -206,7 +206,8 @@
         // Where every tab and the + stand now, to slide them from there to where they go.
         const before = new Map();
         for (const one of strip.children) {
-          before.set(one.dataset.id ?? "new", one.getBoundingClientRect().left);
+          const box = one.getBoundingClientRect();
+          before.set(one.dataset.id ?? "new", { left: box.left, top: box.top });
         }
         strip.replaceChildren();
         // A tab let go here from another window is drawn now: the room made for it is done with.
@@ -270,10 +271,12 @@
         for (const one of strip.children) {
           const was = before.get(one.dataset.id ?? "new");
           if (was === undefined) continue;
-          const by = was - one.getBoundingClientRect().left;
-          if (Math.abs(by) < 1) continue;
+          const box = one.getBoundingClientRect();
+          const x = was.left - box.left;
+          const y = was.top - box.top;
+          if (Math.abs(x) < 1 && Math.abs(y) < 1) continue;
           one.style.transition = "none";
-          one.style.transform = `translateX(${by}px)`;
+          one.style.transform = `translate(${x}px, ${y}px)`;
           moved.push(one);
         }
         if (moved.length === 0) return;
@@ -294,7 +297,7 @@
       // its id, and the gesture is followed on the window, not on an element.
       let drag;
       const tabs = () => [...strip.querySelectorAll(".tab")];
-      const dragged = () => tabs().find((one) => one.dataset.id === String(drag?.id));
+      const dragged = (of = drag) => tabs().find((one) => one.dataset.id === String(of?.id));
       /** How far off the strip, up or down, a dragged tab is pulled out of it. */
       const OUT = 24;
       /** How far up or down a tab is lifted before it is a window of its own, in px. */
@@ -474,11 +477,19 @@
           document.documentElement.classList.remove("lifted");
           window.tabStrip.lift(false);
         }
+        // Each glides back from wherever the drag left it.
+        const back = [];
         for (const one of [...tabs(), strip.querySelector(".new")]) {
           if (one === null) continue;
           one.classList.remove("dragging", "making-room", "following", "gone");
+          if (one.style.transform === "") continue;
+          one.style.transition = "transform 150ms ease";
           one.style.transform = "";
+          back.push(one);
         }
+        setTimeout(() => {
+          for (const one of back) one.style.transition = "";
+        }, 200);
       };
       window.addEventListener("mouseup", (event) => {
         const was = drag;
@@ -497,9 +508,16 @@
           settle();
           return;
         }
-        // The tabs stay where the drag left them until the strip is drawn in its new order, so
-        // nothing jumps back first; where the order did not change, nothing is drawn, and they
-        // settle by themselves.
+        // Its window gone, the tab is itself again where it was let go, and flies from there to its
+        // place: drawn in its new order, the strip slides every tab from where it stood (`slide`);
+        // in its old place, nothing is drawn, and it glides back.
+        const element = dragged(was);
+        if (was.floating) window.tabStrip.out(false);
+        element?.classList.remove("gone");
+        if (element === undefined || index === tabs().indexOf(element)) {
+          settle();
+          return;
+        }
         settling = setTimeout(settle, 250);
         window.tabStrip.move(was.id, index);
       });
