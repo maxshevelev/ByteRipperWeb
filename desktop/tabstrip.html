@@ -28,7 +28,7 @@
       }
       /* The strip a shade darker than the theme's sunken surface, so the tabs stand out on it. */
       :root {
-        --strip-shade: color-mix(in srgb, var(--strip) 90%, black);
+        --strip-shade: color-mix(in srgb, var(--strip) 96%, black);
       }
       html,
       body {
@@ -83,8 +83,15 @@
       .tab[aria-selected="true"] + .tab::before {
         display: none;
       }
+      /* As Chrome's: a rounded card a shade darker than the strip, clear of the strip's foot. */
       .tab:not([aria-selected="true"]):hover {
-        background: color-mix(in srgb, var(--tab) 35%, var(--strip-shade));
+        background: color-mix(in srgb, var(--strip-shade) 88%, black) padding-box;
+        border-bottom: 4px solid transparent;
+        border-radius: 8px;
+      }
+      .tab:not([aria-selected="true"]):hover::before,
+      .tab:not([aria-selected="true"]):hover + .tab::before {
+        display: none;
       }
       .tab[aria-selected="true"] {
         background: var(--tab);
