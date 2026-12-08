@@ -313,7 +313,13 @@
           add.style.transform = past === 0 ? "" : `translateX(${past}px)`;
         }
         // Pulled off the strip, up or down: the tab is out, and the others close the gap.
-        const out = event.clientY < -OUT || event.clientY > strip.clientHeight + OUT;
+        // Off the window to either side is out too, at the strip's height as well: that is where
+        // another window's strip lies when the two stand side by side.
+        const out =
+          event.clientY < -OUT ||
+          event.clientY > strip.clientHeight + OUT ||
+          event.clientX < 0 ||
+          event.clientX > window.innerWidth;
         // Out, the tab is a picture of its own following the pointer, beyond the window too.
         if (out !== drag.out) window.tabStrip.out(out);
         drag.out = out;
