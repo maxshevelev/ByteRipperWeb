@@ -148,7 +148,8 @@ driven through what the phase changed.
   screen point — the system's cursor, so it holds on displays of different
   scale. Where strips overlap, the window last in front takes the tab. A tab let
   go over another window's page, not its strip, opens a window of its own, as
-  in Chrome. A torn-off window has the source's normal size and stays on the
+  in Chrome. A tab pulled out of its strip and let go back over it is torn off as
+  anywhere else; laid back level with the strip first, it is a tab on it again. A torn-off window has the source's normal size and stays on the
   display it is let go on. On a Mac a window on another Space still counts as
   visible, so a tab could in principle land on a strip the reader cannot see.
   Tested in `tabs.test.cjs`; a drag between two real windows, and a straight
