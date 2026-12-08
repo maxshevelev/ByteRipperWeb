@@ -209,9 +209,11 @@ function makeFrames({
           (frame.behind?.destroyed === false ? frame.behind.toolbarAt : undefined));
     const placed = frameLayout(width, height, stripHeight, titled ? titleHeight : 0, toolbar);
     frame.stripY = placed.strip.y;
-    // A tab dragged: the strip's view over the whole window, the tab drawn wherever it is pulled.
+    // A tab dragged: the strip's view from where it stands down over the rest of the window, the
+    // tabs where they were; a tab pulled off the strip's line is a window of its own (the ghost).
     const whole = { x: 0, y: 0, width, height };
-    frame.strip.setBounds(frame.lifted === true ? whole : placed.strip);
+    const below = { x: 0, y: placed.strip.y, width, height: Math.max(0, height - placed.strip.y) };
+    frame.strip.setBounds(frame.lifted === true ? below : placed.strip);
     // A menu dropped down from the title bar: the same, for the list to hang over the page.
     frame.head?.setBounds(frame.covered === true ? whole : placed.head);
     page?.view.setBounds(placed.page);
