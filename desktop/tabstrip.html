@@ -189,6 +189,11 @@
         for (const [name, value] of Object.entries(state.colors ?? {})) {
           document.documentElement.style.setProperty(`--${name}`, value);
         }
+        // Where every tab and the + stand now, to slide them from there to where they go.
+        const before = new Map();
+        for (const one of strip.children) {
+          before.set(one.dataset.id ?? "new", one.getBoundingClientRect().left);
+        }
         strip.replaceChildren();
         for (const tab of state.tabs) {
           const element = document.createElement("div");
@@ -237,6 +242,34 @@
         add.setAttribute("aria-label", state.words.newTab);
         add.addEventListener("click", () => window.tabStrip.newTab());
         strip.append(add);
+        slide(before);
+      };
+      /**
+       * The tabs and the + that the strip drew somewhere else glide there from where they stood:
+       * a tab closed, the others close up; a tab moved, the others take their new places.
+       */
+      const slide = (before) => {
+        if (drag?.moved === true) return;
+        const moved = [];
+        for (const one of strip.children) {
+          const was = before.get(one.dataset.id ?? "new");
+          if (was === undefined) continue;
+          const by = was - one.getBoundingClientRect().left;
+          if (Math.abs(by) < 1) continue;
+          one.style.transition = "none";
+          one.style.transform = `translateX(${by}px)`;
+          moved.push(one);
+        }
+        if (moved.length === 0) return;
+        // The start drawn, then the way back to nothing animated.
+        void strip.offsetWidth;
+        for (const one of moved) {
+          one.style.transition = "transform 150ms ease";
+          one.style.transform = "";
+        }
+        setTimeout(() => {
+          for (const one of moved) one.style.transition = "";
+        }, 200);
       };
       window.tabStrip.onState(render);
 
