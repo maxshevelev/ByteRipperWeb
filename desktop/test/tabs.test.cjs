@@ -662,3 +662,36 @@ test("the strip's view is laid out to the height the strip says it draws", () =>
   electron.handlers.get("strip:height")({ sender: frame.strip.webContents }, STRIP_HEIGHT);
   assert.equal(frame.strip.bounds.height, STRIP_HEIGHT);
 });
+
+test("a drop that fails half way draws the tab back on its strip", async () => {
+  const { electron, frames, page } = setUp({
+    cursor: () => {
+      throw new Error("no cursor");
+    },
+  });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  page(frame);
+  frame.strip.webContents.sent.length = 0;
+  electron.handlers.get("strip:drop")({ sender: frame.strip.webContents }, a.id, 10, 10);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(frame.strip.webContents.sent.at(-1)?.[0], "strip:state");
+});
+
+test("STRIP_HEIGHT is the height the strip's measures add up to", () => {
+  const html = require("node:fs").readFileSync(
+    require("node:path").join(__dirname, "../tabstrip.html"),
+    "utf8"
+  );
+  const px = (name) => Number(html.match(new RegExp(`--${name}: (\\d+)px;`))[1]);
+  // The strip's top, then the tab: its card with a gap above and below.
+  assert.equal(STRIP_HEIGHT, px("gap") + px("gap") + px("card-height") + px("gap"));
+});
+
+test("only a strip says how tall the strips are", () => {
+  const { electron, frames, page } = setUp();
+  const frame = frames.newFrame();
+  page(frame);
+  electron.handlers.get("strip:height")({ sender: {} }, 80);
+  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT);
+});

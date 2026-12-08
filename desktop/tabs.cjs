@@ -15,9 +15,8 @@
 const { EventEmitter } = require("node:events");
 
 /** The strip's height, in the page's CSS pixels at 100 %. */
+/** The strip's height until its page says how tall it draws it (`strip:height`). */
 const STRIP_HEIGHT = 41;
-/** The strip's height as its page lays it out (`strip:height`); `STRIP_HEIGHT` until it says. */
-let stripHeight = STRIP_HEIGHT;
 
 /** How far a new frame is cascaded off the one it comes from, as windows.cjs cascades windows. */
 const CASCADE = 26;
@@ -30,14 +29,14 @@ const STRIP_ANSWER_MS = 300;
  * when not maximised, the pointer on its strip a little in from the left edge, and the whole of it
  * within `workArea`, title bar first, when one is given.
  */
-function tornOffFrame(source, point, workArea) {
+function tornOffFrame(source, point, workArea, tall = STRIP_HEIGHT) {
   const normal = source.getNormalBounds?.() ?? source.getBounds();
   const bounds = source.getBounds();
   const content = source.getContentBounds();
   let width = normal.width;
   let height = normal.height;
   let x = Math.round(point.x - (content.x - bounds.x) - 60);
-  let y = Math.round(point.y - (content.y - bounds.y) - stripHeight / 2);
+  let y = Math.round(point.y - (content.y - bounds.y) - tall / 2);
   if (workArea !== undefined) {
     width = Math.min(width, workArea.width);
     height = Math.min(height, workArea.height);
@@ -64,7 +63,7 @@ function stripColors(given) {
 }
 
 /** Where the strip and the selected page stand in a frame whose content is `width` × `height`. */
-function frameLayout(width, height, tall = stripHeight) {
+function frameLayout(width, height, tall = STRIP_HEIGHT) {
   const strip = Math.min(tall, Math.max(0, height));
   return {
     strip: { x: 0, y: 0, width, height: strip },
@@ -140,6 +139,8 @@ function makeFrames({
 }) {
   /** Every frame, and each page by its contents. */
   const frames = new Set();
+  /** The strip's height as its page lays it out (`strip:height`). */
+  let stripHeight = STRIP_HEIGHT;
   let fronts = 0;
   const pages = new Map();
   /** Each strip's contents → its frame. */
@@ -176,7 +177,7 @@ function makeFrames({
   function layout(frame) {
     if (frame.window.isDestroyed()) return;
     const { width, height } = frame.window.getContentBounds();
-    const placed = frameLayout(width, height);
+    const placed = frameLayout(width, height, stripHeight);
     // A tab dragged: the strip's view over the whole window, the tab drawn wherever it is pulled.
     frame.strip.setBounds(frame.lifted ? { x: 0, y: 0, width, height } : placed.strip);
     frame.selected?.view.setBounds(placed.page);
@@ -574,7 +575,7 @@ function makeFrames({
       return true;
     }
     if (from.tabs.length < 2) return false;
-    const frame = newFrame(tornOffFrame(from.window, point, workAreaAt?.(point)));
+    const frame = newFrame(tornOffFrame(from.window, point, workAreaAt?.(point), stripHeight));
     moveTab(page, frame);
     focusPage(page);
     return true;
@@ -849,9 +850,12 @@ function makeFrames({
         ? dropTab(page, { x, y })
         : Promise.resolve(false);
     // Kept hidden on its strip until it lands; not carried anywhere, it is drawn back there.
-    void dropped.then((moved) => {
-      if (!moved && frame !== undefined) refresh(frame);
-    });
+    // A drop that failed half way carried nothing either: the tab is drawn back all the same.
+    void dropped
+      .catch(() => false)
+      .then((moved) => {
+        if (!moved && frame !== undefined) refresh(frame);
+      });
   });
   ipcMain.on("strip:lift", (event, up, id, rect, grab) => {
     const frame = strips.get(event.sender);
@@ -871,7 +875,8 @@ function makeFrames({
     }
   });
   // The strip says how tall its page draws it: every frame laid out to that.
-  ipcMain.on("strip:height", (_event, height) => {
+  ipcMain.on("strip:height", (event, height) => {
+    if (!strips.has(event.sender)) return;
     if (!Number.isFinite(height) || height <= 0 || height > 200) return;
     const tall = Math.ceil(height);
     if (tall === stripHeight) return;

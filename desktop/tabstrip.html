@@ -238,6 +238,7 @@
           before.set(one.dataset.id ?? "new", { left: box.left, top: box.top });
         }
         strip.replaceChildren();
+        dropping = undefined;
         // A tab let go here from another window is drawn now: the room made for it is done with.
         document.documentElement.classList.remove("incoming");
         for (const tab of state.tabs) {
@@ -303,7 +304,8 @@
           const element = dragged();
           if (element !== undefined) {
             element.classList.add("dragging");
-            element.classList.toggle("gone", drag.floating);
+            // Hidden only while its window is shown (`onFloating`): never nowhere.
+            element.classList.toggle("gone", drag.floating && drag.shown === true);
             element.style.transform = drag.transform ?? "";
             if (drag.target !== undefined) makeRoom(element, drag.out ? tabs().length - 1 : drag.target);
           }
@@ -445,6 +447,7 @@
         const shift = floating ? dx : Math.min(Math.max(dx, first - home), end - home + room);
         if (floating !== drag.floating) {
           drag.floating = floating;
+          drag.shown = false;
           // Hidden on the strip only once its window shows (`onFloating`), and shown again only
           // once it is gone (`onLanded`): never nowhere, never twice.
           window.tabStrip.out(floating);
@@ -489,18 +492,23 @@
       // would go in, and the +, step aside by its width; gone, they come back.
       // The tab's window is up: the tab on the strip gives way to it.
       window.tabStrip.onFloating(() => {
-        if (drag?.floating === true) dragged()?.classList.add("gone");
+        if (drag?.floating !== true) return;
+        drag.shown = true;
+        dragged()?.classList.add("gone");
       });
       // The main process ended the drag itself (tabs.cjs, `endLift`).
+      // A tab let go off the strip stays hidden until the strip is drawn again, whatever ends the
+      // drag meanwhile: the main process redraws it whether it carried the tab or not.
       window.tabStrip.onCancel(() => {
-        const was = drag;
         drag = undefined;
-        settle();
+        settle(dropping !== undefined);
       });
       // The tab's window is hidden: the tab is drawn on the strip again.
       window.tabStrip.onLanded(() => {
         if (drag?.floating === true) return;
-        for (const one of tabs()) one.classList.remove("gone");
+        for (const one of tabs()) {
+          if (one.dataset.id !== String(dropping)) one.classList.remove("gone");
+        }
       });
       window.tabStrip.onIncoming((at) => {
         if (drag !== undefined) return;
@@ -520,6 +528,8 @@
        * window is (`onLanded`), or until the strip draws it where it went.
        */
       let settling;
+      /** The tab let go off the strip, until the strip is drawn again. */
+      let dropping;
       const settle = (hidden = false) => {
         clearTimeout(settling);
         settling = undefined;
@@ -553,6 +563,7 @@
         // Let go off the strip: onto another window's strip, or out into a window of its own,
         // before the strip settles, so the strip it lands on keeps the room it made.
         if (was.out) {
+          dropping = was.id;
           window.tabStrip.drop(was.id, event.screenX, event.screenY);
           settle(true);
           return;
