@@ -598,7 +598,7 @@ function register({
       windows.map((one) => ({
         ...(typeof one.id === "string" ? { id: one.id } : {}),
         ...(one.frame === undefined ? {} : { frame: one.frame }),
-        ...(one.window === undefined ? {} : { window: one.window }),
+        ...(Number.isInteger(one.window) ? { window: one.window } : {}),
         ...(one.selected === true ? { selected: true } : {}),
         seed: one.workspace,
       }))

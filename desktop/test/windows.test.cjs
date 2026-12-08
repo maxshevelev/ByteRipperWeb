@@ -420,6 +420,44 @@ test("opening a project replaces every window with the project's, the front one 
   assert.equal(windows.currentProject(), folder);
 });
 
+// Design/DESKTOP_TABS.md, T2: a project keeps its windows' tabs as the session does.
+test("a project's windows of tabs open as they were, and are written back so", async () => {
+  const frame = { x: 100, y: 100, width: 900, height: 700 };
+  const folder = projectFolder([
+    { id: "t-one", frame, window: 0, workspace: tab("one") },
+    { id: "t-two", frame, window: 0, selected: true, workspace: tab("two") },
+    { id: "w-back", frame, window: 1, workspace: tab("back") },
+    // Damaged: a window that is no number is a window of its own.
+    { id: "w-null", frame, window: null, workspace: tab("null") },
+  ]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const byId = (id) => windows.windows().find((one) => one.launch.id === id);
+  assert.equal(byId("t-one").tabFrame, byId("t-two").tabFrame);
+  assert.notEqual(byId("w-back").tabFrame, byId("t-one").tabFrame);
+  assert.notEqual(byId("w-null").tabFrame, byId("w-back").tabFrame);
+  assert.equal(byId("t-two").isSelectedTab(), true);
+  assert.equal(windows.windows()[0].tabFrame, byId("t-one").tabFrame, "the front window in front");
+  for (const one of windows.windows()) windows.projectRecorded(one, tab(one.launch.id));
+  await windows.closeProject();
+  const written = projects.read(folder);
+  assert.deepEqual(
+    written.map(({ workspace, window, selected }) => ({
+      id: workspace.tab.name,
+      window,
+      selected,
+    })),
+    [
+      { id: "t-one", window: 0, selected: undefined },
+      { id: "t-two", window: 0, selected: true },
+      { id: "w-back", window: 1, selected: true },
+      { id: "w-null", window: 2, selected: true },
+    ]
+  );
+});
+
 test("a session holding nothing is not asked about before a project replaces it", async () => {
   const folder = projectFolder([{ workspace: tab("one") }]);
   const { made, windows } = harness({ toOpen: folder });
