@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("tabStrip", {
   move: (id, index) => ipcRenderer.send("strip:move", id, index),
   drop: (id, x, y) => ipcRenderer.send("strip:drop", id, x, y),
   lift: (up, id, rect, grab) => ipcRenderer.send("strip:lift", up === true, id, rect, grab),
+  onFloating: (callback) => ipcRenderer.on("strip:floating", () => callback()),
   onCancel: (callback) => ipcRenderer.on("strip:cancel", () => callback()),
   out: (out) => ipcRenderer.send("strip:out", out === true),
   menu: (id) => ipcRenderer.send("strip:menu", id),

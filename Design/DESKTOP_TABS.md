@@ -139,7 +139,7 @@ driven through what the phase changed.
   not know how many tabs its window has. Driven over the DevTools protocol on
   2026-12-08: a tab moved out, merged back, reordered by a real drag.
 - [x] **T4 — tabs dragged.** A tab pulled more than 24px above or below its strip
-  is out of it: the others close the gap, and the tab is drawn in a small window of its own that follows the system's cursor over every window and beyond them, until it is let go (`tabs.cjs`, the ghost; drawn from the tab's title and theme colours, since a view's surface cannot always be captured). The strip the picture is over makes room where the tab would go in (`strip:incoming`). Let go on
+  is out of it and the others close the gap. Lifted 4px up or down at all, the tab is already a small window of its own that follows the system's cursor over every window and beyond them, until it is let go (`tabs.cjs`, the ghost; drawn from the tab's title and theme colours, since a view's surface cannot always be captured). The strip the picture is over makes room where the tab would go in (`strip:incoming`). Let go on
   another window's strip it joins that window at the place under the pointer;
   let go anywhere else it opens a window of its own with the pointer on its
   strip (`tabs.cjs`: `dropTab`, `stripUnder`). A window of one tab let go off

@@ -143,25 +143,7 @@
       }
       .tab.dragging {
         z-index: 2;
-        transition:
-          border-radius 120ms ease-out,
-          box-shadow 120ms ease-out;
-      }
-      .tab.dragging.snapping {
-        transition:
-          transform 140ms ease-out,
-          border-radius 140ms ease-out,
-          box-shadow 140ms ease-out;
-      }
-      .tab.dragging.loose {
-        border-radius: 8px;
-        background: var(--tab);
-        box-shadow:
-          0 0 0 1px var(--border),
-          0 4px 12px rgb(0 0 0 / 0.25);
-      }
-      .tab.dragging.loose .foot {
-        visibility: hidden;
+        transition: none;
       }
       .tab.dragging.gone {
         visibility: hidden;
@@ -226,7 +208,7 @@
           // and the release never hears its click.
           element.addEventListener("mousedown", (event) => {
             if (event.button !== 0 || event.target.closest("button") !== null) return;
-            drag = { id: tab.id, x: event.clientX, y: event.clientY, moved: false, out: false };
+            drag = { id: tab.id, x: event.clientX, y: event.clientY, moved: false, out: false, floating: false };
             if (tab.id !== state.selected) window.tabStrip.select(tab.id);
           });
           // The tab's own menu: Move Tab to New Window, Merge All Windows, Close Tab.
@@ -262,12 +244,8 @@
       const dragged = () => tabs().find((one) => one.dataset.id === String(drag?.id));
       /** How far off the strip, up or down, a dragged tab is pulled out of it. */
       const OUT = 24;
-      /** How long a tab takes to come off its strip or back onto it, in ms. */
-      const SNAP = 140;
-      /** How much of a pull up or down a tab on its strip follows. */
-      const PULL = 0.3;
-      /** How far up or down a tab is lifted before it is a card rather than a tab, in px. */
-      const LOOSE = 2;
+      /** How far up or down a tab is lifted before it is a window of its own, in px. */
+      const FLOAT = 4;
       /** The place for a tab from another window let go at `x` across this strip (T4). */
       // `x` is across the strip's own page, which lays the tabs out from its left edge unzoomed:
       // offsetLeft is measured from there too.
@@ -295,7 +273,6 @@
           // still on the strip is put back.
           const was = drag;
           drag = undefined;
-          clearTimeout(was.snap);
           // Let go before the strip settles, so the strip it lands on keeps the room it made.
           if (was.moved && was.out) window.tabStrip.drop(was.id, event.screenX, event.screenY);
           settle();
@@ -341,37 +318,27 @@
           event.clientX > window.innerWidth;
         const dx = event.clientX - drag.x;
         const dy = event.clientY - drag.y;
-        // On the strip the tab gives a little to a pull up or down; out, it is where the pointer is.
-        const shift = out ? dx : Math.min(Math.max(dx, first - home), end - home + room);
-        const rise = out ? dy : dy * PULL;
-        if (out !== drag.out) {
-          // Coming off or back, the tab glides to where it goes rather than jumping there; off,
-          // it then hands over to its picture, which follows the pointer beyond the window too.
-          clearTimeout(drag.snap);
-          element.classList.add("snapping");
-          if (!out) {
-            element.classList.remove("gone");
-            window.tabStrip.out(false);
-          }
-          drag.snap = setTimeout(() => {
-            element.classList.remove("snapping");
-            if (drag?.out === true) {
-              element.classList.add("gone");
-              window.tabStrip.out(true);
-            }
-          }, SNAP);
+        // Lifted up or down at all, the tab leaves the strip's line at once and is a window of
+        // its own, following the pointer over every window and beyond them (tabs.cjs, the ghost).
+        // Laid back level with the strip, it is a tab on it again.
+        const floating = out || Math.abs(dy) >= FLOAT;
+        const shift = floating ? dx : Math.min(Math.max(dx, first - home), end - home + room);
+        if (floating !== drag.floating) {
+          drag.floating = floating;
+          // Hidden on the strip only once its window shows (`onFloating`), so it never vanishes.
+          if (!floating) element.classList.remove("gone");
+          window.tabStrip.out(floating);
         }
         drag.out = out;
-        // Lifted off the strip at all, it is a card rounded all round; laid back on it, a tab.
-        element.classList.toggle("loose", out || Math.abs(rise) >= LOOSE);
-        element.style.transform = `translate(${shift}px, ${rise}px)`;
+        element.style.transform = floating ? `translate(${dx}px, ${dy}px)` : `translateX(${shift}px)`;
         if (add !== null) {
           const past = Math.max(0, home + shift - end);
           add.classList.add("following");
           add.style.transform = past === 0 || out ? "" : `translateX(${past}px)`;
         }
         drag.target = indexAt(event.clientX);
-        // Out, it has left the strip: the tabs after it and the + close up over its place.
+        // Out of the strip, it has left it: the tabs after it and the + close up over its place.
+        // Floating over the strip still, it keeps its place, and the others make room as on it.
         makeRoom(element, drag.out ? tabs().length - 1 : drag.target);
         if (add !== null && drag.out) {
           add.classList.remove("following");
@@ -399,11 +366,14 @@
       };
       // A tab from another window over this strip (tabs.cjs, `incoming`): the tabs from where it
       // would go in, and the +, step aside by its width; gone, they come back.
+      // The tab's window is up: the tab on the strip gives way to it.
+      window.tabStrip.onFloating(() => {
+        if (drag?.floating === true) dragged()?.classList.add("gone");
+      });
       // The main process ended the drag itself (tabs.cjs, `endLift`).
       window.tabStrip.onCancel(() => {
         const was = drag;
         drag = undefined;
-        clearTimeout(was?.snap);
         settle();
       });
       window.tabStrip.onIncoming((at) => {
@@ -423,14 +393,13 @@
       const settle = () => {
         clearTimeout(settling);
         settling = undefined;
-        clearTimeout(drag?.snap);
         if (document.documentElement.classList.contains("lifted")) {
           document.documentElement.classList.remove("lifted");
           window.tabStrip.lift(false);
         }
         for (const one of [...tabs(), strip.querySelector(".new")]) {
           if (one === null) continue;
-          one.classList.remove("dragging", "making-room", "following", "snapping", "gone", "loose");
+          one.classList.remove("dragging", "making-room", "following", "gone");
           one.style.transform = "";
         }
       };
@@ -438,7 +407,6 @@
         const was = drag;
         drag = undefined;
         if (was === undefined || !was.moved) return;
-        clearTimeout(was.snap);
         // Let go off the strip: onto another window's strip, or out into a window of its own,
         // before the strip settles, so the strip it lands on keeps the room it made.
         if (was.out) {

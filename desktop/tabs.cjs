@@ -663,6 +663,18 @@ function makeFrames({
       width: Math.round(rect.width),
       height: Math.round(rect.height),
     };
+    // Drawn now, so the picture is ready the moment the tab is lifted off the strip's line.
+    loadGhost(ghost);
+  }
+
+  function loadGhost(mine) {
+    const window = ghostWindowNow();
+    window.setBounds({ x: 0, y: 0, width: mine.width, height: mine.height });
+    const html = ghostPage(mine.page, mine.width, mine.height);
+    mine.loaded = window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).then(
+      () => true,
+      () => false
+    );
   }
 
   /** The tab off its strip, or back on it: the picture shown following the cursor, or hidden. */
@@ -679,19 +691,16 @@ function makeFrames({
       return;
     }
     const window = ghostWindowNow();
-    if (mine.loaded === undefined) {
-      window.setBounds({ x: 0, y: 0, width: mine.width, height: mine.height });
-      const html = ghostPage(mine.page, mine.width, mine.height);
-      mine.loaded = window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).then(
-        () => true,
-        () => false
-      );
-    }
+    if (mine.loaded === undefined) loadGhost(mine);
     void mine.loaded.then((loaded) => {
       if (!loaded || ghost !== mine || !mine.shown || window.isDestroyed()) return;
       follow();
       window.showInactive();
       if (mine.timer === undefined) mine.timer = setInterval(follow, 16);
+      // The strip hides its own tab now, not before: the tab is never nowhere.
+      if (!mine.frame.strip.webContents.isDestroyed()) {
+        mine.frame.strip.webContents.send("strip:floating");
+      }
     });
     function follow() {
       if (ghost !== mine || window.isDestroyed()) return;

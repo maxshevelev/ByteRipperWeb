@@ -594,7 +594,7 @@ test("the picture of a tab pulled out goes when its frame closes, its strip relo
   }
 });
 
-test("a press and a pull along the strip makes no picture, and one window serves every drag", async () => {
+test("a press and a pull along the strip shows no picture, and one window serves every drag", async () => {
   const { electron, frames, page } = setUp({ cursor: () => ({ x: 400, y: 400 }) });
   const frame = frames.newFrame();
   const a = page(frame);
@@ -603,7 +603,7 @@ test("a press and a pull along the strip makes no picture, and one window serves
   const ghosts = () => electron.created.filter((one) => one.options.alwaysOnTop === true);
   electron.handlers.get("strip:lift")(sender, true, a.id, { x: 0, y: 5, width: 200, height: 29 });
   electron.handlers.get("strip:lift")(sender, false);
-  assert.equal(ghosts().length, 0);
+  assert.ok(ghosts().every((one) => one.visible !== true));
   await pullOut(electron, frame, b);
   electron.handlers.get("strip:lift")(sender, false);
   await pullOut(electron, frame, a);
