@@ -3906,8 +3906,10 @@ button.uefi-title {
 .tool-detail-fields {
   display: grid;
   grid-template-columns: min(var(--tool-detail-name, 9.5em), calc(50% - 3px)) minmax(0, 1fr);
-  gap: 3px 6px;
+  gap: 1px 6px;
   margin: 0;
+  /* Rows set close, as a list of pairs reads: a wrapped value's lines and the rows alike. */
+  line-height: 1.2;
   container-type: inline-size;
 }
 
