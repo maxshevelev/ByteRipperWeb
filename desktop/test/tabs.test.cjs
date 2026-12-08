@@ -202,7 +202,6 @@ test("a tab whose reader stays is kept, and so is its frame, until it is closed 
   kept.webContents.asks = false;
   assert.equal(await kept.close(), true);
   assert.equal(frame.window.isDestroyed(), true);
-  assert.equal(frame.window.isDestroyed(), false);
 });
 
 test("closing a frame closes its tabs in turn and stops at the first whose reader stays", async () => {

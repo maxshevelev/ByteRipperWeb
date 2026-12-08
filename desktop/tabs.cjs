@@ -286,16 +286,16 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
     // A close asked for again while the page is still answering waits for the same answer.
     // The promise is held before the page is asked, so an answer that comes at once is not left
     // behind as a stale one.
-    if (page.closing === undefined) {
-      page.closing = new Promise((resolve) => {
-        page.settle = (gone) => {
-          page.closing = undefined;
-          resolve(gone);
-        };
-      });
-      page.webContents.close({ waitForBeforeUnload: true });
-    }
-    return page.closing;
+    if (page.closing !== undefined) return page.closing;
+    const closing = new Promise((resolve) => {
+      page.settle = (gone) => {
+        page.closing = undefined;
+        resolve(gone);
+      };
+    });
+    page.closing = closing;
+    page.webContents.close({ waitForBeforeUnload: true });
+    return closing;
   }
 
   /** The page's word on leaving was to stay: its close is over. */
