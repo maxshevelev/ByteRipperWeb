@@ -829,3 +829,21 @@ test("the strip lies under the selected tab's toolbar, and the page is told the 
   assert.equal(a.view.bounds.y, 32);
   assert.deepEqual(a.view.webContents.sent.at(-1), ["tabs:gap", STRIP_HEIGHT]);
 });
+
+test("a new tab opens under the one shown until its page has drawn its toolbar", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const a = page(frame);
+  frames.setToolbar(a, 47);
+  const b = page(frame);
+  frames.focusPage?.(b);
+  if (frame.selected !== b) b.show();
+  assert.equal(frame.selected, b);
+  // Both views up, the old one still there, the strip still under its toolbar.
+  assert.ok(frame.window.children.includes(a.view));
+  assert.ok(frame.window.children.includes(b.view));
+  assert.equal(frame.strip.bounds.y, 47);
+  frames.setToolbar(b, 47);
+  assert.ok(!frame.window.children.includes(a.view));
+  assert.ok(frame.window.children.includes(b.view));
+});

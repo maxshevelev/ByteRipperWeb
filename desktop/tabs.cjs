@@ -23,6 +23,8 @@ const CASCADE = 26;
 
 /** How long a strip is given to say where a tab let go across it goes. */
 const STRIP_ANSWER_MS = 300;
+/** How long a tab is left shown over a new one that has not drawn its toolbar, at most. */
+const BEHIND_MS = 3000;
 
 /**
  * Where a window torn off `source` at the screen point `point` stands: the source's size as it is
@@ -200,7 +202,11 @@ function makeFrames({
     if (frame.window.isDestroyed()) return;
     const { width, height } = frame.window.getContentBounds();
     const page = frame.selected;
-    const toolbar = page === undefined || page.destroyed ? undefined : page.toolbarAt;
+    const toolbar =
+      page === undefined || page.destroyed
+        ? undefined
+        : (page.toolbarAt ??
+          (frame.behind?.destroyed === false ? frame.behind.toolbarAt : undefined));
     const placed = frameLayout(width, height, stripHeight, titled ? titleHeight : 0, toolbar);
     frame.stripY = placed.strip.y;
     // A tab dragged: the strip's view over the whole window, the tab drawn wherever it is pulled.
@@ -217,10 +223,27 @@ function makeFrames({
     if (page.destroyed || frame.window.isDestroyed()) return;
     const was = frame.selected;
     if (was !== page) {
-      if (was !== undefined && !was.destroyed) frame.window.contentView.removeChildView(was.view);
+      // A tab whose page has not drawn its toolbar yet — one just made — opens under the tab that
+      // was shown, which stays until it has: the toolbar never goes from the window between them.
+      const covering =
+        page.toolbarAt === undefined &&
+        was !== undefined &&
+        !was.destroyed &&
+        was.toolbarAt !== undefined;
+      dropBehind(frame, covering ? was : undefined);
+      if (was !== undefined && !was.destroyed && !covering) {
+        frame.window.contentView.removeChildView(was.view);
+      }
       frame.selected = page;
       // Under the strip, which lies over it whole while a tab is dragged (`strip:lift`).
       frame.window.contentView.addChildView(page.view, 0);
+      if (covering) {
+        frame.behind = was;
+        // A page that never draws one is shown all the same.
+        setTimeout(() => {
+          if (frame.behind === was && frame.selected === page) dropBehind(frame);
+        }, BEHIND_MS).unref?.();
+      }
     }
     // The menu bar comes and goes with a tab's menu, and the content area with it, which Electron
     // reports as no resize: the views are laid out again after it.
@@ -230,6 +253,19 @@ function makeFrames({
     if (frame.window.isFocused()) {
       page.webContents.focus();
       if (was !== page) page.emit("focus");
+    }
+  }
+
+  /** The tab left shown over the selected one until that one draws (`select`) taken away, unless it is `keep`. */
+  function dropBehind(frame, keep) {
+    const behind = frame.behind;
+    if (behind === undefined || behind === keep) return;
+    frame.behind = undefined;
+    if (behind.destroyed || frame.window.isDestroyed() || frame.selected === behind) return;
+    try {
+      frame.window.contentView.removeChildView(behind.view);
+    } catch {
+      // A view already out of the tree.
     }
   }
 
@@ -615,6 +651,7 @@ function makeFrames({
     const ids = frame.tabs.map((one) => one.id);
     const next = selectedAfterClosing(ids, frame.selected?.id, page.id);
     frame.tabs.splice(frame.tabs.indexOf(page), 1);
+    if (frame.behind === page) frame.behind = undefined;
     if (!frame.window.isDestroyed()) {
       try {
         frame.window.contentView.removeChildView(page.view);
@@ -1148,7 +1185,11 @@ function makeFrames({
       // Down to the pixel: the strip overlaps the toolbar's last fraction rather than leave a gap.
       page.toolbarAt = Math.floor(bottom * zoom);
       tellGap(page);
-      if (page.frame.selected === page) layout(page.frame);
+      if (page.frame.selected === page) {
+        layout(page.frame);
+        // Its toolbar drawn: the tab shown over it until now goes.
+        dropBehind(page.frame);
+      }
     },
     setColors(page, given) {
       const colors = stripColors(given);
