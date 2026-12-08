@@ -326,6 +326,13 @@
         });
         return at;
       };
+      // The strip keeps the pointer while a button is down, so the release reaches it wherever it
+      // happens — over the tab's own window shown under the pointer, or off the window altogether.
+      // Taken only once a drag starts, so a click on a ✕ or the + still reaches its button.
+      let pointer;
+      strip.addEventListener("pointerdown", (event) => {
+        pointer = event.pointerId;
+      });
       window.addEventListener("mousemove", (event) => {
         if (drag === undefined) return;
         if ((event.buttons & 1) === 0) {
@@ -335,12 +342,21 @@
           drag = undefined;
           // Let go before the strip settles, so the strip it lands on keeps the room it made.
           if (was.moved && was.out) window.tabStrip.drop(was.id, event.screenX, event.screenY);
+          // Let go on the strip, it takes the place the others made for it, as a heard release does.
+          else if (was.moved && was.target !== undefined) {
+            settling = setTimeout(settle, 250);
+            window.tabStrip.move(was.id, was.target);
+            return;
+          }
           settle();
           return;
         }
         // Five pixels in any direction: a tab is torn off by pulling it straight down too.
         if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
         if (!drag.moved) {
+          try {
+            if (pointer !== undefined) strip.setPointerCapture(pointer);
+          } catch {}
           // The last drag's tabs put back now, not in the middle of this one.
           if (settling !== undefined) settle();
           // The strip's view takes the whole window while the tab is dragged (tabs.cjs, `lift`).
