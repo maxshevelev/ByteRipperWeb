@@ -31,14 +31,14 @@ const BEHIND_MS = 3000;
  * when not maximised, the pointer on its strip a little in from the left edge, and the whole of it
  * within `workArea`, title bar first, when one is given.
  */
-function tornOffFrame(source, point, workArea, tall = STRIP_HEIGHT) {
+function tornOffFrame(source, point, workArea, tall = STRIP_HEIGHT, top = 0) {
   const normal = source.getNormalBounds?.() ?? source.getBounds();
   const bounds = source.getBounds();
   const content = source.getContentBounds();
   let width = normal.width;
   let height = normal.height;
   let x = Math.round(point.x - (content.x - bounds.x) - 60);
-  let y = Math.round(point.y - (content.y - bounds.y) - tall / 2);
+  let y = Math.round(point.y - (content.y - bounds.y) - top - tall / 2);
   if (workArea !== undefined) {
     width = Math.min(width, workArea.width);
     height = Math.min(height, workArea.height);
@@ -163,6 +163,8 @@ function makeFrames({
   const pages = new Map();
   /** Each strip's contents → its frame. */
   const strips = new Map();
+  /** Each title bar's contents → its frame: the menu's requests come from there and nowhere else. */
+  const heads = new Map();
   let newTab = () => undefined;
   /** The tab's context menu, popped up over its frame (main.cjs: Electron's `Menu`). */
   let tabMenu = () => undefined;
@@ -202,12 +204,20 @@ function makeFrames({
     if (frame.window.isDestroyed()) return;
     const { width, height } = frame.window.getContentBounds();
     const page = frame.selected;
+    // The selected page's toolbar; while it has not drawn one, the one shown over it, or the last
+    // the frame had, so the strip does not jump to the top and back.
+    const behind = frame.behind?.destroyed === false ? frame.behind : undefined;
     const toolbar =
       page === undefined || page.destroyed
         ? undefined
-        : (page.toolbarAt ??
-          (frame.behind?.destroyed === false ? frame.behind.toolbarAt : undefined));
+        : (toolbarOf(page) ?? (behind && toolbarOf(behind)) ?? frame.lastToolbar);
+    if (toolbar !== undefined) frame.lastToolbar = toolbar;
     const placed = frameLayout(width, height, stripHeight, titled ? titleHeight : 0, toolbar);
+    // A tab being dragged keeps its strip where the drag began: the strip's page holds the press
+    // in its own coordinates, and a strip moved under it would read as the tab pulled off.
+    if (frame.lifted === true && frame.liftY !== undefined) {
+      placed.strip = { ...placed.strip, y: frame.liftY };
+    }
     frame.stripY = placed.strip.y;
     // A tab dragged: the strip's view from where it stands down over the rest of the window, the
     // tabs where they were; a tab pulled off the strip's line is a window of its own (the ghost).
@@ -228,10 +238,11 @@ function makeFrames({
       // A tab whose page has not drawn its toolbar yet — one just made — opens under the tab that
       // was shown, which stays until it has: the toolbar never goes from the window between them.
       const covering =
-        page.toolbarAt === undefined &&
+        page.fresh === true &&
+        toolbarOf(page) === undefined &&
         was !== undefined &&
         !was.destroyed &&
-        was.toolbarAt !== undefined;
+        toolbarOf(was) !== undefined;
       dropBehind(frame, covering ? was : undefined);
       if (was !== undefined && !was.destroyed && !covering) {
         frame.window.contentView.removeChildView(was.view);
@@ -342,7 +353,8 @@ function makeFrames({
    * opens that menu.
    */
   function menuKey(frame, event, input) {
-    if (!titled || held(frame)) return;
+    // Not while a tab is dragged: a list dropped then would lie over the lifted strip.
+    if (!titled || held(frame) || frame.lifted === true) return;
     const plainAlt = input.alt && !input.control && !input.meta;
     if (input.type === "keyDown") {
       if (input.key === "Alt") {
@@ -409,11 +421,21 @@ function makeFrames({
     const zoom = page.webContents.getZoomFactor?.() ?? 1;
     // Up to where the strip ends, a whole pixel of the window: the page's room and the strip's view
     // end on one line, with nothing of the page's between the tab and what is under it.
-    const gap =
-      page.toolbarCss === undefined || page.toolbarAt === undefined
-        ? stripHeight / zoom
-        : (page.toolbarAt + stripHeight) / zoom - page.toolbarCss;
-    page.webContents.send("tabs:gap", gap);
+    // Nothing until its toolbar is known: until then the strip stands over the page, not in it.
+    const at = toolbarOf(page);
+    if (at === undefined) return;
+    page.webContents.send("tabs:gap", (at + stripHeight) / zoom - page.toolbarCss);
+  }
+
+  /**
+   * Where `page`'s toolbar ends in the window's pixels, from the next whole one, or nothing before
+   * it has said: at the page's zoom now, which the app's zoom changes for every tab at once.
+   */
+  function toolbarOf(page) {
+    if (page.toolbarCss === undefined || page.destroyed || page.webContents.isDestroyed()) {
+      return undefined;
+    }
+    return Math.ceil(page.toolbarCss * (page.webContents.getZoomFactor?.() ?? 1));
   }
 
   /** A frame of its own, at `bounds`. */
@@ -446,12 +468,18 @@ function makeFrames({
       });
       head.setBackgroundColor?.("#00000000");
       frame.head = head;
-      strips.set(head.webContents, frame);
+      heads.set(head.webContents, frame);
       window.contentView.addChildView(head);
       head.webContents.on("did-finish-load", () => {
         frame.covered = false;
         layout(frame);
         refresh(frame);
+      });
+      // Gone with a list down, it would lie over the whole window and take every click.
+      head.webContents.on("render-process-gone", () => {
+        frame.covered = false;
+        layout(frame);
+        if (!head.webContents.isDestroyed()) head.webContents.reload();
       });
       head.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       head.webContents.on("will-navigate", (event) => event.preventDefault());
@@ -505,9 +533,13 @@ function makeFrames({
       if (ghost?.frame === frame) dropGhost();
       frames.delete(frame);
       strips.delete(view.webContents);
-      if (frame.head !== undefined) strips.delete(frame.head.webContents);
       for (const page of [...frame.tabs]) page.destroy();
       if (!view.webContents.isDestroyed()) view.webContents.close();
+      // A view does not close its contents itself.
+      if (frame.head !== undefined) {
+        heads.delete(frame.head.webContents);
+        if (!frame.head.webContents.isDestroyed()) frame.head.webContents.close();
+      }
     });
     layout(frame);
     return frame;
@@ -546,6 +578,8 @@ function makeFrames({
       destroyed: false,
       /** While a close waits for the page's word: settles it, true once it has gone. */
       settle: undefined,
+      /** Made and not yet drawn: opened under the tab shown until its toolbar is (`select`). */
+      fresh: true,
     });
     // A page closed by itself leaves the frame as a closed tab does. (A crashed one stays, as a
     // window's crashed page did.)
@@ -817,7 +851,9 @@ function makeFrames({
       return true;
     }
     if (from.tabs.length < 2) return false;
-    const frame = newFrame(tornOffFrame(from.window, point, workAreaAt?.(point), stripHeight));
+    const frame = newFrame(
+      tornOffFrame(from.window, point, workAreaAt?.(point), stripHeight, from.stripY ?? 0)
+    );
     moveTab(page, frame);
     focusPage(page);
     return true;
@@ -1020,6 +1056,7 @@ function makeFrames({
     if (ghost?.frame === frame) dropGhost();
     if (frame.lifted !== true) return;
     frame.lifted = false;
+    frame.liftY = undefined;
     layout(frame);
     if (!frame.strip.webContents.isDestroyed()) frame.strip.webContents.send("strip:cancel");
   }
@@ -1103,6 +1140,7 @@ function makeFrames({
     const frame = strips.get(event.sender);
     if (frame === undefined || frame.window.isDestroyed()) return;
     frame.lifted = up === true;
+    frame.liftY = frame.lifted ? frame.stripY : undefined;
     layout(frame);
     if (frame.lifted) liftGhost(frame, id, rect, grab);
     else if (ghost?.frame === frame) dropGhost();
@@ -1119,26 +1157,26 @@ function makeFrames({
   // The strip says how tall its page draws it: every frame laid out to that.
   // A menu of the title bar chosen (T7).
   ipcMain.on("strip:run", (event, path) => {
-    const frame = stripTab(event);
-    if (frame !== undefined) runMenu(frame, path);
+    const frame = heads.get(event.sender);
+    if (frame !== undefined && !held(frame)) runMenu(frame, path);
   });
   // The title bar's menu let go of the keyboard: the page has it again.
   ipcMain.on("strip:unfocus", (event) => {
-    const frame = strips.get(event.sender);
+    const frame = heads.get(event.sender);
     const page = frame?.selected;
     if (page === undefined || page.destroyed || frame.window.isDestroyed()) return;
     if (frame.window.isFocused()) page.webContents.focus();
   });
   // A menu dropped down from the title bar, or folded: the strip's view over the window, or back.
   ipcMain.on("strip:cover", (event, cover) => {
-    const frame = strips.get(event.sender);
+    const frame = heads.get(event.sender);
     if (frame === undefined || frame.window.isDestroyed()) return;
     frame.covered = cover === true;
     layout(frame);
   });
   // The colours the strip draws the title bar in, for the system's window buttons over it.
   ipcMain.on("strip:overlay", (event, colors) => {
-    const frame = strips.get(event.sender);
+    const frame = heads.get(event.sender);
     if (frame === undefined || !titled || frame.window.isDestroyed()) return;
     const color = typeof colors?.color === "string" ? colors.color : undefined;
     const symbol = typeof colors?.symbol === "string" ? colors.symbol : undefined;
@@ -1189,11 +1227,10 @@ function makeFrames({
      */
     setToolbar(page, bottom) {
       if (page.destroyed || !Number.isFinite(bottom) || bottom < 0 || bottom > 1000) return;
-      const zoom = page.webContents.getZoomFactor?.() ?? 1;
-      // From the next whole pixel: the toolbar's last fraction and the room under it are the band's
-      // colour either way (app.css), and the strip starts on a pixel of the window.
+      // From the next whole pixel (`toolbarOf`): the toolbar's last fraction and the room under it
+      // are the band's colour either way (app.css), and the strip starts on a pixel of the window.
       page.toolbarCss = bottom;
-      page.toolbarAt = Math.ceil(bottom * zoom);
+      page.fresh = false;
       tellGap(page);
       if (page.frame.selected === page) {
         layout(page.frame);

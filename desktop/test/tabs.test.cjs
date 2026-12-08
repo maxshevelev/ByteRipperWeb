@@ -734,7 +734,9 @@ test("a titled frame's strip draws the selected tab's menu, and an item chosen t
   assert.equal(state.menu[0].submenu[0].accelerator, "CmdOrCtrl+T");
   assert.equal(state.menu[0].submenu[2].enabled, false);
   const run = electron.handlers.get("strip:run");
-  const sender = { sender: frame.strip.webContents };
+  // Only the title bar runs the menu: the strip's word is not taken.
+  run({ sender: frame.strip.webContents }, [0, 0]);
+  const sender = { sender: frame.head.webContents };
   run(sender, [0, 2]);
   run(sender, [0, 1]);
   run(sender, [0]);
@@ -743,8 +745,10 @@ test("a titled frame's strip draws the selected tab's menu, and an item chosen t
   run(sender, [0, 0]);
   assert.equal(ran.length, 1);
   assert.equal(ran[0][1], frame.window);
-  // A list dropped down: the title bar over the window, then back.
+  // A list dropped down: the title bar over the window, then back; the strip cannot.
   const head = { sender: frame.head.webContents };
+  electron.handlers.get("strip:cover")({ sender: frame.strip.webContents }, true);
+  assert.equal(frame.head.bounds.height, 32);
   electron.handlers.get("strip:cover")(head, true);
   assert.equal(frame.head.bounds.height, 700);
   electron.handlers.get("strip:cover")(head, false);
@@ -846,4 +850,51 @@ test("a new tab opens under the one shown until its page has drawn its toolbar",
   frames.setToolbar(b, 47);
   assert.ok(!frame.window.children.includes(a.view));
   assert.ok(frame.window.children.includes(b.view));
+});
+
+test("a tab torn off opens its window with the pointer on its strip, wherever the strip lies", () => {
+  const source = {
+    getNormalBounds: () => ({ x: 0, y: 0, width: 1000, height: 700 }),
+    getBounds: () => ({ x: 0, y: 0, width: 1000, height: 700 }),
+    getContentBounds: () => ({ x: 0, y: 30, width: 1000, height: 670 }),
+  };
+  const high = tornOffFrame(source, { x: 500, y: 400 }, undefined, 36, 0);
+  const low = tornOffFrame(source, { x: 500, y: 400 }, undefined, 36, 75);
+  assert.equal(high.y - low.y, 75);
+});
+
+test("a strip being dragged stays where the drag began, whatever lays the frame out meanwhile", () => {
+  const { electron, frames, page } = setUp({ titled: true, titleHeight: 32 });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  frames.setToolbar(a, 47);
+  const sender = { sender: frame.strip.webContents };
+  electron.handlers.get("strip:lift")(sender, true, a.id, { x: 0, y: 0, width: 200, height: 29 });
+  frames.setToolbar(a, 60);
+  assert.equal(frame.strip.bounds.y, 79);
+  electron.handlers.get("strip:lift")(sender, false);
+  assert.equal(frame.strip.bounds.y, 92);
+  // The title bar cannot lift the strip.
+  electron.handlers.get("strip:lift")({ sender: frame.head.webContents }, true, a.id);
+  assert.equal(frame.lifted, false);
+});
+
+test("a tab chosen again opens at once, not under another, though it has drawn no toolbar", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const b = page(frame);
+  frames.setToolbar(b, 47);
+  a.fresh = false;
+  a.show();
+  assert.equal(frame.selected, a);
+  assert.ok(!frame.window.children.includes(b.view));
+});
+
+test("a frame's title bar closes with it", () => {
+  const { frames, page } = setUp({ titled: true, titleHeight: 32 });
+  const frame = frames.newFrame();
+  page(frame);
+  frame.window.destroy();
+  assert.equal(frame.head.webContents.isDestroyed(), true);
 });
