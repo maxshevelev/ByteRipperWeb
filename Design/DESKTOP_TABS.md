@@ -193,6 +193,28 @@ driven through what the phase changed.
   - **Step 3:** checked on Windows by hand: Snap Layouts on maximise, the double
     click on the row, dark and light themes, the help's words on where the menu is.
 
+- [ ] **T8 — one toolbar for the window** (the owner's decision, 2026-12-08). The
+  toolbar leaves the tab's page and is drawn by the shell, as the strip and the
+  menu are: a view of its own between the title bar and the strip, there from the
+  window's first frame, whatever its tabs do. Today each tab draws its own in the
+  same place (T7), so a tab opening shows the one before it until it has drawn
+  (`select`, `BEHIND_MS`); T8 ends that.
+  - **The state comes from the selected tab.** The page sends what its toolbar
+    shows — the tool chosen, Back and Forward, the word size, the pressed and the
+    disabled buttons, the agent's dot — as data, as it sends its menu; the shell
+    draws it. A tab chosen hands over its state; one still loading shows the
+    toolbar with its commands disabled.
+  - **A click goes back as a command,** as a menu item does (`runMenu`): the page
+    runs it. Its pop-ups — the tools, the word size, the help, the Open Recent
+    list — are lists the shell drops down as it drops the menu's (`strip:cover`).
+  - **One code for the toolbar's look.** `Toolbar.tsx` stays the browser's; the
+    shell's draws from the same description of the items (`ToolbarItemId`) and the
+    same glyphs, so the two do not drift, and a test holds them to one list.
+  - **Costs:** the toolbar's every control becomes data and a command, which is
+    most of the work; the keyboard to it (Tab through the controls) is to keep.
+  - The room the page leaves under its toolbar (`--shell-tabs-gap`) and its report
+    of where it ends (`setToolbarBottom`) go: the page starts under the strip.
+
 ## Docs this changes
 
 - `ANALYSIS.md` § Tabs, windows, panes.
