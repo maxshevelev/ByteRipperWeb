@@ -102,7 +102,7 @@ const shellOnly = () => inShellEdition();
  * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#MenuCommand.menu
  * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#MenuCommand.list
  * @upstream-differs a table beside the menu rather than a menu bar built to be read, and only the
- * commands this edition has: no Hide and Quit, no New Tab, no Minimize or Zoom, no Enter Full
+ * commands this edition has: no Hide and Quit, no Minimize or Zoom, no Enter Full
  * Screen, no Use Selection for Find (⌘F takes the selection), no word-size items (the toolbar's
  * select) and no Update in Parent (the pane's own header)
  */
@@ -115,6 +115,7 @@ function commandTable(): readonly (readonly [string, readonly CommandRow[]])[] {
       [
         row(MenuCommandID.newFile, () => L("New File")),
         row(MenuCommandID.newWindow, () => L("New Window"), shellOnly),
+        row(MenuCommandID.newTab, () => L("New Tab"), shellOnly),
         row(MenuCommandID.open, () => L("Open…")),
         row(MenuCommandID.compareWith, () => L("Compare with…")),
         row(MenuCommandID.saveAsProject, () => L("Save as Project…"), canKeepProjects),
@@ -444,6 +445,7 @@ export function backspaceDeletesBytes(): boolean {
 /** The commands the help's `[[key:…]]` names that are the menus', by the help's own ids. */
 const HELP_COMMANDS: Readonly<Record<string, string>> = {
   newWindow: MenuCommandID.newWindow,
+  newTab: MenuCommandID.newTab,
   closeWindow: MenuCommandID.closeWindow,
   undo: MenuCommandID.undo,
   redo: MenuCommandID.redo,
