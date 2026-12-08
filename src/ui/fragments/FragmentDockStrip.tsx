@@ -1,5 +1,4 @@
 import { L } from "@/core/localization/localization";
-import { inDesktopShell } from "@/platform/desktop/desktopFiles";
 import type { PanelId } from "@/state/fragmentDock";
 import { CpuidGlyph } from "@/ui/cpuidLookup/CpuidGlyph";
 import { PANE_DRAG_TYPE } from "@/ui/drag/dragDrop";
@@ -156,7 +155,7 @@ function FragmentPill({
             : (event) =>
                 openContextMenu(event, [
                   {
-                    label: inDesktopShell() ? L("Open in New Window") : L("Open in New Tab"),
+                    label: L("Open in New Tab"),
                     onSelect: () => carried.onTearOff(item.id),
                   },
                   { kind: "separator" },
@@ -243,7 +242,6 @@ export interface PillCarry {
    *
    * @upstream ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.onTearOff
    * @upstream ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentPillView.onTearOff
-   * @upstream-differs a window where upstream opens a tab
    */
   readonly onTearOff: (id: PanelId) => void;
   /**

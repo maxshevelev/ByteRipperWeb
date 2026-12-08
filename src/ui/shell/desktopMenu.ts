@@ -72,6 +72,14 @@ export interface DesktopBridge {
   setToolbarBottom?(bottom: number): void;
   /** The room the shell's strip of tabs takes under the toolbar, in the page's CSS pixels. */
   onTabsGap?(callback: (gap: number) => void): void;
+  /** The words of the strip of tabs and of a tab's menu, in the page's language. */
+  setTabWords?(words: {
+    readonly lang: string;
+    readonly newTab: string;
+    readonly closeTab: string;
+    readonly moveTab: string;
+    readonly mergeAll: string;
+  }): void;
   /** The window's page zoom, one step in or out, or back to 100 % for 0. */
   zoom(step: -1 | 0 | 1): void;
   /**
@@ -508,6 +516,8 @@ export interface TabStripColors {
   readonly border: string;
   readonly text: string;
   readonly muted: string;
+  /** The theme the app is set to: `light`, `dark`, or `system` for the system's. */
+  readonly scheme: string;
 }
 
 /**
@@ -530,6 +540,8 @@ export function publishTabColors(): void {
       border: read("--border"),
       text: read("--text"),
       muted: read("--text-muted"),
+      // The theme the app is set to, for what the system draws: a tab's menu, the window buttons.
+      scheme: document.documentElement.dataset.theme ?? "system",
     });
   };
   send();
@@ -609,6 +621,27 @@ export function publishFieldMenu(): void {
       copy: plain(L("Copy")),
       paste: plain(L("Paste")),
       selectAll: plain(L("Select All")),
+    });
+  send();
+  languageStore.subscribe(send);
+}
+
+/**
+ * Hands the shell the words of its strip of tabs — the `+`, a tab's ✕ and the tab's own menu — in
+ * the page's language, now and whenever it changes (Design/DESKTOP_TABS.md).
+ *
+ * @web-only a browser draws its own tabs
+ */
+export function publishTabWords(): void {
+  const bridge = desktopBridge();
+  if (bridge?.setTabWords === undefined) return;
+  const send = () =>
+    bridge.setTabWords?.({
+      lang: document.documentElement.lang,
+      newTab: plain(L("New Tab")),
+      closeTab: plain(L("Close Tab")),
+      moveTab: plain(L("Move Tab to New Window")),
+      mergeAll: plain(L("Merge All Windows")),
     });
   send();
   languageStore.subscribe(send);

@@ -82,6 +82,8 @@ const STRIP_WORDS = {
     mergeAll: "Alle Fenster zusammenführen",
   },
 };
+/** The strip's words: the system's language until a page says which the app is set to. */
+let stripWords = STRIP_WORDS.en;
 const ZOOM_STEP = 0.5;
 const ZOOM_MIN = -3;
 const ZOOM_MAX = 5;
@@ -430,6 +432,7 @@ function createPage(bounds, launch, shown = true, beside = undefined) {
 let windows;
 
 app.whenReady().then(() => {
+  stripWords = STRIP_WORDS[app.getLocale().slice(0, 2)] ?? STRIP_WORDS.en;
   if (!primary) return;
   frames = makeFrames({
     BrowserWindow,
@@ -442,7 +445,7 @@ app.whenReady().then(() => {
       file: path.join(__dirname, "tabstrip.html"),
       preload: path.join(__dirname, "tabstrip-preload.cjs"),
     },
-    words: STRIP_WORDS[app.getLocale().slice(0, 2)] ?? STRIP_WORDS.en,
+    words: stripWords,
     // Move Tab to New Window cascades as New Window does, kept on the display.
     cascade: (bounds) =>
       appWindows.cascadeFrom(bounds, screen.getDisplayMatching(bounds).workArea) ?? bounds,
@@ -483,13 +486,12 @@ app.whenReady().then(() => {
       ),
     ownFrames: ownFramesStore,
   });
-  const words = STRIP_WORDS[app.getLocale().slice(0, 2)] ?? STRIP_WORDS.en;
   frames.connect({
     newTab: (beside) => windows.makeTab(beside),
     quit: () => void windows.quit(),
-    // A tab's context menu on the strip (Design/DESKTOP_TABS.md, T3), in the system's language as
-    // the strip's words are.
-    tabMenu: (page) =>
+    // A tab's context menu on the strip (Design/DESKTOP_TABS.md, T3), in the app's language.
+    tabMenu: (page) => {
+      const words = stripWords;
       Menu.buildFromTemplate([
         { label: words.newTab, click: () => windows.makeTab(page) },
         { type: "separator" },
@@ -501,7 +503,8 @@ app.whenReady().then(() => {
         { label: words.mergeAll, enabled: frames.canMerge(), click: () => frames.mergeAll(page) },
         { type: "separator" },
         { label: words.closeTab, click: () => void page.close() },
-      ]).popup({ window: frames.windowOf(page) }),
+      ]).popup({ window: frames.windowOf(page) });
+    },
   });
   protocol.handle(SCHEME, (request) => {
     const file = fileFor(request.url);
@@ -631,6 +634,24 @@ app.whenReady().then(() => {
   ipcMain.on("tabs:colors", (event, colors) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
     if (page !== undefined) frames.setColors(page, colors);
+    // The app's theme for what the system draws for it — a tab's menu, the window's buttons — which
+    // otherwise follows the system's whatever the app is set to: one theme for the whole app.
+    const scheme = colors?.scheme;
+    if (scheme === "light" || scheme === "dark" || scheme === "system") {
+      if (nativeTheme.themeSource !== scheme) nativeTheme.themeSource = scheme;
+    }
+  });
+
+  // The words of the strip and of a tab's menu, in the language the app is set to.
+  ipcMain.on("tabs:words", (event, given) => {
+    if (!fromApp(event) || given === null || typeof given !== "object") return;
+    const words = {};
+    for (const key of Object.keys(STRIP_WORDS.en)) {
+      if (typeof given[key] !== "string" || given[key].length > 200) return;
+      words[key] = given[key];
+    }
+    stripWords = words;
+    frames.setWords(words);
   });
 
   // Where the tab's toolbar ends: the strip of tabs lies under it (Design/DESKTOP_TABS.md, T7).
@@ -675,7 +696,17 @@ app.whenReady().then(() => {
       typeof handover.from === "string" &&
       (handover.kind !== "paths" ||
         (Array.isArray(handover.paths) && handover.paths.every((one) => typeof one === "string")));
-    windows.makeWindow(valid ? { handover } : undefined);
+    // Upstream's Open in New Tab and its New Tab strip: what is handed over opens in a tab beside
+    // the one that asked, selected (Design/DESKTOP_TABS.md, T5); from an app's own window, a frame.
+    // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openInNewTab
+    // File ▸ New Window, with nothing handed over, stays a window.
+    if (!valid) {
+      windows.makeWindow();
+      return;
+    }
+    const page = frames.pageOf(event.sender);
+    if (page === undefined) windows.makeWindow({ handover });
+    else if (!frames.held(page)) windows.makeWindow({ handover }, page).focus();
   });
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closeWindow
   // A tab's page closes its frame, every tab in it; an app's own window, itself.

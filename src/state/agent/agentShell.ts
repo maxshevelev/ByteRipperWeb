@@ -37,8 +37,7 @@ export const agentShell: {
    *
    * @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.openInNewTab
    * @upstream ByteRipperApp/Agent/AgentDumpTools.swift#AgentDumpTools.openInNewTab
-   * @upstream-differs a window of the desktop shell, a tab in a browser; the place is gone to by
-   * the window that opens, which is another page
+   * @upstream-differs the place is gone to by the tab that opens, which is another page
    */
   openInNewWindow?: ((file: OpenedFile, place: HandedPlace) => boolean) | undefined;
   /**

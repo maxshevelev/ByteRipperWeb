@@ -704,7 +704,7 @@ export function AppShell() {
    * a new window of the desktop shell, or a new tab of a browser, which goes to the place.
    *
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openInNewTab
-   * @upstream-differs a window where upstream makes a tab; a tab in a browser
+   * @upstream-differs a tab is another page, in the shell as in a browser
    */
   const openInNewWindow = useCallback((file: OpenedFile, place: HandedPlace): boolean => {
     const peer = panePeer();
@@ -2099,7 +2099,6 @@ export function AppShell() {
    *
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOffPaneToNewTab
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openFilesInNewTab
-   * @upstream-differs a window where upstream makes a tab
    */
   const paneToNewWindow = useCallback((pane: StripPane) => {
     const peer = panePeer();
@@ -2917,9 +2916,8 @@ export function AppShell() {
       <FragmentPanels
         renderPane={partElement}
         onClose={(pane) => void closeWithWarning(pane)}
-        // A part's panel into a window of its own, from its pill (D6).
+        // A part's panel into a tab of its own, from its pill (D6, T5).
         // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOffFragment
-        // @upstream-differs a window where upstream opens a tab
         onTearOff={
           panePeer() === undefined
             ? undefined

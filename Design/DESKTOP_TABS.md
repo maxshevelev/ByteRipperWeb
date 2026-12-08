@@ -154,8 +154,17 @@ driven through what the phase changed.
   visible, so a tab could in principle land on a strip the reader cannot see.
   Tested in `tabs.test.cjs`; a drag between two real windows, and a straight
   pull down, are checked by hand.
-- [ ] **T5 — panes and panels into tabs.** Open in New Tab, and the New Tab strip
-  while a pane or a panel is dragged.
+- [x] **T5 — panes and panels into tabs.** Open in New Tab, and the New Tab strip
+  while a pane or a panel is dragged. Whatever a page hands over (`window:new`
+  with a handover: a pane, a part's panel, files dropped on the strip, files
+  the system opens with the app while the window at hand is busy) opens in a
+  tab beside the one that asked, selected, as upstream's `openInNewTab` does;
+  File ▸ New Window, which hands nothing over, stays a window. The words are
+  upstream's: Open in New Tab, Move to New Tab, Duplicate to New Tab.
+  A tab's menu on the strip speaks the app's language, not the system's (the
+  page hands its words over, `tabs:words`), and the system draws it — and the
+  window's buttons — in the app's theme (`nativeTheme.themeSource` from the
+  page's theme setting).
 - [ ] **T6 — the rest.** These cannot wait until after the work, because every
   phase above changes what they say:
   - The agent lists tabs and addresses them.

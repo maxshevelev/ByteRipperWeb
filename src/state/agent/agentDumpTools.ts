@@ -214,7 +214,7 @@ export class AgentDumpTools {
    * that window says it holds it.
    *
    * @upstream ByteRipperApp/Agent/AgentDumpTools.swift#AgentDumpTools.openInNewTab
-   * @upstream-differs a window of the desktop shell, which is another page: it shows the place
+   * @upstream-differs a tab is another page: it shows the place
    * itself, and is waited for to say the document it opened
    */
   async showInNewWindow(place: AgentPlace, offset: number, length: number): Promise<Json> {

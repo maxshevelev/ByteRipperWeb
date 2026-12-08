@@ -25,7 +25,6 @@ import { dragCarriesPane } from "@/ui/drag/dragDrop";
  * windows have no tabs, so it makes a window.
  *
  * @upstream ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip
- * @upstream-differs a new window where upstream makes a new tab
  */
 
 /**
@@ -112,10 +111,10 @@ export function NewWindowStrip({ onPane, onFiles }: NewWindowStripProps) {
   // @upstream ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.setTitle
   const title =
     inFlight === "file"
-      ? L("Open in New Window")
+      ? L("Open in New Tab")
       : copying
-        ? L("Duplicate to New Window")
-        : L("Move to New Window");
+        ? L("Duplicate to New Tab")
+        : L("Move to New Tab");
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a drop target; File ▸ New Window and the pane header's Open in New Window are the keyboard's way.

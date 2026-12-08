@@ -132,7 +132,7 @@ function tabStep(input) {
  * @param deps.ipcMain Electron's, for the strip's requests
  * @param deps.frameOptions the `BrowserWindow` options of a frame at `bounds` (or the launch size)
  * @param deps.strip `{ file, preload }`: the strip's page and its preload
- * @param deps.words the strip's words in the system's language: `{ newTab, closeTab }`
+ * @param deps.words the strip's words until the app says its own (`setWords`): `{ newTab, closeTab }`
  * @param deps.cascade where a frame cascaded off `bounds` stands, kept on its display (windows.cjs,
  *   `cascadeFrom`, as New Window cascades)
  * @param deps.newTab makes a tab beside the page given, selected
@@ -148,7 +148,7 @@ function makeFrames({
   ipcMain,
   frameOptions,
   strip,
-  words,
+  words: givenWords,
   cascade = (bounds) => ({ ...bounds, x: bounds.x + CASCADE, y: bounds.y + CASCADE }),
   cursor,
   workAreaAt,
@@ -157,6 +157,8 @@ function makeFrames({
 }) {
   /** Every frame, and each page by its contents. */
   const frames = new Set();
+  /** The strip's words, in the language the app is set to once a page has said it. */
+  let words = givenWords;
   /** The strip's height as its page lays it out (`strip:height`). */
   let stripHeight = STRIP_HEIGHT;
   let fronts = 0;
@@ -1237,6 +1239,11 @@ function makeFrames({
         // Its toolbar drawn: the tab shown over it until now goes.
         dropBehind(page.frame);
       }
+    },
+    /** The app's words for the strip and a tab's menu, in the language it is set to. */
+    setWords(given) {
+      words = given;
+      for (const frame of frames) refresh(frame);
     },
     setColors(page, given) {
       const colors = stripColors(given);

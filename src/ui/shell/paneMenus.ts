@@ -7,7 +7,6 @@ import { hexAddress } from "@/core/text/hexText";
 import { type SizeForm, sizeCopyText } from "@/core/text/statusLine";
 import { clipboardCopyProblem, copyBytesToClipboard } from "@/platform/clipboard/byteClipboard";
 import { writePlainText } from "@/platform/clipboard/richClipboard";
-import { inDesktopShell } from "@/platform/desktop/desktopFiles";
 import { saveVerb } from "@/platform/files/capabilities";
 import { saveRanges } from "@/platform/files/rangeSave";
 import { drawnIn } from "@/state/agent/agentAnnotationStore";
@@ -218,12 +217,11 @@ export function paneFileMenu(
       // The same subject as Duplicate, pointing the other way: the document itself goes out to a
       // window of its own, leaving the comparison behind as a single file — so only in one.
       // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openPaneInNewTab
-      // @upstream-differs a window where upstream opens a tab
       ...(actions.onOpenInNewWindow === undefined
         ? []
         : [
             {
-              label: inDesktopShell() ? L("Open in New Window") : L("Open in New Tab"),
+              label: L("Open in New Tab"),
               disabled: !bothOpen,
               onSelect: () => actions.onOpenInNewWindow?.(slot),
             },

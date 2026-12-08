@@ -720,6 +720,8 @@
 "Move Tab to New Window" = "Переместить вкладку в новое окно";
 "Merge All Windows" = "Объединить все окна";
 "New Tab" = "Новая вкладка";
+"Move to New Tab" = "Перенести в новую вкладку";
+"Duplicate to New Tab" = "Дублировать в новую вкладку";
 "New Window" = "Новое окно";
 "Close Window" = "Закрыть окно";
 "Close “%1$@”" = "Закрыть «%1$@»";
@@ -1949,3 +1951,6 @@
 "Hide ByteRipper" = "Скрыть ByteRipper";
 "Hide Others" = "Скрыть остальные";
 "Quit ByteRipper" = "Завершить ByteRipper";
+
+/* The desktop shell's tab menu: Close Tab, the system's own word for it */
+"Close Tab" = "Закрыть вкладку";
