@@ -1145,7 +1145,8 @@ function makeFrames({
     setToolbar(page, bottom) {
       if (page.destroyed || !Number.isFinite(bottom) || bottom < 0 || bottom > 1000) return;
       const zoom = page.webContents.getZoomFactor?.() ?? 1;
-      page.toolbarAt = Math.round(bottom * zoom);
+      // Down to the pixel: the strip overlaps the toolbar's last fraction rather than leave a gap.
+      page.toolbarAt = Math.floor(bottom * zoom);
       tellGap(page);
       if (page.frame.selected === page) layout(page.frame);
     },
