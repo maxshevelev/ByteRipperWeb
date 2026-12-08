@@ -168,9 +168,8 @@ function makeFrames({
       modal: held(frame),
       words,
       colors: frame.selected?.colors,
-      // The title bar is the strip's (T7): the window's title and the selected tab's menu.
+      // The title bar is the strip's (T7): the selected tab's menu.
       titled,
-      title: frame.selected?.webContents.getTitle() || "ByteRipper",
       menu: titled ? describeMenu(frame.selected?.menu) : undefined,
     };
   }

@@ -67,8 +67,8 @@
       html.covered body {
         background: transparent;
       }
-      /* The title bar, when the window's is the strip's (T7): the menu at its left, the window's
-         title in the middle, the system's window buttons over its right end. The window is
+      /* The title bar, when the window's is the strip's (T7): the menu at its left, the system's
+         window buttons over its right end; no title, the tabs under it name what is open. The window is
          moved by it, the menu's titles excepted. */
       #titlebar {
         display: none;
@@ -111,15 +111,6 @@
       #menubar .menu-title:hover,
       #menubar .menu-title[aria-expanded="true"] {
         background: var(--hover);
-      }
-      #title {
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        text-align: center;
-        color: var(--muted);
       }
       /* A menu dropped down from the title bar, and a submenu out of it. */
       .menu-list {
@@ -309,7 +300,7 @@
     </style>
   </head>
   <body>
-    <div id="titlebar"><div id="menubar" role="menubar"></div><div id="title"></div></div>
+    <div id="titlebar"><div id="menubar" role="menubar"></div></div>
     <div id="strip" role="tablist"></div>
     <script>
       const strip = document.getElementById("strip");
@@ -472,7 +463,6 @@
       const plain = (label) => label.replace(/&(&?)/g, "$1");
       const drawMenubar = (state) => {
         document.documentElement.classList.toggle("titled", state.titled === true);
-        document.getElementById("title").textContent = state.title ?? "";
         menu = state.menu ?? [];
         menubar.replaceChildren();
         menu.forEach((item, at) => {

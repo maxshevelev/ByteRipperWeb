@@ -164,8 +164,7 @@ driven through what the phase changed.
     `help_names` and `help_editions` are clean.
 
 - [ ] **T7 — the menu in the title bar** (the owner's decision, 2026-12-08). On Windows
-  the window's title bar is the strip's: the menu at its left, the window's title in the
-  middle, the system's minimise, maximise and close over its right end
+  the window's title bar is the strip's: the menu at its left, the system's minimise, maximise and close over its right end
   (`titleBarOverlay`, coloured as the strip). The rest of the row moves the window.
   - **Step 1, done:** the row and its lists. The strip draws the selected tab's
     `Menu`, described by the main process (`describeMenu`); an item chosen is run by

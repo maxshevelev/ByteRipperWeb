@@ -717,7 +717,9 @@ test("a titled frame's strip draws the selected tab's menu, and an item chosen t
     ],
   };
   a.setMenu(menu);
-  const state = frame.strip.webContents.sent.filter(([channel]) => channel === "strip:state").at(-1)[1];
+  const state = frame.strip.webContents.sent
+    .filter(([channel]) => channel === "strip:state")
+    .at(-1)[1];
   assert.equal(state.titled, true);
   assert.equal(state.menu[0].label, "&File");
   assert.equal(state.menu[0].submenu[0].accelerator, "CmdOrCtrl+T");
