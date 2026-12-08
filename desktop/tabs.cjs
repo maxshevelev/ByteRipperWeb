@@ -553,7 +553,9 @@ function makeFrames({
     const into = stripUnder(point, from);
     if (ghost === shown) dropGhost(into);
     if (into !== undefined) {
-      const index = await stripIndexAt(into, point.x - into.window.getContentBounds().x);
+      // Where the tab's picture is, by its middle, not where the pointer holds it.
+      const middle = shown === undefined ? point.x : point.x - shown.grab.x + shown.width / 2;
+      const index = await stripIndexAt(into, middle - into.window.getContentBounds().x);
       // Anything may have happened while the strip answered.
       if (page.destroyed || busy(page) || page.frame === into) return;
       if (held(page.frame) || !open(into)) return;
@@ -714,7 +716,10 @@ function makeFrames({
         mine.at = undefined;
       }
       if (over === undefined) return;
-      const x = Math.round(point.x - over.window.getContentBounds().x);
+      // By the picture's middle, so the tab it covers more than half of is the one to step aside.
+      const x = Math.round(
+        point.x - mine.grab.x + mine.width / 2 - over.window.getContentBounds().x
+      );
       if (x === mine.at) return;
       mine.at = x;
       incoming(over, { x, width: mine.width });

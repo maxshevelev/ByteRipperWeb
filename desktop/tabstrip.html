@@ -258,17 +258,24 @@
         return at < 0 ? tabs().length : at;
       };
       /**
-       * The strip position the pointer at `x` asks for: before the first tab whose middle is right
-       * of it. Measured where the strip lays the tabs out, not where they have stepped aside to,
-       * so the place does not flicker as they move.
+       * The strip position the dragged tab asks for, by where the tab itself is, not the pointer:
+       * a tab it covers past its middle steps aside — one on its left when its left edge passes
+       * that middle, one on its right when its right edge does. `left` is the dragged tab's left
+       * edge where the strip lays the tabs out, so the place does not flicker as they move.
        */
-      const indexAt = (x) => {
-        const others = tabs().filter((one) => one.dataset.id !== String(drag.id));
-        const at = others.findIndex((one) => {
-          const origin = one.offsetParent?.getBoundingClientRect().left ?? 0;
-          return x < origin + one.offsetLeft + one.offsetWidth / 2;
+      const indexFor = (element, left) => {
+        const right = left + element.offsetWidth;
+        const all = tabs();
+        const from = all.indexOf(element);
+        // The tabs that end up on its left: those on its left it has not passed the middle of, and
+        // those on its right whose middle it has passed.
+        let at = 0;
+        all.forEach((one, index) => {
+          if (one === element) return;
+          const middle = one.offsetLeft + one.offsetWidth / 2;
+          if (index < from ? left > middle : right > middle) at += 1;
         });
-        return at < 0 ? others.length : at;
+        return at;
       };
       window.addEventListener("mousemove", (event) => {
         if (drag === undefined) return;
@@ -340,7 +347,7 @@
           add.classList.add("following");
           add.style.transform = past === 0 || out ? "" : `translateX(${past}px)`;
         }
-        drag.target = indexAt(event.clientX);
+        drag.target = indexFor(element, element.offsetLeft + (floating ? dx : shift));
         // Out of the strip, it has left it: the tabs after it and the + close up over its place.
         // Floating over the strip still, it keeps its place, and the others make room as on it.
         makeRoom(element, drag.out ? tabs().length - 1 : drag.target);
