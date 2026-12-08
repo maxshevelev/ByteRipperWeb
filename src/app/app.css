@@ -3885,6 +3885,8 @@ button.uefi-title {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  /* Every line of a detail set close: its lists, its tables, its notes. */
+  line-height: 1.2;
   padding: 8px 10px;
 }
 
@@ -4151,7 +4153,8 @@ button.uefi-title {
 }
 
 .tool-detail-grid-cell {
-  padding: 1px 14px 1px 0;
+  /* 1px between rows, as between a list's. */
+  padding: 0 14px 1px 0;
 }
 
 /* A link leads only from its own zone: the link cell's text, under a pointing hand. A
