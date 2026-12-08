@@ -8,7 +8,7 @@ import { loadBundledMapsInPage } from "@/platform/mapData/bundledMaps";
 import { loadRestoresWorkspace } from "@/state/settingsStore";
 import { settleWorkspaceIdentity } from "@/state/workspace/workspaceIdentity";
 import { restoreSettings } from "@/state/workspaceStore";
-import { publishFieldMenu, publishTabColors } from "@/ui/shell/desktopMenu";
+import { publishFieldMenu, publishTabColors, publishToolbar } from "@/ui/shell/desktopMenu";
 import "@/ui/theme/theme.css";
 import "@/app/app.css";
 
@@ -41,6 +41,7 @@ void settled.then((results) => {
   // In the language the settings chose, which is the one the page draws in.
   publishFieldMenu();
   publishTabColors();
+  publishToolbar();
   createRoot(host).render(
     <StrictMode>{own === undefined ? <App /> : <OwnWindow kind={own} />}</StrictMode>
   );

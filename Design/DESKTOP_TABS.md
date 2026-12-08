@@ -173,6 +173,15 @@ driven through what the phase changed.
     work as before. A list dropped down covers the window with the strip's view
     (`strip:cover`), as a dragged tab does. On a Mac the shell keeps the system's
     menu bar; `BYTERIPPER_TITLED=1` turns the row on there to debug it.
+  - **The toolbar above the tabs** (the owner's decision, 2026-12-08). The order down
+    the window is the menu, the toolbar, the strip of tabs, the page; the three bands
+    are one surface, the toolbar's, and the selected tab is the page's, which it runs
+    into. The toolbar stays each tab's own — its state is the tab's — and stands in
+    the same place in every tab: the page says where its toolbar ends
+    (`setToolbarBottom`), leaves the strip's height free under it (`tabs:gap`, in its
+    own zoomed pixels), and the main process lays the strip's view there
+    (`frameLayout`). The title bar is a view of its own (`tabstrip.html?part=head`).
+    On a Mac, with no title bar of the app's, the strip lies under the toolbar too.
   - **Step 2, done:** the keyboard as Windows has it. Alt pressed and let go alone, or
     F10, takes the keyboard from the page to the first title (`menuKey`, before the
     page sees the key); Alt and a menu's access key opens that menu. The access key is

@@ -633,6 +633,12 @@ app.whenReady().then(() => {
     if (page !== undefined) frames.setColors(page, colors);
   });
 
+  // Where the tab's toolbar ends: the strip of tabs lies under it (Design/DESKTOP_TABS.md, T7).
+  ipcMain.on("tabs:toolbar", (event, bottom) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) frames.setToolbar(page, bottom);
+  });
+
   ipcMain.on("zoom", (event, step) => {
     if (!fromApp(event)) return;
     const contents = event.sender;

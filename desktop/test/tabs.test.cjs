@@ -15,10 +15,19 @@ const {
 
 test("the strip takes the top of the frame and the selected page the rest", () => {
   assert.deepEqual(frameLayout(1200, 800), {
+    head: { x: 0, y: 0, width: 1200, height: 0 },
     strip: { x: 0, y: 0, width: 1200, height: STRIP_HEIGHT },
     page: { x: 0, y: STRIP_HEIGHT, width: 1200, height: 800 - STRIP_HEIGHT },
   });
   assert.equal(frameLayout(1200, 10).page.height, 0);
+});
+
+test("with the page's toolbar known the strip lies under it, and the page takes all under the title bar", () => {
+  assert.deepEqual(frameLayout(1200, 800, 41, 32, 47), {
+    head: { x: 0, y: 0, width: 1200, height: 32 },
+    strip: { x: 0, y: 79, width: 1200, height: 41 },
+    page: { x: 0, y: 32, width: 1200, height: 768 },
+  });
 });
 
 test("closing another tab keeps the selection; closing the selected one hands it to the right", () => {
@@ -734,11 +743,12 @@ test("a titled frame's strip draws the selected tab's menu, and an item chosen t
   run(sender, [0, 0]);
   assert.equal(ran.length, 1);
   assert.equal(ran[0][1], frame.window);
-  // A list dropped down: the strip over the window, then back.
-  electron.handlers.get("strip:cover")(sender, true);
-  assert.equal(frame.strip.bounds.height, 700);
-  electron.handlers.get("strip:cover")(sender, false);
-  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT + 32);
+  // A list dropped down: the title bar over the window, then back.
+  const head = { sender: frame.head.webContents };
+  electron.handlers.get("strip:cover")(head, true);
+  assert.equal(frame.head.bounds.height, 700);
+  electron.handlers.get("strip:cover")(head, false);
+  assert.equal(frame.head.bounds.height, 32);
 });
 
 test("in a titled frame Alt alone, F10 and Alt with a menu's access key take the keyboard to the menu", () => {
@@ -753,7 +763,7 @@ test("in a titled frame Alt alone, F10 and Alt with a menu's access key take the
     ],
   });
   const keys = () =>
-    frame.strip.webContents.sent.filter(([channel]) => channel === "strip:menukeys");
+    frame.head.webContents.sent.filter(([channel]) => channel === "strip:menukeys");
   const press = (input) => {
     let prevented = false;
     a.view.webContents.emit(
@@ -808,4 +818,14 @@ test("a menu's access keys: the letter after & first, then each item's first let
       ["Fish & Chips", "f"],
     ]
   );
+});
+
+test("the strip lies under the selected tab's toolbar, and the page is told the room to leave", () => {
+  const { frames, page } = setUp({ titled: true, titleHeight: 32 });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  frames.setToolbar(a, 47);
+  assert.deepEqual(frame.strip.bounds, { x: 0, y: 79, width: 1000, height: STRIP_HEIGHT });
+  assert.equal(a.view.bounds.y, 32);
+  assert.deepEqual(a.view.webContents.sent.at(-1), ["tabs:gap", STRIP_HEIGHT]);
 });

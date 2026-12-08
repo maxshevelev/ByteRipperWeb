@@ -41,7 +41,8 @@
         --tab-lift: calc(var(--card-side) - var(--card-top));
         --row: calc(var(--tab-height) - var(--tab-lift));
         --plus-gap: calc((var(--row) - var(--plus)) / 2);
-        --strip-shade: color-mix(in srgb, var(--strip) 96%, black);
+        /* One band with the toolbar and the menu: the strip is the toolbar's own surface. */
+        --strip-shade: var(--strip);
         --hover: color-mix(in srgb, var(--strip-shade) 88%, black);
       }
       /* In the dark theme the tab under the pointer is the selected tab's surface. */
@@ -80,7 +81,8 @@
         background: var(--strip-shade);
         -webkit-app-region: drag;
       }
-      html.titled #titlebar {
+      /* The page serves two views (tabs.cjs): the title bar (`?part=head`) and the strip. */
+      html.head.titled #titlebar {
         display: flex;
       }
       :root {
@@ -169,6 +171,9 @@
         background: var(--strip-shade);
         box-sizing: border-box;
         padding: var(--strip-top) 8px 0;
+      }
+      html.head #strip {
+        display: none;
       }
       .tab {
         position: relative;
@@ -445,6 +450,8 @@
       // with it, when it has one.
       let told;
       const tellHeight = () => {
+        // The title bar's view is the main process's height; the strip's is the strip's.
+        if (new URLSearchParams(location.search).get("part") === "head") return;
         const height = strip.getBoundingClientRect().bottom;
         if (height === told) return;
         told = height;
@@ -495,7 +502,10 @@
       /** The menu's titles: those with a list, as drawn. */
       const titles = () => menu.flatMap((item, at) => (item.visible && item.submenu !== undefined ? [at] : []));
       const titleElement = (at) => menubar.querySelector(`[data-at="${at}"]`);
+      const head = new URLSearchParams(location.search).get("part") === "head";
+      document.documentElement.classList.toggle("head", head);
       const drawMenubar = (state) => {
+        if (!head) return;
         document.documentElement.classList.toggle("titled", state.titled === true);
         menu = state.menu ?? [];
         menubar.replaceChildren();
@@ -525,7 +535,6 @@
           else openMenu(openTitle, keyed);
         } else if (keyed && !titles().includes(keyTitle)) leaveKeys();
         markTitles();
-        tellHeight();
         tellOverlay();
       };
       const markTitles = () => {

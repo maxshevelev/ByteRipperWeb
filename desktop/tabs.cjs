@@ -62,12 +62,22 @@ function stripColors(given) {
   return colors;
 }
 
-/** Where the strip and the selected page stand in a frame whose content is `width` × `height`. */
-function frameLayout(width, height, tall = STRIP_HEIGHT) {
-  const strip = Math.min(tall, Math.max(0, height));
+/**
+ * Where the title bar, the strip and the selected page stand in a frame whose content is `width` ×
+ * `height`. `head` is the title bar's height, nothing where the window has its own (T7). With the
+ * page's `toolbar` known — where its toolbar ends — the strip lies under it, over the room the page
+ * leaves there, and the page takes everything under the title bar; until then the strip stands on
+ * top of the page.
+ */
+function frameLayout(width, height, tall = STRIP_HEIGHT, head = 0, toolbar = undefined) {
+  const top = Math.min(head, Math.max(0, height));
+  const y = Math.min(top + (toolbar ?? 0), height);
+  const strip = Math.min(tall, Math.max(0, height - y));
+  const pageY = toolbar === undefined ? y + strip : top;
   return {
-    strip: { x: 0, y: 0, width, height: strip },
-    page: { x: 0, y: strip, width, height: Math.max(0, height - strip) },
+    head: { x: 0, y: 0, width, height: top },
+    strip: { x: 0, y, width, height: strip },
+    page: { x: 0, y: pageY, width, height: Math.max(0, height - pageY) },
   };
 }
 
@@ -146,7 +156,7 @@ function makeFrames({
   /** Every frame, and each page by its contents. */
   const frames = new Set();
   /** The strip's height as its page lays it out (`strip:height`). */
-  let stripHeight = STRIP_HEIGHT + (titled ? titleHeight : 0);
+  let stripHeight = STRIP_HEIGHT;
   let fronts = 0;
   const pages = new Map();
   /** Each strip's contents → its frame. */
@@ -176,8 +186,11 @@ function makeFrames({
 
   function refresh(frame) {
     if (frame.window.isDestroyed()) return;
-    if (!frame.strip.webContents.isDestroyed()) {
-      frame.strip.webContents.send("strip:state", stripState(frame));
+    const state = stripState(frame);
+    for (const view of [frame.strip, frame.head]) {
+      if (view !== undefined && !view.webContents.isDestroyed()) {
+        view.webContents.send("strip:state", state);
+      }
     }
     const title = frame.selected?.webContents.getTitle();
     frame.window.setTitle(title || "ByteRipper");
@@ -186,12 +199,16 @@ function makeFrames({
   function layout(frame) {
     if (frame.window.isDestroyed()) return;
     const { width, height } = frame.window.getContentBounds();
-    const placed = frameLayout(width, height, stripHeight);
+    const page = frame.selected;
+    const toolbar = page === undefined || page.destroyed ? undefined : page.toolbarAt;
+    const placed = frameLayout(width, height, stripHeight, titled ? titleHeight : 0, toolbar);
+    frame.stripY = placed.strip.y;
     // A tab dragged: the strip's view over the whole window, the tab drawn wherever it is pulled.
+    const whole = { x: 0, y: 0, width, height };
+    frame.strip.setBounds(frame.lifted === true ? whole : placed.strip);
     // A menu dropped down from the title bar: the same, for the list to hang over the page.
-    const over = frame.lifted === true || frame.covered === true;
-    frame.strip.setBounds(over ? { x: 0, y: 0, width, height } : placed.strip);
-    frame.selected?.view.setBounds(placed.page);
+    frame.head?.setBounds(frame.covered === true ? whole : placed.head);
+    page?.view.setBounds(placed.page);
   }
 
   /** Shows `page` in its frame: its view under the strip, its menu, its title. */
@@ -322,9 +339,10 @@ function makeFrames({
 
   /** The keyboard to `frame`'s title bar menu: its first title, or the menu `at` opened. */
   function menuKeys(frame, at) {
-    if (frame.strip.webContents.isDestroyed()) return;
-    frame.strip.webContents.focus();
-    frame.strip.webContents.send("strip:menukeys", at ?? null);
+    const head = (frame.head ?? frame.strip).webContents;
+    if (head.isDestroyed()) return;
+    head.focus();
+    head.send("strip:menukeys", at ?? null);
   }
 
   /** The item at `path` — indices down the menu — of `frame`'s selected tab's menu, chosen. */
@@ -347,6 +365,13 @@ function makeFrames({
     item.click(undefined, frame.window, page.webContents);
   }
 
+  /** The room `page` leaves under its toolbar for the strip, in its own CSS pixels. */
+  function tellGap(page) {
+    if (page.destroyed || page.webContents.isDestroyed()) return;
+    const zoom = page.webContents.getZoomFactor?.() ?? 1;
+    page.webContents.send("tabs:gap", stripHeight / zoom);
+  }
+
   /** A frame of its own, at `bounds`. */
   function newFrame(bounds, shown = true) {
     const window = new BrowserWindow({ ...frameOptions(bounds), show: shown });
@@ -364,6 +389,30 @@ function makeFrames({
     frames.add(frame);
     strips.set(view.webContents, frame);
     window.contentView.addChildView(view);
+    // The title bar with the menu (T7): a view of the same page in its other part, over the strip
+    // so a list dropped from it hangs over the tabs too.
+    if (titled) {
+      const head = new WebContentsView({
+        webPreferences: {
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          preload: strip.preload,
+        },
+      });
+      head.setBackgroundColor?.("#00000000");
+      frame.head = head;
+      strips.set(head.webContents, frame);
+      window.contentView.addChildView(head);
+      head.webContents.on("did-finish-load", () => {
+        frame.covered = false;
+        layout(frame);
+        refresh(frame);
+      });
+      head.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      head.webContents.on("will-navigate", (event) => event.preventDefault());
+      void head.webContents.loadFile(strip.file, { query: { part: "head" } });
+    }
     view.webContents.on("did-finish-load", () => {
       // A strip loaded again knows of no drag: one the main process still holds is over.
       endLift(frame);
@@ -412,6 +461,7 @@ function makeFrames({
       if (ghost?.frame === frame) dropGhost();
       frames.delete(frame);
       strips.delete(view.webContents);
+      if (frame.head !== undefined) strips.delete(frame.head.webContents);
       for (const page of [...frame.tabs]) page.destroy();
       if (!view.webContents.isDestroyed()) view.webContents.close();
     });
@@ -674,8 +724,8 @@ function makeFrames({
       const inside =
         point.x >= content.x &&
         point.x < content.x + content.width &&
-        point.y >= content.y &&
-        point.y < content.y + stripHeight;
+        point.y >= content.y + (frame.stripY ?? 0) &&
+        point.y < content.y + (frame.stripY ?? 0) + stripHeight;
       if (inside && (found === undefined || frame.frontAt > found.frontAt)) found = frame;
     }
     return found;
@@ -1057,7 +1107,10 @@ function makeFrames({
     const tall = Math.ceil(height);
     if (tall === stripHeight) return;
     stripHeight = tall;
-    for (const frame of frames) layout(frame);
+    for (const frame of frames) {
+      for (const page of frame.tabs) tellGap(page);
+      layout(frame);
+    }
   });
   ipcMain.on("strip:menu", (event, id) => {
     const page = stripTab(event, id);
@@ -1085,6 +1138,17 @@ function makeFrames({
     /** Whether a dialog in `page`'s window holds its tabs. */
     held: (page) => page !== undefined && !page.destroyed && held(page.frame),
     /** The tab's page says which colours its theme draws the strip in. */
+    /**
+     * Where the tab's page's toolbar ends, in its CSS pixels (T7): the strip is laid under it, and
+     * the page told how much room to leave there.
+     */
+    setToolbar(page, bottom) {
+      if (page.destroyed || !Number.isFinite(bottom) || bottom < 0 || bottom > 1000) return;
+      const zoom = page.webContents.getZoomFactor?.() ?? 1;
+      page.toolbarAt = Math.round(bottom * zoom);
+      tellGap(page);
+      if (page.frame.selected === page) layout(page.frame);
+    },
     setColors(page, given) {
       const colors = stripColors(given);
       if (colors === undefined || page.destroyed) return;

@@ -96,6 +96,13 @@ textarea,
   border-bottom: 1px solid var(--border);
 }
 
+/* In the desktop shell the strip of tabs lies under the toolbar, over this room, one band with
+   it (Design/DESKTOP_TABS.md, T7): no line between them, the selected tab runs into the page. */
+:root[style*="--shell-tabs-gap"] .toolbar {
+  margin-bottom: var(--shell-tabs-gap);
+  border-bottom: 0;
+}
+
 .toolbar-title {
   font-weight: 600;
   letter-spacing: 0.01em;
