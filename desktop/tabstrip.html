@@ -26,12 +26,16 @@
           --muted: #a0a0a8;
         }
       }
+      /* The strip a shade darker than the theme's sunken surface, so the tabs stand out on it. */
+      :root {
+        --strip-shade: color-mix(in srgb, var(--strip) 90%, black);
+      }
       html,
       body {
         margin: 0;
         height: 100%;
         overflow: hidden;
-        background: var(--strip);
+        background: var(--strip-shade);
         color: var(--text);
         font: 12px system-ui, "Segoe UI", sans-serif;
         user-select: none;
@@ -47,7 +51,7 @@
         display: flex;
         align-items: flex-end;
         height: 34px;
-        background: var(--strip);
+        background: var(--strip-shade);
         box-sizing: border-box;
         padding: 5px 8px 0;
       }
