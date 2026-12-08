@@ -87,7 +87,8 @@
       .tab {
         isolation: isolate;
       }
-      .tab:not([aria-selected="true"]):hover::after {
+      /* Not while a tab is dragged over the strip: the tabs it passes are not being pointed at. */
+      html:not(.lifted):not(.incoming) .tab:not([aria-selected="true"]):hover::after {
         content: "";
         position: absolute;
         inset: 3px 6px;
@@ -95,8 +96,8 @@
         border-radius: 8px;
         background: color-mix(in srgb, var(--strip-shade) 88%, black);
       }
-      .tab:not([aria-selected="true"]):hover::before,
-      .tab:not([aria-selected="true"]):hover + .tab::before {
+      html:not(.lifted):not(.incoming) .tab:not([aria-selected="true"]):hover::before,
+      html:not(.lifted):not(.incoming) .tab:not([aria-selected="true"]):hover + .tab::before {
         display: none;
       }
       .tab[aria-selected="true"] {
@@ -208,6 +209,8 @@
           before.set(one.dataset.id ?? "new", one.getBoundingClientRect().left);
         }
         strip.replaceChildren();
+        // A tab let go here from another window is drawn now: the room made for it is done with.
+        document.documentElement.classList.remove("incoming");
         for (const tab of state.tabs) {
           const element = document.createElement("div");
           element.className = "tab";
@@ -437,6 +440,7 @@
         if (drag !== undefined) return;
         const all = tabs();
         const from = at === null ? all.length : window.stripIndexAt(at.x);
+        document.documentElement.classList.toggle("incoming", at !== null);
         const add = strip.querySelector(".new");
         for (const [index, one] of [...all, add].entries()) {
           if (one === null) continue;
