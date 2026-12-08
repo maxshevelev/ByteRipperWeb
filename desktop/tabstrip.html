@@ -122,10 +122,28 @@
         z-index: 2;
         transition: none;
       }
+      /* The + is drawn, not typed: a font's + sits off the middle of the circle behind it. */
       .new {
-        margin: 0 0 3px 6px;
-        font-size: 17px;
+        position: relative;
+        width: 24px;
+        height: 24px;
+        margin: 0 0 4px 6px;
         color: var(--text);
+      }
+      .new::before,
+      .new::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 11px;
+        height: 1.5px;
+        border-radius: 1px;
+        background: currentColor;
+        transform: translate(-50%, -50%);
+      }
+      .new::after {
+        transform: translate(-50%, -50%) rotate(90deg);
       }
     </style>
   </head>
@@ -183,7 +201,6 @@
         }
         const add = document.createElement("button");
         add.className = "new";
-        add.textContent = "+";
         add.title = state.words.newTab;
         add.setAttribute("aria-label", state.words.newTab);
         add.addEventListener("click", () => window.tabStrip.newTab());
