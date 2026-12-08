@@ -556,6 +556,12 @@ app.whenReady().then(() => {
     fieldMenus.set(event.sender, words);
   });
 
+  // The theme's colours for the tab strip, from the tab's page (Design/DESKTOP_TABS.md).
+  ipcMain.on("tabs:colors", (event, colors) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) frames.setColors(page, colors);
+  });
+
   ipcMain.on("zoom", (event, step) => {
     if (!fromApp(event)) return;
     const contents = event.sender;

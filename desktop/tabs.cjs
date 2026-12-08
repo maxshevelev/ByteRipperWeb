@@ -17,6 +17,22 @@ const { EventEmitter } = require("node:events");
 /** The strip's height, in the page's CSS pixels at 100 %. */
 const STRIP_HEIGHT = 34;
 
+/** The colours a page may hand the strip: its theme's, by name, each a plain CSS colour. */
+const COLOR_NAMES = ["strip", "tab", "border", "text", "muted"];
+const COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\))$/i;
+
+/** The colours in `given` the strip takes, or nothing when one is missing or not a colour. */
+function stripColors(given) {
+  if (given === null || typeof given !== "object") return undefined;
+  const colors = {};
+  for (const name of COLOR_NAMES) {
+    const value = given[name];
+    if (typeof value !== "string" || !COLOR.test(value.trim())) return undefined;
+    colors[name] = value.trim();
+  }
+  return colors;
+}
+
 /** Where the strip and the selected page stand in a frame whose content is `width` × `height`. */
 function frameLayout(width, height, stripHeight = STRIP_HEIGHT) {
   const strip = Math.min(stripHeight, Math.max(0, height));
@@ -97,6 +113,7 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
       })),
       selected: frame.selected?.id,
       words,
+      colors: frame.selected?.colors,
     };
   }
 
@@ -371,6 +388,16 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
   return {
     newFrame,
     attach,
+    /** The tab's page says which colours its theme draws the strip in. */
+    setColors(page, given) {
+      const colors = stripColors(given);
+      if (colors === undefined || page.destroyed) return;
+      page.colors = colors;
+      if (page.frame.selected === page) {
+        refresh(page.frame);
+        if (!page.frame.window.isDestroyed()) page.frame.window.setBackgroundColor(colors.tab);
+      }
+    },
     stayed,
     /** The tab whose page is `contents`, or nothing. */
     pageOf: (contents) => pages.get(contents),
@@ -389,4 +416,12 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
   };
 }
 
-module.exports = { makeFrames, frameLayout, selectedAfterClosing, cycled, tabStep, STRIP_HEIGHT };
+module.exports = {
+  makeFrames,
+  stripColors,
+  frameLayout,
+  selectedAfterClosing,
+  cycled,
+  tabStep,
+  STRIP_HEIGHT,
+};

@@ -8,25 +8,22 @@
     />
     <title>Tabs</title>
     <style>
+      /* The app's theme, until its page hands the strip its own colours: the selected tab is the
+         toolbar's surface and runs into it, as Chrome's does; the strip behind is the sunken one. */
       :root {
-        --strip: #e9e9ec;
-        --tab: transparent;
-        --tab-hover: #dcdce0;
-        --selected: #ffffff;
-        --text: #1d1d1f;
-        --faint: #6e6e73;
-        --line: #c8c8cc;
-        --close-hover: #c9c9ce;
+        --strip: #ececee;
+        --tab: #f6f6f7;
+        --border: #d6d6da;
+        --text: #1b1b1f;
+        --muted: #6a6a73;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --strip: #1f1f22;
-          --tab-hover: #2c2c30;
-          --selected: #3a3a3e;
-          --text: #f2f2f4;
-          --faint: #a1a1a6;
-          --line: #3a3a3e;
-          --close-hover: #4a4a4f;
+          --strip: #141417;
+          --tab: #26262b;
+          --border: #37373e;
+          --text: #ececee;
+          --muted: #a0a0a8;
         }
       }
       html,
@@ -45,11 +42,10 @@
         align-items: flex-end;
         height: 100%;
         box-sizing: border-box;
-        padding: 4px 6px 0;
-        gap: 2px;
-        border-bottom: 1px solid var(--line);
+        padding: 5px 8px 0;
       }
       .tab {
+        position: relative;
         display: flex;
         align-items: center;
         gap: 6px;
@@ -58,17 +54,46 @@
         height: 29px;
         box-sizing: border-box;
         padding: 0 4px 0 12px;
-        border-radius: 7px 7px 0 0;
-        background: var(--tab);
+        border-radius: 8px 8px 0 0;
+        color: var(--muted);
         cursor: default;
       }
-      .tab:hover {
-        background: var(--tab-hover);
+      /* A hairline between two tabs neither of which is selected, as Chrome draws it. */
+      .tab + .tab::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 8px;
+        bottom: 8px;
+        width: 1px;
+        background: var(--border);
+      }
+      .tab[aria-selected="true"]::before,
+      .tab[aria-selected="true"] + .tab::before {
+        display: none;
+      }
+      .tab:not([aria-selected="true"]):hover {
+        background: color-mix(in srgb, var(--tab) 55%, var(--strip));
       }
       .tab[aria-selected="true"] {
-        background: var(--selected);
-        box-shadow: 0 0 0 1px var(--line);
-        clip-path: inset(-1px -1px 0 -1px);
+        background: var(--tab);
+        color: var(--text);
+      }
+      /* The selected tab's foot curves out into the toolbar on either side. */
+      .tab[aria-selected="true"] .foot {
+        position: absolute;
+        bottom: 0;
+        width: 8px;
+        height: 8px;
+        background: radial-gradient(circle at var(--corner), transparent 8px, var(--tab) 8.5px);
+      }
+      .foot.left {
+        left: -8px;
+        --corner: 0 0;
+      }
+      .foot.right {
+        right: -8px;
+        --corner: 100% 0;
       }
       .title {
         flex: 1;
@@ -77,16 +102,13 @@
         white-space: nowrap;
         text-overflow: ellipsis;
       }
-      .tab[aria-selected="false"] .title {
-        color: var(--faint);
-      }
       button {
         flex: none;
         width: 22px;
         height: 22px;
         padding: 0;
         border: 0;
-        border-radius: 5px;
+        border-radius: 50%;
         background: transparent;
         color: inherit;
         font: inherit;
@@ -94,11 +116,12 @@
         line-height: 22px;
       }
       button:hover {
-        background: var(--close-hover);
+        background: color-mix(in srgb, var(--text) 12%, transparent);
       }
       .new {
-        margin: 0 0 3px 2px;
+        margin: 0 0 3px 6px;
         font-size: 17px;
+        color: var(--text);
       }
     </style>
   </head>
@@ -108,6 +131,10 @@
       const strip = document.getElementById("strip");
       const render = (state) => {
         document.documentElement.lang = state.words.lang ?? "en";
+        // The page's theme, when it has said: the same surface as its toolbar.
+        for (const [name, value] of Object.entries(state.colors ?? {})) {
+          document.documentElement.style.setProperty(`--${name}`, value);
+        }
         strip.replaceChildren();
         for (const tab of state.tabs) {
           const element = document.createElement("div");
@@ -136,7 +163,11 @@
           element.addEventListener("auxclick", (event) => {
             if (event.button === 1) window.tabStrip.close(tab.id);
           });
-          element.append(title, close);
+          const left = document.createElement("span");
+          left.className = "foot left";
+          const right = document.createElement("span");
+          right.className = "foot right";
+          element.append(left, title, close, right);
           strip.append(element);
         }
         const add = document.createElement("button");

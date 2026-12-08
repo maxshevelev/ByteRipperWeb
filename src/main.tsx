@@ -8,7 +8,7 @@ import { loadBundledMapsInPage } from "@/platform/mapData/bundledMaps";
 import { loadRestoresWorkspace } from "@/state/settingsStore";
 import { settleWorkspaceIdentity } from "@/state/workspace/workspaceIdentity";
 import { restoreSettings } from "@/state/workspaceStore";
-import { publishFieldMenu } from "@/ui/shell/desktopMenu";
+import { publishFieldMenu, publishTabColors } from "@/ui/shell/desktopMenu";
 import "@/ui/theme/theme.css";
 import "@/app/app.css";
 
@@ -40,6 +40,7 @@ void settled.then((results) => {
   for (const result of results) if (result.status === "rejected") console.error(result.reason);
   // In the language the settings chose, which is the one the page draws in.
   publishFieldMenu();
+  publishTabColors();
   createRoot(host).render(
     <StrictMode>{own === undefined ? <App /> : <OwnWindow kind={own} />}</StrictMode>
   );

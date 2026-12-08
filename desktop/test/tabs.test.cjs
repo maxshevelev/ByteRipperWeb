@@ -293,3 +293,19 @@ test("focusing the tab already selected still says it is in front", () => {
   only.focus();
   assert.equal(heard, 1);
 });
+
+test("the strip takes a page's theme colours only as plain CSS colours, all of them", () => {
+  const { stripColors } = require("../tabs.cjs");
+  const theme = {
+    strip: "#141417",
+    tab: "#26262b",
+    border: "#37373e",
+    text: "#ececee",
+    muted: "rgb(160 160 168)",
+  };
+  assert.deepEqual(stripColors(theme), theme);
+  assert.equal(stripColors({ ...theme, tab: "url(x)" }), undefined);
+  assert.equal(stripColors({ ...theme, text: "red; background: url(x)" }), undefined);
+  assert.equal(stripColors({ strip: "#000" }), undefined);
+  assert.equal(stripColors(null), undefined);
+});

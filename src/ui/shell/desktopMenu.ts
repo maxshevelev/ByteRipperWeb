@@ -60,6 +60,11 @@ export interface DesktopBridge {
   ): void;
   /** The words of a text field's right-click menu, which the shell builds and shows. */
   setFieldMenu(labels: FieldMenuLabels): void;
+  /**
+   * The theme's colours the tab strip is drawn in, so the selected tab and the toolbar under it
+   * are one surface (Design/DESKTOP_TABS.md). Absent from a shell built before tabs.
+   */
+  setTabColors?(colors: TabStripColors): void;
   /** The window's page zoom, one step in or out, or back to 100 % for 0. */
   zoom(step: -1 | 0 | 1): void;
   /**
@@ -476,6 +481,45 @@ export function pauseNativeKeys(paused: boolean): void {
   keysPaused = paused;
   const bridge = desktopBridge();
   if (bridge !== undefined) send(bridge);
+}
+
+/** The theme's colours the shell's tab strip takes, as CSS colours. */
+export interface TabStripColors {
+  /** The strip behind the tabs. */
+  readonly strip: string;
+  /** The selected tab: the toolbar's own surface, which it runs into. */
+  readonly tab: string;
+  readonly border: string;
+  readonly text: string;
+  readonly muted: string;
+}
+
+/**
+ * Hands the shell the theme's colours for its tab strip, now and whenever the theme changes — the
+ * Appearance setting (`data-theme`) or the system's light and dark.
+ *
+ * @web-only a browser draws its own tabs
+ */
+export function publishTabColors(): void {
+  const bridge = desktopBridge();
+  if (bridge?.setTabColors === undefined) return;
+  const send = () => {
+    const style = getComputedStyle(document.documentElement);
+    const read = (name: string) => style.getPropertyValue(name).trim();
+    bridge.setTabColors?.({
+      strip: read("--surface-sunken"),
+      tab: read("--surface-raised"),
+      border: read("--border"),
+      text: read("--text"),
+      muted: read("--text-muted"),
+    });
+  };
+  send();
+  new MutationObserver(send).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", send);
 }
 
 /**
