@@ -284,13 +284,17 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
   function closeAsking(page) {
     if (page.destroyed) return Promise.resolve(true);
     // A close asked for again while the page is still answering waits for the same answer.
-    page.closing ??= new Promise((resolve) => {
-      page.settle = (gone) => {
-        page.closing = undefined;
-        resolve(gone);
-      };
+    // The promise is held before the page is asked, so an answer that comes at once is not left
+    // behind as a stale one.
+    if (page.closing === undefined) {
+      page.closing = new Promise((resolve) => {
+        page.settle = (gone) => {
+          page.closing = undefined;
+          resolve(gone);
+        };
+      });
       page.webContents.close({ waitForBeforeUnload: true });
-    });
+    }
     return page.closing;
   }
 

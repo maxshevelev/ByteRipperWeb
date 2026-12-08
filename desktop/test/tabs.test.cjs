@@ -191,13 +191,17 @@ test("closing the selected tab selects its right-hand neighbour; the last tab ta
   assert.equal(frame.window.isDestroyed(), true);
 });
 
-test("a tab whose reader stays is kept, and so is its frame", async () => {
+test("a tab whose reader stays is kept, and so is its frame, until it is closed again", async () => {
   const { frames, page } = setUp();
   const frame = frames.newFrame();
   const kept = page(frame);
   kept.webContents.asks = true;
   assert.equal(await kept.close(), false);
   assert.equal(kept.isDestroyed(), false);
+  // Asked again, it asks again: leaving this time, it goes.
+  kept.webContents.asks = false;
+  assert.equal(await kept.close(), true);
+  assert.equal(frame.window.isDestroyed(), true);
   assert.equal(frame.window.isDestroyed(), false);
 });
 
