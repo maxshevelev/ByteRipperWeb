@@ -1,0 +1,138 @@
+# Tabs in the desktop shell
+
+> Window tabs in the desktop shell, with the behaviour upstream's AppKit tabs
+> have (`TABS_PLAN.md` in the ByteRipper repository). **Desktop shell only.**
+> The browser edition leaves tabs to the browser (D11). Issue #1.
+
+## The owner's decisions (2026-12-08)
+
+- **One implementation of our own on every platform the shell builds for.** The
+  shell does not use AppKit's native tabs on a Mac. The Mac has the native app,
+  and no Electron build for it is wanted. The shell still runs on a Mac for
+  debugging, and the tabs there must be the same code the Windows build runs.
+- **The tab strip is always visible**, with one tab too. It lies in the title
+  bar, so `+` is always within reach. This is where it differs from macOS, which
+  hides the bar until there are two tabs.
+- **Ctrl+F4 on Windows does what ⌘W does on macOS.** It closes the active pane's
+  file. When the tab shows no file any more, it closes the tab, and the last tab
+  closes the window. Ctrl+W is the same command.
+
+## What changed since issue #1 was written
+
+- The windows work is done (`DESKTOP_WINDOWS.md`, D1–D7): one process, several
+  windows, one app-wide workspace.
+- The file sessions live in the session host (`FILE_SESSIONS.md`, S0–S10). A
+  pane is a view of a session, so carrying a pane into a tab of its own needs
+  nothing beyond what carrying it into another window already does: the
+  history goes with the session. **The dependency on persistent undo is gone.**
+
+## The model
+
+- **A tab is a page.** It is today's window page, placed in a
+  `WebContentsView`. Everything that is the window's now becomes the tab's: its
+  renderer, its `sessionStorage`, its workers, its workspace record (panes,
+  carets, segments, tool panels). The page's code does not learn it is in a tab.
+- **A window is a `BrowserWindow` holding a tab strip and the selected tab's
+  view.**
+  - The strip is a small view of its own (`tabstrip.html`) in the title bar.
+  - The title bar comes from `titleBarStyle: "hidden"` and `titleBarOverlay`, so
+    the system keeps drawing the window's minimise, maximise and close buttons.
+  - The tabs that are not selected stay alive but out of the view tree.
+- **Moving a tab reparents its view** to another window's `contentView`. Nothing
+  is reloaded or serialised: the page, its undo and its panels stay as they are.
+- **Tabs in one page as React components were rejected.** 37 module-level
+  stores would have to become per-tab instances, and about 190 uses of the
+  global `window` and `document` would have to be rewritten (issue #1).
+
+## The main process as a window manager
+
+- It lays out the strip and the selected view when the window is resized or the
+  title bar's height changes.
+- It moves focus between the strip and the page, and back to the page when a tab
+  is chosen.
+- It shows the menu of the selected tab. On Windows each window has a menu of
+  its own, and the enabled state of every item follows the selected tab, as it
+  follows the window today.
+- It takes **Ctrl+Tab** and **Ctrl+Shift+Tab** in `before-input-event`, before
+  the page sees them. **Ctrl+1…9** choose a tab.
+- On closing a tab with unsaved work, it asks the same question a window's close
+  asks today, scoped to that tab's sessions.
+- The workspace structure it writes gains tabs (below).
+
+## The workspace
+
+- **`Windows.json`.**
+  - Each window gains `tabs[]`, front to back as the strip shows them, and
+    `selectedTab`.
+  - A tab carries the id of its page's record.
+  - This is a change an earlier record cannot be read through, so:
+    - `WORKSPACE_VERSION` goes up, together with its copy in
+      `desktop/projects.cjs`;
+    - `MIGRATION_STEPS` gains the step "a window becomes a window with one tab,
+      whose id is the window's id";
+    - the new version gets its fixture.
+  - The fixtures already there are not rewritten.
+- **The page's record in IndexedDB stays as it is.** Only its owner changes, from
+  a window to a tab. The migration keeps the ids, so the record is found under
+  the same key.
+- **A project** (`Project.json`) records the windows and their tabs in the same
+  shape, under the same version rule.
+
+## Behaviour, against upstream
+
+| Upstream (AppKit) | The shell |
+|---|---|
+| ⌘T, the bar's `+` | Ctrl+T, `+` on the strip. A new tab opens empty, as a new window does |
+| ⌘W: closes the file, then the tab | Ctrl+F4 and Ctrl+W: the same rule (above) |
+| ⌃Tab / ⌃⇧Tab | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+1…9 |
+| Reordering tabs by dragging | Dragging within the strip |
+| Move Tab to New Window, Merge All Windows | The same items in the Window menu and the tab's context menu |
+| A tab dropped on another window's bar | HTML drag and drop between the strips. The main process carries the view |
+| A tab dragged out into its own window | A tab dropped outside every strip opens a window under the cursor |
+| The window follows the mouse while a tab is torn off | **Not planned.** Costly and fragile |
+| Show Tab Bar / Hide Tab Bar | n/a: the strip is always visible |
+| Show All Tabs | n/a: Windows has no such gesture |
+| A pane's Open in New Tab, the New Tab strip while a pane is dragged | The same. The pane is carried as it is between windows (S8) |
+| A fragment panel's Open in New Tab, a panel dropped on the strip | The same, as D6 does for windows |
+
+## Costs to accept
+
+- **Memory.** Each tab is a renderer with its workers. Measure it in T1 before
+  building further: the estimate is 60–120 MB on top of the content.
+- **More code in the main process.** The view layout, focus, menus per tab and
+  close questions per tab all live there.
+
+## Phases
+
+Each phase ends with `npm run check` and the desktop tests green, and the shell
+driven through what the phase changed.
+
+- [ ] **T1 — a tab is a view.**
+  - `WebContentsView` per tab and the strip in the title bar.
+  - New Tab, closing a tab under the Ctrl+F4 rule, switching tabs, the selected
+    tab's menu, the unsaved-work question.
+  - A tab's memory measured.
+- [ ] **T2 — the workspace.** The version, the migration step, the fixture, and
+  the tabs restored on launch. Projects follow.
+- [ ] **T3 — tabs between windows from the menu.** Move Tab to New Window, Merge
+  All Windows, reordering within the strip.
+- [ ] **T4 — tabs dragged.** Onto another window's strip, and torn off into a new
+  window.
+- [ ] **T5 — panes and panels into tabs.** Open in New Tab, and the New Tab strip
+  while a pane or a panel is dragged.
+- [ ] **T6 — the rest.** These cannot wait until after the work, because every
+  phase above changes what they say:
+  - The agent lists tabs and addresses them.
+  - The help, in en, ru and de: pages with edition phrases for
+    `menu.file.new-tab` and the Window menu, and the chords as `[[key:…]]`.
+    `help_names` and `help_editions` are clean.
+
+## Docs this changes
+
+- `ANALYSIS.md` § Tabs, windows, panes.
+- `IMPLEMENTATION_PLAN.md` D11, for the shell's exception.
+- `DESKTOP_WINDOWS.md`, whose "Tabs: … Not here — issue #1" row points here.
+- `GAPS.md`: the rows for tabs move to Closed as their phases land.
+- The module map: the `n/a` entries for `newWindowForTab`, `newTab`, the tab bar
+  and Merge All Windows become ports anchored to the main process code.
+- CLAUDE.md: "its tabs are issue #1" becomes this document.

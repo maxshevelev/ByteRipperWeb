@@ -94,7 +94,7 @@ Important rules:
   holds a `BinaryDocument`; an edit is a request, a host-side job an operation. **The desktop
   shell is the exception** (the owner's decision, 2026-10-22): one process,
   several windows, one workspace, panes and panels carried between windows
-  (`Design/DESKTOP_WINDOWS.md`); its tabs are issue #1.
+  (`Design/DESKTOP_WINDOWS.md`); its tabs are issue #1, planned in `Design/DESKTOP_TABS.md`.
 - **Every additional window opens as a panel in the fragment dock.** A part, the
   help book and the Agent window each take a pill in the dock along the bottom
   edge and rise from it as the panel over the panes; a new one is another kind

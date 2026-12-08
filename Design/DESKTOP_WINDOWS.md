@@ -70,7 +70,7 @@ From upstream's `TABS_PLAN.md`, `PANE_DRAG_PLAN.md`, `WORKSPACE_PLAN.md` and
 | App-wide: the annotations, the find string, the settings | Kept in step across windows (`BroadcastChannel`, `storage` events) | D7 |
 | The Annotations, Agent, Help and Intel CPUID Lookup windows (singletons, the app's and not a window's) | **Windows of their own, one each** (the owner's decision, 2026-10-22; the CPUID Lookup's, 2026-11-15): Window ▸ Annotations, Agent, Intel CPUID Lookup and Help open or raise the one window; in the browser they stay panels of the dock | D7b–D7d |
 | The Settings window | Stays the dialog of the window it was opened from; the settings themselves are the app's (D7a) | — |
-| Tabs: New Tab, the tab bar, Merge All Windows, Move Tab to New Window | Not here — issue #1 | — |
+| Tabs: New Tab, the tab bar, Merge All Windows, Move Tab to New Window | Not here — issue #1, `DESKTOP_TABS.md` | — |
 
 ## How a pane crosses from one window to another
 
