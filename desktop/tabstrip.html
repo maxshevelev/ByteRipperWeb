@@ -42,7 +42,7 @@
         align-items: flex-end;
         height: 100%;
         box-sizing: border-box;
-        padding: 5px 8px 0;
+        padding: 5px 14px 0;
       }
       .tab {
         position: relative;
@@ -54,7 +54,7 @@
         height: 29px;
         box-sizing: border-box;
         padding: 0 4px 0 12px;
-        border-radius: 8px 8px 0 0;
+        border-radius: 10px 10px 0 0;
         color: var(--muted);
         cursor: default;
       }
@@ -83,16 +83,16 @@
       .tab[aria-selected="true"] .foot {
         position: absolute;
         bottom: 0;
-        width: 8px;
-        height: 8px;
-        background: radial-gradient(circle at var(--corner), transparent 8px, var(--tab) 8.5px);
+        width: 12px;
+        height: 12px;
+        background: radial-gradient(circle at var(--corner), transparent 11.5px, var(--tab) 12px);
       }
       .foot.left {
-        left: -8px;
+        left: -12px;
         --corner: 0 0;
       }
       .foot.right {
-        right: -8px;
+        right: -12px;
         --corner: 100% 0;
       }
       .title {
