@@ -90,7 +90,7 @@
 | Tab closed by its ✕ | The ✕, or the middle mouse button |
 | Reordering tabs by dragging | Dragging within the strip |
 | Move Tab to New Window, Merge All Windows | The same items in the Window menu and the tab's context menu |
-| A tab dropped on another window's bar | HTML drag and drop between the strips. The main process carries the view |
+| A tab dropped on another window's bar | The tab dragged off its strip and let go on another window's: the main process finds the strip under the pointer and carries the view |
 | A tab dragged out into its own window | A tab dropped outside every strip opens a window under the cursor |
 | The window follows the mouse while a tab is torn off | **Not planned.** Costly and fragile |
 | Show Tab Bar / Hide Tab Bar | n/a: the strip is always visible |
@@ -138,8 +138,15 @@ driven through what the phase changed.
   always enabled and do nothing where there is nothing to move: the page does
   not know how many tabs its window has. Driven over the DevTools protocol on
   2026-12-08: a tab moved out, merged back, reordered by a real drag.
-- [ ] **T4 — tabs dragged.** Onto another window's strip, and torn off into a new
-  window.
+- [x] **T4 — tabs dragged.** A tab pulled more than 24px above or below its strip
+  is out of it (drawn half transparent, the others closing the gap). Let go on
+  another window's strip it joins that window at the place under the pointer;
+  let go anywhere else it opens a window of its own with the pointer on its
+  strip (`tabs.cjs`: `dropTab`, `stripUnder`). A window of one tab let go off
+  every strip stays put. Not HTML drag and drop, as first planned: the strip
+  keeps the mouse while the button is down, and the main process reads the
+  screen point. Tested in `tabs.test.cjs`; a drag between two real windows is
+  checked by hand.
 - [ ] **T5 — panes and panels into tabs.** Open in New Tab, and the New Tab strip
   while a pane or a panel is dragged.
 - [ ] **T6 — the rest.** These cannot wait until after the work, because every

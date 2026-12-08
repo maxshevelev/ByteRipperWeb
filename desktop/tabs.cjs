@@ -462,6 +462,70 @@ function makeFrames({
     focusPage(page);
   }
 
+  /** The frame whose strip lies under the screen point `point`, other than `except`, if any. */
+  function stripUnder(point, except) {
+    for (const frame of frames) {
+      if (frame === except || frame.closing || held(frame)) continue;
+      const window = frame.window;
+      if (window.isDestroyed() || !window.isVisible() || window.isMinimized()) continue;
+      const content = window.getContentBounds();
+      const inside =
+        point.x >= content.x &&
+        point.x < content.x + content.width &&
+        point.y >= content.y &&
+        point.y < content.y + STRIP_HEIGHT;
+      if (inside) return frame;
+    }
+    return undefined;
+  }
+
+  /**
+   * A tab dragged out of its strip and let go at the screen point `point` (T4): onto another
+   * window's strip it joins that window where the pointer is; anywhere else it opens a window of
+   * its own under the pointer, the strip where the pointer is. A window of one tab let go
+   * anywhere but on another strip stays as it is.
+   *
+   * @upstream-differs AppKit's tab dragging, which upstream leaves to it; the window does not
+   *   follow the pointer while the tab is out (Design/DESKTOP_TABS.md)
+   */
+  async function dropTab(page, point) {
+    if (page.destroyed || busy(page) || held(page.frame)) return;
+    const from = page.frame;
+    const into = stripUnder(point, from);
+    if (into !== undefined) {
+      const index = await stripIndexAt(into, point.x - into.window.getContentBounds().x);
+      if (page.destroyed || busy(page) || into.window.isDestroyed()) return;
+      moveTab(page, into, index);
+      into.window.focus();
+      focusPage(page);
+      return;
+    }
+    if (from.tabs.length < 2) return;
+    const bounds = from.window.getBounds();
+    const content = from.window.getContentBounds();
+    // The pointer keeps its place on the tab's strip, a little in from the window's left edge.
+    const frame = newFrame({
+      x: Math.round(point.x - (content.x - bounds.x) - 60),
+      y: Math.round(point.y - (content.y - bounds.y) - STRIP_HEIGHT / 2),
+      width: bounds.width,
+      height: bounds.height,
+    });
+    moveTab(page, frame);
+    focusPage(page);
+  }
+
+  /** The place in `frame`'s strip for a tab let go at `x` across it; its end when it cannot say. */
+  async function stripIndexAt(frame, x) {
+    try {
+      const index = await frame.strip.webContents.executeJavaScript(
+        `window.stripIndexAt?.(${Number(x)})`
+      );
+      return Number.isInteger(index) ? index : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Whether `frame`'s selected tab has a dialog up, which holds the strip and the tab commands. */
   function held(frame) {
     return frame.selected?.modal === true;
@@ -519,6 +583,11 @@ function makeFrames({
     const page = stripTab(event, id);
     if (page !== undefined && Number.isInteger(index)) reorder(page, index);
   });
+  ipcMain.on("strip:drop", (event, id, x, y) => {
+    const page = stripTab(event, id);
+    if (page !== undefined && Number.isFinite(x) && Number.isFinite(y))
+      void dropTab(page, { x, y });
+  });
   ipcMain.on("strip:menu", (event, id) => {
     const page = stripTab(event, id);
     if (page !== undefined) tabMenu(page);
@@ -565,6 +634,7 @@ function makeFrames({
     moveTab,
     moveToNewWindow,
     mergeAll,
+    dropTab,
     /** Whether Move Tab to New Window and Merge All Windows have anything to do for `page`. */
     canMove: (page) => page !== undefined && !page.destroyed && page.frame.tabs.length > 1,
     canMerge: () => [...frames].filter((one) => one.tabs.length > 0).length > 1,

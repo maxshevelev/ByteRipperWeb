@@ -70,6 +70,10 @@ function fakeElectron() {
       this.sent.push([channel, value]);
     }
     focus() {}
+    /** What the strip answers for the place a tab let go across it takes. */
+    executeJavaScript() {
+      return Promise.resolve(this.stripIndex);
+    }
     loadFile() {
       return Promise.resolve();
     }
@@ -118,7 +122,10 @@ function fakeElectron() {
       return { x: 10, y: 20, width: 1000, height: 740 };
     }
     getContentBounds() {
-      return { x: 0, y: 0, width: 1000, height: 700 };
+      return this.content ?? { x: 0, y: 0, width: 1000, height: 700 };
+    }
+    isVisible() {
+      return true;
     }
     setTitle(title) {
       this.title = title;
@@ -419,4 +426,46 @@ test("a dialog up in the selected tab holds the strip, the tab keys and the tab 
   frames.setModal(second, false);
   electron.handlers.get("strip:select")({ sender: frame.strip.webContents }, first.id);
   assert.equal(frame.selected, first);
+});
+
+test("a tab let go on a strip goes in at its place; let go elsewhere it opens a window there", async () => {
+  const { electron, frames, page } = setUp();
+  const one = frames.newFrame();
+  const a = page(one);
+  const b = page(one);
+  const two = frames.newFrame();
+  const c = page(two);
+  const d = page(two);
+  two.window.content = { x: 2000, y: 100, width: 800, height: 600 };
+  two.strip.webContents.stripIndex = 1;
+  const drop = electron.handlers.get("strip:drop");
+  // Under the other window's strip, not on it: a window of its own instead.
+  const count = frames.frames().length;
+  drop({ sender: one.strip.webContents }, b.id, 2100, 100 + 40);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(frames.frames().length, count + 1);
+  frames.moveTab(b, one);
+  drop({ sender: one.strip.webContents }, b.id, 2100, 110);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(b.frame, two);
+  assert.deepEqual(two.tabs, [c, b, d]);
+  assert.equal(two.selected, b);
+  assert.deepEqual(one.tabs, [a]);
+  // Off every strip: a window of its own, under the pointer.
+  const before = frames.frames().length;
+  drop({ sender: two.strip.webContents }, d.id, 500, 900);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(frames.frames().length, before + 1);
+  assert.deepEqual(d.frame.tabs, [d]);
+  assert.equal(d.isDestroyed(), false);
+  // A window of one tab let go off every strip stays as it is.
+  const alone = frames.frames().length;
+  drop({ sender: d.frame.strip.webContents }, d.id, 500, 900);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(frames.frames().length, alone);
+  // Its strip let go on another window's: the window goes, the tab joins.
+  drop({ sender: one.strip.webContents }, a.id, 2100, 110);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(a.frame, two);
+  assert.equal(one.window.isDestroyed(), true);
 });

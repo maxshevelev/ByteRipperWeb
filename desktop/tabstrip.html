@@ -134,6 +134,9 @@
       .tab.making-room {
         transition: transform 150ms ease;
       }
+      .tab.dragging.out {
+        opacity: 0.5;
+      }
       .tab.dragging {
         z-index: 2;
         transition: none;
@@ -232,6 +235,13 @@
       let drag;
       const tabs = () => [...strip.querySelectorAll(".tab")];
       const dragged = () => tabs().find((one) => one.dataset.id === String(drag?.id));
+      /** How far off the strip, up or down, a dragged tab is pulled out of it. */
+      const OUT = 24;
+      /** The place for a tab from another window let go at `x` across this strip (T4). */
+      window.stripIndexAt = (x) => {
+        const at = tabs().findIndex((one) => x < one.offsetLeft + one.offsetWidth / 2);
+        return at < 0 ? tabs().length : at;
+      };
       /**
        * The strip position the pointer at `x` asks for: before the first tab whose middle is right
        * of it. Measured where the strip lays the tabs out, not where they have stepped aside to,
@@ -274,8 +284,11 @@
           add.classList.add("following");
           add.style.transform = past === 0 ? "" : `translateX(${past}px)`;
         }
+        // Pulled off the strip, up or down: the tab is out, and the others close the gap.
+        drag.out = event.clientY < -OUT || event.clientY > strip.clientHeight + OUT;
+        element.classList.toggle("out", drag.out);
         drag.target = indexAt(event.clientX);
-        makeRoom(element, drag.target);
+        makeRoom(element, drag.out ? tabs().indexOf(element) : drag.target);
       });
 
       /**
@@ -299,7 +312,7 @@
       const settle = () => {
         for (const one of [...tabs(), strip.querySelector(".new")]) {
           if (one === null) continue;
-          one.classList.remove("dragging", "making-room", "following");
+          one.classList.remove("dragging", "making-room", "following", "out");
           one.style.transform = "";
         }
       };
@@ -307,6 +320,12 @@
         const was = drag;
         drag = undefined;
         if (was === undefined || !was.moved) return;
+        // Let go off the strip: onto another window's strip, or out into a window of its own.
+        if (was.out) {
+          settle();
+          window.tabStrip.drop(was.id, event.screenX, event.screenY);
+          return;
+        }
         // Where the other tabs made room, whatever the pointer did since the last move.
         const index = was.target;
         if (index === undefined) {
