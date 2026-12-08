@@ -128,8 +128,8 @@ driven through what the phase changed.
   - Driven over the DevTools protocol: New Tab from the menu and the strip's `+`,
     the strip's ✕, Close on an empty tab, Close Window with another window open.
     Ctrl+Tab is a key the protocol's synthetic input does not raise in
-    `before-input-event`, so it is covered by `tabs.test.cjs` and checked by
-    hand.
+    `before-input-event`, so it is covered by `tabs.test.cjs`; the owner checked
+    it by hand, with the strip's ✕, on 2026-12-08.
 - [ ] **T2 — the workspace.** The version, the migration step, the fixture, and
   the tabs restored on launch. Projects follow.
 - [ ] **T3 — tabs between windows from the menu.** Move Tab to New Window, Merge
