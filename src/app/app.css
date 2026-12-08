@@ -1177,7 +1177,8 @@ textarea,
 
 .toolbar-group {
   display: inline-flex;
-  gap: 0.25rem;
+  /* The two arrows one block, touching. */
+  gap: 0;
   margin: 0;
   padding: 0;
   border: 0;
