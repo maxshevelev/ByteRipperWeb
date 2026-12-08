@@ -29,6 +29,11 @@
       /* The strip a shade darker than the theme's sunken surface, so the tabs stand out on it. */
       :root {
         --strip-shade: color-mix(in srgb, var(--strip) 96%, black);
+        --hover: color-mix(in srgb, var(--strip-shade) 88%, black);
+      }
+      /* In the dark theme the tab under the pointer is the selected tab's surface. */
+      html.dark {
+        --hover: var(--tab);
       }
       html,
       body {
@@ -50,7 +55,7 @@
       #strip {
         display: flex;
         align-items: flex-end;
-        height: 34px;
+        height: 37px;
         background: var(--strip-shade);
         box-sizing: border-box;
         padding: 5px 8px 0;
@@ -62,11 +67,11 @@
         gap: 6px;
         flex: 0 1 220px;
         min-width: 48px;
-        height: 29px;
+        height: 32px;
         box-sizing: border-box;
         padding: 0 4px 0 12px;
         border-radius: 8px 8px 0 0;
-        color: var(--muted);
+        color: var(--text);
         cursor: default;
       }
       /* A hairline between two tabs neither of which is selected, as Chrome draws it. */
@@ -91,10 +96,10 @@
       html:not(.lifted):not(.incoming) .tab:not([aria-selected="true"]):hover::after {
         content: "";
         position: absolute;
-        inset: 3px 6px;
+        inset: 3px 6px 6px;
         z-index: -1;
         border-radius: 8px;
-        background: color-mix(in srgb, var(--strip-shade) 88%, black);
+        background: var(--hover);
       }
       html:not(.lifted):not(.incoming) .tab:not([aria-selected="true"]):hover::before,
       html:not(.lifted):not(.incoming) .tab:not([aria-selected="true"]):hover + .tab::before {
@@ -201,6 +206,16 @@
         // The page's theme, when it has said: the same surface as its toolbar.
         for (const [name, value] of Object.entries(state.colors ?? {})) {
           document.documentElement.style.setProperty(`--${name}`, value);
+        }
+        // Dark or light by the strip's own colour: the app's theme need not be the system's.
+        const probe = document.createElement("span");
+        probe.style.color = getComputedStyle(document.documentElement).getPropertyValue("--strip");
+        document.body.append(probe);
+        const rgb = (getComputedStyle(probe).color.match(/[\d.]+/g) ?? []).map(Number);
+        probe.remove();
+        if (rgb.length >= 3) {
+          const light = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+          document.documentElement.classList.toggle("dark", light < 128);
         }
         // Where every tab and the + stand now, to slide them from there to where they go.
         const before = new Map();
