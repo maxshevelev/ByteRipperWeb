@@ -652,3 +652,13 @@ test("a tab of a window of one let go off every strip is drawn back on its strip
   assert.equal(frame.tabs.length, 1);
   assert.equal(frame.strip.webContents.sent.at(-1)?.[0], "strip:state");
 });
+
+test("the strip's view is laid out to the height the strip says it draws", () => {
+  const { electron, frames, page } = setUp();
+  const frame = frames.newFrame();
+  page(frame);
+  electron.handlers.get("strip:height")({ sender: frame.strip.webContents }, 52.4);
+  assert.equal(frame.strip.bounds.height, 53);
+  electron.handlers.get("strip:height")({ sender: frame.strip.webContents }, STRIP_HEIGHT);
+  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT);
+});

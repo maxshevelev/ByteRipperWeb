@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("tabStrip", {
   onCancel: (callback) => ipcRenderer.on("strip:cancel", () => callback()),
   onLanded: (callback) => ipcRenderer.on("strip:landed", () => callback()),
   out: (out) => ipcRenderer.send("strip:out", out === true),
+  height: (height) => ipcRenderer.send("strip:height", height),
   menu: (id) => ipcRenderer.send("strip:menu", id),
   newTab: () => ipcRenderer.send("strip:new"),
 });

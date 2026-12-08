@@ -28,6 +28,18 @@
       }
       /* The strip a shade darker than the theme's sunken surface, so the tabs stand out on it. */
       :root {
+        /* The strip's measures, all from these: the hover card stands --card-top clear of the
+           tab's top and --card-side clear of its sides and its foot; the title and the + sit in
+           the middle of the card's row. */
+        --strip-top: 5px;
+        --card-top: 3px;
+        --card-side: 6px;
+        --card-height: 26px;
+        --plus: 24px;
+        --tab-height: calc(var(--card-top) + var(--card-height) + var(--card-side));
+        --tab-lift: calc(var(--card-side) - var(--card-top));
+        --row: calc(var(--tab-height) - var(--tab-lift));
+        --plus-gap: calc((var(--row) - var(--plus)) / 2);
         --strip-shade: color-mix(in srgb, var(--strip) 96%, black);
         --hover: color-mix(in srgb, var(--strip-shade) 88%, black);
       }
@@ -55,10 +67,10 @@
       #strip {
         display: flex;
         align-items: flex-end;
-        height: 40px;
+        height: calc(var(--strip-top) + var(--tab-height));
         background: var(--strip-shade);
         box-sizing: border-box;
-        padding: 5px 8px 0;
+        padding: var(--strip-top) 8px 0;
       }
       .tab {
         position: relative;
@@ -67,10 +79,10 @@
         gap: 6px;
         flex: 0 1 220px;
         min-width: 48px;
-        height: 35px;
+        height: var(--tab-height);
         box-sizing: border-box;
         /* The text centred on the hover card, which stands clear of the strip's foot. */
-        padding: 0 4px 3px 12px;
+        padding: 0 4px var(--tab-lift) 12px;
         border-radius: 8px 8px 0 0;
         color: var(--text);
         cursor: default;
@@ -97,7 +109,7 @@
       html:not(.lifted):not(.incoming) .tab:not([aria-selected="true"]):hover::after {
         content: "";
         position: absolute;
-        inset: 3px 6px 6px;
+        inset: var(--card-top) var(--card-side) var(--card-side);
         z-index: -1;
         border-radius: 8px;
         background: var(--hover);
@@ -175,9 +187,9 @@
       /* The + is drawn, not typed: a font's + sits off the middle of the circle behind it. */
       .new {
         position: relative;
-        width: 24px;
-        height: 24px;
-        margin: 0 0 7px 4px;
+        width: var(--plus);
+        height: var(--plus);
+        margin: 0 0 calc(var(--tab-lift) + var(--plus-gap)) var(--plus-gap);
         color: var(--text);
       }
       .new::before,
@@ -326,6 +338,8 @@
         }, 200);
       };
       window.tabStrip.onState(render);
+      // The main process lays the strip's view out to the height the strip draws.
+      window.tabStrip.height(strip.getBoundingClientRect().height);
 
       // Dragging a tab along the strip reorders it (Design/DESKTOP_TABS.md, T3). The strip is
       // redrawn while the drag runs — the press selected the tab — so the tab is found again by

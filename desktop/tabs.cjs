@@ -16,6 +16,8 @@ const { EventEmitter } = require("node:events");
 
 /** The strip's height, in the page's CSS pixels at 100 %. */
 const STRIP_HEIGHT = 40;
+/** The strip's height as its page lays it out (`strip:height`); `STRIP_HEIGHT` until it says. */
+let stripHeight = STRIP_HEIGHT;
 
 /** How far a new frame is cascaded off the one it comes from, as windows.cjs cascades windows. */
 const CASCADE = 26;
@@ -35,7 +37,7 @@ function tornOffFrame(source, point, workArea) {
   let width = normal.width;
   let height = normal.height;
   let x = Math.round(point.x - (content.x - bounds.x) - 60);
-  let y = Math.round(point.y - (content.y - bounds.y) - STRIP_HEIGHT / 2);
+  let y = Math.round(point.y - (content.y - bounds.y) - stripHeight / 2);
   if (workArea !== undefined) {
     width = Math.min(width, workArea.width);
     height = Math.min(height, workArea.height);
@@ -62,8 +64,8 @@ function stripColors(given) {
 }
 
 /** Where the strip and the selected page stand in a frame whose content is `width` × `height`. */
-function frameLayout(width, height, stripHeight = STRIP_HEIGHT) {
-  const strip = Math.min(stripHeight, Math.max(0, height));
+function frameLayout(width, height, tall = stripHeight) {
+  const strip = Math.min(tall, Math.max(0, height));
   return {
     strip: { x: 0, y: 0, width, height: strip },
     page: { x: 0, y: strip, width, height: Math.max(0, height - strip) },
@@ -525,7 +527,7 @@ function makeFrames({
         point.x >= content.x &&
         point.x < content.x + content.width &&
         point.y >= content.y &&
-        point.y < content.y + STRIP_HEIGHT;
+        point.y < content.y + stripHeight;
       if (inside && (found === undefined || frame.frontAt > found.frontAt)) found = frame;
     }
     return found;
@@ -867,6 +869,14 @@ function makeFrames({
     if (out !== true && !frame.strip.webContents.isDestroyed()) {
       frame.strip.webContents.send("strip:landed");
     }
+  });
+  // The strip says how tall its page draws it: every frame laid out to that.
+  ipcMain.on("strip:height", (_event, height) => {
+    if (!Number.isFinite(height) || height <= 0 || height > 200) return;
+    const tall = Math.ceil(height);
+    if (tall === stripHeight) return;
+    stripHeight = tall;
+    for (const frame of frames) layout(frame);
   });
   ipcMain.on("strip:menu", (event, id) => {
     const page = stripTab(event, id);
