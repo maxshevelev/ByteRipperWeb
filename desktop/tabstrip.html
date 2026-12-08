@@ -118,6 +118,9 @@
       button:hover {
         background: color-mix(in srgb, var(--text) 12%, transparent);
       }
+      .tab.making-room {
+        transition: transform 150ms ease;
+      }
       .tab.dragging {
         z-index: 2;
         transition: none;
@@ -227,9 +230,7 @@
         if (drag === undefined) return;
         if ((event.buttons & 1) === 0) {
           // The button went up outside the strip: the gesture is dropped, the tab put back.
-          const element = dragged();
-          element?.classList.remove("dragging");
-          if (element !== undefined) element.style.transform = "";
+          settle();
           drag = undefined;
           return;
         }
@@ -238,20 +239,52 @@
         const element = dragged();
         if (element === undefined) return;
         element.classList.add("dragging");
-        element.style.transform = `translateX(${event.clientX - drag.x}px)`;
+        // Kept within the strip's tabs, as a strip of tabs keeps it.
+        const all = tabs();
+        const home = element.offsetLeft;
+        const first = all[0].offsetLeft;
+        const last = all[all.length - 1];
+        const end = last.offsetLeft + last.offsetWidth - element.offsetWidth;
+        const shift = Math.min(Math.max(event.clientX - drag.x, first - home), end - home);
+        element.style.transform = `translateX(${shift}px)`;
+        makeRoom(element, indexAt(event.clientX));
       });
+
+      /**
+       * The other tabs step aside for the one dragged: those between where it was and where it
+       * would land slide by its width, towards the place it left.
+       */
+      const makeRoom = (element, target) => {
+        const all = tabs();
+        const from = all.indexOf(element);
+        const width = element.getBoundingClientRect().width;
+        const others = all.filter((one) => one !== element);
+        others.forEach((one, at) => {
+          let shift = 0;
+          if (at >= target && at < from) shift = width;
+          else if (at < target && at >= from) shift = -width;
+          one.classList.add("making-room");
+          one.style.transform = shift === 0 ? "" : `translateX(${shift}px)`;
+        });
+      };
+      /** Every tab back where the strip puts it. */
+      const settle = () => {
+        for (const one of tabs()) {
+          one.classList.remove("dragging", "making-room");
+          one.style.transform = "";
+        }
+      };
       window.addEventListener("mouseup", (event) => {
         const was = drag;
         drag = undefined;
         if (was === undefined || !was.moved) return;
-        const element = tabs().find((one) => one.dataset.id === String(was.id));
-        if (element !== undefined) {
-          element.classList.remove("dragging");
-          element.style.transform = "";
-        }
         drag = was;
         const index = indexAt(event.clientX);
         drag = undefined;
+        // The tabs stay where the drag left them until the strip is drawn in its new order, so
+        // nothing jumps back first; where the order did not change, nothing is drawn, and they
+        // settle by themselves.
+        setTimeout(settle, 250);
         window.tabStrip.move(was.id, index);
       });
     </script>
