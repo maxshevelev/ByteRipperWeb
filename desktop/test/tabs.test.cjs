@@ -740,3 +740,72 @@ test("a titled frame's strip draws the selected tab's menu, and an item chosen t
   electron.handlers.get("strip:cover")(sender, false);
   assert.equal(frame.strip.bounds.height, STRIP_HEIGHT + 32);
 });
+
+test("in a titled frame Alt alone, F10 and Alt with a menu's access key take the keyboard to the menu", () => {
+  const { frames, page } = setUp({ titled: true, titleHeight: 32 });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  a.setMenu({
+    items: [
+      { label: "&File", type: "submenu", submenu: { items: [] } },
+      { label: "Edit", type: "submenu", submenu: { items: [] } },
+      { label: "Bookmarks", type: "submenu", submenu: { items: [] } },
+    ],
+  });
+  const keys = () =>
+    frame.strip.webContents.sent.filter(([channel]) => channel === "strip:menukeys");
+  const press = (input) => {
+    let prevented = false;
+    a.view.webContents.emit(
+      "before-input-event",
+      { preventDefault: () => (prevented = true) },
+      input
+    );
+    return prevented;
+  };
+  // Alt alone, pressed and let go.
+  press({ type: "keyDown", key: "Alt", alt: true });
+  press({ type: "keyUp", key: "Alt", alt: false });
+  assert.deepEqual(keys().at(-1), ["strip:menukeys", null]);
+  // Alt as part of a chord is not.
+  press({ type: "keyDown", key: "Alt", alt: true });
+  press({ type: "keyDown", key: "ArrowLeft", code: "ArrowLeft", alt: true });
+  press({ type: "keyUp", key: "Alt" });
+  assert.equal(keys().length, 1);
+  assert.equal(press({ type: "keyDown", key: "F10", code: "F10" }), true);
+  assert.equal(keys().length, 2);
+  // Alt+E: Edit's first letter; Alt+B: Bookmarks'; Alt+Q: no menu, left to the page.
+  assert.equal(press({ type: "keyDown", key: "e", code: "KeyE", alt: true }), true);
+  assert.deepEqual(keys().at(-1), ["strip:menukeys", 1]);
+  press({ type: "keyDown", key: "b", code: "KeyB", alt: true });
+  assert.deepEqual(keys().at(-1), ["strip:menukeys", 2]);
+  assert.equal(press({ type: "keyDown", key: "q", code: "KeyQ", alt: true }), false);
+});
+
+test("a menu's access keys: the letter after & first, then each item's first letter not taken", () => {
+  const { frames, page } = setUp({ titled: true, titleHeight: 32 });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  a.setMenu({
+    items: [
+      { label: "Save", type: "normal" },
+      { label: "Sa&ve As", type: "normal" },
+      { label: "Select", type: "normal" },
+      { label: "", type: "separator" },
+      { label: "Fish && Chips", type: "normal" },
+    ],
+  });
+  const menu = frame.strip.webContents.sent
+    .filter(([channel]) => channel === "strip:state")
+    .at(-1)[1].menu;
+  assert.deepEqual(
+    menu.map((one) => [one.text, one.access]),
+    [
+      ["Save", "s"],
+      ["Save As", "v"],
+      ["Select", "e"],
+      ["", undefined],
+      ["Fish & Chips", "f"],
+    ]
+  );
+});

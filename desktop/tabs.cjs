@@ -228,8 +228,12 @@ function makeFrames({
   /** `menu` as the strip draws it: what each item says and whether it can be chosen. */
   function describeMenu(menu) {
     if (menu === undefined || menu === null) return undefined;
-    return menu.items.map((item) => ({
+    const keys = accessKeys(menu.items);
+    return menu.items.map((item, at) => ({
       label: item.label ?? "",
+      text: keys[at].text,
+      access: keys[at].access,
+      accessAt: keys[at].accessAt,
       type: item.type ?? "normal",
       enabled: item.enabled !== false,
       checked: item.checked === true,
@@ -237,6 +241,90 @@ function makeFrames({
       accelerator: typeof item.accelerator === "string" ? item.accelerator : undefined,
       submenu: describeMenu(item.submenu),
     }));
+  }
+
+  /**
+   * Each item's text without its `&`, and its access key: the letter after a `&`, or else the
+   * first letter of its text no item before it has taken, as Windows gives a menu without them.
+   */
+  function accessKeys(items) {
+    const taken = new Set();
+    const keys = items.map((item) => {
+      const label = item.label ?? "";
+      let text = "";
+      let accessAt;
+      for (let at = 0; at < label.length; at++) {
+        if (label[at] === "&" && label[at + 1] === "&") {
+          text += "&";
+          at++;
+        } else if (label[at] === "&" && at + 1 < label.length) {
+          accessAt ??= text.length;
+        } else text += label[at];
+      }
+      return { text, accessAt, shown: item.visible !== false && item.type !== "separator" };
+    });
+    for (const key of keys) {
+      if (!key.shown || key.accessAt === undefined) continue;
+      key.access = key.text[key.accessAt].toLowerCase();
+      taken.add(key.access);
+    }
+    for (const key of keys) {
+      if (!key.shown || key.access !== undefined) continue;
+      const at = [...key.text].findIndex(
+        (one) => /[\p{L}\p{N}]/u.test(one) && !taken.has(one.toLowerCase())
+      );
+      if (at < 0) continue;
+      key.accessAt = at;
+      key.access = key.text[at].toLowerCase();
+      taken.add(key.access);
+    }
+    return keys.map(({ text, access, accessAt }) => ({ text, access, accessAt }));
+  }
+
+  /**
+   * The menu's keys in a page of a titled frame (T7), before the page sees them: Alt pressed and
+   * let go alone, or F10, takes the keyboard to the title bar's menu; Alt and a menu's access key
+   * opens that menu.
+   */
+  function menuKey(frame, event, input) {
+    if (!titled || held(frame)) return;
+    const plainAlt = input.alt && !input.control && !input.meta;
+    if (input.type === "keyDown") {
+      if (input.key === "Alt") {
+        frame.altAlone = !input.control && !input.meta && !input.shift && !input.isAutoRepeat;
+        return;
+      }
+      frame.altAlone = false;
+      if (input.key === "F10" && !input.alt && !input.control && !input.meta && !input.shift) {
+        event.preventDefault();
+        menuKeys(frame);
+        return;
+      }
+      const letter = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(input.code ?? "");
+      if (plainAlt && !input.shift && letter !== null) {
+        const key = (letter[1] ?? letter[2]).toLowerCase();
+        const menu = describeMenu(frame.selected?.menu) ?? [];
+        const at = menu.findIndex(
+          (one) => one.visible && one.submenu !== undefined && one.access === key
+        );
+        if (at < 0) return;
+        event.preventDefault();
+        menuKeys(frame, at);
+      }
+    } else if (input.type === "keyUp" && input.key === "Alt") {
+      const alone = frame.altAlone === true;
+      frame.altAlone = false;
+      if (!alone) return;
+      event.preventDefault();
+      menuKeys(frame);
+    }
+  }
+
+  /** The keyboard to `frame`'s title bar menu: its first title, or the menu `at` opened. */
+  function menuKeys(frame, at) {
+    if (frame.strip.webContents.isDestroyed()) return;
+    frame.strip.webContents.focus();
+    frame.strip.webContents.send("strip:menukeys", at ?? null);
   }
 
   /** The item at `path` — indices down the menu — of `frame`'s selected tab's menu, chosen. */
@@ -253,7 +341,9 @@ function makeFrames({
     if (item === undefined || item.enabled === false || item.visible === false) return;
     if (item.submenu !== undefined && item.submenu !== null) return;
     if (item.type === "separator") return;
-    // As the menu bar would: the role run, or the click, with its window and page.
+    // As the menu bar would: the role run, or the click, with its window and page, the page
+    // given the keyboard back first.
+    page.webContents.focus();
     item.click(undefined, frame.window, page.webContents);
   }
 
@@ -332,12 +422,13 @@ function makeFrames({
   /** Ctrl+Tab and its kin, in the page or in the strip: the tab they ask for, selected. */
   function stepKey(frame, event, input) {
     const step = tabStep(input);
-    if (step === undefined) return;
+    if (step === undefined) return false;
     event.preventDefault();
-    if (frame.tabs.length < 2 || held(frame)) return;
+    if (frame.tabs.length < 2 || held(frame)) return true;
     const ids = frame.tabs.map((page) => page.id);
     const next = frame.tabs.find((page) => page.id === cycled(ids, frame.selected?.id, step));
     if (next !== undefined) focusPage(next);
+    return true;
   }
 
   function focusPage(page) {
@@ -367,7 +458,9 @@ function makeFrames({
     view.webContents.once("destroyed", () => finish(page));
     // A tab moves between frames (T3), so everything below asks for its frame as it is now.
     view.webContents.on("page-title-updated", () => refresh(page.frame));
-    view.webContents.on("before-input-event", (event, input) => stepKey(page.frame, event, input));
+    view.webContents.on("before-input-event", (event, input) => {
+      if (!stepKey(page.frame, event, input)) menuKey(page.frame, event, input);
+    });
     Object.assign(page, {
       // Which frame the tab is in, where on its strip, and whether it is the one shown: what the
       // workspace records of it (windows.cjs, `inStripOrder`).
@@ -933,6 +1026,13 @@ function makeFrames({
   ipcMain.on("strip:run", (event, path) => {
     const frame = stripTab(event);
     if (frame !== undefined) runMenu(frame, path);
+  });
+  // The title bar's menu let go of the keyboard: the page has it again.
+  ipcMain.on("strip:unfocus", (event) => {
+    const frame = strips.get(event.sender);
+    const page = frame?.selected;
+    if (page === undefined || page.destroyed || frame.window.isDestroyed()) return;
+    if (frame.window.isFocused()) page.webContents.focus();
   });
   // A menu dropped down from the title bar, or folded: the strip's view over the window, or back.
   ipcMain.on("strip:cover", (event, cover) => {

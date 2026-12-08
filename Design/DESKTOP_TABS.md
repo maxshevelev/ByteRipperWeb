@@ -173,8 +173,14 @@ driven through what the phase changed.
     work as before. A list dropped down covers the window with the strip's view
     (`strip:cover`), as a dragged tab does. On a Mac the shell keeps the system's
     menu bar; `BYTERIPPER_TITLED=1` turns the row on there to debug it.
-  - **Step 2:** the keyboard as Windows has it — Alt and F10 to the menu, the access
-    keys (`&File`) underlined and answered, the arrows, Enter and Esc in the lists.
+  - **Step 2, done:** the keyboard as Windows has it. Alt pressed and let go alone, or
+    F10, takes the keyboard from the page to the first title (`menuKey`, before the
+    page sees the key); Alt and a menu's access key opens that menu. The access key is
+    the letter after a `&`, or else the first letter of the item no item before it
+    took (`accessKeys`), underlined while the keyboard is on the menu. Left and Right
+    go along the titles and in and out of submenus, Up and Down through a list, Enter
+    and Space choose, a letter chooses the item it is the key of, Esc folds one list,
+    Alt or F10 leaves; leaving gives the page the keyboard back.
   - **Step 3:** checked on Windows by hand: Snap Layouts on maximise, the double
     click on the row, dark and light themes, the help's words on where the menu is.
 
