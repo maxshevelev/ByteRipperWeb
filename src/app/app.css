@@ -96,6 +96,16 @@ textarea,
   border-bottom: 1px solid var(--border);
 }
 
+/* The heads of the panes and the panels: the raised surface, and in the desktop shell the page's
+   own, so the selected tab above runs on into them (Design/DESKTOP_TABS.md, T7). */
+:root {
+  --panel-head-surface: var(--surface-raised);
+}
+
+:root[style*="--shell-tabs-gap"] {
+  --panel-head-surface: var(--surface);
+}
+
 /* In the desktop shell the strip of tabs lies under the toolbar, over this room, one band with
    it (Design/DESKTOP_TABS.md, T7): no line between them, the selected tab runs into the page. */
 :root[style*="--shell-tabs-gap"] .toolbar {
@@ -814,7 +824,7 @@ textarea,
   gap: 0.5rem;
   padding: 0.25rem 0.5rem;
   border-bottom: 1px solid var(--border);
-  background: var(--surface-raised);
+  background: var(--panel-head-surface);
   min-width: 0;
 }
 
@@ -849,16 +859,16 @@ textarea,
 }
 
 .pane-document-badge circle {
-  fill: var(--surface-raised);
+  fill: var(--panel-head-surface);
 }
 
 .pane-document[data-dirty] .pane-document-badge circle {
   fill: currentColor;
-  stroke: var(--surface-raised);
+  stroke: var(--panel-head-surface);
 }
 
 .pane-document[data-dirty] .pane-document-badge path {
-  stroke: var(--surface-raised);
+  stroke: var(--panel-head-surface);
 }
 
 /*
@@ -2898,7 +2908,7 @@ textarea,
   gap: 6px;
   padding: 0 6px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface-raised);
+  background: var(--panel-head-surface);
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -3000,7 +3010,7 @@ textarea,
   gap: 0.5rem;
   padding: 0.25rem 0.5rem;
   border-bottom: 1px solid var(--border);
-  background: var(--surface-raised);
+  background: var(--panel-head-surface);
   min-width: 0;
 }
 
