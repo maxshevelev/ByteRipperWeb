@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   // Tabs (Design/DESKTOP_TABS.md): File ▸ New Tab, and Close on a tab with nothing left in it.
   newTab: () => ipcRenderer.send("tab:new"),
   closeTab: () => ipcRenderer.send("tab:close"),
+  moveTabToNewWindow: () => ipcRenderer.send("tab:move-to-new-window"),
+  mergeAllWindows: () => ipcRenderer.send("tab:merge-all"),
   // Files the system handed the app — dropped on its shortcut, opened from Explorer — that the
   // shell gave this window: told when some come, and taken once the page is up.
   handed: {

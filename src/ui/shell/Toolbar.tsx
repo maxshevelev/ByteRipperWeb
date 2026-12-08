@@ -1072,6 +1072,25 @@ export function Toolbar({
         ...bound(MenuCommandID.cpuidLookup),
         onSelect: showCpuidLookup,
       },
+      // The tabs' two, which AppKit's window tabbing puts in upstream's Window menu
+      // (Design/DESKTOP_TABS.md, T3). The shell does nothing where there is nothing to move.
+      // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+      // @upstream-differs AppKit supplies them and greys them out with one window of one tab
+      ...(desktopBridge()?.mergeAllWindows === undefined
+        ? []
+        : ([
+            { kind: "separator" },
+            // help: menu.window.move-tab
+            {
+              label: L("Move Tab to New Window"),
+              onSelect: () => desktopBridge()?.moveTabToNewWindow?.(),
+            },
+            // help: menu.window.merge-all
+            {
+              label: L("Merge All Windows"),
+              onSelect: () => desktopBridge()?.mergeAllWindows?.(),
+            },
+          ] satisfies MenuEntry[])),
       ...barEntries.slice(at),
     ];
     publishMenuCommands("shell", bar);

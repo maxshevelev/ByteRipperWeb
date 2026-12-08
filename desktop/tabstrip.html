@@ -118,6 +118,10 @@
       button:hover {
         background: color-mix(in srgb, var(--text) 12%, transparent);
       }
+      .tab.dragging {
+        z-index: 2;
+        transition: none;
+      }
       .new {
         margin: 0 0 3px 6px;
         font-size: 17px;
@@ -139,6 +143,7 @@
         for (const tab of state.tabs) {
           const element = document.createElement("div");
           element.className = "tab";
+          element.dataset.id = String(tab.id);
           element.setAttribute("role", "tab");
           element.setAttribute("aria-selected", String(tab.id === state.selected));
           element.title = tab.title;
@@ -157,7 +162,13 @@
           // and the release never hears its click.
           element.addEventListener("mousedown", (event) => {
             if (event.button !== 0 || event.target.closest("button") !== null) return;
+            drag = { id: tab.id, x: event.clientX, moved: false };
             if (tab.id !== state.selected) window.tabStrip.select(tab.id);
+          });
+          // The tab's own menu: Move Tab to New Window, Merge All Windows, Close Tab.
+          element.addEventListener("contextmenu", (event) => {
+            event.preventDefault();
+            window.tabStrip.menu(tab.id);
           });
           // The middle button closes a tab, as in every strip of tabs.
           element.addEventListener("auxclick", (event) => {
@@ -179,6 +190,49 @@
         strip.append(add);
       };
       window.tabStrip.onState(render);
+
+      // Dragging a tab along the strip reorders it (Design/DESKTOP_TABS.md, T3). The strip is
+      // redrawn while the drag runs — the press selected the tab — so the tab is found again by
+      // its id, and the gesture is followed on the window, not on an element.
+      let drag;
+      const tabs = () => [...strip.querySelectorAll(".tab")];
+      const dragged = () => tabs().find((one) => one.dataset.id === String(drag?.id));
+      /** The strip position the pointer at `x` asks for: before the first tab whose middle is right of it. */
+      const indexAt = (x) => {
+        const others = tabs().filter((one) => one.dataset.id !== String(drag.id));
+        const at = others.findIndex((one) => {
+          const box = one.getBoundingClientRect();
+          return x < box.left + box.width / 2;
+        });
+        return at < 0 ? others.length : at;
+      };
+      window.addEventListener("mousemove", (event) => {
+        if (drag === undefined) return;
+        if ((event.buttons & 1) === 0) {
+          drag = undefined;
+          return;
+        }
+        if (!drag.moved && Math.abs(event.clientX - drag.x) < 5) return;
+        drag.moved = true;
+        const element = dragged();
+        if (element === undefined) return;
+        element.classList.add("dragging");
+        element.style.transform = `translateX(${event.clientX - drag.x}px)`;
+      });
+      window.addEventListener("mouseup", (event) => {
+        const was = drag;
+        drag = undefined;
+        if (was === undefined || !was.moved) return;
+        const element = tabs().find((one) => one.dataset.id === String(was.id));
+        if (element !== undefined) {
+          element.classList.remove("dragging");
+          element.style.transform = "";
+        }
+        drag = was;
+        const index = indexAt(event.clientX);
+        drag = undefined;
+        window.tabStrip.move(was.id, index);
+      });
     </script>
   </body>
 </html>

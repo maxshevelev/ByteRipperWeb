@@ -17,6 +17,9 @@ const { EventEmitter } = require("node:events");
 /** The strip's height, in the page's CSS pixels at 100 %. */
 const STRIP_HEIGHT = 34;
 
+/** How far a new frame is cascaded off the one it comes from, as windows.cjs cascades windows. */
+const CASCADE = 26;
+
 /** The colours a page may hand the strip: its theme's, by name, each a plain CSS colour. */
 const COLOR_NAMES = ["strip", "tab", "border", "text", "muted"];
 const COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\))$/i;
@@ -102,6 +105,8 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
   /** Each strip's contents → its frame. */
   const strips = new Map();
   let newTab = () => undefined;
+  /** The tab's context menu, popped up over its frame (main.cjs: Electron's `Menu`). */
+  let tabMenu = () => undefined;
   let quit = () => undefined;
 
   /** The frame's tabs as its strip shows them. */
@@ -245,33 +250,35 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
     // A page closed by itself leaves the frame as a closed tab does. (A crashed one stays, as a
     // window's crashed page did.)
     view.webContents.once("destroyed", () => finish(page));
-    view.webContents.on("page-title-updated", () => refresh(frame));
-    view.webContents.on("before-input-event", (event, input) => stepKey(frame, event, input));
+    // A tab moves between frames (T3), so everything below asks for its frame as it is now.
+    view.webContents.on("page-title-updated", () => refresh(page.frame));
+    view.webContents.on("before-input-event", (event, input) => stepKey(page.frame, event, input));
     Object.assign(page, {
       // Which frame the tab is in, where on its strip, and whether it is the one shown: what the
       // workspace records of it (windows.cjs, `inStripOrder`).
-      frameKey: () => frame,
-      tabIndex: () => frame.tabs.indexOf(page),
-      isSelectedTab: () => frame.selected === page,
+      frameKey: () => page.frame,
+      tabIndex: () => page.frame.tabs.indexOf(page),
+      isSelectedTab: () => page.frame.selected === page,
       isDestroyed: () => page.destroyed,
-      isFocused: () => !page.destroyed && frame.selected === page && frame.window.isFocused(),
-      isMinimized: () => frame.window.isMinimized(),
-      restore: () => frame.window.restore(),
-      getBounds: () => frame.window.getBounds(),
-      getNormalBounds: () => frame.window.getNormalBounds(),
+      isFocused: () =>
+        !page.destroyed && page.frame.selected === page && page.frame.window.isFocused(),
+      isMinimized: () => page.frame.window.isMinimized(),
+      restore: () => page.frame.window.restore(),
+      getBounds: () => page.frame.window.getBounds(),
+      getNormalBounds: () => page.frame.window.getNormalBounds(),
       show() {
         if (page.destroyed) return;
         select(page);
-        frame.window.show();
+        page.frame.window.show();
       },
       focus() {
         if (!page.destroyed) focusPage(page);
       },
       setMenu(menu) {
         page.menu = menu;
-        if (frame.selected === page && process.platform !== "darwin") {
-          frame.window.setMenu(menu);
-          layout(frame);
+        if (page.frame.selected === page && process.platform !== "darwin") {
+          page.frame.window.setMenu(menu);
+          layout(page.frame);
         }
       },
       // The tab's ✕, Close on an empty tab: asked first whether the app goes with it — the last
@@ -332,8 +339,19 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
   function finish(page) {
     if (page.destroyed) return;
     page.destroyed = true;
-    const frame = page.frame;
     pages.delete(page.webContents);
+    const frame = page.frame;
+    const next = takeOut(page);
+    page.emit("closed");
+    const settle = page.settle;
+    page.settle = undefined;
+    settle?.(true);
+    leave(frame, next);
+  }
+
+  /** `page` out of its frame's strip and view tree; answers the tab its frame selects next. */
+  function takeOut(page) {
+    const frame = page.frame;
     const ids = frame.tabs.map((one) => one.id);
     const next = selectedAfterClosing(ids, frame.selected?.id, page.id);
     frame.tabs.splice(frame.tabs.indexOf(page), 1);
@@ -345,10 +363,11 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
       }
     }
     if (frame.selected === page) frame.selected = undefined;
-    page.emit("closed");
-    const settle = page.settle;
-    page.settle = undefined;
-    settle?.(true);
+    return next;
+  }
+
+  /** The frame a tab left: `next` selected, or the frame gone with its last tab. */
+  function leave(frame, next) {
     if (frame.tabs.length === 0) {
       if (!frame.window.isDestroyed()) frame.window.destroy();
       return;
@@ -356,6 +375,80 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
     const chosen = frame.tabs.find((one) => one.id === next);
     if (chosen !== undefined) select(chosen);
     else refresh(frame);
+  }
+
+  /**
+   * `page` carried into `frame` at strip position `index` (its end when none), selected there: its
+   * view goes from one window's tree into the other's, and nothing is reloaded. The frame it left
+   * selects its neighbour, or goes when it held only this tab. The tab tells the workspace its
+   * place changed, as a window moved would.
+   *
+   * @upstream-differs AppKit's own tab moves, which upstream leaves to it
+   */
+  function moveTab(page, frame, index) {
+    if (page.destroyed || frame.window.isDestroyed()) return;
+    const from = page.frame;
+    if (from === frame) {
+      reorder(page, index ?? frame.tabs.length - 1);
+      return;
+    }
+    const next = takeOut(page);
+    page.frame = frame;
+    const at =
+      index === undefined ? frame.tabs.length : Math.max(0, Math.min(index, frame.tabs.length));
+    frame.tabs.splice(at, 0, page);
+    leave(from, next);
+    select(page);
+    page.emit("move");
+    page.emit("resize");
+  }
+
+  /** `page` to strip position `index` in its own frame. */
+  function reorder(page, index) {
+    const frame = page.frame;
+    const from = frame.tabs.indexOf(page);
+    if (from < 0) return;
+    const to = Math.max(0, Math.min(index, frame.tabs.length - 1));
+    if (from === to) return;
+    frame.tabs.splice(from, 1);
+    frame.tabs.splice(to, 0, page);
+    refresh(frame);
+    // The strip order is what the workspace writes.
+    page.emit("move");
+  }
+
+  /**
+   * Window ▸ Move Tab to New Window: the tab in a frame of its own, cascaded off the one it was in,
+   * and in front. A frame of one tab is that already.
+   *
+   * @upstream-differs AppKit's `moveTabToNewWindow:`, which upstream's menu takes from the system
+   */
+  function moveToNewWindow(page) {
+    if (page.destroyed || page.frame.tabs.length < 2) return;
+    const frame = newFrame(cascaded(page.frame.window.getBounds()));
+    moveTab(page, frame);
+    focusPage(page);
+  }
+
+  /**
+   * Window ▸ Merge All Windows: every frame's tabs into `page`'s frame, after its own, frame by
+   * frame in the order they were made, each keeping its strip order; `page` stays selected.
+   *
+   * @upstream-differs AppKit's `mergeAllWindows:`, which upstream's menu takes from the system
+   */
+  function mergeAll(page) {
+    if (page.destroyed) return;
+    const into = page.frame;
+    for (const frame of [...frames]) {
+      if (frame === into) continue;
+      for (const one of [...frame.tabs]) moveTab(one, into);
+    }
+    focusPage(page);
+  }
+
+  /** Where a frame cascaded off `bounds` stands. */
+  function cascaded(bounds) {
+    return { ...bounds, x: bounds.x + CASCADE, y: bounds.y + CASCADE };
   }
 
   /**
@@ -385,6 +478,16 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
     const page = frame?.tabs.find((one) => one.id === id);
     if (page !== undefined) void page.close();
   });
+  ipcMain.on("strip:move", (event, id, index) => {
+    const frame = strips.get(event.sender);
+    const page = frame?.tabs.find((one) => one.id === id);
+    if (page !== undefined && Number.isInteger(index)) reorder(page, index);
+  });
+  ipcMain.on("strip:menu", (event, id) => {
+    const frame = strips.get(event.sender);
+    const page = frame?.tabs.find((one) => one.id === id);
+    if (page !== undefined) tabMenu(page);
+  });
   ipcMain.on("strip:new", (event) => {
     const frame = strips.get(event.sender);
     if (frame?.selected !== undefined) newTab(frame.selected);
@@ -413,10 +516,17 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
       if (page?.frame !== undefined && !page.frame.window.isDestroyed()) page.frame.window.close();
     },
     frames: () => [...frames],
+    moveTab,
+    moveToNewWindow,
+    mergeAll,
+    /** Whether Move Tab to New Window and Merge All Windows have anything to do for `page`. */
+    canMove: (page) => page !== undefined && !page.destroyed && page.frame.tabs.length > 1,
+    canMerge: () => [...frames].filter((one) => one.tabs.length > 0).length > 1,
     /** What the strip's `+` and the app's quit call, given once the windows are registered. */
     connect: (handlers) => {
       newTab = handlers.newTab;
       quit = handlers.quit;
+      if (handlers.tabMenu !== undefined) tabMenu = handlers.tabMenu;
     },
   };
 }

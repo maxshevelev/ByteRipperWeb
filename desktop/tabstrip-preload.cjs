@@ -6,5 +6,7 @@ contextBridge.exposeInMainWorld("tabStrip", {
   onState: (callback) => ipcRenderer.on("strip:state", (_event, state) => callback(state)),
   select: (id) => ipcRenderer.send("strip:select", id),
   close: (id) => ipcRenderer.send("strip:close", id),
+  move: (id, index) => ipcRenderer.send("strip:move", id, index),
+  menu: (id) => ipcRenderer.send("strip:menu", id),
   newTab: () => ipcRenderer.send("strip:new"),
 });

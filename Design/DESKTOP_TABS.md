@@ -130,8 +130,14 @@ driven through what the phase changed.
   `tabEntry`, `groupedWindows`, `makeAll`), and a launch, a project opened and
   a project closed make them again in one window, in strip order, the shown one
   shown. Tested in `desktop/test/windows.test.cjs`.
-- [ ] **T3 — tabs between windows from the menu.** Move Tab to New Window, Merge
-  All Windows, reordering within the strip.
+- [x] **T3 — tabs between windows from the menu.** Window ▸ Move Tab to New
+  Window and Merge All Windows, and the same two with New Tab and Close Tab on
+  the tab's context menu (`tabs.cjs`: `moveTab`, `moveToNewWindow`,
+  `mergeAll`); a tab dragged along its strip takes its new place (`reorder`).
+  The view is carried between windows, nothing is reloaded. The menu items are
+  always enabled and do nothing where there is nothing to move: the page does
+  not know how many tabs its window has. Driven over the DevTools protocol on
+  2026-12-08: a tab moved out, merged back, reordered by a real drag.
 - [ ] **T4 — tabs dragged.** Onto another window's strip, and torn off into a new
   window.
 - [ ] **T5 — panes and panels into tabs.** Open in New Tab, and the New Tab strip

@@ -114,6 +114,9 @@ function fakeElectron() {
     isMinimized() {
       return false;
     }
+    getBounds() {
+      return { x: 10, y: 20, width: 1000, height: 740 };
+    }
     getContentBounds() {
       return { x: 0, y: 0, width: 1000, height: 700 };
     }
@@ -308,4 +311,63 @@ test("the strip takes a page's theme colours only as plain CSS colours, all of t
   assert.equal(stripColors({ ...theme, text: "red; background: url(x)" }), undefined);
   assert.equal(stripColors({ strip: "#000" }), undefined);
   assert.equal(stripColors(null), undefined);
+});
+
+// Design/DESKTOP_TABS.md, T3: tabs between frames and along the strip.
+test("Move Tab to New Window carries the tab, alive, into a frame of its own", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const first = page(frame);
+  const second = page(frame);
+  let moved = 0;
+  second.on("move", () => moved++);
+  frames.moveToNewWindow(second);
+  assert.notEqual(second.frame, frame);
+  assert.equal(second.isDestroyed(), false);
+  assert.deepEqual(second.frame.tabs, [second]);
+  assert.deepEqual(frame.tabs, [first]);
+  assert.equal(frame.selected, first);
+  assert.ok(second.frame.window.children.includes(second.view));
+  assert.ok(!frame.window.children.includes(second.view));
+  assert.ok(moved > 0, "the workspace hears the tab's place changed");
+  // A frame of one tab is a window of its own already.
+  const before = frames.frames().length;
+  frames.moveToNewWindow(first);
+  assert.equal(frames.frames().length, before);
+});
+
+test("Merge All Windows gathers every frame's tabs after the frame's own, and closes the rest", () => {
+  const { frames, page } = setUp();
+  const one = frames.newFrame();
+  const a = page(one);
+  const two = frames.newFrame();
+  const b = page(two);
+  const c = page(two);
+  const three = frames.newFrame();
+  const d = page(three);
+  frames.mergeAll(a);
+  assert.deepEqual(one.tabs, [a, b, c, d]);
+  assert.equal(one.selected, a);
+  assert.equal(two.window.isDestroyed(), true);
+  assert.equal(three.window.isDestroyed(), true);
+  for (const tab of [b, c, d]) assert.equal(tab.isDestroyed(), false);
+  assert.equal(frames.canMerge(), false);
+});
+
+test("a tab dragged along the strip takes its new place, and only within its own frame", () => {
+  const { electron, frames, page } = setUp();
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const b = page(frame);
+  const c = page(frame);
+  const move = electron.handlers.get("strip:move");
+  move({ sender: frame.strip.webContents }, c.id, 0);
+  assert.deepEqual(frame.tabs, [c, a, b]);
+  assert.equal(c.tabIndex(), 0);
+  move({ sender: frame.strip.webContents }, a.id, 99);
+  assert.deepEqual(frame.tabs, [c, b, a]);
+  const elsewhere = frames.newFrame();
+  const stranger = page(elsewhere);
+  move({ sender: frame.strip.webContents }, stranger.id, 0);
+  assert.deepEqual(frame.tabs, [c, b, a]);
 });

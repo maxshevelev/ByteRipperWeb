@@ -89,6 +89,10 @@ export interface DesktopBridge {
    * window with its last tab, the app with its last window.
    */
   closeTab?(): void;
+  /** Window ▸ Move Tab to New Window: this tab in a window of its own. Missing before tabs. */
+  moveTabToNewWindow?(): void;
+  /** Window ▸ Merge All Windows: every window's tabs into this one's. Missing before tabs. */
+  mergeAllWindows?(): void;
   /**
    * Whether this build can replace itself: an installed one can, a portable
    * `.exe` or an unpacked `.zip` has nothing to install over.

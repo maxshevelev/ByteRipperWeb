@@ -717,6 +717,8 @@
 "Name the piece that starts there" = "Название сегмента, который начинается там";
 "Name:" = "Имя:";
 "New File" = "Новый файл";
+"Move Tab to New Window" = "Переместить вкладку в новое окно";
+"Merge All Windows" = "Объединить все окна";
 "New Tab" = "Новая вкладка";
 "New Window" = "Новое окно";
 "Close Window" = "Закрыть окно";

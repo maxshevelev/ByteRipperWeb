@@ -60,9 +60,27 @@ const LEAVE_PROMPT = {
 };
 /** The tab strip's words, in the system's language: upstream's New Tab, and the tab's ✕. */
 const STRIP_WORDS = {
-  en: { lang: "en", newTab: "New Tab", closeTab: "Close Tab" },
-  ru: { lang: "ru", newTab: "Новая вкладка", closeTab: "Закрыть вкладку" },
-  de: { lang: "de", newTab: "Neuer Tab", closeTab: "Tab schließen" },
+  en: {
+    lang: "en",
+    newTab: "New Tab",
+    closeTab: "Close Tab",
+    moveTab: "Move Tab to New Window",
+    mergeAll: "Merge All Windows",
+  },
+  ru: {
+    lang: "ru",
+    newTab: "Новая вкладка",
+    closeTab: "Закрыть вкладку",
+    moveTab: "Переместить вкладку в новое окно",
+    mergeAll: "Объединить все окна",
+  },
+  de: {
+    lang: "de",
+    newTab: "Neuer Tab",
+    closeTab: "Tab schließen",
+    moveTab: "Tab in neues Fenster bewegen",
+    mergeAll: "Alle Fenster zusammenführen",
+  },
 };
 const ZOOM_STEP = 0.5;
 const ZOOM_MIN = -3;
@@ -431,7 +449,26 @@ app.whenReady().then(() => {
       ),
     ownFrames: ownFramesStore,
   });
-  frames.connect({ newTab: (beside) => windows.makeTab(beside), quit: () => void windows.quit() });
+  const words = STRIP_WORDS[app.getLocale().slice(0, 2)] ?? STRIP_WORDS.en;
+  frames.connect({
+    newTab: (beside) => windows.makeTab(beside),
+    quit: () => void windows.quit(),
+    // A tab's context menu on the strip (Design/DESKTOP_TABS.md, T3), in the system's language as
+    // the strip's words are.
+    tabMenu: (page) =>
+      Menu.buildFromTemplate([
+        { label: words.newTab, click: () => windows.makeTab(page) },
+        { type: "separator" },
+        {
+          label: words.moveTab,
+          enabled: frames.canMove(page),
+          click: () => frames.moveToNewWindow(page),
+        },
+        { label: words.mergeAll, enabled: frames.canMerge(), click: () => frames.mergeAll(page) },
+        { type: "separator" },
+        { label: words.closeTab, click: () => void page.close() },
+      ]).popup({ window: frames.windowOf(page) }),
+  });
   protocol.handle(SCHEME, (request) => {
     const file = fileFor(request.url);
     if (file === undefined) return new Response("Not found", { status: 404 });
@@ -613,6 +650,15 @@ app.whenReady().then(() => {
   ipcMain.on("tab:new", (event) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
     if (page !== undefined) windows.makeTab(page);
+  });
+  // Window ▸ Move Tab to New Window and Merge All Windows (T3).
+  ipcMain.on("tab:move-to-new-window", (event) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) frames.moveToNewWindow(page);
+  });
+  ipcMain.on("tab:merge-all", (event) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) frames.mergeAll(page);
   });
   ipcMain.on("tab:close", (event) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;

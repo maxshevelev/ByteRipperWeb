@@ -6,6 +6,8 @@
 @covers menu.file.new
 @covers menu.file.new-window
 @covers menu.file.new-tab
+@covers menu.window.move-tab
+@covers menu.window.merge-all
 @covers menu.file.open
 @covers menu.file.compare-with
 @covers menu.file.close
@@ -38,7 +40,7 @@ The second pane is optional. Nothing needs a second file except the comparison i
 
 ## One job per [[edition:browser tab||tab]]
 
-[[edition:There are no tabs inside the app and no second window: **one workspace is one browser tab**. That is how several boards are kept apart on one screen — open the app in another tab and it has its own pair of panes, its own bookmarks and its own undo: BIOS dumps compared in one tab, EC dumps in the next.||There are tabs and windows: **File ▸ New Tab** ([[key:newTab]]), or **+** on the strip of tabs along the top of the window, opens an empty tab beside the one in front, and **File ▸ New Window** ([[key:newWindow]]) opens another window, set slightly below and to the right of the window in front; one that would reach under the taskbar or past the edge of the screen starts again at the top or at the left. That is how several boards are kept apart on one screen — each tab has its own pair of panes, its own bookmarks and its own undo: BIOS dumps compared in one tab, EC dumps in the next. A click on a tab in the strip brings it to the front, as do [[key:nextTab]] and [[key:previousTab]]. Launching the application while it is running opens no second copy of it; the window in front is brought forward instead.]]
+[[edition:There are no tabs inside the app and no second window: **one workspace is one browser tab**. That is how several boards are kept apart on one screen — open the app in another tab and it has its own pair of panes, its own bookmarks and its own undo: BIOS dumps compared in one tab, EC dumps in the next.||There are tabs and windows: **File ▸ New Tab** ([[key:newTab]]), or **+** on the strip of tabs along the top of the window, opens an empty tab beside the one in front, and **File ▸ New Window** ([[key:newWindow]]) opens another window, set slightly below and to the right of the window in front; one that would reach under the taskbar or past the edge of the screen starts again at the top or at the left. That is how several boards are kept apart on one screen — each tab has its own pair of panes, its own bookmarks and its own undo: BIOS dumps compared in one tab, EC dumps in the next. A click on a tab in the strip brings it to the front, as do [[key:nextTab]] and [[key:previousTab]]. Drag a tab along the strip to change the order. **Window ▸ Move Tab to New Window** puts the current tab in a window of its own, and **Window ▸ Merge All Windows** gathers the tabs of every window into this one; both are also on the menu a right-click on a tab opens. Launching the application while it is running opens no second copy of it; the window in front is brought forward instead.]]
 
 Each pane header names its file and whether it has unsaved changes; the status line below it gives the size. The ✕ in the header closes that pane and leaves the other one open.
 
