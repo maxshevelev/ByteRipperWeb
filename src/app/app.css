@@ -83,7 +83,7 @@ textarea,
      another, and the row reads as boxes of different sizes. The icon buttons and
      the two pop-ups all read this. */
   --toolbar-control-height: 30px;
-  --toolbar-glyph: color-mix(in srgb, var(--text) 70%, var(--surface-raised));
+  --toolbar-glyph: color-mix(in srgb, var(--text) 58%, var(--surface-raised));
   grid-row: 1;
   display: flex;
   align-items: center;
