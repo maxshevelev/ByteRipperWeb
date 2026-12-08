@@ -141,12 +141,15 @@
       .tab.making-room {
         transition: transform 150ms ease;
       }
-      .tab.dragging.out {
-        visibility: hidden;
-      }
       .tab.dragging {
         z-index: 2;
         transition: none;
+      }
+      .tab.dragging.snapping {
+        transition: transform 140ms ease-out;
+      }
+      .tab.dragging.gone {
+        visibility: hidden;
       }
       /* The + is drawn, not typed: a font's + sits off the middle of the circle behind it. */
       .new {
@@ -208,7 +211,7 @@
           // and the release never hears its click.
           element.addEventListener("mousedown", (event) => {
             if (event.button !== 0 || event.target.closest("button") !== null) return;
-            drag = { id: tab.id, x: event.clientX, y: event.clientY, moved: false };
+            drag = { id: tab.id, x: event.clientX, y: event.clientY, moved: false, out: false };
             if (tab.id !== state.selected) window.tabStrip.select(tab.id);
           });
           // The tab's own menu: Move Tab to New Window, Merge All Windows, Close Tab.
@@ -244,6 +247,10 @@
       const dragged = () => tabs().find((one) => one.dataset.id === String(drag?.id));
       /** How far off the strip, up or down, a dragged tab is pulled out of it. */
       const OUT = 24;
+      /** How long a tab takes to come off its strip or back onto it, in ms. */
+      const SNAP = 140;
+      /** How much of a pull up or down a tab on its strip follows. */
+      const PULL = 0.3;
       /** The place for a tab from another window let go at `x` across this strip (T4). */
       // `x` is across the strip's own page, which lays the tabs out from its left edge unzoomed:
       // offsetLeft is measured from there too.
@@ -303,15 +310,6 @@
         // Past the last tab the + goes along, just right of the tab, as far as the strip reaches.
         const add = strip.querySelector(".new");
         const room = add === null ? 0 : strip.clientWidth - add.offsetLeft - add.offsetWidth - 8;
-        const shift = Math.min(Math.max(event.clientX - drag.x, first - home), end - home + room);
-        // Off the strip it follows the pointer up and down as well.
-        const rise = drag.out ? event.clientY - drag.y : 0;
-        element.style.transform = `translate(${shift}px, ${rise}px)`;
-        if (add !== null) {
-          const past = Math.max(0, home + shift - end);
-          add.classList.add("following");
-          add.style.transform = past === 0 ? "" : `translateX(${past}px)`;
-        }
         // Pulled off the strip, up or down: the tab is out, and the others close the gap.
         // Off the window to either side is out too, at the strip's height as well: that is where
         // another window's strip lies when the two stand side by side.
@@ -320,10 +318,35 @@
           event.clientY > strip.clientHeight + OUT ||
           event.clientX < 0 ||
           event.clientX > window.innerWidth;
-        // Out, the tab is a picture of its own following the pointer, beyond the window too.
-        if (out !== drag.out) window.tabStrip.out(out);
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        // On the strip the tab gives a little to a pull up or down; out, it is where the pointer is.
+        const shift = out ? dx : Math.min(Math.max(dx, first - home), end - home + room);
+        const rise = out ? dy : dy * PULL;
+        if (out !== drag.out) {
+          // Coming off or back, the tab glides to where it goes rather than jumping there; off,
+          // it then hands over to its picture, which follows the pointer beyond the window too.
+          clearTimeout(drag.snap);
+          element.classList.add("snapping");
+          if (!out) {
+            element.classList.remove("gone");
+            window.tabStrip.out(false);
+          }
+          drag.snap = setTimeout(() => {
+            element.classList.remove("snapping");
+            if (drag?.out === true) {
+              element.classList.add("gone");
+              window.tabStrip.out(true);
+            }
+          }, SNAP);
+        }
         drag.out = out;
-        element.classList.toggle("out", drag.out);
+        element.style.transform = `translate(${shift}px, ${rise}px)`;
+        if (add !== null) {
+          const past = Math.max(0, home + shift - end);
+          add.classList.add("following");
+          add.style.transform = past === 0 || out ? "" : `translateX(${past}px)`;
+        }
         drag.target = indexAt(event.clientX);
         // Out, it has left the strip: the tabs after it and the + close up over its place.
         makeRoom(element, drag.out ? tabs().length - 1 : drag.target);
@@ -373,7 +396,7 @@
         }
         for (const one of [...tabs(), strip.querySelector(".new")]) {
           if (one === null) continue;
-          one.classList.remove("dragging", "making-room", "following", "out");
+          one.classList.remove("dragging", "making-room", "following", "snapping", "gone");
           one.style.transform = "";
         }
       };
