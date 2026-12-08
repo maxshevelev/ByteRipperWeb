@@ -37,10 +37,17 @@
         user-select: none;
         -webkit-user-select: none;
       }
+      /* While a tab is dragged the strip's view covers the whole window, so the tab can be pulled
+         off it and drawn there: everything but the strip itself is see-through. */
+      html.lifted,
+      html.lifted body {
+        background: transparent;
+      }
       #strip {
         display: flex;
         align-items: flex-end;
-        height: 100%;
+        height: 34px;
+        background: var(--strip);
         box-sizing: border-box;
         padding: 5px 8px 0;
       }
@@ -270,6 +277,11 @@
         }
         // Five pixels in any direction: a tab is torn off by pulling it straight down too.
         if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+        if (!drag.moved) {
+          // The strip's view takes the whole window while the tab is dragged (tabs.cjs, `lift`).
+          document.documentElement.classList.add("lifted");
+          window.tabStrip.lift(true);
+        }
         drag.moved = true;
         const element = dragged();
         if (element === undefined) return;
@@ -284,7 +296,9 @@
         const add = strip.querySelector(".new");
         const room = add === null ? 0 : strip.clientWidth - add.offsetLeft - add.offsetWidth - 8;
         const shift = Math.min(Math.max(event.clientX - drag.x, first - home), end - home + room);
-        element.style.transform = `translateX(${shift}px)`;
+        // Off the strip it follows the pointer up and down as well.
+        const rise = drag.out ? event.clientY - drag.y : 0;
+        element.style.transform = `translate(${shift}px, ${rise}px)`;
         if (add !== null) {
           const past = Math.max(0, home + shift - end);
           add.classList.add("following");
@@ -316,6 +330,10 @@
       };
       /** Every tab back where the strip puts it. */
       const settle = () => {
+        if (document.documentElement.classList.contains("lifted")) {
+          document.documentElement.classList.remove("lifted");
+          window.tabStrip.lift(false);
+        }
         for (const one of [...tabs(), strip.querySelector(".new")]) {
           if (one === null) continue;
           one.classList.remove("dragging", "making-room", "following", "out");

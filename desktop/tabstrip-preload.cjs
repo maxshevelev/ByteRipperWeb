@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("tabStrip", {
   close: (id) => ipcRenderer.send("strip:close", id),
   move: (id, index) => ipcRenderer.send("strip:move", id, index),
   drop: (id, x, y) => ipcRenderer.send("strip:drop", id, x, y),
+  lift: (up) => ipcRenderer.send("strip:lift", up === true),
   menu: (id) => ipcRenderer.send("strip:menu", id),
   newTab: () => ipcRenderer.send("strip:new"),
 });

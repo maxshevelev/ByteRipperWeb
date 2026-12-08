@@ -175,7 +175,8 @@ function makeFrames({
     if (frame.window.isDestroyed()) return;
     const { width, height } = frame.window.getContentBounds();
     const placed = frameLayout(width, height);
-    frame.strip.setBounds(placed.strip);
+    // A tab dragged: the strip's view over the whole window, the tab drawn wherever it is pulled.
+    frame.strip.setBounds(frame.lifted ? { x: 0, y: 0, width, height } : placed.strip);
     frame.selected?.view.setBounds(placed.page);
   }
 
@@ -187,7 +188,8 @@ function makeFrames({
     if (was !== page) {
       if (was !== undefined && !was.destroyed) frame.window.contentView.removeChildView(was.view);
       frame.selected = page;
-      frame.window.contentView.addChildView(page.view);
+      // Under the strip, which lies over it whole while a tab is dragged (`strip:lift`).
+      frame.window.contentView.addChildView(page.view, 0);
     }
     // The menu bar comes and goes with a tab's menu, and the content area with it, which Electron
     // reports as no resize: the views are laid out again after it.
@@ -211,6 +213,8 @@ function makeFrames({
         preload: strip.preload,
       },
     });
+    // See-through where the strip draws nothing, for while it covers the window (`strip:lift`).
+    view.setBackgroundColor?.("#00000000");
     const frame = { window, strip: view, tabs: [], selected: undefined };
     frames.add(frame);
     strips.set(view.webContents, frame);
@@ -628,6 +632,12 @@ function makeFrames({
     const page = stripTab(event, id);
     if (page !== undefined && Number.isFinite(x) && Number.isFinite(y))
       void dropTab(page, { x, y });
+  });
+  ipcMain.on("strip:lift", (event, up) => {
+    const frame = strips.get(event.sender);
+    if (frame === undefined || frame.window.isDestroyed()) return;
+    frame.lifted = up === true;
+    layout(frame);
   });
   ipcMain.on("strip:menu", (event, id) => {
     const page = stripTab(event, id);
