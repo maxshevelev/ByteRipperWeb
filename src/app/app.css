@@ -103,8 +103,14 @@ textarea,
   --panel-head-surface: var(--surface-raised);
 }
 
+/* The selected tab and the heads under it: the page's surface, a step brighter, so the tabs stand
+   out from the band; the panes and the panels keep their own. */
+:root {
+  --shell-tab-surface: color-mix(in srgb, var(--surface) 90%, white);
+}
+
 :root[style*="--shell-tabs-gap"] {
-  --panel-head-surface: var(--surface);
+  --panel-head-surface: var(--shell-tab-surface);
 }
 
 /* In the desktop shell the strip of tabs lies under the toolbar, over this room, one band with

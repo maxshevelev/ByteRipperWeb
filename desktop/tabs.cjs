@@ -407,7 +407,13 @@ function makeFrames({
   function tellGap(page) {
     if (page.destroyed || page.webContents.isDestroyed()) return;
     const zoom = page.webContents.getZoomFactor?.() ?? 1;
-    page.webContents.send("tabs:gap", stripHeight / zoom);
+    // Up to where the strip ends, a whole pixel of the window: the page's room and the strip's view
+    // end on one line, with nothing of the page's between the tab and what is under it.
+    const gap =
+      page.toolbarCss === undefined || page.toolbarAt === undefined
+        ? stripHeight / zoom
+        : (page.toolbarAt + stripHeight) / zoom - page.toolbarCss;
+    page.webContents.send("tabs:gap", gap);
   }
 
   /** A frame of its own, at `bounds`. */
@@ -1184,8 +1190,10 @@ function makeFrames({
     setToolbar(page, bottom) {
       if (page.destroyed || !Number.isFinite(bottom) || bottom < 0 || bottom > 1000) return;
       const zoom = page.webContents.getZoomFactor?.() ?? 1;
-      // Down to the pixel: the strip overlaps the toolbar's last fraction rather than leave a gap.
-      page.toolbarAt = Math.floor(bottom * zoom);
+      // From the next whole pixel: the toolbar's last fraction and the room under it are the band's
+      // colour either way (app.css), and the strip starts on a pixel of the window.
+      page.toolbarCss = bottom;
+      page.toolbarAt = Math.ceil(bottom * zoom);
       tellGap(page);
       if (page.frame.selected === page) {
         layout(page.frame);

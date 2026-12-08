@@ -521,12 +521,12 @@ export function publishTabColors(): void {
   if (bridge?.setTabColors === undefined) return;
   const send = () => {
     const style = getComputedStyle(document.documentElement);
-    const read = (name: string) => style.getPropertyValue(name).trim();
+    const read = (name: string) => resolvedColor(style.getPropertyValue(name).trim());
     bridge.setTabColors?.({
       // The menu, the toolbar and the strip of tabs are one band, a shade under the page
-      // (app.css, the shell's toolbar); the selected tab is the page's surface, which it runs into.
+      // (app.css, the shell's toolbar); the selected tab is the heads' surface, which it runs into.
       strip: read("--surface-sunken"),
-      tab: read("--surface"),
+      tab: read("--shell-tab-surface"),
       border: read("--border"),
       text: read("--text"),
       muted: read("--text-muted"),
@@ -538,6 +538,19 @@ export function publishTabColors(): void {
     attributeFilter: ["data-theme"],
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", send);
+}
+
+/**
+ * `color` — any CSS colour, a mix among them — as `#rrggbb`, which the shell takes: drawn and read
+ * back as a pixel, since a mixed colour computes to `color(srgb …)`.
+ */
+function resolvedColor(color: string): string {
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (context === null) return color;
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /**
