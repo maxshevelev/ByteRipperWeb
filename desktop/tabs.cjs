@@ -95,10 +95,20 @@ function tabStep(input) {
  * @param deps.frameOptions the `BrowserWindow` options of a frame at `bounds` (or the launch size)
  * @param deps.strip `{ file, preload }`: the strip's page and its preload
  * @param deps.words the strip's words in the system's language: `{ newTab, closeTab }`
+ * @param deps.cascade where a frame cascaded off `bounds` stands, kept on its display (windows.cjs,
+ *   `cascadeFrom`, as New Window cascades)
  * @param deps.newTab makes a tab beside the page given, selected
  * @param deps.quit the app's quit walk, for the last frame closing
  */
-function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, strip, words }) {
+function makeFrames({
+  BrowserWindow,
+  WebContentsView,
+  ipcMain,
+  frameOptions,
+  strip,
+  words,
+  cascade = (bounds) => ({ ...bounds, x: bounds.x + CASCADE, y: bounds.y + CASCADE }),
+}) {
   /** Every frame, and each page by its contents. */
   const frames = new Set();
   const pages = new Map();
@@ -386,7 +396,7 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
    * @upstream-differs AppKit's own tab moves, which upstream leaves to it
    */
   function moveTab(page, frame, index) {
-    if (page.destroyed || frame.window.isDestroyed()) return;
+    if (page.destroyed || frame.window.isDestroyed() || busy(page)) return;
     const from = page.frame;
     if (from === frame) {
       reorder(page, index ?? frame.tabs.length - 1);
@@ -425,7 +435,8 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
    */
   function moveToNewWindow(page) {
     if (page.destroyed || page.frame.tabs.length < 2) return;
-    const frame = newFrame(cascaded(page.frame.window.getBounds()));
+    if (busy(page)) return;
+    const frame = newFrame(cascade(page.frame.window.getBounds()));
     moveTab(page, frame);
     focusPage(page);
   }
@@ -440,15 +451,17 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
     if (page.destroyed) return;
     const into = page.frame;
     for (const frame of [...frames]) {
-      if (frame === into) continue;
+      // A frame closing, or one with a tab asking about its work, is left as it is: its question
+      // and the dialogs over it stay where the reader is answering them.
+      if (frame === into || frame.closing || frame.tabs.some(busy)) continue;
       for (const one of [...frame.tabs]) moveTab(one, into);
     }
     focusPage(page);
   }
 
-  /** Where a frame cascaded off `bounds` stands. */
-  function cascaded(bounds) {
-    return { ...bounds, x: bounds.x + CASCADE, y: bounds.y + CASCADE };
+  /** A tab whose page is answering whether it may close, and so not to be carried anywhere. */
+  function busy(page) {
+    return page.closing !== undefined;
   }
 
   /**
@@ -462,7 +475,18 @@ function makeFrames({ BrowserWindow, WebContentsView, ipcMain, frameOptions, str
       quit();
       return;
     }
+    frame.closing = true;
+    try {
+      await closeTabsOf(frame);
+    } finally {
+      frame.closing = false;
+    }
+  }
+
+  async function closeTabsOf(frame) {
     for (const page of [...frame.tabs]) {
+      // A tab carried to another window while an earlier one asked is no longer this frame's.
+      if (page.destroyed || page.frame !== frame) continue;
       select(page);
       if (!(await closeAsking(page))) return;
     }

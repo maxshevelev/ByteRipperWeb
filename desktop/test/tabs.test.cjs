@@ -371,3 +371,27 @@ test("a tab dragged along the strip takes its new place, and only within its own
   move({ sender: frame.strip.webContents }, stranger.id, 0);
   assert.deepEqual(frame.tabs, [c, b, a]);
 });
+
+test("a merge leaves alone a frame whose tab is asking, and closing it never closes a tab moved away", async () => {
+  const { frames, page } = setUp();
+  const front = frames.newFrame();
+  const here = page(front);
+  const closing = frames.newFrame();
+  const asking = page(closing);
+  const other = page(closing);
+  // The first tab's page takes its time over its question.
+  asking.webContents.close = () => {};
+  closing.window.close();
+  await new Promise((resolve) => setImmediate(resolve));
+  frames.mergeAll(here);
+  assert.deepEqual(front.tabs, [here], "the closing frame is not merged");
+  frames.moveTab(asking, front);
+  assert.equal(asking.frame, closing, "a tab asking is not carried");
+  // Carried away by hand, the other tab is not closed when the frame's close goes on.
+  frames.moveTab(other, front);
+  asking.webContents.destroyed = true;
+  asking.webContents.emit("destroyed");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(other.isDestroyed(), false);
+  assert.equal(other.frame, front);
+});

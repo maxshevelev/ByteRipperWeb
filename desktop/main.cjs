@@ -416,6 +416,9 @@ app.whenReady().then(() => {
       preload: path.join(__dirname, "tabstrip-preload.cjs"),
     },
     words: STRIP_WORDS[app.getLocale().slice(0, 2)] ?? STRIP_WORDS.en,
+    // Move Tab to New Window cascades as New Window does, kept on the display.
+    cascade: (bounds) =>
+      appWindows.cascadeFrom(bounds, screen.getDisplayMatching(bounds).workArea) ?? bounds,
   });
   windows = appWindows.register({
     BrowserWindow,

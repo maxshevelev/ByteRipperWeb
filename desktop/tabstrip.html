@@ -209,6 +209,10 @@
       window.addEventListener("mousemove", (event) => {
         if (drag === undefined) return;
         if ((event.buttons & 1) === 0) {
+          // The button went up outside the strip: the gesture is dropped, the tab put back.
+          const element = dragged();
+          element?.classList.remove("dragging");
+          if (element !== undefined) element.style.transform = "";
           drag = undefined;
           return;
         }
