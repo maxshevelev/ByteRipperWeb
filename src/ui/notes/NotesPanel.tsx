@@ -27,6 +27,7 @@ import { hexExtent } from "@/core/hexText/hexText";
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { shortcutFromKeyEvent } from "@/core/keyBindings/webKeys";
 import { L } from "@/core/localization/localization";
+import { ownWindowKind } from "@/platform/desktop/desktopWindows";
 import {
   agentAnnotationStore,
   arrangeAnnotations,
@@ -598,14 +599,18 @@ export function NotesPanel() {
         if (event.target === event.currentTarget) undoKeys(event);
       }}
     >
-      <DockPanelHeader
-        glyph={<NotesGlyph />}
-        title={L("Annotations")}
-        closeLabel=""
-        onClose={undefined}
-      >
-        <HelpButton link={topicLink(TOPIC.notes)} shape="inline" />
-      </DockPanelHeader>
+      {/* A tab of the desktop shell has no header, as upstream's window has none: the strip names
+          it and the toolbar carries the help (the owner's decision, 2026-12-09). */}
+      {ownWindowKind() === "notes" ? null : (
+        <DockPanelHeader
+          glyph={<NotesGlyph />}
+          title={L("Annotations")}
+          closeLabel=""
+          onClose={undefined}
+        >
+          <HelpButton link={topicLink(TOPIC.notes)} shape="inline" />
+        </DockPanelHeader>
+      )}
       {/* What the panel shows with no annotation in it: what goes here, and how to make one,
           in the middle of the panel.
           @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesEmptyView

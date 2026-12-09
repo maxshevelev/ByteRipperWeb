@@ -164,7 +164,9 @@
     --surface: #1b1b1f;
     --surface-raised: #26262b;
     --surface-sunken: #141417;
-    --shell-band: #141417;
+    /* Black: the menu, the toolbar and the tabs on it, for the tabs to stand out (the owner's
+       decision, 2026-12-09). */
+    --shell-band: #000000;
     --border: #37373e;
     --border-strong: #4e4e57;
     --text: #ececee;
@@ -255,7 +257,7 @@
   --surface: #1b1b1f;
   --surface-raised: #26262b;
   --surface-sunken: #141417;
-  --shell-band: #141417;
+  --shell-band: #000000;
   --border: #37373e;
   --border-strong: #4e4e57;
   --text: #ececee;
