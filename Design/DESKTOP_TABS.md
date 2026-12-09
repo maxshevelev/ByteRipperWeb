@@ -158,7 +158,7 @@ driven through what the phase changed.
   while a pane or a panel is dragged. Whatever a page hands over (`window:new`
   with a handover: a pane, a part's panel, files dropped on the strip, files
   the system opens with the app while the window at hand is busy) opens in a
-  tab beside the one that asked, selected, as upstream's `openInNewTab` does;
+  tab of the window of the one that asked, selected, as upstream's `openInNewTab` does;
   File ▸ New Window, which hands nothing over, stays a window. The words are
   upstream's: Open in New Tab, Move to New Tab, Duplicate to New Tab.
   A tab's menu on the strip speaks the app's language, not the system's (the
@@ -166,10 +166,13 @@ driven through what the phase changed.
   window's buttons — in the app's theme (`nativeTheme.themeSource` from the
   page's theme setting).
 - **The Annotations as a tab** (the owner's decision, 2026-12-09), as upstream's
-  `NotesWindowController` is: one for the app, opened beside the tab it was asked
+  `NotesWindowController` is: one for the app, opened in the window of the tab it was asked
   from or raised where it is, closed as a tab; its picture before its name on the
   strip, and a toolbar in the dumps' place (Back and Forward, the help, the Agent
   button), which T8 makes data like the dumps'. The rest is G130.
+- **A new tab goes last** (the owner's decision, 2026-12-09): File ▸ New Tab, the
+  strip's `+`, Open in New Tab and the Annotations each add their tab after every
+  tab of the window, as a Mac's tab bar does, not beside the tab asked from.
 - [ ] **T6 — the rest.** These cannot wait until after the work, because every
   phase above changes what they say:
   - The agent lists tabs and addresses them.

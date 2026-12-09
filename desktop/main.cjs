@@ -427,7 +427,8 @@ function createWindow(bounds, launch, shown = true) {
 
 /**
  * A tab of the workspace (Design/DESKTOP_TABS.md): the page in a view of its own, in a frame of its
- * own at the bounds given — or, `beside` a tab, the next tab of that one's frame.
+ * own at the bounds given — or, `beside` a tab, the last tab of that one's frame: a new tab goes
+ * after every tab there is, as a Mac's do (the owner's decision, 2026-12-09).
  */
 function createPage(bounds, launch, shown = true, beside = undefined) {
   const view = new WebContentsView({ webPreferences: PAGE_PREFERENCES });
@@ -435,7 +436,7 @@ function createPage(bounds, launch, shown = true, beside = undefined) {
   view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff");
   const frame =
     beside !== undefined && !beside.isDestroyed() ? beside.frame : frames.newFrame(bounds, shown);
-  const page = frames.attach(frame, view, beside, launch?.own);
+  const page = frames.attach(frame, view, frame.tabs.at(-1), launch?.own);
   preparePage(view.webContents, () => page, launch);
   return page;
 }
@@ -756,7 +757,7 @@ app.whenReady().then(() => {
   // the kind, or bring it forward, at what the page names.
   ipcMain.on("window:own", (event, kind, message) => {
     if (!fromApp(event) || typeof kind !== "string") return;
-    // A tab of the kind opens beside the tab it was asked from.
+    // A tab of the kind opens in the window of the tab it was asked from, after its last tab.
     windows.openOwn(kind, ownMessage(message), true, frames.pageOf(event.sender));
   });
 
