@@ -2506,6 +2506,29 @@ export function AppShell() {
   useEffect(() => {
     document.documentElement.toggleAttribute("data-empty-tab", emptyTab);
   }, [emptyTab]);
+  // The window's layout changed — a file opened, a New File made, a second pane come or gone: the
+  // active pane's dump takes the keyboard, so typing goes into the file at once. Not when the
+  // focus is somewhere the reader types or moves of their own — a field, a dialog, a list.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.apply
+  const layoutKey = panes.join(",");
+  useEffect(() => {
+    if (layoutKey === "") return;
+    const frame = requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (
+        now instanceof HTMLElement &&
+        (now.isContentEditable ||
+          now.closest('input, textarea, select, [role="dialog"], [role="tree"], [role="grid"]') !==
+            null)
+      ) {
+        return;
+      }
+      document
+        .querySelector<HTMLElement>(".hex-pane[data-active] .hex-scroller")
+        ?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [layoutKey]);
   /** The one open pane of a single-file workspace, when there is exactly one. */
   const lone = panes.length === 1 ? panes[0] : undefined;
 
