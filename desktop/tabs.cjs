@@ -54,6 +54,12 @@ const COLOR_NAMES = ["strip", "tab", "border", "text", "muted"];
 const MENU_COLOR_NAMES = ["menu", "menuBorder", "selection", "faint"];
 const COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\))$/i;
 
+/**
+ * The room round the picture of a dragged tab for the shadow it draws itself, in the window's
+ * pixels: the picture's window is this much larger on every side.
+ */
+const GHOST_MARGIN = 12;
+
 /** The colours in `given` the strip takes, or nothing when one is missing or not a colour. */
 function stripColors(given) {
   if (given === null || typeof given !== "object") return undefined;
@@ -916,7 +922,7 @@ function makeFrames({
   }
 
   /** The picture drawn as the strip draws the tab: its title on the theme's tab colour. */
-  function ghostPage(page, width, height) {
+  function ghostPage(page, width, height, margin = 0) {
     const colors = page?.colors ?? {};
     const tab = colors.tab ?? "#f6f6f7";
     const text = colors.text ?? "#1b1b1f";
@@ -926,11 +932,14 @@ function makeFrames({
       (one) => `&#${one.charCodeAt(0)};`
     );
     return (
-      '<!doctype html><meta charset="utf-8"><body style="margin:0;overflow:hidden;' +
+      // The shadow is the picture's own, in the margin round the tab: a transparent window has
+      // none from Windows, and one from the system would differ between the two.
+      `<!doctype html><meta charset="utf-8"><body style="margin:0;padding:${margin}px;overflow:hidden;` +
       "background:transparent;font:12px system-ui,'Segoe UI',sans-serif\">" +
       `<div style="box-sizing:border-box;width:${width}px;height:${height}px;padding:0 12px;` +
       `display:flex;align-items:center;background:${tab};color:${text};` +
       `border:1px solid ${border};border-radius:8px;` +
+      "box-shadow:0 3px 10px rgb(0 0 0 / 0.28),0 1px 3px rgb(0 0 0 / 0.18);" +
       'white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
       `<span style="overflow:hidden;text-overflow:ellipsis">${title}</span></div>`
     );
@@ -952,7 +961,7 @@ function makeFrames({
         resizable: false,
         focusable: false,
         skipTaskbar: true,
-        hasShadow: true,
+        hasShadow: false,
         alwaysOnTop: true,
         show: false,
         webPreferences: {
@@ -986,13 +995,19 @@ function makeFrames({
 
   function loadGhost(mine) {
     const window = ghostWindowNow();
-    window.setBounds({ x: 0, y: 0, width: mine.width, height: mine.height });
+    window.setBounds({
+      x: 0,
+      y: 0,
+      width: mine.width + 2 * GHOST_MARGIN,
+      height: mine.height + 2 * GHOST_MARGIN,
+    });
     // Drawn at the strip's zoom, as the tab it is a picture of: its size in the picture's pixels.
     window.webContents?.setZoomFactor?.(mine.zoom ?? 1);
     const html = ghostPage(
       mine.page,
       mine.width / (mine.zoom ?? 1),
-      mine.height / (mine.zoom ?? 1)
+      mine.height / (mine.zoom ?? 1),
+      GHOST_MARGIN / (mine.zoom ?? 1)
     );
     mine.loaded = window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).then(
       () => true,
@@ -1029,7 +1044,10 @@ function makeFrames({
     function follow() {
       if (ghost !== mine || window.isDestroyed()) return;
       const point = cursor();
-      window.setPosition(Math.round(point.x - mine.grab.x), Math.round(point.y - mine.grab.y));
+      window.setPosition(
+        Math.round(point.x - mine.grab.x - GHOST_MARGIN),
+        Math.round(point.y - mine.grab.y - GHOST_MARGIN)
+      );
       // The strip it is over makes room where it would go in; told again only when that moves.
       const over = stripUnder(point, mine.frame);
       if (over !== mine.over) {
