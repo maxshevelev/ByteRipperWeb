@@ -285,17 +285,27 @@ function makeFrames({
   }
 
   /** Shows `page` in its frame: its view under the strip, its menu, its title. */
-  function select(page) {
+  function select(page, keepBehind = false) {
     const frame = page.frame;
     if (page.destroyed || frame.window.isDestroyed()) return;
     const was = frame.selected;
     if (was !== page) {
-      // Shown at once, a tab just made too: the toolbar is the window's (T8), and stays while
-      // the page draws.
-      if (was !== undefined && !was.destroyed) frame.window.contentView.removeChildView(was.view);
+      // A tab brought forward under a drag keeps the page the drag came from in the window,
+      // under the new one: a view taken out of its window ends the drag it began. Any other
+      // change lets it go, unless it is the one coming forward.
+      if (!keepBehind) dropBehind(frame, page);
+      if (keepBehind && frame.behind === undefined && was !== undefined && !was.destroyed) {
+        frame.behind = was;
+      } else if (was !== undefined && !was.destroyed && was !== frame.behind) {
+        // Shown at once, a tab just made too: the toolbar is the window's (T8), and stays
+        // while the page draws.
+        frame.window.contentView.removeChildView(was.view);
+      }
       frame.selected = page;
-      // Under the strip, which lies over it whole while a tab is dragged (`strip:lift`).
-      frame.window.contentView.addChildView(page.view, 0);
+      // Under the strip, which lies over it whole while a tab is dragged (`strip:lift`); over
+      // the page kept behind, which stays at the bottom. That one is in the window already.
+      if (frame.behind === page) frame.behind = undefined;
+      else frame.window.contentView.addChildView(page.view, frame.behind === undefined ? 0 : 1);
     }
     tellBar(frame);
     // The menu bar comes and goes with a tab's menu, and the content area with it, which Electron
@@ -306,6 +316,19 @@ function makeFrames({
     if (frame.window.isFocused()) {
       page.webContents.focus();
       if (was !== page) page.emit("focus");
+    }
+  }
+
+  /** The page kept under the selected one by a drag (`select`) out of the window, but `except`. */
+  function dropBehind(frame, except) {
+    const behind = frame.behind;
+    if (behind === undefined || behind === except) return;
+    frame.behind = undefined;
+    if (behind.destroyed || frame.window.isDestroyed()) return;
+    try {
+      frame.window.contentView.removeChildView(behind.view);
+    } catch {
+      // A view already out of the tree.
     }
   }
 
@@ -800,6 +823,7 @@ function makeFrames({
       }
     }
     if (frame.selected === page) frame.selected = undefined;
+    if (frame.behind === page) frame.behind = undefined;
     return next;
   }
 
@@ -1229,9 +1253,12 @@ function makeFrames({
     }
   }
 
-  ipcMain.on("strip:select", (event, id) => {
+  // `spring`: brought forward under a drag held over its tab, the drag going on into it.
+  ipcMain.on("strip:select", (event, id, spring) => {
     const page = stripTab(event, id);
-    if (page !== undefined) focusPage(page);
+    if (page === undefined) return;
+    if (spring === true) select(page, true);
+    else focusPage(page);
   });
   ipcMain.on("strip:close", (event, id) => {
     const page = stripTab(event, id);

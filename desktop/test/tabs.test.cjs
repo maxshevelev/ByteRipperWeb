@@ -127,7 +127,11 @@ function fakeElectron() {
       this.focused = true;
       this.children = [];
       this.contentView = {
-        addChildView: (view) => this.children.push(view),
+        addChildView: (view, index) => {
+          this.children = this.children.filter((one) => one !== view);
+          if (index === undefined) this.children.push(view);
+          else this.children.splice(index, 0, view);
+        },
         removeChildView: (view) => {
           this.children = this.children.filter((one) => one !== view);
         },
@@ -226,8 +230,8 @@ test("a new tab goes after the one it is made beside, and is selected", () => {
     [first.id, between.id, second.id]
   );
   assert.equal(frame.selected, between);
-  // Only the selected tab's view is in the frame, beside the strip.
-  assert.deepEqual(frame.window.children, [frame.strip, between.view]);
+  // Only the selected tab's view is in the frame, under the strip.
+  assert.deepEqual(frame.window.children, [between.view, frame.strip]);
 });
 
 test("closing the selected tab selects its right-hand neighbour; the last tab takes the frame", async () => {
@@ -719,6 +723,29 @@ test("STRIP_HEIGHT is the height the strip's measures add up to", () => {
   const px = (name) => Number(html.match(new RegExp(`--${name}: (\\d+)px;`))[1]);
   // The strip's top, then the tab: its card with a gap above and below.
   assert.equal(STRIP_HEIGHT, px("strip-top") + px("gap") + px("card-height") + px("gap"));
+});
+
+test("a tab brought forward under a drag keeps the page the drag came from under it, till the next", () => {
+  const { electron, frames, page } = setUp();
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const b = page(frame);
+  const c = page(frame);
+  a.show();
+  const sender = { sender: frame.strip.webContents };
+  electron.handlers.get("strip:select")(sender, b.id, true);
+  assert.equal(frame.selected, b);
+  // The source under the new page, both under the strip.
+  assert.deepEqual(frame.window.children.slice(0, 3), [a.view, b.view, frame.strip]);
+  // Springing on to another keeps the drag's source still, and lets the page between go.
+  electron.handlers.get("strip:select")(sender, c.id, true);
+  assert.deepEqual(frame.window.children.slice(0, 3), [a.view, c.view, frame.strip]);
+  assert.ok(!frame.window.children.includes(b.view));
+  electron.handlers.get("strip:select")(sender, a.id);
+  assert.equal(frame.selected, a);
+  assert.ok(!frame.window.children.includes(b.view));
+  assert.ok(!frame.window.children.includes(c.view));
+  assert.equal(frame.window.children.filter((one) => one === a.view).length, 1);
 });
 
 test("a strip loaded again with a tab's menu open no longer lies over the window", () => {

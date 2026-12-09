@@ -228,6 +228,8 @@
         isolation: isolate;
       }
       /* Not while a tab is dragged over the strip: the tabs it passes are not being pointed at. */
+      /* A pane or files held over a tab: it is pointed at, and comes forward if held there. */
+      .tab.spring::after,
       html:not(.lifted):not(.incoming) .tab:not([aria-selected="true"]):hover::after {
         content: "";
         position: absolute;
@@ -551,6 +553,46 @@
         }, 200);
       };
       window.tabStrip.onState(render);
+
+      // A pane, a part's panel or files held over another tab bring that tab forward, as a tab
+      // bar springs open under a drag: the drag goes on into its page, which takes it on its
+      // own drop zones (the owner's request, 2026-12-09). The annotations' tab takes no pane.
+      const SPRING_MS = 700;
+      const SPRING_TYPES = ["application/x-byteripper-pane", "Files"];
+      let spring;
+      const springOff = () => {
+        if (spring === undefined) return;
+        clearTimeout(spring.timer);
+        spring.element.classList.remove("spring");
+        spring = undefined;
+      };
+      strip.addEventListener("dragover", (event) => {
+        const types = [...(event.dataTransfer?.types ?? [])];
+        if (!types.some((type) => SPRING_TYPES.includes(type))) return;
+        const element = event.target instanceof Element ? event.target.closest(".tab") : null;
+        const id = element === null ? undefined : Number(element.dataset.id);
+        const tab = state?.tabs.find((one) => one.id === id);
+        if (tab === undefined || tab.own !== undefined || id === state.selected) {
+          springOff();
+          return;
+        }
+        if (spring?.id === id) return;
+        springOff();
+        element.classList.add("spring");
+        spring = {
+          id,
+          element,
+          timer: setTimeout(() => {
+            springOff();
+            window.tabStrip.select(id, true);
+          }, SPRING_MS),
+        };
+      });
+      strip.addEventListener("dragleave", (event) => {
+        if (!(event.relatedTarget instanceof Node) || !strip.contains(event.relatedTarget)) springOff();
+      });
+      strip.addEventListener("drop", springOff);
+      window.addEventListener("dragend", springOff);
       /**
        * The strip's zoom, the app's (tabs.cjs, `setZoom`): what the main process says in the
        * window's pixels is this many of the strip's CSS pixels apart.

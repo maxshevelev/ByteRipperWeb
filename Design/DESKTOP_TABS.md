@@ -170,6 +170,12 @@ driven through what the phase changed.
   from or raised where it is, closed as a tab; its picture before its name on the
   strip, and a toolbar in the dumps' place (Back and Forward, the help, the Agent
   button), which T8 makes data like the dumps'. The rest is G130.
+- **A tab springs forward under a drag** (the owner's request, 2026-12-09): a pane,
+  a part's pill or files held over another tab of the strip for 0.7 s bring that
+  tab forward, and the drag goes on into its page, onto its drop zones. The page
+  the drag came from stays in the window under the new one until the next change
+  of tab — a view taken out of its window would end the drag it began. The
+  Annotations tab takes no pane and does not spring.
 - **A new tab goes last** (the owner's decision, 2026-12-09): File ▸ New Tab, the
   strip's `+`, Open in New Tab and the Annotations each add their tab after every
   tab of the window, as a Mac's tab bar does, not beside the tab asked from.

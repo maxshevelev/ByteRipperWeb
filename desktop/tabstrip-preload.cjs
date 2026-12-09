@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("tabStrip", {
   onState: (callback) => ipcRenderer.on("strip:state", (_event, state) => callback(state)),
   onIncoming: (callback) => ipcRenderer.on("strip:incoming", (_event, at) => callback(at)),
-  select: (id) => ipcRenderer.send("strip:select", id),
+  select: (id, spring) => ipcRenderer.send("strip:select", id, spring === true),
   close: (id) => ipcRenderer.send("strip:close", id),
   move: (id, index) => ipcRenderer.send("strip:move", id, index),
   drop: (id, x, y) => ipcRenderer.send("strip:drop", id, x, y),
