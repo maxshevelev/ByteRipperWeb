@@ -163,6 +163,8 @@ function makeFrames({
 }) {
   /** Every frame, and each page by its contents. */
   const frames = new Set();
+  /** The app's zoom level, which the strips take as the pages do: the tabs as large as the page. */
+  let zoomLevel = 0;
   /** The strip's words, in the language the app is set to once a page has said it. */
   let words = givenWords;
   /** The strip's height as its page lays it out (`strip:height`). */
@@ -187,6 +189,10 @@ function makeFrames({
       // The selected tab has a dialog up: the strip takes nothing until it goes.
       modal: held(frame),
       words,
+      // The app's zoom, which the strip is drawn at: what it says in window pixels it scales by it.
+      zoom: frame.strip.webContents.isDestroyed()
+        ? 1
+        : (frame.strip.webContents.getZoomFactor?.() ?? 1),
       colors: frame.selected?.colors,
       // The title bar is the strip's (T7): the selected tab's menu.
       titled,
@@ -493,6 +499,7 @@ function makeFrames({
       void head.webContents.loadFile(strip.file, { query: { part: "head" } });
     }
     view.webContents.on("did-finish-load", () => {
+      view.webContents.setZoomLevel?.(zoomLevel);
       // A strip loaded again knows of no drag: one the main process still holds is over.
       endLift(frame);
       refresh(frame);
@@ -957,6 +964,7 @@ function makeFrames({
     ghost = {
       frame,
       page,
+      zoom: frame.strip.webContents.getZoomFactor?.() ?? 1,
       grab: { x: grab?.x ?? 0, y: grab?.y ?? 0 },
       width: Math.round(rect.width),
       height: Math.round(rect.height),
@@ -968,7 +976,13 @@ function makeFrames({
   function loadGhost(mine) {
     const window = ghostWindowNow();
     window.setBounds({ x: 0, y: 0, width: mine.width, height: mine.height });
-    const html = ghostPage(mine.page, mine.width, mine.height);
+    // Drawn at the strip's zoom, as the tab it is a picture of: its size in the picture's pixels.
+    window.webContents?.setZoomFactor?.(mine.zoom ?? 1);
+    const html = ghostPage(
+      mine.page,
+      mine.width / (mine.zoom ?? 1),
+      mine.height / (mine.zoom ?? 1)
+    );
     mine.loaded = window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).then(
       () => true,
       () => false
@@ -1281,6 +1295,18 @@ function makeFrames({
         layout(page.frame);
         // Its toolbar drawn: the tab shown over it until now goes.
         dropBehind(page.frame);
+      }
+    },
+    /**
+     * The app's zoom, for every strip: its tabs drawn at the page's size. The strip says its new
+     * height itself (`strip:height`), in the window's pixels.
+     */
+    setZoom(level) {
+      if (!Number.isFinite(level)) return;
+      zoomLevel = level;
+      for (const frame of frames) {
+        if (!frame.strip.webContents.isDestroyed()) frame.strip.webContents.setZoomLevel?.(level);
+        refresh(frame);
       }
     },
     /** The app's words for the strip and a tab's menu, in the language it is set to. */

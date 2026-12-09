@@ -912,3 +912,15 @@ test("a tab's menu is the strip's own: it spreads the strip over the window and 
   electron.handlers.get("strip:tabcommand")(sender, a.id, "close");
   assert.equal(frame.tabs.includes(a), false);
 });
+
+test("the app's zoom is every strip's: set on each and told to it", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  page(frame);
+  let level;
+  frame.strip.webContents.setZoomLevel = (one) => {
+    level = one;
+  };
+  frames.setZoom(1.5);
+  assert.equal(level, 1.5);
+});

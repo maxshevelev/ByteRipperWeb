@@ -454,6 +454,7 @@ app.whenReady().then(() => {
     cursor: () => screen.getCursorScreenPoint(),
     workAreaAt: (point) => screen.getDisplayNearestPoint(point).workArea,
   });
+  frames.setZoom(savedZoom());
   windows = appWindows.register({
     BrowserWindow,
     Menu,
@@ -650,6 +651,7 @@ app.whenReady().then(() => {
     const level = clampZoom(step === 0 ? 0 : contents.getZoomLevel() + step * ZOOM_STEP);
     contents.setZoomLevel(level);
     rememberZoom(level);
+    frames.setZoom(level);
   });
 
   // File ▸ Exit: every window writes its last snapshot and asks about what it cannot keep, front

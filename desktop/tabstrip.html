@@ -32,6 +32,8 @@
            every edge, the + is the card's height and stands --gap clear of the tab before it, of
            the tabs' top and of the strip's foot; the tabs straight under the toolbar. */
         --gap: 5px;
+        /* The hover card's corners; the tab's are this and the gap, so the two run parallel. */
+        --card-radius: 8px;
         --card-height: 26px;
         /* Nothing over the tabs: the toolbar above them leaves room enough. */
         --strip-top: 0px;
@@ -188,7 +190,8 @@
         box-sizing: border-box;
         /* The text centred on the hover card, which stands clear of the strip's foot. */
         padding: 0 4px var(--tab-lift) 12px;
-        border-radius: 8px 8px 0 0;
+        /* Round the hover card at the card's own distance: the gap between them even all along. */
+        border-radius: calc(var(--card-radius) + var(--card-top)) calc(var(--card-radius) + var(--card-top)) 0 0;
         color: var(--text);
         cursor: default;
       }
@@ -216,7 +219,7 @@
         position: absolute;
         inset: var(--card-top) var(--card-side) var(--card-side);
         z-index: -1;
-        border-radius: 8px;
+        border-radius: var(--card-radius);
         background: var(--hover);
       }
       html:not(.lifted):not(.incoming) .tab:not([aria-selected="true"]):hover::before,
@@ -321,6 +324,10 @@
       const strip = document.getElementById("strip");
       const render = (state) => {
         document.documentElement.lang = state.words.lang ?? "en";
+        if (Number.isFinite(state.zoom) && state.zoom > 0 && state.zoom !== zoomFactor) {
+          zoomFactor = state.zoom;
+          tellHeight();
+        }
         document.body.classList.toggle("modal", state.modal === true);
         document.documentElement.classList.toggle("mac", navigator.platform.startsWith("Mac"));
         // The page's theme, when it has said: the same surface as its toolbar.
@@ -451,15 +458,24 @@
       // The main process lays the strip's view out to the height the strip draws: the title bar
       // with it, when it has one.
       let told;
+      /**
+       * The strip's zoom, the app's (tabs.cjs, `setZoom`): what the main process says in the
+       * window's pixels is this many of the strip's CSS pixels apart.
+       */
+      let zoomFactor = 1;
+      const zoom = () => zoomFactor;
       const tellHeight = () => {
         // The title bar's view is the main process's height; the strip's is the strip's.
         if (new URLSearchParams(location.search).get("part") === "head") return;
-        const height = strip.getBoundingClientRect().bottom;
+        // In the window's pixels, which the main process lays the views out in.
+        const height = strip.getBoundingClientRect().bottom * zoom();
         if (height === told) return;
         told = height;
         window.tabStrip.height(height);
       };
       tellHeight();
+      // The app's zoom changed: the strip's height with it.
+      window.addEventListener("resize", tellHeight);
 
       // The title bar (Design/DESKTOP_TABS.md, T7): the selected tab's menu, drawn here since the
       // window's own title bar is gone; a title opens its list, an item is run by the main process.
@@ -863,7 +879,9 @@
       /** The place for a tab from another window let go at `x` across this strip (T4). */
       // `x` is across the strip's own page, which lays the tabs out from its left edge unzoomed:
       // offsetLeft is measured from there too.
-      window.stripIndexAt = (x) => {
+      /** The place a tab let go at `x`, in the window's pixels, would take. */
+      window.stripIndexAt = (windowX) => {
+        const x = windowX / zoom();
         const at = tabs().findIndex((one) => x < one.offsetLeft + one.offsetWidth / 2);
         return at < 0 ? tabs().length : at;
       };
@@ -921,7 +939,10 @@
               ? undefined
               : { x: held.offsetLeft, y: held.offsetTop, width: held.offsetWidth, height: held.offsetHeight };
           const grab = rect === undefined ? undefined : { x: drag.x - rect.x, y: drag.y - rect.y };
-          window.tabStrip.lift(true, drag.id, rect, grab);
+          // In the window's pixels: the picture is a window of its own.
+          const scaled = (one) =>
+            one === undefined ? undefined : Object.fromEntries(Object.entries(one).map(([k, v]) => [k, v * zoom()]));
+          window.tabStrip.lift(true, drag.id, scaled(rect), scaled(grab));
         }
         drag.moved = true;
         const element = dragged();
@@ -1025,7 +1046,7 @@
         for (const [index, one] of [...all, add].entries()) {
           if (one === null) continue;
           one.classList.add("making-room");
-          const shift = at !== null && index >= from ? at.width : 0;
+          const shift = at !== null && index >= from ? at.width / zoom() : 0;
           one.style.transform = shift === 0 ? "" : `translateX(${shift}px)`;
         }
       });
