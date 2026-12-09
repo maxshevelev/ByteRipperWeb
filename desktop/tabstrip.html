@@ -50,7 +50,7 @@
       }
       /* In the dark theme the tab under the pointer is the selected tab's surface. */
       html.dark {
-        --hover: var(--tab);
+        --hover: var(--tabHover, var(--tab));
       }
       html,
       body {

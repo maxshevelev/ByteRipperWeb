@@ -517,6 +517,8 @@ export interface TabStripColors {
   readonly strip: string;
   /** The selected tab: the toolbar's own surface, which it runs into. */
   readonly tab: string;
+  /** A tab under the pointer, in the dark theme: the surface of a tab with files. */
+  readonly tabHover: string;
   readonly border: string;
   readonly text: string;
   readonly muted: string;
@@ -546,6 +548,8 @@ export function publishTabColors(): void {
       // (app.css, the shell's toolbar); the selected tab is the heads' surface, which it runs into.
       strip: read("--shell-band"),
       tab: read("--shell-tab-surface"),
+      // The tab under the pointer in the dark theme: a tab with files' surface, an empty tab's too.
+      tabHover: read("--shell-tab-raised"),
       border: read("--border"),
       text: read("--text"),
       muted: read("--text-muted"),

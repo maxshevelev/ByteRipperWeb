@@ -106,11 +106,12 @@ textarea,
 /* The selected tab and the heads under it: the page's surface, a step brighter, so the tabs stand
    out from the band; the panes and the panels keep their own. */
 :root {
-  --shell-tab-surface: color-mix(in srgb, var(--surface) 90%, white);
+  --shell-tab-raised: color-mix(in srgb, var(--surface) 90%, white);
+  --shell-tab-surface: var(--shell-tab-raised);
 }
 
 :root[style*="--shell-tabs-gap"] {
-  --panel-head-surface: var(--shell-tab-surface);
+  --panel-head-surface: var(--shell-tab-raised);
 }
 
 /* An empty tab's tab is the landing screen's surface, which it runs into; a tab with files keeps

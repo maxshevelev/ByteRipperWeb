@@ -51,7 +51,7 @@ function tornOffFrame(source, point, workArea, tall = STRIP_HEIGHT, top = 0) {
 /** The colours a page may hand the strip: its theme's, by name, each a plain CSS colour. */
 const COLOR_NAMES = ["strip", "tab", "border", "text", "muted"];
 /** The app's menus' own colours, for the strip's menus to be drawn as the app's are: optional. */
-const MENU_COLOR_NAMES = ["menu", "menuBorder", "selection", "faint"];
+const MENU_COLOR_NAMES = ["menu", "menuBorder", "selection", "faint", "tabHover"];
 const COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\))$/i;
 
 /**
