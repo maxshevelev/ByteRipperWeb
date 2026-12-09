@@ -982,8 +982,11 @@
       const dragged = (of = drag) => tabs().find((one) => one.dataset.id === String(of?.id));
       /** How far off the strip, up or down, a dragged tab is pulled out of it. */
       const OUT = 24;
-      /** How far up or down a tab is lifted before it is a window of its own, in px. */
-      const FLOAT = 4;
+      /**
+       * How far up or down a tab is pulled before it is a window of its own, in px: a hand moving
+       * the tab along the strip wanders up and down, and the tab stays on its line meanwhile.
+       */
+      const FLOAT = 20;
       /** The place for a tab from another window let go at `x` across this strip (T4). */
       // `x` is across the strip's own page, which lays the tabs out from its left edge unzoomed:
       // offsetLeft is measured from there too.
@@ -1075,7 +1078,7 @@
           event.clientX > window.innerWidth;
         const dx = event.clientX - drag.x;
         const dy = event.clientY - drag.y;
-        // Lifted up or down at all, the tab leaves the strip's line at once and is a window of
+        // Pulled up or down past FLOAT, the tab leaves the strip's line and is a window of
         // its own, following the pointer over every window and beyond them (tabs.cjs, the ghost).
         // Laid back level with the strip, it is a tab on it again.
         const floating = out || Math.abs(dy) >= FLOAT;
