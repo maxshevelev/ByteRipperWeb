@@ -74,6 +74,19 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
 ];
 
 /**
+ * The Annotations tab's toolbar: Back and Forward at the left, where the dumps' tabs have them; the
+ * help book and, while the agent service is on, the Agent button at the right.
+ *
+ * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.toolbarDefaultItemIdentifiers
+ * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.syncAgentItem
+ */
+export function notesToolbarItems(agent = false): ToolbarItemId[] {
+  return agent
+    ? ["historyNavigation", "flexibleSpace", "help", "space", "agentWindow"]
+    : ["historyNavigation", "flexibleSpace", "help"];
+}
+
+/**
  * The items on screen. The difference block is carried only in a comparison —
  * a pair of buttons that can never do anything still reads as something the
  * window offers — and there, when the files hold no differences at all, the

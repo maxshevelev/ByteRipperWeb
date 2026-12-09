@@ -30,6 +30,8 @@ export interface WindowLaunch {
   readonly project?: ShellProject | undefined;
   /** Which of the app's own windows this is (D7); nothing for a window of the workspace. */
   readonly own?: OwnWindowKind | undefined;
+  /** The app's own window is a tab beside the workspace's (the annotations), not a window. */
+  readonly tab?: boolean;
   /** What the app's own window is to show first, as the page that opened it named it. */
   readonly show?: unknown;
 }

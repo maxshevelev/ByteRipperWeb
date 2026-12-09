@@ -101,10 +101,11 @@ Important rules:
   of panel beside them (`workspaceStore.helpPanel`, `agentPanel`), never a
   floating window, a modal or a corner of its own. At most one per kind, raised
   when asked for again; Esc folds it, ✕ on the pill closes it. In the desktop
-  shell the annotations, the agent, the help and Intel CPUID Lookup — the
-  app's, not a workspace's — are each a window of its own instead, one per
-  kind, as upstream's are (`Design/DESKTOP_WINDOWS.md`, D7; the CPUID Lookup by
-  the owner's decision, 2026-11-15); a part stays a panel.
+  shell the agent, the help and Intel CPUID Lookup — the app's, not a
+  workspace's — are each a window of its own instead, one per kind
+  (`Design/DESKTOP_WINDOWS.md`, D7; the CPUID Lookup by the owner's decision,
+  2026-11-15), and the annotations a tab beside the dumps, as upstream's are
+  (the owner's decision, 2026-12-09); a part stays a panel.
 - **A name the help puts in bold is a promise.** After renaming anything
   user-visible, or editing a help page that quotes the interface, also run:
   `python3 Skills/help-names/scripts/help_names.py`

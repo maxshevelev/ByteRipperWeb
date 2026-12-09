@@ -206,6 +206,8 @@ function makeFrames({
       tabs: frame.tabs.map((page) => ({
         id: page.id,
         title: page.webContents.isDestroyed() ? "" : page.webContents.getTitle() || "ByteRipper",
+        // The annotations' tab wears their picture before the name, as upstream's does.
+        ...(page.own === undefined ? {} : { own: page.own }),
       })),
       selected: frame.selected?.id,
       // The selected tab has a dialog up: the strip takes nothing until it goes.
@@ -243,8 +245,9 @@ function makeFrames({
     // The selected page's toolbar; while it has not drawn one, the one shown over it, or the last
     // the frame had, so the strip does not jump to the top and back.
     const behind = frame.behind?.destroyed === false ? frame.behind : undefined;
+    // A tab of the app's own — the annotations — has no toolbar: the strip stands over its page.
     const toolbar =
-      page === undefined || page.destroyed
+      page === undefined || page.destroyed || page.own !== undefined
         ? undefined
         : (toolbarOf(page) ?? (behind && toolbarOf(behind)) ?? frame.lastToolbar);
     if (toolbar !== undefined) frame.lastToolbar = toolbar;
@@ -615,7 +618,7 @@ function makeFrames({
   }
 
   /** The page in `view`, the frame's tab after `after` — or its last — and selected. */
-  function attach(frame, view, after) {
+  function attach(frame, view, after, own = undefined) {
     const page = Object.assign(new EventEmitter(), {
       id: view.webContents.id,
       view,
@@ -626,7 +629,9 @@ function makeFrames({
       /** While a close waits for the page's word: settles it, true once it has gone. */
       settle: undefined,
       /** Made and not yet drawn: opened under the tab shown until its toolbar is (`select`). */
-      fresh: true,
+      fresh: own === undefined,
+      /** The app's own kind a tab of it shows (the annotations), with no toolbar of its own. */
+      own,
     });
     // A page closed by itself leaves the frame as a closed tab does. (A crashed one stays, as a
     // window's crashed page did.)

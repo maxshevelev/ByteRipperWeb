@@ -165,6 +165,11 @@ driven through what the phase changed.
   page hands its words over, `tabs:words`), and the system draws it — and the
   window's buttons — in the app's theme (`nativeTheme.themeSource` from the
   page's theme setting).
+- **The Annotations as a tab** (the owner's decision, 2026-12-09), as upstream's
+  `NotesWindowController` is: one for the app, opened beside the tab it was asked
+  from or raised where it is, closed as a tab; its picture before its name on the
+  strip, and a toolbar in the dumps' place (Back and Forward, the help, the Agent
+  button), which T8 makes data like the dumps'. The rest is G130.
 - [ ] **T6 — the rest.** These cannot wait until after the work, because every
   phase above changes what they say:
   - The agent lists tabs and addresses them.

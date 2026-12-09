@@ -435,7 +435,7 @@ function createPage(bounds, launch, shown = true, beside = undefined) {
   view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff");
   const frame =
     beside !== undefined && !beside.isDestroyed() ? beside.frame : frames.newFrame(bounds, shown);
-  const page = frames.attach(frame, view, beside);
+  const page = frames.attach(frame, view, beside, launch?.own);
   preparePage(view.webContents, () => page, launch);
   return page;
 }
@@ -491,12 +491,19 @@ app.whenReady().then(() => {
     },
     confirmLeave: async (window) => confirmLeave(window),
     onStayed: () => updates.stayed(),
-    createOwn: (kind, bounds, message, shown) =>
-      createWindow(
-        bounds ?? OWN_SIZES[kind],
-        { adopt: false, own: kind, ...(message === undefined ? {} : { show: message }) },
-        shown
-      ),
+    createOwn: (kind, bounds, message, shown, beside) => {
+      const launch = {
+        adopt: false,
+        own: kind,
+        ...(beside === undefined ? {} : { tab: true }),
+        ...(message === undefined ? {} : { show: message }),
+      };
+      // Beside a tab: a tab of that one's frame, with no toolbar of its own (tabs.cjs, `own`).
+      if (beside !== undefined) {
+        return createPage(undefined, launch, shown, beside);
+      }
+      return createWindow(bounds ?? OWN_SIZES[kind], launch, shown);
+    },
     ownFrames: ownFramesStore,
   });
   frames.connect({
@@ -711,7 +718,9 @@ app.whenReady().then(() => {
   ipcMain.on("window:close", (event) => {
     if (!fromApp(event)) return;
     const page = frames.pageOf(event.sender);
-    if (page !== undefined) frames.closeFrameOf(page);
+    // The annotations' tab closes as a tab, not its window.
+    if (page?.own !== undefined) void page.close();
+    else if (page !== undefined) frames.closeFrameOf(page);
     else BrowserWindow.fromWebContents(event.sender)?.close();
   });
   // File ▸ New Tab, and Close on a tab with nothing left in it (Design/DESKTOP_TABS.md, T1).
@@ -740,7 +749,9 @@ app.whenReady().then(() => {
   // The app's own windows (D7): Help ▸ …, Window ▸ Annotations and Agent open the one window of
   // the kind, or bring it forward, at what the page names.
   ipcMain.on("window:own", (event, kind, message) => {
-    if (fromApp(event) && typeof kind === "string") windows.openOwn(kind, ownMessage(message));
+    if (!fromApp(event) || typeof kind !== "string") return;
+    // A tab of the kind opens beside the tab it was asked from.
+    windows.openOwn(kind, ownMessage(message), true, frames.pageOf(event.sender));
   });
 
   // Projects (D3): every window's, written by this process into the folder of the one open. A page

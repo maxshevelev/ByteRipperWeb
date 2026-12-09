@@ -266,6 +266,10 @@
         right: calc(-1 * var(--foot));
         --corner: 100% 0;
       }
+      .title > svg {
+        vertical-align: -2px;
+        margin-right: 5px;
+      }
       .title {
         flex: 1;
         min-width: 0;
@@ -373,6 +377,36 @@
       const strip = document.getElementById("strip");
       /** What the main process last said: the window menu reads its words and state from it. */
       let state;
+      /** The annotations' picture, drawn as the app draws it (`NotesGlyph`). */
+      const notesGlyph = () => {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        for (const [name, value] of Object.entries({
+          viewBox: "0 0 16 16",
+          width: "13",
+          height: "13",
+          "aria-hidden": "true",
+          fill: "none",
+          stroke: "currentColor",
+          "stroke-width": "1.2",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        }))
+          svg.setAttribute(name, value);
+        const part = (tag, attributes) => {
+          const element = document.createElementNS(ns, tag);
+          for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+          svg.append(element);
+        };
+        part("rect", { x: "1.75", y: "1.75", width: "12.5", height: "12.5", rx: "3" });
+        part("path", {
+          d: "M5.4 7.7C3.9 6.8 3.6 5.8 4 5.2c.4-.6 1.1-.5 1.4.1.3-.6 1-.7 1.4-.1.4.6.1 1.6-1.4 2.5Z",
+          fill: "currentColor",
+          "stroke-width": "0.8",
+        });
+        part("path", { d: "M8.7 5.6h3M4.3 10.1h7.4M4.3 12h4.9" });
+        return svg;
+      };
       const render = (given) => {
         state = given;
         document.documentElement.lang = state.words.lang ?? "en";
@@ -413,10 +447,16 @@
           element.dataset.id = String(tab.id);
           element.setAttribute("role", "tab");
           element.setAttribute("aria-selected", String(tab.id === state.selected));
-          element.title = tab.title;
+          // The name as a tooltip only when the tab cuts it short: one that repeats it whole says
+          // nothing. Measured as the pointer comes, since the tab's width follows the strip's.
+          element.addEventListener("mouseenter", () => {
+            element.title = title.scrollWidth > title.clientWidth ? tab.title : "";
+          });
           const title = document.createElement("span");
           title.className = "title";
           title.textContent = tab.title;
+          // The annotations' picture (upstream's `heart.text.square`, src/ui/notes/NotesGlyph.tsx).
+          if (tab.own === "notes") title.prepend(notesGlyph());
           const close = document.createElement("button");
           close.className = "shut";
           close.title = state.words.closeTab;

@@ -7224,6 +7224,15 @@ body[data-pulling-panel] * {
   grid-row: 1;
 }
 
+/* A tab beside the dumps': their toolbar, then the cards. */
+.own-window.is-tab {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.own-window.is-tab > .notes-panel {
+  grid-row: 2;
+}
+
 /* The panel takes the keys when its last card goes; it draws no ring for it. */
 .notes-panel:focus {
   outline: none;

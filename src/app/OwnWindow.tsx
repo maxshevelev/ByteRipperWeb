@@ -19,6 +19,7 @@ import { HelpPanel } from "@/ui/help/HelpPanel";
 import { NoteFormDialog } from "@/ui/notes/NoteFormDialog";
 import { NotesPanel } from "@/ui/notes/NotesPanel";
 import { ContextMenuHost } from "@/ui/shell/ContextMenu";
+import { NotesToolbar } from "@/ui/shell/Toolbar";
 
 /**
  * One of the app's own windows in the desktop shell — the help book, the annotations, the agent's
@@ -74,7 +75,10 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
   }, []);
 
   return (
-    <div className="own-window" key={language}>
+    <div
+      className={`own-window${kind === "notes" && windowLaunch()?.tab === true ? " is-tab" : ""}`}
+      key={language}
+    >
       {kind === "help" ? <HelpPanel /> : null}
       {kind === "agent" ? <AgentWindow onSettings={openAgentSettingsInFront} /> : null}
       {kind === "cpuid" ? (
@@ -86,6 +90,8 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
       ) : null}
       {kind === "notes" ? (
         <>
+          {/* A tab beside the dumps' (the owner's decision, 2026-12-09): their toolbar's place. */}
+          {windowLaunch()?.tab === true ? <NotesToolbar /> : null}
           <NotesPanel />
           <NoteFormDialog />
         </>

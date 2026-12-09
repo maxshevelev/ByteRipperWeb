@@ -98,6 +98,7 @@ import {
 } from "@/ui/shell/ToolbarIcons";
 import {
   identicalBadgeAfter,
+  notesToolbarItems,
   paneLayoutOffer,
   type ToolbarContext,
   type ToolbarItemId,
@@ -1425,6 +1426,86 @@ export function Toolbar({
         />
       )}
       {keyed.map((one) => item(one.id, one.key))}
+    </header>
+  );
+}
+
+/**
+ * The Annotations tab's toolbar in the desktop shell: in the place the dumps' tabs have theirs, so
+ * the strip of tabs and the content do not jump between the tabs. It holds what is not about a dump:
+ * Back and Forward, the help book, and the Agent button while the agent service is on.
+ *
+ * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController
+ * @upstream-differs Back and Forward stay disabled: the notes are not yet a stop of the dumps' tabs'
+ *   navigation (Design/GAPS.md)
+ */
+export function NotesToolbar() {
+  const agent = useStore(agentService.store);
+  const items = notesToolbarItems(agent.running || agent.failure !== undefined);
+  return (
+    <header className="toolbar">
+      {items.map((id, index) => {
+        const key = `${id}${index}`;
+        switch (id) {
+          case "historyNavigation":
+            return (
+              <span key={key} className="toolbar-group">
+                <IconButton
+                  label={L("Back")}
+                  title={L("Go back to where the last jump left")}
+                  disabled
+                  onClick={() => undefined}
+                >
+                  <ChevronLeftGlyph />
+                </IconButton>
+                <IconButton
+                  label={L("Forward")}
+                  title={L("Go forward to where Back left")}
+                  disabled
+                  onClick={() => undefined}
+                >
+                  <ChevronRightGlyph />
+                </IconButton>
+              </span>
+            );
+          case "flexibleSpace":
+            return <span key={key} className="toolbar-spacer" />;
+          case "space":
+            return <span key={key} className="toolbar-space" />;
+          case "help":
+            return (
+              <MenuButton
+                key={key}
+                className="toolbar-help"
+                label={<HelpGlyph />}
+                ariaLabel={L("Help", { context: "menu" })}
+                title={L("Where to start reading the help book")}
+                entries={helpMenuEntries()}
+                pullDown
+              />
+            );
+          case "agentWindow":
+            return (
+              <IconButton
+                key={key}
+                label={L("Agent")}
+                title={`${L("Show the Agent window")} — ${agentStatusText({
+                  available: true,
+                  failure: agent.failure,
+                  running: agent.running,
+                  connections: agent.connections,
+                })}`}
+                problem={agent.failure !== undefined}
+                onClick={() => agentService.toggleWindow()}
+              >
+                <AgentGlyph connected={agent.connections > 0} />
+                {agent.active ? <AgentActivityBadge /> : null}
+              </IconButton>
+            );
+          default:
+            return null;
+        }
+      })}
     </header>
   );
 }
