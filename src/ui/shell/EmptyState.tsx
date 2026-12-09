@@ -307,15 +307,18 @@ function OpenFileGlyph() {
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
-      strokeWidth={0.9}
+      strokeWidth={1.54}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8" />
-      <path d="M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8" />
-      <path d="M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16" />
-      <path d="M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16" />
-      <path d="M12 8.5v7M8.5 12h7" />
+      {/* Upstream's plus.viewfinder at its light weight, measured off the symbol drawn at 400
+          points and drawn again here: the ink fills the box to its edges, the corners' strokes
+          6.4 % of it, each arm 31 % of a side, the plus a little heavier and 52 % across. */}
+      <path d="M0.77 6.69V3.28A2.51 2.51 0 0 1 3.28 0.77H6.69" />
+      <path d="M17.31 0.77h3.41A2.51 2.51 0 0 1 23.23 3.28V6.69" />
+      <path d="M23.23 17.31v3.41a2.51 2.51 0 0 1-2.51 2.51H17.31" />
+      <path d="M6.69 23.23H3.28A2.51 2.51 0 0 1 0.77 20.72V17.31" />
+      <path d="M12 7.14v9.72M7.14 12h9.72" strokeWidth={1.67} />
     </svg>
   );
 }

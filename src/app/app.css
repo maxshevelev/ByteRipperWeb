@@ -314,8 +314,10 @@ textarea,
    waiting rather than reporting (`--empty-state-icon`). */
 .empty-state-icon {
   flex: none;
-  width: min(33.333vmin, 400px);
-  height: min(33.333vmin, 400px);
+  /* Upstream's symbol is a third of the shorter side at most 400 points, and its ink 373 of
+     those 400: the glyph here is drawn without that padding, so it is the ink's size. */
+  width: min(31.08vmin, 373px);
+  height: min(31.08vmin, 373px);
   /* 48 between the icon and the headline, less the stack's own 14. */
   margin-bottom: 34px;
   padding: 0;
@@ -369,7 +371,8 @@ textarea,
 }
 
 .empty-state-release {
-  margin: -8px 0 0;
+  /* Upstream's releaseGap: 4 under the version, less the stack's own 14. */
+  margin: -10px 0 0;
   color: var(--text-muted);
   font-size: 13px;
 }
@@ -392,15 +395,20 @@ textarea,
 .empty-state-bottom {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px 28px;
+  /* Upstream's bottomRowGap between the halves. */
+  gap: 14px 36px;
   /* 30 above the row, less the stack's own 14. */
   margin-top: 16px;
-  width: min(680px, 100%);
+  /* Alone, the notes wrap at a paragraph's measure (upstream's maxNotesWidth), and the row
+     keeps 96 clear of the window's edges in all (bottomRowInset; the screen's padding is 64). */
+  width: min(520px, calc(100% - 32px));
   text-align: left;
 }
 
+/* Split, each half between 200 and 400 (upstream's minBottomRowHalf, maxBottomRowHalf). */
 .empty-state-bottom--split {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(200px, 1fr) minmax(200px, 1fr);
+  width: min(836px, calc(100% - 32px));
 }
 
 /* A window with neither marks nor notes is a window with no row: what is left
