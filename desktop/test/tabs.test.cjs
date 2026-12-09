@@ -863,17 +863,17 @@ test("the toolbar shows the selected tab's state; a new tab shows the last one, 
   assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", state]);
 });
 
-test("each window's toolbar is laid out by its own height, not by another window's", () => {
+test("the toolbar is one height at its zoom, whatever its page says", () => {
   const { electron, frames, page } = setUp({ toolbar: TOOLBAR });
   const one = frames.newFrame();
   page(one);
-  const two = frames.newFrame();
-  page(two);
-  electron.handlers.get("bar:height")({ sender: one.bar.webContents }, 60);
-  electron.handlers.get("bar:height")({ sender: two.bar.webContents }, 13);
-  assert.equal(one.bar.bounds.height, 60);
-  assert.equal(one.strip.bounds.y, 60);
-  assert.equal(two.strip.bounds.y, 13);
+  // Nothing a toolbar's page sends changes it.
+  assert.equal(electron.handlers.get("bar:height"), undefined);
+  assert.equal(one.bar.bounds.height, 43);
+  one.bar.webContents.getZoomFactor = () => 1.1;
+  frames.setZoom(1);
+  assert.equal(one.bar.bounds.height, 48);
+  assert.equal(one.strip.bounds.y, 48);
 });
 
 test("a toolbar told its state before it listened is told again once it does", () => {
@@ -922,14 +922,14 @@ test("a strip being dragged stays where the drag began, whatever lays the frame 
   const { electron, frames, page } = setUp({ titled: true, titleHeight: 32, toolbar: TOOLBAR });
   const frame = frames.newFrame();
   const a = page(frame);
-  const bar = { sender: frame.bar.webContents };
-  electron.handlers.get("bar:height")(bar, 47);
   const sender = { sender: frame.strip.webContents };
   electron.handlers.get("strip:lift")(sender, true, a.id, { x: 0, y: 0, width: 200, height: 29 });
-  electron.handlers.get("bar:height")(bar, 60);
-  assert.equal(frame.strip.bounds.y, 79);
+  // The zoom changed meanwhile: the toolbar grows, the strip being dragged stays.
+  frame.bar.webContents.getZoomFactor = () => 1.4;
+  frames.setZoom(2);
+  assert.equal(frame.strip.bounds.y, 75);
   electron.handlers.get("strip:lift")(sender, false);
-  assert.equal(frame.strip.bounds.y, 92);
+  assert.equal(frame.strip.bounds.y, 93);
   // The title bar cannot lift the strip.
   electron.handlers.get("strip:lift")({ sender: frame.head.webContents }, true, a.id);
   assert.equal(frame.lifted, false);

@@ -10,8 +10,6 @@ export interface ShellToolbarBridge {
   onState(callback: (state: ToolbarState) => void): void;
   /** A control's command, run in the selected tab. */
   run(command: string, arg?: string): void;
-  /** The toolbar's height in CSS pixels: the shell lays the strip of tabs under it. */
-  height(css: number): void;
   /** A list dropped down, or folded: the view over the window, or back to the toolbar. */
   cover(covering: boolean): void;
 }
@@ -33,39 +31,8 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
   const language = useStore(languageStore);
   const [state, setState] = useState<ToolbarState | undefined>(undefined);
   const host = useRef<HTMLDivElement>(null);
-  const drawn = useRef(false);
-  drawn.current = state !== undefined;
 
   useEffect(() => bridge.onState(setState), [bridge]);
-
-  // The height, as the toolbar grows with the zoom and its wrapping controls.
-  useEffect(() => {
-    const element = host.current;
-    if (element === null) return;
-    let told: number | undefined;
-    const tell = () => {
-      const toolbar = element.querySelector(".toolbar");
-      // The empty band before a state is shorter than any toolbar: the shell keeps its own
-      // guess until there is one to measure.
-      if (toolbar === null || !drawn.current) return;
-      const height = toolbar.getBoundingClientRect().height;
-      if (height === told) return;
-      told = height;
-      bridge.height(height);
-    };
-    const sizes = new ResizeObserver(tell);
-    const watch = new MutationObserver(() => {
-      const toolbar = element.querySelector(".toolbar");
-      if (toolbar !== null) sizes.observe(toolbar);
-      tell();
-    });
-    watch.observe(element, { childList: true, subtree: true });
-    tell();
-    return () => {
-      sizes.disconnect();
-      watch.disconnect();
-    };
-  }, [bridge]);
 
   // A pull-down open — Tools, the help — has its list hang over the strip and the page: the view
   // covers the window while it is, as the title bar's does for the menu.

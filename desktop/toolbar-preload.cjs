@@ -10,6 +10,5 @@ contextBridge.exposeInMainWorld("byteripperToolbar", {
     ipcRenderer.send("bar:ready");
   },
   run: (command, arg) => ipcRenderer.send("bar:run", command, arg),
-  height: (css) => ipcRenderer.send("bar:height", css),
   cover: (covering) => ipcRenderer.send("bar:cover", covering === true),
 });

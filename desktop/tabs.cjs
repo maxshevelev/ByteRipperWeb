@@ -23,7 +23,10 @@ const CASCADE = 26;
 
 /** How long a strip is given to say where a tab let go across it goes. */
 const STRIP_ANSWER_MS = 300;
-/** The toolbar's height in CSS pixels until its view has said its own (T8). */
+/**
+ * The toolbar's height in CSS pixels (T8), whatever it shows: its page holds its band to it
+ * (`--shell-toolbar-height` in src/app/app.css), the shell lays the strip under it.
+ */
 const TOOLBAR_HEIGHT = 43;
 /** What a toolbar command may be: the names `src/ui/shell/toolbarState.ts` sends. */
 const TOOLBAR_COMMAND = /^[a-zA-Z]{1,40}$/;
@@ -438,12 +441,13 @@ function makeFrames({
     item.click(undefined, frame.window, page.webContents);
   }
 
-  /** The frame's toolbar's height in the window's pixels, at its zoom; nothing without one. */
+  /**
+   * The frame's toolbar's height in the window's pixels: a constant at its zoom, never measured
+   * from what the toolbar shows; nothing without one.
+   */
   function barOf(frame) {
     if (frame.bar === undefined || frame.bar.webContents.isDestroyed()) return 0;
-    return Math.ceil(
-      (frame.barCss ?? TOOLBAR_HEIGHT) * (frame.bar.webContents.getZoomFactor?.() ?? 1)
-    );
+    return Math.ceil(TOOLBAR_HEIGHT * (frame.bar.webContents.getZoomFactor?.() ?? 1));
   }
 
   /**
@@ -1363,16 +1367,6 @@ function makeFrames({
       .catch(() => undefined);
   });
   // How tall the toolbar is, in its CSS pixels: the strip and the page lie under it.
-  // Each frame's own: a toolbar not drawn yet in one window is no measure of another's, which
-  // is how a window a tab moved into once laid every window's strip over its toolbar.
-  ipcMain.on("bar:height", (event, height) => {
-    const frame = bars.get(event.sender);
-    if (frame === undefined) return;
-    if (!Number.isFinite(height) || height <= 0 || height > 400) return;
-    if (height === frame.barCss) return;
-    frame.barCss = height;
-    layout(frame);
-  });
   // The toolbar's page listening at last: the state it was sent before then never reached it —
   // a frame made for a tab that already had its toolbar is told before its page has drawn.
   ipcMain.on("bar:ready", (event) => {
