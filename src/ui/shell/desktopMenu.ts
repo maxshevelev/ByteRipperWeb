@@ -561,7 +561,7 @@ export function publishTabColors(): void {
   send();
   new MutationObserver(send).observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["data-theme"],
+    attributeFilter: ["data-theme", "data-empty-tab"],
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", send);
 }

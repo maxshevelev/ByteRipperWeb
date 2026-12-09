@@ -113,6 +113,12 @@ textarea,
   --panel-head-surface: var(--shell-tab-surface);
 }
 
+/* An empty tab's tab is the landing screen's surface, which it runs into; a tab with files keeps
+   the brighter one its pane and panel heads share (the owner's decision, 2026-12-09). */
+:root[data-empty-tab] {
+  --shell-tab-surface: var(--surface);
+}
+
 /* In the desktop shell the strip of tabs lies under the toolbar, over this room, one band with
    it (Design/DESKTOP_TABS.md, T7): no line between them, the selected tab runs into the page. */
 :root[style*="--shell-tabs-gap"] .toolbar {

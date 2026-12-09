@@ -2499,6 +2499,12 @@ export function AppShell() {
 
   const panes = (["a", "b"] as const).filter((id) => state.panes[id] !== undefined);
   const stripShown = useStore(newWindowStripStore).shown;
+  // An empty tab: in the desktop shell its tab on the strip takes the page's own surface (app.css).
+  // @web-only the shell's strip of tabs
+  const emptyTab = panes.length === 0;
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-empty-tab", emptyTab);
+  }, [emptyTab]);
   /** The one open pane of a single-file workspace, when there is exactly one. */
   const lone = panes.length === 1 ? panes[0] : undefined;
 
