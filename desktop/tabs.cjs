@@ -187,8 +187,6 @@ function makeFrames({
   const heads = new Map();
   /** Each toolbar's contents → its frame (T8): its commands come from there and nowhere else. */
   const bars = new Map();
-  /** The toolbar's height in CSS pixels, as its view lays it out (`bar:height`). */
-  let barCss = TOOLBAR_HEIGHT;
   let newTab = () => undefined;
   let quit = () => undefined;
 
@@ -443,7 +441,9 @@ function makeFrames({
   /** The frame's toolbar's height in the window's pixels, at its zoom; nothing without one. */
   function barOf(frame) {
     if (frame.bar === undefined || frame.bar.webContents.isDestroyed()) return 0;
-    return Math.ceil(barCss * (frame.bar.webContents.getZoomFactor?.() ?? 1));
+    return Math.ceil(
+      (frame.barCss ?? TOOLBAR_HEIGHT) * (frame.bar.webContents.getZoomFactor?.() ?? 1)
+    );
   }
 
   /**
@@ -1363,12 +1363,21 @@ function makeFrames({
       .catch(() => undefined);
   });
   // How tall the toolbar is, in its CSS pixels: the strip and the page lie under it.
+  // Each frame's own: a toolbar not drawn yet in one window is no measure of another's, which
+  // is how a window a tab moved into once laid every window's strip over its toolbar.
   ipcMain.on("bar:height", (event, height) => {
-    if (!bars.has(event.sender)) return;
+    const frame = bars.get(event.sender);
+    if (frame === undefined) return;
     if (!Number.isFinite(height) || height <= 0 || height > 400) return;
-    if (height === barCss) return;
-    barCss = height;
-    for (const frame of frames) layout(frame);
+    if (height === frame.barCss) return;
+    frame.barCss = height;
+    layout(frame);
+  });
+  // The toolbar's page listening at last: the state it was sent before then never reached it —
+  // a frame made for a tab that already had its toolbar is told before its page has drawn.
+  ipcMain.on("bar:ready", (event) => {
+    const frame = bars.get(event.sender);
+    if (frame !== undefined) tellBar(frame);
   });
   // A list dropped from the toolbar, or folded: its view over the window, or back; the page has
   // the keyboard again once it folds.

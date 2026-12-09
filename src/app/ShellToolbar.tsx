@@ -33,6 +33,8 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
   const language = useStore(languageStore);
   const [state, setState] = useState<ToolbarState | undefined>(undefined);
   const host = useRef<HTMLDivElement>(null);
+  const drawn = useRef(false);
+  drawn.current = state !== undefined;
 
   useEffect(() => bridge.onState(setState), [bridge]);
 
@@ -43,7 +45,9 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
     let told: number | undefined;
     const tell = () => {
       const toolbar = element.querySelector(".toolbar");
-      if (toolbar === null) return;
+      // The empty band before a state is shorter than any toolbar: the shell keeps its own
+      // guess until there is one to measure.
+      if (toolbar === null || !drawn.current) return;
       const height = toolbar.getBoundingClientRect().height;
       if (height === told) return;
       told = height;

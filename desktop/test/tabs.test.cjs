@@ -863,6 +863,33 @@ test("the toolbar shows the selected tab's state; a new tab shows the last one, 
   assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", state]);
 });
 
+test("each window's toolbar is laid out by its own height, not by another window's", () => {
+  const { electron, frames, page } = setUp({ toolbar: TOOLBAR });
+  const one = frames.newFrame();
+  page(one);
+  const two = frames.newFrame();
+  page(two);
+  electron.handlers.get("bar:height")({ sender: one.bar.webContents }, 60);
+  electron.handlers.get("bar:height")({ sender: two.bar.webContents }, 13);
+  assert.equal(one.bar.bounds.height, 60);
+  assert.equal(one.strip.bounds.y, 60);
+  assert.equal(two.strip.bounds.y, 13);
+});
+
+test("a toolbar told its state before it listened is told again once it does", () => {
+  const { electron, frames, page } = setUp({ toolbar: TOOLBAR });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const state = { items: [{ id: "goTo", key: "goTo0", disabled: false }] };
+  frames.setToolbarState(a, state);
+  frame.bar.webContents.sent.length = 0;
+  electron.handlers.get("bar:ready")({ sender: frame.bar.webContents });
+  assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", state]);
+  // Nobody else's page can ask for it.
+  electron.handlers.get("bar:ready")({ sender: a.view.webContents });
+  assert.equal(frame.bar.webContents.sent.length, 1);
+});
+
 test("a toolbar command runs in the selected tab; a list dropped from it covers the window", () => {
   const { electron, frames, page } = setUp({ toolbar: TOOLBAR });
   const frame = frames.newFrame();
