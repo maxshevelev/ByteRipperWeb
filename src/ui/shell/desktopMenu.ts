@@ -519,6 +519,8 @@ export interface TabStripColors {
   readonly tab: string;
   /** A tab under the pointer, in the dark theme: the surface of a tab with files. */
   readonly tabHover: string;
+  /** The page's own surface, an empty tab's. */
+  readonly surface: string;
   readonly border: string;
   readonly text: string;
   readonly muted: string;
@@ -550,6 +552,8 @@ export function publishTabColors(): void {
       tab: read("--shell-tab-surface"),
       // The tab under the pointer in the dark theme: a tab with files' surface, an empty tab's too.
       tabHover: read("--shell-tab-raised"),
+      // The page's surface: an empty tab's tab, which the shell draws before the page has said.
+      surface: read("--surface"),
       border: read("--border"),
       text: read("--text"),
       muted: read("--text-muted"),

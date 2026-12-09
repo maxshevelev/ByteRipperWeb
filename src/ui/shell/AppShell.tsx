@@ -2500,6 +2500,7 @@ export function AppShell() {
   const panes = (["a", "b"] as const).filter((id) => state.panes[id] !== undefined);
   const stripShown = useStore(newWindowStripStore).shown;
   // An empty tab: in the desktop shell its tab on the strip takes the page's own surface (app.css).
+  // The page starts marked empty (index.html), so the first colours it hands the shell are right.
   // @web-only the shell's strip of tabs
   const emptyTab = panes.length === 0;
   useEffect(() => {

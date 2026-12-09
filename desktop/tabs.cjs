@@ -51,7 +51,7 @@ function tornOffFrame(source, point, workArea, tall = STRIP_HEIGHT, top = 0) {
 /** The colours a page may hand the strip: its theme's, by name, each a plain CSS colour. */
 const COLOR_NAMES = ["strip", "tab", "border", "text", "muted"];
 /** The app's menus' own colours, for the strip's menus to be drawn as the app's are: optional. */
-const MENU_COLOR_NAMES = ["menu", "menuBorder", "selection", "faint", "tabHover"];
+const MENU_COLOR_NAMES = ["menu", "menuBorder", "selection", "faint", "tabHover", "surface"];
 const COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\))$/i;
 
 /**
@@ -184,6 +184,22 @@ function makeFrames({
   let newTab = () => undefined;
   let quit = () => undefined;
 
+  /**
+   * The colours `frame`'s strip is drawn in: its selected tab's, once its page has said them. A tab
+   * just made, which is empty, takes the theme the frame last had with its tab the page's surface —
+   * the empty tab's — so it is not drawn in a tab with files' colour first.
+   */
+  function colorsOf(frame) {
+    const page = frame.selected;
+    if (page?.colors !== undefined) {
+      frame.lastColors = page.colors;
+      return page.colors;
+    }
+    const last = frame.lastColors ?? [...frames].find((one) => one.lastColors)?.lastColors;
+    if (last === undefined) return undefined;
+    return { ...last, tab: last.surface ?? last.tab };
+  }
+
   /** The frame's tabs as its strip shows them. */
   function stripState(frame) {
     return {
@@ -201,7 +217,7 @@ function makeFrames({
       zoom: frame.strip.webContents.isDestroyed()
         ? 1
         : (frame.strip.webContents.getZoomFactor?.() ?? 1),
-      colors: frame.selected?.colors,
+      colors: colorsOf(frame),
       // The title bar is the strip's (T7): the selected tab's menu.
       titled,
       menu: titled ? describeMenu(frame.selected?.menu) : undefined,
