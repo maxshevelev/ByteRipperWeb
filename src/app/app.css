@@ -155,7 +155,8 @@ textarea,
      tabs under it by this number (TOOLBAR_HEIGHT in desktop/tabs.cjs), not by measuring it. */
   box-sizing: border-box;
   height: var(--shell-toolbar-height);
-  overflow: hidden;
+  /* Never `overflow: hidden`: the pull-downs hang from the toolbar as its children, and would
+     be cut off at its foot. */
   border-bottom: 0;
   background: var(--shell-band);
 }
