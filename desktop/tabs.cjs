@@ -193,6 +193,11 @@ function makeFrames({
   const bars = new Map();
   let newTab = () => undefined;
   let quit = () => undefined;
+  /**
+   * The size a tab of the app's own kinds last had in a window of its own (`ownSize.read(kind)`,
+   * `ownSize.keep(kind, bounds)`), given by the windows once registered.
+   */
+  let ownSize;
 
   /**
    * The colours `frame`'s strip is drawn in: its selected tab's, once its page has said them. A tab
@@ -637,6 +642,14 @@ function makeFrames({
     window.on("resize", () => {
       for (const page of frame.tabs) page.emit("resize");
     });
+    // A tab of the app's own standing alone keeps the size the reader gives its window — never one
+    // a window of several tabs gave it (`resized` is the end of a resize by hand).
+    // @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.keepOwnSize
+    window.on("resized", () => {
+      const alone = frame.tabs.length === 1 ? frame.tabs[0] : undefined;
+      if (alone?.own === undefined || window.isMaximized() || window.isFullScreen()) return;
+      ownSize?.keep(alone.own, window.getBounds());
+    });
     // The ✕ and Close Window: every tab closes, each asking about its own work. In the last
     // frame that is the quit, which asks every tab and writes the workspace first.
     window.on("close", (event) => {
@@ -894,9 +907,32 @@ function makeFrames({
   function moveToNewWindow(page) {
     if (page.destroyed || page.frame.tabs.length < 2) return;
     if (busy(page) || held(page.frame)) return;
-    const frame = newFrame(cascade(page.frame.window.getBounds()));
+    const frame = newFrame(ownSized(page, cascade(page.frame.window.getBounds())));
     moveTab(page, frame);
     focusPage(page);
+  }
+
+  /**
+   * `bounds` for a window a tab is taken out into: a tab of the app's own takes the size its window
+   * last had of its own, or its first one, rather than the dumps' window's — its top left corner
+   * kept, within its display.
+   *
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.takeOwnSize
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.detached
+   */
+  function ownSized(page, bounds) {
+    const size = page.own === undefined ? undefined : ownSize?.read(page.own);
+    if (size === undefined || !(size.width > 0 && size.height > 0)) return bounds;
+    let { x, y } = bounds;
+    let { width, height } = size;
+    const room = workAreaAt?.({ x, y });
+    if (room !== undefined) {
+      width = Math.min(width, room.width);
+      height = Math.min(height, room.height);
+      x = Math.min(Math.max(x, room.x), room.x + room.width - width);
+      y = Math.min(Math.max(y, room.y), room.y + room.height - height);
+    }
+    return { x, y, width, height };
   }
 
   /**
@@ -980,7 +1016,10 @@ function makeFrames({
     }
     if (from.tabs.length < 2) return false;
     const frame = newFrame(
-      tornOffFrame(from.window, point, workAreaAt?.(point), stripOf(from), from.stripY ?? 0)
+      ownSized(
+        page,
+        tornOffFrame(from.window, point, workAreaAt?.(point), stripOf(from), from.stripY ?? 0)
+      )
     );
     moveTab(page, frame);
     focusPage(page);
@@ -1517,6 +1556,7 @@ function makeFrames({
     connect: (handlers) => {
       newTab = handlers.newTab;
       quit = handlers.quit;
+      ownSize = handlers.ownSize;
     },
   };
 }

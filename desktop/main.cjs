@@ -636,6 +636,7 @@ app.whenReady().then(() => {
       return createWindow(bounds ?? OWN_SIZES[kind], launch, shown);
     },
     ownFrames: ownFramesStore,
+    firstOwnSize: (kind) => OWN_SIZES[kind],
     // @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.show
     moveOwnTab: (tab, beside) => {
       if (beside.frame !== undefined && !frames.held(tab)) frames.moveTab(tab, beside.frame);
@@ -646,6 +647,10 @@ app.whenReady().then(() => {
   frames.connect({
     newTab: (beside) => windows.makeTab(beside),
     quit: () => void windows.quit(),
+    ownSize: {
+      read: (kind) => windows.ownSizeOf(kind),
+      keep: (kind, bounds) => windows.keepOwnSize(kind, bounds),
+    },
   });
   protocol.handle(SCHEME, (request) => {
     const file = fileFor(request.url);

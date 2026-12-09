@@ -146,6 +146,12 @@ function fakeElectron() {
     isMinimized() {
       return false;
     }
+    isMaximized() {
+      return false;
+    }
+    isFullScreen() {
+      return false;
+    }
     getBounds() {
       return { x: 10, y: 20, width: 1000, height: 740 };
     }
@@ -386,6 +392,40 @@ test("Move Tab to New Window carries the tab, alive, into a frame of its own", (
   const before = frames.frames().length;
   frames.moveToNewWindow(first);
   assert.equal(frames.frames().length, before);
+});
+
+// @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.keepOwnSize
+test("an app tab taken out into a window takes the size its own window last had", () => {
+  const { electron, frames, page } = setUp();
+  const kept = new Map([["agent", { width: 720, height: 600 }]]);
+  const keeps = [];
+  frames.connect({
+    newTab: () => undefined,
+    quit: () => undefined,
+    ownSize: {
+      read: (kind) => kept.get(kind),
+      keep: (kind, bounds) => keeps.push([kind, bounds.width, bounds.height]),
+    },
+  });
+  const frame = frames.newFrame();
+  const dump = page(frame);
+  const agent = frames.attach(frame, new electron.WebContentsView(), dump, "agent");
+  // A window of several tabs resized gives no tab a size of its own.
+  frame.window.emit("resized");
+  assert.deepEqual(keeps, []);
+
+  frames.moveToNewWindow(agent);
+  const options = agent.frame.window.options;
+  assert.deepEqual([options.width, options.height], [720, 600], "its own size, not the dumps'");
+  assert.notEqual(agent.frame, frame);
+  // Standing alone, resized by hand: that is its own size from now on.
+  agent.frame.window.emit("resized");
+  assert.deepEqual(keeps, [["agent", 1000, 740]]);
+
+  // A dump's tab taken out keeps the window's size.
+  const second = page(frame);
+  frames.moveToNewWindow(second);
+  assert.equal(second.frame.window.options.width, 1000);
 });
 
 test("Merge All Windows gathers every frame's tabs after the frame's own, and closes the rest", () => {

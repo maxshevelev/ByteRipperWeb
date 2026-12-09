@@ -145,6 +145,7 @@ function groupedWindows(entries) {
  * @param deps.createOwn makes the window of one of the app's own kinds (`OWN_KINDS`) at the bounds
  *   given, handing its page what it is to show first
  * @param deps.moveOwnTab moves a tab of the app's own kinds into the frame of the tab given
+ * @param deps.firstOwnSize the size a window of one of those kinds opens at before it has one kept
  * @param deps.ownFrames reads and writes where each of those windows stood (`read()`, `write(value)`)
  */
 function register({
@@ -162,6 +163,7 @@ function register({
   createOwn,
   ownFrames,
   moveOwnTab = undefined,
+  firstOwnSize = undefined,
 }) {
   /** Front to back. */
   const order = [];
@@ -395,6 +397,30 @@ function register({
       }
     }
     return ownFramesHeld;
+  }
+
+  /**
+   * The size a tab of the app's own kinds last had in a window of its own, or its first size: the
+   * frame its own window is kept with, which a tab standing alone resized keeps too.
+   *
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.takeOwnSize
+   */
+  function ownSizeOf(kind) {
+    const kept = framesOfOwn()[kind];
+    return kept !== undefined && kept.width > 0 && kept.height > 0
+      ? { width: kept.width, height: kept.height }
+      : firstOwnSize?.(kind);
+  }
+
+  /** A tab of the app's own standing alone resized by hand: its window's frame is its own. */
+  function keepOwnSize(kind, bounds) {
+    if (!OWN_TABS.includes(kind)) return;
+    framesOfOwn()[kind] = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+    try {
+      ownFrames?.write(framesOfOwn());
+    } catch {
+      // A size not kept is the first one next time.
+    }
   }
 
   function rememberOwnFrame(kind, window) {
@@ -888,6 +914,8 @@ function register({
     structure,
     openOwn,
     ownKindOf,
+    ownSizeOf,
+    keepOwnSize,
   };
 }
 
