@@ -3,6 +3,7 @@ import { L } from "@/core/localization/localization";
 import { commandForShortcut, shortcutFor } from "@/state/keyboardShortcuts";
 import { languageStore } from "@/state/settingsStore";
 import { isMenuAction, type MenuEntry } from "@/ui/shell/menuModel";
+import type { ToolbarState } from "@/ui/shell/toolbarState";
 
 /**
  * The command menu as a native menu bar, when the page runs in the optional
@@ -66,12 +67,11 @@ export interface DesktopBridge {
    */
   setTabColors?(colors: TabStripColors): void;
   /**
-   * Where the toolbar ends, in the page's CSS pixels: the shell lays its strip of tabs there, under
-   * the toolbar (Design/DESKTOP_TABS.md, T7). Absent from a shell built before.
+   * What the tab's toolbar shows, as data: the shell draws the window's one toolbar from the
+   * selected tab's (Design/DESKTOP_TABS.md, T8), and runs a control's command back in the page.
+   * Absent from a shell built before.
    */
-  setToolbarBottom?(bottom: number): void;
-  /** The room the shell's strip of tabs takes under the toolbar, in the page's CSS pixels. */
-  onTabsGap?(callback: (gap: number) => void): void;
+  setToolbarState?(state: ToolbarState): void;
   /** The words of the strip of tabs and of a tab's menu, in the page's language. */
   setTabWords?(words: {
     readonly lang: string;
@@ -585,45 +585,6 @@ function resolvedColor(color: string): string {
   context.fillRect(0, 0, 1, 1);
   const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
   return `#${[r, g, b].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
-}
-
-/**
- * Tells the shell where the toolbar ends, now and whenever that moves, and leaves the room under
- * it the shell's strip of tabs takes (Design/DESKTOP_TABS.md, T7): one toolbar's place for every
- * tab, the tabs below it.
- *
- * @web-only a browser draws its own tabs
- */
-export function publishToolbar(): void {
-  const bridge = desktopBridge();
-  if (bridge?.setToolbarBottom === undefined || bridge.onTabsGap === undefined) return;
-  bridge.onTabsGap((gap) => {
-    document.documentElement.style.setProperty("--shell-tabs-gap", `${gap}px`);
-  });
-  let told: number | undefined;
-  const tell = () => {
-    const toolbar = document.querySelector(".toolbar");
-    if (toolbar === null) return;
-    const bottom = toolbar.getBoundingClientRect().bottom;
-    if (bottom === told) return;
-    told = bottom;
-    bridge.setToolbarBottom?.(bottom);
-  };
-  // The toolbar comes with the app's first render, and grows with its zoom (a resize) and its
-  // wrapping controls (its own size).
-  const sizes = new ResizeObserver(tell);
-  const found = new MutationObserver(() => {
-    const toolbar = document.querySelector(".toolbar");
-    if (toolbar === null) return;
-    found.disconnect();
-    sizes.observe(toolbar);
-    tell();
-  });
-  found.observe(document.body, { childList: true, subtree: true });
-  window.addEventListener("resize", () => {
-    told = undefined;
-    tell();
-  });
 }
 
 /**

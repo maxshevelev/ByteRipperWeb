@@ -23,8 +23,10 @@ const CASCADE = 26;
 
 /** How long a strip is given to say where a tab let go across it goes. */
 const STRIP_ANSWER_MS = 300;
-/** How long a tab is left shown over a new one that has not drawn its toolbar, at most. */
-const BEHIND_MS = 3000;
+/** The toolbar's height in CSS pixels until its view has said its own (T8). */
+const TOOLBAR_HEIGHT = 43;
+/** What a toolbar command may be: the names `src/ui/shell/toolbarState.ts` sends. */
+const TOOLBAR_COMMAND = /^[a-zA-Z]{1,40}$/;
 
 /**
  * Where a window torn off `source` at the screen point `point` stands: the source's size as it is
@@ -77,19 +79,20 @@ function stripColors(given) {
 }
 
 /**
- * Where the title bar, the strip and the selected page stand in a frame whose content is `width` ×
- * `height`. `head` is the title bar's height, nothing where the window has its own (T7). With the
- * page's `toolbar` known — where its toolbar ends — the strip lies under it, over the room the page
- * leaves there, and the page takes everything under the title bar; until then the strip stands on
- * top of the page.
+ * Where the title bar, the toolbar, the strip and the selected page stand in a frame whose content
+ * is `width` × `height`, down the window in that order (T7, T8). `head` is the title bar's height,
+ * nothing where the window has its own; `toolbar` is the window's one toolbar's, nothing where the
+ * frame has none.
  */
-function frameLayout(width, height, tall = STRIP_HEIGHT, head = 0, toolbar = undefined) {
+function frameLayout(width, height, tall = STRIP_HEIGHT, head = 0, toolbar = 0) {
   const top = Math.min(head, Math.max(0, height));
-  const y = Math.min(top + (toolbar ?? 0), height);
+  const bar = Math.min(toolbar, Math.max(0, height - top));
+  const y = top + bar;
   const strip = Math.min(tall, Math.max(0, height - y));
-  const pageY = toolbar === undefined ? y + strip : top;
+  const pageY = y + strip;
   return {
     head: { x: 0, y: 0, width, height: top },
+    toolbar: { x: 0, y: top, width, height: bar },
     strip: { x: 0, y, width, height: strip },
     page: { x: 0, y: pageY, width, height: Math.max(0, height - pageY) },
   };
@@ -160,6 +163,7 @@ function makeFrames({
   ipcMain,
   frameOptions,
   strip,
+  toolbar = undefined,
   words: givenWords,
   cascade = (bounds) => ({ ...bounds, x: bounds.x + CASCADE, y: bounds.y + CASCADE }),
   cursor,
@@ -181,6 +185,10 @@ function makeFrames({
   const strips = new Map();
   /** Each title bar's contents → its frame: the menu's requests come from there and nowhere else. */
   const heads = new Map();
+  /** Each toolbar's contents → its frame (T8): its commands come from there and nowhere else. */
+  const bars = new Map();
+  /** The toolbar's height in CSS pixels, as its view lays it out (`bar:height`). */
+  let barCss = TOOLBAR_HEIGHT;
   let newTab = () => undefined;
   let quit = () => undefined;
 
@@ -242,16 +250,7 @@ function makeFrames({
     if (frame.window.isDestroyed()) return;
     const { width, height } = frame.window.getContentBounds();
     const page = frame.selected;
-    // The selected page's toolbar; while it has not drawn one, the one shown over it, or the last
-    // the frame had, so the strip does not jump to the top and back.
-    const behind = frame.behind?.destroyed === false ? frame.behind : undefined;
-    // A tab of the app's own — the annotations — has no toolbar: the strip stands over its page.
-    const toolbar =
-      page === undefined || page.destroyed || page.own !== undefined
-        ? undefined
-        : (toolbarOf(page) ?? (behind && toolbarOf(behind)) ?? frame.lastToolbar);
-    if (toolbar !== undefined) frame.lastToolbar = toolbar;
-    const placed = frameLayout(width, height, stripHeight, titled ? titleHeight : 0, toolbar);
+    const placed = frameLayout(width, height, stripHeight, titled ? titleHeight : 0, barOf(frame));
     // A tab being dragged keeps its strip where the drag began: the strip's page holds the press
     // in its own coordinates, and a strip moved under it would read as the tab pulled off.
     if (frame.lifted === true && frame.liftY !== undefined) {
@@ -266,6 +265,14 @@ function makeFrames({
     frame.strip.setBounds(frame.lifted === true || frame.spread === true ? below : placed.strip);
     // A menu dropped down from the title bar: the same, for the list to hang over the page.
     frame.head?.setBounds(frame.covered === true ? whole : placed.head);
+    // A list dropped from the toolbar: its view from where it stands down over the window.
+    const fromBar = {
+      x: 0,
+      y: placed.toolbar.y,
+      width,
+      height: Math.max(0, height - placed.toolbar.y),
+    };
+    frame.bar?.setBounds(frame.barCovered === true ? fromBar : placed.toolbar);
     page?.view.setBounds(placed.page);
   }
 
@@ -275,29 +282,14 @@ function makeFrames({
     if (page.destroyed || frame.window.isDestroyed()) return;
     const was = frame.selected;
     if (was !== page) {
-      // A tab whose page has not drawn its toolbar yet — one just made — opens under the tab that
-      // was shown, which stays until it has: the toolbar never goes from the window between them.
-      const covering =
-        page.fresh === true &&
-        toolbarOf(page) === undefined &&
-        was !== undefined &&
-        !was.destroyed &&
-        toolbarOf(was) !== undefined;
-      dropBehind(frame, covering ? was : undefined);
-      if (was !== undefined && !was.destroyed && !covering) {
-        frame.window.contentView.removeChildView(was.view);
-      }
+      // Shown at once, a tab just made too: the toolbar is the window's (T8), and stays while
+      // the page draws.
+      if (was !== undefined && !was.destroyed) frame.window.contentView.removeChildView(was.view);
       frame.selected = page;
       // Under the strip, which lies over it whole while a tab is dragged (`strip:lift`).
       frame.window.contentView.addChildView(page.view, 0);
-      if (covering) {
-        frame.behind = was;
-        // A page that never draws one is shown all the same.
-        setTimeout(() => {
-          if (frame.behind === was && frame.selected === page) dropBehind(frame);
-        }, BEHIND_MS).unref?.();
-      }
     }
+    tellBar(frame);
     // The menu bar comes and goes with a tab's menu, and the content area with it, which Electron
     // reports as no resize: the views are laid out again after it.
     if (process.platform !== "darwin") showMenu(frame.window, page.menu);
@@ -306,19 +298,6 @@ function makeFrames({
     if (frame.window.isFocused()) {
       page.webContents.focus();
       if (was !== page) page.emit("focus");
-    }
-  }
-
-  /** The tab left shown over the selected one until that one draws (`select`) taken away, unless it is `keep`. */
-  function dropBehind(frame, keep) {
-    const behind = frame.behind;
-    if (behind === undefined || behind === keep) return;
-    frame.behind = undefined;
-    if (behind.destroyed || frame.window.isDestroyed() || frame.selected === behind) return;
-    try {
-      frame.window.contentView.removeChildView(behind.view);
-    } catch {
-      // A view already out of the tree.
     }
   }
 
@@ -461,27 +440,33 @@ function makeFrames({
     item.click(undefined, frame.window, page.webContents);
   }
 
-  /** The room `page` leaves under its toolbar for the strip, in its own CSS pixels. */
-  function tellGap(page) {
-    if (page.destroyed || page.webContents.isDestroyed()) return;
-    const zoom = page.webContents.getZoomFactor?.() ?? 1;
-    // Up to where the strip ends, a whole pixel of the window: the page's room and the strip's view
-    // end on one line, with nothing of the page's between the tab and what is under it.
-    // Nothing until its toolbar is known: until then the strip stands over the page, not in it.
-    const at = toolbarOf(page);
-    if (at === undefined) return;
-    page.webContents.send("tabs:gap", (at + stripHeight) / zoom - page.toolbarCss);
+  /** The frame's toolbar's height in the window's pixels, at its zoom; nothing without one. */
+  function barOf(frame) {
+    if (frame.bar === undefined || frame.bar.webContents.isDestroyed()) return 0;
+    return Math.ceil(barCss * (frame.bar.webContents.getZoomFactor?.() ?? 1));
   }
 
   /**
-   * Where `page`'s toolbar ends in the window's pixels, from the next whole one, or nothing before
-   * it has said: at the page's zoom now, which the app's zoom changes for every tab at once.
+   * The selected tab's toolbar to the frame's (T8): its own state, or — a tab that has not said
+   * it yet — the one shown before it with every control disabled.
    */
-  function toolbarOf(page) {
-    if (page.toolbarCss === undefined || page.destroyed || page.webContents.isDestroyed()) {
-      return undefined;
-    }
-    return Math.ceil(page.toolbarCss * (page.webContents.getZoomFactor?.() ?? 1));
+  function tellBar(frame) {
+    const bar = frame.bar;
+    if (bar === undefined || bar.webContents.isDestroyed() || frame.window.isDestroyed()) return;
+    const page = frame.selected;
+    let state = page?.toolbarState;
+    if (state === undefined && frame.barState !== undefined) state = inert(frame.barState);
+    if (state === undefined) return;
+    if (page?.toolbarState !== undefined) frame.barState = page.toolbarState;
+    bar.webContents.send("bar:state", state);
+  }
+
+  /** A toolbar's state with every control disabled. */
+  function inert(state) {
+    const items = Array.isArray(state.items)
+      ? state.items.map((item) => ({ ...item, disabled: true }))
+      : [];
+    return { ...state, items, inert: true };
   }
 
   /** A frame of its own, at `bounds`. */
@@ -501,6 +486,40 @@ function makeFrames({
     frames.add(frame);
     strips.set(view.webContents, frame);
     window.contentView.addChildView(view);
+    // The window's one toolbar (T8): the app's page in its toolbar part, over the strip so a list
+    // dropped from it hangs over the tabs, under the title bar so the menu's hangs over it.
+    if (toolbar !== undefined) {
+      const bar = new WebContentsView({
+        webPreferences: {
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          preload: toolbar.preload,
+        },
+      });
+      bar.setBackgroundColor?.("#00000000");
+      frame.bar = bar;
+      bars.set(bar.webContents, frame);
+      window.contentView.addChildView(bar);
+      bar.webContents.on("did-finish-load", () => {
+        bar.webContents.setZoomLevel?.(zoomLevel);
+        frame.barCovered = false;
+        layout(frame);
+        tellBar(frame);
+      });
+      // Gone with a list down, it would lie over the whole window and take every click.
+      bar.webContents.on("render-process-gone", () => {
+        frame.barCovered = false;
+        layout(frame);
+        if (!bar.webContents.isDestroyed()) bar.webContents.reload();
+      });
+      bar.webContents.on("before-input-event", (event, input) => {
+        if (!stepKey(frame, event, input)) menuKey(frame, event, input);
+      });
+      bar.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      bar.webContents.on("will-navigate", (event) => event.preventDefault());
+      void bar.webContents.loadURL(toolbar.url);
+    }
     // The title bar with the menu (T7): a view of the same page in its other part, over the strip
     // so a list dropped from it hangs over the tabs too.
     if (titled) {
@@ -586,6 +605,10 @@ function makeFrames({
       for (const page of [...frame.tabs]) page.destroy();
       if (!view.webContents.isDestroyed()) view.webContents.close();
       // A view does not close its contents itself.
+      if (frame.bar !== undefined) {
+        bars.delete(frame.bar.webContents);
+        if (!frame.bar.webContents.isDestroyed()) frame.bar.webContents.close();
+      }
       if (frame.head !== undefined) {
         heads.delete(frame.head.webContents);
         if (!frame.head.webContents.isDestroyed()) frame.head.webContents.close();
@@ -628,10 +651,10 @@ function makeFrames({
       destroyed: false,
       /** While a close waits for the page's word: settles it, true once it has gone. */
       settle: undefined,
-      /** Made and not yet drawn: opened under the tab shown until its toolbar is (`select`). */
-      fresh: own === undefined,
-      /** The app's own kind a tab of it shows (the annotations), with no toolbar of its own. */
+      /** The app's own kind a tab of it shows (the annotations). */
       own,
+      /** What its toolbar shows (T8), once its page has said it. */
+      toolbarState: undefined,
     });
     // A page closed by itself leaves the frame as a closed tab does. (A crashed one stays, as a
     // window's crashed page did.)
@@ -745,7 +768,6 @@ function makeFrames({
     const ids = frame.tabs.map((one) => one.id);
     const next = selectedAfterClosing(ids, frame.selected?.id, page.id);
     frame.tabs.splice(frame.tabs.indexOf(page), 1);
-    if (frame.behind === page) frame.behind = undefined;
     if (!frame.window.isDestroyed()) {
       try {
         frame.window.contentView.removeChildView(page.view);
@@ -1268,7 +1290,6 @@ function makeFrames({
     if (tall === stripHeight) return;
     stripHeight = tall;
     for (const frame of frames) {
-      for (const page of frame.tabs) tellGap(page);
       layout(frame);
     }
   });
@@ -1324,6 +1345,43 @@ function makeFrames({
         page.webContents.focus();
     }
   });
+  // The window's toolbar (T8): a control's command, run in the selected tab as a user gesture — a
+  // click in the page itself would be one — and the keyboard back in the page.
+  ipcMain.on("bar:run", (event, command, arg) => {
+    const frame = bars.get(event.sender);
+    const page = frame?.selected;
+    if (page === undefined || page.destroyed || page.webContents.isDestroyed()) return;
+    if (typeof command !== "string" || !TOOLBAR_COMMAND.test(command)) return;
+    if (arg !== undefined && (typeof arg !== "string" || arg.length > 200)) return;
+    if (held(frame)) return;
+    if (frame.window.isFocused()) page.webContents.focus();
+    void page.webContents
+      .executeJavaScript(
+        `window.__byteripperToolbarCommand?.(${JSON.stringify(command)}, ${JSON.stringify(arg)})`,
+        true
+      )
+      .catch(() => undefined);
+  });
+  // How tall the toolbar is, in its CSS pixels: the strip and the page lie under it.
+  ipcMain.on("bar:height", (event, height) => {
+    if (!bars.has(event.sender)) return;
+    if (!Number.isFinite(height) || height <= 0 || height > 400) return;
+    if (height === barCss) return;
+    barCss = height;
+    for (const frame of frames) layout(frame);
+  });
+  // A list dropped from the toolbar, or folded: its view over the window, or back; the page has
+  // the keyboard again once it folds.
+  ipcMain.on("bar:cover", (event, cover) => {
+    const frame = bars.get(event.sender);
+    if (frame === undefined || frame.window.isDestroyed()) return;
+    frame.barCovered = cover === true;
+    layout(frame);
+    const page = frame.selected;
+    if (!frame.barCovered && page !== undefined && !page.destroyed && frame.window.isFocused()) {
+      page.webContents.focus();
+    }
+  });
   ipcMain.on("strip:new", (event) => {
     const frame = stripTab(event);
     if (frame?.selected !== undefined) newTab(frame.selected);
@@ -1347,21 +1405,13 @@ function makeFrames({
     held: (page) => page !== undefined && !page.destroyed && held(page.frame),
     /** The tab's page says which colours its theme draws the strip in. */
     /**
-     * Where the tab's page's toolbar ends, in its CSS pixels (T7): the strip is laid under it, and
-     * the page told how much room to leave there.
+     * What the tab's toolbar shows, from its page (T8): the frame's toolbar draws the selected
+     * tab's. Only a plain object crosses; the toolbar's page reads it as data.
      */
-    setToolbar(page, bottom) {
-      if (page.destroyed || !Number.isFinite(bottom) || bottom < 0 || bottom > 1000) return;
-      // From the next whole pixel (`toolbarOf`): the toolbar's last fraction and the room under it
-      // are the band's colour either way (app.css), and the strip starts on a pixel of the window.
-      page.toolbarCss = bottom;
-      page.fresh = false;
-      tellGap(page);
-      if (page.frame.selected === page) {
-        layout(page.frame);
-        // Its toolbar drawn: the tab shown over it until now goes.
-        dropBehind(page.frame);
-      }
+    setToolbarState(page, state) {
+      if (page.destroyed || state === null || typeof state !== "object") return;
+      page.toolbarState = state;
+      if (page.frame.selected === page) tellBar(page.frame);
     },
     /**
      * The app's zoom, for every strip: its tabs drawn at the page's size. The strip says its new
@@ -1372,7 +1422,12 @@ function makeFrames({
       zoomLevel = level;
       for (const frame of frames) {
         if (!frame.strip.webContents.isDestroyed()) frame.strip.webContents.setZoomLevel?.(level);
+        // The toolbar at the page's size too; its height in the window's pixels follows.
+        if (frame.bar !== undefined && !frame.bar.webContents.isDestroyed()) {
+          frame.bar.webContents.setZoomLevel?.(level);
+        }
         refresh(frame);
+        layout(frame);
       }
     },
     /** The app's words for the strip and a tab's menu, in the language it is set to. */

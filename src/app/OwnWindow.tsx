@@ -75,10 +75,7 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
   }, []);
 
   return (
-    <div
-      className={`own-window${kind === "notes" && windowLaunch()?.tab === true ? " is-tab" : ""}`}
-      key={language}
-    >
+    <div className="own-window" key={language}>
       {kind === "help" ? <HelpPanel /> : null}
       {kind === "agent" ? <AgentWindow onSettings={openAgentSettingsInFront} /> : null}
       {kind === "cpuid" ? (
@@ -90,7 +87,8 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
       ) : null}
       {kind === "notes" ? (
         <>
-          {/* A tab beside the dumps' (the owner's decision, 2026-12-09): their toolbar's place. */}
+          {/* A tab beside the dumps' (the owner's decision, 2026-12-09): the window's toolbar
+              shows its items while it is the tab in front. */}
           {windowLaunch()?.tab === true ? <NotesToolbar /> : null}
           <NotesPanel />
           <NoteFormDialog />

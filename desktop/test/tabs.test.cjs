@@ -16,17 +16,19 @@ const {
 test("the strip takes the top of the frame and the selected page the rest", () => {
   assert.deepEqual(frameLayout(1200, 800), {
     head: { x: 0, y: 0, width: 1200, height: 0 },
+    toolbar: { x: 0, y: 0, width: 1200, height: 0 },
     strip: { x: 0, y: 0, width: 1200, height: STRIP_HEIGHT },
     page: { x: 0, y: STRIP_HEIGHT, width: 1200, height: 800 - STRIP_HEIGHT },
   });
   assert.equal(frameLayout(1200, 10).page.height, 0);
 });
 
-test("with the page's toolbar known the strip lies under it, and the page takes all under the title bar", () => {
+test("down the window: the title bar, the toolbar, the strip, the page", () => {
   assert.deepEqual(frameLayout(1200, 800, 36, 32, 47), {
     head: { x: 0, y: 0, width: 1200, height: 32 },
+    toolbar: { x: 0, y: 32, width: 1200, height: 47 },
     strip: { x: 0, y: 79, width: 1200, height: 36 },
-    page: { x: 0, y: 32, width: 1200, height: 768 },
+    page: { x: 0, y: 115, width: 1200, height: 685 },
   });
 });
 
@@ -57,6 +59,9 @@ test("Ctrl+Tab and Ctrl+Page Down step forward, with Shift and Page Up back; not
   assert.equal(tabStep({ type: "keyDown", key: "Tab" }), undefined);
 });
 
+/** The window's toolbar, as main.cjs gives it. */
+const TOOLBAR = { url: "app://byteripper/index.html?part=toolbar", preload: "toolbar-preload.cjs" };
+
 /** Electron's windows and views, as far as the frames use them. */
 function fakeElectron() {
   let nextId = 1;
@@ -70,6 +75,8 @@ function fakeElectron() {
       this.sent = [];
       /** What the page answers a close: leave, or stay. */
       this.asks = false;
+      /** The scripts run in it. */
+      this.scripts = [];
     }
     isDestroyed() {
       return this.destroyed;
@@ -82,10 +89,14 @@ function fakeElectron() {
     }
     focus() {}
     /** What the strip answers for the place a tab let go across it takes. */
-    executeJavaScript() {
+    executeJavaScript(script) {
+      this.scripts.push(script);
       return Promise.resolve(this.stripIndex);
     }
     loadFile() {
+      return Promise.resolve();
+    }
+    loadURL() {
       return Promise.resolve();
     }
     setWindowOpenHandler() {}
@@ -824,32 +835,49 @@ test("a menu's access keys: the letter after & first, then each item's first let
   );
 });
 
-test("the strip lies under the selected tab's toolbar, and the page is told the room to leave", () => {
-  const { frames, page } = setUp({ titled: true, titleHeight: 32 });
+test("the window's toolbar lies between the title bar and the strip, the page under the strip", () => {
+  const { frames } = setUp({ titled: true, titleHeight: 32, toolbar: TOOLBAR });
   const frame = frames.newFrame();
-  const a = page(frame);
-  frames.setToolbar(a, 47);
-  assert.deepEqual(frame.strip.bounds, { x: 0, y: 79, width: 1000, height: STRIP_HEIGHT });
-  assert.equal(a.view.bounds.y, 32);
-  assert.deepEqual(a.view.webContents.sent.at(-1), ["tabs:gap", STRIP_HEIGHT]);
+  assert.deepEqual(frame.bar.bounds, { x: 0, y: 32, width: 1000, height: 43 });
+  assert.deepEqual(frame.strip.bounds, { x: 0, y: 75, width: 1000, height: STRIP_HEIGHT });
+  // Over the strip, under the title bar: a list from either hangs over what is below it.
+  assert.deepEqual(frame.window.children, [frame.strip, frame.bar, frame.head]);
 });
 
-test("a new tab opens under the one shown until its page has drawn its toolbar", () => {
-  const { frames, page } = setUp();
+test("the toolbar shows the selected tab's state; a new tab shows the last one, disabled, and its own page at once", () => {
+  const { frames, page } = setUp({ toolbar: TOOLBAR });
   const frame = frames.newFrame();
   const a = page(frame);
-  frames.setToolbar(a, 47);
+  const state = { items: [{ id: "goTo", key: "goTo0", disabled: false }] };
+  frames.setToolbarState(a, state);
+  assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", state]);
   const b = page(frame);
-  frames.focusPage?.(b);
-  if (frame.selected !== b) b.show();
   assert.equal(frame.selected, b);
-  // Both views up, the old one still there, the strip still under its toolbar.
-  assert.ok(frame.window.children.includes(a.view));
-  assert.ok(frame.window.children.includes(b.view));
-  assert.equal(frame.strip.bounds.y, 47);
-  frames.setToolbar(b, 47);
   assert.ok(!frame.window.children.includes(a.view));
   assert.ok(frame.window.children.includes(b.view));
+  const [channel, shown] = frame.bar.webContents.sent.at(-1);
+  assert.equal(channel, "bar:state");
+  assert.equal(shown.inert, true);
+  assert.equal(shown.items[0].disabled, true);
+  a.show();
+  assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", state]);
+});
+
+test("a toolbar command runs in the selected tab; a list dropped from it covers the window", () => {
+  const { electron, frames, page } = setUp({ toolbar: TOOLBAR });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const sender = { sender: frame.bar.webContents };
+  electron.handlers.get("bar:run")(sender, "wordSize", "4");
+  assert.match(a.webContents.scripts.at(-1), /__byteripperToolbarCommand\?\.\("wordSize", "4"\)/);
+  // Nothing that is not a command's name, and nothing from anywhere but the toolbar.
+  electron.handlers.get("bar:run")(sender, "x); alert(1", undefined);
+  electron.handlers.get("bar:run")({ sender: frame.strip.webContents }, "goTo");
+  assert.equal(a.webContents.scripts.length, 1);
+  electron.handlers.get("bar:cover")(sender, true);
+  assert.deepEqual(frame.bar.bounds, { x: 0, y: 0, width: 1000, height: 700 });
+  electron.handlers.get("bar:cover")(sender, false);
+  assert.equal(frame.bar.bounds.height, 43);
 });
 
 test("a tab torn off opens its window with the pointer on its strip, wherever the strip lies", () => {
@@ -864,31 +892,20 @@ test("a tab torn off opens its window with the pointer on its strip, wherever th
 });
 
 test("a strip being dragged stays where the drag began, whatever lays the frame out meanwhile", () => {
-  const { electron, frames, page } = setUp({ titled: true, titleHeight: 32 });
+  const { electron, frames, page } = setUp({ titled: true, titleHeight: 32, toolbar: TOOLBAR });
   const frame = frames.newFrame();
   const a = page(frame);
-  frames.setToolbar(a, 47);
+  const bar = { sender: frame.bar.webContents };
+  electron.handlers.get("bar:height")(bar, 47);
   const sender = { sender: frame.strip.webContents };
   electron.handlers.get("strip:lift")(sender, true, a.id, { x: 0, y: 0, width: 200, height: 29 });
-  frames.setToolbar(a, 60);
+  electron.handlers.get("bar:height")(bar, 60);
   assert.equal(frame.strip.bounds.y, 79);
   electron.handlers.get("strip:lift")(sender, false);
   assert.equal(frame.strip.bounds.y, 92);
   // The title bar cannot lift the strip.
   electron.handlers.get("strip:lift")({ sender: frame.head.webContents }, true, a.id);
   assert.equal(frame.lifted, false);
-});
-
-test("a tab chosen again opens at once, not under another, though it has drawn no toolbar", () => {
-  const { frames, page } = setUp();
-  const frame = frames.newFrame();
-  const a = page(frame);
-  const b = page(frame);
-  frames.setToolbar(b, 47);
-  a.fresh = false;
-  a.show();
-  assert.equal(frame.selected, a);
-  assert.ok(!frame.window.children.includes(b.view));
 });
 
 test("a frame's title bar closes with it", () => {

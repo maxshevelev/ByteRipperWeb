@@ -35,6 +35,7 @@
       "tabstrip.html",
       "title-icon.png",
       "tabstrip-preload.cjs",
+      "toolbar-preload.cjs",
       "projects.cjs",
       "hostDisk.cjs",
       "handedFiles.cjs",

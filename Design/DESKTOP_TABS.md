@@ -190,12 +190,9 @@ driven through what the phase changed.
   - **The toolbar above the tabs** (the owner's decision, 2026-12-08). The order down
     the window is the menu, the toolbar, the strip of tabs, the page; the three bands
     are one surface, the toolbar's, and the selected tab is the page's, which it runs
-    into. The toolbar stays each tab's own — its state is the tab's — and stands in
-    the same place in every tab: the page says where its toolbar ends
-    (`setToolbarBottom`), leaves the strip's height free under it (`tabs:gap`, in its
-    own zoomed pixels), and the main process lays the strip's view there
-    (`frameLayout`). The title bar is a view of its own (`tabstrip.html?part=head`).
-    On a Mac, with no title bar of the app's, the strip lies under the toolbar too.
+    into. The toolbar is the window's since T8. The title bar is a view of its own
+    (`tabstrip.html?part=head`). On a Mac, with no title bar of the app's, the strip
+    lies under the toolbar too.
   - **Step 2, done:** the keyboard as Windows has it. Alt pressed and let go alone, or
     F10, takes the keyboard from the page to the first title (`menuKey`, before the
     page sees the key); Alt and a menu's access key opens that menu. The access key is
@@ -213,27 +210,33 @@ driven through what the phase changed.
   - **Step 3:** checked on Windows by hand: Snap Layouts on maximise, the double
     click on the row, dark and light themes, the help's words on where the menu is.
 
-- [ ] **T8 — one toolbar for the window** (the owner's decision, 2026-12-08). The
-  toolbar leaves the tab's page and is drawn by the shell, as the strip and the
-  menu are: a view of its own between the title bar and the strip, there from the
-  window's first frame, whatever its tabs do. Today each tab draws its own in the
-  same place (T7), so a tab opening shows the one before it until it has drawn
-  (`select`, `BEHIND_MS`); T8 ends that.
-  - **The state comes from the selected tab.** The page sends what its toolbar
-    shows — the tool chosen, Back and Forward, the word size, the pressed and the
-    disabled buttons, the agent's dot — as data, as it sends its menu; the shell
-    draws it. A tab chosen hands over its state; one still loading shows the
-    toolbar with its commands disabled.
-  - **A click goes back as a command,** as a menu item does (`runMenu`): the page
-    runs it. Its pop-ups — the tools, the word size, the help, the Open Recent
-    list — are lists the shell drops down as it drops the menu's (`strip:cover`).
-  - **One code for the toolbar's look.** `Toolbar.tsx` stays the browser's; the
-    shell's draws from the same description of the items (`ToolbarItemId`) and the
-    same glyphs, so the two do not drift, and a test holds them to one list.
-  - **Costs:** the toolbar's every control becomes data and a command, which is
-    most of the work; the keyboard to it (Tab through the controls) is to keep.
-  - The room the page leaves under its toolbar (`--shell-tabs-gap`) and its report
-    of where it ends (`setToolbarBottom`) go: the page starts under the strip.
+- [x] **T8 — one toolbar for the window** (the owner's decision, 2026-12-08; done
+  2026-12-09). The toolbar has left the tab's page: each frame has a view of its own
+  for it between the title bar and the strip (`frame.bar`, `frameLayout`), there
+  from the window's first frame, whatever its tabs do. A new tab is shown at once
+  under it; nothing of the tab before it stays on screen while it draws.
+  - **The view is the app's page in its toolbar part** (`index.html?part=toolbar`,
+    `src/app/ShellToolbar.tsx`), with a preload of its own that gives it nothing but
+    the toolbar's four messages (`desktop/toolbar-preload.cjs`). It reads the
+    settings as every page does, so it is drawn in the app's theme and language.
+  - **The state comes from the selected tab.** The page works out what its toolbar
+    shows as data (`ToolbarState`, `src/ui/shell/toolbarState.ts`) and sends it
+    (`tabs:toolbar-state`); the shell hands the selected tab's to the view
+    (`bar:state`). A tab that has not said its own yet shows the one before it with
+    every control disabled. The Annotations tab sends its own: Back and Forward, the
+    help, the Agent button.
+  - **A click goes back as a command** (`bar:run`), run in the selected tab as a
+    user gesture, and the keyboard goes back to the page. Menus cross as rows with
+    ids (`encodeMenu`, `decodeMenu`). A pull-down open — Tools, the help — has the
+    view cover the window below its top (`bar:cover`) for the list to hang over the
+    strip and the page.
+  - **One code for the toolbar's look.** `ToolbarView` draws it in a browser tab and
+    in the shell's view alike, from the same state.
+  - The room the page left under its toolbar (`--shell-tabs-gap`) and its report of
+    where the toolbar ended (`setToolbarBottom`) are gone: the page starts under the
+    strip.
+  - Not kept: Tab from the page into the toolbar. The toolbar is another view; it is
+    reached with the pointer.
 
 ## Docs this changes
 

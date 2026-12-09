@@ -110,7 +110,7 @@ textarea,
   --shell-tab-surface: var(--shell-tab-raised);
 }
 
-:root[style*="--shell-tabs-gap"] {
+:root[data-shell-tab] {
   --panel-head-surface: var(--shell-tab-raised);
 }
 
@@ -120,16 +120,18 @@ textarea,
   --shell-tab-surface: var(--surface);
 }
 
-/* In the desktop shell the strip of tabs lies under the toolbar, over this room, one band with
-   it (Design/DESKTOP_TABS.md, T7): no line between them, the selected tab runs into the page. */
-:root[style*="--shell-tabs-gap"] .toolbar {
-  margin-bottom: var(--shell-tabs-gap);
+/* The desktop shell's one toolbar for the window (Design/DESKTOP_TABS.md, T8): a view of its own
+   over the strip of tabs, one band with it — no line between them, a shade under the page, for
+   the tabs and the page to stand out from the band. Its page is see-through under the toolbar,
+   where a list dropped from it hangs over the window. */
+:root[data-shell-toolbar],
+:root[data-shell-toolbar] body {
+  background: transparent;
+}
+
+:root[data-shell-toolbar] .toolbar {
   border-bottom: 0;
-  /* A shade under the page, for the tabs and the page to stand out from the band. */
   background: var(--shell-band);
-  /* The room under it in the band's colour too, so a fraction of a pixel between the toolbar
-     and the strip — a display scaled 125 % or 150 % — shows no line of the page through. */
-  box-shadow: 0 var(--shell-tabs-gap) 0 0 var(--shell-band);
 }
 
 .toolbar-title {
@@ -7222,15 +7224,6 @@ body[data-pulling-panel] * {
 /* In a window of its own (`.own-window`) the panel is the first row: there is no dock strip. */
 .own-window > .notes-panel {
   grid-row: 1;
-}
-
-/* A tab beside the dumps': their toolbar, then the cards. */
-.own-window.is-tab {
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
-.own-window.is-tab > .notes-panel {
-  grid-row: 2;
 }
 
 /* The panel takes the keys when its last card goes; it draws no ring for it. */

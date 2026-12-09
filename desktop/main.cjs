@@ -457,6 +457,11 @@ app.whenReady().then(() => {
       file: path.join(__dirname, "tabstrip.html"),
       preload: path.join(__dirname, "tabstrip-preload.cjs"),
     },
+    // The window's one toolbar (T8): the app's page in its toolbar part.
+    toolbar: {
+      url: `${SCHEME}://${HOST}${BASE}index.html?part=toolbar`,
+      preload: path.join(__dirname, "toolbar-preload.cjs"),
+    },
     words: stripWords,
     // Move Tab to New Window cascades as New Window does, kept on the display.
     cascade: (bounds) =>
@@ -658,10 +663,11 @@ app.whenReady().then(() => {
     frames.setWords(words);
   });
 
-  // Where the tab's toolbar ends: the strip of tabs lies under it (Design/DESKTOP_TABS.md, T7).
-  ipcMain.on("tabs:toolbar", (event, bottom) => {
+  // What the tab's toolbar shows: the window's one toolbar draws the selected tab's
+  // (Design/DESKTOP_TABS.md, T8).
+  ipcMain.on("tabs:toolbar-state", (event, state) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
-    if (page !== undefined) frames.setToolbar(page, bottom);
+    if (page !== undefined) frames.setToolbarState(page, state);
   });
 
   ipcMain.on("zoom", (event, step) => {

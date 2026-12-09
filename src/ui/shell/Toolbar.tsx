@@ -4,7 +4,6 @@ import { MenuCommandID, toolCommand } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
 import { desktopOwnWindows } from "@/platform/desktop/desktopWindows";
 import { saveVerb } from "@/platform/files/capabilities";
-import { WORD_SIZES, wordSizeTitle } from "@/render/hexGrid/hexLayout";
 import { showAbout } from "@/state/aboutStore";
 import {
   agentAnnotationStore,
@@ -68,34 +67,16 @@ import {
   workspaceStore,
 } from "@/state/workspaceStore";
 import { TOOLS } from "@/tools/registry";
-import { NotesGlyph } from "@/ui/notes/NotesGlyph";
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
 import { activateTool } from "@/ui/shell/activateTool";
-import { ChevronShapes } from "@/ui/shell/chevronGlyph";
 import { pasteFromClipboard } from "@/ui/shell/clipboardCommands";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
 import { desktopBridge, publishNativeMenu } from "@/ui/shell/desktopMenu";
 import { helpMenuEntries } from "@/ui/shell/helpMenu";
-import { MenuButton } from "@/ui/shell/MenuButton";
 import { compactEntries, isMenuAction, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
 import { revertItem } from "@/ui/shell/paneMenus";
-import { SectionMenu } from "@/ui/shell/SectionMenu";
 import { publishMenuCommands, runKeyAction } from "@/ui/shell/shortcutDispatcher";
-import {
-  AgentGlyph,
-  BackwardGlyph,
-  ChevronLeftGlyph,
-  ChevronRightGlyph,
-  FindGlyph,
-  ForwardGlyph,
-  GoToGlyph,
-  HelpGlyph,
-  IdenticalGlyph,
-  MinimapGlyph,
-  PaneLayoutGlyph,
-  SegmentsGlyph,
-  ToolsGlyph,
-} from "@/ui/shell/ToolbarIcons";
+import { ToolbarView } from "@/ui/shell/ToolbarView";
 import {
   identicalBadgeAfter,
   notesToolbarItems,
@@ -105,7 +86,14 @@ import {
   toolbarItemEnabled,
   toolbarItems,
 } from "@/ui/shell/toolbarModel";
-import { useKeyboardInput } from "@/ui/shell/useKeyboardInput";
+import {
+  encodeMenu,
+  type RunToolbar,
+  TOOLBAR_COMMANDS,
+  type ToolbarCommand,
+  type ToolbarState,
+  type ToolbarStateItem,
+} from "@/ui/shell/toolbarState";
 
 /**
  * A web page has no menu bar (D12), so the commands live behind one button at
@@ -909,10 +897,6 @@ export function Toolbar({
   // The picker names what the surface in front is running.
   const activeTool = TOOLS.find((tool) => tool.id === frontSession(tools).activeIdentifier);
   const layoutOffer = paneLayoutOffer(state.layout);
-  // The word size is the bar's one `<select>`, and a select takes a ring from a
-  // tap; the field asks here whether the keyboard was the last input, as the
-  // panel header's selector does.
-  const keyboardRing = useKeyboardInput();
 
   // The Tools pull-down: None, then every tool by name, as upstream's Tools menu
   // has them. A tool wears a check while it is the active one; None is a plain
@@ -1098,7 +1082,7 @@ export function Toolbar({
     publishNativeMenu(bar, openRecent);
   });
 
-  const keyed: { readonly id: ToolbarItemId; readonly key: string }[] = [];
+  const items: ToolbarStateItem[] = [];
   const seen = new Map<ToolbarItemId, number>();
   // @web-only a switched-on service that could not open its endpoint (another copy of the app holds
   // it) keeps its button, so the reason is one hover away rather than only in Settings
@@ -1110,459 +1094,168 @@ export function Toolbar({
   )) {
     const count = seen.get(id) ?? 0;
     seen.set(id, count + 1);
-    keyed.push({ id, key: `${id}${count}` });
+    items.push({ id, key: `${id}${count}`, disabled: !toolbarItemEnabled(id, context) });
   }
 
-  /**
-   * One toolbar item, drawn for its identifier.
-   *
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.toolbar
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.toolbarAllowedItemIdentifiers
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.diffNavigationGroup
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.minimapToggleItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.filesIdenticalItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.goToItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.findItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.segmentsItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.wordSizeItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.paneLayoutItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.toolsItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeDiffNavigationGroup
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeFilesIdenticalItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeFilesIdenticalBadgeView
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeWordSizeItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeToolsItem
-   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.noToolTitle
-   * @upstream-differs elements built on each render from the stores, rather than NSToolbarItems cached on the window controller
-   */
-  const item = (id: ToolbarItemId, key: string): React.ReactNode => {
-    const disabled = !toolbarItemEnabled(id, context);
-    switch (id) {
-      case "space":
-        return <span key={key} className="toolbar-space" />;
-      case "flexibleSpace":
-        return <span key={key} className="toolbar-spacer" />;
-      case "tools":
-        // The wrench, and the name of the tool-module in force — "Tools" at
-        // rest, the picker's own name while no module is running (upstream's
-        // `noToolTitle`), so the button always says what the tab is working
-        // with rather than going blank. A pull-down, with its chevron: it opens
-        // a list to choose from rather than acting at once.
-        //
-        // "Tools" and the tooltip resolve here at render, because the language
-        // can switch while the page is up; the tool's own name does so in its
-        // module — a getter that asks the language on every access.
-        return (
-          <MenuButton
-            key={key}
-            pullDown
-            className="toolbar-tools"
-            ariaLabel={L("Tools")}
-            title={L("The tool-module this tab is working with")}
-            disabled={disabled}
-            label={
-              <>
-                <ToolsGlyph />
-                <span>{activeTool ? activeTool.title : L("Tools")}</span>
-              </>
-            }
-            entries={toolEntries}
-          />
-        );
+  // The toolbar as data, and what its controls do (`toolbarState.ts`): drawn here in a browser, by
+  // the shell's one toolbar for the window in the desktop shell (T8).
+  const actions = new Map<string, () => void>();
+  const toolbar: ToolbarState = {
+    items,
+    toolTitle: activeTool?.title,
+    tools: encodeMenu("tools", toolEntries, actions),
+    help: encodeMenu("help", helpMenuEntries(), actions),
+    findShown,
+    wordSize: state.wordSize,
+    back: toolbarItemEnabled("navigateBack", context),
+    forward: toolbarItemEnabled("navigateForward", context),
+    previousDifference: toolbarItemEnabled("previousDifference", context),
+    nextDifference: toolbarItemEnabled("nextDifference", context),
+    unseenNotes,
+    agent: agentToolbarState(agent, agentPanelIsUp(state)),
+    layout: {
+      label: layoutOffer.label,
+      toolTip: layoutOffer.toolTip,
+      stacked: layoutOffer.next === "stacked",
+    },
+    minimap: minimap.visible,
+  };
+  const run: RunToolbar = (command, arg) => {
+    switch (command) {
       case "goTo":
-        return (
-          <IconButton
-            key={key}
-            label={L("Go To")}
-            title={L("Go to an offset or a bookmark")}
-            disabled={disabled}
-            onClick={onGoTo}
-          >
-            <GoToGlyph />
-          </IconButton>
-        );
+        return onGoTo();
       case "find":
-        // A switch, not the menu's command: pressing it again closes the bar,
-        // and opening it takes nothing from the dump (§11, Use Selection for
-        // Find — the command that does is ⌘F and the menu item above it).
-        return (
-          <IconButton
-            key={key}
-            label={L("Find")}
-            title={L("Find bytes or text")}
-            pressed={findShown}
-            disabled={disabled}
-            onClick={() => (findShown ? closeSearch(surfaceOf(front)) : onToggleFind())}
-          >
-            <FindGlyph />
-          </IconButton>
-        );
+        return findShown ? closeSearch(surfaceOf(front)) : onToggleFind();
       case "segments":
-        return (
-          <IconButton
-            key={key}
-            label={L("Segments")}
-            title={L("The file's cuts and pieces")}
-            disabled={disabled}
-            onClick={onSegments}
-          >
-            <SegmentsGlyph />
-          </IconButton>
-        );
-      // The Annotations window, with the count of the agent's notes nobody has looked at on its
-      // corner, in the agent's notes' colour — whose they are.
-      // help: toolbar.notes
-      // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.notesItem
-      // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.syncNotesBadge
+        return onSegments();
       case "notes":
-        return (
-          <IconButton
-            key={key}
-            label={L("Annotations")}
-            title={L("Show the Annotations window")}
-            onClick={openNotesPanel}
-          >
-            <NotesGlyph />
-            {unseenNotes > 0 ? <span className="toolbar-notes-count">{unseenNotes}</span> : null}
-          </IconButton>
-        );
+        return openNotesPanel();
       case "wordSize":
-        // A native `<select>`, which is the one built-in single-choice list
-        // HTML has and is the same control upstream's `NSPopUpButton(pullsDown:
-        // false)` is — the option it shows *is* its selection, and the keyboard
-        // reaches it for free. Only the bezel is drawn here: the platform's own
-        // arrow and inset make the one popup in the bar look like a different
-        // family from the buttons beside it, and upstream's popup takes the
-        // toolbar's bezel too. So the bezel is `.toolbar-button`'s and the
-        // arrow is the chevron every pull-down here wears.
-        return (
-          <span key={key} className={`toolbar-word-size${keyboardRing ? " is-keyboard" : ""}`}>
-            <select
-              className="toolbar-select"
-              value={state.wordSize}
-              onChange={(event) => setWordSize(wordSizeFrom(Number(event.target.value)))}
-              // help: menu.view.word-size
-              aria-label={L("Word Size")}
-              title={L("Bytes per word in the hex grid")}
-            >
-              {WORD_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {wordSizeTitle(size)}
-                </option>
-              ))}
-            </select>
-            <svg
-              className="menu-chevron"
-              width="8"
-              height="5"
-              viewBox="0 0 8 5"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <ChevronShapes />
-            </svg>
-          </span>
-        );
-      // Back and Forward through the tab's navigation history (§10.6): the chevrons Finder has
-      // for the same two commands, joined in one block.
-      // help: toolbar.history
-      // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeHistoryNavigationGroup
-      // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.historyNavigationGroup
-      case "historyNavigation":
-        return (
-          <span key={key} className="toolbar-group">
-            <IconButton
-              label={L("Back")}
-              title={L("Go back to where the last jump left")}
-              disabled={!toolbarItemEnabled("navigateBack", context)}
-              onClick={navigateBack}
-            >
-              <ChevronLeftGlyph />
-            </IconButton>
-            <IconButton
-              label={L("Forward")}
-              title={L("Go forward to where Back left")}
-              disabled={!toolbarItemEnabled("navigateForward", context)}
-              onClick={navigateForward}
-            >
-              <ChevronRightGlyph />
-            </IconButton>
-          </span>
-        );
-      case "diffNavigation":
-        return (
-          <span key={key} className="toolbar-group">
-            <IconButton
-              label={L("Prev Diff")}
-              title={L("Previous Difference")}
-              disabled={!toolbarItemEnabled("previousDifference", context)}
-              onClick={() => onNavigate("difference", -1)}
-            >
-              <BackwardGlyph />
-            </IconButton>
-            <IconButton
-              label={L("Next Diff")}
-              title={L("Next Difference")}
-              disabled={!toolbarItemEnabled("nextDifference", context)}
-              onClick={() => onNavigate("difference", 1)}
-            >
-              <ForwardGlyph />
-            </IconButton>
-          </span>
-        );
-      case "filesIdentical":
-        return (
-          <span
-            key={key}
-            className="toolbar-identical"
-            role="status"
-            aria-label={L("Files are identical")}
-          >
-            <IdenticalGlyph />
-            {L("Files are identical")}
-          </span>
-        );
-      // The `?`, between the difference plaque and the pane arrangement: the
-      // book's door where a reader is already looking, which is at the thing
-      // they do not understand rather than in a menu.
-      //
-      // A pull-down rather than a plain button, because the book has more than
-      // one starting point and picking the right one is most of the value — and
-      // the list is `helpMenuEntries()`, the same builder the command menu's
-      // Help block uses, so the two cannot offer different doors.
-      //
-      // Nothing to disable: the book is there whatever the workspace holds,
-      // which is the same reason upstream's item has no validation.
-      //
-      // help: toolbar.help
-      // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeHelpItem
-      // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.helpItem
-      // @upstream ByteRipperApp/App/MainWindowController.swift#NSToolbarItem.Identifier.help
-      case "help":
-        return (
-          <MenuButton
-            key={key}
-            className="toolbar-help"
-            label={<HelpGlyph />}
-            ariaLabel={L("Help", { context: "menu" })}
-            title={L("Where to start reading the help book")}
-            entries={helpMenuEntries()}
-            pullDown
-          />
-        );
-      // The Agent window as a button, while the agent service is switched on.
-      // help: toolbar.agent
-      // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.agentWindowItem
-      // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeAgentWindowItem
-      case "agentWindow":
-        return (
-          <IconButton
-            key={key}
-            label={L("Agent")}
-            title={`${L("Show the Agent window")} — ${agentStatusText({
-              available: true,
-              failure: agent.failure,
-              running: agent.running,
-              connections: agent.connections,
-            })}`}
-            pressed={agentPanelIsUp(state)}
-            problem={agent.failure !== undefined}
-            onClick={() => agentService.toggleWindow()}
-          >
-            <AgentGlyph connected={agent.connections > 0} />
-            {/* @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.agentBadge */}
-            {agent.active ? <AgentActivityBadge /> : null}
-          </IconButton>
-        );
+        return setWordSize(wordSizeFrom(Number(arg)));
+      case "back":
+        return navigateBack();
+      case "forward":
+        return navigateForward();
+      case "previousDifference":
+        return onNavigate("difference", -1);
+      case "nextDifference":
+        return onNavigate("difference", 1);
+      case "agent":
+        return agentService.toggleWindow();
       case "paneLayout":
-        return (
-          <IconButton
-            key={key}
-            label={layoutOffer.label}
-            title={layoutOffer.toolTip}
-            disabled={disabled}
-            onClick={() => setLayout(layoutOffer.next)}
-          >
-            <PaneLayoutGlyph stacked={layoutOffer.next === "stacked"} />
-          </IconButton>
-        );
+        return setLayout(layoutOffer.next);
       case "toggleMinimap":
-        // The icon and the pressed state say whether the map in front is
-        // showing — the panel's when one is up, the workspace's otherwise —
-        // since that is the one the click toggles.
-        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateToolbarItem
-        // @upstream-differs the name stays "Toggle Minimap" and `aria-pressed` carries the state, which is how a toggle button reads to a screen reader; upstream swaps the accessibility description
-        return (
-          <IconButton
-            key={key}
-            label={L("Toggle Minimap")}
-            title={`${L("Show or hide the minimap")} (Cmd/Ctrl+M)`}
-            pressed={minimap.visible}
-            disabled={disabled}
-            onClick={() => toggleMinimap()}
-          >
-            <MinimapGlyph shown={minimap.visible} />
-          </IconButton>
-        );
+        return toggleMinimap();
+      case "menu":
+        return actions.get(arg ?? "")?.();
     }
   };
-
+  const shellToolbar = useShellToolbar(toolbar, run);
+  if (shellToolbar) return null;
   return (
-    <header className="toolbar">
-      {/* The web edition's menu bar, before everything: a page has nowhere else
-          to put File, Edit and View. Two levels, as the bar has two places —
-          the section names at the first, the open section's commands at the
-          second. */}
-      {nativeMenuBar ? null : (
-        <SectionMenu
-          label={<span className="commands-glyph">☰</span>}
-          ariaLabel={L("Commands")}
-          title={L("Commands")}
-          sections={sectionsOf(entries)}
-        />
-      )}
-      {keyed.map((one) => item(one.id, one.key))}
-    </header>
+    <ToolbarView
+      state={toolbar}
+      run={run}
+      sections={nativeMenuBar ? undefined : sectionsOf(entries)}
+    />
   );
 }
 
 /**
- * The Annotations tab's toolbar in the desktop shell: in the place the dumps' tabs have theirs, so
- * the strip of tabs and the content do not jump between the tabs. It holds what is not about a dump:
- * Back and Forward, the help book, and the Agent button while the agent service is on.
+ * The Agent button's state: filled while an agent is connected, the dot while one is at work, and
+ * the service's state in its tooltip.
+ */
+export function agentToolbarState(
+  agent: {
+    readonly failure?: string | undefined;
+    readonly running: boolean;
+    readonly connections: number;
+    readonly active: boolean;
+  },
+  pressed: boolean
+): ToolbarState["agent"] {
+  return {
+    connected: agent.connections > 0,
+    failure: agent.failure !== undefined,
+    active: agent.active,
+    pressed,
+    title: `${L("Show the Agent window")} — ${agentStatusText({
+      available: true,
+      failure: agent.failure,
+      running: agent.running,
+      connections: agent.connections,
+    })}`,
+  };
+}
+
+/**
+ * In the desktop shell, hands `toolbar` to the window's one toolbar whenever it changes, and runs
+ * what it sends back (`Design/DESKTOP_TABS.md`, T8). Answers whether the shell draws it — then the
+ * page draws none.
+ *
+ * @web-only a browser tab draws its own toolbar
+ */
+export function useShellToolbar(toolbar: ToolbarState, run: RunToolbar): boolean {
+  const bridge = desktopBridge();
+  const shell = bridge?.setToolbarState !== undefined;
+  const latest = useRef(run);
+  latest.current = run;
+  const json = JSON.stringify(toolbar);
+  useEffect(() => {
+    if (!shell) return;
+    bridge?.setToolbarState?.(JSON.parse(json) as ToolbarState);
+  }, [shell, bridge, json]);
+  useEffect(() => {
+    if (!shell) return;
+    // A tab of the shell: its heads take the raised surface the selected tab runs into (app.css).
+    document.documentElement.setAttribute("data-shell-tab", "");
+    (globalThis as Record<string, unknown>)[TOOLBAR_ENTRY] = (command: string, arg?: string) => {
+      if ((TOOLBAR_COMMANDS as readonly string[]).includes(command)) {
+        latest.current(command as ToolbarCommand, arg);
+      }
+    };
+  }, [shell]);
+  return shell;
+}
+
+/** What the shell calls, as a user gesture, to run a toolbar command in the selected tab. */
+const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
+
+/**
+ * The Annotations tab's toolbar in the desktop shell, handed to the window's one toolbar as a dump's
+ * is: Back and Forward at the left, where the dumps' tabs have them; the help book and the Agent
+ * button while the agent service is on at the right.
  *
  * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController
  * @upstream-differs Back and Forward stay disabled: the notes are not yet a stop of the dumps' tabs'
- *   navigation (Design/GAPS.md)
+ *   navigation (Design/GAPS.md, G130)
  */
 export function NotesToolbar() {
   const agent = useStore(agentService.store);
-  const items = notesToolbarItems(agent.running || agent.failure !== undefined);
-  return (
-    <header className="toolbar">
-      {items.map((id, index) => {
-        const key = `${id}${index}`;
-        switch (id) {
-          case "historyNavigation":
-            return (
-              <span key={key} className="toolbar-group">
-                <IconButton
-                  label={L("Back")}
-                  title={L("Go back to where the last jump left")}
-                  disabled
-                  onClick={() => undefined}
-                >
-                  <ChevronLeftGlyph />
-                </IconButton>
-                <IconButton
-                  label={L("Forward")}
-                  title={L("Go forward to where Back left")}
-                  disabled
-                  onClick={() => undefined}
-                >
-                  <ChevronRightGlyph />
-                </IconButton>
-              </span>
-            );
-          case "flexibleSpace":
-            return <span key={key} className="toolbar-spacer" />;
-          case "space":
-            return <span key={key} className="toolbar-space" />;
-          case "help":
-            return (
-              <MenuButton
-                key={key}
-                className="toolbar-help"
-                label={<HelpGlyph />}
-                ariaLabel={L("Help", { context: "menu" })}
-                title={L("Where to start reading the help book")}
-                entries={helpMenuEntries()}
-                pullDown
-              />
-            );
-          case "agentWindow":
-            return (
-              <IconButton
-                key={key}
-                label={L("Agent")}
-                title={`${L("Show the Agent window")} — ${agentStatusText({
-                  available: true,
-                  failure: agent.failure,
-                  running: agent.running,
-                  connections: agent.connections,
-                })}`}
-                problem={agent.failure !== undefined}
-                onClick={() => agentService.toggleWindow()}
-              >
-                <AgentGlyph connected={agent.connections > 0} />
-                {agent.active ? <AgentActivityBadge /> : null}
-              </IconButton>
-            );
-          default:
-            return null;
-        }
-      })}
-    </header>
+  useStore(settingsStore);
+  const actions = new Map<string, () => void>();
+  const items = notesToolbarItems(agent.running || agent.failure !== undefined).map(
+    (id, index): ToolbarStateItem => ({ id, key: `${id}${index}`, disabled: false })
   );
-}
-
-/**
- * A plain icon button: a glyph, a tooltip, and — for the ones that carry a
- * state — pressed while the state is on.
- *
- * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeCommandItem
- * @upstream-differs a button element; a toggle says its state with aria-pressed
- */
-function IconButton({
-  label,
-  title,
-  pressed,
-  disabled,
-  problem,
-  onClick,
-  children,
-}: {
-  readonly label: string;
-  readonly title: string;
-  readonly pressed?: boolean | undefined;
-  readonly disabled?: boolean | undefined;
-  /** Drawn in the colour of a problem. */
-  readonly problem?: boolean | undefined;
-  readonly onClick: () => void;
-  readonly children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className={`toolbar-icon${pressed === true ? " is-on" : ""}${problem === true ? " is-problem" : ""}`}
-      aria-label={label}
-      aria-pressed={pressed}
-      title={title}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
-/**
- * A dot on the corner of the toolbar's Agent button that blinks while an agent is at work
- * (`AgentServiceState.active`), in the palette's caution colour, something mid-flight: the person
- * sees that the program is being driven before a view moves under their hands. Steady where the
- * system asks for reduced motion.
- *
- * @upstream ByteRipperApp/Agent/AgentActivityBadge.swift#AgentActivityBadge
- * @upstream ByteRipperApp/Agent/AgentActivityBadge.swift#AgentActivityBadge.sync
- * @upstream-differs a span drawn and blinked by CSS, there while the service is active
- */
-// help: toolbar.agent
-function AgentActivityBadge() {
-  return (
-    <span className="agent-activity-badge" role="img" aria-label={L("The agent is at work")} />
-  );
+  const toolbar: ToolbarState = {
+    items,
+    tools: [],
+    help: encodeMenu("help", helpMenuEntries(), actions),
+    findShown: false,
+    wordSize: 1,
+    back: false,
+    forward: false,
+    previousDifference: false,
+    nextDifference: false,
+    unseenNotes: 0,
+    agent: agentToolbarState(agent, false),
+    layout: { label: "", toolTip: "", stacked: false },
+    minimap: false,
+  };
+  const run: RunToolbar = (command, arg) => {
+    if (command === "agent") agentService.toggleWindow();
+    else if (command === "menu") actions.get(arg ?? "")?.();
+  };
+  useShellToolbar(toolbar, run);
+  return null;
 }
