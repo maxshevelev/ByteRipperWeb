@@ -261,6 +261,9 @@
           transparent var(--foot),
           var(--tab) calc(var(--foot) + 0.5px)
         );
+        /* Down to the view's last pixel as the tab is: its foot meets the page, which is the
+           tab's colour, with no line of the strip's between them at any zoom. */
+        box-shadow: 0 2px 0 var(--tab);
       }
       .foot.left {
         left: calc(-1 * var(--foot));
