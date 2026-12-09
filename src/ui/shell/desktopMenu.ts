@@ -516,6 +516,11 @@ export interface TabStripColors {
   readonly border: string;
   readonly text: string;
   readonly muted: string;
+  /** The app's menus: their surface, their edge, the item under the pointer, a shortcut. */
+  readonly menu: string;
+  readonly menuBorder: string;
+  readonly selection: string;
+  readonly faint: string;
   /** The theme the app is set to: `light`, `dark`, or `system` for the system's. */
   readonly scheme: string;
 }
@@ -540,6 +545,11 @@ export function publishTabColors(): void {
       border: read("--border"),
       text: read("--text"),
       muted: read("--text-muted"),
+      // The app's menus' own colours: the shell's menus — the title bar's, a tab's — drawn as they are.
+      menu: read("--surface-raised"),
+      menuBorder: read("--border-strong"),
+      selection: read("--selection"),
+      faint: read("--text-faint"),
       // The theme the app is set to, for what the system draws: a tab's menu, the window buttons.
       scheme: document.documentElement.dataset.theme ?? "system",
     });

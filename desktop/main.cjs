@@ -489,22 +489,6 @@ app.whenReady().then(() => {
   frames.connect({
     newTab: (beside) => windows.makeTab(beside),
     quit: () => void windows.quit(),
-    // A tab's context menu on the strip (Design/DESKTOP_TABS.md, T3), in the app's language.
-    tabMenu: (page) => {
-      const words = stripWords;
-      Menu.buildFromTemplate([
-        { label: words.newTab, click: () => windows.makeTab(page) },
-        { type: "separator" },
-        {
-          label: words.moveTab,
-          enabled: frames.canMove(page),
-          click: () => frames.moveToNewWindow(page),
-        },
-        { label: words.mergeAll, enabled: frames.canMerge(), click: () => frames.mergeAll(page) },
-        { type: "separator" },
-        { label: words.closeTab, click: () => void page.close() },
-      ]).popup({ window: frames.windowOf(page) });
-    },
   });
   protocol.handle(SCHEME, (request) => {
     const file = fileFor(request.url);

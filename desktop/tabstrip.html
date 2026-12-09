@@ -123,12 +123,12 @@
         max-height: calc(100vh - var(--title-height) - 8px);
         overflow-y: auto;
         box-sizing: border-box;
+        /* The app's own menus' look (app.css, .menu-popup), in the colours its page hands over. */
         padding: 4px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        /* Raised off the band and the page under it in either theme. */
-        background: color-mix(in srgb, var(--tab) 92%, var(--text));
-        box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+        border: 1px solid var(--menuBorder, var(--border));
+        border-radius: 7px;
+        background: var(--menu, color-mix(in srgb, var(--tab) 92%, var(--text)));
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
         color: var(--text);
       }
       .menu-item {
@@ -138,18 +138,17 @@
         gap: 6px;
         height: 24px;
         padding: 0 6px;
-        border-radius: 5px;
+        border-radius: 4px;
         white-space: nowrap;
       }
       .menu-item[aria-disabled="true"] {
-        color: var(--muted);
-        opacity: 0.6;
+        opacity: 0.4;
       }
       /* The item pointed at or the keyboard is on: the text's colour laid over the list, so it
          shows on a list of any shade, a dark one too. */
       .menu-item:not([aria-disabled="true"]):hover,
       .menu-item[data-open] {
-        background: color-mix(in srgb, var(--text) 16%, transparent);
+        background: var(--selection, color-mix(in srgb, var(--text) 16%, transparent));
       }
       /* The keyboard on the menu: the access keys underlined, the title it is on marked. */
       html.keyed .access {
@@ -160,13 +159,13 @@
         outline: 1px solid var(--border);
       }
       .menu-item .keys {
-        color: var(--muted);
+        color: var(--faint, var(--muted));
         padding-left: 18px;
       }
       .menu-separator {
         height: 1px;
         margin: 4px 6px;
-        background: var(--border);
+        background: var(--menuBorder, var(--border));
       }
       #strip {
         display: flex;
@@ -472,6 +471,8 @@
       let menu = [];
       /** The open lists: the title's, then each submenu out of it. */
       let opened = [];
+      /** What `openTitle` holds while a tab's menu is open: no title of the bar's. */
+      const TAB_MENU = Symbol("tab menu");
       let openTitle;
       /** The keyboard is on the menu: the access keys underlined, a title or an item marked. */
       let keyed = false;
@@ -571,9 +572,11 @@
         opened = [];
         const was = openTitle;
         openTitle = undefined;
+        tabMenuFor = undefined;
         if (was !== undefined) {
           document.documentElement.classList.remove("covered");
-          window.tabStrip.cover(false);
+          if (head) window.tabStrip.cover(false);
+          else window.tabStrip.spread(false);
         }
         if (!keep) leaveKeys(was !== undefined);
         markTitles();
@@ -651,7 +654,11 @@
           more.textContent = item.submenu !== undefined ? "›" : "";
           row.append(check, label, keys, more);
           row.addEventListener("mouseenter", () => mark(depth, row, false));
-          row.addEventListener("mouseup", () => choose(depth, row, false));
+          // The left button only: the right one let go over a tab's menu just opened under it is
+          // the press that opened it.
+          row.addEventListener("mouseup", (event) => {
+            if (event.button === 0) choose(depth, row, false);
+          });
           list.append(row);
         });
         document.body.append(list);
@@ -685,9 +692,26 @@
           mark(depth, row, keys);
           return;
         }
+        const tab = tabMenuFor;
         closeMenus();
-        window.tabStrip.run(row.path);
+        if (tab !== undefined) window.tabStrip.tabCommand(tab, row.item.command);
+        else window.tabStrip.run(row.path);
       };
+      /** A tab's menu, drawn as the menus of the title bar are, at the pointer (`strip:tabmenu`). */
+      let tabMenuFor;
+      let menuAt = { x: 0, y: 0 };
+      window.addEventListener("contextmenu", (event) => {
+        menuAt = { x: event.clientX, y: event.clientY };
+      }, true);
+      window.tabStrip.onTabMenu((id, items) => {
+        if (head) return;
+        closeMenus();
+        tabMenuFor = id;
+        openTitle = TAB_MENU;
+        document.documentElement.classList.add("covered");
+        window.tabStrip.spread(true);
+        showList(items, [], menuAt.x, menuAt.y + 2, 0);
+      });
       /** The mark in list `depth` moved `by` items that can be chosen, round the ends. */
       const step = (depth, by) => {
         const all = rows(depth).filter((one) => one.item.enabled);
@@ -700,6 +724,7 @@
       };
       /** The title `by` titles along, its list open if one was. */
       const stepTitle = (by) => {
+        if (openTitle === TAB_MENU) return;
         const all = titles();
         const now = all.indexOf(openTitle ?? keyTitle);
         const next = all[(now + by + all.length) % all.length];

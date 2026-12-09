@@ -50,6 +50,8 @@ function tornOffFrame(source, point, workArea, tall = STRIP_HEIGHT, top = 0) {
 
 /** The colours a page may hand the strip: its theme's, by name, each a plain CSS colour. */
 const COLOR_NAMES = ["strip", "tab", "border", "text", "muted"];
+/** The app's menus' own colours, for the strip's menus to be drawn as the app's are: optional. */
+const MENU_COLOR_NAMES = ["menu", "menuBorder", "selection", "faint"];
 const COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\))$/i;
 
 /** The colours in `given` the strip takes, or nothing when one is missing or not a colour. */
@@ -60,6 +62,10 @@ function stripColors(given) {
     const value = given[name];
     if (typeof value !== "string" || !COLOR.test(value.trim())) return undefined;
     colors[name] = value.trim();
+  }
+  for (const name of MENU_COLOR_NAMES) {
+    const value = given[name];
+    if (typeof value === "string" && COLOR.test(value.trim())) colors[name] = value.trim();
   }
   return colors;
 }
@@ -168,8 +174,6 @@ function makeFrames({
   /** Each title bar's contents → its frame: the menu's requests come from there and nowhere else. */
   const heads = new Map();
   let newTab = () => undefined;
-  /** The tab's context menu, popped up over its frame (main.cjs: Electron's `Menu`). */
-  let tabMenu = () => undefined;
   let quit = () => undefined;
 
   /** The frame's tabs as its strip shows them. */
@@ -225,7 +229,8 @@ function makeFrames({
     // tabs where they were; a tab pulled off the strip's line is a window of its own (the ghost).
     const whole = { x: 0, y: 0, width, height };
     const below = { x: 0, y: placed.strip.y, width, height: Math.max(0, height - placed.strip.y) };
-    frame.strip.setBounds(frame.lifted === true ? below : placed.strip);
+    // A tab's menu open on the strip: the same, for the list to hang over the page.
+    frame.strip.setBounds(frame.lifted === true || frame.spread === true ? below : placed.strip);
     // A menu dropped down from the title bar: the same, for the list to hang over the page.
     frame.head?.setBounds(frame.covered === true ? whole : placed.head);
     page?.view.setBounds(placed.page);
@@ -1199,7 +1204,45 @@ function makeFrames({
   });
   ipcMain.on("strip:menu", (event, id) => {
     const page = stripTab(event, id);
-    if (page !== undefined) tabMenu(page);
+    if (page === undefined || page.frame.strip.webContents.isDestroyed()) return;
+    // Drawn by the strip itself, as the app draws its own menus: one look for every menu.
+    const item = (command, label, enabled = true) => ({
+      command,
+      label,
+      enabled,
+      visible: true,
+    });
+    const line = { type: "separator", visible: true };
+    page.frame.strip.webContents.send("strip:tabmenu", id, [
+      item("new", words.newTab),
+      line,
+      item("move", words.moveTab, page.frame.tabs.length > 1),
+      item("merge", words.mergeAll, [...frames].filter((one) => one.tabs.length > 0).length > 1),
+      line,
+      item("close", words.closeTab),
+    ]);
+    page.frame.strip.webContents.focus();
+  });
+  // A command of a tab's menu chosen.
+  ipcMain.on("strip:tabcommand", (event, id, command) => {
+    const page = stripTab(event, id);
+    if (page === undefined) return;
+    if (command === "new") newTab(page);
+    else if (command === "move") moveToNewWindow(page);
+    else if (command === "merge") mergeAll(page);
+    else if (command === "close") void page.close();
+  });
+  // A tab's menu open on the strip, or folded: the strip's view down over the window, or back.
+  ipcMain.on("strip:spread", (event, spread) => {
+    const frame = strips.get(event.sender);
+    if (frame === undefined || frame.window.isDestroyed()) return;
+    frame.spread = spread === true;
+    layout(frame);
+    if (!frame.spread) {
+      const page = frame.selected;
+      if (page !== undefined && !page.destroyed && frame.window.isFocused())
+        page.webContents.focus();
+    }
   });
   ipcMain.on("strip:new", (event) => {
     const frame = stripTab(event);
@@ -1275,7 +1318,6 @@ function makeFrames({
     connect: (handlers) => {
       newTab = handlers.newTab;
       quit = handlers.quit;
-      if (handlers.tabMenu !== undefined) tabMenu = handlers.tabMenu;
     },
   };
 }

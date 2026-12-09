@@ -19,6 +19,10 @@ contextBridge.exposeInMainWorld("tabStrip", {
   unfocus: () => ipcRenderer.send("strip:unfocus"),
   run: (path) => ipcRenderer.send("strip:run", path),
   cover: (cover) => ipcRenderer.send("strip:cover", cover === true),
+  spread: (spread) => ipcRenderer.send("strip:spread", spread === true),
+  tabCommand: (id, command) => ipcRenderer.send("strip:tabcommand", id, command),
+  onTabMenu: (callback) =>
+    ipcRenderer.on("strip:tabmenu", (_event, id, items) => callback(id, items)),
   overlay: (colors) => ipcRenderer.send("strip:overlay", colors),
   menu: (id) => ipcRenderer.send("strip:menu", id),
   newTab: () => ipcRenderer.send("strip:new"),

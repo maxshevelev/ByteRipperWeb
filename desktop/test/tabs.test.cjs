@@ -898,3 +898,17 @@ test("a frame's title bar closes with it", () => {
   frame.window.destroy();
   assert.equal(frame.head.webContents.isDestroyed(), true);
 });
+
+test("a tab's menu is the strip's own: it spreads the strip over the window and runs its commands", () => {
+  const { electron, frames, page } = setUp();
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const sender = { sender: frame.strip.webContents };
+  electron.handlers.get("strip:spread")(sender, true);
+  assert.ok(frame.strip.bounds.height > 36);
+  electron.handlers.get("strip:spread")(sender, false);
+  assert.equal(frame.strip.bounds.height, 36);
+  page(frame);
+  electron.handlers.get("strip:tabcommand")(sender, a.id, "close");
+  assert.equal(frame.tabs.includes(a), false);
+});
