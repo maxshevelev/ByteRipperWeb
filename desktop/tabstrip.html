@@ -291,8 +291,14 @@
       }
       /* A tab's ✕, drawn as two bars crossed at the middle of its circle — a glyph's middle is the
          font's, not the circle's — as the + is. */
+      /* Quieter than the title it closes, as the toolbar's symbols are; the text's own colour under
+         the pointer. */
       .shut {
         position: relative;
+        color: color-mix(in srgb, var(--text) 55%, var(--tab));
+      }
+      .shut:hover {
+        color: var(--text);
       }
       .shut::before,
       .shut::after {
