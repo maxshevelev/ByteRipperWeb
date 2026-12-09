@@ -144,10 +144,9 @@
       .menu-item[aria-disabled="true"] {
         opacity: 0.4;
       }
-      /* The item pointed at or the keyboard is on: the text's colour laid over the list, so it
-         shows on a list of any shade, a dark one too. */
-      .menu-item:not([aria-disabled="true"]):hover,
-      .menu-item[data-open] {
+      /* One marked item, the one Enter runs: the pointer marks the item it enters, the arrows move
+         the mark from there, and the item left under the pointer is not marked a second time. */
+      .menu-item[data-open]:not([aria-disabled="true"]) {
         background: var(--selection, color-mix(in srgb, var(--text) 16%, transparent));
       }
       /* The keyboard on the menu: the access keys underlined, the title it is on marked. */
@@ -654,6 +653,10 @@
           more.textContent = item.submenu !== undefined ? "›" : "";
           row.append(check, label, keys, more);
           row.addEventListener("mouseenter", () => mark(depth, row, false));
+          // The pointer moved again over an item the arrows have left: the mark comes back to it.
+          row.addEventListener("mousemove", () => {
+            if (!row.hasAttribute("data-open")) mark(depth, row, false);
+          });
           // The left button only: the right one let go over a tab's menu just opened under it is
           // the press that opened it.
           row.addEventListener("mouseup", (event) => {
