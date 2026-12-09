@@ -12,7 +12,7 @@
  */
 
 import type { ReactNode } from "react";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 /** What the window outside a popover is kept from while it is open: every press, every scroll. */
 const HELD_OUTSIDE = [
@@ -120,6 +120,7 @@ export function HelpPopover({
   readonly children: ReactNode;
 }) {
   const popover = useRef<HTMLDivElement>(null);
+  useKeyboardWatch();
   const opener = useRef(anchor);
   opener.current = anchor;
 
@@ -139,7 +140,11 @@ export function HelpPopover({
         const button = opener.current;
         const focused = document.activeElement;
         const dropped = focused === null || focused === document.body;
-        if (dropped && button?.isConnected === true) button.focus({ preventScroll: true });
+        // Ringed only when the keyboard closed it: a popover put away with the mouse leaves the
+        // button looking as it did before it was pressed.
+        if (dropped && button?.isConnected === true) {
+          button.focus({ preventScroll: true, focusVisible: keyboardLast } as FocusOptions);
+        }
       });
     };
   }, []);
@@ -228,4 +233,24 @@ function place(element: HTMLElement, anchor: HTMLElement): void {
   // The width comes from the box itself, not from a number in here that a change to the
   // stylesheet would forget.
   element.style.left = `${Math.max(EDGE, Math.min(at.left, width - element.offsetWidth - EDGE))}px`;
+}
+
+/** Whether the last thing the reader did was a key rather than a press of the pointer. */
+let keyboardLast = false;
+let watching = false;
+
+/**
+ * Starts telling keys from presses, once for the page: what decides whether the button a
+ * popover hands the focus back to is ringed.
+ *
+ * @web-only AppKit rings a control only under full keyboard access; a page's script focus
+ * is ringed by the browser's own guess, which counts the popover's own focus as a key's
+ */
+function useKeyboardWatch(): void {
+  useEffect(() => {
+    if (watching) return;
+    watching = true;
+    window.addEventListener("keydown", () => (keyboardLast = true), true);
+    window.addEventListener("pointerdown", () => (keyboardLast = false), true);
+  }, []);
 }
