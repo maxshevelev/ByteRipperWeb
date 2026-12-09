@@ -557,7 +557,6 @@
 "file was" = "Datei wurde";
 "Files" = "Dateien";
 "Files are identical" = "Die Dateien sind identisch";
-"Files never leave this machine." = "Dateien verlassen diesen Rechner nie.";
 "files were" = "Dateien wurden";
 "Fill Selection with…" = "Auswahl füllen mit…";
 "Find" = "Suchen";
@@ -886,8 +885,6 @@
 "Save Segment %1$@…" = "Segment %1$@ sichern…";
 "Save Selection as…" = "Auswahl sichern unter…";
 "Save Zone “%1$@” as…" = "Zone „%1$@“ sichern unter…";
-"Saves by downloading a copy." = "Speichert als heruntergeladene Kopie.";
-"Saves in place." = "Speichert in dieselbe Datei.";
 "Saving segments failed." = "Das Sichern der Segmente ist fehlgeschlagen.";
 "Screenshot Copied" = "Bildschirmfoto kopiert";
 "Search Patterns" = "Suchmuster";
@@ -1057,7 +1054,6 @@
 "Unsaved changes" = "Ungesicherte Änderungen";
 "Untitled" = "Ohne Titel";
 "Up to %1$@ bytes can be used as a find pattern." = "Als Suchmuster lassen sich höchstens %1$@ Byte verwenden.";
-"Up to two files can be compared side by side." = "Zwei Dateien lassen sich nebeneinander vergleichen.";
 "Update" = "Aktualisieren";
 "Update from %1$@" = "Aus %1$@ aktualisieren";
 "Update in Parent" = "In der Quelle aktualisieren";

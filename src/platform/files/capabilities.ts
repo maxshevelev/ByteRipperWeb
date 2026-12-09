@@ -1,5 +1,3 @@
-import { L } from "@/core/localization/localization";
-
 /**
  * What this browser can do with files, detected once.
  *
@@ -94,22 +92,6 @@ export function saveExplanation(capabilities: FileCapabilities, hasHandle = true
     "This browser cannot write to a file it opened, so saving downloads a copy instead. " +
     "Chromium-based browsers can save in place."
   );
-}
-
-/**
- * What saving does in this browser, as one sentence for the landing screen.
- *
- * Asked of the browser rather than of a file: the landing screen has no file
- * open, so the question there is what this browser does with one, not what
- * {@link saveVerb} calls the button.
- *
- * @web-only the landing screen's line. Upstream shows the save kind beside the
- * pane's status, where the web keeps it in the toolbar's own button wording;
- * this sentence is what the landing screen says in words, having no file open
- * to hang a save verb on
- */
-export function saveNotice(capabilities: FileCapabilities): string {
-  return capabilities.canSaveInPlace ? L("Saves in place.") : L("Saves by downloading a copy.");
 }
 
 export const fileSystemAccess = (scope: unknown = globalThis): FileSystemAccessWindow =>

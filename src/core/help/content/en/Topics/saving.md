@@ -6,9 +6,8 @@
 @covers menu.file.save-as
 @covers menu.file.revert
 @covers menu.file.update-in-parent
-@covers platform.save-capability
 
-**What the button says is what will happen.** [[edition:Where the browser lets the app write files it says **Save**; where it does not it says **Download**, and the empty screen says which this browser does before you have opened anything at all.||The shell writes back into the file it opened, so the button says **Save**, and the empty screen says so before you have opened anything.]]
+**What the button says is what will happen.** [[edition:Where the browser lets the app write files it says **Save**; where it does not it says **Download**.||The shell writes back into the file it opened, so the button says **Save**.]]
 
 - **Save** ([[key:save]]) writes the pane's document back to the file it came from. [[edition:Chromium-based browsers can do this.||The shell can do this for every file it opens.]]
 - [[edition:**Download** ([[key:save]]) hands the edited dump to the browser's downloads instead. Firefox and Safari have no way to write into a file a page opened, so this is what saving means there — the file you opened is untouched, and the edited copy lands wherever your downloads go.||**A file dropped onto the window saves in place, too.** A drop carries a handle of its own, so a save in the shell never becomes a copy.]]

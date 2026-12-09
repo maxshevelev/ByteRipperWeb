@@ -3,7 +3,6 @@ import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
 import { releaseSummary } from "@/core/updates/releaseNotes";
 import type { Release } from "@/core/updates/releases";
-import { saveNotice } from "@/platform/files/capabilities";
 import { bookmarksStore } from "@/state/bookmarksStore";
 import { recentFilesStore } from "@/state/recentFilesStore";
 import {
@@ -14,7 +13,6 @@ import {
 } from "@/state/updateStore";
 import { useStore } from "@/state/useStore";
 import { reopenWaitingWorkspace, workspaceRestoreStore } from "@/state/workspace/workspaceRestorer";
-import { workspaceStore } from "@/state/workspaceStore";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { appNameAndVersion } from "@/ui/shell/appVersion";
 import { bookmarkHeading, bookmarkRows, leftSection } from "@/ui/shell/emptyWindow";
@@ -49,10 +47,6 @@ import { bookmarkHeading, bookmarkRows, leftSection } from "@/ui/shell/emptyWind
  * @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.prepareForDragOperation
  * @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.performDragOperation
  * @upstream-differs the icon scales with the viewport's shorter side in CSS and is drawn without padding, so the headline gap needs no measuring; the window takes the drop (AppShell) and this view is outlined while files are over it
- * @web-only the hint's second line: what this browser does on save and that the
- * files never leave the machine. Upstream says the save kind beside the pane's
- * status and nothing at all about where the bytes go; the landing screen is the
- * one place with no file open, which is where both belong
  */
 export function EmptyState({
   onOpen,
@@ -65,7 +59,6 @@ export function EmptyState({
   const { bookmarks } = useStore(bookmarksStore);
   const recent = useStore(recentFilesStore).rows;
   const left = leftSection(bookmarks.length, recent.length);
-  const { capabilities } = useStore(workspaceStore);
 
   return (
     <div className="empty-state">
@@ -81,19 +74,15 @@ export function EmptyState({
       {/* help: shell.empty-state */}
       <p className="empty-state-headline">{L("Drop files here")}</p>
       <WaitingWorkspace />
-      <p className="empty-state-detail">{L("Up to two files can be compared side by side.")}</p>
-      <p className="empty-state-detail">
-        {/* help: platform.save-capability */}
-        {`${L("Files never leave this machine.")} ${saveNotice(capabilities)}`}
-        {/* The one screen where a reader arrives with "what is this for", which
-            is the question the overview answers.
-            @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.setUp */}
+      {/* The app's name and version, and beside it the `?`: the one screen where a reader
+          arrives with "what is this for", which is the question the overview answers. No hint
+          line above it any more (the owner's decision, 2026-12-09, passed on upstream).
+          @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.setUp
+          @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.versionGap */}
+      <p className="empty-state-version">
+        {appNameAndVersion()}
         <HelpButton link={topicLink(TOPIC.overview)} />
       </p>
-      {/* The version belongs to the hint rather than being another line of
-          it, so it sits closer (upstream's versionGap).
-          @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.versionGap */}
-      <p className="empty-state-version">{appNameAndVersion()}</p>
       {/* A hosted page is the newest release on its next load: nothing to offer. */}
       {updatesOffered() ? <NewerRelease /> : null}
       {/* The bottom: the marks and the release's own words. While there are

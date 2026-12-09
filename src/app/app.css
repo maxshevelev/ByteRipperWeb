@@ -269,10 +269,14 @@ textarea,
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Centred while it fits; taller than the window, it starts at the top with the air above it
+     rather than cut off there. */
+  justify-content: safe center;
   gap: 14px;
   height: 100%;
-  padding: 2rem;
+  /* Upstream's launchMargin: the air above the icon and below the last line, wider than any
+     gap inside the screen, so the content reads as one block with the window around it. */
+  padding: 64px 2rem;
   border-radius: 4px;
   overflow: auto;
   text-align: center;
@@ -324,17 +328,11 @@ textarea,
   font-weight: 600;
 }
 
-.empty-state-detail {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-/* "ByteRipper 0.8.5", the landing screen's sign-off: upstream's tertiary label
-   colour at 14 semibold, and 6 under the hint rather than the stack's 14 — the
-   version belongs to the hint, it is not another line of it. */
+/* "ByteRipper 0.8.5" and the `?` beside it, the landing screen's sign-off under
+   the headline: upstream's tertiary label colour at 14 semibold, at the stack's
+   own gap now that no hint stands between them. */
 .empty-state-version {
-  margin: -8px 0 0;
+  margin: 0;
   color: var(--text-faint);
   font-size: 14px;
   font-weight: 600;
@@ -6659,7 +6657,7 @@ button.uefi-title {
 }
 
 /* On the empty screen the `?` follows the sentence it belongs to. */
-.empty-state-detail .help-button {
+.empty-state-version .help-button {
   margin-left: 6px;
   vertical-align: -3px;
 }

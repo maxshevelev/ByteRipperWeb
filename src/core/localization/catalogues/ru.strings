@@ -557,7 +557,6 @@
 "file was" = "файл";
 "Files" = "Файлы";
 "Files are identical" = "Файлы совпадают";
-"Files never leave this machine." = "Файлы не покидают эту машину.";
 "files were" = "файла";
 "Fill Selection with…" = "Заполнить выделение…";
 "Find" = "Найти";
@@ -886,8 +885,6 @@
 "Save Segment %1$@…" = "Сохранить сегмент %1$@…";
 "Save Selection as…" = "Сохранить выделение как…";
 "Save Zone “%1$@” as…" = "Сохранить зону «%1$@» как…";
-"Saves by downloading a copy." = "Сохраняет, скачивая копию.";
-"Saves in place." = "Сохраняет в тот же файл.";
 "Saving segments failed." = "Не удалось сохранить сегменты.";
 "Screenshot Copied" = "Снимок скопирован";
 "Search Patterns" = "Шаблоны поиска";
@@ -1057,7 +1054,6 @@
 "Unsaved changes" = "Несохранённые изменения";
 "Untitled" = "Без имени";
 "Up to %1$@ bytes can be used as a find pattern." = "В качестве шаблона поиска используется не более %1$@ байт.";
-"Up to two files can be compared side by side." = "Сравнивать можно два файла одновременно.";
 "Update" = "Обновить";
 "Update from %1$@" = "Обновить из %1$@";
 "Update in Parent" = "Записать в исходный файл";
