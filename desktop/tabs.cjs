@@ -969,6 +969,10 @@ function makeFrames({
           contextIsolation: true,
           nodeIntegration: false,
           javascript: false,
+          // Loaded and drawn while hidden, so it is there the moment the tab comes off: a hidden
+          // window is otherwise slowed down, and Windows showed it late or empty.
+          backgroundThrottling: false,
+          paintWhenInitiallyHidden: true,
         },
       });
       ghostWindow.setIgnoreMouseEvents(true);
@@ -1035,6 +1039,8 @@ function makeFrames({
       follow();
       window.setOpacity?.(1);
       window.showInactive();
+      // A frame drawn now, not when the compositor next gets to a window that was hidden.
+      window.webContents?.invalidate?.();
       if (mine.timer === undefined) mine.timer = setInterval(follow, 16);
       // The strip hides its own tab now, not before: the tab is never nowhere.
       if (!mine.frame.strip.webContents.isDestroyed()) {
