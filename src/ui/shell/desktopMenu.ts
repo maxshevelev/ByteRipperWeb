@@ -670,8 +670,11 @@ function resolvedColor(color: string): string {
   if (context === null) return color;
   context.fillStyle = color;
   context.fillRect(0, 0, 1, 1);
-  const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
-  return `#${[r, g, b].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
+  const [r = 0, g = 0, b = 0, a = 255] = context.getImageData(0, 0, 1, 1).data;
+  // A translucent colour keeps its alpha — the menus' selection is one, laid over their surface,
+  // and drawn opaque it was a bright block under light text.
+  const parts = a === 255 ? [r, g, b] : [r, g, b, a];
+  return `#${parts.map((one) => one.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /**

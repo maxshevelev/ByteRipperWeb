@@ -84,6 +84,11 @@
         background: var(--strip-shade);
         -webkit-app-region: drag;
       }
+      /* While a list is down the bar's free room is the page's, not the system's handle for moving
+         the window: a press there reaches the page, which folds the menu. */
+      html.covered #titlebar {
+        -webkit-app-region: no-drag;
+      }
       /* The page serves two views (tabs.cjs): the title bar (`?part=head`) and the strip. */
       html.head.titled #titlebar {
         display: flex;
