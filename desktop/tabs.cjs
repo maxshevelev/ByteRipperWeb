@@ -189,6 +189,8 @@ function makeFrames({
       // The selected tab has a dialog up: the strip takes nothing until it goes.
       modal: held(frame),
       words,
+      // The window's menu offers Restore or Maximize by it.
+      maximized: frame.window.isMaximized?.() === true,
       // The app's zoom, which the strip is drawn at: what it says in window pixels it scales by it.
       zoom: frame.strip.webContents.isDestroyed()
         ? 1
@@ -375,6 +377,12 @@ function makeFrames({
         return;
       }
       frame.altAlone = false;
+      // Alt+Space: the window's menu, under the app's icon.
+      if (plainAlt && !input.shift && input.code === "Space") {
+        event.preventDefault();
+        menuKeys(frame, "window");
+        return;
+      }
       if (input.key === "F10" && !input.alt && !input.control && !input.meta && !input.shift) {
         event.preventDefault();
         menuKeys(frame);
@@ -540,6 +548,9 @@ function makeFrames({
       void closeFrame(frame);
     });
     // The reader gone to another app mid-drag let go somewhere the strip never heard.
+    // The window's menu offers Restore or Maximize as the window stands.
+    window.on("maximize", () => refresh(frame));
+    window.on("unmaximize", () => refresh(frame));
     window.on("blur", () => {
       if (frame.lifted === true) endLift(frame);
     });
@@ -1245,6 +1256,16 @@ function makeFrames({
     else if (command === "move") moveToNewWindow(page);
     else if (command === "merge") mergeAll(page);
     else if (command === "close") void page.close();
+  });
+  // An item of the window's menu, from the title bar's icon.
+  ipcMain.on("strip:windowcommand", (event, command) => {
+    const frame = heads.get(event.sender);
+    if (frame === undefined || frame.window.isDestroyed()) return;
+    const window = frame.window;
+    if (command === "restore") window.unmaximize();
+    else if (command === "minimize") window.minimize();
+    else if (command === "maximize") window.maximize();
+    else if (command === "close") window.close();
   });
   // A tab's menu open on the strip, or folded: the strip's view down over the window, or back.
   ipcMain.on("strip:spread", (event, spread) => {

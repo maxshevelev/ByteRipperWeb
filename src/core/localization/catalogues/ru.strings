@@ -1952,5 +1952,7 @@
 "Hide Others" = "Скрыть остальные";
 "Quit ByteRipper" = "Завершить ByteRipper";
 
-/* The desktop shell's tab menu: Close Tab, the system's own word for it */
+/* The desktop shell's tab menu and window menu: the system's own words for them */
+"Minimize" = "Свернуть";
+"Maximize" = "Развернуть";
 "Close Tab" = "Закрыть вкладку";

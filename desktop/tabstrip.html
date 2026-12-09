@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'"
     />
     <title>Tabs</title>
     <style>
@@ -87,6 +87,20 @@
       /* The page serves two views (tabs.cjs): the title bar (`?part=head`) and the strip. */
       html.head.titled #titlebar {
         display: flex;
+      }
+      /* The app's icon at the head of the bar, the window's menu under it, as in every window. */
+      #appicon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        padding: 4px;
+        margin-right: 2px;
+        border-radius: 4px;
+        -webkit-app-region: no-drag;
+      }
+      #appicon:hover,
+      #appicon[data-open] {
+        background: var(--hover);
       }
       :root {
         --title-height: 32px;
@@ -318,11 +332,17 @@
     </style>
   </head>
   <body>
-    <div id="titlebar"><div id="menubar" role="menubar"></div></div>
+    <div id="titlebar">
+      <img id="appicon" src="title-icon.png" alt="" width="16" height="16" draggable="false" />
+      <div id="menubar" role="menubar"></div>
+    </div>
     <div id="strip" role="tablist"></div>
     <script>
       const strip = document.getElementById("strip");
-      const render = (state) => {
+      /** What the main process last said: the window menu reads its words and state from it. */
+      let state;
+      const render = (given) => {
+        state = given;
         document.documentElement.lang = state.words.lang ?? "en";
         if (Number.isFinite(state.zoom) && state.zoom > 0 && state.zoom !== zoomFactor) {
           zoomFactor = state.zoom;
@@ -587,6 +607,7 @@
         opened = [];
         const was = openTitle;
         openTitle = undefined;
+        document.getElementById("appicon")?.removeAttribute("data-open");
         tabMenuFor = undefined;
         if (was !== undefined) {
           document.documentElement.classList.remove("covered");
@@ -605,6 +626,10 @@
         }
         keyed = true;
         document.documentElement.classList.add("keyed");
+        if (at === "window") {
+          openWindowMenu(true);
+          return;
+        }
         if (at !== null && at !== undefined && all.includes(at)) openMenu(at, true);
         else {
           closeMenus(true);
@@ -712,8 +737,10 @@
           return;
         }
         const tab = tabMenuFor;
+        const own = openTitle === WINDOW_MENU;
         closeMenus();
-        if (tab !== undefined) window.tabStrip.tabCommand(tab, row.item.command);
+        if (own) window.tabStrip.windowCommand(row.item.command);
+        else if (tab !== undefined) window.tabStrip.tabCommand(tab, row.item.command);
         else window.tabStrip.run(row.path);
       };
       /** A tab's menu, drawn as the menus of the title bar are, at the pointer (`strip:tabmenu`). */
@@ -731,6 +758,55 @@
         window.tabStrip.spread(true);
         showList(items, [], menuAt.x, menuAt.y + 2, 0);
       });
+      /**
+       * The window's menu, under the app's icon: Restore, Minimize, Maximize and Close, as the
+       * system's own window menu has them; the keyboard on its first item when `keys` (Alt+Space).
+       */
+      const WINDOW_MENU = Symbol("window menu");
+      const appIcon = document.getElementById("appicon");
+      const openWindowMenu = (keys) => {
+        if (!head) return;
+        closeMenus(true);
+        const words = state?.words ?? {};
+        const big = state?.maximized === true;
+        const item = (command, label, enabled, accelerator) => ({
+          command,
+          label,
+          enabled,
+          visible: true,
+          ...(accelerator === undefined ? {} : { accelerator }),
+        });
+        openTitle = WINDOW_MENU;
+        appIcon.toggleAttribute("data-open", true);
+        document.documentElement.classList.add("covered");
+        window.tabStrip.cover(true);
+        const box = appIcon.getBoundingClientRect();
+        showList(
+          [
+            item("restore", words.restore ?? "Restore", big),
+            item("minimize", words.minimize ?? "Minimize", true),
+            item("maximize", words.maximize ?? "Maximize", !big),
+            { type: "separator", visible: true },
+            item("close", words.close ?? "Close", true, "Alt+F4"),
+          ],
+          [],
+          box.left,
+          box.bottom + 2,
+          0
+        );
+        if (keys) step(0, 1);
+      };
+      appIcon.addEventListener("mousedown", (event) => {
+        if (event.button !== 0) return;
+        event.stopPropagation();
+        if (openTitle === WINDOW_MENU) closeMenus();
+        else openWindowMenu(false);
+      });
+      // A double click on the icon closes the window, as it always has.
+      appIcon.addEventListener("dblclick", () => {
+        closeMenus();
+        window.tabStrip.windowCommand("close");
+      });
       /** The mark in list `depth` moved `by` items that can be chosen, round the ends. */
       const step = (depth, by) => {
         const all = rows(depth).filter((one) => one.item.enabled);
@@ -743,7 +819,7 @@
       };
       /** The title `by` titles along, its list open if one was. */
       const stepTitle = (by) => {
-        if (openTitle === TAB_MENU) return;
+        if (typeof openTitle === "symbol") return;
         const all = titles();
         const now = all.indexOf(openTitle ?? keyTitle);
         const next = all[(now + by + all.length) % all.length];
@@ -836,7 +912,7 @@
         "mousedown",
         (event) => {
           if (openTitle === undefined && !keyed) return;
-          if (event.target.closest(".menu-list, .menu-title") !== null) return;
+          if (event.target.closest(".menu-list, .menu-title, #appicon") !== null) return;
           closeMenus();
         },
         true

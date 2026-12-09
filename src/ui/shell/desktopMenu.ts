@@ -79,6 +79,10 @@ export interface DesktopBridge {
     readonly closeTab: string;
     readonly moveTab: string;
     readonly mergeAll: string;
+    readonly restore: string;
+    readonly minimize: string;
+    readonly maximize: string;
+    readonly close: string;
   }): void;
   /** The window's page zoom, one step in or out, or back to 100 % for 0. */
   zoom(step: -1 | 0 | 1): void;
@@ -652,6 +656,11 @@ export function publishTabWords(): void {
       closeTab: plain(L("Close Tab")),
       moveTab: plain(L("Move Tab to New Window")),
       mergeAll: plain(L("Merge All Windows")),
+      // The window's menu under the title bar's icon (Windows).
+      restore: plain(L("Restore")),
+      minimize: plain(L("Minimize")),
+      maximize: plain(L("Maximize")),
+      close: plain(L("Close")),
     });
   send();
   languageStore.subscribe(send);

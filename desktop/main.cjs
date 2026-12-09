@@ -66,6 +66,10 @@ const STRIP_WORDS = {
     closeTab: "Close Tab",
     moveTab: "Move Tab to New Window",
     mergeAll: "Merge All Windows",
+    restore: "Restore",
+    minimize: "Minimize",
+    maximize: "Maximize",
+    close: "Close",
   },
   ru: {
     lang: "ru",
@@ -73,6 +77,10 @@ const STRIP_WORDS = {
     closeTab: "Закрыть вкладку",
     moveTab: "Переместить вкладку в новое окно",
     mergeAll: "Объединить все окна",
+    restore: "Восстановить",
+    minimize: "Свернуть",
+    maximize: "Развернуть",
+    close: "Закрыть",
   },
   de: {
     lang: "de",
@@ -80,6 +88,10 @@ const STRIP_WORDS = {
     closeTab: "Tab schließen",
     moveTab: "Tab in neues Fenster bewegen",
     mergeAll: "Alle Fenster zusammenführen",
+    restore: "Wiederherstellen",
+    minimize: "Minimieren",
+    maximize: "Maximieren",
+    close: "Schließen",
   },
 };
 /** The strip's words: the system's language until a page says which the app is set to. */

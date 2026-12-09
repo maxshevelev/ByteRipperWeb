@@ -33,6 +33,7 @@
       "windows.cjs",
       "tabs.cjs",
       "tabstrip.html",
+      "title-icon.png",
       "tabstrip-preload.cjs",
       "projects.cjs",
       "hostDisk.cjs",

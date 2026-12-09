@@ -199,6 +199,12 @@ driven through what the phase changed.
     go along the titles and in and out of submenus, Up and Down through a list, Enter
     and Space choose, a letter chooses the item it is the key of, Esc folds one list,
     Alt or F10 leaves; leaving gives the page the keyboard back.
+  - **The window menu** (the owner's decision, 2026-12-09): the app's icon at the
+    head of the title bar opens Restore, Minimize, Maximize and Close, drawn as
+    the menu bar's lists are; Alt+Space opens it from the keyboard, a double
+    click on the icon closes the window. Move and Size are not offered: the
+    system's own menu cannot be raised from a window without its title bar, and
+    the bar and the edges move and size the window.
   - **Step 3:** checked on Windows by hand: Snap Layouts on maximise, the double
     click on the row, dark and light themes, the help's words on where the menu is.
 
