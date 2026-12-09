@@ -289,6 +289,26 @@
       button:hover {
         background: color-mix(in srgb, var(--text) 12%, transparent);
       }
+      /* A tab's ✕, drawn as two bars crossed at the middle of its circle — a glyph's middle is the
+         font's, not the circle's — as the + is. */
+      .shut {
+        position: relative;
+      }
+      .shut::before,
+      .shut::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 12px;
+        height: 1.5px;
+        border-radius: 1px;
+        background: currentColor;
+        transform: translate(-50%, -50%) rotate(45deg);
+      }
+      .shut::after {
+        transform: translate(-50%, -50%) rotate(-45deg);
+      }
       /* A dialog is up in the tab: the strip lies under its shade, and takes nothing. */
       body.modal #strip {
         pointer-events: none;
@@ -392,7 +412,7 @@
           title.className = "title";
           title.textContent = tab.title;
           const close = document.createElement("button");
-          close.textContent = "×";
+          close.className = "shut";
           close.title = state.words.closeTab;
           close.setAttribute("aria-label", state.words.closeTab);
           close.addEventListener("click", (event) => {
