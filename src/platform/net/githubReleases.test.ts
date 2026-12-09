@@ -161,6 +161,24 @@ describe("the github source", () => {
     expect(await source.latestRelease()).toBeUndefined();
   });
 
+  it("answers a failed question with the release kept from the last one answered", async () => {
+    let stored: unknown;
+    const kept = { read: () => stored, write: (json: unknown) => (stored = json) };
+    let status = 200;
+    const request = (async () =>
+      new Response(JSON.stringify({ ...payload, body: "Notes." }), { status })) as typeof fetch;
+    // Nothing kept yet: the failure is the answer.
+    status = 403;
+    await expect(new GitHubReleases(request, () => 0, kept).latestRelease()).rejects.toThrow();
+    status = 200;
+    expect((await new GitHubReleases(request, () => 0, kept).latestRelease())?.body).toBe("Notes.");
+    // A reload while github.com refuses: the notes are still there.
+    status = 403;
+    const later = await new GitHubReleases(request, () => 0, kept).latestRelease();
+    expect(later?.version.text).toBe("0.8.5-2");
+    expect(later?.body).toBe("Notes.");
+  });
+
   it("does not remember a failure", async () => {
     let status = 500;
     const calls: number[] = [];

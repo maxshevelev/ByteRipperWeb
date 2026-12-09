@@ -6,7 +6,12 @@ import {
   type ReleaseSource,
   releaseToAnnounce,
 } from "@/core/updates/releases";
-import { GitHubReleases, HeldReleases, ReleaseCheckError } from "@/platform/net/githubReleases";
+import {
+  GitHubReleases,
+  HeldReleases,
+  ReleaseCheckError,
+  storedRelease,
+} from "@/platform/net/githubReleases";
 import { createStore, type Store } from "@/state/store";
 import { UpdateChecker } from "@/state/updateChecker";
 import { reportAlert, workspaceStore } from "@/state/workspaceStore";
@@ -101,7 +106,11 @@ export const checkForNewerRelease = async (): Promise<Release | undefined> => {
  * notes here come from the page's own API answer, because the shell's redirect
  * carries no body
  */
-const notesSource: ReleaseSource = new GitHubReleases();
+const notesSource: ReleaseSource = new GitHubReleases(
+  undefined,
+  undefined,
+  storedRelease("byteripper.releaseNotes")
+);
 
 export const releaseAnnouncementForNotes = (): Promise<ReleaseAnnouncement | undefined> =>
   releaseToAnnounce(notesSource, runningVersion());

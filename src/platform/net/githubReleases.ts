@@ -62,7 +62,8 @@ export class ReleaseCheckError extends Error {
  *
  * @upstream ByteRipperApp/Updates/GitHubReleases.swift#GitHubReleases.init
  * @upstream ByteRipperApp/Updates/GitHubReleases.swift#GitHubReleases.latestRelease
- * @upstream-differs a small in-memory hold, not `Freshened`: there is no body worth keeping across a reload
+ * @upstream-differs a small in-memory hold, not `Freshened`; the landing screen's notes are kept
+ * across a reload beside it (`KeptRelease`), since a failed request would leave them off the screen
  */
 export class HeldReleases implements ReleaseSource {
   private held: { readonly at: number; readonly release: Release | undefined } | undefined;
@@ -110,12 +111,69 @@ export class HeldReleases implements ReleaseSource {
  * @upstream ByteRipperApp/Updates/GitHubReleases.swift#GitHubReleases.get
  */
 export class GitHubReleases extends HeldReleases {
-  constructor(request: typeof fetch = (input, init) => fetch(input, init), now?: () => number) {
-    super(() => getLatest(request), now);
+  /**
+   * With `kept`, the last answer read is kept there, and a question that cannot be answered —
+   * the network gone, the allowance spent — is answered with it rather than with nothing.
+   */
+  constructor(
+    request: typeof fetch = (input, init) => fetch(input, init),
+    now?: () => number,
+    kept?: KeptRelease
+  ) {
+    super(() => getLatestOrKept(request, kept), now);
   }
 }
 
-async function getLatest(request: typeof fetch): Promise<Release | undefined> {
+/**
+ * Where the last release read is kept across reloads: the landing screen's notes, which a
+ * failed request (sixty an hour from one address, spent by every tab's empty screen) would
+ * otherwise leave off the screen.
+ *
+ * @web-only upstream's notes come with the shell's own request, which this page cannot make
+ */
+export interface KeptRelease {
+  read(): unknown;
+  write(json: unknown): void;
+}
+
+/** A {@link KeptRelease} in the page's own storage, under `key`; nothing where it cannot be. */
+export function storedRelease(key: string): KeptRelease {
+  return {
+    read() {
+      try {
+        const text = globalThis.localStorage?.getItem(key);
+        return text === null || text === undefined ? undefined : JSON.parse(text);
+      } catch {
+        return undefined;
+      }
+    },
+    write(json) {
+      try {
+        globalThis.localStorage?.setItem(key, JSON.stringify(json));
+      } catch {
+        // A page without storage keeps nothing, and asks again next time.
+      }
+    },
+  };
+}
+
+async function getLatestOrKept(
+  request: typeof fetch,
+  kept: KeptRelease | undefined
+): Promise<Release | undefined> {
+  try {
+    return await getLatest(request, kept);
+  } catch (error) {
+    const held = kept === undefined ? undefined : releaseFromJson(kept.read(), REPOSITORY);
+    if (held !== undefined) return held;
+    throw error;
+  }
+}
+
+async function getLatest(
+  request: typeof fetch,
+  kept: KeptRelease | undefined
+): Promise<Release | undefined> {
   let response: Response;
   try {
     response = await request(LATEST_RELEASE_URL, {
@@ -143,9 +201,17 @@ async function getLatest(request: typeof fetch): Promise<Release | undefined> {
     }
     throw new ReleaseCheckError("status", response.status);
   }
+  let json: unknown;
   try {
-    return releaseFromJson(await response.json(), REPOSITORY);
+    json = await response.json();
   } catch {
     throw new ReleaseCheckError("status", response.status);
   }
+  const release = releaseFromJson(json, REPOSITORY);
+  if (release !== undefined && kept !== undefined) {
+    // What the notes are drawn from, and nothing else of the answer.
+    const { tag_name, html_url, body } = json as Record<string, unknown>;
+    kept.write({ tag_name, html_url, body });
+  }
+  return release;
 }
