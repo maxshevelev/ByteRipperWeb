@@ -244,20 +244,26 @@
         background: var(--tab);
         color: var(--text);
       }
-      /* The selected tab's foot curves out into the toolbar on either side. */
+      /* The selected tab's foot curves out into the strip on either side, round the hover card's
+         corner at the gap's distance: the card beside it and the foot keep one even gap. */
       .tab[aria-selected="true"] .foot {
+        --foot: calc(var(--card-radius) + var(--card-side));
         position: absolute;
         bottom: 0;
-        width: 8px;
-        height: 8px;
-        background: radial-gradient(circle at var(--corner), transparent 8px, var(--tab) 8.5px);
+        width: var(--foot);
+        height: var(--foot);
+        background: radial-gradient(
+          circle at var(--corner),
+          transparent var(--foot),
+          var(--tab) calc(var(--foot) + 0.5px)
+        );
       }
       .foot.left {
-        left: -8px;
+        left: calc(-1 * var(--foot));
         --corner: 0 0;
       }
       .foot.right {
-        right: -8px;
+        right: calc(-1 * var(--foot));
         --corner: 100% 0;
       }
       .title {
