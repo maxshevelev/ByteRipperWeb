@@ -791,9 +791,10 @@ textarea,
   overflow-anchor: none;
 }
 
+/* No ring round the dump that has the keyboard: the active pane says so by its header's type and
+   by the caret in its dump, as upstream's does (the owner's decision, 2026-12-09). */
 .hex-scroller:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  outline: none;
 }
 
 .hex-canvas {

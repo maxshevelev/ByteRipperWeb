@@ -1275,7 +1275,11 @@ export function AppShell() {
       // pane's header came to carry nothing at all. So it is let through, and the focus it takes
       // is handed back to what had it once the press is over.
       if (target.closest('[draggable="true"]') !== null) {
-        const had = document.activeElement;
+        // A pane's own header makes that pane the active one: its dump takes the focus, not the
+        // dump that had it, which would take the pane back from it.
+        const pane = target.closest(".hex-pane");
+        const own = pane?.querySelector<HTMLElement>(".hex-scroller");
+        const had = own ?? document.activeElement;
         setTimeout(() => {
           if (had instanceof HTMLElement && document.activeElement !== had) {
             had.focus({ preventScroll: true });
