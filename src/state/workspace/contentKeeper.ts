@@ -649,7 +649,10 @@ async function readKept(folder: KeptFolder, content: KeptContent): Promise<ReadB
     records = await readHistoryLog(journal, log.length, hash);
   }
   const checked = async (name: string, hash: string): Promise<Uint8Array> => {
-    const bytes = await readWholeKeptFile(folder.file(name));
+    // An empty base an earlier build left unwritten: no file, and the hash of nothing.
+    const bytes =
+      (await readWholeKeptFile(folder.file(name))) ??
+      (hash === hexOf(sha256(new Uint8Array(0))) ? new Uint8Array(0) : undefined);
     if (bytes === undefined || hexOf(sha256(bytes)) !== hash) {
       throw new HistoryLogError("unreadable");
     }

@@ -278,6 +278,12 @@ export class KeptWriter {
           hasher.update(bytes);
           await file.write(at, bytes);
         }
+        // An empty document — a New File not typed into — is a base too: the file is made, empty,
+        // where the loop above never wrote a byte to make it.
+        if (base.content.length === 0) {
+          await file.write(0, base.content);
+          await file.truncate(0);
+        }
         await file.synchronize();
         return { kind: "bytes", file: base.file, serial: base.serial, hash: hex(hasher.digest()) };
       }

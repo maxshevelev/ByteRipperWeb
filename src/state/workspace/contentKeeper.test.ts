@@ -146,6 +146,16 @@ describe("the content a workspace keeps", () => {
     expect(await content(copy)).toEqual(await content(doc));
   });
 
+  // A New File not typed into yet: kept and read back as nothing, not lost.
+  it("keeps an empty untitled document and reads it back empty", async () => {
+    const folder = memoryFolder();
+    const keeper = new ContentKeeper(folder);
+    const doc = documentOf([]);
+    const kept = await snapshot(keeper, paneOf(doc, true));
+    const bytes = await new ContentKeeper(folder).bytesOf(kept);
+    expect(asArray(bytes)).toEqual([]);
+  });
+
   // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAFilesHistoryKnowsItsSavedState
   it("lays a file's unsaved changes and their history over the file opened again", async () => {
     const folder = memoryFolder();
