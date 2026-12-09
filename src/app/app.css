@@ -2427,12 +2427,14 @@ textarea,
 .find-bar {
   /* Over the content it searches: the tab's across the panes and the minimap,
      a panel's across its dump and its map — never over a tool panel, which
-     keeps its whole height beside it (§11). The border goes on the bottom. */
+     keeps its whole height beside it (§11). No border: the bar and the heads under it are one
+     ground, which the heads' own bottom edge closes off from the content. */
   grid-row: 2;
   grid-column: 2 / 4;
   min-width: 0;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  /* The heads' surface: one ground with the tab above it and the pane and panel heads beside and
+     under it, as the bar is a head of the content it searches (the owner's request, 2026-12-09). */
+  background: var(--panel-head-surface);
 }
 
 /* One row, 8 apart, inset 8 and 10 — upstream's stack. Only the field grows. */
