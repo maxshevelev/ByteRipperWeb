@@ -60,4 +60,13 @@ describe("the navigation history", () => {
     expect(history.backStack).toHaveLength(50);
     expect(history.backStack[0]).toBe(20);
   });
+
+  // @web-only upstream has no test of pushForward of its own; the Annotations tab's walk uses it
+  it("takes a step back into it from outside as the way forward, once", () => {
+    const history = new NavigationHistory<number>();
+    history.pushForward(9);
+    history.pushForward(9);
+    expect(history.forwardStack).toEqual([9]);
+    expect(history.goForward(1, everywhere)).toBe(9);
+  });
 });

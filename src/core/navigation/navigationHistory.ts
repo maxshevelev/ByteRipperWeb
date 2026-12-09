@@ -99,6 +99,18 @@ export class NavigationHistory<Place> {
     return place;
   }
 
+  /**
+   * Forward from here is `place`: a step taken back into it from somewhere this history does not
+   * hold — the Annotations tab's Back returning to the dump a note was made in.
+   *
+   * @upstream ByteRipperApp/Navigation/NavigationHistory.swift#NavigationHistory.pushForward
+   */
+  pushForward(place: Place): void {
+    const last = this.forward[this.forward.length - 1];
+    if (last !== undefined && this.same(last, place)) return;
+    this.forward.push(place);
+  }
+
   /** @upstream ByteRipperApp/Navigation/NavigationHistory.swift#NavigationHistory.removeAll */
   removeAll(): void {
     this.back = [];

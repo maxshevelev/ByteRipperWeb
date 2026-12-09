@@ -1206,8 +1206,7 @@
       "unported": {
         "ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.Spot.documentID": "n/a — the web's spot holds the pane's id and the document itself, and is an object literal",
         "ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.Spot.paneID": "n/a — the web's spot holds the pane's id and the document itself, and is an object literal",
-        "ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.Spot.init": "n/a — the web's spot holds the pane's id and the document itself, and is an object literal",
-        "ByteRipperApp/Navigation/NavigationHistory.swift#NavigationHistory.pushForward": "n/a — one history holds the panel as a place (`NOTES_PLACE`, `go` in navigationStore.ts), so there are no stacks of the panel's own and no arriving from it"
+        "ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.Spot.init": "n/a — the web's spot holds the pane's id and the document itself, and is an object literal"
       }
     },
     {
@@ -5624,7 +5623,6 @@
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.emptyStateFittingWindowHeight": "n/a — the browser owns the window's size; nothing is sized to fit the landing screen",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.onEmptyStateHeightChange": "n/a — the browser owns the window's size; nothing is sized to fit the landing screen",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.goToForTesting": "n/a — a test hook; the web's tests reach the same behaviour through the stores",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.arriveFromNotes": "n/a — one history holds the panel as a place (`NOTES_PLACE`, `go` in navigationStore.ts), so there are no stacks of the panel's own and no arriving from it",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.hasOtherTabs": "n/a — one workspace per browser tab; the app has no sibling tabs for an emptied one to close into",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing": "n/a — a tab has no quit: leaving it is recorded as it goes, whatever closes it",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.findNextMatch": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
@@ -6613,7 +6611,8 @@
       "swift": "ByteRipperApp/Notes",
       "web": [
         "src/ui/notes",
-        "src/state/noteFormStore.ts"
+        "src/state/noteFormStore.ts",
+        "src/state/notesNavigation.ts"
       ],
       "status": "ported",
       "note": "The Annotations list (G88): upstream's window of its own, beside the dump's tab, is a panel of the fragment dock here, as every additional window is; its pill carries the unseen count the toolbar button carries upstream. The form a note is written in is NoteFormDialog.",
@@ -6643,18 +6642,6 @@
         "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteForm.init": "n/a — AppKit; NoteFormDialog is a React form",
         "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteForm.noteView": "n/a — AppKit; NoteFormDialog is a React form",
         "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteForm.titleField": "n/a — AppKit; NoteFormDialog is a React form",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.Stop": "n/a — one history holds the panel as a place (`NOTES_PLACE`, `go` in navigationStore.ts), so there are no stacks of the panel's own and no arriving from it",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.Stop.controller": "n/a — one history holds the panel as a place (`NOTES_PLACE`, `go` in navigationStore.ts), so there are no stacks of the panel's own and no arriving from it",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.Stop.place": "n/a — one history holds the panel as a place (`NOTES_PLACE`, `go` in navigationStore.ts), so there are no stacks of the panel's own and no arriving from it",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.backStops": "n/a — one history holds the panel as a place (`NOTES_PLACE`, `go` in navigationStore.ts), so there are no stacks of the panel's own and no arriving from it",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.forwardStops": "n/a — one history holds the panel as a place (`NOTES_PLACE`, `go` in navigationStore.ts), so there are no stacks of the panel's own and no arriving from it",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.cameBack": "n/a — one history holds the panel as a place (`NOTES_PLACE`, `go` in navigationStore.ts), so there are no stacks of the panel's own and no arriving from it",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.cameForward": "n/a — one history holds the panel as a place (`NOTES_PLACE`, `go` in navigationStore.ts), so there are no stacks of the panel's own and no arriving from it",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.canNavigateBack": "n/a — the toolbar's Back and Forward, which stay in view over the raised panel, and the Back and Forward keys walk the one history (`navigateBack`, `navigateForward`)",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.canNavigateForward": "n/a — the toolbar's Back and Forward, which stay in view over the raised panel, and the Back and Forward keys walk the one history (`navigateBack`, `navigateForward`)",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.navigateBack": "n/a — the toolbar's Back and Forward, which stay in view over the raised panel, and the Back and Forward keys walk the one history (`navigateBack`, `navigateForward`)",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.navigateForward": "n/a — the toolbar's Back and Forward, which stay in view over the raised panel, and the Back and Forward keys walk the one history (`navigateBack`, `navigateForward`)",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.validateMenuItem": "n/a — the window's toolbar and its menu validation; the panel's header carries the help button, the Agent button and Back and Forward are the window toolbar's own",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.validateToolbarItem": "n/a — the window's toolbar and its menu validation; the panel's header carries the help button, the Agent button and Back and Forward are the window toolbar's own",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.windowDidMiniaturize": "n/a — window delegate callbacks; the panel being folded is what takes it out of view (`syncPanel`)",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.windowDidResignKey": "n/a — window delegate callbacks; the panel being folded is what takes it out of view (`syncPanel`)",
@@ -6662,7 +6649,6 @@
         "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteMenuTarget.id": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
         "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteMenuTarget.init": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
         "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteMenuTarget.pane": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.Stop*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.isOpen": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.toolbar*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.window*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is"

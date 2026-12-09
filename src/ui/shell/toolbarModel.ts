@@ -78,8 +78,8 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
  * desktop shell: the dumps' items, so the bar keeps its shape whichever tab is in front, with what
  * acts on a dump disabled — and without the difference arrows, the pane arrangement and the
  * minimap's switch, which have nothing to stand for there (upstream's 72be2c0e). The Annotations button, the help book and the Agent
- * button (while the service is on) work; Back and Forward are the Annotations' own, and stay
- * disabled while the notes are not a stop of the dumps' navigation (Design/GAPS.md, G130).
+ * button (while the service is on) work, and Back and Forward in the Annotations' tab, through its
+ * own stops (`notesNavigation`); in a tab with no history they stay disabled.
  *
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.toolbarDefaultItemIdentifiers
@@ -88,9 +88,15 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#InactiveToolbarTarget
  */
 export function appTabToolbarItems(
-  agent = false
+  agent = false,
+  history = false
 ): { readonly id: ToolbarItemId; readonly enabled: boolean }[] {
-  const working: readonly ToolbarItemId[] = ["notes", "help", "agentWindow"];
+  const working: readonly ToolbarItemId[] = [
+    "notes",
+    "help",
+    "agentWindow",
+    ...(history ? (["historyNavigation"] as const) : []),
+  ];
   const left: readonly ToolbarItemId[] = ["diffNavigation", "paneLayout", "toggleMinimap"];
   const ids = toolbarItems(false, false, agent, true).filter((id) => !left.includes(id));
   // A space with nothing after it, where the dropped items stood, goes with them.

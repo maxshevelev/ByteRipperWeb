@@ -2,6 +2,8 @@ import { BYTES_PER_ROW } from "@/core/document/rowWidth";
 import { selection as makeSelection } from "@/core/document/selectionModel";
 import { NavigationHistory } from "@/core/navigation/navigationHistory";
 import type { SessionView } from "@/core/session/sessionView";
+import { desktopOwnWindows, desktopWindowFocus } from "@/platform/desktop/desktopWindows";
+import { notesCameBack, notesCameForward, notesCourierPage } from "@/state/notesNavigation";
 import { createStore } from "@/state/store";
 import {
   focusToolChoice,
@@ -198,7 +200,7 @@ export function navigationPlaceOf(pane: PaneId): NavigationPlace {
  */
 export const isReachable = (place: NavigationPlace): boolean =>
   place.isNotes === true
-    ? workspaceStore.getSnapshot().notesPanel !== undefined
+    ? notesAreATab() || workspaceStore.getSnapshot().notesPanel !== undefined
     : place.spots.length > 0 &&
       place.spots.every((spot) => paneState(spot.pane)?.document === spot.document);
 
@@ -259,6 +261,13 @@ export function recordStepFromNotes(): void {
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showNotesWindow
  */
 export function showNotesLeaving(pane: PaneId): void {
+  // A tab of its own in the shell: the place left is the tab's Back stop, as upstream's window
+  // keeps it, and this tab's history records nothing.
+  if (notesAreATab()) {
+    if (paneState(pane) !== undefined) notesCameForward(parkedStop(navigationPlaceOf(pane)));
+    openNotesPanel();
+    return;
+  }
   if (notesPanelIsUp(workspaceStore.getSnapshot())) return;
   recordJump(pane);
   openNotesPanel();
@@ -324,8 +333,16 @@ const currentPlace = (): NavigationPlace => ({
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigateBack
  */
 export function navigateBack(): void {
-  const place = navigationHistory.goBack(currentPlace(), isReachable);
-  if (place !== undefined) go(place);
+  const current = currentPlace();
+  const place = navigationHistory.goBack(current, isReachable);
+  if (place === undefined) return;
+  if (place.isNotes === true && notesAreATab()) {
+    notesCameBack(parkedStop(current));
+    openNotesPanel();
+    changed();
+    return;
+  }
+  go(place);
 }
 
 /**
@@ -334,8 +351,61 @@ export function navigateBack(): void {
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigateForward
  */
 export function navigateForward(): void {
-  const place = navigationHistory.goForward(currentPlace(), isReachable);
-  if (place !== undefined) go(place);
+  const current = currentPlace();
+  const place = navigationHistory.goForward(current, isReachable);
+  if (place === undefined) return;
+  if (place.isNotes === true && notesAreATab()) {
+    notesCameForward(parkedStop(current));
+    openNotesPanel();
+    changed();
+    return;
+  }
+  go(place);
+}
+
+/**
+ * Whether the annotations are a tab of their own — the desktop shell's — with Back and Forward
+ * stacks of their own (`notesNavigation`), rather than a panel over this tab's panes.
+ */
+const notesAreATab = (): boolean => desktopOwnWindows() !== undefined;
+
+/**
+ * The places of this tab the Annotations tab's stops name, by token: a place holds this page's
+ * documents, which the other page cannot hold. As many as its stacks reach.
+ *
+ * @web-only upstream's stop holds the place itself
+ */
+const parked = new Map<string, NavigationPlace>();
+let nextToken = 0;
+
+/** A stop of the Annotations tab for `place` in this tab, the place kept here. */
+function parkedStop(place: NavigationPlace): { readonly page: string; readonly token: string } {
+  const token = `p${++nextToken}`;
+  parked.set(token, place);
+  // Twice what the two stacks of the tab can hold: a place pushed out of them is gone for good.
+  for (const old of parked.keys()) {
+    if (parked.size <= NavigationHistory.capacity * 2) break;
+    parked.delete(old);
+  }
+  return { page: notesCourierPage() ?? "", token };
+}
+
+/**
+ * The Annotations tab's Back or Forward come to this tab at the place parked under `token`: the
+ * tab brought forward and put on it. Back came — so this tab's Forward goes to the Annotations
+ * again; or Forward came — so its Back does.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.arriveFromNotes
+ */
+export function arriveFromNotes(token: string, back: boolean): void {
+  desktopWindowFocus()?.();
+  if (back) navigationHistory.pushForward(NOTES_PLACE);
+  else navigationHistory.record(NOTES_PLACE);
+  arrivedByToolStep = false;
+  const place = parked.get(token);
+  parked.delete(token);
+  if (place !== undefined && isReachable(place)) go(place);
+  changed();
 }
 
 /**

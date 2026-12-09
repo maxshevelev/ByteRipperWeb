@@ -21,6 +21,8 @@ import {
   showAnnotationCards,
 } from "@/state/agent/agentAnnotationStore";
 import { agentService } from "@/state/agent/agentService";
+import { arriveFromNotes } from "@/state/navigationStore";
+import { notesPagesChanged, setNotesCourier } from "@/state/notesNavigation";
 import { PANE_IDS, type PaneId } from "@/state/paneId";
 import { paneState, workspaceStore } from "@/state/workspaceStore";
 
@@ -63,7 +65,13 @@ type Message =
     }
   | { readonly type: "info"; readonly from: string; readonly info: WindowInfo }
   | { readonly type: "gone"; readonly from: string }
-  | { readonly type: "show"; readonly to: string; readonly id: string };
+  | { readonly type: "show"; readonly to: string; readonly id: string }
+  | {
+      readonly type: "arrive";
+      readonly to: string;
+      readonly token: string;
+      readonly back: boolean;
+    };
 
 let channel: BroadcastChannel | undefined;
 /** The version this window last agreed on with the others: what its changes are reckoned from. */
@@ -214,6 +222,7 @@ function receive(message: Message): void {
       return;
     case "state": {
       windows.set(message.from, message.info);
+      notesPagesChanged();
       const mine = sharedFrom();
       const { merged } = mergeAnnotations(agreed, mine, message.state);
       agreed = message.state;
@@ -225,6 +234,7 @@ function receive(message: Message): void {
     case "info":
       windows.set(message.from, message.info);
       for (const listener of notesListeners) listener();
+      notesPagesChanged();
       return;
     case "gone": {
       windows.delete(message.from);
@@ -244,12 +254,17 @@ function receive(message: Message): void {
       agreed = gone(agreed);
       adopt(gone(sharedFrom()));
       for (const listener of notesListeners) listener();
+      notesPagesChanged();
       return;
     }
     case "show":
       if (message.to !== me) return;
       desktopWindowFocus()?.();
       void agentService.annotationTools.show(message.id, true);
+      return;
+    case "arrive":
+      // The Annotations tab's Back or Forward, to a place in this tab.
+      if (message.to === me) arriveFromNotes(message.token, message.back);
       return;
   }
 }
@@ -264,6 +279,11 @@ export function shareAnnotationsAcrossWindows(): void {
   if (desktopOwnWindows() === undefined) return;
   channel = new BroadcastChannel(CHANNEL);
   channel.onmessage = (event: MessageEvent<Message>) => receive(event.data);
+  setNotesCourier({
+    page: me,
+    isLive: (page) => windows.has(page),
+    arrive: (stop, back) => post({ type: "arrive", to: stop.page, token: stop.token, back }),
+  });
   // What this page read from the database is what the others read too: the version agreed.
   agreed = sharedFrom();
   agentAnnotationStore.subscribe(scheduleSend);

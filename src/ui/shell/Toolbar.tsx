@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { agentStatusText } from "@/core/agent/agentStatus";
 import { MenuCommandID, toolCommand } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
@@ -29,6 +29,13 @@ import {
   navigateForward,
   navigationStore,
 } from "@/state/navigationStore";
+import {
+  notesCanNavigateBack,
+  notesCanNavigateForward,
+  notesNavigateBack,
+  notesNavigateForward,
+  onNotesStopsChanged,
+} from "@/state/notesNavigation";
 import type { OpenPanePlacement } from "@/state/openPlacement";
 import { recentFilesStore } from "@/state/recentFilesStore";
 import { barFor, closeSearch, searchStore, stepSearch } from "@/state/searchStore";
@@ -1239,8 +1246,7 @@ const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
  *
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.prepare
  * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController
- * @upstream-differs Back and Forward stay disabled: the notes are not yet a stop of the dumps' tabs'
- *   navigation (Design/GAPS.md, G130)
+ * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.validateMenuItem
  */
 export function AppTabToolbar({
   kind,
@@ -1255,6 +1261,11 @@ export function AppTabToolbar({
   const unseenNotes = useStore(agentAnnotationStore).unseen.size;
   const typing = useStore(textFocusStore).field !== undefined;
   const notes = kind === "notes";
+  // Back and Forward through the Annotations' own stops, which another page may change.
+  const [, stopsChanged] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => (notes ? onNotesStopsChanged(stopsChanged) : undefined), [notes]);
+  const back = notes && notesCanNavigateBack();
+  const forward = notes && notesCanNavigateForward();
 
   // The menu bar over this tab is the app's, as over any (`desktop/appMenu.cjs`): what this page
   // can run of it is said here, by the app's ids, and the rest is greyed while it is in front.
@@ -1324,6 +1335,18 @@ export function AppTabToolbar({
         },
       },
       {
+        label: L("Back"),
+        command: MenuCommandID.back,
+        disabled: !back,
+        onSelect: notesNavigateBack,
+      },
+      {
+        label: L("Forward"),
+        command: MenuCommandID.forward,
+        disabled: !forward,
+        onSelect: notesNavigateForward,
+      },
+      {
         label: L("Annotations"),
         command: MenuCommandID.notes,
         onSelect: () => ownWindows?.open("notes"),
@@ -1350,7 +1373,7 @@ export function AppTabToolbar({
     publishMenuCommands("page", rows);
   });
   const actions = new Map<string, () => void>();
-  const items = appTabToolbarItems(agent.running || agent.failure !== undefined).map(
+  const items = appTabToolbarItems(agent.running || agent.failure !== undefined, notes).map(
     ({ id, enabled }, index): ToolbarStateItem => ({ id, key: `${id}${index}`, disabled: !enabled })
   );
   const toolbar: ToolbarState = {
@@ -1359,8 +1382,8 @@ export function AppTabToolbar({
     help: encodeMenu("help", helpMenuEntries(), actions),
     findShown: false,
     wordSize: 1,
-    back: false,
-    forward: false,
+    back,
+    forward,
     previousDifference: false,
     nextDifference: false,
     unseenNotes,
@@ -1371,6 +1394,8 @@ export function AppTabToolbar({
   const run: RunToolbar = (command, arg) => {
     if (command === "agent") agentService.toggleWindow();
     else if (command === "notes") desktopOwnWindows()?.open("notes");
+    else if (command === "back" && notes) notesNavigateBack();
+    else if (command === "forward" && notes) notesNavigateForward();
     else if (command === "menu") actions.get(arg ?? "")?.();
   };
   useShellToolbar(toolbar, run);

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SessionView } from "@/core/session/sessionView";
+import { installDesktopOwnWindowsForTesting } from "@/platform/desktop/desktopWindows";
 import { addAnnotation, discardAnnotationsForTesting } from "@/state/agent/agentAnnotationStore";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import {
+  arriveFromNotes,
   canNavigateBack,
   canNavigateForward,
   followCaretVisibility,
@@ -16,6 +18,14 @@ import {
   recordStepFromNotes,
   showNotesLeaving,
 } from "@/state/navigationStore";
+import {
+  forgetNotesStopsForTesting,
+  notesCanNavigateBack,
+  notesCanNavigateForward,
+  notesNavigateBack,
+  notesNavigateForward,
+  setNotesCourier,
+} from "@/state/notesNavigation";
 import { registerToolNavigation, resetToolNavigation, toolChoiceOf } from "@/state/toolNavigation";
 import {
   foldParts,
@@ -389,5 +399,75 @@ describe("the Annotations panel", () => {
     const depth = navigationHistory.backStack.length;
     showNotesLeaving("a");
     expect(navigationHistory.backStack.length).toBe(depth);
+  });
+});
+
+/**
+ * The Annotations as a tab of the desktop shell, with Back and Forward stops of its own: a note
+ * made brings the tab up, and its Back returns to the bytes the note was made on; the dump tab's
+ * Forward comes to the Annotations again, and so on, each way.
+ *
+ * @upstream ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testANoteMadeShowsTheWindowAndBackReturnsToItsPlace
+ * @upstream-differs the two pages' messages are delivered in the test's own hand
+ */
+describe("the Annotations tab", () => {
+  const opened: string[] = [];
+
+  beforeEach(() => {
+    opened.length = 0;
+    installDesktopOwnWindowsForTesting({
+      open: (kind) => opened.push(kind),
+      onShow: () => () => {},
+      close: () => {},
+    });
+    setNotesCourier({
+      page: "dumps",
+      isLive: () => false,
+      arrive: (stop, back) => arriveFromNotes(stop.token, back),
+    });
+  });
+
+  afterEach(() => {
+    installDesktopOwnWindowsForTesting();
+    setNotesCourier(undefined);
+    forgetNotesStopsForTesting();
+    discardAnnotationsForTesting();
+  });
+
+  it("comes up after a note is made, and the two Backs and Forwards lead to each other", async () => {
+    const { document } = await fileIn("a", 0x1000);
+    document.setSelection({ start: 0x30, end: 0x38, fileSize: 0x1000 });
+    showNotesLeaving("a");
+    expect(opened).toEqual(["notes"]);
+    expect(notesCanNavigateBack()).toBe(true);
+    expect(notesCanNavigateForward()).toBe(false);
+
+    document.setSelection({ start: 0, end: 1, fileSize: 0x1000 });
+    notesNavigateBack();
+    expect([document.selection.start, document.selection.end]).toEqual([0x30, 0x38]);
+    expect(canNavigateForward()).toBe(true);
+    expect(notesCanNavigateForward() || notesCanNavigateBack()).toBe(false);
+
+    navigateForward();
+    expect(opened).toEqual(["notes", "notes"]);
+    expect(notesCanNavigateBack()).toBe(true);
+    notesNavigateBack();
+    expect(canNavigateForward()).toBe(true);
+    navigateForward();
+    expect(notesCanNavigateBack()).toBe(true);
+  });
+
+  it("is a step the dump tab's Back returns to from the place a card took the reader to", async () => {
+    const { document } = await fileIn("a", 0x1000);
+    // A card's double-click: the place is shown, and the tab's Back goes to the Annotations.
+    recordStepFromNotes();
+    document.setSelection({ start: 0x40, end: 0x44, fileSize: 0x1000 });
+    expect(canNavigateBack()).toBe(true);
+
+    navigateBack();
+    expect(opened).toEqual(["notes"]);
+    expect(notesCanNavigateForward()).toBe(true);
+    notesNavigateForward();
+    expect([document.selection.start, document.selection.end]).toEqual([0x40, 0x44]);
   });
 });
