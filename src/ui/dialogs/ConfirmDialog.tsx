@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { L } from "@/core/localization/localization";
+import { SeverityIcon } from "@/ui/dialogs/AlertDialog";
+import type { MessageSeverity } from "@/ui/dialogs/alertOutcomeIcon";
 import { Dialog } from "@/ui/dialogs/Dialog";
 
 /**
@@ -33,6 +35,8 @@ export interface ConfirmDialogProps {
    */
   readonly otherLabel?: string | undefined;
   readonly onOther?: (() => void) | undefined;
+  /** How serious the question is: a caution unless said, as a question whose yes costs something. */
+  readonly severity?: MessageSeverity | undefined;
   readonly onConfirm: (remember: boolean) => void;
   /**
    * The answer when the question is declined — by Cancel, by Escape, or by a
@@ -61,6 +65,7 @@ export function ConfirmDialog({
   rememberLabel,
   otherLabel,
   onOther,
+  severity = "caution",
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -73,7 +78,11 @@ export function ConfirmDialog({
   return (
     <Dialog open={open} title={title} onClose={() => onCancel(remember)}>
       <div className="dialog-body">
-        {message.length === 0 ? null : <p className="dialog-message">{message}</p>}
+        {/* The same plate as an alert's: the icon of its weight, beside what it says. */}
+        <div className="dialog-alert">
+          <SeverityIcon severity={severity} />
+          <p className="dialog-message">{message}</p>
+        </div>
         {rememberLabel === undefined ? null : (
           <label className="dialog-check">
             <input

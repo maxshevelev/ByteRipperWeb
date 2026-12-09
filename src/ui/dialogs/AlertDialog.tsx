@@ -1,6 +1,6 @@
 import { L } from "@/core/localization/localization";
 import type { Alert } from "@/state/workspaceStore";
-import { alertOutcomeIcon } from "@/ui/dialogs/alertOutcomeIcon";
+import { type MessageSeverity, severityIcon } from "@/ui/dialogs/alertOutcomeIcon";
 import { Dialog } from "@/ui/dialogs/Dialog";
 import { TintedSymbol } from "@/ui/theme/TintedSymbol";
 
@@ -23,7 +23,8 @@ import { TintedSymbol } from "@/ui/theme/TintedSymbol";
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentModal
  * An alert that says how an operation ended wears its icon — a green check for
  * what was done, a red octagon for what was refused — beside the message; one
- * that only informs has none.
+ * that only informs wears the information circle, and one that asks before
+ * going on the caution triangle.
  *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentSheetAlert
  * @upstream-differs `alertStyle` has no CSS counterpart; every alert is the
@@ -40,7 +41,9 @@ export function AlertDialog({ alert, onDismiss }: AlertDialogProps) {
     <Dialog open={alert !== undefined} title={alert?.title ?? ""} onClose={onDismiss}>
       <div className="dialog-body">
         <div className="dialog-alert">
-          {alert?.outcome === undefined ? null : <AlertOutcomeIcon outcome={alert.outcome} />}
+          <SeverityIcon
+            severity={alert?.outcome ?? (alert?.choice === undefined ? "info" : "caution")}
+          />
           <p className="dialog-message">{alert?.message ?? ""}</p>
         </div>
         <div className="dialog-actions">
@@ -74,7 +77,8 @@ export function AlertDialog({ alert, onDismiss }: AlertDialogProps) {
   );
 }
 
-function AlertOutcomeIcon({ outcome }: { readonly outcome: NonNullable<Alert["outcome"]> }) {
-  const { name, color } = alertOutcomeIcon(outcome);
+/** The icon of how serious a message is, beside it: every message and confirmation wears one. */
+export function SeverityIcon({ severity }: { readonly severity: MessageSeverity }) {
+  const { name, color } = severityIcon(severity);
   return <TintedSymbol name={name} color={color} className="dialog-alert-icon" />;
 }

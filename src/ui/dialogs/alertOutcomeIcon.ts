@@ -19,3 +19,27 @@ export function alertOutcomeIcon(outcome: AlertOutcome): {
     ? { name: "checkmark.circle", color: "var(--semantic-good)" }
     : { name: "exclamationmark.octagon.fill", color: "var(--semantic-bad)" };
 }
+
+/**
+ * How serious a message is: what was done, what only informs, a question whose yes costs
+ * something, and what was refused or failed. Every message and every confirmation wears its icon,
+ * so the eye knows the weight of a box before it reads it (the owner's request, 2026-12-09).
+ */
+export type MessageSeverity = AlertOutcome | "info" | "caution";
+
+/**
+ * The icon of `severity`: the outcomes' own, a caution triangle in the theme's amber, and an
+ * information circle in its accent.
+ *
+ * @web-only upstream's alerts wear the app's icon unless they report an outcome; here every
+ * message says its weight the same way
+ */
+export function severityIcon(severity: MessageSeverity): {
+  readonly name: TintedSymbolName;
+  readonly color: string;
+} {
+  if (severity === "caution")
+    return { name: "exclamationmark.triangle.fill", color: "var(--semantic-caution)" };
+  if (severity === "info") return { name: "info.circle.fill", color: "var(--accent)" };
+  return alertOutcomeIcon(severity);
+}

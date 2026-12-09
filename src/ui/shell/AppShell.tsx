@@ -29,7 +29,7 @@ import {
 } from "@/state/agent/annotationWindows";
 import { toggleBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarksStore, restoreBookmarks } from "@/state/bookmarksStore";
-import { askConfirm } from "@/state/confirmStore";
+import { askConfirm, closingUnsaved, replacing } from "@/state/confirmStore";
 import { diffStore, noteEdit, watchWorkspaceForComparison } from "@/state/diffStore";
 import { editStore } from "@/state/editStore";
 import { manageFavoritesRequests, restoreFavorites } from "@/state/favoritesStore";
@@ -521,13 +521,7 @@ export function AppShell() {
         // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmReplaceDirtyPane
         const occupant = workspaceStore.getSnapshot().panes[slot];
         if (occupant?.document.isDirty === true) {
-          if (
-            !(await askConfirm({
-              title: L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, file.name),
-              confirmLabel: L("Replace"),
-              destructive: true,
-            }))
-          ) {
+          if (!(await askConfirm(replacing(occupant.name, file.name)))) {
             return;
           }
         }
@@ -916,7 +910,10 @@ export function AppShell() {
     if (origin === undefined && pane.untitled) return;
     const asked =
       origin === undefined
-        ? { title: L("Throw away every unsaved edit to %1$@?", pane.name) }
+        ? {
+            title: L("Revert to Saved?"),
+            message: L("Every unsaved edit to %1$@ will be discarded.", pane.name),
+          }
         : {
             title: L("Revert to the original bytes?"),
             message: L(
@@ -925,7 +922,7 @@ export function AppShell() {
               origin.parentName
             ),
           };
-    if (!(await askConfirm({ ...asked, confirmLabel: L("OK"), destructive: true }))) return;
+    if (!(await askConfirm({ ...asked, confirmLabel: L("Revert"), destructive: true }))) return;
     void revertPane(target).catch(() =>
       reportAlert(
         L("Revert failed."),
@@ -1496,11 +1493,7 @@ export function AppShell() {
       // The ordinary question, and only for a document with nowhere to put its
       // bytes back: a part whose parent has them is not losing anything.
       // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmSaveDiscardCancel
-      const lose = await askConfirm({
-        title: L("%1$@ has unsaved edits. Close it and lose them?", slot.name),
-        confirmLabel: L("Close"),
-        destructive: true,
-      });
+      const lose = await askConfirm(closingUnsaved(slot.name));
       if (!lose) return;
     }
     // §3.5 promotion: closing the first pane while the second holds a file keeps
@@ -2060,13 +2053,7 @@ export function AppShell() {
       if (outcome.kind !== "move" && outcome.kind !== "duplicate") return;
       const occupant = panes[target];
       if (occupant?.document.isDirty === true) {
-        if (
-          !(await askConfirm({
-            title: L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, remote.name),
-            confirmLabel: L("Replace"),
-            destructive: true,
-          }))
-        ) {
+        if (!(await askConfirm(replacing(occupant.name, remote.name)))) {
           return;
         }
       }
@@ -2098,13 +2085,7 @@ export function AppShell() {
       if (outcome.kind !== "move" && outcome.kind !== "duplicate") return;
       const occupant = panes[target];
       if (occupant?.document.isDirty === true) {
-        if (
-          !(await askConfirm({
-            title: L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, source.name),
-            confirmLabel: L("Replace"),
-            destructive: true,
-          }))
-        ) {
+        if (!(await askConfirm(replacing(occupant.name, source.name)))) {
           return;
         }
       }
@@ -2221,11 +2202,7 @@ export function AppShell() {
           void (async () => {
             if (
               occupant?.document.isDirty === true &&
-              !(await askConfirm({
-                title: L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, from),
-                confirmLabel: L("Replace"),
-                destructive: true,
-              }))
+              !(await askConfirm(replacing(occupant.name, from)))
             )
               return;
             await duplicatePane(dragging);

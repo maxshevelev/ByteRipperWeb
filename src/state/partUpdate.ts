@@ -70,7 +70,7 @@ function confirmOverwritingChangedSource(origin: DocumentOrigin): Promise<boolea
     message: L(
       "Its bytes there are no longer the ones this part was opened from. Updating overwrites those changes with this part's bytes."
     ),
-    confirmLabel: L("Update"),
+    confirmLabel: L("Overwrite"),
     destructive: true,
   });
 }

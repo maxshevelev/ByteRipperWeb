@@ -1445,8 +1445,6 @@
 "as %1$@" = "als %1$@";
 "· wrapped" = "· im Kreis";
 "%1$@ Nothing was joined." = "%1$@ Es wurde nichts zusammengefügt.";
-"%1$@ has unsaved edits. Close it and lose them?" = "%1$@ hat ungesicherte Änderungen. Schließen und sie verlieren?";
-"%1$@ has unsaved edits. Replace it with %2$@?" = "%1$@ hat ungesicherte Änderungen. Durch %2$@ ersetzen?";
 "Building the overview" = "Übersicht wird aufgebaut";
 "Commands" = "Befehle";
 "Continue" = "Fortfahren";
@@ -1503,7 +1501,6 @@
 "This file ends at 0x%1$@." = "Diese Datei endet bei 0x%1$@.";
 "This file is small enough that the overview would magnify it rather than compress it." = "Diese Datei ist so klein, dass die Übersicht sie vergrößern statt verkleinern würde.";
 "Those segments could not be written." = "Diese Segmente ließen sich nicht schreiben.";
-"Throw away every unsaved edit to %1$@?" = "Alle ungesicherten Änderungen an %1$@ verwerfen?";
 "Unmodified file" = "Unveränderte Datei";
 "What %1$@ is" = "Was %1$@ ist";
 "the pane" = "den Bereich";
@@ -1954,3 +1951,12 @@
 "Minimize" = "Minimieren";
 "Maximize" = "Maximieren";
 "Close Tab" = "Tab schließen";
+/* Confirmations: a short title, then what is at stake (the owner's request, 2026-12-09). "Revert", "Overwrite" and "Replace unsaved changes?" copied word for word from upstream. */
+"Revert" = "Zurücksetzen";
+"Overwrite" = "Überschreiben";
+"Replace unsaved changes?" = "Ungesicherte Änderungen ersetzen?";
+"Close without saving?" = "Ohne Sichern schließen?";
+"The unsaved edits in %1$@ will be lost." = "Die ungesicherten Änderungen an %1$@ gehen verloren.";
+"The unsaved edits in %1$@ will be lost, and %2$@ will take its place." = "Die ungesicherten Änderungen an %1$@ gehen verloren, und %2$@ tritt an seine Stelle.";
+"Revert to Saved?" = "Auf die gesicherte Version zurücksetzen?";
+"Every unsaved edit to %1$@ will be discarded." = "Alle ungesicherten Änderungen an %1$@ werden verworfen.";

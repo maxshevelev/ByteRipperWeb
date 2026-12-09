@@ -5,7 +5,7 @@ import {
   type ShellProject,
 } from "@/platform/desktop/desktopWindows";
 import { ProjectFolder } from "@/platform/files/projectFolder";
-import { askConfirm } from "@/state/confirmStore";
+import { askConfirm, closingUnsaved } from "@/state/confirmStore";
 import { PANE_IDS } from "@/state/paneId";
 import { createStore } from "@/state/store";
 import { leaveWithoutAsking, unsavedPanes } from "@/state/unsavedWork";
@@ -138,11 +138,7 @@ export async function askToSaveSession(): Promise<"save" | "discard" | "cancel">
  */
 export async function confirmDiscardingSession(): Promise<boolean> {
   for (const one of unsavedPanes()) {
-    const lose = await askConfirm({
-      title: L("%1$@ has unsaved edits. Close it and lose them?", one.name),
-      confirmLabel: L("Close"),
-      destructive: true,
-    });
+    const lose = await askConfirm(closingUnsaved(one.name));
     if (!lose) return false;
   }
   return true;

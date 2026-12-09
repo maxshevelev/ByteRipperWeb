@@ -4,7 +4,12 @@
  * is a shape whose mark is a hole in it — an even-odd path, not a second
  * colour laid over the fill.
  */
-export type TintedSymbolName = "checkmark" | "checkmark.circle" | "exclamationmark.octagon.fill";
+export type TintedSymbolName =
+  | "checkmark"
+  | "checkmark.circle"
+  | "exclamationmark.octagon.fill"
+  | "exclamationmark.triangle.fill"
+  | "info.circle.fill";
 
 const GLYPHS: Record<TintedSymbolName, { readonly path: string; readonly filled: boolean }> = {
   checkmark: { path: "M3.2 8.6 6.4 11.8 12.8 4.6", filled: false },
@@ -17,6 +22,16 @@ const GLYPHS: Record<TintedSymbolName, { readonly path: string; readonly filled:
   // symbol sits on — on either theme.
   "exclamationmark.octagon.fill": {
     path: "M5.31 1.5H10.69L14.5 5.31V10.69L10.69 14.5H5.31L1.5 10.69V5.31ZM7.2 4.2H8.8V9.4H7.2ZM7.2 10.4H8.8V12H7.2Z",
+    filled: true,
+  },
+  // A caution: the triangle, its mark a hole in the fill as the octagon's is.
+  "exclamationmark.triangle.fill": {
+    path: "M8 1.2 15.3 14.3H0.7ZM7.2 5.4H8.8V10H7.2ZM7.2 11H8.8V12.6H7.2Z",
+    filled: true,
+  },
+  // A message that only informs: the circle, the letter a hole in it.
+  "info.circle.fill": {
+    path: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM7.2 7H8.8V11.8H7.2ZM7.2 4.2H8.8V5.8H7.2Z",
     filled: true,
   },
 };
