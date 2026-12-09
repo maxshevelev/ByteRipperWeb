@@ -275,7 +275,8 @@ driven through what the phase changed.
   window and a window that comes down to one tab take. Here: `frame.showsStrip`,
   `stripShown`, `toggleTabBar` and `tabBarOf` in `tabs.cjs`, the choice in
   `tabbar.json` beside the zoom (`main.cjs`), the menu item's words and state
-  given by the shell (`run.stands` in `appMenu.cjs`). With the strip hidden, a
+  given by the shell (`run.stands` in `appMenu.cjs`); the item heads the View
+  menu, as AppKit puts it in upstream's. With the strip hidden, a
   tab let go over the window's toolbar joins it, as AppKit's title bar takes
   one; an app tab — the Annotations, the Agent, Intel CPUID Lookup — shows its
   picture and name in the middle of the toolbar (upstream's `AppTabToolbar.show`,

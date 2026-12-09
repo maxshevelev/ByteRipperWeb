@@ -133,11 +133,11 @@ function firstShape() {
     {
       label: "&View",
       items: [
+        item("Show Tab Bar", "toggleTabBar"),
+        { type: "separator" },
         item("Zoom In", "zoomIn", "CmdOrCtrl+Plus"),
         item("Zoom Out", "zoomOut", "CmdOrCtrl+-"),
         item("Actual Size", "zoomReset", "CmdOrCtrl+0"),
-        { type: "separator" },
-        item("Show Tab Bar", "toggleTabBar"),
       ],
     },
     {

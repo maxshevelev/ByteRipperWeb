@@ -1007,10 +1007,36 @@ export function Toolbar({
       })),
       clear: onClearRecent,
     };
+    // View ▸ Show Tab Bar at the top of the View menu, where AppKit puts it in upstream's: the
+    // shell says whether it reads Show or Hide, and greys it in a window of several tabs
+    // (Design/DESKTOP_TABS.md, T9).
+    // help: menu.view.tab-bar
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+    // @upstream-differs AppKit supplies it with window tabbing
+    const viewHeading = barEntries.findIndex(
+      (entry) =>
+        entry.kind === "heading" &&
+        entry.opensMenu === true &&
+        entry.label === L("View", { context: "menu" })
+    );
+    const tabBar: MenuEntry[] =
+      desktopBridge()?.toggleTabBar === undefined || viewHeading < 0
+        ? []
+        : [
+            {
+              label: L("Show Tab Bar"),
+              app: "toggleTabBar",
+              onSelect: () => desktopBridge()?.toggleTabBar?.(),
+            },
+            { kind: "separator" },
+          ];
+    const afterView = viewHeading < 0 ? viewEnd : Math.min(viewHeading + 1, viewEnd);
     const bar: MenuEntry[] = [
       ...barEntries.slice(0, Math.max(file, 0)),
       ...exit,
-      ...barEntries.slice(Math.max(file, 0), viewEnd),
+      ...barEntries.slice(Math.max(file, 0), afterView),
+      ...tabBar,
+      ...barEntries.slice(afterView, viewEnd),
       { kind: "separator" },
       {
         label: L("Zoom In"),
@@ -1033,21 +1059,6 @@ export function Toolbar({
         shellKey: true,
         onSelect: zoom(0),
       },
-      // View ▸ Show Tab Bar, which AppKit puts in upstream's View menu: the shell says whether it
-      // reads Show or Hide, and greys it in a window of several tabs (Design/DESKTOP_TABS.md, T9).
-      // help: menu.view.tab-bar
-      // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-      // @upstream-differs AppKit supplies it with window tabbing
-      ...(desktopBridge()?.toggleTabBar === undefined
-        ? []
-        : ([
-            { kind: "separator" },
-            {
-              label: L("Show Tab Bar"),
-              app: "toggleTabBar",
-              onSelect: () => desktopBridge()?.toggleTabBar?.(),
-            },
-          ] satisfies MenuEntry[])),
       ...barEntries.slice(viewEnd, at),
       { kind: "heading", label: L("Tools"), opensMenu: true },
       ...toolEntries,
