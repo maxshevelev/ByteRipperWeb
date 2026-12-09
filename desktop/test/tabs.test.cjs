@@ -5,6 +5,7 @@ const { EventEmitter } = require("node:events");
 const test = require("node:test");
 const {
   makeFrames,
+  memoryTabBar,
   tornOffFrame,
   frameLayout,
   selectedAfterClosing,
@@ -209,20 +210,28 @@ function setUp(more = {}) {
   const electron = fakeElectron();
   const frames = makeFrames({
     ...electron,
+    // The strip shown in a window of one tab too, as View ▸ Show Tab Bar leaves it: what the
+    // tests of the strip draw on. The tests of the choice itself give their own.
+    tabBar: memoryTabBar(true),
     ...more,
     frameOptions: (bounds) => ({ ...bounds }),
     strip: { file: "tabstrip.html", preload: "tabstrip-preload.cjs" },
     words: { newTab: "New Tab", closeTab: "Close Tab" },
   });
   let quits = 0;
-  frames.connect({ newTab: () => undefined, quit: () => quits++ });
+  const changed = [];
+  frames.connect({
+    newTab: () => undefined,
+    quit: () => quits++,
+    tabsChanged: (frame) => changed.push(frame),
+  });
   const page = (frame, after) => {
     const view = new electron.WebContentsView();
     // The page's own handler, as main.cjs's: a page that asks hears the reader stay.
     view.webContents.on("will-prevent-unload", () => frames.stayed(view.webContents));
     return frames.attach(frame, view, after);
   };
-  return { electron, frames, page, quits: () => quits };
+  return { electron, frames, page, quits: () => quits, changed };
 }
 
 test("a new tab goes after the one it is made beside, and is selected", () => {
@@ -1056,4 +1065,71 @@ test("the app's zoom is every strip's: set on each and told to it", () => {
   };
   frames.setZoom(1.5);
   assert.equal(level, 1.5);
+});
+
+// View ▸ Show Tab Bar, as AppKit's window tabbing has it (measured on macOS 15, 2026-12-09): a
+// window of one tab has no strip until it is shown there, the choice is the app's for windows to
+// come and for a window left with one tab, and a window of several tabs always shows it.
+// @upstream-differs AppKit's `toggleTabBar:`, which upstream takes from the system
+test("a window of one tab hides its strip until View ▸ Show Tab Bar shows it", () => {
+  const tabBar = memoryTabBar();
+  const { frames, page, changed } = setUp({ tabBar, toolbar: TOOLBAR });
+  const frame = frames.newFrame();
+  const first = page(frame);
+  assert.equal(frame.strip.bounds.height, 0);
+  assert.equal(first.view.bounds.y, TOOLBAR_HEIGHT, "the page right under the toolbar");
+  assert.deepEqual(frames.tabBarOf(first), { shown: false, enabled: true });
+
+  const second = page(frame);
+  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT, "several tabs always show it");
+  assert.deepEqual(frames.tabBarOf(second), { shown: true, enabled: false });
+  frames.toggleTabBar(second);
+  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT, "nor can it be hidden there");
+  assert.ok(changed.includes(frame), "the menus are told");
+
+  second.destroy();
+  assert.equal(frame.strip.bounds.height, 0, "left with one tab, hidden again");
+  frames.toggleTabBar(first);
+  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT);
+  assert.equal(tabBar.shows(), true, "the choice is the app's");
+
+  const other = frames.newFrame();
+  page(other);
+  assert.equal(other.strip.bounds.height, STRIP_HEIGHT, "a new window takes the choice");
+  frames.toggleTabBar(other.tabs[0]);
+  assert.equal(other.strip.bounds.height, 0);
+  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT, "a window already open keeps its own");
+  page(frame).destroy();
+  assert.equal(frame.strip.bounds.height, 0, "left with one tab, it takes the latest choice");
+});
+
+test("an app tab alone with its strip hidden says its name in the toolbar", () => {
+  const { frames, electron } = setUp({ tabBar: memoryTabBar(), toolbar: TOOLBAR });
+  const frame = frames.newFrame();
+  const view = new electron.WebContentsView();
+  const notes = frames.attach(frame, view, undefined, "notes");
+  frames.setToolbarState(notes, { items: [] });
+  const told = () =>
+    frame.bar.webContents.sent.filter(([channel]) => channel === "bar:state").at(-1)[1];
+  assert.deepEqual(told().title, { text: notes.webContents.getTitle(), own: "notes" });
+  frames.toggleTabBar(notes);
+  assert.equal(told().title, undefined, "the strip says it");
+});
+
+test("a tab let go over the toolbar of a window without a strip joins that window", async () => {
+  const { frames, page } = setUp({
+    tabBar: memoryTabBar(),
+    toolbar: TOOLBAR,
+    cursor: () => ({ x: 50, y: 20 }),
+  });
+  const into = frames.newFrame();
+  page(into);
+  const from = frames.newFrame();
+  page(from);
+  const carried = page(from);
+  from.window.content = { x: 2000, y: 0, width: 1000, height: 700 };
+  into.strip.webContents.stripIndex = 1;
+  assert.equal(await frames.dropTab(carried, { x: 50, y: 20 }), true);
+  assert.equal(carried.frame, into);
+  assert.equal(into.strip.bounds.height, STRIP_HEIGHT, "two tabs show the strip");
 });

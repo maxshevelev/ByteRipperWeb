@@ -67,6 +67,8 @@ const STRIP_WORDS = {
     closeTab: "Close Tab",
     moveTab: "Move Tab to New Window",
     mergeAll: "Merge All Windows",
+    showTabBar: "Show Tab Bar",
+    hideTabBar: "Hide Tab Bar",
     restore: "Restore",
     minimize: "Minimize",
     maximize: "Maximize",
@@ -78,6 +80,8 @@ const STRIP_WORDS = {
     closeTab: "Закрыть вкладку",
     moveTab: "Переместить вкладку в новое окно",
     mergeAll: "Объединить все окна",
+    showTabBar: "Показать панель вкладок",
+    hideTabBar: "Скрыть панель вкладок",
     restore: "Восстановить",
     minimize: "Свернуть",
     maximize: "Развернуть",
@@ -89,6 +93,8 @@ const STRIP_WORDS = {
     closeTab: "Tab schließen",
     moveTab: "Tab in neues Fenster bewegen",
     mergeAll: "Alle Fenster zusammenführen",
+    showTabBar: "Tableiste einblenden",
+    hideTabBar: "Tableiste ausblenden",
     restore: "Wiederherstellen",
     minimize: "Minimieren",
     maximize: "Maximieren",
@@ -104,6 +110,38 @@ const ZOOM_MAX = 5;
 /** Where the zoom is kept between runs: beside the profile's other state. */
 const zoomFile = () => path.join(app.getPath("userData"), "zoom.json");
 const clampZoom = (level) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, level));
+
+/**
+ * Whether a window of one tab shows its strip (View ▸ Show Tab Bar), as last chosen in any window:
+ * kept between runs beside the zoom, as AppKit keeps it in the app's defaults
+ * (`NSWindowTabbingShoudShowTabBarKey`). Hidden until chosen.
+ *
+ * @upstream-differs AppKit's window tabbing keeps it, which upstream leaves to the system
+ */
+const tabBarFile = () => path.join(app.getPath("userData"), "tabbar.json");
+const tabBarStore = (() => {
+  let shown;
+  return {
+    shows() {
+      if (shown === undefined) {
+        try {
+          shown = JSON.parse(fs.readFileSync(tabBarFile(), "utf8")).shown === true;
+        } catch {
+          shown = false;
+        }
+      }
+      return shown;
+    },
+    keep(value) {
+      shown = value === true;
+      try {
+        fs.writeFileSync(tabBarFile(), JSON.stringify({ shown }));
+      } catch {
+        // A choice not kept is the hidden strip again at the next start.
+      }
+    },
+  };
+})();
 
 /** The zoom the last run ended with, or 100 % when there is none to trust. */
 function savedZoom() {
@@ -372,6 +410,9 @@ function runAppCommand(contents, name) {
     case "mergeAll":
       if (page !== undefined) frames.mergeAll(page);
       break;
+    case "toggleTabBar":
+      if (page !== undefined) frames.toggleTabBar(page);
+      break;
   }
 }
 
@@ -395,6 +436,17 @@ function showAppMenu(contents) {
   const state = menuStates.get(contents) ?? checkedState(undefined);
   const template = menuTemplate(menuShape, state, {
     app: (name) => () => runAppCommand(contents, name),
+    // View ▸ Show Tab Bar says Show or Hide as the tab's window stands, and is greyed in a window
+    // of several tabs, as AppKit's is.
+    stands: (name) => {
+      if (name !== "toggleTabBar") return undefined;
+      const bar = frames?.tabBarOf(frames.pageOf(contents));
+      if (bar === undefined) return undefined;
+      return {
+        label: bar.shown ? stripWords.hideTabBar : stripWords.showTabBar,
+        enabled: bar.enabled,
+      };
+    },
     page: (id) => () =>
       void contents
         .executeJavaScript(`window.__byteripperMenuCommand?.(${JSON.stringify(id)})`, true)
@@ -579,6 +631,7 @@ app.whenReady().then(() => {
     frameOptions,
     titled: TITLED,
     titleHeight: TITLE_HEIGHT,
+    tabBar: tabBarStore,
     strip: {
       file: path.join(__dirname, "tabstrip.html"),
       preload: path.join(__dirname, "tabstrip-preload.cjs"),
@@ -652,6 +705,14 @@ app.whenReady().then(() => {
     ownSize: {
       read: (kind) => windows.ownSizeOf(kind),
       keep: (kind, bounds) => windows.keepOwnSize(kind, bounds),
+    },
+    // View ▸ Show Tab Bar reads as the window now stands, in the menu of each of its tabs.
+    tabsChanged: (frame) => {
+      for (const page of frame.tabs) {
+        if (!page.webContents.isDestroyed() && menuStates.has(page.webContents)) {
+          showAppMenu(page.webContents);
+        }
+      }
     },
   });
   protocol.handle(SCHEME, (request) => {
@@ -805,6 +866,10 @@ app.whenReady().then(() => {
   ipcMain.on("tab:move-to-new-window", (event) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
     if (page !== undefined) frames.moveToNewWindow(page);
+  });
+  ipcMain.on("tab:toggle-bar", (event) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) frames.toggleTabBar(page);
   });
   ipcMain.on("tab:merge-all", (event) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;

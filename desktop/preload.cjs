@@ -68,6 +68,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   setModal: (up) => ipcRenderer.send("tab:modal", up === true),
   moveTabToNewWindow: () => ipcRenderer.send("tab:move-to-new-window"),
   mergeAllWindows: () => ipcRenderer.send("tab:merge-all"),
+  toggleTabBar: () => ipcRenderer.send("tab:toggle-bar"),
   // Files the system handed the app — dropped on its shortcut, opened from Explorer — that the
   // shell gave this window: told when some come, and taken once the page is up.
   handed: {

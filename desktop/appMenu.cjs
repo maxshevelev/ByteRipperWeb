@@ -29,6 +29,7 @@ const APP_COMMANDS = new Set([
   "zoomReset",
   "moveTab",
   "mergeAll",
+  "toggleTabBar",
 ]);
 
 const ROLES = new Set(["cut", "copy", "paste"]);
@@ -135,6 +136,8 @@ function firstShape() {
         item("Zoom In", "zoomIn", "CmdOrCtrl+Plus"),
         item("Zoom Out", "zoomOut", "CmdOrCtrl+-"),
         item("Actual Size", "zoomReset", "CmdOrCtrl+0"),
+        { type: "separator" },
+        item("Show Tab Bar", "toggleTabBar"),
       ],
     },
     {
@@ -154,7 +157,9 @@ const ALSO = {
 
 /**
  * The template of one page's menu bar: the app's `shape`, each item as the page's `state` has it.
- * An item of the app's is always there to choose and runs `run.app(name)`; any other runs
+ * An item of the app's is always there to choose and runs `run.app(name)` — unless the shell says
+ * otherwise of it (`run.stands(name)`: View ▸ Show Tab Bar, its words and whether the window
+ * allows it); any other runs
  * `run.page(id)` in the page, and is greyed unless the page said it can be chosen. A heading — an
  * item with no id — is a greyed title.
  */
@@ -164,7 +169,8 @@ function menuTemplate(shape, state, run) {
   const keys = state.options.keys !== false;
   const item = (one) => {
     if (one.type === "separator") return { type: "separator" };
-    const stands = one.id === undefined ? undefined : state.items.get(one.id);
+    const shell = one.app === undefined ? undefined : run.stands?.(one.app);
+    const stands = shell ?? (one.id === undefined ? undefined : state.items.get(one.id));
     const label = stands?.label ?? one.label ?? "";
     if (one.type === "submenu") {
       return { type: "submenu", label, submenu: items(one.submenu) };

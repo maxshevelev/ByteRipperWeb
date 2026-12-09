@@ -50,7 +50,8 @@ export type AppMenuCommand =
   | "zoomOut"
   | "zoomReset"
   | "moveTab"
-  | "mergeAll";
+  | "mergeAll"
+  | "toggleTabBar";
 
 /** A page's word on the app's menu items: which it can run, which are ticked, what they say. */
 export interface NativeMenuState {
@@ -109,6 +110,8 @@ export interface DesktopBridge {
     readonly closeTab: string;
     readonly moveTab: string;
     readonly mergeAll: string;
+    readonly showTabBar: string;
+    readonly hideTabBar: string;
     readonly restore: string;
     readonly minimize: string;
     readonly maximize: string;
@@ -147,6 +150,11 @@ export interface DesktopBridge {
   moveTabToNewWindow?(): void;
   /** Window ▸ Merge All Windows: every window's tabs into this one's. Missing before tabs. */
   mergeAllWindows?(): void;
+  /**
+   * View ▸ Show Tab Bar and Hide Tab Bar: this window's strip of tabs shown or hidden, which only
+   * a window of one tab may. Missing before the strip could be hidden.
+   */
+  toggleTabBar?(): void;
   /**
    * Whether this build can replace itself: an installed one can, a portable
    * `.exe` or an unpacked `.zip` has nothing to install over.
@@ -715,6 +723,9 @@ export function publishTabWords(): void {
       closeTab: plain(L("Close Tab")),
       moveTab: plain(L("Move Tab to New Window")),
       mergeAll: plain(L("Merge All Windows")),
+      // View ▸ Show Tab Bar as the window stands: the shell says which.
+      showTabBar: plain(L("Show Tab Bar")),
+      hideTabBar: plain(L("Hide Tab Bar")),
       // The window's menu under the title bar's icon (Windows).
       restore: plain(L("Restore")),
       minimize: plain(L("Minimize")),

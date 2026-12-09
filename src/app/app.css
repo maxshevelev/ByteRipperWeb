@@ -554,6 +554,28 @@ textarea,
   flex: 1;
 }
 
+/* A tab of the app's own alone with the strip hidden (the desktop shell): its picture and name
+   between two flexible spaces, cut short before a button gives way, as upstream's title is. */
+.toolbar-app-tab-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 24px;
+  max-width: 420px;
+  overflow: hidden;
+  flex: 0 1 auto;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.toolbar-app-tab-title > svg {
+  flex: none;
+}
+.toolbar-app-tab-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A fixed gap between toolbar groups, as the toolbar's system space is. */
 .toolbar-space {
   flex: none;

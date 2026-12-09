@@ -55,6 +55,7 @@ export interface MenuAction {
     | "zoomReset"
     | "moveTab"
     | "mergeAll"
+    | "toggleTabBar"
     | undefined;
   /**
    * What the row says in the shell's menus wherever this page has no word on it — Undo, where

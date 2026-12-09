@@ -10,9 +10,11 @@
   shell does not use AppKit's native tabs on a Mac. The Mac has the native app,
   and no Electron build for it is wanted. The shell still runs on a Mac for
   debugging, and the tabs there must be the same code the Windows build runs.
-- **The tab strip is always visible**, with one tab too. It lies in the title
-  bar, so `+` is always within reach. This is where it differs from macOS, which
-  hides the bar until there are two tabs.
+- **The tab strip follows AppKit's tab bar** (the owner's decision, 2026-12-09,
+  replacing "always visible" of 2026-12-08). A window of several tabs always
+  shows it; a window of one has none until **View ▸ Show Tab Bar** shows it
+  there, and the last choice holds for windows opened afterwards and for a
+  window left with one tab (T9).
 - **Ctrl+F4 on Windows does what ⌘W does on macOS.** It closes the active pane's
   file. When the tab shows no file any more, it closes the tab, and the last tab
   closes the window. Ctrl+W is the same command.
@@ -106,7 +108,7 @@
 | A tab dropped on another window's bar | The tab dragged off its strip and let go on another window's: the main process finds the strip under the pointer and carries the view |
 | A tab dragged out into its own window | A tab dropped outside every strip opens a window under the cursor |
 | The window follows the mouse while a tab is torn off | **Not planned.** Costly and fragile |
-| Show Tab Bar / Hide Tab Bar | n/a: the strip is always visible |
+| Show Tab Bar / Hide Tab Bar | View ▸ Show Tab Bar / Hide Tab Bar, as AppKit's (T9) |
 | Show All Tabs | n/a: Windows has no such gesture |
 | A pane's Open in New Tab, the New Tab strip while a pane is dragged | The same. The pane is carried as it is between windows (S8) |
 | A fragment panel's Open in New Tab, a panel dropped on the strip | The same, as D6 does for windows |
@@ -264,6 +266,21 @@ driven through what the phase changed.
     strip.
   - Tab does not go from the page into the toolbar, which is another view; it is not
     wanted (the owner's decision, 2026-12-09).
+
+- [x] **T9 — the strip hidden with one tab** (the owner's decision, 2026-12-09).
+  AppKit's rule, measured on macOS with a probe of `NSWindow` tabbing: a window
+  of one tab hides the bar; **View ▸ Show Tab Bar** (Hide Tab Bar while shown)
+  changes it in that window only, greyed in a window of several tabs, and keeps
+  the choice for the app (`NSWindowTabbingShoudShowTabBarKey`), which a new
+  window and a window that comes down to one tab take. Here: `frame.showsStrip`,
+  `stripShown`, `toggleTabBar` and `tabBarOf` in `tabs.cjs`, the choice in
+  `tabbar.json` beside the zoom (`main.cjs`), the menu item's words and state
+  given by the shell (`run.stands` in `appMenu.cjs`). With the strip hidden, a
+  tab let go over the window's toolbar joins it, as AppKit's title bar takes
+  one; an app tab — the Annotations, the Agent, Intel CPUID Lookup — shows its
+  picture and name in the middle of the toolbar (upstream's `AppTabToolbar.show`,
+  `ToolbarState.title`). Show All Tabs stays n/a. Tested in
+  `desktop/test/tabs.test.cjs`; checked live on 2026-12-09.
 
 ## Docs this changes
 

@@ -719,6 +719,8 @@
 "New File" = "Neue Datei";
 "Move Tab to New Window" = "Tab in neues Fenster bewegen";
 "Merge All Windows" = "Alle Fenster zusammenführen";
+"Show Tab Bar" = "Tableiste einblenden";
+"Hide Tab Bar" = "Tableiste ausblenden";
 "New Tab" = "Neuer Tab";
 "Move to New Tab" = "In neuen Tab bewegen";
 "Duplicate to New Tab" = "In neuen Tab duplizieren";

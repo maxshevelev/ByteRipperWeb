@@ -1033,6 +1033,21 @@ export function Toolbar({
         shellKey: true,
         onSelect: zoom(0),
       },
+      // View ▸ Show Tab Bar, which AppKit puts in upstream's View menu: the shell says whether it
+      // reads Show or Hide, and greys it in a window of several tabs (Design/DESKTOP_TABS.md, T9).
+      // help: menu.view.tab-bar
+      // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+      // @upstream-differs AppKit supplies it with window tabbing
+      ...(desktopBridge()?.toggleTabBar === undefined
+        ? []
+        : ([
+            { kind: "separator" },
+            {
+              label: L("Show Tab Bar"),
+              app: "toggleTabBar",
+              onSelect: () => desktopBridge()?.toggleTabBar?.(),
+            },
+          ] satisfies MenuEntry[])),
       ...barEntries.slice(viewEnd, at),
       { kind: "heading", label: L("Tools"), opensMenu: true },
       ...toolEntries,

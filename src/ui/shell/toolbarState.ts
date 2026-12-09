@@ -40,6 +40,11 @@ export interface ToolbarState {
   readonly minimap: boolean;
   /** A tab that has not said its own yet: the toolbar shown before it, every control disabled. */
   readonly inert?: boolean | undefined;
+  /**
+   * The desktop shell's word, never the page's: a tab of the app's own alone in a window whose
+   * strip is hidden, its name and picture shown in the middle of the toolbar.
+   */
+  readonly title?: { readonly text: string; readonly own: string } | undefined;
 }
 
 export interface ToolbarStateItem {

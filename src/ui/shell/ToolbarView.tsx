@@ -1,5 +1,6 @@
 import { L } from "@/core/localization/localization";
 import { WORD_SIZES, wordSizeTitle } from "@/render/hexGrid/hexLayout";
+import { CpuidGlyph } from "@/ui/cpuidLookup/CpuidGlyph";
 import { NotesGlyph } from "@/ui/notes/NotesGlyph";
 import { ChevronShapes } from "@/ui/shell/chevronGlyph";
 import { MenuButton } from "@/ui/shell/MenuButton";
@@ -357,8 +358,51 @@ export function ToolbarView({
           sections={sections}
         />
       )}
-      {state.items.map((one) => item(one.id, one.key, one.disabled))}
+      {state.items.map((one, index) =>
+        // The tab's name, between the first flexible space and one more, as upstream's goes in.
+        state.title !== undefined &&
+        one.id === "flexibleSpace" &&
+        state.items.findIndex((other) => other.id === "flexibleSpace") === index
+          ? [
+              item(one.id, one.key, one.disabled),
+              <AppTabTitle
+                key="app-tab-title"
+                title={state.title}
+                connected={state.agent.connected}
+              />,
+              item("flexibleSpace", `${one.key}-after-title`, false),
+            ]
+          : item(one.id, one.key, one.disabled)
+      )}
     </header>
+  );
+}
+
+/**
+ * The name of a tab of the app's own, with its picture, in the middle of the toolbar while it is
+ * alone in a window whose strip of tabs is hidden — the desktop shell's only.
+ *
+ * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.show
+ * @upstream-differs a text in the bar, the shell saying when, where upstream follows its tab group
+ */
+function AppTabTitle({
+  title,
+  connected,
+}: {
+  readonly title: { readonly text: string; readonly own: string };
+  readonly connected: boolean;
+}) {
+  return (
+    <span className="toolbar-app-tab-title" title={title.text}>
+      {title.own === "notes" ? (
+        <NotesGlyph />
+      ) : title.own === "agent" ? (
+        <AgentGlyph connected={connected} />
+      ) : title.own === "cpuid" ? (
+        <CpuidGlyph />
+      ) : null}
+      <span className="toolbar-app-tab-title-text">{title.text}</span>
+    </span>
   );
 }
 

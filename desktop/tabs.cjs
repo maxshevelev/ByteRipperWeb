@@ -163,6 +163,20 @@ function tabStep(input) {
  * @param deps.titleHeight the height of that title row, so a frame is laid out right before its
  *   strip has said how tall it is
  */
+/**
+ * The app's choice of whether a window of one tab shows its strip, held for the life of the
+ * process: what a test, or a shell that keeps it nowhere, is given.
+ */
+function memoryTabBar(initial = false) {
+  let shown = initial;
+  return {
+    shows: () => shown,
+    keep: (value) => {
+      shown = value === true;
+    },
+  };
+}
+
 function makeFrames({
   BrowserWindow,
   WebContentsView,
@@ -176,6 +190,7 @@ function makeFrames({
   workAreaAt,
   titled = false,
   titleHeight = 0,
+  tabBar = memoryTabBar(),
 }) {
   /** Every frame, and each page by its contents. */
   const frames = new Set();
@@ -198,6 +213,8 @@ function makeFrames({
    * `ownSize.keep(kind, bounds)`), given by the windows once registered.
    */
   let ownSize;
+  /** Hears that the tabs of `frame` changed in number, or its strip was shown or hidden. */
+  let tabsChanged = () => undefined;
 
   /**
    * The colours `frame`'s strip is drawn in: its selected tab's, once its page has said them. A tab
@@ -484,8 +501,46 @@ function makeFrames({
 
   /** The frame's strip's height in the window's pixels: a constant at its zoom, as the toolbar's. */
   function stripOf(frame) {
+    if (!stripShown(frame)) return 0;
     if (frame.strip.webContents.isDestroyed()) return STRIP_HEIGHT;
     return Math.ceil(STRIP_HEIGHT * (frame.strip.webContents.getZoomFactor?.() ?? 1));
+  }
+
+  /**
+   * Whether `frame` shows its strip: always with several tabs; with one, as it was last shown or
+   * hidden — by View ▸ Show Tab Bar in it, or the app's choice when it came to one tab.
+   *
+   * @upstream-differs AppKit's `NSWindowTabGroup.isTabBarVisible`, which upstream leaves to it
+   */
+  function stripShown(frame) {
+    return frame.tabs.length > 1 || frame.showsStrip === true;
+  }
+
+  /**
+   * The frame's tabs changed in number, or its strip was shown or hidden: the strip laid in or
+   * out, the toolbar told whether it carries the tab's title, the menus' Show Tab Bar told.
+   */
+  function counted(frame) {
+    if (frame.window.isDestroyed()) return;
+    layout(frame);
+    tellBar(frame);
+    tabsChanged(frame);
+  }
+
+  /**
+   * View ▸ Show Tab Bar and Hide Tab Bar in `page`'s window: its strip shown or hidden, which only
+   * a window of one tab may; the choice is the app's for every window to come, and for a window
+   * left with one tab, as AppKit keeps it (`NSWindowTabbingShoudShowTabBarKey`).
+   *
+   * @upstream-differs AppKit's `toggleTabBar:`, which upstream's View menu takes from the system
+   */
+  function toggleTabBar(page) {
+    if (page === undefined || page.destroyed) return;
+    const frame = page.frame;
+    if (frame.tabs.length !== 1 || frame.window.isDestroyed()) return;
+    frame.showsStrip = !stripShown(frame);
+    tabBar.keep(frame.showsStrip);
+    counted(frame);
   }
 
   /**
@@ -509,7 +564,18 @@ function makeFrames({
     if (state === undefined && frame.barState !== undefined) state = inert(frame.barState);
     if (state === undefined) return;
     if (page?.toolbarState !== undefined) frame.barState = page.toolbarState;
-    bar.webContents.send("bar:state", state);
+    // A tab of the app's own alone in a window whose strip is hidden says its name in the toolbar,
+    // as upstream's does in the title bar's toolbar.
+    // @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.follow
+    // @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.show
+    const title =
+      page !== undefined && page.own !== undefined && !stripShown(frame)
+        ? {
+            text: page.webContents.isDestroyed() ? "" : page.webContents.getTitle(),
+            own: page.own,
+          }
+        : undefined;
+    bar.webContents.send("bar:state", title === undefined ? state : { ...state, title });
   }
 
   /** A toolbar's state with every control disabled. */
@@ -533,7 +599,14 @@ function makeFrames({
     });
     // See-through where the strip draws nothing, for while it covers the window (`strip:lift`).
     view.setBackgroundColor?.("#00000000");
-    const frame = { window, strip: view, tabs: [], selected: undefined };
+    // A window of one tab shows its strip as the app last chose, as AppKit's new windows do.
+    const frame = {
+      window,
+      strip: view,
+      tabs: [],
+      selected: undefined,
+      showsStrip: tabBar.shows(),
+    };
     frames.add(frame);
     strips.set(view.webContents, frame);
     window.contentView.addChildView(view);
@@ -726,7 +799,11 @@ function makeFrames({
     // window's crashed page did.)
     view.webContents.once("destroyed", () => finish(page));
     // A tab moves between frames (T3), so everything below asks for its frame as it is now.
-    view.webContents.on("page-title-updated", () => refresh(page.frame));
+    view.webContents.on("page-title-updated", () => {
+      refresh(page.frame);
+      // The name an app tab says in the toolbar while the strip is hidden.
+      if (page.own !== undefined && page.frame.selected === page) tellBar(page.frame);
+    });
     view.webContents.on("before-input-event", (event, input) => {
       if (!stepKey(page.frame, event, input)) menuKey(page.frame, event, input);
     });
@@ -785,6 +862,7 @@ function makeFrames({
     frame.tabs.splice(at < 0 ? frame.tabs.length : at + 1, 0, page);
     pages.set(view.webContents, page);
     select(page);
+    counted(frame);
     return page;
   }
 
@@ -852,9 +930,12 @@ function makeFrames({
       if (!frame.window.isDestroyed()) frame.window.destroy();
       return;
     }
+    // Left with one tab, the window shows its strip as the app last chose (AppKit's rule).
+    if (frame.tabs.length === 1) frame.showsStrip = tabBar.shows();
     const chosen = frame.tabs.find((one) => one.id === next);
     if (chosen !== undefined) select(chosen);
     else refresh(frame);
+    counted(frame);
   }
 
   /**
@@ -879,6 +960,7 @@ function makeFrames({
     frame.tabs.splice(at, 0, page);
     leave(from, next);
     select(page);
+    counted(frame);
     page.emit("move");
     page.emit("resize");
   }
@@ -964,11 +1046,15 @@ function makeFrames({
       const window = frame.window;
       if (!window.isVisible() || window.isMinimized()) continue;
       const content = window.getContentBounds();
+      // A window whose strip is hidden takes a tab over its toolbar, where its strip would be,
+      // as AppKit's takes one over its title bar.
+      const top = stripShown(frame) ? (frame.stripY ?? 0) : 0;
+      const bottom = (frame.stripY ?? 0) + stripOf(frame);
       const inside =
         point.x >= content.x &&
         point.x < content.x + content.width &&
-        point.y >= content.y + (frame.stripY ?? 0) &&
-        point.y < content.y + (frame.stripY ?? 0) + stripOf(frame);
+        point.y >= content.y + top &&
+        point.y < content.y + bottom;
       if (inside && (found === undefined || frame.frontAt > found.frontAt)) found = frame;
     }
     return found;
@@ -1552,17 +1638,28 @@ function makeFrames({
     /** Whether Move Tab to New Window and Merge All Windows have anything to do for `page`. */
     canMove: (page) => page !== undefined && !page.destroyed && page.frame.tabs.length > 1,
     canMerge: () => [...frames].filter((one) => one.tabs.length > 0).length > 1,
+    toggleTabBar,
+    /**
+     * View ▸ Show Tab Bar as `page`'s window stands: whether its strip is shown, and whether the
+     * item can be chosen — only in a window of one tab, as AppKit greys it with more.
+     */
+    tabBarOf: (page) =>
+      page === undefined || page.destroyed
+        ? undefined
+        : { shown: stripShown(page.frame), enabled: page.frame.tabs.length === 1 },
     /** What the strip's `+` and the app's quit call, given once the windows are registered. */
     connect: (handlers) => {
       newTab = handlers.newTab;
       quit = handlers.quit;
       ownSize = handlers.ownSize;
+      if (handlers.tabsChanged !== undefined) tabsChanged = handlers.tabsChanged;
     },
   };
 }
 
 module.exports = {
   makeFrames,
+  memoryTabBar,
   stripColors,
   frameLayout,
   selectedAfterClosing,

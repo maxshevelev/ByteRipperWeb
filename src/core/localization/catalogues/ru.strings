@@ -719,6 +719,8 @@
 "New File" = "Новый файл";
 "Move Tab to New Window" = "Переместить вкладку в новое окно";
 "Merge All Windows" = "Объединить все окна";
+"Show Tab Bar" = "Показать панель вкладок";
+"Hide Tab Bar" = "Скрыть панель вкладок";
 "New Tab" = "Новая вкладка";
 "Move to New Tab" = "Перенести в новую вкладку";
 "Duplicate to New Tab" = "Дублировать в новую вкладку";
