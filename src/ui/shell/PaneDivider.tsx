@@ -24,6 +24,28 @@ const MIN_FRACTION = 0.15;
 export const clampFraction = (value: number) =>
   Math.min(1 - MIN_FRACTION, Math.max(MIN_FRACTION, value));
 
+/** How long the panes take to reach their sizes after a double-click, in ms (app.css). */
+const SPLIT_MOTION_MS = 220;
+
+/**
+ * The panes' sizes changed by a command rather than a drag — the divider's double-click, a
+ * header's fit: `workspace` glides its tracks to them instead of jumping.
+ *
+ * @web-only upstream's split view sets the divider at once
+ */
+export function animateSplit(workspace: Element | null): void {
+  if (!(workspace instanceof HTMLElement)) return;
+  workspace.setAttribute("data-split-motion", "");
+  const was = Number(workspace.dataset.splitMotionTimer);
+  if (Number.isFinite(was)) clearTimeout(was);
+  workspace.dataset.splitMotionTimer = String(
+    setTimeout(() => {
+      workspace.removeAttribute("data-split-motion");
+      delete workspace.dataset.splitMotionTimer;
+    }, SPLIT_MOTION_MS + 50)
+  );
+}
+
 export interface PaneDividerProps {
   readonly layout: PaneLayout;
   /** The first item's share of the space, 0–1. */
@@ -69,8 +91,10 @@ export function PaneDivider({
 
       if (event.key === back) onChange(clampFraction(fraction - step));
       else if (event.key === forward) onChange(clampFraction(fraction + step));
-      else if (event.key === "Home" || event.key === "Enter") onChange(initial);
-      else return;
+      else if (event.key === "Home" || event.key === "Enter") {
+        animateSplit(event.currentTarget.parentElement);
+        onChange(initial);
+      } else return;
       event.preventDefault();
     },
     [fraction, layout, onChange, initial]
@@ -96,7 +120,10 @@ export function PaneDivider({
       onPointerUp={drag.onPointerUp}
       onPointerCancel={drag.onPointerCancel}
       onLostPointerCapture={drag.onLostPointerCapture}
-      onDoubleClick={() => onChange(initial)}
+      onDoubleClick={(event) => {
+        animateSplit(event.currentTarget.parentElement);
+        onChange(initial);
+      }}
       onKeyDown={onKeyDown}
     />
   );

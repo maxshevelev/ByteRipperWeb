@@ -199,7 +199,7 @@ import { EmptyState } from "@/ui/shell/EmptyState";
 import { windowTitle } from "@/ui/shell/emptyWindow";
 import { ignoredFilesAlert } from "@/ui/shell/ignoredFiles";
 import type { MenuEntry } from "@/ui/shell/menuModel";
-import { clampFraction, PaneDivider } from "@/ui/shell/PaneDivider";
+import { animateSplit, clampFraction, PaneDivider } from "@/ui/shell/PaneDivider";
 import {
   dumpMenu,
   type PaneMenuActions,
@@ -2630,6 +2630,7 @@ export function AppShell() {
       // File A takes the room for itself; File B takes it from what File A is
       // left, so the fitted pane is the one the reader aimed at.
       const firstShare = id === "a" ? fitWidth : available - fitWidth;
+      animateSplit(workspace);
       setSplitFraction(clampFraction(firstShare / available));
     },
     [state.layout]

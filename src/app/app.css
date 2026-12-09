@@ -190,6 +190,20 @@ textarea,
   gap: 0;
 }
 
+/* A double-click on the divider or on a pane's header: the panes glide to their new sizes
+   (PaneDivider.tsx, `animateSplit`); a drag follows the pointer without it. */
+.app-workspace[data-split-motion] {
+  transition:
+    grid-template-columns 220ms ease-out,
+    grid-template-rows 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-workspace[data-split-motion] {
+    transition: none;
+  }
+}
+
 .app-workspace[data-panes="2"] > .hex-pane:first-of-type {
   grid-area: a;
 }
