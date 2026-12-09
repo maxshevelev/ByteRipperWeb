@@ -917,7 +917,7 @@ function makeFrames({
    * last had of its own, or its first one, rather than the dumps' window's — its top left corner
    * kept, within its display.
    *
-   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.takeOwnSize
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.giveOwnSize
    * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.detached
    */
   function ownSized(page, bounds) {

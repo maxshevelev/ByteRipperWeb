@@ -443,7 +443,7 @@ function register({
    * The size a tab of the app's own kinds last had in a window of its own, or its first size: the
    * frame its own window is kept with, which a tab standing alone resized keeps too.
    *
-   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.takeOwnSize
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.giveOwnSize
    */
   function ownSizeOf(kind) {
     const kept = framesOfOwn()[kind];
