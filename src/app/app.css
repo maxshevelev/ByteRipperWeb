@@ -103,10 +103,10 @@ textarea,
   --panel-head-surface: var(--surface-raised);
 }
 
-/* The selected tab and the heads under it: the page's own surface, the empty tab's, so the tab
-   runs on into the page under it (the owner's decision, 2026-12-09). */
+/* The selected tab and the heads under it: the page's surface, a step brighter, so the tabs stand
+   out from the band; the panes and the panels keep their own. */
 :root {
-  --shell-tab-surface: var(--surface);
+  --shell-tab-surface: color-mix(in srgb, var(--surface) 90%, white);
 }
 
 :root[style*="--shell-tabs-gap"] {
