@@ -240,6 +240,7 @@ describe("a tool's choice in the history", () => {
       },
       focus: () => {
         state.focused += 1;
+        return true;
       },
     };
     return { state, shown, handle, module };

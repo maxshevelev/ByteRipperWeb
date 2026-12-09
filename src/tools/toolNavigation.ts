@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
 import { registerToolNavigation, type ToolNavigationHandle } from "@/state/toolNavigation";
+
+export { takeKeyboard } from "@/state/toolNavigation";
+
 import type { PaneId } from "@/state/workspaceStore";
 
 /**

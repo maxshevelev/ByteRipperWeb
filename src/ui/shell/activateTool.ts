@@ -17,18 +17,27 @@ export function activateTool(identifier: string | undefined): void {
   activate(identifier, surface);
   const bound = sessionOn(toolController.getSnapshot(), surface).boundPane;
   if (bound !== undefined) {
-    giveToPanel(bound, 0);
+    giveToPanel(bound, performance.now(), document.activeElement);
   } else if (reading !== undefined) {
     giveToDump(reading, 0);
   }
 }
 
-/** How many frames to wait for a panel to mount, or a dump to come back. */
+/** How many frames to wait for a dump to come back. */
 const FRAMES = 20;
 
-function giveToPanel(pane: PaneId, tried: number): void {
-  if (focusToolChoice(pane) || tried >= FRAMES) return;
-  requestAnimationFrame(() => giveToPanel(pane, tried + 1));
+/**
+ * How long a panel's table is waited for: a panel reads its image before it has a table, and
+ * a large image is read in seconds, not frames — waited for too briefly, the keyboard stayed
+ * where it was, sometimes, as the reading was quick or not.
+ */
+const PANEL_MS = 10_000;
+
+function giveToPanel(pane: PaneId, since: number, was: Element | null): void {
+  // The reader has put the keyboard somewhere meanwhile: it stays there.
+  if (document.activeElement !== was && document.activeElement !== document.body) return;
+  if (focusToolChoice(pane) || performance.now() - since > PANEL_MS) return;
+  requestAnimationFrame(() => giveToPanel(pane, since, document.activeElement));
 }
 
 function giveToDump(pane: PaneId, tried: number): void {

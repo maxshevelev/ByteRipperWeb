@@ -69,7 +69,7 @@ import { pickMicrocode } from "@/tools/fit/pickMicrocode";
 import type { FITProcessorGroup } from "@/tools/fit/processorNames";
 import { field, type NodeDetail } from "@/tools/toolDetail";
 import type { ToolContext, ToolModule } from "@/tools/toolModule";
-import { useToolNavigation } from "@/tools/toolNavigation";
+import { takeKeyboard, useToolNavigation } from "@/tools/toolNavigation";
 import { useParkedToolState } from "@/tools/toolParkedState";
 import type { ToolRowMarks } from "@/tools/toolRowMarks";
 import { useZoneSelection } from "@/tools/toolZoneSelection";
@@ -384,7 +384,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
       setFocus(held.focus);
       setFocusZone(held.zone);
     },
-    focus: () => listElement.current?.focus(),
+    focus: () => takeKeyboard(listElement.current),
   });
 
   // Read the table whenever the tree changes. It changes twice for the ordinary

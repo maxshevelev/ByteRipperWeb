@@ -53,7 +53,7 @@ import { type MEANode, meaNodeAt, meaZones } from "@/tools/meaTree";
 import { pickToolFile } from "@/tools/pickToolFile";
 import { EMPTY_DETAIL } from "@/tools/toolDetail";
 import type { ToolContext, ToolModule } from "@/tools/toolModule";
-import { useToolNavigation } from "@/tools/toolNavigation";
+import { takeKeyboard, useToolNavigation } from "@/tools/toolNavigation";
 import { useParkedToolState } from "@/tools/toolParkedState";
 import type { ToolRowMarks } from "@/tools/toolRowMarks";
 import { useZoneSelection } from "@/tools/toolZoneSelection";
@@ -1672,7 +1672,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       const found = firmwareNodeAt(roots ?? [], pathOf(held.node));
       if (found !== undefined) choose(found);
     },
-    focus: () => scrollRef.current?.focus(),
+    focus: () => takeKeyboard(scrollRef.current),
   });
 
   // What an agent does in this panel: choose a node, and say which one the reader chose.

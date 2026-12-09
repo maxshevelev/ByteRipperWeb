@@ -21,8 +21,11 @@ export interface ToolNavigationHandle {
    * without taking the dump anywhere.
    */
   readonly show: (mark: unknown) => void;
-  /** The table takes the keyboard, so the arrow keys go on from the row. */
-  readonly focus: () => void;
+  /**
+   * The table takes the keyboard, so the arrow keys go on from the row; whether it did — a
+   * panel still reading its image has no table yet to take it.
+   */
+  readonly focus: () => boolean;
 }
 
 /** A tool's choice: which tool, and what it had chosen. */
@@ -113,9 +116,14 @@ export function showToolChoice(pane: PaneId, choice: ToolChoice | undefined): bo
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#ToolSession.focusChoice
  */
 export function focusToolChoice(pane: PaneId): boolean {
-  const session = open.get(pane);
-  session?.handle.focus();
-  return session !== undefined;
+  return open.get(pane)?.handle.focus() === true;
+}
+
+/** `element` given the keyboard; whether it has it. */
+export function takeKeyboard(element: HTMLElement | null | undefined): boolean {
+  if (element === null || element === undefined) return false;
+  element.focus();
+  return document.activeElement === element;
 }
 
 /** For a test: nothing is open and nothing is kept. */

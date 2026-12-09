@@ -66,7 +66,7 @@ import { type MeReading, pendingOf } from "@/tools/meReads";
 import { fileTableWanted, MFSFileNames, meFileNamesAsk } from "@/tools/mfsFileNames";
 import { EMPTY_DETAIL, type NodeDetail, tonedField } from "@/tools/toolDetail";
 import type { ToolContext, ToolModule } from "@/tools/toolModule";
-import { useToolNavigation } from "@/tools/toolNavigation";
+import { takeKeyboard, useToolNavigation } from "@/tools/toolNavigation";
 import { useParkedToolState } from "@/tools/toolParkedState";
 import type { ToolValueTone } from "@/tools/toolValueTone";
 import { useZoneSelection } from "@/tools/toolZoneSelection";
@@ -679,7 +679,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     show: (mark) => {
       if (typeof mark === "string") zonePicked(mark);
     },
-    focus: () => treeRef.current?.focus(),
+    focus: () => takeKeyboard(treeRef.current),
   });
 
   /** The keyboard, for the tree as a whole: a row is not a tab stop of its own. */
