@@ -324,6 +324,7 @@ export interface HexPaneProps {
         token: number;
         moveCaret?: boolean | undefined;
         onlyIfOffScreen?: boolean | undefined;
+        last?: number | undefined;
       }
     | undefined;
   /**
@@ -1014,11 +1015,16 @@ export function HexPane({
     // there: a zone already in front of them is left exactly where it is, and
     // the rows do not move under someone who can already see them.
     if (revealRequest.onlyIfOffScreen === true) {
+      // Both ends, when the request names the last: a match can straddle a row boundary, and
+      // one hanging over the viewport's edge is not on screen.
       const onScreen = scrollLink.visibleRange(paneId, BYTES_PER_ROW);
+      const last = revealRequest.last ?? revealRequest.offset;
       if (
         onScreen !== undefined &&
         revealRequest.offset >= onScreen.start &&
-        revealRequest.offset < onScreen.end
+        revealRequest.offset < onScreen.end &&
+        last >= onScreen.start &&
+        last < onScreen.end
       ) {
         return;
       }

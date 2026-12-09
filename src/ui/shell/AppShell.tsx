@@ -330,6 +330,11 @@ function typesText(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type);
 }
 
+/** A reveal that leaves a range already on screen where it is: its last byte, with its first. */
+interface IfNeeded {
+  readonly last: number;
+}
+
 export interface RevealRequest {
   /** Where the caret goes. Navigation moves the caret; it does not select. */
   readonly offset: number;
@@ -349,6 +354,13 @@ export interface RevealRequest {
    * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.revealOffsetIfOffScreen
    */
   readonly onlyIfOffScreen?: boolean;
+  /**
+   * With `onlyIfOffScreen`, the last byte of the range shown: the range counts as on screen only
+   * when both its ends are — a match straddling the viewport's edge is not one the reader sees.
+   *
+   * @upstream ByteRipperApp/Hex/HexView.swift#HexView.revealSelectionCenteredIfNeeded
+   */
+  readonly last?: number;
 }
 
 /**
@@ -1570,10 +1582,11 @@ export function AppShell() {
    *
    * @upstream ByteRipperApp/Minimap/SurfaceMinimapController.swift#SurfaceMinimapController.scrollPanes
    */
-  const revealInBoth = useCallback((offset: number, moveCaret = true) => {
+  const revealInBoth = useCallback((offset: number, moveCaret = true, ifNeeded?: IfNeeded) => {
+    const needed = ifNeeded === undefined ? {} : { onlyIfOffScreen: true, last: ifNeeded.last };
     setReveal({
-      a: { offset, token: ++revealToken.current, moveCaret },
-      b: { offset, token: revealToken.current, moveCaret },
+      a: { offset, token: ++revealToken.current, moveCaret, ...needed },
+      b: { offset, token: revealToken.current, moveCaret, ...needed },
     });
   }, []);
 
@@ -1584,11 +1597,16 @@ export function AppShell() {
    *
    * `moveCaret` (default `true`) is forwarded to the reveal: navigation takes
    * the caret along, while a range that is selected and then shown does not.
+   * `ifNeeded` leaves a range already on screen where it is, and centres one
+   * that is not.
    */
   const revealIn = useCallback(
-    (pane: PaneId, offset: number, moveCaret = true) => {
-      if (isSlot(pane)) revealInBoth(offset, moveCaret);
-      else setReveal({ [pane]: { offset, token: ++revealToken.current, moveCaret } });
+    (pane: PaneId, offset: number, moveCaret = true, ifNeeded?: IfNeeded) => {
+      if (isSlot(pane)) revealInBoth(offset, moveCaret, ifNeeded);
+      else {
+        const needed = ifNeeded === undefined ? {} : { onlyIfOffScreen: true, last: ifNeeded.last };
+        setReveal({ [pane]: { offset, token: ++revealToken.current, moveCaret, ...needed } });
+      }
     },
     [revealInBoth]
   );
@@ -3138,7 +3156,7 @@ export function AppShell() {
  */
 function useMatchLanding(
   search: SearchState,
-  reveal: (pane: PaneId, offset: number) => void
+  reveal: (pane: PaneId, offset: number, moveCaret: boolean, ifNeeded: IfNeeded) => void
 ): void {
   const shown = useRef<Map<PaneId, FindRange> | undefined>(undefined);
   const revealRef = useRef(reveal);
@@ -3155,7 +3173,12 @@ function useMatchLanding(
       }
       if (seen.get(pane) === current) continue;
       seen.set(pane, current);
-      if (!first) revealRef.current(pane, current.start);
+      // A match already on screen moves the highlight, not the page; one off screen is centred.
+      // @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.show
+      if (!first) {
+        const last = current.end > current.start ? current.end - 1 : current.start;
+        revealRef.current(pane, current.start, true, { last });
+      }
     }
   }, [search.results]);
 }
