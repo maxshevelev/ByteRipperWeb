@@ -14,8 +14,10 @@
 
 const { EventEmitter } = require("node:events");
 
-/** The strip's height, in the page's CSS pixels at 100 %. */
-/** The strip's height until its page says how tall it draws it (`strip:height`). */
+/**
+ * The strip's height in its CSS pixels, whatever it shows: what its measures add up to
+ * (tabstrip.html), laid out at the strip's zoom by `stripOf` rather than reported by its page.
+ */
 const STRIP_HEIGHT = 36;
 
 /** How far a new frame is cascaded off the one it comes from, as windows.cjs cascades windows. */
@@ -180,8 +182,6 @@ function makeFrames({
   let zoomLevel = 0;
   /** The strip's words, in the language the app is set to once a page has said it. */
   let words = givenWords;
-  /** The strip's height as its page lays it out (`strip:height`). */
-  let stripHeight = STRIP_HEIGHT;
   let fronts = 0;
   const pages = new Map();
   /** Each strip's contents → its frame. */
@@ -251,7 +251,13 @@ function makeFrames({
     if (frame.window.isDestroyed()) return;
     const { width, height } = frame.window.getContentBounds();
     const page = frame.selected;
-    const placed = frameLayout(width, height, stripHeight, titled ? titleHeight : 0, barOf(frame));
+    const placed = frameLayout(
+      width,
+      height,
+      stripOf(frame),
+      titled ? titleHeight : 0,
+      barOf(frame)
+    );
     // A tab being dragged keeps its strip where the drag began: the strip's page holds the press
     // in its own coordinates, and a strip moved under it would read as the tab pulled off.
     if (frame.lifted === true && frame.liftY !== undefined) {
@@ -441,6 +447,12 @@ function makeFrames({
     item.click(undefined, frame.window, page.webContents);
   }
 
+  /** The frame's strip's height in the window's pixels: a constant at its zoom, as the toolbar's. */
+  function stripOf(frame) {
+    if (frame.strip.webContents.isDestroyed()) return STRIP_HEIGHT;
+    return Math.ceil(STRIP_HEIGHT * (frame.strip.webContents.getZoomFactor?.() ?? 1));
+  }
+
   /**
    * The frame's toolbar's height in the window's pixels: a constant at its zoom, never measured
    * from what the toolbar shows; nothing without one.
@@ -556,11 +568,18 @@ function makeFrames({
     }
     view.webContents.on("did-finish-load", () => {
       view.webContents.setZoomLevel?.(zoomLevel);
-      // A strip loaded again knows of no drag: one the main process still holds is over.
+      // A strip loaded again knows of no drag, nor of a tab's menu: one the main process still
+      // holds is over, or the strip would lie over the window and take every click.
+      frame.spread = false;
       endLift(frame);
+      layout(frame);
       refresh(frame);
     });
-    view.webContents.on("render-process-gone", () => endLift(frame));
+    view.webContents.on("render-process-gone", () => {
+      frame.spread = false;
+      endLift(frame);
+      layout(frame);
+    });
     view.webContents.on("before-input-event", (event, input) => stepKey(frame, event, input));
     // The strip shows the app's tabs and nothing else.
     view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -882,7 +901,7 @@ function makeFrames({
         point.x >= content.x &&
         point.x < content.x + content.width &&
         point.y >= content.y + (frame.stripY ?? 0) &&
-        point.y < content.y + (frame.stripY ?? 0) + stripHeight;
+        point.y < content.y + (frame.stripY ?? 0) + stripOf(frame);
       if (inside && (found === undefined || frame.frontAt > found.frontAt)) found = frame;
     }
     return found;
@@ -930,7 +949,7 @@ function makeFrames({
     }
     if (from.tabs.length < 2) return false;
     const frame = newFrame(
-      tornOffFrame(from.window, point, workAreaAt?.(point), stripHeight, from.stripY ?? 0)
+      tornOffFrame(from.window, point, workAreaAt?.(point), stripOf(from), from.stripY ?? 0)
     );
     moveTab(page, frame);
     focusPage(page);
@@ -1287,16 +1306,6 @@ function makeFrames({
     if (!COLOR.test(color) || !COLOR.test(symbol)) return;
     frame.window.setTitleBarOverlay?.({ color, symbolColor: symbol, height: titleHeight });
   });
-  ipcMain.on("strip:height", (event, height) => {
-    if (!strips.has(event.sender)) return;
-    if (!Number.isFinite(height) || height <= 0 || height > 200) return;
-    const tall = Math.ceil(height);
-    if (tall === stripHeight) return;
-    stripHeight = tall;
-    for (const frame of frames) {
-      layout(frame);
-    }
-  });
   ipcMain.on("strip:menu", (event, id) => {
     const page = stripTab(event, id);
     if (page === undefined || page.frame.strip.webContents.isDestroyed()) return;
@@ -1355,6 +1364,8 @@ function makeFrames({
     const frame = bars.get(event.sender);
     const page = frame?.selected;
     if (page === undefined || page.destroyed || page.webContents.isDestroyed()) return;
+    // A tab that has not said its toolbar is shown another's, inert: nothing of it is its own.
+    if (page.toolbarState === undefined) return;
     if (typeof command !== "string" || !TOOLBAR_COMMAND.test(command)) return;
     if (arg !== undefined && (typeof arg !== "string" || arg.length > 200)) return;
     if (held(frame)) return;

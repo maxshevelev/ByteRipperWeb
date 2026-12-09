@@ -7,7 +7,7 @@ import type { RunToolbar, ToolbarState } from "@/ui/shell/toolbarState";
 /** What the shell's preload gives the toolbar's view (`desktop/toolbar-preload.cjs`). */
 export interface ShellToolbarBridge {
   /** The selected tab's toolbar, now and whenever it changes or another tab is chosen. */
-  onState(callback: (state: ToolbarState) => void): void;
+  onState(callback: (state: ToolbarState) => void): () => void;
   /** A control's command, run in the selected tab. */
   run(command: string, arg?: string): void;
   /** A list dropped down, or folded: the view over the window, or back to the toolbar. */

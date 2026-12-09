@@ -5,9 +5,11 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("byteripperToolbar", {
   onState: (callback) => {
-    ipcRenderer.on("bar:state", (_event, state) => callback(state));
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on("bar:state", listener);
     // Whatever was sent before this listened is lost: the shell sends it again.
     ipcRenderer.send("bar:ready");
+    return () => ipcRenderer.removeListener("bar:state", listener);
   },
   run: (command, arg) => ipcRenderer.send("bar:run", command, arg),
   cover: (covering) => ipcRenderer.send("bar:cover", covering === true),

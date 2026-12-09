@@ -673,14 +673,18 @@ test("a tab of a window of one let go off every strip is drawn back on its strip
   assert.equal(frame.strip.webContents.sent.at(-1)?.[0], "strip:state");
 });
 
-test("the strip's view is laid out to the height the strip says it draws", () => {
+test("the strip is one height at its own zoom, whatever another window's strip is at", () => {
   const { electron, frames, page } = setUp();
-  const frame = frames.newFrame();
-  page(frame);
-  electron.handlers.get("strip:height")({ sender: frame.strip.webContents }, 52.4);
-  assert.equal(frame.strip.bounds.height, 53);
-  electron.handlers.get("strip:height")({ sender: frame.strip.webContents }, STRIP_HEIGHT);
-  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT);
+  const one = frames.newFrame();
+  page(one);
+  const two = frames.newFrame();
+  page(two);
+  // Nothing a strip's page sends changes it.
+  assert.equal(electron.handlers.get("strip:height"), undefined);
+  one.strip.webContents.getZoomFactor = () => 1.45;
+  frames.setZoom(2);
+  assert.equal(one.strip.bounds.height, 53);
+  assert.equal(two.strip.bounds.height, STRIP_HEIGHT);
 });
 
 test("a drop that fails half way draws the tab back on its strip", async () => {
@@ -708,11 +712,16 @@ test("STRIP_HEIGHT is the height the strip's measures add up to", () => {
   assert.equal(STRIP_HEIGHT, px("strip-top") + px("gap") + px("card-height") + px("gap"));
 });
 
-test("only a strip says how tall the strips are", () => {
+test("a strip loaded again with a tab's menu open no longer lies over the window", () => {
   const { electron, frames, page } = setUp();
   const frame = frames.newFrame();
   page(frame);
-  electron.handlers.get("strip:height")({ sender: {} }, 80);
+  electron.handlers.get("strip:spread")({ sender: frame.strip.webContents }, true);
+  assert.equal(frame.strip.bounds.height, frame.window.getContentBounds().height);
+  frame.strip.webContents.emit("did-finish-load");
+  assert.equal(frame.strip.bounds.height, STRIP_HEIGHT);
+  electron.handlers.get("strip:spread")({ sender: frame.strip.webContents }, true);
+  frame.strip.webContents.emit("render-process-gone");
   assert.equal(frame.strip.bounds.height, STRIP_HEIGHT);
 });
 
@@ -895,6 +904,10 @@ test("a toolbar command runs in the selected tab; a list dropped from it covers 
   const frame = frames.newFrame();
   const a = page(frame);
   const sender = { sender: frame.bar.webContents };
+  // Nothing for a tab that has not said its toolbar: the one shown is another's, inert.
+  electron.handlers.get("bar:run")(sender, "wordSize", "4");
+  assert.equal(a.webContents.scripts.length, 0);
+  frames.setToolbarState(a, { items: [] });
   electron.handlers.get("bar:run")(sender, "wordSize", "4");
   assert.match(a.webContents.scripts.at(-1), /__byteripperToolbarCommand\?\.\("wordSize", "4"\)/);
   // Nothing that is not a command's name, and nothing from anywhere but the toolbar.

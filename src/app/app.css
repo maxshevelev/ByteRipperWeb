@@ -135,6 +135,12 @@ textarea,
   background: var(--shell-band);
 }
 
+/* Covering, the band still runs a pixel past the toolbar, to where the strip's view begins: the
+   toolbar is a fraction of a window pixel short of its slot at most zooms. */
+:root[data-shell-toolbar][data-covering] body {
+  background: linear-gradient(var(--shell-band) 44px, transparent 44px);
+}
+
 :root[data-shell-toolbar] .toolbar {
   /* One height whatever the toolbar shows, an empty band included: the shell lays the strip of
      tabs under it by this number (TOOLBAR_HEIGHT in desktop/tabs.cjs), not by measuring it. */

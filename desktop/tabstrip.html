@@ -417,10 +417,7 @@
       const render = (given) => {
         state = given;
         document.documentElement.lang = state.words.lang ?? "en";
-        if (Number.isFinite(state.zoom) && state.zoom > 0 && state.zoom !== zoomFactor) {
-          zoomFactor = state.zoom;
-          tellHeight();
-        }
+        if (Number.isFinite(state.zoom) && state.zoom > 0) zoomFactor = state.zoom;
         document.body.classList.toggle("modal", state.modal === true);
         document.documentElement.classList.toggle("mac", navigator.platform.startsWith("Mac"));
         // The page's theme, when it has said: the same surface as its toolbar.
@@ -554,27 +551,12 @@
         }, 200);
       };
       window.tabStrip.onState(render);
-      // The main process lays the strip's view out to the height the strip draws: the title bar
-      // with it, when it has one.
-      let told;
       /**
        * The strip's zoom, the app's (tabs.cjs, `setZoom`): what the main process says in the
        * window's pixels is this many of the strip's CSS pixels apart.
        */
       let zoomFactor = 1;
       const zoom = () => zoomFactor;
-      const tellHeight = () => {
-        // The title bar's view is the main process's height; the strip's is the strip's.
-        if (new URLSearchParams(location.search).get("part") === "head") return;
-        // In the window's pixels, which the main process lays the views out in.
-        const height = strip.getBoundingClientRect().bottom * zoom();
-        if (height === told) return;
-        told = height;
-        window.tabStrip.height(height);
-      };
-      tellHeight();
-      // The app's zoom changed: the strip's height with it.
-      window.addEventListener("resize", tellHeight);
 
       // The title bar (Design/DESKTOP_TABS.md, T7): the selected tab's menu, drawn here since the
       // window's own title bar is gone; a title opens its list, an item is run by the main process.

@@ -14,7 +14,6 @@ contextBridge.exposeInMainWorld("tabStrip", {
   onCancel: (callback) => ipcRenderer.on("strip:cancel", () => callback()),
   onLanded: (callback) => ipcRenderer.on("strip:landed", () => callback()),
   out: (out) => ipcRenderer.send("strip:out", out === true),
-  height: (height) => ipcRenderer.send("strip:height", height),
   onMenuKeys: (callback) => ipcRenderer.on("strip:menukeys", (_event, at) => callback(at)),
   unfocus: () => ipcRenderer.send("strip:unfocus"),
   run: (path) => ipcRenderer.send("strip:run", path),
