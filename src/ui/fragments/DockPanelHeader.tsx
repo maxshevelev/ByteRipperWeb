@@ -6,6 +6,7 @@ import { foldParts } from "@/state/workspaceStore";
 import { PaneHeaderHostContext } from "@/ui/pane/paneHeaderHost";
 import { CloseButton } from "@/ui/shell/CloseButton";
 import { ChevronShapes } from "@/ui/shell/chevronGlyph";
+import { titleWhenCut } from "@/ui/shell/titleWhenCut";
 
 /**
  * The chrome every panel of the fragment dock wears, whatever it holds — a part of a dump, the
@@ -103,7 +104,16 @@ export function DockPanelHeader({
   const header = (
     <header className="pane-header dock-panel-header">
       <span className="dock-panel-glyph">{glyph}</span>
-      <h2 className="pane-name dock-panel-title" title={titleHint ?? title}>
+      <h2
+        className="pane-name dock-panel-title"
+        // A hint that says more than the title (a part's origin) always; the title itself only
+        // where it is cut short.
+        {...(titleHint !== undefined && titleHint !== title
+          ? { title: titleHint }
+          : typeof title === "string"
+            ? { ref: titleWhenCut(titleHint ?? title) }
+            : {})}
+      >
         {title}
       </h2>
       {children}

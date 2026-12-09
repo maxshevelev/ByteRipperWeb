@@ -115,6 +115,7 @@ import { remeasuredTop, scrollLink } from "@/ui/pane/scrollLink";
 import { PartBadge } from "@/ui/parts/PartBadge";
 import { SearchResults } from "@/ui/search/SearchResults";
 import { takePasteInsert } from "@/ui/shell/shortcutDispatcher";
+import { titleWhenCut } from "@/ui/shell/titleWhenCut";
 import { observeHexColors, readHexColors, readSegmentTints } from "@/ui/theme/hexColors";
 
 /**
@@ -1987,7 +1988,7 @@ export function HexPane({
             }}
           />
         ) : (
-          <span className="pane-name" title={name}>
+          <span className="pane-name" ref={titleWhenCut(name)}>
             {name}
           </span>
         )}
