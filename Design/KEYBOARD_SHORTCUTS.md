@@ -120,7 +120,13 @@ the capture phase, reads the event as a shortcut, asks the profile for the
 command, and runs the command's menu row as the menu draws it now — a greyed
 row takes the key and does nothing while a file is open. With a modal dialog
 open it does nothing, as a menu bar under a sheet does. A shell row the native
-menu registers (`shellKey`) is left to the shell. Before this, the page's keys
+menu registers (`shellKey`) is left to the shell. The listener is installed
+once for every page of the app as it starts (`installShortcutKeys`, from
+`main.tsx`), as upstream's guard is installed once for the app: the workspace,
+a tab of the app's own in the shell (the annotations, the Agent, CPUID Lookup)
+and the help's window each run the rows they publish. In the shell every tab
+is a page of its own (a `WebContentsView`), so a listener installed by one
+component would leave the other kinds of tab without keys. Before this, the page's keys
 were three hand-written handlers (the window's, the File keys', the dump's
 `hexKeys`); the dump now keeps only caret movement and typing.
 

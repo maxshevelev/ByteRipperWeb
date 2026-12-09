@@ -75,11 +75,7 @@ import { desktopBridge, publishNativeMenu, publishNativeMenuState } from "@/ui/s
 import { helpMenuEntries } from "@/ui/shell/helpMenu";
 import { compactEntries, isMenuAction, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
 import { revertItem } from "@/ui/shell/paneMenus";
-import {
-  dispatchShortcutKey,
-  publishMenuCommands,
-  runKeyAction,
-} from "@/ui/shell/shortcutDispatcher";
+import { publishMenuCommands, runKeyAction } from "@/ui/shell/shortcutDispatcher";
 import { ToolbarView } from "@/ui/shell/ToolbarView";
 import {
   appTabToolbarItems,
@@ -1266,7 +1262,17 @@ export function AppTabToolbar({
   // @upstream-differs AppKit asks the responder chain item by item; the page says it all at once
   useEffect(() => {
     const ownWindows = desktopOwnWindows();
-    const undoRows: MenuEntry[] = [
+    const rows: MenuEntry[] = [
+      {
+        label: L("Close"),
+        command: MenuCommandID.close,
+        onSelect: () => ownWindows?.close(),
+      },
+      {
+        label: L("Settings…"),
+        command: MenuCommandID.settings,
+        onSelect: onSettings,
+      },
       {
         label: L("Undo"),
         command: MenuCommandID.undo,
@@ -1283,29 +1289,33 @@ export function AppTabToolbar({
           if (!undoInTextField(true) && notes) redoRemoval();
         },
       },
-    ];
-    // The menu draws ⌘Z and ⇧⌘Z and leaves the keys to the page (no `shellKey`): the keyboard runs
-    // these rows wherever it is in the tab, not only in the list that answers them itself.
-    publishMenuCommands("appTab", undoRows);
-    publishNativeMenuState([
+      // The system's editing commands, for the fields: Electron's roles, whose keys the menu
+      // answers itself (`shellKey`), as over a dump's tab.
       {
-        label: L("Close"),
-        command: MenuCommandID.close,
-        onSelect: () => ownWindows?.close(),
+        label: L("Cut", { context: "edit" }),
+        command: MenuCommandID.cut,
+        shellKey: true,
+        role: "cut",
+        onSelect: () => runKeyAction(MenuCommandID.cut),
       },
       {
-        label: L("Settings…"),
-        command: MenuCommandID.settings,
-        onSelect: onSettings,
+        label: L("Copy"),
+        command: MenuCommandID.copy,
+        shellKey: true,
+        role: "copy",
+        onSelect: () => runKeyAction(MenuCommandID.copy),
       },
-      ...undoRows,
-      // The system's editing commands, for the fields.
-      { label: L("Cut", { context: "edit" }), command: MenuCommandID.cut, onSelect: () => {} },
-      { label: L("Copy"), command: MenuCommandID.copy, onSelect: () => {} },
-      { label: L("Paste"), command: MenuCommandID.paste, onSelect: () => {} },
+      {
+        label: L("Paste"),
+        command: MenuCommandID.paste,
+        shellKey: true,
+        role: "paste",
+        onSelect: () => runKeyAction(MenuCommandID.paste),
+      },
       {
         label: L("Select All"),
         command: MenuCommandID.selectAll,
+        shellKey: true,
         disabled: !typing && !notes,
         onSelect: () => {
           if (!selectAllInTextField() && notes) {
@@ -1334,14 +1344,11 @@ export function AppTabToolbar({
         onSelect: showCpuidLookup,
       },
       ...helpMenuEntries(),
-    ]);
+    ];
+    publishNativeMenuState(rows);
+    // The keys of the same rows, which the page's dispatcher runs (`installShortcutKeys`).
+    publishMenuCommands("page", rows);
   });
-  // The profile's keys, as the dumps' tabs take them (`AppShell`): the rows published above.
-  // @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.apply
-  useEffect(() => {
-    window.addEventListener("keydown", dispatchShortcutKey, { capture: true });
-    return () => window.removeEventListener("keydown", dispatchShortcutKey, { capture: true });
-  }, []);
   const actions = new Map<string, () => void>();
   const items = appTabToolbarItems(agent.running || agent.failure !== undefined).map(
     ({ id, enabled }, index): ToolbarStateItem => ({ id, key: `${id}${index}`, disabled: !enabled })

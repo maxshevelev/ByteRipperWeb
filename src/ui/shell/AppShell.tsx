@@ -195,7 +195,6 @@ import { addCut, saveAllPieces, segmentAsks } from "@/ui/segments/segmentCommand
 import { SettingsDialog, type SettingsTab } from "@/ui/settings/SettingsDialog";
 import { AboutDialog } from "@/ui/shell/AboutDialog";
 import { ContextMenuHost, openContextMenu } from "@/ui/shell/ContextMenu";
-import { installClipboardKeys } from "@/ui/shell/clipboardCommands";
 import { desktopBridge } from "@/ui/shell/desktopMenu";
 import { EmptyState } from "@/ui/shell/EmptyState";
 import { windowTitle } from "@/ui/shell/emptyWindow";
@@ -209,7 +208,6 @@ import {
   textMenu,
   type UpdateItem,
 } from "@/ui/shell/paneMenus";
-import { dispatchShortcutKey, forgetPasteInsert } from "@/ui/shell/shortcutDispatcher";
 import { Toolbar } from "@/ui/shell/Toolbar";
 import { TransientNotice } from "@/ui/shell/TransientNotice";
 import { UpdateDialogs } from "@/ui/shell/UpdateDialogs";
@@ -1162,28 +1160,6 @@ export function AppShell() {
       closeSearch(WORKSPACE_SURFACE);
     }
   }, [state.panes.a, state.panes.b]);
-
-  /**
-   * The app's shortcuts, from anywhere: one listener at the window, ahead of the dump and the
-   * fields, reads a key as the chosen profile's shortcut and runs the menu row it names
-   * (`shortcutDispatcher`, `Design/KEYBOARD_SHORTCUTS.md`). The browser is waiting behind ⌘F and
-   * ⌘S with answers of its own, so a command is taken here before anything else can have it.
-   * Cut, Copy and Paste on a key that is not the browser's own chord read and write the clipboard
-   * through their key actions.
-   *
-   * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.apply
-   * @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#ShortcutTextGuard.install
-   */
-  useEffect(() => {
-    const stopClipboard = installClipboardKeys();
-    window.addEventListener("keydown", dispatchShortcutKey, { capture: true });
-    window.addEventListener("pointerdown", forgetPasteInsert, { capture: true });
-    return () => {
-      window.removeEventListener("keydown", dispatchShortcutKey, { capture: true });
-      window.removeEventListener("pointerdown", forgetPasteInsert, { capture: true });
-      stopClipboard();
-    };
-  }, []);
 
   /**
    * The keyboard goes to the panel that has just been raised, and back to the

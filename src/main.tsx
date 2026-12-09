@@ -10,6 +10,7 @@ import { loadRestoresWorkspace } from "@/state/settingsStore";
 import { settleWorkspaceIdentity } from "@/state/workspace/workspaceIdentity";
 import { restoreSettings } from "@/state/workspaceStore";
 import { publishFieldMenu, publishTabColors, publishTabWords } from "@/ui/shell/desktopMenu";
+import { installShortcutKeys } from "@/ui/shell/shortcutKeys";
 import "@/ui/theme/theme.css";
 import "@/app/app.css";
 
@@ -44,6 +45,8 @@ if (toolbarBridge === undefined) startPage();
 
 function startPage() {
   installOpfsJournals();
+  // The keys, for the workspace and the app's own windows and tabs alike, before anything is drawn.
+  installShortcutKeys();
 
   const own = ownWindowKind();
   // Every one of them settled before the first render, whichever of the others failed: a page drawn
