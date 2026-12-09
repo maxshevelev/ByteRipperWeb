@@ -2510,11 +2510,13 @@ export function AppShell() {
   useEffect(() => {
     document.documentElement.toggleAttribute("data-empty-tab", emptyTab);
   }, [emptyTab]);
-  // The window's layout changed — a file opened, a New File made, a second pane come or gone: the
+  // The window's layout changed — a file opened, a New File made, a second pane come or gone, a
+  // pane given another document: the
   // active pane's dump takes the keyboard, so typing goes into the file at once. Not when the
   // focus is somewhere the reader types or moves of their own — a field, a dialog, a list.
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.apply
-  const layoutKey = panes.join(",");
+  // A pane given another document — a New File into one of two panes — is a new layout too.
+  const layoutKey = panes.map((id) => `${id}:${String(state.panes[id]?.document.id)}`).join(",");
   useEffect(() => {
     if (layoutKey === "") return;
     const frame = requestAnimationFrame(() => {
