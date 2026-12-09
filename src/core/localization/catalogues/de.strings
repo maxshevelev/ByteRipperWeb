@@ -455,6 +455,7 @@
 "Close “%1$@”?" = "„%1$@“ schließen?";
 "Code Partition ($CPD)" = "Code-Partition ($CPD)";
 "Collapse into the dock" = "Ins Dock einklappen";
+"Open this panel in a tab of its own" = "Diesen Bereich in einem eigenen Tab öffnen";
 "Collapse panel" = "Bereich einklappen";
 "Compare with…" = "Vergleichen mit…";
 "Comparison" = "Vergleich";

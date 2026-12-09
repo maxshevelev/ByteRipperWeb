@@ -455,6 +455,7 @@
 "Close “%1$@”?" = "Закрыть «%1$@»?";
 "Code Partition ($CPD)" = "Кодовый раздел ($CPD)";
 "Collapse into the dock" = "Свернуть в Dock";
+"Open this panel in a tab of its own" = "Открыть эту панель в отдельной вкладке";
 "Collapse panel" = "Свернуть панель";
 "Compare with…" = "Сравнить с…";
 "Comparison" = "Сравнение";

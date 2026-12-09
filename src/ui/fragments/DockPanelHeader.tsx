@@ -28,6 +28,7 @@ export function DockPanelControls({
   closeLabel,
   onClose,
   onCollapse,
+  onOpenInTab,
 }: {
   /** What the ✕ closes, for the tooltip and a screen reader. */
   readonly closeLabel: string;
@@ -35,12 +36,48 @@ export function DockPanelControls({
   readonly onClose: (() => void) | undefined;
   /** Folds the panel into its pill. A pane of the workspace has none, and passes nothing. */
   readonly onCollapse?: (() => void) | undefined;
+  /**
+   * The pill's Open in New Tab, on the panel that is up. Only a part's panel, and only where a
+   * tab can be made beside this one, passes it.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.onOpenInTab
+   */
+  readonly onOpenInTab?: (() => void) | undefined;
 }) {
   return (
     <>
-      {/* The chrome's two marks sit at the trailing edge; what the header says stays at the
+      {/* The chrome's marks sit at the trailing edge; what the header says stays at the
           leading one. */}
       <span className="pane-header-gap" aria-hidden="true" />
+      {onOpenInTab === undefined ? null : (
+        /*
+         * A window whose top third is filled: the panel goes on as a tab of its own.
+         * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.tabButton
+         * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.tabTapped
+         */
+        // help: shell.fragment-dock
+        <button
+          type="button"
+          className="pane-collapse pane-open-tab"
+          title={L("Open this panel in a tab of its own")}
+          aria-label={L("Open in New Tab")}
+          onClick={onOpenInTab}
+        >
+          <svg viewBox="0 0 14 12" width="14" height="12" aria-hidden="true">
+            <rect
+              x="0.75"
+              y="0.75"
+              width="12.5"
+              height="10.5"
+              rx="2"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+            />
+            <path d="M2.75 2.75h8.5v1.6h-8.5z" fill="currentColor" />
+          </svg>
+        </button>
+      )}
       {onCollapse === undefined ? null : (
         /*
          * Upstream's own note on this button says why it is here rather than only on the

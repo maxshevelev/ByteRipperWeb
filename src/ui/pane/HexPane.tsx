@@ -173,6 +173,13 @@ export interface HexPaneProps {
    */
   readonly onCollapse?: (() => void) | undefined;
   /**
+   * Opens this pane's panel in a tab of its own: set on a fragment panel's pane where a tab can
+   * be made, and nowhere else.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.onOpenInTab
+   */
+  readonly onOpenInTab?: (() => void) | undefined;
+  /**
    * Where a part came from, drawn in its header: the file it was taken out of,
    * the sentence the pointer gets, which of the link's three states it is in,
    * and the way back.
@@ -453,6 +460,7 @@ export function HexPane({
   onActivate,
   onClose,
   onCollapse,
+  onOpenInTab,
   differences,
   companionSize,
   peerSelection,
@@ -2103,6 +2111,7 @@ export function HexPane({
           closeLabel={L("Close %1$@", label)}
           onClose={onClose}
           onCollapse={onCollapse}
+          onOpenInTab={onOpenInTab}
         />
       </header>
     </>

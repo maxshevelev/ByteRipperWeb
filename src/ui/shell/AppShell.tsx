@@ -2706,6 +2706,19 @@ export function AppShell() {
    *
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireFragmentPaneView
    */
+  /**
+   * A part's panel into a tab of its own, from its pill or its header (D6, T5); nothing where no
+   * tab can be made beside this one.
+   *
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canTearOffFragment
+   */
+  const tearOffPart: ((pane: PartId) => void) | undefined =
+    panePeer() === undefined
+      ? undefined
+      : inDesktopShell()
+        ? (pane) => paneToNewWindow({ from: undefined, slot: pane, copy: false })
+        : (pane) => paneToNewTab(pane);
+
   const partElement = (pane: PartId, part: PaneState) => (
     <>
       {/* The panel's own tool panel, on its own session: Tools ▸ ⟨module⟩ with
@@ -2756,6 +2769,10 @@ export function AppShell() {
         // The header's ⌄: the panel goes down into its pill, and nothing else
         // happens — Esc's answer, on a mark the reader can see.
         onCollapse={foldParts}
+        // The pill's Open in New Tab, on the panel that is up: where no tab can be made beside
+        // this one, no button.
+        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireFragmentPaneView
+        onOpenInTab={tearOffPart === undefined ? undefined : () => tearOffPart(pane)}
         onSelectionChanged={reportSelection(pane)}
         revealRequest={reveal[pane]}
         matches={resultsFor(search, pane).matches}
@@ -2955,13 +2972,7 @@ export function AppShell() {
         onClose={(pane) => void closeWithWarning(pane)}
         // A part's panel into a tab of its own, from its pill (D6, T5).
         // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOffFragment
-        onTearOff={
-          panePeer() === undefined
-            ? undefined
-            : inDesktopShell()
-              ? (pane) => paneToNewWindow({ from: undefined, slot: pane, copy: false })
-              : (pane) => paneToNewTab(pane)
-        }
+        onTearOff={tearOffPart}
         // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showAgentSettings
         // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.showAgent
         // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.agent

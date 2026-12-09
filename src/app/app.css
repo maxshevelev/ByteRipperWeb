@@ -995,6 +995,13 @@ textarea,
   color: var(--text);
 }
 
+/* The marks at a panel header's end stand 10 apart, upstream's trailingButtonGap: the header's
+   own gap of 8, and 2 more. */
+.pane-open-tab + .pane-collapse,
+.pane-collapse + .close-button {
+  margin-left: 2px;
+}
+
 /* A cross that closes something (`ui/shell/CloseButton`). */
 .close-button {
   flex: none;
