@@ -2599,12 +2599,19 @@ textarea,
 /* The count: small tabular digits, wide enough for "8888 of 8888" so a step
    does not move the stepper; red when the field holds no pattern at all. */
 .find-count {
-  min-width: 12ch;
+  width: 12ch;
   color: var(--text-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+}
+
+/* The room kept for the count is the first to go when the bar is short of room, never the text
+   itself: the buttons after it stay whole. */
+.find-form > .find-count {
+  flex: 0 1 auto;
+  min-width: max-content;
 }
 
 /* A pattern that is not one, and a search that found nothing: both negative answers. */
