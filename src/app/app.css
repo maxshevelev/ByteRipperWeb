@@ -328,11 +328,11 @@ textarea,
   font-weight: 600;
 }
 
-/* "ByteRipper 0.8.5" and the `?` beside it, the landing screen's sign-off under
-   the headline: upstream's tertiary label colour at 14 semibold, at the stack's
-   own gap now that no hint stands between them. */
+/* "ByteRipper 0.8.5", the landing screen's sign-off: upstream's tertiary label
+   colour at 14 semibold, and 6 under the headline rather than the stack's 14 —
+   the version belongs to the headline, it is not another line of it. */
 .empty-state-version {
-  margin: 0;
+  margin: -8px 0 0;
   color: var(--text-faint);
   font-size: 14px;
   font-weight: 600;
@@ -6657,11 +6657,6 @@ button.uefi-title {
 }
 
 /* On the empty screen the `?` follows the sentence it belongs to. */
-.empty-state-version .help-button {
-  margin-left: 6px;
-  vertical-align: -3px;
-}
-
 /* A help popover (`HelpPopover`): a modeless popover in the browser's top
    layer, as upstream's NSPopover is a window over everything, so nothing it
    opens inside — a panel's scroller, the modal microcode form — cuts it off

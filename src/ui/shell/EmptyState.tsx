@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
 import { releaseSummary } from "@/core/updates/releaseNotes";
 import type { Release } from "@/core/updates/releases";
@@ -13,7 +12,6 @@ import {
 } from "@/state/updateStore";
 import { useStore } from "@/state/useStore";
 import { reopenWaitingWorkspace, workspaceRestoreStore } from "@/state/workspace/workspaceRestorer";
-import { HelpButton } from "@/ui/help/HelpButton";
 import { appNameAndVersion } from "@/ui/shell/appVersion";
 import { bookmarkHeading, bookmarkRows, leftSection } from "@/ui/shell/emptyWindow";
 
@@ -74,15 +72,12 @@ export function EmptyState({
       {/* help: shell.empty-state */}
       <p className="empty-state-headline">{L("Drop files here")}</p>
       <WaitingWorkspace />
-      {/* The app's name and version, and beside it the `?`: the one screen where a reader
-          arrives with "what is this for", which is the question the overview answers. No hint
-          line above it any more (the owner's decision, 2026-12-09, passed on upstream).
+      {/* Which app this is and which build of it, under the headline and closer to it than
+          the stack's own gap: no hint and no `?` here, the help being in the toolbar (upstream
+          dc3c43d8, the owner's decision).
           @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.setUp
           @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.versionGap */}
-      <p className="empty-state-version">
-        {appNameAndVersion()}
-        <HelpButton link={topicLink(TOPIC.overview)} />
-      </p>
+      <p className="empty-state-version">{appNameAndVersion()}</p>
       {/* A hosted page is the newest release on its next load: nothing to offer. */}
       {updatesOffered() ? <NewerRelease /> : null}
       {/* The bottom: the marks and the release's own words. While there are
