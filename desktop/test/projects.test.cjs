@@ -23,6 +23,19 @@ test("a project holds every window, front to back, and is read back as it was wr
   assert.equal(JSON.parse(fs.readFileSync(path.join(folder, "Project.json"), "utf8")).version, 2);
 });
 
+// Upstream: WorkspaceTests.testAppTabsAreOptionalAndKeptWhenWritten.
+test("a project keeps the app's tabs among its windows' tabs", () => {
+  const folder = path.join(temporary(), "Job.brw");
+  fs.mkdirSync(folder);
+  const windows = [
+    { id: "w-front", window: 0, workspace: workspace("front") },
+    { own: "notes", window: 0, selected: true, cards: ["n-1"] },
+    { own: "cpuid", window: 1 },
+  ];
+  projects.write(folder, windows);
+  assert.deepEqual(projects.read(folder), windows);
+});
+
 // Upstream: WorkspaceVersionTests — a newer version is refused, and so is one from before
 // migrations; this build's reads as it is.
 test("a project of a newer build, or of one before projects were migrated, is refused with why", () => {

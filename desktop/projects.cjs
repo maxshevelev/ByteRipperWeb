@@ -113,7 +113,8 @@ function prepare(chosen, fallbackName) {
 }
 
 /**
- * The windows the project holds, front to back — each `{ id?, frame?, workspace }` — written by
+ * The windows the project holds, front to back — each `{ id?, frame?, workspace }`, or an app
+ * tab's `{ own, frame?, cards? }` — written by
  * this build or by an earlier one and migrated; or why there are none to read: `{ failure }`,
  * `unreadable`, `tooOld` or `newer` with the version that is.
  *
@@ -144,9 +145,12 @@ function load(folder) {
     value.version = from + 1;
   }
   if (!Array.isArray(value.windows)) return unreadable;
-  const windows = value.windows.filter((one) => one?.workspace !== undefined);
+  // A tab of the app's own (`own`) holds no workspace, and comes back at its place.
+  const windows = value.windows.filter(
+    (one) => one?.workspace !== undefined || typeof one?.own === "string"
+  );
   // A window a newer build wrote cannot be read here, so neither can the project it is part of.
-  const newest = Math.max(0, ...windows.map((one) => Number(one.workspace.version) || 0));
+  const newest = Math.max(0, ...windows.map((one) => Number(one.workspace?.version) || 0));
   if (newest > WORKSPACE_VERSION) return { failure: { kind: "newer", version: newest } };
   return { windows };
 }

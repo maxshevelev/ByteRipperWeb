@@ -64,7 +64,8 @@ function reachableFrame(frame, workAreas) {
  * @upstream-differs a window's tab is its page's own record, under the id written here
  */
 function structureOf(entries, project) {
-  if (entries.some((one) => one.restores !== true || typeof one.id !== "string")) {
+  const tabs = entries.filter((one) => one.own === undefined);
+  if (tabs.some((one) => one.restores !== true || typeof one.id !== "string")) {
     return { version: 1, windows: [] };
   }
   if (project !== undefined) return { version: 1, project, windows: [] };
@@ -76,7 +77,13 @@ function structureOf(entries, project) {
  * window holds tabs — which window it is in (`window`, the same number for every tab of one window,
  * the windows numbered front to back) and whether it is the one the window shows (`selected`).
  * Both are optional: a build before tabs reads each tab as a window of its own, and loses nothing
- * (Design/DESKTOP_TABS.md, T2).
+ * (Design/DESKTOP_TABS.md, T2). A tab of the app's own — the Annotations, the Agent, Intel CPUID
+ * Lookup — is an entry with its `own` kind in place of an id, at its place in the strip, and for
+ * the Annotations the cards it had selected (`cards`); a build before them passes over an entry
+ * with no id, and loses nothing either.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#AppTabState
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#NotesState
  */
 function tabEntry({ id, frame, window, selected, ...rest }) {
   return {
@@ -143,7 +150,8 @@ function groupedWindows(entries) {
  * @param deps.confirmLeave asks, over a window, whether to leave its unsaved work; true to leave
  * @param deps.onStayed hears that a quit was given up because the reader stayed
  * @param deps.createOwn makes the window of one of the app's own kinds (`OWN_KINDS`) at the bounds
- *   given, handing its page what it is to show first
+ *   given, handing its page what it is to show first — `(kind, bounds, message, shown, beside,
+ *   tabbed)`: a tab after `beside`, or with `tabbed` a tab in a window of its own
  * @param deps.moveOwnTab moves a tab of the app's own kinds into the frame of the tab given
  * @param deps.firstOwnSize the size a window of one of those kinds opens at before it has one kept
  * @param deps.ownFrames reads and writes where each of those windows stood (`read()`, `write(value)`)
@@ -208,10 +216,38 @@ function register({
 
   const frameOf = (window) => window.getNormalBounds?.() ?? window.getBounds();
 
+  /**
+   * The tabs of the app's own kinds open now, as tabs (`OWN_TABS`): what a workspace keeps of them
+   * besides the windows' tabs.
+   *
+   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.openAppTabs
+   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.openNotesWindow
+   */
+  function ownTabs() {
+    return [...own.entries()]
+      .filter(
+        ([kind, tab]) => OWN_TABS.includes(kind) && !tab.isDestroyed() && tab.frame !== undefined
+      )
+      .map(([, tab]) => tab);
+  }
+
+  /** An app tab's entry: its kind, and the Annotations' cards selected. */
+  function ownEntry(tab) {
+    const kind = ownKindOf(tab);
+    const cards = kind === "notes" ? ownStates.get(tab)?.cards : undefined;
+    return { own: kind, ...(Array.isArray(cards) && cards.length > 0 ? { cards } : {}) };
+  }
+
+  /** What an app tab's page last said of itself: the Annotations' cards selected. */
+  const ownStates = new WeakMap();
+
   /** The structure as it stands now. */
   function structure() {
     return structureOf(
-      inStripOrder(live()).map(({ window, index, selected }) => {
+      inStripOrder([...live(), ...ownTabs()]).map(({ window, index, selected }) => {
+        if (ownKindOf(window) !== undefined) {
+          return { ...ownEntry(window), frame: frameOf(window), window: index, selected };
+        }
         const hold = holds.get(window);
         return {
           id: hold?.id,
@@ -260,15 +296,19 @@ function register({
     pendingProjectWrite = undefined;
     if (project === undefined) return false;
     const windows = live();
-    const entries = inStripOrder(windows.filter((window) => projectTabs.has(window))).map(
-      ({ window, index, selected }) =>
-        tabEntry({
-          id: holds.get(window)?.id,
-          frame: frameOf(window),
-          window: index,
-          selected,
-          workspace: projectTabs.get(window),
-        })
+    const entries = inStripOrder([
+      ...windows.filter((window) => projectTabs.has(window)),
+      ...ownTabs(),
+    ]).map(({ window, index, selected }) =>
+      ownKindOf(window) !== undefined
+        ? tabEntry({ ...ownEntry(window), frame: frameOf(window), window: index, selected })
+        : tabEntry({
+            id: holds.get(window)?.id,
+            frame: frameOf(window),
+            window: index,
+            selected,
+            workspace: projectTabs.get(window),
+          })
     );
     try {
       projects.write(project, entries);
@@ -483,11 +523,8 @@ function register({
     // decisions, 2026-12-09).
     if (beside !== undefined && beside.frame !== undefined) {
       const tab = createOwn(kind, undefined, message, shown, beside);
-      own.set(kind, tab);
+      keepOwnTab(kind, tab);
       tab.focus?.();
-      tab.on("closed", () => {
-        if (own.get(kind) === tab) own.delete(kind);
-      });
       return tab;
     }
     const kept = framesOfOwn()[kind];
@@ -616,6 +653,9 @@ function register({
   function replaceWindows(windows) {
     switching = true;
     for (const window of live()) window.destroy();
+    // The app's tabs go with the session they were part of; the project's own come back with it.
+    // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.closeEverythingKept
+    for (const tab of ownTabs()) tab.destroy();
     order.length = 0;
     projectTabs = new WeakMap();
     projectKeys = new WeakMap();
@@ -634,34 +674,101 @@ function register({
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
    */
   function makeAll(list, last = {}) {
-    let made = 0;
+    const groups = groupedWindows(list).reverse();
+    // `last` goes to the workspace's tab made last, not to an app tab made after it.
+    const lastTab = groups.flat().findLast((one) => one.own === undefined);
     let shown;
-    for (const group of groupedWindows(list).reverse()) {
+    for (const group of groups) {
       let previous;
       let chosen;
       for (const one of group) {
-        made += 1;
-        const restored = made === list.length ? { ...one, ...last } : one;
-        previous = makeWindow(restored, previous);
-        if (one.selected === true || chosen === undefined) chosen = previous;
+        let made;
+        if (one.own !== undefined) {
+          made = restoreOwnTab(one, previous);
+          if (made === undefined) continue;
+        } else {
+          made = makeWindow(one === lastTab ? { ...one, ...last } : one, previous);
+        }
+        previous = made;
+        if (one.selected === true || chosen === undefined) chosen = made;
       }
       chosen?.show?.();
-      shown = chosen;
+      shown = chosen ?? shown;
     }
     return shown;
+  }
+
+  /**
+   * An app tab a workspace kept, put back after `previous`, the tab before it in its window — or,
+   * first in a window that holds only app tabs, in a window of its own at the frame kept — with the
+   * Annotations' cards selected again. A kind this build does not know, or one already open, is
+   * passed over.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreAppTabs
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.restore
+   * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.restore
+   * @upstream-differs made in strip order with the windows' tabs, where upstream adds them at their
+   *   places once the windows are made
+   */
+  function restoreOwnTab(entry, previous) {
+    const kind = entry.own;
+    if (!OWN_TABS.includes(kind) || own.get(kind)?.isDestroyed() === false) return undefined;
+    const cards = Array.isArray(entry.cards)
+      ? entry.cards.filter((one) => typeof one === "string")
+      : [];
+    const message = kind === "notes" && cards.length > 0 ? { cards } : undefined;
+    const bounds =
+      previous === undefined
+        ? reachableFrame(
+            entry.frame,
+            screen.getAllDisplays().map((display) => display.workArea)
+          )
+        : undefined;
+    const tab =
+      previous !== undefined
+        ? createOwn(kind, undefined, message, true, previous)
+        : createOwn(kind, bounds ?? ownSizeOf(kind), message, true, undefined, true);
+    if (tab === undefined) return undefined;
+    // Kept as read until the page says otherwise: a quit before it is up loses nothing.
+    if (cards.length > 0) ownStates.set(tab, { cards });
+    keepOwnTab(kind, tab);
+    return tab;
+  }
+
+  /** `tab` the app's one of `kind`, recorded where it stands as it opens, moves and closes. */
+  function keepOwnTab(kind, tab) {
+    own.set(kind, tab);
+    tab.on("closed", () => {
+      if (own.get(kind) === tab) own.delete(kind);
+      record();
+    });
+    tab.on("move", record);
+    tab.on("focus", record);
+    record();
+  }
+
+  /** The page of an app tab says what it shows: the Annotations' cards selected. */
+  function setOwnState(tab, state) {
+    if (ownKindOf(tab) === undefined) return;
+    ownStates.set(tab, state);
+    record();
   }
 
   /** The windows a project holds, opened in place of every window open now. */
   function openProjectWindows(folder, windows) {
     project = folder;
     replaceWindows(
-      windows.map((one) => ({
-        ...(typeof one.id === "string" ? { id: one.id } : {}),
-        ...(one.frame === undefined ? {} : { frame: one.frame }),
-        ...(Number.isInteger(one.window) ? { window: one.window } : {}),
-        ...(one.selected === true ? { selected: true } : {}),
-        seed: one.workspace,
-      }))
+      windows.map((one) =>
+        typeof one.own === "string"
+          ? ownRestored(one)
+          : {
+              ...(typeof one.id === "string" ? { id: one.id } : {}),
+              ...(one.frame === undefined ? {} : { frame: one.frame }),
+              ...(Number.isInteger(one.window) ? { window: one.window } : {}),
+              ...(one.selected === true ? { selected: true } : {}),
+              seed: one.workspace,
+            }
+      )
     );
   }
 
@@ -819,7 +926,7 @@ function register({
       }
     }
     const windows = Array.isArray(saved?.windows)
-      ? saved.windows.filter((one) => typeof one?.id === "string")
+      ? saved.windows.filter((one) => typeof one?.id === "string" || typeof one?.own === "string")
       : [];
     if (windows.length === 0) {
       // The one window a launch that restored nothing makes: files that started the launch go
@@ -827,19 +934,34 @@ function register({
       atHand = makeWindow({ adopt: true });
       return;
     }
-    const keep = windows.map((one) => one.id);
+    const keep = windows.flatMap((one) => (typeof one.id === "string" ? [one.id] : []));
     // The tab made last — in the front window — is told which workspaces the app still holds, so
     // the records of tabs closed for good can go.
     const shown = makeAll(
-      windows.map((one) => ({
-        id: one.id,
-        frame: one.frame,
-        ...(Number.isInteger(one.window) ? { window: one.window } : {}),
-        ...(one.selected === true ? { selected: true } : {}),
-      })),
+      windows.map((one) =>
+        typeof one.own === "string"
+          ? ownRestored(one)
+          : {
+              id: one.id,
+              frame: one.frame,
+              ...(Number.isInteger(one.window) ? { window: one.window } : {}),
+              ...(one.selected === true ? { selected: true } : {}),
+            }
+      ),
       { keep }
     );
     (shown ?? front())?.focus();
+  }
+
+  /** An app tab's entry as read back: its kind, its window's place, and the cards selected. */
+  function ownRestored(one) {
+    return {
+      own: one.own,
+      ...(one.frame === undefined ? {} : { frame: one.frame }),
+      ...(Number.isInteger(one.window) ? { window: one.window } : {}),
+      ...(one.selected === true ? { selected: true } : {}),
+      ...(Array.isArray(one.cards) ? { cards: one.cards } : {}),
+    };
   }
 
   /** The window a launch that restored nothing made, for the first files handed to take. */
@@ -914,6 +1036,7 @@ function register({
     structure,
     openOwn,
     ownKindOf,
+    setOwnState,
     ownSizeOf,
     keepOwnSize,
   };

@@ -52,6 +52,8 @@ export type OwnWindowKind = "help" | "notes" | "agent" | "cpuid";
 export interface DesktopOwnWindowsBridge {
   open(kind: OwnWindowKind, message?: unknown): void;
   onShow(callback: (message: unknown) => void): () => void;
+  /** Tells the shell what this tab of the app shows, which the workspace keeps. */
+  setState?(state: { readonly cards: readonly string[] }): void;
   /** Closes this page's window, as its title bar's close does. */
   close(): void;
 }

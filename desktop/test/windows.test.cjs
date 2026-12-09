@@ -73,8 +73,16 @@ function harness({ saved, toOpen, toSave, ownFrames } = {}) {
     },
     pickProjectToOpen: async () => toOpen,
     pickProjectToSave: async () => toSave,
-    createOwn: (kind, bounds, message, shown) => {
-      const window = deps.create(bounds, { own: kind, show: message });
+    createOwn: (kind, bounds, message, shown, beside, tabbed) => {
+      const window = deps.create(
+        bounds,
+        { own: kind, show: message, ...(beside !== undefined || tabbed ? { tab: true } : {}) },
+        shown,
+        beside
+      );
+      // A tab (tabs.cjs) has a frame; a window of its own, as the help is, has none.
+      if (beside === undefined && !tabbed) window.frame = undefined;
+      else window.frame = window.tabFrame;
       window.visible = shown;
       return window;
     },
@@ -680,4 +688,97 @@ test("the Agent window is one for the app, and closing it closes it", () => {
   assert.equal(made[0].isDestroyed(), true);
   windows.openOwn("agent");
   assert.equal(made.length, 2, "made again once closed");
+});
+
+// The Annotations, the Agent and Intel CPUID Lookup are kept with the workspace at their places
+// among the tabs, and a launch puts them back there, the Annotations with the cards it had selected.
+// Upstream: WorkspaceTests.testAppTabsAreOptionalAndKeptWhenWritten.
+test("app tabs are kept with the workspace at their places, and a launch puts them back", () => {
+  const { made, windows } = harness();
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  windows.hold(first, "t-one", true);
+  windows.openOwn("notes", undefined, true, first);
+  windows.setOwnState(made.at(-1), { cards: ["n-1", "n-2"] });
+  const saved = windows.structure();
+  assert.deepEqual(
+    saved.windows.map(({ id, own, cards, window, selected }) => ({
+      id,
+      own,
+      cards,
+      window,
+      selected,
+    })),
+    [
+      { id: "t-one", own: undefined, cards: undefined, window: 0, selected: undefined },
+      { id: undefined, own: "notes", cards: ["n-1", "n-2"], window: 0, selected: true },
+    ]
+  );
+
+  const again = harness({ saved: JSON.parse(JSON.stringify(saved)) });
+  again.windows.launch();
+  const named = (one) => one.launch.own ?? one.launch.id;
+  const tab = (name) => again.made.find((one) => named(one) === name);
+  assert.deepEqual(tab("t-one").tabFrame.tabs.map(named), ["t-one", "notes"]);
+  assert.equal(tab("notes").isSelectedTab(), true);
+  assert.deepEqual(tab("notes").launch.show, { cards: ["n-1", "n-2"] });
+  // The workspaces still held are the dumps' tabs only.
+  assert.deepEqual(tab("t-one").launch.keep, ["t-one"]);
+  // Asked for again, the one put back comes forward: no second of a kind.
+  again.windows.openOwn("notes", undefined, true, tab("t-one"));
+  assert.equal(again.made.filter((one) => one.launch.own === "notes").length, 1);
+});
+
+// Upstream: WorkspaceTests.testAWindowWithOnlyAnAppTabIsNotEmpty.
+test("a window that held only app tabs comes back as a window of them, where it stood", () => {
+  const frame = { x: 50, y: 60, width: 700, height: 500 };
+  const { made, windows } = harness({
+    saved: {
+      version: 1,
+      windows: [
+        { own: "cpuid", frame, window: 0, selected: true },
+        { own: "agent", frame, window: 0 },
+        { id: "t-one", frame: { x: 0, y: 25, width: 1000, height: 700 }, window: 1 },
+      ],
+    },
+  });
+  windows.launch();
+  const named = (one) => one.launch.own ?? one.launch.id;
+  const cpuid = made.find((one) => named(one) === "cpuid");
+  assert.equal(
+    cpuid.launch.tab,
+    true,
+    "a tab in a window of its own, not a window of the help's kind"
+  );
+  assert.deepEqual(cpuid.bounds, frame);
+  assert.deepEqual(cpuid.tabFrame.tabs.map(named), ["cpuid", "agent"]);
+  assert.equal(cpuid.isSelectedTab(), true);
+  assert.notEqual(cpuid.tabFrame, made.find((one) => named(one) === "t-one").tabFrame);
+  assert.deepEqual(made.find((one) => named(one) === "t-one").launch.keep, ["t-one"]);
+});
+
+test("a kind this build does not know is passed over", () => {
+  const { made, windows } = harness({
+    saved: {
+      version: 1,
+      windows: [
+        { own: "later", window: 0 },
+        { id: "t-one", window: 0 },
+      ],
+    },
+  });
+  windows.launch();
+  assert.deepEqual(
+    made.map((one) => one.launch.id),
+    ["t-one"]
+  );
+});
+
+test("a structure whose dumps do not all restore keeps no app tab either", () => {
+  const { windows } = harness();
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  windows.hold(first, "t-one", false);
+  windows.openOwn("agent", undefined, true, first);
+  assert.deepEqual(windows.structure().windows, []);
 });

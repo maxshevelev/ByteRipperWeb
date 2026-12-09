@@ -17,6 +17,7 @@ import {
   agentAnnotationStore,
   allAnnotations,
   fileIdentityOf,
+  orderedAnnotations,
   restoreAnnotations,
   showAnnotationCards,
 } from "@/state/agent/agentAnnotationStore";
@@ -425,8 +426,23 @@ export function startNotesWindow(first: unknown): () => void {
   };
   show(first);
   const stop = desktopOwnWindows()?.onShow(show);
+  // The cards selected, which the workspace keeps with the tab and selects again at the next launch.
+  // @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.snapshot
+  let told = "";
+  const tell = () => {
+    const chosen = agentAnnotationStore.getSnapshot().chosen;
+    const cards = orderedAnnotations()
+      .map((one) => one.id)
+      .filter((id) => chosen.has(id));
+    const text = JSON.stringify(cards);
+    if (text === told) return;
+    told = text;
+    desktopOwnWindows()?.setState?.({ cards });
+  };
+  const stopTelling = agentAnnotationStore.subscribe(tell);
   return () => {
     stopWaiting?.();
     stop?.();
+    stopTelling();
   };
 }

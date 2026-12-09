@@ -622,17 +622,19 @@ app.whenReady().then(() => {
     },
     confirmLeave: async (window) => confirmLeave(window),
     onStayed: () => updates.stayed(),
-    createOwn: (kind, bounds, message, shown, beside) => {
+    createOwn: (kind, bounds, message, shown, beside, tabbed = false) => {
       const launch = {
         adopt: false,
         own: kind,
-        ...(beside === undefined ? {} : { tab: true }),
+        ...(beside === undefined && !tabbed ? {} : { tab: true }),
         ...(message === undefined ? {} : { show: message }),
       };
       // Beside a tab: a tab of that one's frame, with no toolbar of its own (tabs.cjs, `own`).
       if (beside !== undefined) {
         return createPage(undefined, launch, shown, beside);
       }
+      // A tab in a window of its own: one a workspace kept standing alone.
+      if (tabbed) return createPage(bounds ?? OWN_SIZES[kind], launch, shown);
       return createWindow(bounds ?? OWN_SIZES[kind], launch, shown);
     },
     ownFrames: ownFramesStore,
@@ -822,6 +824,15 @@ app.whenReady().then(() => {
     if (!fromApp(event) || typeof kind !== "string") return;
     // A tab of the kind opens in the window of the tab it was asked from, after its last tab.
     windows.openOwn(kind, ownMessage(message), true, frames.pageOf(event.sender));
+  });
+  // An app tab's word on what it shows, kept with the workspace: the Annotations' cards selected.
+  ipcMain.on("own:state", (event, state) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    const cards = state?.cards;
+    if (page === undefined || !Array.isArray(cards) || cards.length > 10_000) return;
+    windows.setOwnState(page, {
+      cards: cards.filter((one) => typeof one === "string" && one.length <= 200),
+    });
   });
 
   // Projects (D3): every window's, written by this process into the folder of the one open. A page

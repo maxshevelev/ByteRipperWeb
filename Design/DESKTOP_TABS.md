@@ -142,7 +142,12 @@ driven through what the phase changed.
   `window` with the shown one `selected` (`windows.cjs`: `inStripOrder`,
   `tabEntry`, `groupedWindows`, `makeAll`), and a launch, a project opened and
   a project closed make them again in one window, in strip order, the shown one
-  shown. Tested in `desktop/test/windows.test.cjs`.
+  shown. Tested in `desktop/test/windows.test.cjs`. The app's tabs — the
+  Annotations, the Agent, Intel CPUID Lookup — are entries of the same list,
+  with their kind (`own`) in place of an id and, for the Annotations, the cards
+  selected (`cards`); a launch makes them again at their places
+  (`restoreOwnTab`), and a window that held only app tabs comes back as a window
+  of them. A build before them passes over an entry with no id.
 - [x] **T3 — tabs between windows from the menu.** Window ▸ Move Tab to New
   Window and Merge All Windows, and the same two with New Tab and Close Tab on
   the tab's context menu (`tabs.cjs`: `moveTab`, `moveToNewWindow`,
