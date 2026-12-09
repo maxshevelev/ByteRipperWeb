@@ -101,11 +101,18 @@ Important rules:
   of panel beside them (`workspaceStore.helpPanel`, `agentPanel`), never a
   floating window, a modal or a corner of its own. At most one per kind, raised
   when asked for again; Esc folds it, ✕ on the pill closes it. In the desktop
-  shell the agent, the help and Intel CPUID Lookup — the app's, not a
-  workspace's — are each a window of its own instead, one per kind
-  (`Design/DESKTOP_WINDOWS.md`, D7; the CPUID Lookup by the owner's decision,
-  2026-11-15), and the annotations a tab beside the dumps, as upstream's are
-  (the owner's decision, 2026-12-09); a part stays a panel.
+  shell the help — the app's, not a workspace's — is a window of its own
+  instead (`Design/DESKTOP_WINDOWS.md`, D7), and the annotations, the Agent and
+  Intel CPUID Lookup are tabs beside the dumps, one per kind, as upstream's are
+  (the owner's decisions, 2026-12-09); a part stays a panel.
+- **The agent service is the app's, not a page's** (the owner's decision,
+  2026-12-09). In the desktop shell it runs in the main process
+  (`desktop/agent.cjs` over `src/core/agent/agentHost.ts`, built by
+  `npm run build:agent`): the endpoint, the protocol, the log and the tools'
+  statistics live there, and go on whatever window or tab closes. A window of
+  the workspace runs the calls sent to it against its documents; the Agent
+  tab and the toolbar's button only show what the service says. Nothing that
+  is the service's goes back into a page.
 - **A name the help puts in bold is a promise.** After renaming anything
   user-visible, or editing a help page that quotes the interface, also run:
   `python3 Skills/help-names/scripts/help_names.py`

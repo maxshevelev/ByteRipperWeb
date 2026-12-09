@@ -68,7 +68,7 @@ From upstream's `TABS_PLAN.md`, `PANE_DRAG_PLAN.md`, `WORKSPACE_PLAN.md` and
 | Bookmarks: copied with a torn-off pane, a moved pane adopting the receiving window's | Same | D5 |
 | The agent sees every window's documents (`AgentDesk`, front to back), brings a window forward | Same, the main process routing a call to the window that holds the document | D7 |
 | App-wide: the annotations, the find string, the settings | Kept in step across windows (`BroadcastChannel`, `storage` events) | D7 |
-| The Annotations, Agent, Help and Intel CPUID Lookup windows (singletons, the app's and not a window's) | **Windows of their own, one each** (the owner's decision, 2026-10-22; the CPUID Lookup's, 2026-11-15) — the Annotations a tab beside the dumps since the tabs (the owner's decision, 2026-12-09; `Design/DESKTOP_TABS.md`, G130): Window ▸ Annotations, Agent, Intel CPUID Lookup and Help open or raise the one window; in the browser they stay panels of the dock | D7b–D7d |
+| The Annotations, Agent, Help and Intel CPUID Lookup windows (singletons, the app's and not a window's) | **One each.** The help a window of its own (the owner's decision, 2026-10-22); the Annotations, the Agent and Intel CPUID Lookup tabs beside the dumps, as upstream's (the owner's decisions, 2026-12-09; `Design/DESKTOP_TABS.md`, G130): Window ▸ Annotations, Agent, Intel CPUID Lookup and Help open the one there is, or bring it forward where it is; in the browser they stay panels of the dock | D7b–D7d |
 | The Settings window | Stays the dialog of the window it was opened from; the settings themselves are the app's (D7a) | — |
 | Tabs: New Tab, the tab bar, Merge All Windows, Move Tab to New Window | Not here — issue #1, `DESKTOP_TABS.md` | — |
 
@@ -197,19 +197,24 @@ the module map moved.
     Annotations and the toolbar's Annotations button after Segments open it,
     the button carrying the count of the agent's notes not yet seen; the window
     counts as up while it is in front. It is not reopened at launch.
-  - [x] **D7d — the Agent window and the desk over every window.** One service
-    for the app, in the Agent window's page: the main process makes that page,
-    out of sight, when a window turns the service on, and only it opens the
-    endpoint; closing the window puts it out of sight and the service goes on.
+  - [x] **D7d — the agent service and the desk over every window.** One service
+    for the app, in the main process (the owner's decision, 2026-12-09, which
+    replaced its first home, a hidden Agent window's page): `desktop/agent.cjs`
+    runs `src/core/agent/agentHost.ts`, built for it by `npm run build:agent`.
+    It holds the endpoint, the protocol, the log and the tools' statistics, and
+    goes on whatever window or tab closes; the tools it lists are those the
+    windows describe (`agent:catalogue`), kept in `agent-tools.json` so it
+    answers before a window is up.
     A document's id comes from one counter in the main process (`agent:mint`),
     so it names its window. Each call is run by a window of the workspace
-    (`agentWindows.ts`, BroadcastChannel "byteripper-agent"): the one holding
+    — sent to it over IPC (`agent:call`), the windows telling each other what
+    they hold over BroadcastChannel "byteripper-agent" — the one holding
     the document it names, or the one in front; `documents` asks every window
     and lists them front to back, each a `tab`; two documents in two windows
-    are refused. The Agent window holds the log of every call, tells the
-    windows' buttons and settings what the service is doing, and its Agent
-    Settings… opens Settings in the window in front; a place shown brings its
-    window forward.
+    are refused. The service tells every page what it is doing
+    (`agent:status`) and the Agent tab its log (`agent:log`); the Agent tab is a
+    view of it, titled with the connections, and closing it leaves the service
+    running. A place shown brings its window forward.
 
 Then persistent undo (P3–P8 of the port window) lands on top of D2's writer,
 and a moved pane carries its history.

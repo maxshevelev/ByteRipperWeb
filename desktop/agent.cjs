@@ -1,9 +1,12 @@
-// The agent service's half in the main process (Design/PORT_AGENT.md): the endpoint an agent's
-// relay connects to, and the page's way to files by path.
+// The agent service, the app's (Design/PORT_AGENT.md; the owner's decision, 2026-12-09): it runs
+// here, in the main process, apart from every window and tab, whatever is open. The endpoint an
+// agent's relay connects to, the protocol, the log and the tools' statistics are here; the tools
+// run in the windows of the workspace, where the documents and the parsers are, each call sent to
+// the window holding the document it names (`AgentRouter`). A page only shows what the service
+// says — the toolbar's mark, the settings, the Agent tab — and turns its switch.
 //
-// Everything that is logic — MCP, the tools — runs in the page, where the documents and the
-// parsers are. This knows no message: it listens on the endpoint while the page says the service
-// is on, gives each connection an id, and copies bytes between the connection and the page.
+// The service's code is the app's own TypeScript (`src/core/agent/agentHost.ts`), built for this
+// process into `agent/agent-host.cjs` (`vite.agent.config.ts`).
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -31,30 +34,97 @@ function relayScript(app) {
     : path.join(__dirname, "relay.cjs");
 }
 
+/** The service's code, built from the app's TypeScript; a test hands its own. */
+function builtService() {
+  return require("./agent/agent-host.cjs").shellService;
+}
+
+/** A tool's description as a page offers it, checked; nothing for anything else. */
+function checkedCatalogue(given) {
+  if (given === null || typeof given !== "object") return undefined;
+  const { info, instructions, tools } = given;
+  if (info === null || typeof info !== "object" || typeof info.name !== "string") return undefined;
+  if (typeof info.version !== "string" || typeof instructions !== "string") return undefined;
+  if (!Array.isArray(tools) || tools.length > 1000) return undefined;
+  for (const tool of tools) {
+    if (tool === null || typeof tool !== "object") return undefined;
+    if (typeof tool.name !== "string" || typeof tool.description !== "string") return undefined;
+    if (tool.annotations === null || typeof tool.annotations !== "object") return undefined;
+  }
+  try {
+    return JSON.parse(JSON.stringify({ info, instructions, tools }));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * @param ipcMain Electron's
  * @param fromApp whether an IPC message came from the app's own page
  * @param app Electron's
- * @param host.host makes the Agent window's page, out of sight, if it is not there
- * @param host.isHost whether a page is the Agent window's, which alone serves the endpoint
+ * @param options.service makes the service (`shellService`), handed how to reach the windows and
+ *   told when it changes; the built one by default
+ * @param options.catalogue reads and writes the tools the pages last described (`read()`,
+ *   `write(value)`), so the service answers before any window has
  */
-function register(ipcMain, fromApp, app, { host, isHost } = {}) {
+function register(ipcMain, fromApp, app, { service = undefined, catalogue = undefined } = {}) {
   let server;
   let address;
-  let page;
   let enabled = false;
-  /**
-   * The pages that opened the endpoint, in the order they asked. One of them is served — the
-   * first still open — and when it goes the next takes the endpoint over. In the app that is the
-   * Agent window's page alone, which runs every window's calls (Design/DESKTOP_WINDOWS.md, D7d).
-   */
-  const wanting = [];
-  const connections = new Map();
+  const sockets = new Map();
   let nextId = 1;
 
-  function dropConnections() {
-    for (const socket of connections.values()) socket.destroy();
-    connections.clear();
+  /** The pages that run calls, by the id the router knows them by. */
+  const runners = new Map();
+  /** The pages told what the service is doing, and those shown its log too. */
+  const statusWatchers = new Set();
+  const logWatchers = new Set();
+
+  let told;
+  const changed = () => {
+    if (told !== undefined) return;
+    // A run of changes — a call's running record, then its end — is told once.
+    told = setImmediate(() => {
+      told = undefined;
+      const status = core.host.status();
+      for (const page of statusWatchers) {
+        if (!page.isDestroyed()) page.send("agent:status", status);
+      }
+      const log = core.host.logState();
+      for (const page of logWatchers) {
+        if (!page.isDestroyed()) page.send("agent:log", log);
+      }
+    });
+  };
+  const core = (service ?? builtService())(
+    {
+      call: (runner, call) => {
+        const page = runners.get(runner);
+        if (page === undefined || page.isDestroyed()) {
+          core.router.gone(runner);
+          return;
+        }
+        page.send("agent:call", call);
+      },
+      cancel: (runner, id) => {
+        const page = runners.get(runner);
+        if (page !== undefined && !page.isDestroyed()) page.send("agent:cancel", id);
+      },
+    },
+    changed
+  );
+  try {
+    const kept = checkedCatalogue(catalogue?.read());
+    if (kept !== undefined) core.offer(kept);
+  } catch {
+    // Nothing kept: the first window to come up describes the tools.
+  }
+
+  /** Hears `page` until it goes. */
+  function watch(set, page) {
+    if (set.has(page)) return;
+    set.add(page);
+    page.once("destroyed", () => set.delete(page));
   }
 
   /**
@@ -62,14 +132,14 @@ function register(ipcMain, fromApp, app, { host, isHost } = {}) {
    * `AgentService.stop()` does: a relay attaches again the moment its connection closes, and one
    * taken by a listener still open would sit on a connection nothing answers.
    */
-  function stop() {
+  function stop(failure = undefined) {
     enabled = false;
-    wanting.length = 0;
     if (server !== undefined) {
       server.close();
       server = undefined;
     }
-    dropConnections();
+    for (const socket of sockets.values()) socket.destroy();
+    sockets.clear();
     if (address !== undefined && !isPipe(address)) {
       try {
         fs.unlinkSync(address);
@@ -78,22 +148,23 @@ function register(ipcMain, fromApp, app, { host, isHost } = {}) {
       }
     }
     address = undefined;
+    core.host.setEndpoint({ running: false, failure });
   }
 
   /** A connection taken once the service is stopped is closed at once, as upstream's `AgentService.adopt` does. */
   function adopt(socket) {
-    if (!enabled || page === undefined || page.isDestroyed()) {
+    if (!enabled) {
       socket.destroy();
       return;
     }
     const id = nextId++;
-    connections.set(id, socket);
-    page.send("agent:connection", id);
-    socket.on("data", (chunk) => {
-      if (!page.isDestroyed()) page.send("agent:data", id, new Uint8Array(chunk));
+    sockets.set(id, socket);
+    core.host.adopt(id, (bytes) => {
+      if (!socket.destroyed) socket.write(Buffer.from(bytes));
     });
+    socket.on("data", (chunk) => core.host.receive(id, new Uint8Array(chunk)));
     const gone = () => {
-      if (connections.delete(id) && !page.isDestroyed()) page.send("agent:close", id);
+      if (sockets.delete(id)) core.host.release(id);
     };
     socket.on("close", gone);
     socket.on("error", gone);
@@ -111,40 +182,18 @@ function register(ipcMain, fromApp, app, { host, isHost } = {}) {
     });
   }
 
-  /**
-   * A window that had the service on has gone: the next one that has it takes the endpoint over,
-   * with the connections of the one that went closed — what they were talking about was there.
-   */
-  function handOver(gone) {
-    const at = wanting.indexOf(gone);
-    if (at >= 0) wanting.splice(at, 1);
-    if (page !== gone) return;
-    const next = wanting.find((one) => !one.isDestroyed());
-    if (next === undefined) {
-      stop();
-      return;
-    }
-    dropConnections();
-    page = next;
-  }
-
-  function want(sender) {
-    if (wanting.includes(sender)) return;
-    wanting.push(sender);
-    sender.once("destroyed", () => handOver(sender));
-  }
-
-  async function start(sender) {
-    if (server !== undefined) {
-      want(sender);
-      return { ok: true, endpoint: address };
-    }
+  async function start() {
+    if (server !== undefined) return { ok: true, endpoint: address };
     const where = endpoint();
+    const refused = (error) => {
+      core.host.setEndpoint({ running: false, failure: error });
+      return { ok: false, error };
+    };
     if (!isPipe(where)) {
       fs.mkdirSync(path.dirname(where), { recursive: true, mode: 0o700 });
       if (fs.existsSync(where)) {
         if (await answers(where)) {
-          return { ok: false, error: "Another copy of ByteRipper holds the agent endpoint." };
+          return refused("Another copy of ByteRipper holds the agent endpoint.");
         }
         // A socket nobody answers on is a copy that went without cleaning up.
         fs.unlinkSync(where);
@@ -152,9 +201,7 @@ function register(ipcMain, fromApp, app, { host, isHost } = {}) {
     }
     return new Promise((resolve) => {
       const listening = net.createServer(adopt);
-      listening.once("error", (error) =>
-        resolve({ ok: false, error: String(error.message ?? error) })
-      );
+      listening.once("error", (error) => resolve(refused(String(error.message ?? error))));
       listening.listen(where, () => {
         if (!isPipe(where)) {
           try {
@@ -165,29 +212,97 @@ function register(ipcMain, fromApp, app, { host, isHost } = {}) {
         }
         server = listening;
         address = where;
-        page = sender;
         enabled = true;
         listening.on("error", () => undefined);
-        want(sender);
+        core.host.setEndpoint({ running: true, endpoint: where });
         resolve({ ok: true, endpoint: where });
       });
     });
   }
 
-  // The switch: the page says whether the service is on, and is told whether the endpoint opened.
-  // A window of the workspace turning it on has the Agent window's page made, which opens the
-  // endpoint (Design/DESKTOP_WINDOWS.md, D7d); the service runs there, whatever window is open.
-  ipcMain.handle("agent:enable", async (event, on) => {
+  // The switch: a page says whether the service is on, and is told whether the endpoint opened.
+  // The service is the app's: it goes on whatever window or tab closes, until the switch is
+  // turned off or the app quits.
+  let switching = Promise.resolve();
+  ipcMain.handle("agent:enable", (event, on) => {
     if (!fromApp(event)) return { ok: false, error: "Not the app's page." };
-    if (on === true) {
-      if (host !== undefined && !isHost(event.sender)) {
-        host();
-        return { ok: true, hosted: true };
-      }
-      return start(event.sender);
+    // One at a time: two windows coming up with the switch on open the endpoint once.
+    const turn = switching.then(() => {
+      if (on === true) return start();
+      stop();
+      return { ok: true };
+    });
+    switching = turn.then(
+      () => undefined,
+      () => undefined
+    );
+    return turn;
+  });
+
+  // What the service is doing, for the page that asks and from then on whenever it changes.
+  ipcMain.handle("agent:status", (event) => {
+    if (!fromApp(event)) return undefined;
+    watch(statusWatchers, event.sender);
+    return core.host.status();
+  });
+  // The log and the tools' statistics, for the Agent tab, and from then on as they change.
+  ipcMain.handle("agent:log", (event) => {
+    if (!fromApp(event)) return undefined;
+    watch(logWatchers, event.sender);
+    return core.host.logState();
+  });
+  ipcMain.on("agent:clearLog", (event) => {
+    if (fromApp(event)) core.host.clearLog();
+  });
+  ipcMain.on("agent:resetToolStats", (event) => {
+    if (fromApp(event)) core.host.resetToolStats();
+  });
+
+  // The tools, as a window of the workspace describes them: what `tools/list` answers. Kept, so
+  // the service answers with them before any window has come up.
+  ipcMain.on("agent:catalogue", (event, given) => {
+    if (!fromApp(event)) return;
+    const checked = checkedCatalogue(given);
+    if (checked === undefined) return;
+    core.offer(checked);
+    try {
+      catalogue?.write(checked);
+    } catch {
+      // Not kept: the next start waits for a window to describe them again.
     }
-    stop();
-    return { ok: true };
+  });
+
+  // A window of the workspace says what it holds; it runs the calls sent to it, and goes.
+  ipcMain.on("agent:runner", (event, runner) => {
+    if (!fromApp(event) || runner === null || typeof runner !== "object") return;
+    if (!Array.isArray(runner.ids) || typeof runner.focusedAt !== "number") return;
+    const page = event.sender;
+    const key = String(page.id);
+    if (!runners.has(key)) {
+      runners.set(key, page);
+      page.once("destroyed", () => {
+        runners.delete(key);
+        core.router.gone(key);
+      });
+    }
+    core.router.said(key, { ids: runner.ids.map(String), focusedAt: runner.focusedAt });
+  });
+  ipcMain.on("agent:answer", (event, id, answer) => {
+    if (fromApp(event)) core.router.answered(Number(id), answer);
+  });
+  ipcMain.on("agent:failed", (event, id, how, message) => {
+    if (!fromApp(event)) return;
+    const kind = how === "tool" || how === "cancelled" ? how : "other";
+    core.router.failed(Number(id), kind, String(message));
+  });
+  ipcMain.on("agent:progress", (event, id, progress, total, message) => {
+    if (!fromApp(event)) return;
+    core.router.progressed(
+      Number(id),
+      Number(progress),
+      total === undefined || total === null ? undefined : Number(total),
+      typeof message === "string" ? message : undefined
+    );
   });
 
   // A document's id for the agent, one counter for every window: `d1`, `d2`… named once in the
@@ -195,15 +310,6 @@ function register(ipcMain, fromApp, app, { host, isHost } = {}) {
   let nextDocument = 1;
   ipcMain.on("agent:mint", (event) => {
     event.returnValue = fromApp(event) ? nextDocument++ : 0;
-  });
-
-  ipcMain.on("agent:send", (event, id, bytes) => {
-    if (!fromApp(event)) return;
-    connections.get(id)?.write(Buffer.from(bytes));
-  });
-  ipcMain.on("agent:end", (event, id) => {
-    if (!fromApp(event)) return;
-    connections.get(id)?.end();
   });
 
   // What a client is configured with: the app's own executable run as Node, over the relay.
@@ -289,7 +395,8 @@ function register(ipcMain, fromApp, app, { host, isHost } = {}) {
     }
   }
 
-  app.on("will-quit", stop);
+  app.on("will-quit", () => stop());
+  return core;
 }
 
-module.exports = { register, expand };
+module.exports = { register, expand, checkedCatalogue };

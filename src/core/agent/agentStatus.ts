@@ -25,3 +25,27 @@ export function agentStatusText(service: {
       return L("Connections: %1$@.", service.connections);
   }
 }
+
+/**
+ * The Agent tab's title: the name and the state of the agent's connections, which the tab says in
+ * place of a status line.
+ *
+ * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.tabTitle
+ */
+export function agentTabTitle(service: {
+  readonly available: boolean;
+  readonly failure: string | undefined;
+  readonly running: boolean;
+  readonly connections: number;
+}): string {
+  if (!service.available || service.failure !== undefined) return L("Agent — not started");
+  if (!service.running) return L("Agent — off");
+  switch (service.connections) {
+    case 0:
+      return L("Agent — waiting for a connection");
+    case 1:
+      return L("Agent — connected");
+    default:
+      return L("Agent — %1$@ connections", service.connections);
+  }
+}

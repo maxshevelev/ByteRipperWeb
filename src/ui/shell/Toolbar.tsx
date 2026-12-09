@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { agentStatusText } from "@/core/agent/agentStatus";
 import { MenuCommandID, toolCommand } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
@@ -68,7 +68,6 @@ import {
 } from "@/state/workspaceStore";
 import { TOOLS } from "@/tools/registry";
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
-import { SettingsDialog } from "@/ui/settings/SettingsDialog";
 import { activateTool } from "@/ui/shell/activateTool";
 import { pasteFromClipboard } from "@/ui/shell/clipboardCommands";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
@@ -79,8 +78,8 @@ import { revertItem } from "@/ui/shell/paneMenus";
 import { publishMenuCommands, runKeyAction } from "@/ui/shell/shortcutDispatcher";
 import { ToolbarView } from "@/ui/shell/ToolbarView";
 import {
+  appTabToolbarItems,
   identicalBadgeAfter,
-  notesToolbarItems,
   paneLayoutOffer,
   type ToolbarContext,
   type ToolbarItemId,
@@ -1234,20 +1233,28 @@ export function useShellToolbar(toolbar: ToolbarState, run: RunToolbar): boolean
 const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
 
 /**
- * The Annotations tab's toolbar in the desktop shell, handed to the window's one toolbar as a dump's
- * is: Back and Forward at the left, where the dumps' tabs have them; the help book and the Agent
- * button while the agent service is on at the right.
+ * The toolbar and the menu items of a tab of the app's own in the desktop shell — the Annotations,
+ * the Agent, Intel CPUID Lookup — handed to the window's one toolbar as a dump's is: the dumps'
+ * items, what acts on a dump disabled (`appTabToolbarItems`).
  *
+ * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.prepare
  * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController
  * @upstream-differs Back and Forward stay disabled: the notes are not yet a stop of the dumps' tabs'
  *   navigation (Design/GAPS.md, G130)
  */
-export function NotesToolbar() {
+export function AppTabToolbar({
+  kind,
+  onSettings,
+}: {
+  readonly kind: "notes" | "agent" | "cpuid";
+  /** Settings…, which the page shows. */
+  readonly onSettings: () => void;
+}) {
   const agent = useStore(agentService.store);
   useStore(settingsStore);
-  useStore(agentAnnotationStore);
+  const unseenNotes = useStore(agentAnnotationStore).unseen.size;
   const typing = useStore(textFocusStore).field !== undefined;
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const notes = kind === "notes";
 
   // The menu bar over this tab is the app's, as over any (`desktop/appMenu.cjs`): what this page
   // can run of it is said here, by the app's ids, and the rest is greyed while it is in front.
@@ -1264,36 +1271,43 @@ export function NotesToolbar() {
       {
         label: L("Settings…"),
         command: MenuCommandID.settings,
-        onSelect: () => setSettingsOpen(true),
+        onSelect: onSettings,
       },
       {
         label: L("Undo"),
         command: MenuCommandID.undo,
-        disabled: !typing && !canUndoRemoval(),
+        disabled: !typing && !(notes && canUndoRemoval()),
         onSelect: () => {
-          if (!undoInTextField(false)) undoRemoval();
+          if (!undoInTextField(false) && notes) undoRemoval();
         },
       },
       {
         label: L("Redo"),
         command: MenuCommandID.redo,
-        disabled: !typing && !canRedoRemoval(),
+        disabled: !typing && !(notes && canRedoRemoval()),
         onSelect: () => {
-          if (!undoInTextField(true)) redoRemoval();
+          if (!undoInTextField(true) && notes) redoRemoval();
         },
       },
-      // The system's editing commands, for the note form's fields.
+      // The system's editing commands, for the fields.
       { label: L("Cut", { context: "edit" }), command: MenuCommandID.cut, onSelect: () => {} },
       { label: L("Copy"), command: MenuCommandID.copy, onSelect: () => {} },
       { label: L("Paste"), command: MenuCommandID.paste, onSelect: () => {} },
       {
         label: L("Select All"),
         command: MenuCommandID.selectAll,
+        disabled: !typing && !notes,
         onSelect: () => {
-          if (!selectAllInTextField()) selectAnnotations(orderedAnnotations().map((one) => one.id));
+          if (!selectAllInTextField() && notes) {
+            selectAnnotations(orderedAnnotations().map((one) => one.id));
+          }
         },
       },
-      { label: L("Annotations"), command: MenuCommandID.notes, onSelect: () => {} },
+      {
+        label: L("Annotations"),
+        command: MenuCommandID.notes,
+        onSelect: () => ownWindows?.open("notes"),
+      },
       ...(agentService.isAvailable
         ? ([
             {
@@ -1313,8 +1327,8 @@ export function NotesToolbar() {
     ]);
   });
   const actions = new Map<string, () => void>();
-  const items = notesToolbarItems(agent.running || agent.failure !== undefined).map(
-    (id, index): ToolbarStateItem => ({ id, key: `${id}${index}`, disabled: false })
+  const items = appTabToolbarItems(agent.running || agent.failure !== undefined).map(
+    ({ id, enabled }, index): ToolbarStateItem => ({ id, key: `${id}${index}`, disabled: !enabled })
   );
   const toolbar: ToolbarState = {
     items,
@@ -1326,15 +1340,16 @@ export function NotesToolbar() {
     forward: false,
     previousDifference: false,
     nextDifference: false,
-    unseenNotes: 0,
+    unseenNotes,
     agent: agentToolbarState(agent, false),
     layout: { label: "", toolTip: "", stacked: false },
     minimap: false,
   };
   const run: RunToolbar = (command, arg) => {
     if (command === "agent") agentService.toggleWindow();
+    else if (command === "notes") desktopOwnWindows()?.open("notes");
     else if (command === "menu") actions.get(arg ?? "")?.();
   };
   useShellToolbar(toolbar, run);
-  return <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />;
+  return null;
 }

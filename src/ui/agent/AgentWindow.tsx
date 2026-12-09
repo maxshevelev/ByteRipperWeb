@@ -9,6 +9,7 @@ import {
 import { isRunning } from "@/core/agent/agentServer";
 import { agentStatusText } from "@/core/agent/agentStatus";
 import { sectionsOf } from "@/core/agent/agentToolCatalogue";
+import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
 import { agentService } from "@/state/agent/agentService";
 import { closeLargeDetail, toggleLargeDetail } from "@/state/largeDetailStore";
@@ -25,6 +26,7 @@ import {
 } from "@/ui/agent/AgentTableHead";
 import { AgentToolsPage } from "@/ui/agent/AgentToolsPage";
 import { DockPanelHeader } from "@/ui/fragments/DockPanelHeader";
+import { HelpButton } from "@/ui/help/HelpButton";
 import { AgentGlyph } from "@/ui/shell/ToolbarIcons";
 import { ToolDetail } from "@/ui/toolPanel/ToolDetail";
 
@@ -54,7 +56,21 @@ import { ToolDetail } from "@/ui/toolPanel/ToolDetail";
  * @upstream-differs a panel in the dock rather than a window of its own
  */
 // help: window.agent
-export function AgentWindow({ onSettings }: { readonly onSettings: () => void }) {
+export function AgentWindow({
+  onSettings,
+  inTab = false,
+}: {
+  readonly onSettings: () => void;
+  /**
+   * A tab of its own beside the dumps (the desktop shell's): the tab's title says the connections,
+   * so no line above the lists says them again — only why the service could not start — and the
+   * help book sits at the right of the pages' row.
+   *
+   * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.refresh
+   * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.buildContent
+   */
+  readonly inTab?: boolean;
+}) {
   const state = useStore(agentService.store);
   const [selected, setSelected] = useState<number | undefined>(undefined);
   const [page, setPage] = useState<AgentPageName>("log");
@@ -172,23 +188,29 @@ export function AgentWindow({ onSettings }: { readonly onSettings: () => void })
   };
 
   return (
-    <section className="agent-window" aria-label={L("Agent")} ref={window_}>
-      <DockPanelHeader
-        glyph={<AgentGlyph connected={state.connections > 0} />}
-        title={L("Agent")}
-        closeLabel={L("Close the Agent")}
-        onClose={() => agentService.setWindowOpen(false)}
-      >
-        <span
-          className={
-            state.failure === undefined ? "agent-window-status" : "agent-window-status agent-bad"
-          }
-          role="status"
-          title={status}
+    <section
+      className={inTab ? "agent-window agent-window-tab" : "agent-window"}
+      aria-label={L("Agent")}
+      ref={window_}
+    >
+      {inTab ? null : (
+        <DockPanelHeader
+          glyph={<AgentGlyph connected={state.connections > 0} />}
+          title={L("Agent")}
+          closeLabel={L("Close the Agent")}
+          onClose={() => agentService.setWindowOpen(false)}
         >
-          {status}
-        </span>
-      </DockPanelHeader>
+          <span
+            className={
+              state.failure === undefined ? "agent-window-status" : "agent-window-status agent-bad"
+            }
+            role="status"
+            title={status}
+          >
+            {status}
+          </span>
+        </DockPanelHeader>
+      )}
       <div className="agent-pages">
         <div className="tab-strip" role="tablist" aria-label={L("Page")}>
           {PAGES.map((one) => (
@@ -204,6 +226,17 @@ export function AgentWindow({ onSettings }: { readonly onSettings: () => void })
             </button>
           ))}
         </div>
+        {inTab ? (
+          <>
+            {state.failure !== undefined || !agentService.isAvailable ? (
+              <span className="agent-window-status agent-bad" role="status" title={status}>
+                {status}
+              </span>
+            ) : null}
+            <span className="agent-spacer" />
+            <HelpButton link={topicLink(TOPIC.agent)} />
+          </>
+        ) : null}
       </div>
       {page === "tools" ? (
         <AgentToolsPage

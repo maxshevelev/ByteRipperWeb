@@ -371,8 +371,14 @@ function register({
    * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.instance
    * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowController
-   * @upstream-differs the agent, the help and the CPUID lookup are windows of their own (D7); the
-   *   annotations are a tab beside the dumps, as upstream's (`OWN_TABS`)
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.show
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.isOpen
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showAgentWindow
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showCPUIDLookupWindow
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.appTabAnchor
+   * @upstream-differs the help is a window of its own (D7); the annotations, the agent and the
+   *   CPUID lookup are tabs beside the dumps, as upstream's (`OWN_TABS`)
    */
   const own = new Map();
   let ownFramesHeld;
@@ -402,10 +408,11 @@ function register({
   /**
    * Opens the app's window of `kind`, or brings forward the one there is, and has it show
    * `message` (the help's page, an annotation): what a page asks for with Help ▸ …, Window ▸ …
-   * With `shown` false the window is made, when it is not there, without coming on screen: the
-   * Agent window's page is where the agent service runs, whether or not anyone looks at it.
-   * Answers the window. The annotations are a tab (`OWN_TABS`): made beside `asker`, the tab they
-   * were asked from, or the one in front, as upstream's `show(tabbedWith:)` does.
+   * With `shown` false the window is made, when it is not there, without coming on screen.
+   * Answers the window. The annotations, the agent and the CPUID lookup are tabs (`OWN_TABS`):
+   * one of each, brought forward where it is — in whichever window that is — and otherwise made
+   * beside `asker`, the tab it was asked from, or the one in front, as upstream's
+   * `show(tabbedWith:)` does; with no window of the workspace, a window of its own.
    *
    * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.show
    */
@@ -421,8 +428,8 @@ function register({
       if (message !== undefined) there.webContents.send("own:show", message);
       return there;
     }
-    // The annotations open as a tab beside the one in front, as upstream's do, not a window of
-    // their own (the owner's decision, 2026-12-09).
+    // A tab beside the one in front, as upstream's are, not a window of its own (the owner's
+    // decisions, 2026-12-09).
     const beside = !OWN_TABS.includes(kind)
       ? undefined
       : asker !== undefined && !asker.isDestroyed() && asker.own === undefined
@@ -447,16 +454,6 @@ function register({
           );
     const window = createOwn(kind, bounds, message, shown);
     own.set(kind, window);
-    // The agent service runs in the Agent window's page: closing the window puts it out of sight,
-    // and the service goes on. Only the app's quit, which destroys it, ends it.
-    if (kind === "agent") {
-      window.on("close", (event) => {
-        if (leaving) return;
-        event.preventDefault();
-        rememberOwnFrame(kind, window);
-        window.hide();
-      });
-    }
     window.on("focus", () => {
       // A Mac's one menu bar stays the workspace window's in front, whose commands it runs.
       if (process.platform === "darwin") {
@@ -466,7 +463,7 @@ function register({
     });
     window.on("moved", () => rememberOwnFrame(kind, window));
     window.on("resized", () => rememberOwnFrame(kind, window));
-    if (kind !== "agent") window.on("close", () => rememberOwnFrame(kind, window));
+    window.on("close", () => rememberOwnFrame(kind, window));
     window.on("closed", () => {
       if (own.get(kind) === window) own.delete(kind);
     });
@@ -882,7 +879,7 @@ function register({
  */
 const OWN_KINDS = ["help", "notes", "agent", "cpuid"];
 /** The app's own kinds that open as a tab beside the workspace's, not a window of their own. */
-const OWN_TABS = ["notes"];
+const OWN_TABS = ["notes", "agent", "cpuid"];
 
 module.exports = {
   register,

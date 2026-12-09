@@ -421,6 +421,55 @@
         part("path", { d: "M8.7 5.6h3M4.3 10.1h7.4M4.3 12h4.9" });
         return svg;
       };
+      /** A 13-pixel line picture of `parts` — `[tag, attributes]` — in the strip's ink. */
+      const linePicture = (parts, width = "1.2") => {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        for (const [name, value] of Object.entries({
+          viewBox: "0 0 16 16",
+          width: "13",
+          height: "13",
+          "aria-hidden": "true",
+          fill: "none",
+          stroke: "currentColor",
+          "stroke-width": width,
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        }))
+          svg.setAttribute(name, value);
+        for (const [tag, attributes] of parts) {
+          const element = document.createElementNS(ns, tag);
+          for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+          svg.append(element);
+        }
+        return svg;
+      };
+      const agentGlyph = (connected) =>
+        linePicture(
+          [
+            ["path", { d: "M5.8 1.6 V4.6 M10.2 1.6 V4.6" }],
+            [
+              "path",
+              {
+                d: "M4 4.6 H12 V7.4 A4 4 0 0 1 4 7.4 Z",
+                fill: connected ? "currentColor" : "none",
+              },
+            ],
+            ["path", { d: "M8 11.4 V14.4" }],
+          ],
+          "1.4"
+        );
+      const cpuidGlyph = () =>
+        linePicture([
+          ["rect", { x: "4", y: "4", width: "8", height: "8", rx: "1" }],
+          ["rect", { x: "6.5", y: "6.5", width: "3", height: "3", rx: "0.4" }],
+          [
+            "path",
+            {
+              d: "M6 1.8V4M8 1.8V4M10 1.8V4M6 12v2.2M8 12v2.2M10 12v2.2M1.8 6H4M1.8 8H4M1.8 10H4M12 6h2.2M12 8h2.2M12 10h2.2",
+            },
+          ],
+        ]);
       const render = (given) => {
         state = given;
         document.documentElement.lang = state.words.lang ?? "en";
@@ -466,8 +515,13 @@
           const title = document.createElement("span");
           title.className = "title";
           title.textContent = tab.title;
-          // The annotations' picture (upstream's `heart.text.square`, src/ui/notes/NotesGlyph.tsx).
+          // The app's own tabs' pictures: the annotations' (upstream's `heart.text.square`,
+          // src/ui/notes/NotesGlyph.tsx), the agent's plug, filled while connected
+          // (src/ui/shell/ToolbarIcons.tsx, `AgentGlyph`), and the lookup's processor
+          // (src/ui/cpuidLookup/CpuidGlyph.tsx).
           if (tab.own === "notes") title.prepend(notesGlyph());
+          else if (tab.own === "agent") title.prepend(agentGlyph(tab.connected === true));
+          else if (tab.own === "cpuid") title.prepend(cpuidGlyph());
           const close = document.createElement("button");
           close.className = "shut";
           close.title = state.words.closeTab;

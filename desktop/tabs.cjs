@@ -216,8 +216,12 @@ function makeFrames({
       tabs: frame.tabs.map((page) => ({
         id: page.id,
         title: page.webContents.isDestroyed() ? "" : page.webContents.getTitle() || "ByteRipper",
-        // The annotations' tab wears their picture before the name, as upstream's does.
+        // The app's own tabs wear their picture before the name, as upstream's do; the Agent's
+        // is filled while an agent is connected (upstream's `tabSymbol`).
         ...(page.own === undefined ? {} : { own: page.own }),
+        ...(page.own === "agent"
+          ? { connected: page.toolbarState?.agent?.connected === true }
+          : {}),
       })),
       selected: frame.selected?.id,
       // The selected tab has a dialog up: the strip takes nothing until it goes.
@@ -1454,8 +1458,12 @@ function makeFrames({
      */
     setToolbarState(page, state) {
       if (page.destroyed || state === null || typeof state !== "object") return;
+      const connected = page.toolbarState?.agent?.connected === true;
       page.toolbarState = state;
       if (page.frame.selected === page) tellBar(page.frame);
+      if (page.own === "agent" && connected !== (state.agent?.connected === true)) {
+        refresh(page.frame);
+      }
     },
     /**
      * The app's zoom, for every strip: its tabs drawn at the page's size. The strip says its new

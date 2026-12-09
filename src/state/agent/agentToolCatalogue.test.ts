@@ -29,7 +29,7 @@ describe("the Tools page", () => {
     const service = new AgentService(undefined);
     const entries = service.catalogue();
     expect(entries.map((one) => one.tool.name)).toEqual(
-      service.server.tools.map((one) => one.name)
+      service.catalogueOffer().tools.map((one) => one.name)
     );
     const sections = sectionsOf(entries);
     expect(sections[0]?.title).toBe("Files and View");

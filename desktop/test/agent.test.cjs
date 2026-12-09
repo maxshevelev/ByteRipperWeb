@@ -1,5 +1,7 @@
-// The agent service's transport, through a real endpoint and the real relay: a fake page stands
-// where the renderer is and answers each line it is handed, as AgentKit would.
+// The agent service in the main process, through a real endpoint and the real relay: a fake
+// service answers each line it is handed where only the transport is tested, and the service built
+// from the app's TypeScript (`agent/agent-host.cjs`, `npm run build:agent`) where a call goes
+// through to the window that runs it.
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const { EventEmitter } = require("node:events");
@@ -11,8 +13,27 @@ const test = require("node:test");
 const { register } = require("../agent.cjs");
 const { endpoint, isPipe, launchesApp } = require("../agent-endpoint.cjs");
 
+/** A service that answers every line with an echo of it: the transport's test. */
+function echoService() {
+  return (_transport, _changed) => {
+    const sends = new Map();
+    const host = {
+      adopt: (id, send) => sends.set(id, send),
+      receive: (id, bytes) =>
+        sends.get(id)?.(new Uint8Array(Buffer.from(`echo:${Buffer.from(bytes).toString()}`))),
+      release: (id) => sends.delete(id),
+      setEndpoint: () => undefined,
+      status: () => ({}),
+      logState: () => ({ log: [], toolStats: {} }),
+      clearLog: () => undefined,
+      resetToolStats: () => undefined,
+    };
+    return { host, router: { gone: () => undefined }, offer: () => undefined };
+  };
+}
+
 /** An `ipcMain` that is an emitter with `handle`, and a page whose `send` is recorded. */
-function harness() {
+function harness(service = echoService()) {
   const ipc = new EventEmitter();
   const handlers = new Map();
   ipc.handle = (channel, handler) => handlers.set(channel, handler);
@@ -22,7 +43,7 @@ function harness() {
     send: (channel, ...args) => sent.emit(channel, ...args),
   });
   const app = Object.assign(new EventEmitter(), { isPackaged: false });
-  register(ipc, () => true, app);
+  register(ipc, () => true, app, { service });
   const event = { sender: page };
   return {
     sent,
@@ -58,18 +79,13 @@ test("the relay starts the app only when its client's configuration says so", ()
   assert.equal(launchesApp({ BYTERIPPER_LAUNCH: "yes" }), true);
 });
 
-test("a line goes from the relay to the page and the answer comes back", async () => {
+test("a line goes from the relay to the service and the answer comes back", async () => {
   const folder = temporary();
   const where = addressIn(folder);
   process.env.BYTERIPPER_AGENT_SOCKET = where;
-  const { sent, invoke, post } = harness();
+  const { invoke } = harness();
   try {
     assert.deepEqual(await invoke("agent:enable", true), { ok: true, endpoint: where });
-
-    // The page: each line the relay writes is answered with an echo of it.
-    sent.on("agent:data", (id, bytes) => {
-      post("agent:send", id, new Uint8Array(Buffer.from(`echo:${Buffer.from(bytes).toString()}`)));
-    });
 
     const relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
       env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
@@ -197,83 +213,174 @@ test("the page reads a file it opened by path with the service off, and lists no
   }
 });
 
-// Design/DESKTOP_WINDOWS.md, D1: the endpoint is served by one window of several, and when that
-// window closes the next one that has the service on takes it over.
-test("the endpoint passes to the next window when the one it served closes", async () => {
+/** A page of the app: an emitter whose `send` is recorded, and which can be closed. */
+function fakePage(id) {
+  let destroyed = false;
+  const one = Object.assign(new EventEmitter(), {
+    id,
+    sent: [],
+    isDestroyed: () => destroyed,
+    send: (channel, ...args) => {
+      one.sent.push(channel);
+      one.emit(`sent:${channel}`, ...args);
+    },
+    destroy: () => {
+      destroyed = true;
+      one.emit("destroyed");
+    },
+  });
+  return one;
+}
+
+/** Asks `request` of the service through the real relay, and waits for the answer with `id`. */
+async function throughRelay(lines, id) {
+  const relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  let text = "";
+  const answer = new Promise((resolve) => {
+    relay.stdout.on("data", (chunk) => {
+      text += chunk.toString();
+      for (const line of text.split("\n")) {
+        if (line.trim() === "") continue;
+        const message = JSON.parse(line);
+        if (message.id === id) resolve(message);
+      }
+    });
+  });
+  for (const line of lines) relay.stdin.write(`${JSON.stringify(line)}\n`);
+  const reply = await answer;
+  relay.stdin.end();
+  await new Promise((resolve) => relay.once("exit", resolve));
+  return reply;
+}
+
+const INITIALIZE = {
+  jsonrpc: "2.0",
+  id: 1,
+  method: "initialize",
+  params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test" } },
+};
+const INITIALIZED = { jsonrpc: "2.0", method: "notifications/initialized" };
+
+// The owner's decision, 2026-12-09: the service is the app's, run in the main process, and goes
+// on whatever window closes — the one that turned it on among them.
+test("the service goes on when the window that turned it on closes", async () => {
   const folder = temporary();
   const where = addressIn(folder);
   process.env.BYTERIPPER_AGENT_SOCKET = where;
   const ipc = new EventEmitter();
   const handlers = new Map();
   ipc.handle = (channel, handler) => handlers.set(channel, handler);
-  const page = (name) => {
-    let destroyed = false;
-    const one = Object.assign(new EventEmitter(), {
-      name,
-      sent: [],
-      isDestroyed: () => destroyed,
-      send: (channel) => one.sent.push(channel),
-      destroy: () => {
-        destroyed = true;
-        one.emit("destroyed");
-      },
-    });
-    return one;
-  };
-  const first = page("first");
-  const second = page("second");
-  register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }));
+  register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }), {
+    service: echoService(),
+  });
+  const first = fakePage(1);
   const enable = (sender, on) => handlers.get("agent:enable")({ sender }, on);
-  const connectAndWait = async (to) => {
-    const socket = net.connect(where);
-    await new Promise((resolve) => socket.once("connect", resolve));
-    for (let tries = 0; tries < 50 && !to.sent.includes("agent:connection"); tries++) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    socket.destroy();
-  };
+  const answers = () =>
+    new Promise((resolve) => {
+      const probe = net.connect(where);
+      probe.once("connect", () => {
+        probe.destroy();
+        resolve(true);
+      });
+      probe.once("error", () => resolve(false));
+    });
   try {
     assert.deepEqual(await enable(first, true), { ok: true, endpoint: where });
-    assert.deepEqual(await enable(second, true), { ok: true, endpoint: where });
-    await connectAndWait(first);
-    assert.equal(first.sent.includes("agent:connection"), true);
-    assert.equal(second.sent.includes("agent:connection"), false);
-
     first.destroy();
-    await connectAndWait(second);
-    assert.equal(second.sent.includes("agent:connection"), true, "the second window serves now");
-
-    second.destroy();
-    assert.equal(
-      await new Promise((resolve) => {
-        const probe = net.connect(where);
-        probe.once("connect", () => {
-          probe.destroy();
-          resolve(true);
-        });
-        probe.once("error", () => resolve(false));
-      }),
-      false,
-      "with no window left that wants it, the endpoint closes"
-    );
+    assert.equal(await answers(), true, "the endpoint stays open");
+    await enable(fakePage(2), false);
+    assert.equal(await answers(), false, "the switch turned off closes it");
   } finally {
-    await enable(first, false);
     delete process.env.BYTERIPPER_AGENT_SOCKET;
     fs.rmSync(folder, { recursive: true, force: true });
   }
 });
 
-// D7d: the service runs in the Agent window's page; a window of the workspace has it made.
-test("a window of the workspace turning the service on has the Agent window's page made", async () => {
+// D7d: a call goes to the window that holds the document it names; the tools are those the
+// windows described, and the log is the service's, told to the page that shows it.
+test("a call is run by the window holding its document, and logged by the service", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  process.env.BYTERIPPER_AGENT_SOCKET = where;
   const ipc = new EventEmitter();
   const handlers = new Map();
   ipc.handle = (channel, handler) => handlers.set(channel, handler);
-  const app = Object.assign(new EventEmitter(), { isPackaged: false });
-  let made = 0;
-  register(ipc, () => true, app, { host: () => made++, isHost: () => false });
-  const answer = await handlers.get("agent:enable")({ sender: {} }, true);
-  assert.deepEqual(answer, { ok: true, hosted: true });
-  assert.equal(made, 1);
+  const kept = [];
+  register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }), {
+    catalogue: { read: () => undefined, write: (value) => kept.push(value) },
+  });
+  const front = fakePage(1);
+  const behind = fakePage(2);
+  const viewer = fakePage(3);
+  const post = (sender, channel, ...args) => ipc.emit(channel, { sender }, ...args);
+  try {
+    post(front, "agent:catalogue", {
+      info: { name: "byteripper", version: "test" },
+      instructions: "Test.",
+      tools: [
+        {
+          name: "bytes",
+          description: "Reads bytes.",
+          inputSchema: { type: "object" },
+          annotations: { readOnly: true, destructive: false, idempotent: true },
+        },
+      ],
+    });
+    assert.equal(kept.length, 1, "the tools are kept for the next start");
+    post(front, "agent:runner", { ids: ["d1"], focusedAt: 20 });
+    post(behind, "agent:runner", { ids: ["d2"], focusedAt: 10 });
+    // The window behind runs what it is sent, and answers.
+    behind.on("sent:agent:call", (call) => {
+      post(behind, "agent:answer", call.id, {
+        kind: "json",
+        value: { ran: call.tool, document: call.values.document },
+      });
+    });
+    front.on("sent:agent:call", (call) => post(front, "agent:failed", call.id, "tool", "wrong"));
+    assert.deepEqual(await handlers.get("agent:log")({ sender: viewer }), {
+      log: [],
+      toolStats: {},
+    });
+    assert.deepEqual(await handlers.get("agent:enable")({ sender: front }, true), {
+      ok: true,
+      endpoint: where,
+    });
+
+    const listed = await throughRelay(
+      [INITIALIZE, INITIALIZED, { jsonrpc: "2.0", id: 2, method: "tools/list" }],
+      2
+    );
+    assert.deepEqual(
+      listed.result.tools.map((one) => one.name),
+      ["bytes"]
+    );
+    const called = await throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "bytes", arguments: { document: "d2" } },
+        },
+      ],
+      3
+    );
+    assert.equal(called.result.isError ?? false, false);
+    assert.deepEqual(JSON.parse(called.result.content[0].text), { ran: "bytes", document: "d2" });
+    for (let tries = 0; tries < 50 && !viewer.sent.includes("agent:log"); tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(viewer.sent.includes("agent:log"), true, "the page showing the log is told");
+  } finally {
+    await handlers.get("agent:enable")({ sender: front }, false);
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 // Upstream's `AgentUITests.testTheRelayHandedOutIsTheInstalledCopyOfThisBuildsHelper`, the shell's
@@ -293,7 +400,9 @@ test("a document's id comes from one counter for every window", () => {
   const minted = [];
   const ipc = new EventEmitter();
   ipc.handle = () => undefined;
-  register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }));
+  register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }), {
+    service: echoService(),
+  });
   for (let i = 0; i < 3; i++) {
     const event = { sender: {} };
     ipc.emit("agent:mint", event);

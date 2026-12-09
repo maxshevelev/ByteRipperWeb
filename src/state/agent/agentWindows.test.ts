@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AgentArguments } from "@/core/agent/agentArguments";
+import { documentsFrontToBack, type Runner, windowToRun } from "@/core/agent/agentHost";
 import { AgentToolError, jsonAnswer } from "@/core/agent/agentTool";
 import { AgentDesk } from "@/state/agent/agentDesk";
-import { documentsFrontToBack, type Runner, windowToRun } from "@/state/agent/agentWindows";
 import { openEmptyInPane, workspaceStore } from "@/state/workspaceStore";
 
 const windows: [string, Runner][] = [

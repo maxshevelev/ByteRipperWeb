@@ -1,0 +1,547 @@
+import type { AgentArguments } from "@/core/agent/agentArguments";
+import { AgentConnection } from "@/core/agent/agentConnection";
+import { type AgentCallRecord, AgentServer } from "@/core/agent/agentServer";
+import {
+  type AgentAnswer,
+  type AgentCall,
+  AgentCancelled,
+  type AgentTool,
+  type AgentToolAnnotations,
+  AgentToolError,
+  jsonAnswer,
+} from "@/core/agent/agentTool";
+import { type AgentToolStats, addToStats } from "@/core/agent/agentToolCatalogue";
+import type { Json } from "@/core/agent/json";
+import type { AgentServerInfo } from "@/core/agent/mcpProtocol";
+
+// The timers the service keeps time with, which the core's ES2023 lib does not declare: they exist
+// in every place it runs — a page, and the shell's main process.
+declare const setTimeout: (callback: () => void, ms?: number) => unknown;
+declare const clearTimeout: (timer: unknown) => void;
+declare const setInterval: (callback: () => void, ms?: number) => unknown;
+declare const clearInterval: (timer: unknown) => void;
+
+/**
+ * The agent service itself, apart from any page (the owner's decision, 2026-12-09: the service is
+ * the app's, and a window or a tab only shows it). It holds the connections an agent's relay
+ * makes, answers them through the protocol, and keeps the log, the tools' statistics and whether
+ * an agent is at work. It runs where the app's logic runs: the desktop shell's main process
+ * (`desktop/agent.cjs`), or a page that is the whole app — a test's.
+ *
+ * Its tools are handed in. In the shell each one's `run` goes to the window that holds the
+ * documents ({@link AgentRouter}); a page that is the whole app hands its own tools.
+ *
+ * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService
+ * @upstream-differs only the service's half: its tools run in the windows of the workspace
+ */
+
+/** How many calls the log keeps. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.logLimit */
+export const AGENT_LOG_LIMIT = 500;
+
+/**
+ * How long the service stays active after the last running call has ended, in milliseconds.
+ *
+ * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.activityHold
+ */
+export const AGENT_ACTIVITY_HOLD = 2000;
+
+/** What the toolbar's mark, the settings and the Agent tab's title say of the service. */
+export interface AgentHostStatus {
+  /** Whether the endpoint is open. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.isRunning */
+  readonly running: boolean;
+  /** Why the endpoint could not be opened. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.failure */
+  readonly failure: string | undefined;
+  /** Where the endpoint is, while it is open. */
+  readonly endpoint: string | undefined;
+  /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.connectionCount */
+  readonly connections: number;
+  /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.isActive */
+  readonly active: boolean;
+}
+
+/** What the Agent tab lists: the calls made, and how each tool has been used. */
+export interface AgentHostLog {
+  /** The calls made, oldest first, at most {@link AGENT_LOG_LIMIT} of them. */
+  readonly log: readonly AgentCallRecord[];
+  /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.toolStats */
+  readonly toolStats: Readonly<Record<string, AgentToolStats>>;
+}
+
+/** A tool as the protocol lists it: everything but the code that runs it. */
+export interface AgentToolDescriptor {
+  readonly name: string;
+  readonly title?: string | undefined;
+  readonly description: string;
+  readonly inputSchema: Json;
+  readonly annotations: AgentToolAnnotations;
+}
+
+/** What the service answers `initialize` and `tools/list` with, as the app's pages describe it. */
+export interface AgentCatalogueOffer {
+  readonly info: AgentServerInfo;
+  readonly instructions: string;
+  readonly tools: readonly AgentToolDescriptor[];
+}
+
+/** A tool's description alone, as it crosses to the service. */
+export function describeTool(tool: AgentToolDescriptor): AgentToolDescriptor {
+  return {
+    name: tool.name,
+    ...(tool.title === undefined ? {} : { title: tool.title }),
+    description: tool.description,
+    inputSchema: tool.inputSchema,
+    annotations: { ...tool.annotations },
+  };
+}
+
+/** The timers the service keeps time with; a test's own. */
+export interface AgentClock {
+  setTimeout(run: () => void, milliseconds: number): unknown;
+  clearTimeout(timer: unknown): void;
+}
+
+const SYSTEM_CLOCK: AgentClock = {
+  setTimeout: (run, milliseconds) => setTimeout(run, milliseconds),
+  clearTimeout: (timer) => clearTimeout(timer),
+};
+
+export class AgentHost {
+  private server: AgentServer;
+  private offered = "";
+  private readonly connections = new Map<number, AgentConnection>();
+  /**
+   * The connections whose client has sent a message. A socket alone is not an agent: Claude
+   * Desktop, starting its servers, launches the relay, abandons it a second later for a fresh one,
+   * and leaves the first running with its pipes open. That relay connects and never speaks, and
+   * counting it showed two agents where there was one.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.clients
+   */
+  private readonly clients = new Set<number>();
+  private statusNow: AgentHostStatus = {
+    running: false,
+    failure: undefined,
+    endpoint: undefined,
+    connections: 0,
+    active: false,
+  };
+  private logNow: AgentHostLog = { log: [], toolStats: {} };
+  private activityEnd: unknown;
+  private readonly callListeners = new Set<(record: AgentCallRecord) => void>();
+
+  /**
+   * @param changed told whenever the status or the log has changed, with which
+   * @param clock the timers the activity is held with
+   */
+  private readonly changed: (what: "status" | "log") => void;
+  private readonly clock: AgentClock;
+
+  constructor(
+    changed: (what: "status" | "log") => void = () => undefined,
+    clock: AgentClock = SYSTEM_CLOCK
+  ) {
+    this.changed = changed;
+    this.clock = clock;
+    this.server = new AgentServer({ info: { name: "byteripper", version: "" }, tools: [] });
+  }
+
+  /**
+   * The server the connections made from now on answer through. A connection already open keeps
+   * the one it was made with: the tools do not change while the app runs, and the same tools offered
+   * again change nothing.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.server
+   */
+  serve(options: {
+    readonly info: AgentServerInfo;
+    readonly instructions: string;
+    readonly tools: readonly AgentTool[];
+  }): void {
+    const key = JSON.stringify({
+      info: options.info,
+      instructions: options.instructions,
+      tools: options.tools.map(describeTool),
+    });
+    if (key === this.offered) return;
+    this.offered = key;
+    this.server = new AgentServer(options);
+  }
+
+  /** Whether any tools have been handed in. */
+  get serves(): boolean {
+    return this.server.tools.length > 0;
+  }
+
+  status(): AgentHostStatus {
+    return this.statusNow;
+  }
+
+  logState(): AgentHostLog {
+    return this.logNow;
+  }
+
+  /** The endpoint opened, closed, or could not be opened. */
+  setEndpoint(endpoint: {
+    readonly running: boolean;
+    readonly endpoint?: string | undefined;
+    readonly failure?: string | undefined;
+  }): void {
+    if (!endpoint.running) this.closeAll();
+    this.setStatus({
+      running: endpoint.running,
+      endpoint: endpoint.running ? endpoint.endpoint : undefined,
+      failure: endpoint.failure,
+      ...(endpoint.running ? {} : { connections: 0, active: false }),
+    });
+    if (!endpoint.running) {
+      this.clock.clearTimeout(this.activityEnd);
+      this.activityEnd = undefined;
+    }
+  }
+
+  // MARK: - Connections
+
+  /**
+   * A connection to the service over whatever carries the bytes — the shell's endpoint, or a
+   * test's own.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.connect
+   */
+  connect(send: (line: Uint8Array) => void, onFirstMessage?: () => void): AgentConnection {
+    return new AgentConnection(
+      this.server,
+      send,
+      (record) => this.record(record),
+      onFirstMessage,
+      (record) => this.record(record)
+    );
+  }
+
+  /** A connection taken by the endpoint, under the id it was given there. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.adopt */
+  adopt(id: number, send: (line: Uint8Array) => void): void {
+    this.connections.set(
+      id,
+      this.connect(send, () => {
+        if (!this.connections.has(id)) return;
+        this.clients.add(id);
+        this.setStatus({ connections: this.clients.size });
+      })
+    );
+  }
+
+  receive(id: number, bytes: Uint8Array): void {
+    this.connections.get(id)?.receive(bytes);
+  }
+
+  release(id: number): void {
+    this.connections.get(id)?.close();
+    if (!this.connections.delete(id)) return;
+    this.clients.delete(id);
+    this.setStatus({ connections: this.clients.size });
+  }
+
+  /** Every connection closed: the endpoint has stopped. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.stop */
+  closeAll(): void {
+    for (const connection of this.connections.values()) connection.close();
+    this.connections.clear();
+    this.clients.clear();
+    if (this.statusNow.connections !== 0) this.setStatus({ connections: 0 });
+  }
+
+  // MARK: - The log
+
+  /** Hears every call once it is over; returns the way to stop. */
+  onCall(listener: (record: AgentCallRecord) => void): () => void {
+    this.callListeners.add(listener);
+    return () => this.callListeners.delete(listener);
+  }
+
+  /**
+   * A call into the log: a running one at the bottom, and a finished one in the place of its
+   * running record, so a request the tool is still working on is in the log from the moment it
+   * arrives and its row does not move when it ends. A running record that arrives after its call
+   * has finished is dropped.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.record
+   */
+  record(record: AgentCallRecord): void {
+    const running = record.outcome.kind === "running";
+    const state = this.logNow;
+    const index = state.log.findIndex((one) => one.id === record.id);
+    let log: readonly AgentCallRecord[];
+    if (index >= 0) {
+      if (running) return;
+      log = state.log.map((one, at) => (at === index ? record : one));
+    } else {
+      log = [...state.log, record];
+    }
+    if (log.length > AGENT_LOG_LIMIT) log = log.slice(log.length - AGENT_LOG_LIMIT);
+    this.logNow = {
+      toolStats: running
+        ? state.toolStats
+        : { ...state.toolStats, [record.tool]: addToStats(state.toolStats[record.tool], record) },
+      log,
+    };
+    this.changed("log");
+    if (!running) for (const listener of this.callListeners) listener(record);
+    this.noteActivity();
+  }
+
+  /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.clearLog */
+  clearLog(): void {
+    this.logNow = { ...this.logNow, log: [] };
+    this.changed("log");
+  }
+
+  /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.resetToolStats */
+  resetToolStats(): void {
+    this.logNow = { ...this.logNow, toolStats: {} };
+    this.changed("log");
+  }
+
+  /**
+   * Active from now, and until {@link AGENT_ACTIVITY_HOLD} after the last running call has ended.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.noteActivity
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.activityEnd
+   */
+  private noteActivity(): void {
+    this.clock.clearTimeout(this.activityEnd);
+    this.activityEnd = undefined;
+    if (!this.statusNow.active) this.setStatus({ active: true });
+    if (this.logNow.log.some(isStillRunning)) return;
+    this.activityEnd = this.clock.setTimeout(() => {
+      this.activityEnd = undefined;
+      this.setStatus({ active: false });
+    }, AGENT_ACTIVITY_HOLD);
+  }
+
+  private setStatus(change: Partial<AgentHostStatus>): void {
+    const next = { ...this.statusNow, ...change };
+    if (
+      next.running === this.statusNow.running &&
+      next.failure === this.statusNow.failure &&
+      next.endpoint === this.statusNow.endpoint &&
+      next.connections === this.statusNow.connections &&
+      next.active === this.statusNow.active
+    ) {
+      return;
+    }
+    this.statusNow = next;
+    this.changed("status");
+  }
+}
+
+const isStillRunning = (record: AgentCallRecord): boolean => record.outcome.kind === "running";
+
+// MARK: - The windows that run the calls
+
+/** What a window of the workspace says of itself: its documents' ids, and when it was in front. */
+export interface Runner {
+  readonly ids: readonly string[];
+  readonly focusedAt: number;
+}
+
+/** A call sent to the window that is to run it. */
+export interface RunnerCall {
+  readonly id: number;
+  readonly tool: string;
+  readonly values: { readonly [key: string]: Json };
+  readonly answerBound: number;
+}
+
+/** How a call fails where it ran: refused by the tool, withdrawn, or anything else. */
+export type RunnerFailure = "tool" | "cancelled" | "other";
+
+/** How the router reaches the windows. */
+export interface RunnerTransport {
+  call(runner: string, call: RunnerCall): void;
+  cancel(runner: string, id: number): void;
+}
+
+/**
+ * Where the service's calls run (`Design/DESKTOP_WINDOWS.md`, D7d): in the window of the workspace
+ * that holds the document a call names, or the one in front; `documents` in every window, put
+ * together front to back. Each window says what it holds, and runs what it is sent against its own
+ * documents.
+ *
+ * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.place
+ * @upstream-differs a call is sent to the window that holds its document, which looks it up
+ */
+export class AgentRouter {
+  private readonly runners = new Map<string, Runner>();
+  private readonly pending = new Map<
+    number,
+    {
+      readonly runner: string;
+      readonly call: AgentCall;
+      readonly resolve: (answer: AgentAnswer) => void;
+      readonly reject: (error: Error) => void;
+      readonly watch: unknown;
+    }
+  >();
+  private nextCall = 1;
+
+  private readonly transport: RunnerTransport;
+
+  constructor(transport: RunnerTransport) {
+    this.transport = transport;
+  }
+
+  /** A window said what it holds. */
+  said(runner: string, said: Runner): void {
+    this.runners.set(runner, { ids: [...said.ids], focusedAt: said.focusedAt });
+  }
+
+  /** A window has gone: the calls it was running fail. */
+  gone(runner: string): void {
+    this.runners.delete(runner);
+    for (const [id, one] of this.pending) {
+      if (one.runner !== runner) continue;
+      this.settle(id);
+      one.reject(new AgentToolError("The window the call ran in was closed while it ran."));
+    }
+  }
+
+  /** The windows of the workspace, the one in front first. */
+  frontToBack(): [string, Runner][] {
+    return [...this.runners.entries()].sort(
+      ([, one], [, other]) => other.focusedAt - one.focusedAt
+    );
+  }
+
+  async route(tool: string, call: AgentCall): Promise<AgentAnswer> {
+    const windows = this.frontToBack();
+    if (tool === "documents" && windows.length > 0) {
+      const answers = await Promise.all(
+        windows.map(([runner]) => this.runIn(runner, "documents", call).catch(() => undefined))
+      );
+      return jsonAnswer({ documents: documentsFrontToBack(answers) });
+    }
+    return this.runIn(windowToRun(windows, call.arguments), tool, call);
+  }
+
+  answered(id: number, answer: AgentAnswer): void {
+    const one = this.settle(id);
+    one?.resolve(answer);
+  }
+
+  failed(id: number, how: RunnerFailure, message: string): void {
+    const one = this.settle(id);
+    one?.reject(
+      how === "tool"
+        ? new AgentToolError(message)
+        : how === "cancelled"
+          ? new AgentCancelled()
+          : new Error(message)
+    );
+  }
+
+  progressed(id: number, progress: number, total?: number, message?: string): void {
+    this.pending.get(id)?.call.progress(progress, total, message);
+  }
+
+  /** Has window `runner` run `call`, and waits for its answer. */
+  private runIn(runner: string, tool: string, call: AgentCall): Promise<AgentAnswer> {
+    const id = this.nextCall++;
+    return new Promise<AgentAnswer>((resolve, reject) => {
+      // A call the client withdraws is withdrawn where it runs.
+      const watch = setInterval(() => {
+        if (!call.signal.aborted) return;
+        clearInterval(watch);
+        if (this.pending.has(id)) this.transport.cancel(runner, id);
+      }, 200);
+      this.pending.set(id, { runner, call, resolve, reject, watch });
+      this.transport.call(runner, {
+        id,
+        tool,
+        values: call.arguments.values,
+        answerBound: call.arguments.answerBound,
+      });
+    });
+  }
+
+  private settle(id: number) {
+    const one = this.pending.get(id);
+    if (one === undefined) return undefined;
+    this.pending.delete(id);
+    clearInterval(one.watch);
+    return one;
+  }
+}
+
+/**
+ * The window a call is run in: the one holding the documents it names, or the one in front.
+ * Two documents in two windows are refused: a comparison is made within one window.
+ */
+export function windowToRun(
+  windows: readonly (readonly [string, Runner])[],
+  args: AgentArguments
+): string {
+  const front = windows[0];
+  if (front === undefined) throw new AgentToolError("No window of ByteRipper is open.");
+  const named = ["document", "against"].flatMap((name) => {
+    const id = args.get(name);
+    return typeof id === "string" ? [id] : [];
+  });
+  const holders = named.map((id) => windows.find(([, runner]) => runner.ids.includes(id))?.[0]);
+  const [first, second] = holders;
+  if (first !== undefined && second !== undefined && first !== second) {
+    throw new AgentToolError(
+      `${named[0]} and ${named[1]} are open in different windows of ByteRipper, and a ` +
+        "comparison is made within one window. Ask the person to bring them into one window."
+    );
+  }
+  return first ?? second ?? front[0];
+}
+
+/**
+ * Every window's `documents`, front to back: each window a tab of its own, numbered from the
+ * front, and the front one's focus the focus.
+ *
+ * @upstream ByteRipperApp/Agent/AgentHostTools.swift#AgentHostTools.documents
+ * @upstream-differs each window answers for its own documents, and the answers are put together
+ */
+export function documentsFrontToBack(answers: readonly (AgentAnswer | undefined)[]): Json[] {
+  const documents: Json[] = [];
+  answers.forEach((answer, index) => {
+    if (answer?.kind !== "json") return;
+    const listed = (answer.value as { documents?: unknown }).documents;
+    if (!Array.isArray(listed)) return;
+    for (const entry of listed as { [key: string]: Json }[]) {
+      const one: { [key: string]: Json } = { ...entry };
+      if (one.tab !== undefined) one.tab = index + 1;
+      if (index > 0) delete one.focused;
+      documents.push(one);
+    }
+  });
+  return documents;
+}
+
+/**
+ * The service as the desktop shell's main process runs it: the host, its router, and the tools the
+ * app's pages describe, each run by the router.
+ *
+ * @web-only the shell's; upstream's service and windows share one process
+ */
+export function shellService(
+  transport: RunnerTransport,
+  changed: (what: "status" | "log") => void
+): {
+  readonly host: AgentHost;
+  readonly router: AgentRouter;
+  readonly offer: (catalogue: AgentCatalogueOffer) => void;
+} {
+  const host = new AgentHost(changed);
+  const router = new AgentRouter(transport);
+  const offer = (catalogue: AgentCatalogueOffer) =>
+    host.serve({
+      info: catalogue.info,
+      instructions: catalogue.instructions,
+      tools: catalogue.tools.map((tool) => ({
+        ...describeTool(tool),
+        run: (call: AgentCall) => router.route(tool.name, call),
+      })),
+    });
+  return { host, router, offer };
+}

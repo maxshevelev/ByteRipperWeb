@@ -1,11 +1,11 @@
 # Intel CPUID Lookup
 
-> A [[edition:panel||window]] that searches the table of Intel processors by CPUID, model, S-SPEC, code name or stepping — the same table the FIT panel names processors from.
+> A [[edition:panel||tab]] that searches the table of Intel processors by CPUID, model, S-SPEC, code name or stepping — the same table the FIT panel names processors from.
 
 @covers window.cpuid-lookup
 @covers menu.window.cpuid-lookup
 
-**Window ▸ Intel CPUID Lookup** [[edition:opens the lookup as a panel over the panes, with a pill in the dock along the bottom edge ([[topic:fragments|Fragment Panels]]); asked for again, it raises the panel. **Esc** in an empty search field, the pill or the ⌄ in the panel's header folds it into the pill, and ✕ on the pill closes it. The lookup belongs to no dump||opens a window of its own, which belongs to no dump and can stay open beside them. There is one such window for the whole application, whichever window it is opened from; asked for again, it comes forward]]. It answers the questions a bench asks about a processor: which CPUID a chip with a given S-SPEC has, which models stand behind the CPUID of a microcode, and which other processors the same microcode update serves.
+**Window ▸ Intel CPUID Lookup** [[edition:opens the lookup as a panel over the panes, with a pill in the dock along the bottom edge ([[topic:fragments|Fragment Panels]]); asked for again, it raises the panel. **Esc** in an empty search field, the pill or the ⌄ in the panel's header folds it into the pill, and ✕ on the pill closes it. The lookup belongs to no dump||opens it as a tab beside the dumps' tabs, or brings it forward where it is open already. There is one such tab for the whole application; it belongs to no dump]]. It answers the questions a bench asks about a processor: which CPUID a chip with a given S-SPEC has, which models stand behind the CPUID of a microcode, and which other processors the same microcode update serves.
 
 ## Searching
 
@@ -17,7 +17,7 @@ Clicking a column title sorts the table by that column; a second click reverses 
 
 ## A CPUID typed whole
 
-When the query is exactly one CPUID, everything the table knows about it is shown above the models: the code names, the steppings, the product family, the segment, the cores and the number of models. **Shared microcode** lists the microcode updates that also serve other CPUIDs through their extended signature table, with each update's revision and date; a click on one of those CPUIDs looks it up. For CPUIDs added to the table from Intel's own documents, **Notes** and **Sources** give the reasoning (in English) and the pages each fact was read from, with the quoted line; a click on a page opens it in [[edition:a new tab||the browser]]. Where the table lists no models for the CPUID, this is all the [[edition:panel||window]] shows. A CPUID the table has no entry for, but which a microcode update names, is still shown with the updates that serve it.
+When the query is exactly one CPUID, everything the table knows about it is shown above the models: the code names, the steppings, the product family, the segment, the cores and the number of models. **Shared microcode** lists the microcode updates that also serve other CPUIDs through their extended signature table, with each update's revision and date; a click on one of those CPUIDs looks it up. For CPUIDs added to the table from Intel's own documents, **Notes** and **Sources** give the reasoning (in English) and the pages each fact was read from, with the quoted line; a click on a page opens it in [[edition:a new tab||the browser]]. Where the table lists no models for the CPUID, this is all the [[edition:panel||tab]] shows. A CPUID the table has no entry for, but which a microcode update names, is still shown with the updates that serve it.
 
 ## Copying
 

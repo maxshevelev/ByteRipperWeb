@@ -1957,3 +1957,9 @@
 "The unsaved edits in %1$@ will be lost, and %2$@ will take its place." = "Несохранённые правки в %1$@ будут потеряны, а его место займёт %2$@.";
 "Revert to Saved?" = "Вернуться к сохранённой версии?";
 "Every unsaved edit to %1$@ will be discarded." = "Все несохранённые правки в %1$@ будут отброшены.";
+/* The Agent tab's title, which says the state of the connections: copied word for word from upstream. */
+"Agent — not started" = "Агент — не запущен";
+"Agent — off" = "Агент — выключен";
+"Agent — waiting for a connection" = "Агент — ожидание подключения";
+"Agent — connected" = "Агент — подключён";
+"Agent — %1$@ connections" = "Агент — подключений: %1$@";

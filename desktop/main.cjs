@@ -314,6 +314,9 @@ function holderOf(contents) {
   return window?.webContents === contents ? window : null;
 }
 
+/** Where the agent service keeps the tools the pages last described (`agent.cjs`). */
+const agentCatalogueFile = () => path.join(app.getPath("userData"), "agent-tools.json");
+
 /** Where the app's menus are kept between runs (`appMenu.cjs`). */
 const menuShapeFile = () => path.join(app.getPath("userData"), "menu-shape.json");
 
@@ -907,11 +910,14 @@ app.whenReady().then(() => {
     fromApp,
     () => void windows.quit()
   );
-  // The agent service runs in the Agent window's page (D7d): it is made, out of sight, when a
-  // window turns the service on, and only that page holds the endpoint.
+  // The agent service is the app's, and runs here, apart from every window and tab (the owner's
+  // decision, 2026-12-09): a window turns it on, and it goes on whatever is closed. The tools the
+  // pages last described are kept, so it answers before a window has come up.
   agent.register(ipcMain, fromApp, app, {
-    host: () => windows.openOwn("agent", undefined, false)?.webContents,
-    isHost: (contents) => windows.ownKindOf(BrowserWindow.fromWebContents(contents)) === "agent",
+    catalogue: {
+      read: () => JSON.parse(fs.readFileSync(agentCatalogueFile(), "utf8")),
+      write: (value) => fs.writeFileSync(agentCatalogueFile(), JSON.stringify(value)),
+    },
   });
 
   // Files handed to the app (`handedFiles.cjs`): what came before the windows were up, and

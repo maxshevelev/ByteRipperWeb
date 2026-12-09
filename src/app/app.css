@@ -7186,6 +7186,14 @@ body[data-pulling-panel] * {
   padding: 6px 10px;
 }
 
+/* The Agent tab's: one row, the pages, why the service could not start when it could not, and the
+   help book at the right (upstream's tab, 2026-12-09). */
+.agent-window-tab > .agent-pages {
+  align-items: center;
+  gap: 12px;
+  padding-top: 10px;
+}
+
 .agent-mark-col-range {
   font-variant-numeric: tabular-nums;
 }

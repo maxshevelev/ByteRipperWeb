@@ -6448,7 +6448,6 @@
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.logScrollToTopForTesting": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.logVisibleRows": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.numberOfRows": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
-        "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.refresh": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.setFollowsForTesting": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.shownArguments": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.shownDetails": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
@@ -6586,7 +6585,6 @@
         "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testSelectAllSelectsEveryCard": "n/a — a flow test of the React panel, which the project has no runner for (G24); the state it drives is tested in agentAnnotationOrder.test.ts",
         "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testShiftSelectsARunAndCommandOneCard": "n/a — a flow test of the React panel, which the project has no runner for (G24); the state it drives is tested in agentAnnotationOrder.test.ts",
         "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testTheCardsFollowTheZoomWhileTheWindowIsOpen": "n/a — React draws the cards at the page's zoom whenever it changes",
-        "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testTheWindowsToolbarHasBackForwardHelpAndTheAgentButton": "n/a — the panel has a header with its own help button, no toolbar and no tab; the window's toolbar keeps Back and Forward in view over it",
         "ByteRipperTests/AgentDiffToolsTests.swift#AgentDiffToolsTests.testRevealDiffInTheInactivePaneActivatesItAndGoesFromItsCaret": "n/a — `bringForward` in AppShell makes the pane active, but the effect is the shell's, which no test mounts (G24)",
         "ByteRipperTests/AgentServiceTests.swift#AgentServiceTests.testRevealInTheInactivePaneOfAComparisonActivatesIt": "n/a — `bringForward` in AppShell makes the pane active, but the effect is the shell's, which no test mounts (G24)",
         "ByteRipperApp/Agent/AgentAnnotationCards.swift#AnnotationNewTag.*": "n/a — AppKit's drawn view: the New tag is a span on the card's top edge, its shape and colour CSS",
@@ -6597,6 +6595,19 @@
         "ByteRipperTests/AgentRelayInstallTests.swift#*": "n/a — tests AgentRelayInstall, which is n/a",
         "ByteRipperTests/AgentRelayTests.swift#*": "n/a — the relay is the shell's (desktop/relay.cjs), outside src/, which the anchor check reads; its three tests are ported in desktop/test/relay.test.cjs against a stand-in app over an endpoint of the test's own"
       }
+    },
+    {
+      "swift": "ByteRipperApp/Window/AppTabWindow",
+      "web": [
+        "src/ui/shell/toolbarModel.ts",
+        "src/ui/shell/Toolbar.tsx",
+        "src/app/OwnWindow.tsx",
+        "desktop/windows.cjs",
+        "desktop/tabs.cjs",
+        "desktop/tabstrip.html"
+      ],
+      "status": "in-progress",
+      "note": "The app's tabs — Annotations, Agent, Intel CPUID Lookup — beside the dumps in the desktop shell (the owner's decisions, 2026-12-09): one of each, the dumps' toolbar with what acts on a dump disabled (AppTabToolbar), their pictures on the strip. In a browser they are panels of the dock. Their places in the workspace, and the title in the toolbar while one stands alone, are G130."
     },
     {
       "swift": "ByteRipperApp/Notes",
@@ -6643,8 +6654,6 @@
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.canNavigateForward": "n/a — the toolbar's Back and Forward, which stay in view over the raised panel, and the Back and Forward keys walk the one history (`navigateBack`, `navigateForward`)",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.navigateBack": "n/a — the toolbar's Back and Forward, which stay in view over the raised panel, and the Back and Forward keys walk the one history (`navigateBack`, `navigateForward`)",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.navigateForward": "n/a — the toolbar's Back and Forward, which stay in view over the raised panel, and the Back and Forward keys walk the one history (`navigateBack`, `navigateForward`)",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.toolbar": "n/a — the window's toolbar and its menu validation; the panel's header carries the help button, the Agent button and Back and Forward are the window toolbar's own",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.toolbarAllowedItemIdentifiers": "n/a — the window's toolbar and its menu validation; the panel's header carries the help button, the Agent button and Back and Forward are the window toolbar's own",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.validateMenuItem": "n/a — the window's toolbar and its menu validation; the panel's header carries the help button, the Agent button and Back and Forward are the window toolbar's own",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.validateToolbarItem": "n/a — the window's toolbar and its menu validation; the panel's header carries the help button, the Agent button and Back and Forward are the window toolbar's own",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.windowDidMiniaturize": "n/a — window delegate callbacks; the panel being folded is what takes it out of view (`syncPanel`)",

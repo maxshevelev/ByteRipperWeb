@@ -1958,3 +1958,9 @@
 "The unsaved edits in %1$@ will be lost, and %2$@ will take its place." = "Die ungesicherten Änderungen an %1$@ gehen verloren, und %2$@ tritt an seine Stelle.";
 "Revert to Saved?" = "Auf die gesicherte Version zurücksetzen?";
 "Every unsaved edit to %1$@ will be discarded." = "Alle ungesicherten Änderungen an %1$@ werden verworfen.";
+/* The Agent tab's title, which says the state of the connections: copied word for word from upstream. */
+"Agent — not started" = "Agent – nicht gestartet";
+"Agent — off" = "Agent – ausgeschaltet";
+"Agent — waiting for a connection" = "Agent – wartet auf eine Verbindung";
+"Agent — connected" = "Agent – verbunden";
+"Agent — %1$@ connections" = "Agent – Verbindungen: %1$@";

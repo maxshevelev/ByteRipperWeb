@@ -668,23 +668,16 @@ test("closing the last window of the workspace quits, taking the app's own windo
   assert.equal(made[1].isDestroyed(), true);
 });
 
-// D7d: the agent service runs in the Agent window's page.
-test("the Agent window can be made out of sight, and shown when asked for", () => {
-  const { made, windows } = harness();
-  windows.openOwn("agent", undefined, false);
-  assert.equal(made[0].visible, false);
-  windows.openOwn("agent", undefined, false);
-  assert.equal(made.length, 1);
-  windows.openOwn("agent");
-  assert.equal(made[0].visible, true);
-});
-
-test("closing the Agent window puts it out of sight: the service in its page goes on", () => {
+// The agent service is the app's, run apart from every window (the owner's decision, 2026-12-09):
+// the Agent window is one of each kind, and closing it closes it.
+// Upstream: AgentUITests (the Agent window, a tab of its own, closes as a tab).
+test("the Agent window is one for the app, and closing it closes it", () => {
   const { made, windows } = harness();
   windows.openOwn("agent");
+  windows.openOwn("agent");
+  assert.equal(made.length, 1, "asked for again, the one there is comes forward");
   made[0].close();
-  assert.equal(made[0].isDestroyed(), false);
-  assert.equal(made[0].visible, false);
+  assert.equal(made[0].isDestroyed(), true);
   windows.openOwn("agent");
-  assert.equal(made.length, 1, "the same window comes back");
+  assert.equal(made.length, 2, "made again once closed");
 });

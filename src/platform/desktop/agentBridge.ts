@@ -6,6 +6,16 @@
  * @web-only the desktop shell's; upstream has Foundation's sockets and files
  */
 
+import type {
+  AgentCatalogueOffer,
+  AgentHostLog,
+  AgentHostStatus,
+  Runner,
+  RunnerCall,
+  RunnerFailure,
+} from "@/core/agent/agentHost";
+import type { AgentAnswer } from "@/core/agent/agentTool";
+
 /** What a client is configured with: the app's own executable run as Node over the relay. */
 export interface AgentRelayInfo {
   /** Where the app listens. */
@@ -50,11 +60,17 @@ export interface AgentBridge {
     readonly error?: string;
   }>;
   info(): Promise<AgentRelayInfo | undefined>;
-  onConnection(callback: (id: number) => void): () => void;
-  onData(callback: (id: number, bytes: Uint8Array) => void): () => void;
-  onClose(callback: (id: number) => void): () => void;
-  send(id: number, bytes: Uint8Array): void;
-  end(id: number): void;
+  /**
+   * The endpoint's connections as bytes in and out, for a page that is the whole service — a
+   * test's. The desktop shell's service runs in its main process, and has none of these.
+   */
+  onConnection?(callback: (id: number) => void): () => void;
+  onData?(callback: (id: number, bytes: Uint8Array) => void): () => void;
+  onClose?(callback: (id: number) => void): () => void;
+  send?(id: number, bytes: Uint8Array): void;
+  end?(id: number): void;
+  /** The service the desktop shell runs, the app's, apart from any page. */
+  readonly service?: AgentServiceBridge;
   file(request: { readonly op: "stat"; readonly path: string }): Promise<AgentFileStat>;
   file(request: {
     readonly op: "list";
@@ -72,6 +88,31 @@ export interface AgentBridge {
    * (`Design/DESKTOP_WINDOWS.md`, D7d); an older shell has none, and the page counts on its own.
    */
   mint?(): number;
+}
+
+/**
+ * The agent service as the desktop shell runs it, in its main process (`desktop/agent.cjs`): a page
+ * hears what it is doing, describes the tools, and runs the calls it is sent.
+ */
+export interface AgentServiceBridge {
+  status(): Promise<AgentHostStatus | undefined>;
+  onStatus(callback: (status: AgentHostStatus) => void): () => void;
+  log(): Promise<AgentHostLog | undefined>;
+  onLog(callback: (log: AgentHostLog) => void): () => void;
+  clearLog(): void;
+  resetToolStats(): void;
+  catalogue(offer: AgentCatalogueOffer): void;
+  runner(runner: Runner): void;
+  onCall(callback: (call: RunnerCall) => void): () => void;
+  onCancel(callback: (id: number) => void): () => void;
+  answer(id: number, answer: AgentAnswer): void;
+  failed(id: number, how: RunnerFailure, message: string): void;
+  progress(
+    id: number,
+    progress: number,
+    total: number | undefined,
+    message: string | undefined
+  ): void;
 }
 
 /** The bridge, where the page runs in the desktop shell; nothing in a browser. */

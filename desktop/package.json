@@ -5,11 +5,11 @@
   "private": true,
   "main": "main.cjs",
   "scripts": {
-    "web": "npm --prefix .. run build && node copy-web.mjs",
+    "web": "npm --prefix .. run build && npm --prefix .. run build:agent && node copy-web.mjs",
     "start": "npm run web && node devDockTypes.cjs && electron .",
     "open": "node devDockTypes.cjs && electron .",
     "dist:win": "npm run web && electron-builder --win --x64 --config electron-builder.config.cjs",
-    "test": "node --test test/*.test.cjs"
+    "test": "npm --prefix .. run build:agent && node --test test/*.test.cjs"
   },
   "devDependencies": {
     "electron": "^44.5.0",
@@ -30,6 +30,7 @@
       "update.cjs",
       "release-key.cjs",
       "agent.cjs",
+      "agent/agent-host.cjs",
       "windows.cjs",
       "tabs.cjs",
       "appMenu.cjs",

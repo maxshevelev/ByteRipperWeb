@@ -74,16 +74,26 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
 ];
 
 /**
- * The Annotations tab's toolbar: Back and Forward at the left, where the dumps' tabs have them; the
- * help book and, while the agent service is on, the Agent button at the right.
+ * The toolbar of a tab of the app's own — the Annotations, the Agent, Intel CPUID Lookup — in the
+ * desktop shell: the dumps' items, item for item, so the bar keeps its shape whichever tab is in
+ * front, with what acts on a dump disabled. The Annotations button, the help book and the Agent
+ * button (while the service is on) work; Back and Forward are the Annotations' own, and stay
+ * disabled while the notes are not a stop of the dumps' navigation (Design/GAPS.md, G130).
  *
- * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.toolbarDefaultItemIdentifiers
- * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.syncAgentItem
+ * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar
+ * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.toolbarDefaultItemIdentifiers
+ * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.toolbar
+ * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.syncAgentItem
+ * @upstream ByteRipperApp/Window/AppTabWindow.swift#InactiveToolbarTarget
  */
-export function notesToolbarItems(agent = false): ToolbarItemId[] {
-  return agent
-    ? ["historyNavigation", "flexibleSpace", "help", "space", "agentWindow"]
-    : ["historyNavigation", "flexibleSpace", "help"];
+export function appTabToolbarItems(
+  agent = false
+): { readonly id: ToolbarItemId; readonly enabled: boolean }[] {
+  const working: readonly ToolbarItemId[] = ["notes", "help", "agentWindow"];
+  return toolbarItems(false, false, agent, true).map((id) => ({
+    id,
+    enabled: working.includes(id),
+  }));
 }
 
 /**

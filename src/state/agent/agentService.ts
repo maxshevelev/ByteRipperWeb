@@ -1,7 +1,14 @@
 import type { AgentArguments } from "@/core/agent/agentArguments";
 import type { RelayCommand } from "@/core/agent/agentClientConfiguration";
-import { AgentConnection } from "@/core/agent/agentConnection";
-import { type AgentCallRecord, AgentServer, isRunning } from "@/core/agent/agentServer";
+import type { AgentConnection } from "@/core/agent/agentConnection";
+import {
+  type AgentCatalogueOffer,
+  AgentHost,
+  type AgentHostLog,
+  type AgentHostStatus,
+  describeTool,
+} from "@/core/agent/agentHost";
+import type { AgentCallRecord } from "@/core/agent/agentServer";
 import {
   type AgentAnswer,
   type AgentCall,
@@ -14,7 +21,6 @@ import {
   type AgentToolGroup,
   type AgentToolKind,
   type AgentToolStats,
-  addToStats,
   HOST_GROUPS,
 } from "@/core/agent/agentToolCatalogue";
 import { isObject } from "@/core/agent/json";
@@ -66,21 +72,16 @@ import { appVersionText } from "@/ui/shell/appVersion";
  * another is picked, while an agent has to keep working whatever the left panel shows. It lives as
  * long as the page, and is off until the person switches it on in Settings.
  *
- * The page runs the protocol and the tools; the Electron shell only copies bytes between an
- * endpoint's connections and here (`desktop/agent.cjs`).
+ * The service itself — the endpoint's connections, the protocol, the log — is {@link AgentHost},
+ * the app's and no page's: the desktop shell runs it in its main process (`desktop/agent.cjs`),
+ * where it goes on whatever window or tab is closed (the owner's decision, 2026-12-09). A page
+ * there runs the calls it is sent against its documents, and shows what the service says. A page
+ * that is the whole app — a test's — runs its own host.
  *
  * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService
  */
 
-/** How many calls the log keeps. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.logLimit */
-export const AGENT_LOG_LIMIT = 500;
-
-/**
- * How long the service stays active after the last running call has ended, in milliseconds.
- *
- * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.activityHold
- */
-export const AGENT_ACTIVITY_HOLD = 2000;
+export { AGENT_ACTIVITY_HOLD, AGENT_LOG_LIMIT } from "@/core/agent/agentHost";
 
 /** What the Agent window and the status mark show. */
 export interface AgentServiceState {
@@ -239,21 +240,16 @@ export class AgentService {
   readonly refsTools: AgentRefsTools;
   readonly moduleTools: AgentModuleTools;
   private bridge: AgentBridge | undefined;
-  private readonly connections = new Map<number, AgentConnection>();
   /**
-   * The connections whose client has sent a message. A socket alone is not an agent: Claude
-   * Desktop, starting its servers, launches the relay, abandons it a second later for a fresh one,
-   * and leaves the first running with its pipes open. That relay connects and never speaks, and
-   * counting it showed two agents where there was one.
-   *
-   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.clients
+   * The service, where this page is the whole of it; in the desktop shell the main process holds
+   * the one the app has, and this one stays idle.
    */
-  private readonly clients = new Set<number>();
+  private readonly host = new AgentHost((what) => this.mirror(what));
+  private hostServed = false;
   private unsubscribe: (() => void)[] = [];
-  private builtServer: AgentServer | undefined;
+  private following: (() => void)[] = [];
   private builtCatalogue: readonly AgentToolEntry[] | undefined;
   private readonly modules: () => readonly ToolModule[];
-  private callListeners = new Set<(record: AgentCallRecord) => void>();
   /** The bounds as kept, before they are brought inside the choices this computer is offered. */
   private keptLimits: { files: number | undefined; memoryMiB: number | undefined } = {
     files: undefined,
@@ -291,23 +287,17 @@ export class AgentService {
   }
 
   /**
-   * Where this page's service stands among the desktop shell's windows (D7d): the Agent window's
-   * page holds the endpoint, the connections and the log, and has each call run by a window of
-   * the workspace — the one holding the document it names, or the one in front — which runs it
-   * against its own documents. A page outside the shell, a test's, is all of it at once.
+   * Where this page stands to the service (D7d). In the desktop shell the service is the main
+   * process's: a window of the workspace runs the calls it is sent against its own documents, and
+   * one of the app's own pages — the Agent tab, the annotations, the help — only shows what the
+   * service says. A page outside the shell, a test's, is all of it at once.
    *
    * @web-only upstream's service and documents are in one process
    */
-  get role(): "host" | "runner" | "whole" {
-    if (ownWindowKind() === "agent") return "host";
-    return desktopOwnWindows() !== undefined && ownWindowKind() === undefined ? "runner" : "whole";
+  get role(): "runner" | "view" | "whole" {
+    if (this.bridge?.service === undefined) return "whole";
+    return ownWindowKind() === undefined ? "runner" : "view";
   }
-
-  /**
-   * How the Agent window's page has a call run by the window that is to run it; nothing until
-   * `agentWindows.ts` says, and nothing outside the shell.
-   */
-  route: ((tool: string, call: AgentCall) => Promise<AgentAnswer>) | undefined;
 
   /**
    * Runs the call here, against this window's documents, as the service would — what a window of
@@ -403,26 +393,30 @@ export class AgentService {
   }
 
   /**
-   * Built once: the tools do not change while the app runs.
+   * What the service answers `initialize` and `tools/list` with: who it is, how its tools go
+   * together, and the tools.
    *
    * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.server
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.appVersion
    */
-  get server(): AgentServer {
-    this.builtServer ??= new AgentServer({
-      // @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.appVersion
+  catalogueOffer(): AgentCatalogueOffer {
+    return {
       info: { name: "byteripper", version: appVersionText(), title: "ByteRipper" },
       instructions: AGENT_INSTRUCTIONS,
-      tools: this.allTools().map((tool) =>
-        this.role === "host"
-          ? { ...tool, run: (call) => this.routed(tool.name, call) }
-          : this.trimming(this.labelling(this.noted(tool)))
-      ),
-    });
-    return this.builtServer;
+      tools: this.allTools().map(describeTool),
+    };
   }
 
-  private routed(tool: string, call: AgentCall): Promise<AgentAnswer> {
-    return this.route === undefined ? this.runHere(tool, call) : this.route(tool, call);
+  /** This page's own host serves this page's tools, built once. */
+  private serveHere(): void {
+    if (this.hostServed) return;
+    this.hostServed = true;
+    const offer = this.catalogueOffer();
+    this.host.serve({
+      info: offer.info,
+      instructions: offer.instructions,
+      tools: this.allTools().map((tool) => this.trimming(this.labelling(this.noted(tool)))),
+    });
   }
 
   /**
@@ -533,6 +527,7 @@ export class AgentService {
 
   /** Reads the switches left by the last visit, and opens the endpoint if the service was on. */
   async start(): Promise<void> {
+    this.follow(false);
     await this.readSettings();
     void this.loadRelay();
     // A switch turned in another window is turned in this one.
@@ -644,29 +639,27 @@ export class AgentService {
 
   private async open(): Promise<void> {
     const bridge = this.bridge;
-    // A window of the workspace has the Agent window's page made, which opens the endpoint; what
-    // the service is doing it is told from there (`agentWindows.ts`).
-    if (this.role === "runner") {
+    // The shell's service is the main process's: a page turns it on, and hears from it the
+    // endpoint and why it could not be opened (`follow`).
+    if (this.role !== "whole") {
       await bridge?.setEnabled(true);
       return;
     }
-    if (bridge === undefined || this.store.getSnapshot().running) return;
-    const outcome = await bridge.setEnabled(true);
+    const transport = bridge;
+    if (transport === undefined || this.store.getSnapshot().running) return;
+    const outcome = await transport.setEnabled(true);
     if (!outcome.ok) {
-      this.store.update((state) => ({ ...state, failure: outcome.error ?? "Could not open it." }));
+      this.host.setEndpoint({ running: false, failure: outcome.error ?? "Could not open it." });
       return;
     }
+    this.serveHere();
     this.unsubscribe = [
-      bridge.onConnection((id) => this.adopt(id)),
-      bridge.onData((id, bytes) => this.connections.get(id)?.receive(bytes)),
-      bridge.onClose((id) => this.release(id)),
+      transport.onConnection?.((id) => this.host.adopt(id, (line) => transport.send?.(id, line))) ??
+        (() => undefined),
+      transport.onData?.((id, bytes) => this.host.receive(id, bytes)) ?? (() => undefined),
+      transport.onClose?.((id) => this.host.release(id)) ?? (() => undefined),
     ];
-    this.store.update((state) => ({
-      ...state,
-      running: true,
-      failure: undefined,
-      endpoint: outcome.endpoint,
-    }));
+    this.host.setEndpoint({ running: true, endpoint: outcome.endpoint });
   }
 
   /**
@@ -676,134 +669,72 @@ export class AgentService {
    * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.stop
    */
   stop(): void {
-    if (this.role === "runner") {
+    if (this.role !== "whole") {
       if (this.store.getSnapshot().running) void this.bridge?.setEnabled(false);
       return;
     }
     for (const off of this.unsubscribe) off();
     this.unsubscribe = [];
-    for (const connection of this.connections.values()) connection.close();
-    this.connections.clear();
-    this.clients.clear();
     void this.bridge?.setEnabled(false);
-    clearTimeout(this.activityEnd);
-    this.activityEnd = undefined;
-    this.store.update((state) => ({
-      ...state,
-      active: false,
-      running: false,
-      failure: undefined,
-      endpoint: undefined,
-      connections: 0,
-    }));
+    this.host.setEndpoint({ running: false });
+  }
+
+  /**
+   * The shell's service, followed: what it is doing, and — with `log` — the calls it has taken,
+   * which only the Agent tab lists.
+   *
+   * @web-only the service is in another process
+   */
+  follow(log: boolean): void {
+    const service = this.bridge?.service;
+    if (service === undefined) return;
+    const status = (said: AgentHostStatus | undefined) => {
+      if (said !== undefined) this.store.update((state) => ({ ...state, ...said }));
+    };
+    const calls = (said: AgentHostLog | undefined) => {
+      if (said !== undefined) this.store.update((state) => ({ ...state, ...said }));
+    };
+    if (this.following.length === 0) {
+      this.following.push(service.onStatus(status));
+      void service.status().then(status);
+    }
+    if (log && this.following.length === 1) {
+      this.following.push(service.onLog(calls));
+      void service.log().then(calls);
+    }
+  }
+
+  /** This page's own host changed: the store says so. */
+  private mirror(what: "status" | "log"): void {
+    if (what === "status") {
+      const status = this.host.status();
+      this.store.update((state) => ({ ...state, ...status }));
+    } else {
+      const log = this.host.logState();
+      this.store.update((state) => ({ ...state, ...log }));
+    }
   }
 
   // MARK: - Connections
 
-  private adopt(id: number): void {
-    const bridge = this.bridge;
-    if (bridge === undefined || !this.store.getSnapshot().running) {
-      bridge?.end(id);
-      return;
-    }
-    this.connections.set(
-      id,
-      this.connect(
-        (line) => bridge.send(id, line),
-        () => {
-          if (!this.connections.has(id)) return;
-          this.clients.add(id);
-          this.store.update((state) => ({ ...state, connections: this.clients.size }));
-        }
-      )
-    );
-  }
-
-  private release(id: number): void {
-    this.connections.get(id)?.close();
-    if (!this.connections.delete(id)) return;
-    this.clients.delete(id);
-    this.store.update((state) => ({ ...state, connections: this.clients.size }));
-  }
-
   /**
-   * A connection to the service over whatever carries the bytes — the shell's pipe, or a test's
-   * own.
+   * A connection to this page's own service over whatever carries the bytes — a test's.
    *
    * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.connect
    */
   connect(send: (line: Uint8Array) => void, onFirstMessage?: () => void): AgentConnection {
-    return new AgentConnection(
-      this.server,
-      send,
-      (record) => this.record(record),
-      onFirstMessage,
-      (record) => this.record(record)
-    );
+    this.serveHere();
+    return this.host.connect(send, onFirstMessage);
   }
 
-  /** Hears every call once it is over; returns the way to stop. */
+  /** Hears every call this page's own service takes once it is over; returns the way to stop. */
   onCall(listener: (record: AgentCallRecord) => void): () => void {
-    this.callListeners.add(listener);
-    return () => this.callListeners.delete(listener);
-  }
-
-  /**
-   * A call into the log: a running one at the bottom, and a finished one in the place of its
-   * running record, so a request the tool is still working on is in the log from the moment it
-   * arrives and its row does not move when it ends. A running record that arrives after its call
-   * has finished is dropped.
-   *
-   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.record
-   */
-  private record(record: AgentCallRecord): void {
-    const running = record.outcome.kind === "running";
-    this.store.update((state) => {
-      const index = state.log.findIndex((one) => one.id === record.id);
-      let log: readonly AgentCallRecord[];
-      if (index >= 0) {
-        if (running) return state;
-        log = state.log.map((one, at) => (at === index ? record : one));
-      } else {
-        log = [...state.log, record];
-      }
-      if (log.length > AGENT_LOG_LIMIT) log = log.slice(log.length - AGENT_LOG_LIMIT);
-      return {
-        ...state,
-        toolStats: running
-          ? state.toolStats
-          : { ...state.toolStats, [record.tool]: addToStats(state.toolStats[record.tool], record) },
-        log,
-      };
-    });
-    if (!running) for (const listener of this.callListeners) listener(record);
-    this.noteActivity();
+    return this.host.onCall(listener);
   }
 
   /** A call into the log, as a connection would record it. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.recordForTesting */
   recordForTesting(record: AgentCallRecord): void {
-    this.record(record);
-  }
-
-  /** When the service stops being active, unless another call comes first. */
-  private activityEnd: ReturnType<typeof setTimeout> | undefined;
-
-  /**
-   * Active from now, and until {@link AGENT_ACTIVITY_HOLD} after the last running call has ended.
-   *
-   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.noteActivity
-   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.activityEnd
-   */
-  private noteActivity(): void {
-    clearTimeout(this.activityEnd);
-    this.activityEnd = undefined;
-    if (!this.store.getSnapshot().active)
-      this.store.update((state) => ({ ...state, active: true }));
-    if (this.store.getSnapshot().log.some(isRunning)) return;
-    this.activityEnd = setTimeout(() => {
-      this.activityEnd = undefined;
-      this.store.update((state) => ({ ...state, active: false }));
-    }, AGENT_ACTIVITY_HOLD);
+    this.host.record(record);
   }
 
   /** Asks the shell what a client is to be configured with. */
@@ -848,12 +779,14 @@ export class AgentService {
 
   /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.resetToolStats */
   resetToolStats(): void {
-    this.store.update((state) => ({ ...state, toolStats: {} }));
+    if (this.bridge?.service !== undefined) this.bridge.service.resetToolStats();
+    else this.host.resetToolStats();
   }
 
   /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.clearLog */
   clearLog(): void {
-    this.store.update((state) => ({ ...state, log: [] }));
+    if (this.bridge?.service !== undefined) this.bridge.service.clearLog();
+    else this.host.clearLog();
   }
 }
 

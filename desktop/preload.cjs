@@ -5,8 +5,8 @@
 // arrive as a user gesture, which a message over IPC is not.
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
-// The agent service's end of the page (Design/PORT_AGENT.md): the connections an agent's relay
-// makes, as bytes in and out, and files by path. No message is read here.
+// The agent service's end of the page (Design/PORT_AGENT.md): the service runs in the main
+// process, and a page shows what it says, turns its switch, and runs the calls it is sent.
 const listen = (channel, callback) => {
   const listener = (_event, ...args) => callback(...args);
   ipcRenderer.on(channel, listener);
@@ -22,13 +22,24 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   agent: {
     setEnabled: (on) => ipcRenderer.invoke("agent:enable", on),
     info: () => ipcRenderer.invoke("agent:info"),
-    onConnection: (callback) => listen("agent:connection", callback),
-    onData: (callback) => listen("agent:data", callback),
-    onClose: (callback) => listen("agent:close", callback),
-    send: (id, bytes) => ipcRenderer.send("agent:send", id, bytes),
-    end: (id) => ipcRenderer.send("agent:end", id),
     file: (request) => ipcRenderer.invoke("agent:file", request),
     mint: () => ipcRenderer.sendSync("agent:mint"),
+    service: {
+      status: () => ipcRenderer.invoke("agent:status"),
+      onStatus: (callback) => listen("agent:status", callback),
+      log: () => ipcRenderer.invoke("agent:log"),
+      onLog: (callback) => listen("agent:log", callback),
+      clearLog: () => ipcRenderer.send("agent:clearLog"),
+      resetToolStats: () => ipcRenderer.send("agent:resetToolStats"),
+      catalogue: (offer) => ipcRenderer.send("agent:catalogue", offer),
+      runner: (runner) => ipcRenderer.send("agent:runner", runner),
+      onCall: (callback) => listen("agent:call", callback),
+      onCancel: (callback) => listen("agent:cancel", callback),
+      answer: (id, answer) => ipcRenderer.send("agent:answer", id, answer),
+      failed: (id, how, message) => ipcRenderer.send("agent:failed", id, how, message),
+      progress: (id, progress, total, message) =>
+        ipcRenderer.send("agent:progress", id, progress, total, message),
+    },
   },
   // The full path of a file the person opened — through the picker, the file input or a drop —
   // which a page is never told; and that file read again by it.
