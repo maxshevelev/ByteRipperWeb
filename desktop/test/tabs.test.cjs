@@ -11,6 +11,7 @@ const {
   cycled,
   tabStep,
   STRIP_HEIGHT,
+  TOOLBAR_HEIGHT,
 } = require("../tabs.cjs");
 
 test("the strip takes the top of the frame and the selected page the rest", () => {
@@ -700,6 +701,14 @@ test("a drop that fails half way draws the tab back on its strip", async () => {
   electron.handlers.get("strip:drop")({ sender: frame.strip.webContents }, a.id, 10, 10);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(frame.strip.webContents.sent.at(-1)?.[0], "strip:state");
+});
+
+test("TOOLBAR_HEIGHT is the height the toolbar's page holds its band to", () => {
+  const css = require("node:fs").readFileSync(
+    require("node:path").join(__dirname, "../../src/app/app.css"),
+    "utf8"
+  );
+  assert.equal(TOOLBAR_HEIGHT, Number(css.match(/--shell-toolbar-height: (\d+)px;/)[1]));
 });
 
 test("STRIP_HEIGHT is the height the strip's measures add up to", () => {

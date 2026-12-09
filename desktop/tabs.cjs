@@ -27,7 +27,8 @@ const CASCADE = 26;
 const STRIP_ANSWER_MS = 300;
 /**
  * The toolbar's height in CSS pixels (T8), whatever it shows: its page holds its band to it
- * (`--shell-toolbar-height` in src/app/app.css), the shell lays the strip under it.
+ * (`--shell-toolbar-height` in src/app/app.css, held to this by a test), the shell lays the strip
+ * under it.
  */
 const TOOLBAR_HEIGHT = 43;
 /** What a toolbar command may be: the names `src/ui/shell/toolbarState.ts` sends. */
@@ -1492,4 +1493,5 @@ module.exports = {
   tabStep,
   tornOffFrame,
   STRIP_HEIGHT,
+  TOOLBAR_HEIGHT,
 };

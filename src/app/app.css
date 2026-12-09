@@ -124,6 +124,12 @@ textarea,
    over the strip of tabs, one band with it — no line between them, a shade under the page, for
    the tabs and the page to stand out from the band. Its page is see-through under the toolbar,
    where a list dropped from it hangs over the window. */
+:root[data-shell-toolbar] {
+  /* The shell's toolbar's one height (TOOLBAR_HEIGHT in desktop/tabs.cjs, which a test holds to
+     this): the shell lays the strip of tabs under it by the number, not by measuring. */
+  --shell-toolbar-height: 43px;
+}
+
 :root[data-shell-toolbar],
 :root[data-shell-toolbar] body {
   background: transparent;
@@ -138,14 +144,17 @@ textarea,
 /* Covering, the band still runs a pixel past the toolbar, to where the strip's view begins: the
    toolbar is a fraction of a window pixel short of its slot at most zooms. */
 :root[data-shell-toolbar][data-covering] body {
-  background: linear-gradient(var(--shell-band) 44px, transparent 44px);
+  background: linear-gradient(
+    var(--shell-band) calc(var(--shell-toolbar-height) + 1px),
+    transparent calc(var(--shell-toolbar-height) + 1px)
+  );
 }
 
 :root[data-shell-toolbar] .toolbar {
   /* One height whatever the toolbar shows, an empty band included: the shell lays the strip of
      tabs under it by this number (TOOLBAR_HEIGHT in desktop/tabs.cjs), not by measuring it. */
   box-sizing: border-box;
-  height: 43px;
+  height: var(--shell-toolbar-height);
   overflow: hidden;
   border-bottom: 0;
   background: var(--shell-band);
