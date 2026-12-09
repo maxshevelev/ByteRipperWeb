@@ -6,13 +6,14 @@ import {
   acceleratorOf,
   type DesktopBridge,
   type FieldMenuLabels,
-  type KeylessAppMenu,
   type NativeMenu,
   type NativeMenuItem,
+  type NativeMenuState,
   nativeMenus,
   pauseNativeKeys,
   publishFieldMenu,
   publishNativeMenu,
+  publishNativeMenuState,
 } from "@/ui/shell/desktopMenu";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 
@@ -171,22 +172,16 @@ function choose(choice: "default" | "hxd" | "custom", custom?: string): void {
 
 afterEach(() => choose("default"));
 
-// While a shortcut is recorded the shell's menu answers no key: the page's items lose theirs,
-// the editing roles become plain items, and the shell is told to take the application menu's.
+// While a shortcut is recorded the shell's menu answers no key (`desktop/appMenu.cjs`): the page
+// tells it so, with the words of a Mac's application menu, which the shell then draws itself.
 describe("the menu's keys while a shortcut is recorded", () => {
-  let seen: {
-    menus: readonly NativeMenu[];
-    keys: boolean | undefined;
-    appMenu: KeylessAppMenu | undefined;
-  }[];
+  let seen: NativeMenuState[];
 
   beforeEach(() => {
     seen = [];
     (globalThis as { byteripperDesktop?: unknown }).byteripperDesktop = {
-      setMenu: (
-        menus: readonly NativeMenu[],
-        options?: { keys: boolean; appMenu?: KeylessAppMenu }
-      ) => seen.push({ menus, keys: options?.keys, appMenu: options?.appMenu }),
+      setMenuShape: () => {},
+      setMenuState: (state: NativeMenuState) => seen.push(state),
     };
   });
 
@@ -200,19 +195,80 @@ describe("the menu's keys while a shortcut is recorded", () => {
     pauseNativeKeys(true);
     const paused = seen.at(-1);
     expect(paused?.keys).toBe(false);
-    // A Mac's application menu, drawn by the shell while its keys are away, in the page's words.
     expect(paused?.appMenu).toEqual({
       hide: "Hide ByteRipper",
       hideOthers: "Hide Others",
       quit: "Quit ByteRipper",
     });
-    for (const item of paused?.menus[0]?.items ?? []) {
-      expect(item.accelerator, item.label).toBeUndefined();
-      expect(item.role, item.label).toBeUndefined();
-    }
     pauseNativeKeys(false);
     expect(seen.at(-1)?.keys).toBe(true);
-    expect(seen.at(-1)?.menus[0]?.items[0]).toMatchObject({ role: "paste" });
+  });
+});
+
+// The app's menus cross once, as the app's; how their items stand crosses on its own, by ids an
+// item keeps in every tab.
+describe("the menus and their state", () => {
+  let shapes: NativeMenu[][];
+  let states: NativeMenuState[];
+
+  beforeEach(() => {
+    shapes = [];
+    states = [];
+    (globalThis as { byteripperDesktop?: unknown }).byteripperDesktop = {
+      setMenuShape: (menus: NativeMenu[]) => shapes.push(menus),
+      setMenuState: (state: NativeMenuState) => states.push(state),
+    };
+  });
+
+  afterEach(() => {
+    delete (globalThis as { byteripperDesktop?: unknown }).byteripperDesktop;
+  });
+
+  const undoing = (label: string): MenuEntry[] => [
+    { kind: "heading", label: "Edit", opensMenu: true },
+    {
+      label,
+      restingLabel: "Undo",
+      command: "menu.edit.undo",
+      onSelect: () => {},
+    },
+    { label: "New Tab", command: "menu.file.new-tab", app: "newTab", onSelect: () => {} },
+    { label: "Wrap", checked: true, onSelect: () => {} },
+  ];
+
+  it("gives each item an id of its own, in its resting words, with no state", () => {
+    publishNativeMenu(undoing("Undo Typing"));
+    expect(shapes.at(-1)?.[0]?.items).toEqual([
+      { type: "normal", id: "menu.edit.undo", label: "Undo", accelerator: "CmdOrCtrl+Z" },
+      { type: "normal", id: "app.newTab", label: "New Tab", app: "newTab" },
+      { type: "checkbox", id: "m0.2", label: "Wrap" },
+    ]);
+    expect(states.at(-1)?.items).toEqual({
+      "menu.edit.undo": { enabled: true, label: "Undo Typing" },
+      "app.newTab": { enabled: true },
+      "m0.2": { enabled: true, checked: true },
+    });
+  });
+
+  it("sends the menus again only when they change, and the state whenever it does", () => {
+    publishNativeMenu(undoing("Undo Fill"));
+    const sent = shapes.length;
+    publishNativeMenu(undoing("Undo Paste"));
+    expect(shapes.length).toBe(sent);
+    expect(states.at(-1)?.items["menu.edit.undo"]?.label).toBe("Undo Paste");
+  });
+
+  it("a page that builds no menus says only how the items it runs stand", () => {
+    const before = shapes.length;
+    publishNativeMenuState([
+      { label: "Settings…", command: "menu.app.settings", onSelect: () => {} },
+      { label: "Undo", command: "menu.edit.undo", disabled: true, onSelect: () => {} },
+    ]);
+    expect(shapes.length).toBe(before);
+    expect(states.at(-1)?.items).toEqual({
+      "menu.app.settings": { enabled: true },
+      "menu.edit.undo": { enabled: false },
+    });
   });
 });
 
@@ -230,7 +286,8 @@ describe("File ▸ Open Recent", () => {
   beforeEach(() => {
     seen = [];
     (globalThis as { byteripperDesktop?: DesktopBridge }).byteripperDesktop = {
-      setMenu: (menus: readonly NativeMenu[]) => seen.push(menus as NativeMenu[]),
+      setMenuShape: (menus: readonly NativeMenu[]) => seen.push(menus as NativeMenu[]),
+      setMenuState: () => {},
       setFieldMenu: () => {},
       zoom: () => {},
       quit: () => {},
@@ -272,9 +329,7 @@ describe("File ▸ Open Recent", () => {
   it("shows a greyed Empty where the list is empty", () => {
     publishNativeMenu(fileOnly, { rows: [], clear: () => {} });
 
-    expect(submenu(seen[seen.length - 1] ?? [])).toEqual([
-      { type: "normal", label: "Empty", enabled: false },
-    ]);
+    expect(submenu(seen[seen.length - 1] ?? [])).toEqual([{ type: "normal", label: "Empty" }]);
   });
 });
 

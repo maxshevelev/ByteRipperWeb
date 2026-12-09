@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { agentStatusText } from "@/core/agent/agentStatus";
 import { MenuCommandID, toolCommand } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
@@ -68,10 +68,11 @@ import {
 } from "@/state/workspaceStore";
 import { TOOLS } from "@/tools/registry";
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
+import { SettingsDialog } from "@/ui/settings/SettingsDialog";
 import { activateTool } from "@/ui/shell/activateTool";
 import { pasteFromClipboard } from "@/ui/shell/clipboardCommands";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
-import { desktopBridge, publishNativeMenu } from "@/ui/shell/desktopMenu";
+import { desktopBridge, publishNativeMenu, publishNativeMenuState } from "@/ui/shell/desktopMenu";
 import { helpMenuEntries } from "@/ui/shell/helpMenu";
 import { compactEntries, isMenuAction, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
 import { revertItem } from "@/ui/shell/paneMenus";
@@ -319,6 +320,7 @@ export function Toolbar({
             label: L("New Window"),
             ...bound(MenuCommandID.newWindow),
             shellKey: true,
+            app: "newWindow",
             onSelect: () => desktopBridge()?.newWindow(),
           },
           // help: menu.file.new-tab
@@ -327,6 +329,7 @@ export function Toolbar({
             label: L("New Tab"),
             ...bound(MenuCommandID.newTab),
             shellKey: true,
+            app: "newTab",
             onSelect: () => desktopBridge()?.newTab?.(),
           },
         ] satisfies MenuEntry[])
@@ -413,6 +416,7 @@ export function Toolbar({
     // help: menu.file.revert
     {
       label: revert.title,
+      restingLabel: L("Revert to Saved"),
       ...bound(MenuCommandID.revert),
       disabled: !revert.enabled,
       onSelect: onRevert,
@@ -466,6 +470,7 @@ export function Toolbar({
             label: L("Close Window"),
             ...bound(MenuCommandID.closeWindow),
             shellKey: true,
+            app: "closeWindow",
             onSelect: () => desktopBridge()?.closeWindow(),
           },
         ] satisfies MenuEntry[])
@@ -495,6 +500,7 @@ export function Toolbar({
       // help: menu.edit.undo
       // Typing in a text field, the field's own typing is what it takes back.
       label: typing || undoable?.label === undefined ? L("Undo") : L("Undo %1$@", undoable.label),
+      restingLabel: L("Undo"),
       ...bound(MenuCommandID.undo),
       disabled: !typing && undoable === undefined,
       onSelect: () => {
@@ -506,6 +512,7 @@ export function Toolbar({
     {
       // help: menu.edit.redo
       label: typing || redoable?.label === undefined ? L("Redo") : L("Redo %1$@", redoable.label),
+      restingLabel: L("Redo"),
       ...bound(MenuCommandID.redo),
       disabled: !typing && redoable === undefined,
       onSelect: () => {
@@ -982,7 +989,7 @@ export function Toolbar({
       (entry) => entry.kind === "heading" && entry.opensMenu === true
     );
     const exit: MenuEntry[] = [
-      { label: L("Exit"), onSelect: () => desktopBridge()?.quit() },
+      { label: L("Exit"), app: "quit", onSelect: () => desktopBridge()?.quit() },
       { kind: "separator" },
     ];
     // File ▸ Open Recent, the shell only: each row re-opens its own file, and
@@ -1001,18 +1008,21 @@ export function Toolbar({
       { kind: "separator" },
       {
         label: L("Zoom In"),
+        app: "zoomIn",
         shortcut: "⌘+",
         shellKey: true,
         onSelect: zoom(1),
       },
       {
         label: L("Zoom Out"),
+        app: "zoomOut",
         shortcut: "⌘-",
         shellKey: true,
         onSelect: zoom(-1),
       },
       {
         label: L("Actual Size"),
+        app: "zoomReset",
         shortcut: "⌘0",
         shellKey: true,
         onSelect: zoom(0),
@@ -1068,11 +1078,13 @@ export function Toolbar({
             // help: menu.window.move-tab
             {
               label: L("Move Tab to New Window"),
+              app: "moveTab",
               onSelect: () => desktopBridge()?.moveTabToNewWindow?.(),
             },
             // help: menu.window.merge-all
             {
               label: L("Merge All Windows"),
+              app: "mergeAll",
               onSelect: () => desktopBridge()?.mergeAllWindows?.(),
             },
           ] satisfies MenuEntry[])),
@@ -1233,6 +1245,73 @@ const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
 export function NotesToolbar() {
   const agent = useStore(agentService.store);
   useStore(settingsStore);
+  useStore(agentAnnotationStore);
+  const typing = useStore(textFocusStore).field !== undefined;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // The menu bar over this tab is the app's, as over any (`desktop/appMenu.cjs`): what this page
+  // can run of it is said here, by the app's ids, and the rest is greyed while it is in front.
+  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.validateMenuItem
+  // @upstream-differs AppKit asks the responder chain item by item; the page says it all at once
+  useEffect(() => {
+    const ownWindows = desktopOwnWindows();
+    publishNativeMenuState([
+      {
+        label: L("Close"),
+        command: MenuCommandID.close,
+        onSelect: () => ownWindows?.close(),
+      },
+      {
+        label: L("Settings…"),
+        command: MenuCommandID.settings,
+        onSelect: () => setSettingsOpen(true),
+      },
+      {
+        label: L("Undo"),
+        command: MenuCommandID.undo,
+        disabled: !typing && !canUndoRemoval(),
+        onSelect: () => {
+          if (!undoInTextField(false)) undoRemoval();
+        },
+      },
+      {
+        label: L("Redo"),
+        command: MenuCommandID.redo,
+        disabled: !typing && !canRedoRemoval(),
+        onSelect: () => {
+          if (!undoInTextField(true)) redoRemoval();
+        },
+      },
+      // The system's editing commands, for the note form's fields.
+      { label: L("Cut", { context: "edit" }), command: MenuCommandID.cut, onSelect: () => {} },
+      { label: L("Copy"), command: MenuCommandID.copy, onSelect: () => {} },
+      { label: L("Paste"), command: MenuCommandID.paste, onSelect: () => {} },
+      {
+        label: L("Select All"),
+        command: MenuCommandID.selectAll,
+        onSelect: () => {
+          if (!selectAllInTextField()) selectAnnotations(orderedAnnotations().map((one) => one.id));
+        },
+      },
+      { label: L("Annotations"), command: MenuCommandID.notes, onSelect: () => {} },
+      ...(agentService.isAvailable
+        ? ([
+            {
+              label: L("Agent"),
+              command: MenuCommandID.agent,
+              checked: false,
+              onSelect: () => agentService.toggleWindow(),
+            },
+          ] satisfies MenuEntry[])
+        : []),
+      {
+        label: L("Intel CPUID Lookup"),
+        command: MenuCommandID.cpuidLookup,
+        onSelect: showCpuidLookup,
+      },
+      ...helpMenuEntries(),
+    ]);
+  });
   const actions = new Map<string, () => void>();
   const items = notesToolbarItems(agent.running || agent.failure !== undefined).map(
     (id, index): ToolbarStateItem => ({ id, key: `${id}${index}`, disabled: false })
@@ -1257,5 +1336,5 @@ export function NotesToolbar() {
     else if (command === "menu") actions.get(arg ?? "")?.();
   };
   useShellToolbar(toolbar, run);
-  return null;
+  return <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />;
 }

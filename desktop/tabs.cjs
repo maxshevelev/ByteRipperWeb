@@ -308,8 +308,8 @@ function makeFrames({
       else frame.window.contentView.addChildView(page.view, frame.behind === undefined ? 0 : 1);
     }
     tellBar(frame);
-    // The menu bar comes and goes with a tab's menu, and the content area with it, which Electron
-    // reports as no resize: the views are laid out again after it.
+    // The tab's menu bar: the app's, with this tab's items as it has them. It is never taken away;
+    // the views are laid out again after it all the same, as Electron reports no resize.
     if (process.platform !== "darwin") showMenu(frame.window, page.menu);
     layout(frame);
     refresh(frame);
@@ -337,7 +337,9 @@ function makeFrames({
    * window for its keys and drawn by the strip.
    */
   function showMenu(window, menu) {
-    window.setMenu(menu ?? null);
+    // Never none: the menu bar is the app's, there whatever the tab (`appMenu.cjs`). A tab whose
+    // menu is not built yet leaves the window's as it is, until its own is.
+    if (menu !== undefined && menu !== null) window.setMenu(menu);
     if (titled) window.setMenuBarVisibility?.(false);
   }
 

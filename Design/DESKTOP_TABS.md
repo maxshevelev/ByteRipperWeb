@@ -53,9 +53,22 @@
   maximised or put in full screen.
 - It moves focus between the strip and the page, and back to the page when a tab
   is chosen.
-- It shows the menu of the selected tab. On Windows each window has a menu of
-  its own, and the enabled state of every item follows the selected tab, as it
-  follows the window today.
+- **The menu bar is the app's, not a page's** (the owner's decision,
+  2026-12-09; `desktop/appMenu.cjs`). Every window and every tab shows the same
+  menus, from the window's first frame, and nothing — a tab of another kind, a
+  page still loading or one that crashed — takes them away or changes their
+  height. A page only says how the items stand in it: which can be chosen,
+  which are ticked, the words of the few that change (Undo Typing, Download).
+  An item a page says nothing of is greyed. The app's own commands — New
+  Window, New Tab, Close Window, Exit, the zoom, Move Tab to New Window, Merge
+  All Windows — are run by the shell and can always be chosen. The menus' make
+  is the app's definition (`Toolbar.tsx` → `desktopMenu.ts`, `shapeOf`): the
+  pages that build it hand it over when the language or the shortcut profile
+  changes it, the shell keeps one for the whole app and on disk
+  (`menu-shape.json`), and the first start before any page has spoken shows
+  the shell's own commands. The annotations' tab runs what applies to it —
+  Close, Settings…, Undo and Redo of a removal, Select All, the Window and Help
+  menus — and greys the rest.
 - It takes **Ctrl+Tab** and **Ctrl+Shift+Tab**, and Windows' **Ctrl+Page Down**
   and **Ctrl+Page Up**, in `before-input-event`, before the page sees them.
   **Ctrl+1…9 do not choose a tab:** they are the tools' (Tools ▸ …) in every

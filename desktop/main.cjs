@@ -29,6 +29,7 @@ const updates = require("./update.cjs");
 const appWindows = require("./windows.cjs");
 const projects = require("./projects.cjs");
 const { makeFrames } = require("./tabs.cjs");
+const { checkedShape, checkedState, firstShape, menuTemplate } = require("./appMenu.cjs");
 const hostDisk = require("./hostDisk.cjs");
 const { pathsOfCommandLine, handedFilesBatch } = require("./handedFiles.cjs");
 
@@ -313,6 +314,122 @@ function holderOf(contents) {
   return window?.webContents === contents ? window : null;
 }
 
+/** Where the app's menus are kept between runs (`appMenu.cjs`). */
+const menuShapeFile = () => path.join(app.getPath("userData"), "menu-shape.json");
+
+/** The app's menus: the last a page gave, kept from the last run, or the first ones. */
+let menuShape;
+
+/** Each page's word on its menu items; a page that has said nothing has its items greyed. */
+const menuStates = new Map();
+
+function loadMenuShape() {
+  try {
+    menuShape = checkedShape(JSON.parse(fs.readFileSync(menuShapeFile(), "utf8")));
+  } catch {
+    menuShape = undefined;
+  }
+  menuShape ??= firstShape();
+}
+
+/**
+ * The app's commands the menu runs in the shell, for the page whose menu it is: they need no page,
+ * and work over a tab that has not drawn yet.
+ */
+function runAppCommand(contents, name) {
+  if (contents.isDestroyed()) return;
+  const page = frames?.pageOf(contents);
+  switch (name) {
+    case "newWindow":
+      windows.makeWindow();
+      break;
+    case "newTab":
+      if (page === undefined) windows.makeWindow();
+      else if (!frames.held(page)) windows.makeTab(page);
+      break;
+    case "closeWindow":
+      if (page !== undefined) frames.closeFrameOf(page);
+      else BrowserWindow.fromWebContents(contents)?.close();
+      break;
+    case "quit":
+      void windows.quit();
+      break;
+    case "zoomIn":
+      zoomBy(contents, 1);
+      break;
+    case "zoomOut":
+      zoomBy(contents, -1);
+      break;
+    case "zoomReset":
+      zoomBy(contents, 0);
+      break;
+    case "moveTab":
+      if (page !== undefined) frames.moveToNewWindow(page);
+      break;
+    case "mergeAll":
+      if (page !== undefined) frames.mergeAll(page);
+      break;
+  }
+}
+
+/** The window's page zoom one step in or out, or back to 100 % for 0, for every tab. */
+function zoomBy(contents, step) {
+  const level = clampZoom(step === 0 ? 0 : contents.getZoomLevel() + step * ZOOM_STEP);
+  contents.setZoomLevel(level);
+  rememberZoom(level);
+  frames?.setZoom(level);
+}
+
+/** `contents`' menu bar: the app's menus as its page has them, in the window or tab it is. */
+function showAppMenu(contents) {
+  if (contents.isDestroyed()) {
+    menuStates.delete(contents);
+    return;
+  }
+  const holder = holderOf(contents);
+  // Before the windows are up, a window being made: its menu follows once they are.
+  if (!holder || windows === undefined || menuShape === undefined) return;
+  const state = menuStates.get(contents) ?? checkedState(undefined);
+  const template = menuTemplate(menuShape, state, {
+    app: (name) => () => runAppCommand(contents, name),
+    page: (id) => () =>
+      void contents
+        .executeJavaScript(`window.__byteripperMenuCommand?.(${JSON.stringify(id)})`, true)
+        .catch(() => {}),
+  });
+  const options = state.options;
+  // The page's words for the keyless menu's items, in the reader's language; the system's
+  // English where the page sent none.
+  const said = (label, fallback) => (typeof label === "string" && label !== "" ? label : fallback);
+  // A Mac's first menu is the application's, whatever it is given. While a shortcut is being
+  // typed in Settings (`keys: false`) it is the same menu without its keys — Hide, Hide Others
+  // and Quit as plain items — so ⌘Q, ⌘H and ⌥⌘H reach the recorder rather than quitting or
+  // hiding; the roles' own items would wear their keys whatever they were given.
+  if (process.platform === "darwin")
+    template.unshift(
+      options.keys === false
+        ? {
+            label: app.name,
+            submenu: [
+              { role: "about" },
+              { type: "separator" },
+              { role: "services" },
+              { type: "separator" },
+              { label: said(options.appMenu?.hide, `Hide ${app.name}`), click: () => app.hide() },
+              {
+                label: said(options.appMenu?.hideOthers, "Hide Others"),
+                click: () => Menu.sendActionToFirstResponder("hideOtherApplications:"),
+              },
+              { role: "unhide" },
+              { type: "separator" },
+              { label: said(options.appMenu?.quit, `Quit ${app.name}`), click: () => app.quit() },
+            ],
+          }
+        : { role: "appMenu" }
+    );
+  windows.setMenu(holder, Menu.buildFromTemplate(template));
+}
+
 /** Asks over `window` whether to leave its unsaved work, in the system's language. */
 function confirmLeave(window) {
   const words = LEAVE_PROMPT[app.getLocale().slice(0, 2)] ?? LEAVE_PROMPT.en;
@@ -411,6 +528,10 @@ function preparePage(contents, window, launch) {
   // page is up, which is when the zoom of its origin exists to be set.
   contents.once("did-finish-load", () => contents.setZoomLevel(savedZoom()));
   launches.set(contents, launch ?? { adopt: false });
+  // The app's menu bar from the first frame, its page's items greyed until it says otherwise.
+  menuStates.set(contents, checkedState(undefined));
+  showAppMenu(contents);
+  contents.once("destroyed", () => menuStates.delete(contents));
   void contents.loadURL(`${SCHEME}://${HOST}${BASE}index.html`);
 }
 
@@ -445,6 +566,7 @@ function createPage(bounds, launch, shown = true, beside = undefined) {
 let windows;
 
 app.whenReady().then(() => {
+  loadMenuShape();
   stripWords = STRIP_WORDS[app.getLocale().slice(0, 2)] ?? STRIP_WORDS.en;
   if (!primary) return;
   frames = makeFrames({
@@ -512,6 +634,8 @@ app.whenReady().then(() => {
     },
     ownFrames: ownFramesStore,
   });
+  // Pages made while the windows were coming up get their menus now.
+  for (const contents of menuStates.keys()) showAppMenu(contents);
   frames.connect({
     newTab: (beside) => windows.makeTab(beside),
     quit: () => void windows.quit(),
@@ -532,100 +656,31 @@ app.whenReady().then(() => {
     isApp(details?.requestingUrl || origin)
   );
 
-  // No menu bar until the page hands over its own: Electron's default one
-  // carries Reload, which would throw every open file away.
+  // Never Electron's default menu, which carries Reload — it would throw every open file away:
+  // the app's own, in every window (`showAppMenu`), from what the last run kept.
   Menu.setApplicationMenu(null);
 
-  // The page's command menu, as the menu bar. It arrives as data and comes
-  // back as an id; the page runs the command. The shortcuts are drawn beside
-  // the items but not registered — the page answers its own keys, and a menu
-  // that answered them too would run every command twice.
-  ipcMain.on("menu:set", (event, menus, options) => {
+  // The app's menu bar (`appMenu.cjs`): the app's menus, the shell's, with each page's word on how
+  // its items stand. A page's command runs in that page as a user gesture: Chromium shows a file
+  // picker — Open…, Save As… — only to code handling one, and a message over IPC carries none.
+  ipcMain.on("menu:shape", (event, given) => {
     if (!fromApp(event)) return;
-    // The page's command runs as a user gesture: Chromium shows a file picker
-    // — Open…, Save As… — only to code handling one, and a message over IPC
-    // carries none. `userGesture` is what a click in the page itself has.
-    const click = (id) => () =>
-      void event.sender.executeJavaScript(
-        `window.__byteripperMenuCommand(${JSON.stringify(id)})`,
-        true
-      );
-    const item = (one) => {
-      if (one.type === "separator") return { type: "separator" };
-      // File ▸ Open Recent is a menu of its own; its rows are items of their own.
-      if (one.type === "submenu")
-        return { type: "submenu", label: one.label, submenu: one.submenu.map(item) };
-      // Cut, Copy and Paste are the system's: the role raises the focused element's event, which
-      // a text field answers with its text and the dump with its bytes. Without them a Mac's
-      // Electron has no ⌘X, ⌘C or ⌘V in a field at all.
-      if (one.role !== undefined)
-        return {
-          role: one.role,
-          label: one.label,
-          enabled: one.enabled !== false,
-          ...(one.accelerator === undefined ? {} : { accelerator: one.accelerator }),
-        };
-      return {
-        type: one.type,
-        label: one.label,
-        enabled: one.enabled !== false,
-        ...(one.checked === undefined ? {} : { checked: one.checked }),
-        ...(one.accelerator === undefined
-          ? {}
-          : {
-              accelerator: one.accelerator,
-              registerAccelerator: one.registerAccelerator === true,
-            }),
-        ...(one.id === undefined ? {} : { click: click(one.id) }),
-      };
-    };
-    // Zoom In is Ctrl+Plus, and on most keyboards that is Ctrl+= as well, or the
-    // numeric pad's: the same command under the other spellings, not drawn.
-    const ALSO = {
-      "CmdOrCtrl+Plus": ["CmdOrCtrl+=", "CmdOrCtrl+numadd"],
-      "CmdOrCtrl+-": ["CmdOrCtrl+numsub"],
-    };
-    const items = (list) =>
-      list.flatMap((one) => [
-        item(one),
-        ...(one.registerAccelerator === true ? (ALSO[one.accelerator] ?? []) : []).map(
-          (accelerator) => ({ ...item(one), accelerator, visible: false })
-        ),
-      ]);
-    const template = menus.map((menu) => ({ label: menu.label, submenu: items(menu.items) }));
-    // A Mac's first menu is the application's, whatever it is given. While a shortcut is being
-    // typed in Settings (`keys: false`) it is the same menu without its keys — Hide, Hide Others
-    // and Quit as plain items — so ⌘Q, ⌘H and ⌥⌘H reach the recorder rather than quitting or
-    // hiding; the roles' own items would wear their keys whatever they were given.
-    // The page's words for the keyless menu's items, in the reader's language; the system's
-    // English where the page sent none.
-    const said = (label, fallback) =>
-      typeof label === "string" && label !== "" ? label : fallback;
-    if (process.platform === "darwin")
-      template.unshift(
-        options?.keys === false
-          ? {
-              label: app.name,
-              submenu: [
-                { role: "about" },
-                { type: "separator" },
-                { role: "services" },
-                { type: "separator" },
-                { label: said(options.appMenu?.hide, `Hide ${app.name}`), click: () => app.hide() },
-                {
-                  label: said(options.appMenu?.hideOthers, "Hide Others"),
-                  click: () => Menu.sendActionToFirstResponder("hideOtherApplications:"),
-                },
-                { role: "unhide" },
-                { type: "separator" },
-                { label: said(options.appMenu?.quit, `Quit ${app.name}`), click: () => app.quit() },
-              ],
-            }
-          : { role: "appMenu" }
-      );
-    // Each window's own: the commands in it run in that window's page.
-    const window = holderOf(event.sender);
-    if (window) windows.setMenu(window, Menu.buildFromTemplate(template));
+    const shape = checkedShape(given);
+    if (shape === undefined) return;
+    const text = JSON.stringify(shape);
+    if (text === JSON.stringify(menuShape)) return;
+    menuShape = shape;
+    try {
+      fs.writeFileSync(menuShapeFile(), text);
+    } catch {
+      // Kept for this run only: the next start shows the first menus until a page speaks.
+    }
+    for (const contents of menuStates.keys()) showAppMenu(contents);
+  });
+  ipcMain.on("menu:state", (event, given) => {
+    if (!fromApp(event)) return;
+    menuStates.set(event.sender, checkedState(given));
+    showAppMenu(event.sender);
   });
 
   // The View menu's zoom: the window's page zoom, which is the only zoom the
@@ -673,11 +728,7 @@ app.whenReady().then(() => {
 
   ipcMain.on("zoom", (event, step) => {
     if (!fromApp(event)) return;
-    const contents = event.sender;
-    const level = clampZoom(step === 0 ? 0 : contents.getZoomLevel() + step * ZOOM_STEP);
-    contents.setZoomLevel(level);
-    rememberZoom(level);
-    frames.setZoom(level);
+    zoomBy(event.sender, step);
   });
 
   // File ▸ Exit: every window writes its last snapshot and asks about what it cannot keep, front

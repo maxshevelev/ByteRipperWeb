@@ -34,6 +34,34 @@ export interface NativeMenuItem {
   readonly role?: "cut" | "copy" | "paste";
   /** A menu of its own — File ▸ Open Recent — whose rows are items of their own. */
   readonly submenu?: readonly NativeMenuItem[];
+  /** One of the app's commands, which the shell runs itself and never greys (`appMenu.cjs`). */
+  readonly app?: AppMenuCommand;
+  /** What the item says in the app's menus; `label` is what it says in this page now. */
+  readonly restingLabel?: string;
+}
+
+/** The app's commands the shell's menu runs itself, whatever the tab in front. */
+export type AppMenuCommand =
+  | "newWindow"
+  | "newTab"
+  | "closeWindow"
+  | "quit"
+  | "zoomIn"
+  | "zoomOut"
+  | "zoomReset"
+  | "moveTab"
+  | "mergeAll";
+
+/** A page's word on the app's menu items: which it can run, which are ticked, what they say. */
+export interface NativeMenuState {
+  readonly items: Readonly<
+    Record<
+      string,
+      { readonly enabled: boolean; readonly checked?: boolean; readonly label?: string }
+    >
+  >;
+  readonly keys: boolean;
+  readonly appMenu?: KeylessAppMenu;
 }
 
 export interface NativeMenu {
@@ -52,13 +80,15 @@ export interface FieldMenuLabels {
 /** What the shell's preload script exposes. */
 export interface DesktopBridge {
   /**
-   * The window's menu bar. `keys: false` takes the keys off every item the page does not send —
-   * a Mac's application menu, its Hide and Quit — while a shortcut is being recorded.
+   * The app's menus, as the shell's menu bar shows them in every window and every tab
+   * (`desktop/appMenu.cjs`): what they are made of, not how they stand in this page.
    */
-  setMenu(
-    menus: readonly NativeMenu[],
-    options?: { readonly keys: boolean; readonly appMenu?: KeylessAppMenu }
-  ): void;
+  setMenuShape(menus: readonly NativeMenu[]): void;
+  /**
+   * How the app's menu items stand in this page. `keys: false` takes the keys off every item —
+   * a Mac's application menu, its Hide and Quit too — while a shortcut is being recorded.
+   */
+  setMenuState(state: NativeMenuState): void;
   /** The words of a text field's right-click menu, which the shell builds and shows. */
   setFieldMenu(labels: FieldMenuLabels): void;
   /**
@@ -331,7 +361,15 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
       continue;
     }
     if (!isMenuAction(entry)) continue;
-    const id = `c${commands.size}`;
+    // An id the item keeps whatever the page and whenever it is built, which is how the shell's
+    // menu knows it in every tab: the command's, the app command's, or its place in its menu.
+    const base =
+      entry.app !== undefined
+        ? `app.${entry.app}`
+        : (entry.command ??
+          `${current === undefined ? "lead" : `m${menus.length - 1}`}.${into.length}`);
+    let id = base;
+    for (let again = 2; commands.has(id); again++) id = `${base}#${again}`;
     commands.set(id, entry.onSelect);
     // A command's key is the chosen profile's; a row that is no command of the profile's — the
     // shell's zoom — spells its own. Cut, Copy and Paste are Electron's roles, which is what gives
@@ -352,6 +390,8 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
       ...(accelerator === undefined ? {} : { accelerator }),
       ...(entry.shellKey === true ? { registerAccelerator: true } : {}),
       ...(role === undefined ? {} : { role: role.role }),
+      ...(entry.app === undefined ? {} : { app: entry.app }),
+      ...(entry.restingLabel === undefined ? {} : { restingLabel: plain(entry.restingLabel) }),
     });
   }
   // What came before the first menu — Settings… — closes it, set apart, where
@@ -400,8 +440,8 @@ function injectOpenRecent(
 ): void {
   const file = menus.find((menu) => menu.label === plain(L("File", { context: "menu" })));
   if (file === undefined) return;
-  const rows: NativeMenuItem[] = openRecent.rows.map((row) => {
-    const id = `c${commandMap.size}`;
+  const rows: NativeMenuItem[] = openRecent.rows.map((row, index) => {
+    const id = `recent.${index}`;
     commandMap.set(id, row.open);
     return { type: "normal", id, label: plain(row.name) };
   });
@@ -409,7 +449,7 @@ function injectOpenRecent(
     // **Clear Menu**, only while there is anything to clear, set apart from the
     // files it wipes.
     rows.push({ type: "separator" });
-    const id = `c${commandMap.size}`;
+    const id = "recent.clear";
     commandMap.set(id, openRecent.clear);
     rows.push({ type: "normal", id, label: plain(L("Clear Menu")) });
   } else {
@@ -425,13 +465,34 @@ function injectOpenRecent(
 }
 
 /**
- * Hands the menus to the shell, when there is one and they changed. The
- * command list is rebuilt on every render — a caret move changes what Merge
- * would merge — so the same menus are not sent twice.
+ * Hands the shell the app's menus as this page builds them, and how their items stand here: the
+ * shell keeps the menus for every window and tab, and shows each tab's items as the tab has them
+ * (`desktop/appMenu.cjs`). The command list is rebuilt on every render — a caret move changes what
+ * Merge would merge — so only what changed is sent.
  */
 export function publishNativeMenu(
   entries: readonly MenuEntry[],
   openRecent?: NativeOpenRecent
+): void {
+  publish(entries, openRecent, true);
+}
+
+/**
+ * A page that does not build the app's menus — the annotations' tab — saying which of their items
+ * it can run, and running them: `entries` are its own commands, by the ids the app's menus give
+ * them (`command`). Every other item is greyed while it is in front; the menus stay.
+ */
+export function publishNativeMenuState(entries: readonly MenuEntry[]): void {
+  // One menu to hold them: only their ids and states cross.
+  publish([{ kind: "heading", label: "", opensMenu: true }, ...entries], undefined, false);
+}
+
+let latestIsShape = false;
+
+function publish(
+  entries: readonly MenuEntry[],
+  openRecent: NativeOpenRecent | undefined,
+  asShape: boolean
 ): void {
   const bridge = desktopBridge();
   if (bridge === undefined) return;
@@ -440,7 +501,41 @@ export function publishNativeMenu(
   commands = built.commands;
   if (openRecent !== undefined) injectOpenRecent(built.menus, built.commands, openRecent);
   latest = built.menus;
+  latestIsShape = asShape;
   send(bridge);
+}
+
+/** The menus as the app's, whatever the page: no state, each item in its resting words. */
+export function shapeOf(menus: readonly NativeMenu[]): NativeMenu[] {
+  const item = (one: NativeMenuItem): NativeMenuItem => {
+    const { enabled: _enabled, checked: _checked, restingLabel, submenu, ...rest } = one;
+    return {
+      ...rest,
+      ...(restingLabel === undefined ? {} : { label: restingLabel }),
+      ...(submenu === undefined ? {} : { submenu: submenu.map(item) }),
+    };
+  };
+  return menus.map((menu) => ({ label: menu.label, items: menu.items.map(item) }));
+}
+
+/** How the menus' items stand in this page, by id. */
+export function stateOf(menus: readonly NativeMenu[]): NativeMenuState["items"] {
+  const items: Record<string, { enabled: boolean; checked?: boolean; label?: string }> = {};
+  const walk = (list: readonly NativeMenuItem[]) => {
+    for (const one of list) {
+      if (one.submenu !== undefined) walk(one.submenu);
+      if (one.id === undefined) continue;
+      items[one.id] = {
+        enabled: one.enabled !== false,
+        ...(one.checked === undefined ? {} : { checked: one.checked }),
+        ...(one.restingLabel !== undefined && one.label !== one.restingLabel
+          ? { label: one.label }
+          : {}),
+      };
+    }
+  };
+  for (const menu of menus) walk(menu.items);
+  return items;
 }
 
 /**
@@ -459,41 +554,33 @@ export interface KeylessAppMenu {
 /** The menus last built, kept to be sent again when the keys pause or resume. */
 let latest: readonly NativeMenu[] | undefined;
 let keysPaused = false;
-
-/**
- * The menus with no accelerator the shell would answer. The editing roles go too, as plain items
- * running the page's command: a role keeps its system key whatever it is given.
- */
-function withoutKeys(items: readonly NativeMenuItem[]): NativeMenuItem[] {
-  return items.map((one) => {
-    if (one.submenu !== undefined) return { ...one, submenu: withoutKeys(one.submenu) };
-    if (one.accelerator === undefined && one.role === undefined) return one;
-    const { accelerator: _drawn, registerAccelerator: _answered, role: _role, ...rest } = one;
-    return rest;
-  });
-}
+let sentShape = "";
 
 function send(bridge: DesktopBridge): void {
   if (latest === undefined) return;
-  const menus = keysPaused
-    ? latest.map((menu) => ({ ...menu, items: withoutKeys(menu.items) }))
-    : latest;
-  const text = JSON.stringify([keysPaused, menus]);
+  if (latestIsShape) {
+    const shape = shapeOf(latest);
+    const text = JSON.stringify(shape);
+    if (text !== sentShape) {
+      sentShape = text;
+      bridge.setMenuShape(shape);
+    }
+  }
+  const state: NativeMenuState = keysPaused
+    ? {
+        items: stateOf(latest),
+        keys: false,
+        appMenu: {
+          hide: L("Hide ByteRipper"),
+          hideOthers: L("Hide Others"),
+          quit: L("Quit ByteRipper"),
+        },
+      }
+    : { items: stateOf(latest), keys: true };
+  const text = JSON.stringify(state);
   if (text === sent) return;
   sent = text;
-  bridge.setMenu(
-    menus,
-    keysPaused
-      ? {
-          keys: false,
-          appMenu: {
-            hide: L("Hide ByteRipper"),
-            hideOthers: L("Hide Others"),
-            quit: L("Quit ByteRipper"),
-          },
-        }
-      : { keys: true }
-  );
+  bridge.setMenuState(state);
 }
 
 /**

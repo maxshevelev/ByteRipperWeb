@@ -32,6 +32,7 @@
       "agent.cjs",
       "windows.cjs",
       "tabs.cjs",
+      "appMenu.cjs",
       "tabstrip.html",
       "title-icon.png",
       "tabstrip-preload.cjs",

@@ -41,6 +41,26 @@ export interface MenuAction {
    * leaves the keys to the browser.
    */
   readonly role?: "cut" | "copy" | "paste" | undefined;
+  /**
+   * One of the app's commands the desktop shell's menu runs itself, in any tab — New Tab, Exit,
+   * the zoom (`desktop/appMenu.cjs`). The page's own menu runs `onSelect` as for any row.
+   */
+  readonly app?:
+    | "newWindow"
+    | "newTab"
+    | "closeWindow"
+    | "quit"
+    | "zoomIn"
+    | "zoomOut"
+    | "zoomReset"
+    | "moveTab"
+    | "mergeAll"
+    | undefined;
+  /**
+   * What the row says in the shell's menus wherever this page has no word on it — Undo, where
+   * this page says Undo Typing. The label itself when not given.
+   */
+  readonly restingLabel?: string | undefined;
   /** What a pause over the row says — the phrase upstream's `ControlHelp.describe` sets on an item. */
   readonly tooltip?: string | undefined;
   readonly onSelect: () => void;
