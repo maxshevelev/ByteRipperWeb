@@ -9,6 +9,7 @@ import {
 import type { SessionId } from "@/core/session/sessionProtocol";
 import type { SessionView } from "@/core/session/sessionView";
 import { agentShell } from "@/state/agent/agentShell";
+import { askConfirm } from "@/state/confirmStore";
 import type { DocumentOrigin } from "@/state/documentOrigin";
 import { documentPartReader } from "@/state/documentPartReader";
 import {
@@ -63,12 +64,15 @@ export type UpdateOutcome =
  */
 // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.updateConfirm
 // @upstream-differs a test seam upstream (the alert is handed to a closure); here the browser's confirmation is called directly
-function confirmOverwritingChangedSource(origin: DocumentOrigin): boolean {
-  return window.confirm(
-    `${L("“%1$@” has changed in %2$@", origin.partName, origin.parentName)}. ${L(
+function confirmOverwritingChangedSource(origin: DocumentOrigin): Promise<boolean> {
+  return askConfirm({
+    title: L("“%1$@” has changed in %2$@", origin.partName, origin.parentName),
+    message: L(
       "Its bytes there are no longer the ones this part was opened from. Updating overwrites those changes with this part's bytes."
-    )}`
-  );
+    ),
+    confirmLabel: L("Update"),
+    destructive: true,
+  });
 }
 
 /**
@@ -117,7 +121,8 @@ async function updateInParentNow(
     return { kind: "refused" };
   }
   if (asked === undefined) return { kind: "refused" };
-  if (plan.confirm && !confirmOverwritingChangedSource(origin)) return { kind: "cancelled" };
+  if (plan.confirm && !(await confirmOverwritingChangedSource(origin)))
+    return { kind: "cancelled" };
   const stepName = updateStepName(slot.name);
   const content = documentPartReader(asked.document);
   const partParent: PartParent = {

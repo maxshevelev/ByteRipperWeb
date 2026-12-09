@@ -73,7 +73,7 @@ export function ConfirmDialog({
   return (
     <Dialog open={open} title={title} onClose={() => onCancel(remember)}>
       <div className="dialog-body">
-        <p className="dialog-message">{message}</p>
+        {message.length === 0 ? null : <p className="dialog-message">{message}</p>}
         {rememberLabel === undefined ? null : (
           <label className="dialog-check">
             <input

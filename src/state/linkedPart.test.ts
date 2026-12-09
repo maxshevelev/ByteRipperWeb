@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CopyPartCodec } from "@/core/parts/partCodec";
+import { confirmStore } from "@/state/confirmStore";
 import { DocumentOrigin } from "@/state/documentOrigin";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { openLinkedPart } from "@/state/openLinkedPart";
@@ -261,12 +262,16 @@ describe("update in parent", () => {
     await paneState(part)?.document.overwrite(0, Uint8Array.from([0xaa]));
     await paneState("a")?.document.overwrite(0x11, Uint8Array.from([0xee]));
 
-    vi.stubGlobal("window", { confirm: () => false });
+    const answering = (yes: boolean) =>
+      confirmStore.subscribe(() => confirmStore.getSnapshot().asked[0]?.answer(yes));
+    let stop = answering(false);
     expect((await updateInParent(part)).kind).toBe("cancelled");
     expect((await bytesOf("a"))[0x10]).toBe(0x10);
+    stop();
 
-    vi.stubGlobal("window", { confirm: () => true });
+    stop = answering(true);
     expect((await updateInParent(part)).kind).toBe("updated");
+    stop();
     expect((await bytesOf("a"))[0x10]).toBe(0xaa);
   });
 

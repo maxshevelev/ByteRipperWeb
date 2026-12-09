@@ -5,6 +5,7 @@ import {
   type ShellProject,
 } from "@/platform/desktop/desktopWindows";
 import { ProjectFolder } from "@/platform/files/projectFolder";
+import { askConfirm } from "@/state/confirmStore";
 import { PANE_IDS } from "@/state/paneId";
 import { createStore } from "@/state/store";
 import { leaveWithoutAsking, unsavedPanes } from "@/state/unsavedWork";
@@ -135,11 +136,14 @@ export async function askToSaveSession(): Promise<"save" | "discard" | "cancel">
  *
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
  */
-export function confirmDiscardingSession(): boolean {
+export async function confirmDiscardingSession(): Promise<boolean> {
   for (const one of unsavedPanes()) {
-    if (!window.confirm(L("%1$@ has unsaved edits. Close it and lose them?", one.name))) {
-      return false;
-    }
+    const lose = await askConfirm({
+      title: L("%1$@ has unsaved edits. Close it and lose them?", one.name),
+      confirmLabel: L("Close"),
+      destructive: true,
+    });
+    if (!lose) return false;
   }
   return true;
 }

@@ -29,6 +29,7 @@ import {
 } from "@/state/agent/annotationWindows";
 import { toggleBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarksStore, restoreBookmarks } from "@/state/bookmarksStore";
+import { askConfirm } from "@/state/confirmStore";
 import { diffStore, noteEdit, watchWorkspaceForComparison } from "@/state/diffStore";
 import { editStore } from "@/state/editStore";
 import { manageFavoritesRequests, restoreFavorites } from "@/state/favoritesStore";
@@ -154,6 +155,7 @@ import { zoneHooks } from "@/state/zoneStore";
 import { zoneStretchContaining, zoneStretches } from "@/tools/zone";
 import { AlertDialog } from "@/ui/dialogs/AlertDialog";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
+import { ConfirmHost } from "@/ui/dialogs/ConfirmHost";
 import { CutDialog } from "@/ui/dialogs/CutDialog";
 import { FillDialog } from "@/ui/dialogs/FillDialog";
 import { GoToDialog } from "@/ui/dialogs/GoToDialog";
@@ -520,9 +522,11 @@ export function AppShell() {
         const occupant = workspaceStore.getSnapshot().panes[slot];
         if (occupant?.document.isDirty === true) {
           if (
-            !window.confirm(
-              L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, file.name)
-            )
+            !(await askConfirm({
+              title: L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, file.name),
+              confirmLabel: L("Replace"),
+              destructive: true,
+            }))
           ) {
             return;
           }
@@ -904,7 +908,7 @@ export function AppShell() {
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revertDocumentOfPane
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revertToOriginal
    */
-  const doRevert = useCallback((of?: PaneId) => {
+  const doRevert = useCallback(async (of?: PaneId) => {
     const target = of ?? paneInFront();
     const pane = paneState(target);
     if (pane === undefined || !pane.document.isDirty) return;
@@ -912,13 +916,16 @@ export function AppShell() {
     if (origin === undefined && pane.untitled) return;
     const asked =
       origin === undefined
-        ? L("Throw away every unsaved edit to %1$@?", pane.name)
-        : `${L("Revert to the original bytes?")} ${L(
-            "Every change made since “%1$@” was opened from %2$@ will be discarded.",
-            origin.partName,
-            origin.parentName
-          )}`;
-    if (!window.confirm(asked)) return;
+        ? { title: L("Throw away every unsaved edit to %1$@?", pane.name) }
+        : {
+            title: L("Revert to the original bytes?"),
+            message: L(
+              "Every change made since “%1$@” was opened from %2$@ will be discarded.",
+              origin.partName,
+              origin.parentName
+            ),
+          };
+    if (!(await askConfirm({ ...asked, confirmLabel: L("OK"), destructive: true }))) return;
     void revertPane(target).catch(() =>
       reportAlert(
         L("Revert failed."),
@@ -1489,7 +1496,12 @@ export function AppShell() {
       // The ordinary question, and only for a document with nowhere to put its
       // bytes back: a part whose parent has them is not losing anything.
       // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmSaveDiscardCancel
-      if (!window.confirm(L("%1$@ has unsaved edits. Close it and lose them?", slot.name))) return;
+      const lose = await askConfirm({
+        title: L("%1$@ has unsaved edits. Close it and lose them?", slot.name),
+        confirmLabel: L("Close"),
+        destructive: true,
+      });
+      if (!lose) return;
     }
     // §3.5 promotion: closing the first pane while the second holds a file keeps
     // that file, now in the first — upstream's pane-2-becomes-pane-1, and the
@@ -2049,9 +2061,11 @@ export function AppShell() {
       const occupant = panes[target];
       if (occupant?.document.isDirty === true) {
         if (
-          !window.confirm(
-            L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, remote.name)
-          )
+          !(await askConfirm({
+            title: L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, remote.name),
+            confirmLabel: L("Replace"),
+            destructive: true,
+          }))
         ) {
           return;
         }
@@ -2085,9 +2099,11 @@ export function AppShell() {
       const occupant = panes[target];
       if (occupant?.document.isDirty === true) {
         if (
-          !window.confirm(
-            L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, source.name)
-          )
+          !(await askConfirm({
+            title: L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, source.name),
+            confirmLabel: L("Replace"),
+            destructive: true,
+          }))
         ) {
           return;
         }
@@ -2201,16 +2217,19 @@ export function AppShell() {
           // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmReplaceDirtyPane
           // @upstream-differs upstream offers Save and Replace / Replace Without Saving / Cancel;
           // the web asks a plain confirm and replaces, as closing a dirty pane does
-          if (occupant?.document.isDirty === true) {
-            const from = panes[dragging]?.name ?? L("the pane");
+          const from = panes[dragging]?.name ?? L("the pane");
+          void (async () => {
             if (
-              !window.confirm(
-                L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, from)
-              )
+              occupant?.document.isDirty === true &&
+              !(await askConfirm({
+                title: L("%1$@ has unsaved edits. Replace it with %2$@?", occupant.name, from),
+                confirmLabel: L("Replace"),
+                destructive: true,
+              }))
             )
               return;
-          }
-          void duplicatePane(dragging).catch((error: unknown) =>
+            await duplicatePane(dragging);
+          })().catch((error: unknown) =>
             reportAlert(
               L("Could not duplicate the file."),
               error instanceof Error ? error.message : L("That copy could not be made.")
@@ -3123,6 +3142,7 @@ export function AppShell() {
           setLengthAsk(undefined);
         }}
       />
+      <ConfirmHost />
       <ContextMenuHost />
     </div>
   );

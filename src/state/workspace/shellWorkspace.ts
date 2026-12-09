@@ -41,7 +41,7 @@ interface ShellAnswers {
   forget(id: string): Promise<void>;
   holdsAnything(): boolean;
   askSaveSession(): Promise<"save" | "discard" | "cancel">;
-  confirmDiscard(): boolean;
+  confirmDiscard(): Promise<boolean>;
   discard(): Promise<void>;
   projectChanged(project: ShellProject | null, fromSession: boolean): Promise<boolean>;
 }
