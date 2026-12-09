@@ -1441,8 +1441,6 @@
 "This browser and the imported file hold the same patterns and say different things about them. Choose which to keep." = "В этом браузере и в импортированном файле одни и те же шаблоны описаны по-разному. Выберите, что оставить.";
 "This browser and the shared library were both changed before either saw the other. Choose which to keep." = "И в этом браузере, и в общей библиотеке были независимые изменения. Выберите, что оставить.";
 "Type something to look for." = "Введите, что искать.";
-"as %1$@" = "как %1$@";
-"· wrapped" = "· по кругу";
 "%1$@ Nothing was joined." = "%1$@ Ничего не присоединено.";
 "Building the overview" = "Строится обзор";
 "Commands" = "Команды";

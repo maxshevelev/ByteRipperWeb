@@ -1442,8 +1442,6 @@
 "This browser and the imported file hold the same patterns and say different things about them. Choose which to keep." = "Dieser Browser und die importierte Datei enthalten dieselben Muster und sagen Verschiedenes über sie. Wählen Sie, was bleiben soll.";
 "This browser and the shared library were both changed before either saw the other. Choose which to keep." = "Dieser Browser und die gemeinsame Bibliothek wurden unabhängig voneinander geändert. Wählen Sie, was bleiben soll.";
 "Type something to look for." = "Geben Sie ein, wonach gesucht werden soll.";
-"as %1$@" = "als %1$@";
-"· wrapped" = "· im Kreis";
 "%1$@ Nothing was joined." = "%1$@ Es wurde nichts zusammengefügt.";
 "Building the overview" = "Übersicht wird aufgebaut";
 "Commands" = "Befehle";

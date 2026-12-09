@@ -1,7 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
-import { encodingTitle } from "@/core/search/searchPattern";
 import { showNotice } from "@/state/noticeStore";
 import {
   barFor,
@@ -337,10 +336,7 @@ function statusText(state: SearchState, surface: SurfaceId, pane: PaneId): strin
     parts.push(L("Found"));
   }
 
-  // Which encoding answered, when Smart Search was the one asking.
-  if (state.smart && results.foundEncoding !== undefined) {
-    parts.push(L("as %1$@", encodingTitle(results.foundEncoding)));
-  }
-  if (results.wrapped) parts.push(L("· wrapped"));
+  // Only the count, as upstream's label: a wrapped search says so with the plate over the window
+  // (`showWrapNotice`), and which encoding answered is not the count's to say.
   return parts.join(" ");
 }
