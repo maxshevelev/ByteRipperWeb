@@ -75,8 +75,9 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
 
 /**
  * The toolbar of a tab of the app's own — the Annotations, the Agent, Intel CPUID Lookup — in the
- * desktop shell: the dumps' items, item for item, so the bar keeps its shape whichever tab is in
- * front, with what acts on a dump disabled. The Annotations button, the help book and the Agent
+ * desktop shell: the dumps' items, so the bar keeps its shape whichever tab is in front, with what
+ * acts on a dump disabled — and without the difference arrows, the pane arrangement and the
+ * minimap's switch, which have nothing to stand for there (upstream's 72be2c0e). The Annotations button, the help book and the Agent
  * button (while the service is on) work; Back and Forward are the Annotations' own, and stay
  * disabled while the notes are not a stop of the dumps' navigation (Design/GAPS.md, G130).
  *
@@ -90,10 +91,11 @@ export function appTabToolbarItems(
   agent = false
 ): { readonly id: ToolbarItemId; readonly enabled: boolean }[] {
   const working: readonly ToolbarItemId[] = ["notes", "help", "agentWindow"];
-  return toolbarItems(false, false, agent, true).map((id) => ({
-    id,
-    enabled: working.includes(id),
-  }));
+  const left: readonly ToolbarItemId[] = ["diffNavigation", "paneLayout", "toggleMinimap"];
+  const ids = toolbarItems(false, false, agent, true).filter((id) => !left.includes(id));
+  // A space with nothing after it, where the dropped items stood, goes with them.
+  while (ids.at(-1) === "space") ids.pop();
+  return ids.map((id) => ({ id, enabled: working.includes(id) }));
 }
 
 /**

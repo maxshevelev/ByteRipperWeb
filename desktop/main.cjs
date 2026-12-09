@@ -636,6 +636,10 @@ app.whenReady().then(() => {
       return createWindow(bounds ?? OWN_SIZES[kind], launch, shown);
     },
     ownFrames: ownFramesStore,
+    // @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.show
+    moveOwnTab: (tab, beside) => {
+      if (beside.frame !== undefined && !frames.held(tab)) frames.moveTab(tab, beside.frame);
+    },
   });
   // Pages made while the windows were coming up get their menus now.
   for (const contents of menuStates.keys()) showAppMenu(contents);

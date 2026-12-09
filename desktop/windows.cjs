@@ -144,6 +144,7 @@ function groupedWindows(entries) {
  * @param deps.onStayed hears that a quit was given up because the reader stayed
  * @param deps.createOwn makes the window of one of the app's own kinds (`OWN_KINDS`) at the bounds
  *   given, handing its page what it is to show first
+ * @param deps.moveOwnTab moves a tab of the app's own kinds into the frame of the tab given
  * @param deps.ownFrames reads and writes where each of those windows stood (`read()`, `write(value)`)
  */
 function register({
@@ -160,6 +161,7 @@ function register({
   onStayed,
   createOwn,
   ownFrames,
+  moveOwnTab = undefined,
 }) {
   /** Front to back. */
   const order = [];
@@ -409,16 +411,39 @@ function register({
    * Opens the app's window of `kind`, or brings forward the one there is, and has it show
    * `message` (the help's page, an annotation): what a page asks for with Help ▸ …, Window ▸ …
    * With `shown` false the window is made, when it is not there, without coming on screen.
-   * Answers the window. The annotations, the agent and the CPUID lookup are tabs (`OWN_TABS`):
-   * one of each, brought forward where it is — in whichever window that is — and otherwise made
-   * beside `asker`, the tab it was asked from, or the one in front, as upstream's
-   * `show(tabbedWith:)` does; with no window of the workspace, a window of its own.
+   * Answers the window. The annotations, the agent and the CPUID lookup are tabs (`OWN_TABS`),
+   * one of each, which join the window they are asked from — `asker`, the tab the command came
+   * from, an app tab included, or else the one in front — moved there from wherever they stand,
+   * as upstream's `show(tabbedWith:)` does; with no window of the workspace, a window of its own.
    *
    * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.show
    */
   function openOwn(kind, message, shown = true, asker = undefined) {
     if (!OWN_KINDS.includes(kind)) return undefined;
-    const there = own.get(kind);
+    const beside = !OWN_TABS.includes(kind)
+      ? undefined
+      : asker !== undefined && !asker.isDestroyed() && asker.frame !== undefined
+        ? asker
+        : front();
+    let there = own.get(kind);
+    // Asked for from another window, the tab moves into it: from another window's tabs, or from a
+    // window of its own, which is made again as a tab there (upstream's a6665420).
+    if (
+      shown &&
+      there !== undefined &&
+      !there.isDestroyed() &&
+      beside?.frame !== undefined &&
+      beside !== there &&
+      there.frame !== beside.frame
+    ) {
+      if (there.frame !== undefined) {
+        moveOwnTab?.(there, beside);
+      } else {
+        own.delete(kind);
+        there.destroy();
+        there = undefined;
+      }
+    }
     if (there !== undefined && !there.isDestroyed()) {
       if (shown) {
         if (there.isMinimized()) there.restore();
@@ -428,13 +453,8 @@ function register({
       if (message !== undefined) there.webContents.send("own:show", message);
       return there;
     }
-    // A tab beside the one in front, as upstream's are, not a window of its own (the owner's
+    // A tab beside the one asked from, as upstream's are, not a window of its own (the owner's
     // decisions, 2026-12-09).
-    const beside = !OWN_TABS.includes(kind)
-      ? undefined
-      : asker !== undefined && !asker.isDestroyed() && asker.own === undefined
-        ? asker
-        : front();
     if (beside !== undefined && beside.frame !== undefined) {
       const tab = createOwn(kind, undefined, message, shown, beside);
       own.set(kind, tab);

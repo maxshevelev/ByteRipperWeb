@@ -5,7 +5,7 @@
 @covers window.cpuid-lookup
 @covers menu.window.cpuid-lookup
 
-**Window ▸ Intel CPUID Lookup** [[edition:opens the lookup as a panel over the panes, with a pill in the dock along the bottom edge ([[topic:fragments|Fragment Panels]]); asked for again, it raises the panel. **Esc** in an empty search field, the pill or the ⌄ in the panel's header folds it into the pill, and ✕ on the pill closes it. The lookup belongs to no dump||opens it as a tab beside the dumps' tabs, or brings it forward where it is open already. There is one such tab for the whole application; it belongs to no dump]]. It answers the questions a bench asks about a processor: which CPUID a chip with a given S-SPEC has, which models stand behind the CPUID of a microcode, and which other processors the same microcode update serves.
+**Window ▸ Intel CPUID Lookup** [[edition:opens the lookup as a panel over the panes, with a pill in the dock along the bottom edge ([[topic:fragments|Fragment Panels]]); asked for again, it raises the panel. **Esc** in an empty search field, the pill or the ⌄ in the panel's header folds it into the pill, and ✕ on the pill closes it. The lookup belongs to no dump||opens it as a tab of the window the command is given in, beside the dumps' tabs; open elsewhere, the tab moves there. There is one such tab for the whole application; it belongs to no dump]]. It answers the questions a bench asks about a processor: which CPUID a chip with a given S-SPEC has, which models stand behind the CPUID of a microcode, and which other processors the same microcode update serves.
 
 ## Searching
 

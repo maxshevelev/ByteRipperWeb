@@ -1,9 +1,9 @@
-@source-sha 9a1a641400f6af53e45f791cec00c197d5fae6d04b27ae91089e7a7887912d9e
+@source-sha 6668d38a87291b35b5cb985d5bf84654569a8ffc760220f16b71feb6c874fe43
 # Intel-CPUID-Suche
 
 > [[edition:Ein Feld, das||Ein Tab, der]] die Tabelle der Intel-Prozessoren nach CPUID, Modell, S-SPEC, Codename oder Stepping durchsucht – dieselbe Tabelle, nach der das FIT-Werkzeug Prozessoren benennt.
 
-**Fenster ▸ Intel-CPUID-Suche** [[edition:öffnet die Suche als Feld über den Bereichen, mit einer Pille im Dock am unteren Rand ([[topic:fragments|Fragment-Bereiche]]); wird sie erneut aufgerufen, holt sie das Feld nach oben. **Esc** in einem leeren Suchfeld, die Pille oder **⌄** in der Kopfzeile des Felds klappen es in die Pille ein, das ✕ an der Pille schließt es. Die Suche gehört zu keinem Dump||öffnet die Suche als Tab neben den Tabs der Dumps oder holt ihn nach vorn, wenn er bereits offen ist. Es gibt einen solchen Tab für die ganze Anwendung; er gehört zu keinem Dump]]. Sie beantwortet die Fragen, die bei einer Reparatur zu einem Prozessor entstehen: welche CPUID ein Chip mit einer bestimmten S-SPEC hat, welche Modelle hinter der CPUID eines Microcodes stehen und welche weiteren Prozessoren dasselbe Microcode-Update bedient.
+**Fenster ▸ Intel-CPUID-Suche** [[edition:öffnet die Suche als Feld über den Bereichen, mit einer Pille im Dock am unteren Rand ([[topic:fragments|Fragment-Bereiche]]); wird sie erneut aufgerufen, holt sie das Feld nach oben. **Esc** in einem leeren Suchfeld, die Pille oder **⌄** in der Kopfzeile des Felds klappen es in die Pille ein, das ✕ an der Pille schließt es. Die Suche gehört zu keinem Dump||öffnet die Suche als Tab des Fensters, in dem der Befehl gegeben wird, neben den Tabs der Dumps; ist der Tab in einem anderen Fenster offen, wechselt er hierher. Es gibt einen solchen Tab für die ganze Anwendung; er gehört zu keinem Dump]]. Sie beantwortet die Fragen, die bei einer Reparatur zu einem Prozessor entstehen: welche CPUID ein Chip mit einer bestimmten S-SPEC hat, welche Modelle hinter der CPUID eines Microcodes stehen und welche weiteren Prozessoren dasselbe Microcode-Update bedient.
 
 ## Suchen
 
