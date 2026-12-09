@@ -243,6 +243,10 @@
       .tab[aria-selected="true"] {
         background: var(--tab);
         color: var(--text);
+        /* Down past its foot, to the view's last pixel: the view is whole pixels of the window and
+           the strip a fraction of one short of it at most zooms, which drew a line of the strip's
+           colour between the tab and its page. */
+        box-shadow: 0 2px 0 var(--tab);
       }
       /* The selected tab's foot curves out into the strip on either side, round the hover card's
          corner at the gap's distance: the card beside it and the foot keep one even gap. */

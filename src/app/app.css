@@ -129,6 +129,12 @@ textarea,
   background: transparent;
 }
 
+/* Not covering, the view is the band to its last pixel: it is whole pixels of the window and the
+   toolbar a fraction of one short of it at most zooms, which would show the window through. */
+:root[data-shell-toolbar]:not([data-covering]) body {
+  background: var(--shell-band);
+}
+
 :root[data-shell-toolbar] .toolbar {
   border-bottom: 0;
   background: var(--shell-band);

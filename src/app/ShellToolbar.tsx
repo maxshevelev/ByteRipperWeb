@@ -73,6 +73,7 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
       const open = element.querySelector('[aria-expanded="true"]') !== null;
       if (open === covering) return;
       covering = open;
+      document.documentElement.toggleAttribute("data-covering", open);
       bridge.cover(open);
     };
     const watch = new MutationObserver(check);
