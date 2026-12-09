@@ -572,6 +572,13 @@
         const element = event.target instanceof Element ? event.target.closest(".tab") : null;
         const id = element === null ? undefined : Number(element.dataset.id);
         const tab = state?.tabs.find((one) => one.id === id);
+        // A tab that takes a pane says so, with the drag's own cursor; one that takes none — the
+        // annotations' — and the strip around the tabs keep the refusal.
+        if (tab !== undefined && tab.own === undefined) {
+          event.preventDefault();
+          // Alt copies a pane, as on a page; files are always opened, never moved.
+          event.dataTransfer.dropEffect = types.includes("Files") || event.altKey ? "copy" : "move";
+        }
         if (tab === undefined || tab.own !== undefined || id === state.selected) {
           springOff();
           return;
@@ -591,7 +598,14 @@
       strip.addEventListener("dragleave", (event) => {
         if (!(event.relatedTarget instanceof Node) || !strip.contains(event.relatedTarget)) springOff();
       });
-      strip.addEventListener("drop", springOff);
+      // Let go on a tab before it came forward: it comes forward, and the drag is over — the
+      // pane is let go on a page, not on a tab.
+      strip.addEventListener("drop", (event) => {
+        event.preventDefault();
+        const id = spring?.id;
+        springOff();
+        if (id !== undefined) window.tabStrip.select(id);
+      });
       window.addEventListener("dragend", springOff);
       /**
        * The strip's zoom, the app's (tabs.cjs, `setZoom`): what the main process says in the
