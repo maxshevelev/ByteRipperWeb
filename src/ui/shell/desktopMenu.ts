@@ -544,7 +544,7 @@ export function publishTabColors(): void {
     bridge.setTabColors?.({
       // The menu, the toolbar and the strip of tabs are one band, a shade under the page
       // (app.css, the shell's toolbar); the selected tab is the heads' surface, which it runs into.
-      strip: read("--surface-sunken"),
+      strip: read("--shell-band"),
       tab: read("--shell-tab-surface"),
       border: read("--border"),
       text: read("--text"),

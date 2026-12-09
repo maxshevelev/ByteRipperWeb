@@ -21,6 +21,9 @@
   --surface: #ffffff;
   --surface-raised: #f6f6f7;
   --surface-sunken: #ececee;
+  /* The desktop shell's band (menu bar, toolbar, strip of tabs): in the light theme a step under
+     the sunken surface, for the tabs to stand out from it. */
+  --shell-band: #e0e0e3;
   --border: #d6d6da;
   --border-strong: #b4b4bb;
   --text: #1b1b1f;
@@ -161,6 +164,7 @@
     --surface: #1b1b1f;
     --surface-raised: #26262b;
     --surface-sunken: #141417;
+    --shell-band: #141417;
     --border: #37373e;
     --border-strong: #4e4e57;
     --text: #ececee;
@@ -251,6 +255,7 @@
   --surface: #1b1b1f;
   --surface-raised: #26262b;
   --surface-sunken: #141417;
+  --shell-band: #141417;
   --border: #37373e;
   --border-strong: #4e4e57;
   --text: #ececee;

@@ -119,10 +119,10 @@ textarea,
   margin-bottom: var(--shell-tabs-gap);
   border-bottom: 0;
   /* A shade under the page, for the tabs and the page to stand out from the band. */
-  background: var(--surface-sunken);
+  background: var(--shell-band);
   /* The room under it in the band's colour too, so a fraction of a pixel between the toolbar
      and the strip — a display scaled 125 % or 150 % — shows no line of the page through. */
-  box-shadow: 0 var(--shell-tabs-gap) 0 0 var(--surface-sunken);
+  box-shadow: 0 var(--shell-tabs-gap) 0 0 var(--shell-band);
 }
 
 .toolbar-title {
