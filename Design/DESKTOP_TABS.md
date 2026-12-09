@@ -235,8 +235,8 @@ driven through what the phase changed.
   - The room the page left under its toolbar (`--shell-tabs-gap`) and its report of
     where the toolbar ended (`setToolbarBottom`) are gone: the page starts under the
     strip.
-  - Not kept: Tab from the page into the toolbar. The toolbar is another view; it is
-    reached with the pointer.
+  - Tab does not go from the page into the toolbar, which is another view; it is not
+    wanted (the owner's decision, 2026-12-09).
 
 ## Docs this changes
 
