@@ -89,7 +89,9 @@ function fakeElectron() {
     send(channel, value) {
       this.sent.push([channel, value]);
     }
-    focus() {}
+    focus() {
+      this.focused = (this.focused ?? 0) + 1;
+    }
     /** What the strip answers for the place a tab let go across it takes. */
     executeJavaScript(script) {
       this.scripts.push(script);
@@ -247,6 +249,25 @@ test("a new tab goes after the one it is made beside, and is selected", () => {
   assert.equal(frame.selected, between);
   // Only the selected tab's view is in the frame, under the strip.
   assert.deepEqual(frame.window.children, [between.view, frame.strip]);
+});
+
+test("a window's focus heard after it has lost the front does not take the front back", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const only = page(frame);
+  let told = 0;
+  only.on("focus", () => told++);
+  const before = only.webContents.focused ?? 0;
+  // Windows: the event arrives once another window is in front; focusing the page would
+  // activate this window again.
+  frame.window.focused = false;
+  frame.window.emit("focus");
+  assert.equal(only.webContents.focused ?? 0, before);
+  assert.equal(told, 0);
+  frame.window.focused = true;
+  frame.window.emit("focus");
+  assert.equal(only.webContents.focused, before + 1);
+  assert.equal(told, 1);
 });
 
 test("closing the selected tab selects its right-hand neighbour; the last tab takes the frame", async () => {

@@ -706,6 +706,10 @@ function makeFrames({
     window.on("focus", () => {
       const page = frame.selected;
       if (page === undefined || page.destroyed) return;
+      // Only while the window is still the one in front. On Windows, focusing a page activates its
+      // window: a focus heard late, after another window has come forward, would take it back —
+      // and that one's would take it back again, two restored windows trading the front for ever.
+      if (!window.isFocused()) return;
       page.webContents.focus();
       page.emit("focus");
     });
