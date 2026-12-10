@@ -28,8 +28,10 @@ import type { DetailTable } from "@/tools/toolDetail";
  * stretch of unknown data at `at` (its offset in the chip read), when there are
  * several; `started` is what the image's own byte says.
  *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeTables.swift#UEFIECRuntimeTables
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeTables.swift#UEFIECRuntimeTables.tables
+ * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables
+ * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.tables
+ * @upstream-differs no `links`: they are the code a published review names, which the web has no
+ * analysis for
  */
 // help: panel.uefi.ec-runtime-data
 export function ecRuntimeTables(
@@ -77,9 +79,10 @@ export function ecRuntimeTables(
  * in bold with its (i), what it means in grey, and the temperatures recorded with it.
  * The note under it says how full the log is and what is wrong with it.
  *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeTables.swift#UEFIECRuntimeTables.logTable
+ * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.logTable
  */
 export function ecRuntimeLogTable(report: ECRuntimeReport, language: AppLanguage): DetailTable {
+  // @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.hex
   const eventLog = `0x${ECRuntimeLayout.eventLog.toString(16).toUpperCase()}`;
   return {
     title: `${ecAreaName(ECAreaKind.eventLog).textIn(language)} · ${eventLog}`,

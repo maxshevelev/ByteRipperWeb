@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentToolError } from "@/core/agent/agentTool";
 import { analytics } from "@/core/analytics/analytics";
 import { TOPIC } from "@/core/help/helpIds";
-import { L, LocalizedText, localized } from "@/core/localization/localization";
+import { currentLanguage, L, LocalizedText, localized } from "@/core/localization/localization";
 import { CopyPartCodec, ReadOnlyPartCodec } from "@/core/parts/partCodec";
+import { ecFirmwareOf } from "@/firmware/ecImage/ecFirmware";
 import { LenovoDMIBlockCodec } from "@/firmware/lenovoDmi/lenovoDmiValue";
 import { LENVBlock } from "@/firmware/lenovoDmi/lenvBlock";
 import { unpackedOverrides } from "@/firmware/uefi/appleOverrides";
@@ -78,8 +79,10 @@ import {
 } from "@/tools/uefi/meSubtree";
 import { scrollToShowStretch } from "@/tools/uefi/treeScroll";
 import { UefiContentResults } from "@/tools/uefi/UefiContentResults";
+import { ECImageInfoMark, UefiECImagePopover } from "@/tools/uefi/UefiECImagePopover";
 import { UefiSearchBar } from "@/tools/uefi/UefiSearchBar";
 import { UefiUpdateDialog } from "@/tools/uefi/UefiUpdateDialog";
+import { type UEFIECFact, uefiECFacts } from "@/tools/uefi/uefiECFacts";
 import { uefiHelpTerm } from "@/tools/uefi/uefiHelpTerms";
 import { withCatalogueName } from "@/tools/uefi/uefiNodeDetail";
 import {
@@ -1370,6 +1373,44 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
   );
 
   /**
+   * The popover an EC image's (i) opened, and the (i) it hangs from — one at a time: the
+   * next one replaces it.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecImagePopover
+   */
+  const [ecImageInfo, setECImageInfo] = useState<
+    | { readonly title: string; readonly rows: readonly UEFIECFact[]; readonly anchor: HTMLElement }
+    | undefined
+  >(undefined);
+  const closeECImageInfo = useCallback(() => setECImageInfo(undefined), []);
+
+  /**
+   * An EC image row's (i): what the image is, read from its bytes — asked of the worker,
+   * since the panel holds none — titled with its version, else the row's name.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.showECImageInfo
+   * @upstream-differs no **Open with Code**: the web has no code-analysis service
+   */
+  // help: panel.uefi.ec-image
+  const ecImageInfoAsked = useRef(0);
+  const showECImageInfo = useCallback(
+    async (node: WireNode, named: string, anchor: HTMLElement) => {
+      // The last (i) pressed is the one shown, whichever read comes back last.
+      const asked = ++ecImageInfoAsked.current;
+      const bytes = await readSpaceBytes(context.pane, node.space, node.body);
+      const firmware = bytes === undefined ? undefined : ecFirmwareOf(bytes);
+      if (asked !== ecImageInfoAsked.current) return;
+      if (firmware === undefined || !anchor.isConnected) return;
+      setECImageInfo({
+        title: firmware.version ?? named,
+        rows: uefiECFacts(firmware, currentLanguage()),
+        anchor,
+      });
+    },
+    [context.pane]
+  );
+
+  /**
    * Open “…” / Open Body of “…”: the node itself, or its body without the
    * header in front of it, read as a file of its own — its own offsets from
    * zero, its own search, its own tree.
@@ -2423,6 +2464,15 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         onCancel={() => setPaddingQuestion(undefined)}
       />
 
+      {ecImageInfo === undefined ? null : (
+        <UefiECImagePopover
+          title={ecImageInfo.title}
+          rows={ecImageInfo.rows}
+          anchor={ecImageInfo.anchor}
+          onClose={closeECImageInfo}
+        />
+      )}
+
       {comparing === undefined ? null : (
         <UefiUpdateDialog
           comparison={comparing.comparison}
@@ -2547,6 +2597,8 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                   row={gone.row}
                   index={gone.index}
                   exiting
+                  // The (i) stays drawn while the row fades; the row takes no pointer.
+                  onECImageInfo={() => {}}
                   named={gone.row.node === undefined ? "" : shownName(gone.row.node, roots ?? [])}
                   marks={
                     gone.row.me?.marks ??
@@ -2577,6 +2629,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                   isOpen={open.has(row.key)}
                   isSelected={(selectedRowKey ?? meFocus) === row.key}
                   onToggle={toggle}
+                  onECImageInfo={(node, named, anchor) => void showECImageInfo(node, named, anchor)}
                   onChoose={(node) => {
                     searchCtl.current.readerChose();
                     // A click is the reader's choice, and a step for the history; the arrow keys
@@ -2875,6 +2928,7 @@ function TreeRow({
   isOpen,
   isSelected,
   onToggle,
+  onECImageInfo,
   onOpenContent,
   onChoose,
   onToggleMe,
@@ -2893,6 +2947,10 @@ function TreeRow({
   readonly isOpen: boolean;
   readonly isSelected: boolean;
   readonly onToggle: (node: WireNode, immediately?: boolean) => void;
+  /** The (i) of an EC image's row: what was read from the image, in a popover off `anchor`. */
+  readonly onECImageInfo?:
+    | ((node: WireNode, named: string, anchor: HTMLElement) => void)
+    | undefined;
   /** A double click on the row: open what the node holds. */
   readonly onOpenContent: (node: WireNode) => void;
   readonly onChoose: (node: WireNode) => void;
@@ -3051,6 +3109,12 @@ function TreeRow({
         <span className="uefi-name-text" title={node.guid ?? named}>
           {named}
         </span>
+        {marks?.moduleInfo === true && onECImageInfo !== undefined ? (
+          <ECImageInfoMark
+            inert={exiting === true}
+            onOpen={(anchor) => onECImageInfo(node, named, anchor)}
+          />
+        ) : null}
       </span>
       <span className="uefi-type" title={node.typeText}>
         {node.typeText}

@@ -1966,3 +1966,19 @@
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Отправлять анонимную статистику использования";
 "Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Какие команды и инструменты используются, примерный размер открытых файлов, страна и отчёты о сбоях. Имена файлов, их содержимое, адреса и введённый текст не отправляются никогда.";
+
+/* The (i) on an EC image's row of the UEFI tree (UEFIECFacts), copied word for word from upstream. */
+"EC image facts" = "Сведения об образе EC";
+"Shows what was read from the EC firmware image" = "Показывает данные, прочитанные из образа прошивки EC";
+"Family" = "Семейство";
+"ITE signature" = "Подпись ITE";
+"Not stated" = "Не указана";
+"from the start-up code" = "по коду запуска";
+"last written byte" = "последний записанный байт";
+"Image end" = "Конец образа";
+"Module SHA-256" = "SHA-256 модуля";
+"Dump SHA-256" = "SHA-256 в дампе";
+"BIOS update writes" = "Объём записи при обновлении BIOS";
+"Byte rewritten by the EC" = "Байт, перезаписываемый EC";
+"%1$@: %2$@ in the dump, %3$@ in the identity" = "%1$@: в дампе %2$@, для идентификации %3$@";
+"Read of the EC chip" = "Дамп чипа EC";

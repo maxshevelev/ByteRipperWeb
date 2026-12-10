@@ -127,7 +127,8 @@ export function readECFirmware(
   | { readonly ok: false; readonly failure: ECFirmwareFailure } {
   const family = ecChipFamilyOf(data);
   if (family === undefined) return { ok: false, failure: { kind: "notEC" } };
-  const startup = readECStartup(data, family);
+  // The reset code is read for NDS32 only: an 8051 image's extent is where its bytes end.
+  const startup = family.architecture === "nds32" ? readECStartup(data, family) : undefined;
   let extent: number;
   let extentSource: ECExtentSource;
   const end = startup === undefined ? undefined : startupDataSourceEnd(startup);

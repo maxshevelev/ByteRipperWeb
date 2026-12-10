@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { encodeUtf8 } from "@/core/text/utf";
 import { sourceOver } from "@/firmware/byteSource";
+import { ECPartKind } from "@/firmware/ecImage/ecParts";
 import { ImageReader } from "@/firmware/imageReader";
+import { namedImage } from "@/firmware/testing/ecImages";
 import { intelImage, volume, volumeTopFile } from "@/firmware/testing/testImage";
 import { iteImage } from "@/firmware/testing/testInsyde";
-import { allECImages, EC_COPY_SUBTYPE, isECFirmwarePadding } from "@/firmware/uefi/ecFirmware";
+import {
+  allECImages,
+  EC_COPY_SUBTYPE,
+  ecImagePartKind,
+  isECFirmwarePadding,
+} from "@/firmware/uefi/ecFirmware";
 import { itemSubtype, itemType } from "@/firmware/uefi/itemClassification";
 import { parseUefiImage } from "@/firmware/uefi/uefiImage";
 import { nodeRange, type UEFINode } from "@/firmware/uefi/uefiNode";
@@ -42,6 +49,27 @@ function ecRegion(ec: Uint8Array): { region: UEFINode; whole: Uint8Array } {
     (node) => node.kind === "region"
   ) as UEFINode;
   return { region, whole };
+}
+
+/**
+ * An ITE image with a reset vector (`ECFirmware` reads it), `code` bytes of code after the
+ * version, and the rest erased.
+ *
+ * @upstream Packages/UEFIImage/Tests/UEFIImageTests/ECImageTests.swift#ECImageTests.iteNDS32
+ */
+function iteNDS32(code: number, size: number): Uint8Array {
+  const bytes = new Uint8Array(size).fill(0xff);
+  bytes.set([0x48, 0x00, 0x00, 0x00], 0);
+  bytes.set(
+    [
+      0xa5, 0xa5, 0xa5, 0xa5, 0xa5, 0xa5, 0xa5, 0x94, 0x85, 0x12, 0x5a, 0x5a, 0xaa, 0xaf, 0x55,
+      0x55,
+    ],
+    0x80
+  );
+  bytes.set(encodeUtf8("ITE8380-EC-V9.99"), 0x90);
+  bytes.fill(0x11, 0xa0, 0xa0 + code);
+  return bytes;
 }
 
 const ranges = (nodes: readonly UEFINode[]) => nodes.map((node) => nodeRange(node));
@@ -208,5 +236,75 @@ describe("EC images in a block", () => {
     const image = region.children.find((node) => node.kind === "ecImage") as UEFINode;
     expect(itemType(image)).toBe(ItemType.padding);
     expect(itemSubtype(image)).toBe(Sub.dataPadding);
+  });
+
+  // An image `ECFirmware` reads is cut into its parts under the row that names it; an
+  // image it does not (a `PHCM` one) has none.
+  // @upstream Packages/UEFIImage/Tests/UEFIImageTests/ECImageTests.swift#ECImageTests.testAnNDS32ImageShowsItsParts
+  it("cuts an NDS32 image into its parts", () => {
+    const { region } = ecRegion(iteNDS32(0x160, 0x4000));
+    expect(region.name).toBe("EC region (ITE8380-EC-V9.99)");
+    expect(region.children.map((node) => ecImagePartKind(node))).toEqual([
+      ECPartKind.vectors,
+      ECPartKind.signature,
+      ECPartKind.code,
+      ECPartKind.free,
+    ]);
+    expect(region.children.map((node) => node.name)).toEqual([
+      "Vector table",
+      "Signature and version",
+      "Code and constants",
+      "Free space",
+    ]);
+    expect(ranges(region.children).map((range) => range.end - range.start)).toEqual([
+      0x80,
+      0x20,
+      0x160,
+      0x4000 - 0x200,
+    ]);
+    expect(region.children[0] === undefined ? undefined : nodeRange(region.children[0]).start).toBe(
+      region.body.start
+    );
+    expect(
+      region.children.every((node) => node.isFixed && itemType(node) === ItemType.padding)
+    ).toBe(true);
+    expect(region.children.at(-1)?.isErased).toBe(true);
+
+    const { region: several } = ecRegion(
+      block(0x8000, [
+        [0x0000, iteNDS32(0x100, 0x1000)],
+        [0x4000, phcm(0x800)],
+      ])
+    );
+    const rows = several.children.filter((node) => node.kind === "ecImage");
+    expect(rows.map((node) => node.children.length)).toEqual([4, 0]);
+    const first = rows[0];
+    const last = first?.children.at(-1);
+    expect(last === undefined ? undefined : nodeRange(last).end).toBe(first?.body.end);
+  });
+});
+
+/** The BIOS copy of `ITE8380-EC-V0.00` (0x30000 bytes) `GHIDRA_EC_MODULE` names; a run without it skips. */
+const realModule = namedImage("GHIDRA_EC_MODULE");
+
+describe.skipIf(realModule === undefined)("a real EC image in an EC region", () => {
+  // Its `.data` initializer is a part of its own.
+  // @upstream Packages/UEFIImage/Tests/UEFIImageTests/ECImageTests.swift#ECImageTests.testARealImageShowsItsDataInitializer
+  it("shows its data initializer", () => {
+    const { region } = ecRegion(realModule as Uint8Array);
+    const start = region.body.start;
+    expect(region.children.map((node) => ecImagePartKind(node))).toEqual([
+      ECPartKind.vectors,
+      ECPartKind.signature,
+      ECPartKind.code,
+      ECPartKind.dataInitializer,
+      ECPartKind.free,
+    ]);
+    expect(region.children[3] === undefined ? undefined : nodeRange(region.children[3])).toEqual(
+      r(start + 0x24974, start + 0x2497c)
+    );
+    expect(region.children[4] === undefined ? undefined : nodeRange(region.children[4]).end).toBe(
+      start + 0x30000
+    );
   });
 });

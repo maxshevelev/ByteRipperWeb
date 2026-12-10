@@ -307,6 +307,14 @@
     {
       "prefix": "Skills/review-roles",
       "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeDetail",
+      "why": "The run-time data decoded through a module's published review (ECFlashDataDecoder); the web reads it with the built-in parser alone (uefiECRuntimeTables.ts). Read only with the code-analysis service, which the web does not port for now (the owner's decision, 2026-12-10)."
+    },
+    {
+      "prefix": "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests",
+      "why": "Tests of UEFIECRuntimeDetail. Read only with the code-analysis service, which the web does not port for now (the owner's decision, 2026-12-10)."
     }
   ],
   "modules": [
@@ -870,7 +878,7 @@
         "src/firmware/testing/ecImages.ts"
       ],
       "status": "ported",
-      "note": "An embedded controller's firmware image as bytes (upstream 03870f1b): the ITE NDS32 family's profile, the image recognised by its signature in either form, its extent read off the reset code's .data copy (or the last written byte), its identity hash with the byte the EC rewrites normalised, whether the slice is a chip read, and the parts the UEFI tree shows under it. NDS32Decode is the few instructions those walks need. The SHA-256 is the ME port's synchronous one (src/firmware/me/crypto/digest.ts). Swift's throwing init is a union here (readECFirmware), with ecFirmwareOf for upstream's `try?`. Left out: what only the analysis server reads — ECLayout and the flash references past the extent. Upstream's tests run over real images an environment variable names (GHIDRA_EC_MODULE, EC_D711_SPI, EC_D711_CHIP) and skip without them, as they do there. Must stay level with upstream (the owner's decision, 2026-12-10): it is the deterministic parser, not the analysis service; what moved from it to CodeAnalysis (77624836, the IT83xx register and interrupt lists) goes with the service.",
+      "note": "An embedded controller's firmware image as bytes (upstream 03870f1b): the ITE NDS32 family's profile, the image recognised by its signature in either form, its extent read off the reset code's .data copy (or the last written byte), its identity hash with the byte the EC rewrites normalised, whether the slice is a chip read, and the parts the UEFI tree shows under it. NDS32Decode is the few instructions those walks need. The SHA-256 is the ME port's synchronous one (src/firmware/me/crypto/digest.ts). Swift's throwing init is a union here (readECFirmware), with ecFirmwareOf for upstream's `try?`. Left out: what only the analysis server reads — ECLayout and the flash references past the extent. Upstream's tests run over real images an environment variable names (GHIDRA_EC_MODULE, EC_D711_SPI, EC_D711_CHIP) and skip without them, as they do there. Must stay level with upstream (the owner's decision, 2026-12-10): it is the deterministic parser, not the analysis service; what moved from it to CodeAnalysis (77624836, the IT83xx register and interrupt lists) goes with the service. ITE's 8051 family (9fdc5a88: ITE_8051, the code banking, architecture and resetOpcode) ported 2026-12-10 (G131).",
       "files": {
         "Packages/ECImage/Sources/ECImage/ECChipFamily.swift": "src/firmware/ecImage/ecChipFamily.ts",
         "Packages/ECImage/Sources/ECImage/ECFirmware.swift": "src/firmware/ecImage/ecFirmware.ts",
@@ -1453,9 +1461,13 @@
         "Modules/UEFITool/Sources/UEFITool/UEFIAppleDMIDetail.swift": "src/tools/uefi/uefiAppleDMIDetail.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFIDMIEntries.swift": "src/tools/uefi/uefiDMIEntries.ts",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIAppleDMIDetailTests.swift": "src/tools/uefi/uefiVendorDMIDetail.test.ts",
-        "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeTables.swift": "src/tools/uefi/uefiECRuntimeTables.ts",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift": "src/tools/uefi/uefiECRuntimeTables.test.ts",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift": "src/ui/toolPanel/ToolDetail.tsx"
+        "Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift": "src/tools/uefi/uefiECRuntimeTables.ts",
+        "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift": "src/tools/uefi/uefiECRuntimeTables.test.ts",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift": "src/ui/toolPanel/ToolDetail.tsx",
+        "Modules/UEFITool/Sources/UEFITool/UEFIECFacts.swift": "src/tools/uefi/uefiECFacts.ts",
+        "Modules/UEFITool/Sources/UEFITool/UEFICodeCandidates.swift": "src/tools/uefi/uefiECFacts.ts",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift": "src/tools/uefi/UefiECImagePopover.tsx",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift": "src/tools/uefi/uefiECFacts.test.ts"
       },
       "unported": {
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentNodeData.swift#UEFIAgentNodeData.Bytes*": "n/a — a plain record here (`NodeBytes`)",
@@ -1552,7 +1564,16 @@
         "Modules/UEFITool/Sources/UEFIToolUI/UEFISearchBar.swift#UEFISearchBar.iconPointSize": "n/a — the glyphs are the Find bar's SVGs (findGlyphs.tsx), sized there",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.nodeMenuTitlesForTesting": "n/a — a test seam",
         "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.Layout": "n/a — test scaffolding: an import alias here"
+        "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.Layout": "n/a — test scaffolding: an import alias here",
+        "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.make": "n/a — test scaffolding: the tables are made by `ecRuntimeTables` directly, with no review links to pass",
+        "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
+        "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place.address": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
+        "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place.followHint": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
+        "Modules/UEFITool/Sources/UEFITool/UEFICodeCandidates.swift#UEFICodeCandidates.*": "n/a — which nodes are code-analysis modules and their identity: the code-analysis service, which the web does not port (the owner's decision, 2026-12-10). Only `isECImage` is ported, for the EC image row's (i) (uefiECFacts.ts)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests.*": "n/a — the scan for analysed modules: the code-analysis service, which the web does not port. Only `testAnECImageRowWearsItsInfoAndFacts` is ported (uefiECFacts.test.ts)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.offersCode": "n/a — whether **Open with Code** is offered: the web has no code-analysis service, so it never is",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.isShown": "n/a — a test seam; the popover is rendered while its owner's state holds it",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.popoverDidClose": "n/a — AppKit lets go of the content when the popover closes; React drops the component"
       }
     },
     {
@@ -6884,8 +6905,8 @@
       "web": [
         "src/tools/uefi/uefiECRuntimeTables.ts"
       ],
-      "status": "in-progress",
-      "note": "An EC chip read's run-time data as a detail list shows it. Upstream moved it here from UEFITool's UEFIECRuntimeTables (2e33f020) so the UEFI tree and the Code panel's Data tab draw the same tables; the web has the UEFI tree's use only, the Code panel being the analysis service's. The anchors still name the old UEFITool path and move with G131. Part of the deterministic EC parser the web must carry (the owner's decision, 2026-12-10)."
+      "status": "ported",
+      "note": "An EC chip read's run-time data as a detail list shows it. Upstream moved it here from UEFITool's UEFIECRuntimeTables (2e33f020) so the UEFI tree and the Code panel's Data tab draw the same tables; the web has the UEFI tree's use only, the Code panel being the analysis service's, and no `links` (a review's code). Part of the deterministic EC parser the web must carry (the owner's decision, 2026-12-10)."
     }
   ]
 }

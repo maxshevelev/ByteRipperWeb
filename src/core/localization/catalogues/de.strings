@@ -1967,3 +1967,19 @@
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Anonyme Nutzungsstatistik senden";
 "Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Welche Befehle und Werkzeuge verwendet werden, die ungefähre Größe geöffneter Dateien, das Land und Absturzberichte. Dateinamen, Inhalte, Adressen und Eingaben werden nie gesendet.";
+
+/* The (i) on an EC image's row of the UEFI tree (UEFIECFacts), copied word for word from upstream. */
+"EC image facts" = "Angaben zum EC-Image";
+"Shows what was read from the EC firmware image" = "Zeigt die aus dem EC-Firmware-Image gelesenen Angaben";
+"Family" = "Familie";
+"ITE signature" = "ITE-Signatur";
+"Not stated" = "Nicht angegeben";
+"from the start-up code" = "aus dem Startcode";
+"last written byte" = "letztes beschriebenes Byte";
+"Image end" = "Ende des Abbilds";
+"Module SHA-256" = "SHA-256 des Moduls";
+"Dump SHA-256" = "SHA-256 im Dump";
+"BIOS update writes" = "Schreibumfang beim BIOS-Update";
+"Byte rewritten by the EC" = "Vom EC überschriebenes Byte";
+"%1$@: %2$@ in the dump, %3$@ in the identity" = "%1$@: im Dump %2$@, für die Identität %3$@";
+"Read of the EC chip" = "Auslesung des EC-Chips";

@@ -9,6 +9,7 @@ import {
   type ToolRowMarks,
   worstProblem,
 } from "@/tools/toolRowMarks";
+import { isECImageNode } from "@/tools/uefi/uefiECFacts";
 import type { WireDiagnostic, WireNode, WireProtectedRange } from "@/workers/protocol";
 
 /**
@@ -130,6 +131,9 @@ export function uefiTreeMarks(options: {
     ...(opens ? { opensDecompressed: true } : {}),
     problem: worstProblem(errors, cautions),
     roles,
+    // An EC image's row is its module's own row: its (i) says what the image is, read
+    // from its bytes.
+    ...(isECImageNode(node) ? { moduleInfo: true } : {}),
   };
 }
 

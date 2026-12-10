@@ -100,6 +100,15 @@ export interface ToolRowMarks {
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.roles
    */
   readonly roles?: readonly RowRole[] | undefined;
+  /**
+   * The row wears the (i) that shows what stands behind it: in the UEFI tree, what
+   * was read from an EC image.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.moduleInfo
+   * @upstream-differs only an EC image's row wears it: a module's summary is the code-analysis
+   * service's, which the web does not port
+   */
+  readonly moduleInfo?: boolean | undefined;
 }
 
 /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.none */

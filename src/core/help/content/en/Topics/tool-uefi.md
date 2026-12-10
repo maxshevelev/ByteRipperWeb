@@ -18,6 +18,7 @@
 @covers panel.uefi.folding-table
 @covers panel.uefi.table-copy
 @covers panel.uefi.ec-runtime-data
+@covers panel.uefi.ec-image
 @covers panel.detail-select
 @covers panel.uefi.variable-value
 @covers panel.uefi.reveal
@@ -112,7 +113,9 @@ A [[term:sound|sound]] the tool recognises — a WAV file kept where a file's se
 
 A dump holds erased space between its structures. The tree omits it unless **Show Empty Padding** is ticked in the filter menu, which the funnel icon in the title row opens, left of **the reveal button**. The icon is tinted while the tree lists anything it omits by default. Padding that holds data is listed in either case, as is a volume's free space, which reports how much room remains in that volume. Every erased row whose subtype reads **Empty (FFh)** — padding, and also a region of an Insyde [[term:flash-device-map|flash device map]] nobody has written, such as **Unused** or a password slot — free space and a pad file with an erased body (**Padding file**) are shown in grey: a place in the layout that holds nothing.
 
-## EC run-time data
+## EC firmware
+
+The row of an EC image carries **(i)** after its name. Clicking it shows what the image's bytes state: the controller family, the ITE signature (a mark of the toolchain that every ITE image carries, not the firmware's version), where the image ends and how that was determined, the module's SHA-256 and the SHA-256 of the dump's bytes, how many bytes a BIOS update writes to the controller, the byte the controller rewrites with its value in the dump, and whether the bytes are a read of the controller's chip.
 
 In a dump read from the controller's chip, the **EC run-time data** row holds what the controller has written there. For the controller firmware of the Lenovo Legion boards NM-D562, NM-D563 and NM-D711 (`ITE8380-EC-V0.00`), ByteRipper reads these values without any analysis. Under the row are its areas — on NM-D562 and NM-D563 **Boot retry counter**, **Host flags**, **Event log** and **Auto power-on**, on NM-D711 **Host flags**, **Event log**, **Boot watchdog** and **Auto power-on** — with the erased space between them as free space, and bytes written outside them as **Unknown data**. The details show a table of the values: whether the controller has started from this flash, which board the firmware is built for, how many times in a row it restarted because the BIOS did not confirm a power-on, on NM-D711 whether the boot watchdog is armed and whether the chipset is made to boot from the backup boot block (Top Swap), whether the BIOS may accept one change of its settings made from the operating system, and whether the machine powers on by itself the next time the adapter is connected after a complete power loss. The event log is a table of its own, a row per record, oldest first: the event code, what it means, and the processor and GPU temperatures recorded with it. Event codes belong to the board: the same code means different things on NM-D562 and on NM-D711. On NM-D711 a platform that stayed in reset and the normal shutdown logged after it are shown as one event. A build of the firmware that is not one of these is read when its code holds the routine that writes NM-D711's event log: the board is then shown as an unknown build, and the meanings of its event codes as probable. The **(i)** after a value or an event says what it means in full. For another controller firmware, these values are not decoded. A BIOS update that writes the controller's firmware erases these areas.
 

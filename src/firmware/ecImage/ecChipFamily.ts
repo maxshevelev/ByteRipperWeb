@@ -28,6 +28,18 @@ export interface ECChipFamily {
    */
   readonly language: string;
   /**
+   * The core the image runs on: what decodes its instructions.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.architecture
+   */
+  readonly architecture: ECArchitecture;
+  /**
+   * The first byte of the image: the reset vector's opcode (NDS32 `j`, 8051 `LJMP`).
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.resetOpcode
+   */
+  readonly resetOpcode: number;
+  /**
    * Where the signature sits, and its bytes: `undefined` is a byte the signature does
    * not fix (a configuration byte, or one the EC rewrites).
    *
@@ -47,11 +59,12 @@ export interface ECChipFamily {
   readonly textSignature: readonly number[];
   /**
    * How many bytes the BIOS reflashes into the EC (from its own copy): what an update
-   * writes, not where the image ends.
+   * writes, not where the image ends. Undefined where no BIOS of the family has been read
+   * for it.
    *
    * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.hostUpdateSize
    */
-  readonly hostUpdateSize: number;
+  readonly hostUpdateSize: number | undefined;
   /**
    * Where the version string starts, and its longest length.
    *
@@ -124,6 +137,78 @@ export interface ECChipFamily {
    * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.boardRegisters
    */
   readonly boardRegisters: readonly AddressRange[];
+  /**
+   * How the code is banked, for a core whose code space is smaller than the image.
+   * Undefined for a flat image.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.banking
+   */
+  readonly banking?: ECCodeBanking;
+  /**
+   * Where each of Ghidra's address spaces other than the code's sits in the one number an
+   * artifact, a review and the app give an address: space name → the base its address 0
+   * maps to. Empty for a core with one address space (NDS32).
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.linearSpaces
+   */
+  readonly linearSpaces?: ReadonlyMap<string, number>;
+}
+
+/** @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.Architecture */
+export type ECArchitecture = "nds32" | "i8051";
+
+/**
+ * An 8051's code banking: the CODE addresses below `window` are common and always mapped;
+ * `window` shows one bank at a time, bank n being the image's bytes from
+ * `firstBank + n * window size`. So a banked address is written as its offset in the
+ * image — what the dump and the annotations show.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.CodeBanking
+ */
+export interface ECCodeBanking {
+  /** @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.CodeBanking.window */
+  readonly window: AddressRange;
+  /** @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.CodeBanking.firstBank */
+  readonly firstBank: number;
+}
+
+const bankSize = (banking: ECCodeBanking): number => banking.window.end - banking.window.start;
+
+/**
+ * The banks an image of `imageSize` bytes holds.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.CodeBanking.bankCount
+ */
+export function bankCount(banking: ECCodeBanking, imageSize: number): number {
+  if (imageSize <= banking.firstBank) return 0;
+  const size = bankSize(banking);
+  return Math.floor((imageSize - banking.firstBank + size - 1) / size);
+}
+
+/**
+ * The offset in the image of bank `bank`'s address `address`.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.CodeBanking.offset
+ */
+export const bankOffset = (banking: ECCodeBanking, bank: number, address: number): number =>
+  banking.firstBank + bank * bankSize(banking) + (address - banking.window.start);
+
+/**
+ * The bank and window address of an offset in the image; undefined for an offset in the
+ * common area.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.CodeBanking.bankAddress
+ */
+export function bankAddress(
+  banking: ECCodeBanking,
+  offset: number
+): { readonly bank: number; readonly address: number } | undefined {
+  if (offset < banking.firstBank) return undefined;
+  const size = bankSize(banking);
+  return {
+    bank: Math.floor((offset - banking.firstBank) / size),
+    address: banking.window.start + ((offset - banking.firstBank) % size),
+  };
 }
 
 /** Addresses `[start, end)`. */
@@ -147,6 +232,8 @@ export const ITE_NDS32: ECChipFamily = {
   id: "ite-nds32",
   title: "ITE IT83xx (Andes NDS32 N801)",
   language: "NDS32:LE:32:default",
+  architecture: "nds32",
+  resetOpcode: 0x48,
   signatureOffset: 0x80,
   // The seventh byte is A5 in the IT8227E images and A4 in an IT8380 image (Legion 5
   // Pro NM-D711): a configuration byte, not the mark.
@@ -200,8 +287,76 @@ export const ITE_NDS32: ECChipFamily = {
   boardRegisters: [{ start: 0xf01600, end: 0xf01700 }],
 };
 
+/**
+ * ITE's 8051-core ECs (IT85xx, IT557x, IT89xx): Keil C51 images whose reset vector is an
+ * `LJMP` and whose signature sits at 0x40.
+ *
+ * The code is banked: CODE 0x0000–0x7FFF is common, and the window 0x8000–0xFFFF shows one
+ * 32 KB bank, bank n being the image's bytes from 0x8000 * (n + 1) — what the far-call
+ * stubs of the Getac V110 image (IT5571, `ITE EC-V14.4`) prove.
+ *
+ * The EC domain registers are XDATA 0x1000 on: the same blocks at the same offsets as the
+ * IT83xx's at 0xF01000, which is why XDATA is written at 0xF00000 — the IT83xx register map
+ * applies unchanged, not verified for each 8051 part. The signature byte the EC clears on
+ * its first start (13, at 0x4D) is masked as on IT83xx (0x8D); that the 8051 parts do so
+ * too is read from the IT83xx, not seen.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.ite8051
+ */
+export const ITE_8051: ECChipFamily = {
+  id: "ite-8051",
+  title: "ITE IT85xx/IT557x (8051)",
+  language: "8051:BE:16:default",
+  architecture: "i8051",
+  resetOpcode: 0x02,
+  signatureOffset: 0x40,
+  signature: [
+    0xa5,
+    0xa5,
+    0xa5,
+    0xa5,
+    0xa5,
+    0xa5,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    0x5a,
+    0x5a,
+    0xaa,
+    undefined,
+    0x55,
+    0x55,
+  ],
+  textSignatureOffset: 0x50,
+  textSignature: ascii("ITE EC-V"),
+  hostUpdateSize: undefined,
+  versionOffset: 0x50,
+  versionLength: 16,
+  rewrittenBytes: new Map([[0x4d, 0x00]]),
+  flashBase: 0,
+  // XDATA RAM below the registers, at its linear place.
+  ram: { start: 0xf00000, end: 0xf01000 },
+  registers: { start: 0xf01000, end: 0xf04000 },
+  flashAddressRegisters: { start: 0xf0103b, end: 0xf0103f },
+  // No run-time area is known: every byte of a slice is the image's.
+  runtimeAreaStart: Number.POSITIVE_INFINITY,
+  firstInterruptVector: 0,
+  exceptionVectors: new Map(),
+  ivctRegister: 0xf01110,
+  ivctBias: 0x10,
+  boardRegisters: [{ start: 0xf01600, end: 0xf01700 }],
+  banking: { window: { start: 0x8000, end: 0x10000 }, firstBank: 0x8000 },
+  linearSpaces: new Map([
+    ["EXTMEM", 0xf00000],
+    ["INTMEM", 0xe00000],
+    ["SFR", 0xe10000],
+    ["BITS", 0xe20000],
+  ]),
+};
+
 /** @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.all */
-export const EC_CHIP_FAMILIES: readonly ECChipFamily[] = [ITE_NDS32];
+export const EC_CHIP_FAMILIES: readonly ECChipFamily[] = [ITE_NDS32, ITE_8051];
 
 /**
  * The family whose signature the bytes carry, and whose first word is the reset
@@ -214,7 +369,7 @@ export const ecChipFamilyOf = (data: Uint8Array): ECChipFamily | undefined =>
 
 /** @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.matches */
 export const familyMatches = (family: ECChipFamily, data: Uint8Array): boolean =>
-  data.length > 0 && data[0] === 0x48 && signatureForm(family, data) !== undefined;
+  data.length > 0 && data[0] === family.resetOpcode && signatureForm(family, data) !== undefined;
 
 /**
  * Which form of the signature the bytes carry: 1, the bytes at `signatureOffset`, else

@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { encodeUtf8 } from "@/core/text/utf";
 import {
+  bankAddress,
+  bankCount,
+  bankOffset,
   ecChipFamilyOf,
   familyVersion,
+  ITE_8051,
   ITE_NDS32,
   signatureForm,
 } from "@/firmware/ecImage/ecChipFamily";
@@ -230,5 +234,66 @@ describe.skipIf(d711Spi === undefined)("NM-D711's real images", () => {
     expect(firmware.startup?.dataSource).toBe(0x26ee8);
     expect(firmware.startup?.dataTarget).toBe(0x81400);
     expect(firmware.startup?.dataLength).toBe(8);
+  });
+});
+
+/**
+ * An ITE 8051 image as the family describes it: `LJMP` at 0, the signature at 0x40, the
+ * text signature and version at 0x50, then code up to `extent` and erased flash after.
+ */
+function ite8051Image(extent: number, size: number): Uint8Array {
+  const data = new Uint8Array(size).fill(0xff);
+  data.set([0x02, 0x01, 0x00], 0);
+  ITE_8051.signature.forEach((byte, index) => {
+    data[0x40 + index] = byte ?? 0x00;
+  });
+  data[0x4d] = 0x13;
+  data.set(encodeUtf8("ITE EC-V14.4"), 0x50);
+  for (let at = 0x100; at < extent; at++) data[at] = at & 0x7f;
+  return data;
+}
+
+// @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.ite8051
+describe("an ITE 8051 EC image (IT85xx/IT557x)", () => {
+  it("is recognised by its LJMP and its signature at 0x40, and is no NDS32 image", () => {
+    const data = ite8051Image(0x18000, 0x20000);
+    expect(ecChipFamilyOf(data)).toBe(ITE_8051);
+    expect(isECImage(data)).toBe(true);
+    // Without the LJMP it is no 8051 image.
+    const other = data.slice();
+    other[0] = 0x00;
+    expect(ecChipFamilyOf(other)).toBeUndefined();
+  });
+
+  it("ends where its bytes end, with its version and the masked first-start byte", () => {
+    const firmware = ecFirmwareOf(ite8051Image(0x18000, 0x20000));
+    expect(firmware?.extent).toBe(0x18000);
+    expect(firmware?.extentSource).toBe("heuristic");
+    expect(firmware?.startup).toBeUndefined();
+    expect(firmware?.version).toBe("ITE EC-V14.4");
+    expect(firmware?.masked).toEqual([{ offset: 0x4d, actual: 0x13, normalised: 0x00 }]);
+    expect(firmware?.chipRead).toBe(false);
+    expect(ITE_8051.hostUpdateSize).toBeUndefined();
+  });
+
+  it("knows no run-time area: every written byte of the slice is the image's", () => {
+    const data = ite8051Image(0x18000, 0x20000);
+    data[0x1c000] = 0x00;
+    const firmware = ecFirmwareOf(data);
+    expect(firmware?.extent).toBe(0x1c004);
+    expect(firmware?.chipRead).toBe(false);
+  });
+
+  // @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.CodeBanking
+  it("addresses its banked code by offset in the image", () => {
+    const banking = ITE_8051.banking;
+    if (banking === undefined) throw new Error("no banking");
+    expect(bankCount(banking, 0x8000)).toBe(0);
+    expect(bankCount(banking, 0x20000)).toBe(3);
+    expect(bankCount(banking, 0x20001)).toBe(4);
+    expect(bankOffset(banking, 0, 0x8000)).toBe(0x8000);
+    expect(bankOffset(banking, 2, 0x9234)).toBe(0x19234);
+    expect(bankAddress(banking, 0x19234)).toEqual({ bank: 2, address: 0x9234 });
+    expect(bankAddress(banking, 0x7fff)).toBeUndefined();
   });
 });

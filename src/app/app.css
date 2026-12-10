@@ -3727,6 +3727,48 @@ button.uefi-title {
   text-overflow: ellipsis;
 }
 
+/* The (i) after an EC image's name: what was read from the image, in a link's
+   colour because it opens something. It keeps its size while the name is cut. */
+.uefi-info-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 0 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.uefi-info-mark svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+/* The EC image's facts in its popover: the label quiet, the value monospaced,
+   a long hash wrapping rather than cut. */
+.uefi-ec-fact {
+  overflow-wrap: anywhere;
+}
+
+.uefi-ec-fact-label {
+  color: var(--text-muted);
+  white-space: pre;
+}
+
+.uefi-ec-fact-value {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
 /* The disclosure chevron is sized in `em` (`ui/toolPanel/DisclosureChevron`),
    so the button takes the row's own text size and the mark comes out at
    0.538em of it — the 7 points AppKit's disclosure button draws at 13. Centred

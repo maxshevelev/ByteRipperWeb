@@ -22,7 +22,7 @@ import { buildNodeDetail } from "@/tools/uefi/uefiNodeDetail";
  * per record.
  */
 
-/** @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.runtime */
+/** @upstream Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.runtime */
 function runtime(edit: (bytes: Uint8Array) => void, firmware = LEGION_NM_D562) {
   const bytes = new Uint8Array(Layout.chipSize).fill(0xff);
   edit(bytes);
@@ -35,7 +35,7 @@ const texts = (table: DetailTable | undefined) =>
   table?.rows.map((row) => row.map((cell) => cell.text));
 
 describe("the EC run-time data tables", () => {
-  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.testTheValuesAndTheLog
+  // @upstream Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.testTheValuesAndTheLog
   it("shows the values and the log", () => {
     const read = runtime((bytes) => {
       bytes[Layout.bootRetries] = 3;
@@ -69,7 +69,7 @@ describe("the EC run-time data tables", () => {
     expect(tables[1]?.rowInfo?.[1]?.text).toContain("The EC resets itself.");
   });
 
-  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.testOneArea
+  // @upstream Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.testOneAreaAndTheReviewsLinks
   it("shows one area", () => {
     const read = runtime((bytes) => {
       bytes[Layout.bootRetries] = 1;
@@ -81,7 +81,7 @@ describe("the EC run-time data tables", () => {
   });
 
   // NM-D711: its own codes, the pair as one event, the boot watchdog instead of the counter.
-  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeTablesTests.swift#UEFIECRuntimeTablesTests.testNMD711
+  // @upstream Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.testNMD711
   it("shows NM-D711's", () => {
     const read = runtime((bytes) => {
       bytes.set([0, 0x66, 0, 0, 4, 0x01, 0, 0], Layout.eventLog);
