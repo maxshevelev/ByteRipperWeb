@@ -89,7 +89,14 @@ function fakeElectron() {
     send(channel, value) {
       this.sent.push([channel, value]);
     }
+    /**
+     * The keyboard to this page. Never while its window is behind another: on Windows that would
+     * bring the window forward (`keyboardTo` in tabs.cjs), so every test holds the shell to it.
+     */
     focus() {
+      if (this.window !== undefined && !this.window.focused) {
+        throw new Error("the keyboard moved to a view whose window is not in front");
+      }
       this.focused = (this.focused ?? 0) + 1;
     }
     /** What the strip answers for the place a tab let go across it takes. */
@@ -131,6 +138,7 @@ function fakeElectron() {
       this.children = [];
       this.contentView = {
         addChildView: (view, index) => {
+          view.webContents.window = this;
           this.children = this.children.filter((one) => one !== view);
           if (index === undefined) this.children.push(view);
           else this.children.splice(index, 0, view);
@@ -186,7 +194,9 @@ function fakeElectron() {
     hide() {
       this.visible = false;
     }
-    focus() {}
+    focus() {
+      this.focused = true;
+    }
     show() {}
     close() {
       const event = {

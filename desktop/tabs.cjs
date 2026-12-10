@@ -339,10 +339,32 @@ function makeFrames({
     if (process.platform !== "darwin") showMenu(frame.window, page.menu);
     layout(frame);
     refresh(frame);
-    if (frame.window.isFocused()) {
-      page.webContents.focus();
-      if (was !== page) page.emit("focus");
+    if (keyboardTo(frame, page.webContents) && was !== page) page.emit("focus");
+  }
+
+  /**
+   * The keyboard to `contents`, a view of `frame`'s window — only while that window is the one in
+   * front. Answers whether it went.
+   *
+   * Every keyboard move inside a window goes through here; only `focusPage`, a tab asked for by
+   * the reader, brings a window forward. On Windows focusing a view's contents activates its
+   * window, so a move made for a window no longer in front — a focus event heard late, a menu
+   * folded after the reader went elsewhere — would take the front back from wherever it went: two
+   * restored windows once traded it for ever, and from every other application with them.
+   */
+  function keyboardTo(frame, contents) {
+    if (frame.window.isDestroyed() || contents.isDestroyed() || !frame.window.isFocused()) {
+      return false;
     }
+    contents.focus();
+    return true;
+  }
+
+  /** The keyboard back to `frame`'s selected tab, while its window is in front. */
+  function keyboardToPage(frame) {
+    const page = frame.selected;
+    if (page === undefined || page.destroyed) return false;
+    return keyboardTo(frame, page.webContents);
   }
 
   /** The page kept under the selected one by a drag (`select`) out of the window, but `except`. */
@@ -474,8 +496,7 @@ function makeFrames({
   /** The keyboard to `frame`'s title bar menu: its first title, or the menu `at` opened. */
   function menuKeys(frame, at) {
     const head = (frame.head ?? frame.strip).webContents;
-    if (head.isDestroyed()) return;
-    head.focus();
+    if (!keyboardTo(frame, head)) return;
     head.send("strip:menukeys", at ?? null);
   }
 
@@ -495,7 +516,7 @@ function makeFrames({
     if (item.type === "separator") return;
     // As the menu bar would: the role run, or the click, with its window and page, the page
     // given the keyboard back first.
-    page.webContents.focus();
+    keyboardToPage(frame);
     item.click(undefined, frame.window, page.webContents);
   }
 
@@ -695,29 +716,29 @@ function makeFrames({
     void view.webContents.loadFile(strip.file);
     // The order the frames were last in front, for a tab let go where strips overlap.
     frame.frontAt = ++fronts;
+    // The window in front: its tab has the keyboard and is told so. A focus heard once the window
+    // is no longer in front moves nothing (`keyboardTo`).
     window.on("focus", () => {
       frame.frontAt = ++fronts;
-    });
-    window.on("resize", () => layout(frame));
-    window.on("maximize", () => layout(frame));
-    window.on("unmaximize", () => layout(frame));
-    window.on("enter-full-screen", () => layout(frame));
-    window.on("leave-full-screen", () => layout(frame));
-    window.on("focus", () => {
-      const page = frame.selected;
-      if (page === undefined || page.destroyed) return;
-      // Only while the window is still the one in front. On Windows, focusing a page activates its
-      // window: a focus heard late, after another window has come forward, would take it back —
-      // and that one's would take it back again, two restored windows trading the front for ever.
-      if (!window.isFocused()) return;
-      page.webContents.focus();
-      page.emit("focus");
-    });
-    window.on("move", () => {
-      for (const page of frame.tabs) page.emit("move");
+      if (keyboardToPage(frame)) frame.selected.emit("focus");
     });
     window.on("resize", () => {
+      layout(frame);
       for (const page of frame.tabs) page.emit("resize");
+    });
+    // The window's menu offers Restore or Maximize as the window stands.
+    window.on("maximize", () => {
+      layout(frame);
+      refresh(frame);
+    });
+    window.on("unmaximize", () => {
+      layout(frame);
+      refresh(frame);
+    });
+    window.on("enter-full-screen", () => layout(frame));
+    window.on("leave-full-screen", () => layout(frame));
+    window.on("move", () => {
+      for (const page of frame.tabs) page.emit("move");
     });
     // A tab of the app's own standing alone keeps the size the reader gives its window — never one
     // a window of several tabs gave it (`resized` is the end of a resize by hand).
@@ -735,9 +756,6 @@ function makeFrames({
       void closeFrame(frame);
     });
     // The reader gone to another app mid-drag let go somewhere the strip never heard.
-    // The window's menu offers Restore or Maximize as the window stands.
-    window.on("maximize", () => refresh(frame));
-    window.on("unmaximize", () => refresh(frame));
     window.on("blur", () => {
       if (frame.lifted === true) endLift(frame);
     });
@@ -773,14 +791,14 @@ function makeFrames({
     return true;
   }
 
+  /** `page` selected and its window brought forward: the one move that may take the front. */
   function focusPage(page) {
     select(page);
     if (page.frame.window.isMinimized()) page.frame.window.restore();
     page.frame.window.focus();
-    page.webContents.focus();
     // The tab in front, told so even when it was selected already: a tab made a moment ago was
     // selected before anyone listened, and a Mac's menu bar follows this.
-    if (page.frame.window.isFocused()) page.emit("focus");
+    if (keyboardTo(page.frame, page.webContents)) page.emit("focus");
   }
 
   /** The page in `view`, the frame's tab after `after` — or its last — and selected. */
@@ -1100,7 +1118,6 @@ function makeFrames({
         return false;
       }
       moveTab(page, into, index);
-      into.window.focus();
       focusPage(page);
       return true;
     }
@@ -1448,9 +1465,7 @@ function makeFrames({
   // The title bar's menu let go of the keyboard: the page has it again.
   ipcMain.on("strip:unfocus", (event) => {
     const frame = heads.get(event.sender);
-    const page = frame?.selected;
-    if (page === undefined || page.destroyed || frame.window.isDestroyed()) return;
-    if (frame.window.isFocused()) page.webContents.focus();
+    if (frame !== undefined) keyboardToPage(frame);
   });
   // A menu dropped down from the title bar, or folded: the strip's view over the window, or back.
   ipcMain.on("strip:cover", (event, cover) => {
@@ -1488,7 +1503,7 @@ function makeFrames({
       line,
       item("close", words.closeTab),
     ]);
-    page.frame.strip.webContents.focus();
+    keyboardTo(page.frame, page.frame.strip.webContents);
   });
   // A command of a tab's menu chosen.
   ipcMain.on("strip:tabcommand", (event, id, command) => {
@@ -1515,11 +1530,7 @@ function makeFrames({
     if (frame === undefined || frame.window.isDestroyed()) return;
     frame.spread = spread === true;
     layout(frame);
-    if (!frame.spread) {
-      const page = frame.selected;
-      if (page !== undefined && !page.destroyed && frame.window.isFocused())
-        page.webContents.focus();
-    }
+    if (!frame.spread) keyboardToPage(frame);
   });
   // The window's toolbar (T8): a control's command, run in the selected tab as a user gesture — a
   // click in the page itself would be one — and the keyboard back in the page.
@@ -1532,7 +1543,7 @@ function makeFrames({
     if (typeof command !== "string" || !TOOLBAR_COMMAND.test(command)) return;
     if (arg !== undefined && (typeof arg !== "string" || arg.length > 200)) return;
     if (held(frame)) return;
-    if (frame.window.isFocused()) page.webContents.focus();
+    keyboardToPage(frame);
     void page.webContents
       .executeJavaScript(
         `window.__byteripperToolbarCommand?.(${JSON.stringify(command)}, ${JSON.stringify(arg)})`,
@@ -1554,10 +1565,7 @@ function makeFrames({
     if (frame === undefined || frame.window.isDestroyed()) return;
     frame.barCovered = cover === true;
     layout(frame);
-    const page = frame.selected;
-    if (!frame.barCovered && page !== undefined && !page.destroyed && frame.window.isFocused()) {
-      page.webContents.focus();
-    }
+    if (!frame.barCovered) keyboardToPage(frame);
   });
   ipcMain.on("strip:new", (event) => {
     const frame = stripTab(event);
