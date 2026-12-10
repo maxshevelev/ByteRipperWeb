@@ -198,6 +198,17 @@
       html.head #strip {
         display: none;
       }
+      /* The window is moved by the strip's free room as by its title bar, as AppKit's tab bar moves
+         its window; the tabs and the + are pressed, not dragged by. While a tab's menu is open the
+         room is the page's, a press there folding the menu (`covered`). */
+      #strip {
+        -webkit-app-region: drag;
+      }
+      #strip .tab,
+      #strip .new,
+      html.covered #strip {
+        -webkit-app-region: no-drag;
+      }
       .tab {
         position: relative;
         display: flex;

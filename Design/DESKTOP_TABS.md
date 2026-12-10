@@ -209,6 +209,9 @@ driven through what the phase changed.
 - [ ] **T7 — the menu in the title bar** (the owner's decision, 2026-12-08). On Windows
   the window's title bar is the strip's: the menu at its left, the system's minimise, maximise and close over its right end
   (`titleBarOverlay`, coloured as the strip). The rest of the row moves the window.
+  The strip's free room moves it too, on every platform, as AppKit's tab bar moves
+  its window (the owner's decision, 2026-12-10); the tabs and the `+` are pressed, not
+  dragged by, and while a tab's menu is open the room is the page's.
   - **Step 1, done:** the row and its lists. The strip draws the selected tab's
     `Menu`, described by the main process (`describeMenu`); an item chosen is run by
     the main process as the menu bar would run it (`runMenu`: its role or its click,
