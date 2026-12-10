@@ -182,8 +182,12 @@ async function reach(
 }
 
 /**
- * The file a stamp names, by its path where the shell can read one; `silent` when its handle was
- * there and did not answer, which is said as the file being unreachable rather than kept.
+ * The file a stamp names, by its path where the shell can read one. `silent` when its handle was
+ * there and did not answer: then a file the path does not bring back waits for a click, as one
+ * whose handle needs asking does, rather than being given up — the tab comes up empty, and given
+ * up, its empty state would be recorded over the workspace that names the file. A handle that is
+ * silent today may answer tomorrow, as handles an Electron update had silenced answered again once
+ * it was undone (2026-12-10).
  */
 async function reachByPath(stamp: FileStamp, silent: boolean): Promise<Reached> {
   const files = desktopFiles();
@@ -201,18 +205,14 @@ async function reachByPath(stamp: FileStamp, silent: boolean): Promise<Reached> 
         },
       };
     } catch (error) {
-      return {
-        kind: "issue",
-        issue: { kind: isMissingFile(error) ? "missing" : "unreachable", name: stamp.path },
-      };
+      if (isMissingFile(error))
+        return { kind: "issue", issue: { kind: "missing", name: stamp.path } };
+      if (silent) return { kind: "asks" };
+      return { kind: "issue", issue: { kind: "unreachable", name: stamp.path } };
     }
   }
-  return {
-    kind: "issue",
-    issue: silent
-      ? { kind: "unreadable", name: stamp.name, reason: L("The file did not respond.") }
-      : { kind: "unreachable", name: stamp.name },
-  };
+  if (silent) return { kind: "asks" };
+  return { kind: "issue", issue: { kind: "unreachable", name: stamp.name } };
 }
 
 /** What this restore works from, kept while it waits for a click. */
