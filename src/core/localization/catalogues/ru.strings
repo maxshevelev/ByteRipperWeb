@@ -1948,7 +1948,7 @@
 "Maximize" = "Развернуть";
 "Close Tab" = "Закрыть вкладку";
 /* Confirmations: a short title, then what is at stake (the owner's request, 2026-12-09). "Revert", "Overwrite" and "Replace unsaved changes?" copied word for word from upstream. */
-"Revert" = "Восстановить";
+"Revert" = "Вернуть";
 "Overwrite" = "Перезаписать";
 "Replace unsaved changes?" = "Заменить несохранённые изменения?";
 "Close without saving?" = "Закрыть без сохранения?";
