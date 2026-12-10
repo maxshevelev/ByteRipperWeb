@@ -64,7 +64,7 @@
       "nsis": "1.2.1"
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "perMachine": false,
       "artifactName": "ByteRipper-${version}-setup.exe"
     },

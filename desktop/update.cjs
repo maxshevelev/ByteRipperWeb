@@ -286,11 +286,13 @@ function register(ipcMain, BrowserWindow, fromApp, quit) {
     });
   });
 
-  // Once the last window has gone. The installer is not run silent: its own
-  // window, with its own progress bar, is what says something is happening in
-  // the seconds between this window closing and the new one opening — a silent
-  // setup leaves nothing on the screen at all. It starts the app again when it
-  // is done, and `--force-run` says so for a build that would not.
+  // Once the last window has gone. The setup is the installation wizard, and
+  // `--updated` makes it an update that asks nothing (build/installer.nsh): it
+  // keeps the installation it replaces, skips the pages that ask, and starts the
+  // new build when it is done. It is not run silent: its own window, with its
+  // own progress bar, is what says something is happening in the seconds
+  // between this window closing and the new one opening — a silent setup leaves
+  // nothing on the screen at all.
   app.on("quit", () => {
     if (pending === undefined) return;
     // The file has waited in the temporary folder since it was checked; what
@@ -300,7 +302,7 @@ function register(ipcMain, BrowserWindow, fromApp, quit) {
     } catch {
       return;
     }
-    spawn(pending.file, ["--force-run"], { detached: true, stdio: "ignore" }).unref();
+    spawn(pending.file, ["--updated"], { detached: true, stdio: "ignore" }).unref();
   });
 }
 

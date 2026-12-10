@@ -107,7 +107,14 @@ out when they have just run), then:
   The installer and the portable `.exe` are made with electron-builder's NSIS
   3.12 toolset (`toolsets.nsis` in `desktop/package.json`): its default, NSIS
   3.0.4, has an Intel-only `makensis`, which a Mac without Rosetta cannot run
-  (macOS 27).
+  (macOS 27). The setup is the assisted wizard (`oneClick: false`), for the
+  first installation; an update run from **Help ▸ Check for Update…** passes
+  `--updated`, and `desktop/build/installer.nsh` makes that run ask nothing and
+  start the new build, in a window cut down to its progress bar. The same file
+  makes the installer's window DPI-aware, adds the folder page itself, and with
+  `installerTheme.nsh` makes the installer and the uninstaller follow the
+  Windows colour mode. After a change there, look at every page in both modes:
+  NSIS draws classic dialogs, and a page that is missed stays light.
 
 Everything lands in `release/<version>/` (git-ignored) with `SHA256SUMS`, signed
 and the signature checked against the build's public key.
