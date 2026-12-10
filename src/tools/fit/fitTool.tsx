@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { analytics } from "@/core/analytics/analytics";
 import { TOPIC } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
 import type { FITProblem } from "@/firmware/fit/fitProblem";
@@ -13,7 +14,7 @@ import {
   heldPaneFit,
   readPaneFit,
 } from "@/state/firmwareStore";
-import { toggleLargeDetail, useLargeDetailOf } from "@/state/largeDetailStore";
+import { useLargeDetailOf } from "@/state/largeDetailStore";
 import {
   cancelMicrocodeCatalogue,
   downloadMicrocode,
@@ -61,7 +62,7 @@ import {
   withOpening,
 } from "@/tools/fit/fitOutline";
 import { FIT_ROW_MARKS, fitRowMarks, verdict } from "@/tools/fit/fitRowMarks";
-import { cpuidsText } from "@/tools/fit/fitText";
+import { cpuidsText, FIT_TOOL_ID } from "@/tools/fit/fitText";
 import { MicrocodeForm, type MicrocodeFormStatus } from "@/tools/fit/MicrocodeForm";
 import { entryFileName, type MicrocodeCatalogueEntry } from "@/tools/fit/microcodeCatalogue";
 import { cpuidsOf, type MicrocodeFormMode } from "@/tools/fit/microcodeFormModel";
@@ -79,7 +80,7 @@ import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { RowMarkIcon } from "@/ui/toolPanel/RowMarkIcon";
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { roomTarget, rowTopIn, useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
-import { ToolDetail } from "@/ui/toolPanel/ToolDetail";
+import { ToolDetail, toggleLargeDetailByUser } from "@/ui/toolPanel/ToolDetail";
 import { ToolRowMarksLegend, useShowsMarkings } from "@/ui/toolPanel/ToolRowMarksLegend";
 import { ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
 import type { FitEditRequest, WireNode, WireProtectedRange } from "@/workers/protocol";
@@ -820,7 +821,9 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
         // Space on the row in focus opens the details in the large view, and closes it
         // again.
         if (event.ctrlKey || event.metaKey || event.altKey) return;
-        if (!toggleLargeDetail(here !== undefined, event.currentTarget)) return;
+        if (!toggleLargeDetailByUser(here !== undefined, event.currentTarget, countDetailsExpand)) {
+          return;
+        }
       } else if (event.key === "Enter") {
         const row = here === undefined ? undefined : entryOf(here.item);
         if (row !== undefined) run({ kind: "goToOffset", offset: offsetToGoTo(row) });
@@ -969,12 +972,24 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
                     marksOf={marksOf}
                     showsMarkings={showsMarkings}
                     addDisabled={busy || display.rows.length === 0}
-                    onAdd={openAdd}
+                    onAdd={() => {
+                      // @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.addMicrocodeClicked
+                      analytics.recordTool(FIT_TOOL_ID, "add_microcode");
+                      openAdd();
+                    }}
                     onChoose={() => chooseItem(line.item, true)}
-                    onInfo={showProcessors}
+                    onInfo={(key, group, anchor) => {
+                      // @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDPlate.infoClicked
+                      analytics.recordTool(FIT_TOOL_ID, "cpuid_info", "panel");
+                      showProcessors(key, group, anchor);
+                    }}
                     onToggle={() => toggle(line)}
                     motion={{ [ROW_KEY_ATTRIBUTE]: line.id }}
-                    onDoubleClick={(row) => run({ kind: "goToOffset", offset: offsetToGoTo(row) })}
+                    onDoubleClick={(row) => {
+                      // @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.entryDoubleClicked
+                      analytics.recordTool(FIT_TOOL_ID, "show_target", "double_click");
+                      run({ kind: "goToOffset", offset: offsetToGoTo(row) });
+                    }}
                     onContextMenu={(event, row) => {
                       chooseItem(line.item, false);
                       openContextMenu(
@@ -988,7 +1003,10 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
                             (command.kind === "replaceMicrocode" ||
                               command.kind === "removeMicrocode" ||
                               command.kind === "fixChecksum"),
-                          onSelect: () => run(command),
+                          onSelect: () => {
+                            countMenuCommand(command);
+                            run(command);
+                          },
                         }))
                       );
                     }}
@@ -1040,6 +1058,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
 
         <ToolDetail
           onFocusTable={() => listElement.current?.focus()}
+          onLargeOpenedByUser={countDetailsExpand}
           subject={focus === undefined || tableFocused ? undefined : String(focus)}
           detail={detail}
           placeholder={L("Select a row to see what it is.")}
@@ -1377,6 +1396,37 @@ function rowMarksOf(display: FITDisplay): (row: FITDisplayRow) => ToolRowMarks {
 }
 
 /** A problem is identified by what it is about, which is where it points. */
+/**
+ * The large view of the details opened by the reader, counted in the usage statistics.
+ *
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.loadView
+ */
+const countDetailsExpand = () => analytics.recordTool(FIT_TOOL_ID, "details_expand");
+
+/**
+ * A row's right-click item, counted in the usage statistics as the reader chose it. Fix Checksum
+ * is not one upstream counts.
+ *
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.goToOffsetClicked
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.replaceMicrocodeFromMenuClicked
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.removeMicrocodeFromMenuClicked
+ */
+function countMenuCommand(command: FITRowCommand): void {
+  switch (command.kind) {
+    case "goToOffset":
+      analytics.recordTool(FIT_TOOL_ID, "show_target", "menu");
+      return;
+    case "replaceMicrocode":
+      analytics.recordTool(FIT_TOOL_ID, "replace_microcode");
+      return;
+    case "removeMicrocode":
+      analytics.recordTool(FIT_TOOL_ID, "remove_microcode");
+      return;
+    case "fixChecksum":
+      return;
+  }
+}
+
 const problemKey = (problem: FITProblem): string =>
   `${problem.detail.kind}:${problem.entryIndex ?? -1}:${problem.offset ?? -1}`;
 
@@ -1386,7 +1436,7 @@ const problemKey = (problem: FITProblem): string =>
  * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolModule.title
  */
 export const fitTool: ToolModule = {
-  id: "dev.maxik.tool.fit",
+  id: FIT_TOOL_ID,
   // Resolved on every access: the page can switch language while the panel is
   // open, and a name computed once at import would go stale.
   get title() {

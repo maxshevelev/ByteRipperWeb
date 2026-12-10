@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { type AnalyticsSink, analytics } from "@/core/analytics/analytics";
+import type { AnalyticsValue } from "@/core/analytics/analyticsEvent";
 import {
+  countsAsNewSearch,
   hasSubtypes,
   matchesQuery,
   queryIsEmpty,
@@ -8,6 +11,7 @@ import {
   searchSubtypes,
   searchTypes,
   UEFISearchOpenings,
+  type UEFITreeQuery,
   UEFITreeSearch,
   type UEFITreeSearchSource,
 } from "@/tools/uefi/uefiTreeSearch";
@@ -251,5 +255,55 @@ describe("what the search opened", () => {
     openings.release();
     expect(openings.isEmpty).toBe(true);
     expect(openings.closings("4")).toEqual([]);
+  });
+});
+
+// MARK: - Counted for the usage statistics
+
+class RecordingSink implements AnalyticsSink {
+  captured: [string, Record<string, AnalyticsValue>][] = [];
+  start() {}
+  stop() {}
+  capture(name: string, properties: Record<string, AnalyticsValue>) {
+    this.captured.push([name, properties]);
+  }
+}
+
+describe("a search of the tree, counted", () => {
+  afterEach(() => analytics.configure({ sink: undefined, enabled: true, superProperties: {} }));
+
+  it("counts a query that asks for something and differs from the last one counted", () => {
+    expect(countsAsNewSearch(undefined, { text: "Setup" })).toBe(true);
+    expect(countsAsNewSearch({ text: "Setup" }, { text: "Setup" })).toBe(false);
+    expect(countsAsNewSearch({ text: "Setup" }, { text: "Setu" })).toBe(true);
+    // The same text with another type, or another subtype, is another search.
+    expect(countsAsNewSearch({ text: "Setup" }, { text: "Setup", type: 3 })).toBe(true);
+    expect(countsAsNewSearch({ text: "", type: 3 }, { text: "", type: 3, subtype: 7 })).toBe(true);
+    expect(
+      countsAsNewSearch({ text: "", type: 3, subtype: 7 }, { text: "", type: 3, subtype: 7 })
+    ).toBe(false);
+    // A query that asks for nothing is no search.
+    expect(countsAsNewSearch(undefined, { text: "  " })).toBe(false);
+  });
+
+  it("sends one node_search for Return stepping through the matches of one query", () => {
+    const sink = new RecordingSink();
+    analytics.configure({ sink, enabled: true, superProperties: {} });
+    let last: UEFITreeQuery | undefined;
+    const searched = (query: UEFITreeQuery) => {
+      if (!countsAsNewSearch(last, query)) return;
+      last = query;
+      analytics.recordTool("dev.maxik.tool.uefi-structure", "node_search");
+    };
+    searched({ text: "Setup" });
+    searched({ text: "Setup" });
+    searched({ text: "Setup" });
+    searched({ text: "Setup", type: 3 });
+    searched({ text: "Setup" });
+    expect(sink.captured.map(([name, properties]) => [name, properties.action])).toEqual([
+      ["tool_action", "node_search"],
+      ["tool_action", "node_search"],
+      ["tool_action", "node_search"],
+    ]);
   });
 });

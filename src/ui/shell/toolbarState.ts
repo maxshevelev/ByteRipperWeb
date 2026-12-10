@@ -1,4 +1,4 @@
-import { recordUsage } from "@/state/usageStatistics";
+import { recordUsage, runningRowFrom } from "@/state/usageStatistics";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 import type { ToolbarItemId } from "@/ui/shell/toolbarModel";
 
@@ -118,8 +118,14 @@ export function encodeMenu(
     const id = `${prefix}:${index}`;
     const { command } = entry;
     actions.set(id, () => {
+      // The toolbar's Tools pull-down: its rows carry the Tools menu's ids but are counted as the
+      // tool chosen from the toolbar, not as commands.
+      if (prefix === "tools") {
+        runningRowFrom("toolbar", () => entry.onSelect());
+        return;
+      }
       entry.onSelect();
-      // A command of the menu, chosen from the shell's toolbar: by its id, from the menu.
+      // A command of the menu, chosen from the toolbar's pull-down: by its id, from the menu.
       if (command !== undefined) recordUsage({ kind: "commandUsed", command, via: "menu" });
     });
     return {

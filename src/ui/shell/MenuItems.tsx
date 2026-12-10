@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { recordUsage } from "@/state/usageStatistics";
+import { recordUsage, runningRowFrom } from "@/state/usageStatistics";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 
 /**
@@ -45,11 +45,14 @@ export function MenuItems({
             {...(entry.checked === undefined ? {} : { "aria-checked": entry.checked })}
             disabled={entry.disabled === true}
             title={entry.tooltip}
-            onClick={() => {
-              entry.onSelect();
+            onClick={(event) => {
+              // Return or Space on a row the arrows walked to is the keyboard too: a click a key
+              // made has no press count.
+              const via = event.detail === 0 ? "key" : "menu";
+              runningRowFrom(via, () => entry.onSelect());
               // A command of the menu, by its id; a row with none is no command.
               if (entry.command !== undefined) {
-                recordUsage({ kind: "commandUsed", command: entry.command, via: "menu" });
+                recordUsage({ kind: "commandUsed", command: entry.command, via });
               }
               onChosen();
             }}

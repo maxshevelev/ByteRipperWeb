@@ -7,8 +7,8 @@
  * - The page's address is its origin alone, and only a web one: `file://` gives the reader's
  *   folders, and a path or query is the app's own state.
  * - Where the page came from is not kept: a referrer is someone else's address.
- * - In an exception, a `file://` path keeps its last part, and the name of every file open is
- *   replaced.
+ * - In an exception, every path and everything quoted is replaced, and the name of every file
+ *   this page knows; a stack frame's script on the disk keeps its last part.
  *
  * @web-only the SDK's own properties, which upstream's sink does not send (no page, no address)
  */
@@ -77,42 +77,91 @@ export function scrubProperties(
   return out;
 }
 
+/**
+ * @upstream Packages/Analytics/Sources/AnalyticsPostHog/PostHogSink.swift#PostHogSink.redactingPaths(in:)
+ * @upstream-differs a stack frame's script keeps its last part, as upstream's binary image does
+ */
 function scrubValue(value: unknown, names: readonly string[]): unknown {
   if (typeof value === "string") return scrubText(value, names);
   if (Array.isArray(value)) return value.map((one) => scrubValue(one, names));
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(
-      Object.entries(value).map(([key, one]) => [key, scrubValue(one, names)])
+      Object.entries(value).map(([key, one]) => [
+        key,
+        FILE_KEYS.includes(key) && typeof one === "string" ? fileOf(one) : scrubValue(one, names),
+      ])
     );
   }
   return value;
 }
 
+/** A script's address: a web one as it is, one on the disk by its last part. */
+function fileOf(address: string): string {
+  return /^https?:/.test(address) ? address : lastPart(address);
+}
+
 /** What stands where a path on the reader's disk was. */
 export const PATH_STANDIN = "<path>";
 
-/** Where a path on the reader's disk begins: a Windows drive or network path, or a POSIX home. */
-const DISK_PATH_START = String.raw`(?:[A-Za-z]:[\\/]|\\\\[^\s\\]|\/(?:Users|home|root|Volumes|mnt|media|private|tmp|var\/folders)\/)`;
-/** One quoted, as Node quotes the path an error is about: it runs to the quote, spaces and all. */
-const QUOTED_DISK_PATH = new RegExp(String.raw`(['"\x60])${DISK_PATH_START}[^'"\x60\n]*\1`, "g");
-/** One left bare: it can only be taken to end at a space. */
-const BARE_DISK_PATH = new RegExp(String.raw`(?<![\w.])${DISK_PATH_START}[^\s)'"\x60]*`, "g");
-/** The program's own scripts, opened from the disk: the last part says where in it it failed. */
-const FILE_URL = /file:\/\/[^\s)"'`]*/g;
+/** What stands where quoted text was. */
+export const QUOTED_STANDIN = "“…”";
+
+/** One path segment's character: no slash, no space, no colon, no quote. */
+const SEGMENT = String.raw`[^/\s:'"\x60“”‘’]`;
+/** The same on Windows, where a backslash divides the segments too. */
+const WINDOWS_SEGMENT = String.raw`[^/\\\s:'"\x60“”‘’]`;
 
 /**
- * `text` with the paths on the reader's disk and the known files' names taken out. A path is
- * taken out whole: its folders name the account and the work, and its last part may be the folder
- * of the account itself or the dump's own name. Only a `file://` URL — the program's own script,
- * in a page opened from the disk — keeps its last part.
+ * A path: `/a/b/c`, `~/a`, `file:///a/b` — one that starts a word, so `assets/index.js:600`, a
+ * script the browser names in a stack, stays. A folder may have spaces in its name (`USB DISK`,
+ * `Mobile Documents`) since a slash follows it; the last segment may not, or the sentence after a
+ * path would go with it.
+ *
+ * @upstream Packages/Analytics/Sources/AnalyticsPostHog/PostHogSink.swift#PostHogSink.segment
+ * @upstream Packages/Analytics/Sources/AnalyticsPostHog/PostHogSink.swift#PostHogSink.pathPattern
+ */
+const POSIX_PATH = new RegExp(
+  String.raw`(?<![\w.~/])(?:file://)?~?(?:/${SEGMENT}+(?:\s${SEGMENT}+)*(?=/))*/${SEGMENT}+/?`,
+  "g"
+);
+
+/**
+ * A Windows path, as the desktop shell's errors quote one: a drive (`C:\…`, `C:/…`) or a network
+ * share (`\\server\…`), by the same rule.
+ *
+ * @web-only upstream runs on macOS alone
+ */
+const WINDOWS_PATH = new RegExp(
+  String.raw`(?<![\w.~/\\])(?:[A-Za-z]:|\\\\${WINDOWS_SEGMENT}+)(?:[\\/]${WINDOWS_SEGMENT}+(?:\s${WINDOWS_SEGMENT}+)*(?=[\\/]))*[\\/]${WINDOWS_SEGMENT}*`,
+  "g"
+);
+
+/** “bios.bin”, ‘bios.bin’, "bios.bin", 'bios.bin': what is quoted — not an apostrophe. */
+const QUOTED = /“[^”]*”|‘[^’]*’|"[^"]*"|(?<!\w)'[^']*'(?!\w)/g;
+
+/**
+ * `text` with no path and no quoted name in it: an error's message may name a dump or the reader's
+ * home folder. A name with no quotes and no path cannot be told from any other word and stays —
+ * unless it is one of the files this page knows, which goes too.
+ *
+ * @upstream Packages/Analytics/Sources/AnalyticsPostHog/PostHogSink.swift#PostHogSink.redactingPaths(_:)
+ * @upstream-differs Windows paths, and the known files' names, besides
  */
 export function scrubText(text: string, names: readonly string[]): string {
   let out = text
-    .replace(FILE_URL, (url) => `…/${url.slice(url.lastIndexOf("/") + 1)}`)
-    .replace(QUOTED_DISK_PATH, (_path, quote: string) => `${quote}${PATH_STANDIN}${quote}`)
-    .replace(BARE_DISK_PATH, PATH_STANDIN);
+    .replace(WINDOWS_PATH, PATH_STANDIN)
+    .replace(POSIX_PATH, PATH_STANDIN)
+    .replace(QUOTED, QUOTED_STANDIN);
   for (const name of names) {
     if (name.length >= SHORTEST_NAME) out = out.split(name).join(FILE_NAME_STANDIN);
   }
   return out;
+}
+
+/** A frame's or a module's file, which keeps only its last part: the program's own script. */
+const FILE_KEYS = ["filename", "abs_path", "code_file"];
+
+/** `path`'s last part. */
+function lastPart(path: string): string {
+  return path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
 }

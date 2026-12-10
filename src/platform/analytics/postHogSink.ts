@@ -13,7 +13,9 @@ import { type ScrubContext, scrubProperties } from "@/core/analytics/scrub";
  * - the country, from the address the request came from (GeoIP); the address itself is dropped,
  *   the PostHog project discarding client IPs;
  * - an uncaught error or rejection, as an `$exception` event with its message and stack, the
- *   open files' names and the folders of a page opened from disk taken out (`scrub`).
+ *   paths, quoted text and the known files' names taken out (`scrub`).
+ * What it asks: nothing but the ingestion. Never feature flags (`advanced_disable_flags`): the app
+ * has none, and that request would carry the installation id.
  *
  * No page views, no autocapture, no heatmaps, no session replay — which would record the hex
  * view, i.e. the dump — no surveys and no feature flags: the app reports what it does through
@@ -21,8 +23,8 @@ import { type ScrubContext, scrubProperties } from "@/core/analytics/scrub";
  * capture bundled with it, so neither the desktop shell's policy nor a page opened from disk
  * stops it, and nothing is fetched from anywhere but the ingestion host.
  *
- * @upstream Packages/Analytics/Sources/Analytics/PostHogSink.swift#PostHogSink
- * @upstream Packages/Analytics/Sources/Analytics/PostHogSink.swift#PostHogSink.init
+ * @upstream Packages/Analytics/Sources/AnalyticsPostHog/PostHogSink.swift#PostHogSink
+ * @upstream Packages/Analytics/Sources/AnalyticsPostHog/PostHogSink.swift#PostHogSink.init
  * @upstream-differs the SDK is loaded on first start, as a chunk of its own; its own properties
  * that say where the page is are taken out before an event leaves
  */
@@ -33,6 +35,18 @@ export class PostHogSink implements AnalyticsSink {
   private sdk: Promise<PostHog | undefined> | undefined;
   /** Whether the latest word was to send; a load that lands after a stop does not start. */
   private wanted = false;
+  /** Whether a stop has forgotten the installation since the SDK was set up. */
+  private forgotten = false;
+  /**
+   * Whether the next start follows another page of the app that was switched on: that page makes
+   * the new id, and this one takes it from storage rather than making one of its own.
+   */
+  private followsOtherPage = false;
+
+  /** The next start is another page's switch heard here. */
+  followOtherPage(): void {
+    this.followsOtherPage = true;
+  }
 
   /**
    * `host` is the project's ingestion host (`https://eu.i.posthog.com`); `context` says, when an
@@ -44,11 +58,24 @@ export class PostHogSink implements AnalyticsSink {
     this.context = context;
   }
 
-  /** @upstream Packages/Analytics/Sources/Analytics/PostHogSink.swift#PostHogSink.start */
+  /** @upstream Packages/Analytics/Sources/AnalyticsPostHog/PostHogSink.swift#PostHogSink.start */
   start(superProperties: Record<string, AnalyticsValue>): void {
     this.wanted = true;
     void this.loaded().then((sdk) => {
       if (sdk === undefined || !this.wanted) return;
+      // Switched back on in the same page after a stop: a new installation, by a new id. `reset`
+      // is safe here, at a yes — with flags off it asks nothing; at the no it would be a write
+      // under a fresh id.
+      if (this.forgotten) {
+        // Another page switched them on and made the id: take it, so the browser stays one
+        // installation. Only where it has none stored yet is one made here.
+        sdk.persistence?.load();
+        if (!this.followsOtherPage || sdk.persistence?.props.distinct_id === undefined) {
+          sdk.reset(true);
+        }
+        this.forgotten = false;
+      }
+      this.followsOtherPage = false;
       // A switch-off at an earlier visit is kept by the SDK too, and would win over switching
       // back on since.
       sdk.opt_in_capturing({ captureEventName: false });
@@ -56,20 +83,27 @@ export class PostHogSink implements AnalyticsSink {
     });
   }
 
-  /** @upstream Packages/Analytics/Sources/Analytics/PostHogSink.swift#PostHogSink.stop */
+  /** @upstream Packages/Analytics/Sources/AnalyticsPostHog/PostHogSink.swift#PostHogSink.stop */
   stop(): void {
     this.wanted = false;
     if (this.sdk === undefined) return;
     void this.sdk.then((sdk) => {
       if (sdk === undefined || this.wanted) return;
-      // Forget the installation id first: `reset` also clears the SDK's own opt-out flag, which
-      // `opt_out_capturing` then sets again.
-      sdk.reset(true);
+      // Not `reset`: it writes a fresh id, and in another configuration asks for flags under it —
+      // at the moment the user said no. Opted out, nothing more is queued; then what is not sent
+      // yet and the stored id go. `opt_out_persistence_by_default` keeps the opt-out itself in
+      // memory: the next visit does not load the SDK at all.
       sdk.opt_out_capturing();
+      dropUnsent(sdk);
+      for (const persistence of [sdk.persistence, sdk.sessionPersistence]) {
+        persistence?.clear();
+        persistence?.remove();
+      }
+      this.forgotten = true;
     });
   }
 
-  /** @upstream Packages/Analytics/Sources/Analytics/PostHogSink.swift#PostHogSink.capture */
+  /** @upstream Packages/Analytics/Sources/AnalyticsPostHog/PostHogSink.swift#PostHogSink.capture */
   capture(name: string, properties: Record<string, AnalyticsValue>): void {
     void this.loaded().then((sdk) => {
       if (sdk !== undefined && this.wanted) sdk.capture(name, properties);
@@ -80,6 +114,18 @@ export class PostHogSink implements AnalyticsSink {
   private loaded(): Promise<PostHog | undefined> {
     this.sdk ??= load(this.projectToken, this.host, this.context).catch(() => undefined);
     return this.sdk;
+  }
+}
+
+/**
+ * The events captured and not sent yet, dropped. The SDK keeps them in memory, in queues it does
+ * not expose; a version that names them otherwise leaves them, and opted out they are all it can
+ * still send.
+ */
+function dropUnsent(sdk: PostHog): void {
+  for (const queue of [sdk._requestQueue, sdk._retryQueue] as unknown[]) {
+    const held = queue as { _queue?: unknown } | undefined;
+    if (held !== undefined && Array.isArray(held._queue)) held._queue = [];
   }
 }
 
@@ -115,7 +161,7 @@ async function load(
     mask_all_text: true,
     mask_all_element_attributes: true,
     persistence: "localStorage",
-    // Switched off, nothing is kept: not even the fresh identifier `reset` makes.
+    // Opted out, nothing is kept, the opt-out included.
     opt_out_persistence_by_default: true,
     before_send: (event) => {
       if (event === null) return null;

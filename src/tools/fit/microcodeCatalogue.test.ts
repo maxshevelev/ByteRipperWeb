@@ -15,6 +15,7 @@ import {
   latestOf,
   type MicrocodeCatalogueEntry,
   platformText,
+  searchMatches,
 } from "@/tools/fit/microcodeCatalogue";
 import { currentProcessors } from "@/tools/fit/processorNames";
 
@@ -230,6 +231,46 @@ describe("narrowing it down", () => {
     expect(found("81"), "too short to be a name").toEqual([]);
     // Through the AMD list too, a name of Intel's finds nothing.
     expect(filterCatalogue(entries(), { vendor: "AMD", search: "8100", processors })).toEqual([]);
+  });
+
+  // @upstream Modules/FITTool/Tests/FITToolTests/MicrocodeCatalogueTests.swift#MicrocodeCatalogueTests.testASearchSaysWhichFieldItMatched
+  it("says which field a search matched", () => {
+    // How a search was made, read off what it found: the usage statistics count
+    // whether a bench looks a microcode up by CPUID, model or S-SPEC.
+    const processors: readonly ProcessorFamily[] = [
+      {
+        cpuids: ["906EB"],
+        codeNames: ["Coffee Lake S"],
+        productFamilies: [],
+        steppings: ["B0"],
+        segments: ["Desktop"],
+        processors: [{ name: "Intel Core i3-8100", sSpec: ["SR3N5"] }],
+      },
+    ];
+    const matched = (search: string, families = processors) =>
+      searchMatches(
+        search,
+        filterCatalogue(entries(), { vendor: "Intel", search, processors: families }),
+        { processors: families }
+      );
+    expect(matched("906e")).toEqual(new Set(["cpuid"]));
+    expect(matched("i3-8100")).toEqual(new Set(["model"]));
+    expect(matched("sr3n5")).toEqual(new Set(["sspec"]));
+    expect(matched("zzz"), "nothing found, nothing matched").toEqual(new Set());
+    expect(matched("")).toEqual(new Set());
+    // One row by its S-SPEC, another by a model whose name holds the same text.
+    const both: readonly ProcessorFamily[] = [
+      ...processors,
+      {
+        cpuids: ["611"],
+        codeNames: ["Pentium Pro"],
+        productFamilies: [],
+        steppings: [],
+        segments: [],
+        processors: [{ name: "Pentium SR3N5 Edition", sSpec: [] }],
+      },
+    ];
+    expect(matched("SR3N5", both)).toEqual(new Set(["sspec", "model"]));
   });
 
   // @upstream Modules/FITTool/Tests/FITToolTests/MicrocodeCatalogueTests.swift#MicrocodeCatalogueTests.testTheShippedTableFindsAlderLakeByModelAndSSpec

@@ -7,7 +7,9 @@ import {
 } from "@/core/analytics/analyticsEvent";
 
 /**
- * Where events go: PostHog in the app (`postHogSink`), a list in the tests.
+ * Where events go: an analytics service — the app plugs one in at launch (`src/platform/analytics`'s
+ * `PostHogSink` today) — or a list in the tests. The rest of the app and the tools never see
+ * which: they record `AnalyticsEvent`s, and changing the service is a new sink.
  *
  * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#AnalyticsSink
  * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#AnalyticsSink.start
@@ -48,6 +50,8 @@ export class Analytics {
   private enabled = true;
   private superProperties: Record<string, AnalyticsValue> = {};
   private lastCommand: { readonly id: string; readonly at: number } | undefined;
+  /** @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.unrecordedDepth */
+  private unrecordedDepth = 0;
   /** The clock, in milliseconds, for the tests of the repeat rule. */
   now: () => number = () => Date.now();
 
@@ -104,7 +108,9 @@ export class Analytics {
   /** @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.record */
   record(event: AnalyticsEvent): void {
     const sink = this.sink;
-    if (!this.enabled || sink === undefined || !isWellFormed(event)) return;
+    if (this.unrecordedDepth > 0 || !this.enabled || sink === undefined || !isWellFormed(event)) {
+      return;
+    }
     if (event.kind === "commandUsed") {
       const time = this.now();
       const last = this.lastCommand;
@@ -118,6 +124,49 @@ export class Analytics {
       }
     }
     sink.capture(eventName(event), eventProperties(event));
+  }
+
+  /**
+   * Runs `body` with nothing recorded: what it does is not the user's doing — an agent opening a
+   * file goes through the same code as Open. Only what `body` does before it returns, or, for a
+   * promise, before it settles: a continuation it leaves behind is recorded as usual.
+   *
+   * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.withoutRecording
+   * @upstream-differs a promise keeps the gate shut until it settles, the web's opens being
+   * asynchronous; what the user does meanwhile in the same page goes uncounted too
+   */
+  withoutRecording<T>(body: () => T): T {
+    this.unrecordedDepth += 1;
+    let result: T;
+    try {
+      result = body();
+    } catch (error) {
+      this.unrecordedDepth -= 1;
+      throw error;
+    }
+    if (result instanceof Promise) {
+      return result.finally(() => {
+        this.unrecordedDepth -= 1;
+      }) as T;
+    }
+    this.unrecordedDepth -= 1;
+    return result;
+  }
+
+  /**
+   * A `tool_action`, as a tool reports one of its controls:
+   * `analytics.recordTool(UEFI_TOOL_ID, "node_search")`.
+   *
+   * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.record(tool:_:option:on:)
+   */
+  recordTool(tool: string, action: string, option?: string, on?: boolean): void {
+    this.record({
+      kind: "toolAction",
+      tool,
+      action,
+      ...(option !== undefined ? { option } : {}),
+      ...(on !== undefined ? { on } : {}),
+    });
   }
 }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentToolError } from "@/core/agent/agentTool";
+import { analytics } from "@/core/analytics/analytics";
 import { TOPIC } from "@/core/help/helpIds";
 import { L, LocalizedText, localized } from "@/core/localization/localization";
 import { CopyPartCodec, ReadOnlyPartCodec } from "@/core/parts/partCodec";
@@ -30,7 +31,7 @@ import {
   readSpaceBytes,
 } from "@/state/firmwareStore";
 import { cancelGuidCatalogue, catalogueStore, loadGuidCatalogue } from "@/state/guidCatalogue";
-import { toggleLargeDetail, useLargeDetailOf } from "@/state/largeDetailStore";
+import { useLargeDetailOf } from "@/state/largeDetailStore";
 import { showItemWishes, takeOpensTopLevelRows, takeShowItemAt } from "@/state/opensTopLevelRows";
 import type { ToolSessionState } from "@/state/parkedToolState";
 import { setDumpActions } from "@/state/toolDumpActions";
@@ -115,6 +116,7 @@ import {
   wireLength,
 } from "@/tools/uefi/uefiTreeDisplay";
 import { UEFI_TREE_MARKS, uefiTreeMarks } from "@/tools/uefi/uefiTreeMarks";
+import { countsAsNewSearch, type UEFITreeQuery } from "@/tools/uefi/uefiTreeSearch";
 import {
   compareFile,
   type UEFIUpdateComparison,
@@ -140,7 +142,7 @@ import {
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
-import { forgetTableFolds, ToolDetail } from "@/ui/toolPanel/ToolDetail";
+import { forgetTableFolds, ToolDetail, toggleLargeDetailByUser } from "@/ui/toolPanel/ToolDetail";
 import { ToolRowMarksLegend, useShowsMarkings } from "@/ui/toolPanel/ToolRowMarksLegend";
 import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
 import type { WireContentMatch, WireNode } from "@/workers/protocol";
@@ -232,6 +234,20 @@ const TREE_SHARE_KEY = "byteripper.uefiTreeShare";
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.legend
  */
 const UEFI_PANEL = "UEFIStructure";
+
+/**
+ * A control of the panel used, for the usage statistics (`Design/ANALYTICS.md` upstream,
+ * "tool_action by tool"). Called from the reader's own click or key only — never from what an
+ * agent, a restored workspace or a test also runs.
+ */
+const recordUse = (action: string, option?: string, on?: boolean): void =>
+  analytics.recordTool(uefiStructureTool.id, action, option, on);
+
+/**
+ * The reader opened the details large — the expand button, or Space on the details, the tree or
+ * the Contents results — the one callback every way there shares.
+ */
+const recordDetailsExpand = (): void => recordUse("details_expand");
 
 function storedTreeShare(): number {
   try {
@@ -450,6 +466,13 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    */
   const [meFocus, setMeFocus] = useState<string | undefined>(park?.meFocus);
   const searchState = useStore(uefiSearchStore);
+  /**
+   * The tree search the usage statistics last counted in this panel: stepping through the
+   * matches of one query is one search (`countsAsNewSearch`).
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.lastCountedNodeSearch
+   */
+  const lastCountedNodeSearch = useRef<UEFITreeQuery | undefined>(undefined);
   const openRef = useRef(open);
   openRef.current = open;
   /** The search's own hooks into what the reader does, filled in once the search is made. */
@@ -1855,7 +1878,14 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
   useEffect(() => {
     // help: menu.offset.uefi-show-in-tree
     setDumpActions(dumpPane, (offset) => [
-      { title: L("Show in Tree"), isEnabled: isTreeReady, perform: () => void revealNode(offset) },
+      {
+        title: L("Show in Tree"),
+        isEnabled: isTreeReady,
+        perform: () => {
+          recordUse("reveal_in_tree", "dump_menu");
+          void revealNode(offset);
+        },
+      },
     ]);
     return () => setDumpActions(dumpPane, undefined);
   }, [dumpPane, isTreeReady, revealNode]);
@@ -2098,7 +2128,14 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         // @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailPane.swift#ToolDetailPane.toggleQuickLook
         case " ":
           if (event.ctrlKey || event.metaKey || event.altKey) return;
-          if (!toggleLargeDetail(focused !== undefined, event.currentTarget)) return;
+          if (
+            !toggleLargeDetailByUser(
+              focused !== undefined,
+              event.currentTarget,
+              recordDetailsExpand
+            )
+          )
+            return;
           break;
         case "ArrowDown":
           moveTo(index + 1, 1);
@@ -2269,7 +2306,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           <button
             type="button"
             className="uefi-dmi"
-            onClick={() => void showDMIStore(0)}
+            onClick={() => {
+              recordUse("dmi");
+              void showDMIStore(0);
+            }}
             title={L(
               "Show in the tree where the image keeps the board's serial number, UUID and model"
             )}
@@ -2288,7 +2328,13 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
             className="uefi-dmi"
             entries={dmiStores.map((store, index) => ({
               label: dmiStoreTitle(store),
-              onSelect: () => void showDMIStore(index),
+              // @upstream-differs counted when a store is chosen, not when the button opens the
+              // menu: the shared menu button says nothing of its opening, so a menu dismissed
+              // without a choice is not counted
+              onSelect: () => {
+                recordUse("dmi");
+                void showDMIStore(index);
+              },
             }))}
           />
         )}
@@ -2326,7 +2372,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
               label: L("Show Empty Padding"),
               checked: showsEmptyPadding,
               tooltip: L("List the padding nobody wrote to — erased bytes between structures"),
-              onSelect: () => changeShowsEmptyPadding(!showsEmptyPadding),
+              onSelect: () => {
+                changeShowsEmptyPadding(!showsEmptyPadding);
+                recordUse("filter", "empty_padding", !showsEmptyPadding);
+              },
             },
             {
               // help: panel.uefi.superseded-entries
@@ -2335,7 +2384,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
               tooltip: L(
                 "List the copies of variables that later entries replaced — their history is in the detail of the copy that stands"
               ),
-              onSelect: () => changeShowsSuperseded(!showsSuperseded),
+              onSelect: () => {
+                changeShowsSuperseded(!showsSuperseded);
+                recordUse("filter", "superseded_entries", !showsSuperseded);
+              },
             },
           ]}
         />
@@ -2343,7 +2395,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         <button
           type="button"
           className="uefi-reveal"
-          onClick={() => void revealAtCaret()}
+          onClick={() => {
+            recordUse("reveal_in_tree", "button");
+            void revealAtCaret();
+          }}
           title={L("Show the node under the caret in the tree")}
           aria-label={L("Reveal node at caret")}
         >
@@ -2397,7 +2452,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           }}
           patternQuery={context.patternQuery}
           problem={contentProblem}
-          onFindAll={() => void contentSearch.findAll()}
+          onFindAll={() => {
+            recordUse("content_search");
+            void contentSearch.findAll();
+          }}
           onClose={() => setSearchOpen(false)}
           showsResults={contentSearch.shown}
           status={treeSearch.status}
@@ -2405,7 +2463,14 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           showsMeNote={meRegionKey !== undefined}
           focusToken={searchState.focusToken}
           onQuery={setSearchQuery}
-          onSearch={(direction) => void treeSearch.search(direction)}
+          onSearch={(direction) => {
+            const query = searchState.query;
+            if (roots !== undefined && countsAsNewSearch(lastCountedNodeSearch.current, query)) {
+              lastCountedNodeSearch.current = query;
+              recordUse("node_search");
+            }
+            void treeSearch.search(direction);
+          }}
           onStop={treeSearch.stop}
         />
       ) : null}
@@ -2520,7 +2585,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                     context.noteNavigationStep();
                     choose(node);
                   }}
-                  onOpenContent={openContent}
+                  onOpenContent={(node) => {
+                    recordUse("open_panel", "double_click");
+                    openContent(node);
+                  }}
                   onToggleMe={toggleMe}
                   onOpenMe={openMe}
                   onChooseMe={(node) => {
@@ -2560,25 +2628,42 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                     const openDecoded: MenuAction | undefined =
                       decodedTitle === undefined
                         ? undefined
-                        : { label: decodedTitle, onSelect: () => void openDecodedBlock(node) };
+                        : {
+                            label: decodedTitle,
+                            onSelect: () => {
+                              recordUse("open_panel", "decoded_block");
+                              void openDecodedBlock(node);
+                            },
+                          };
                     const openWhole: MenuAction | undefined =
                       openNodeTitle === undefined
                         ? undefined
                         : {
                             label: openNodeTitle,
-                            onSelect: () =>
-                              void (opensDecoded ? openDecodedBlock(node) : openNode(node, false)),
+                            onSelect: () => {
+                              recordUse("open_panel", opensDecoded ? "decoded_block" : "node");
+                              void (opensDecoded ? openDecodedBlock(node) : openNode(node, false));
+                            },
                           };
                     const openBody: MenuAction | undefined =
                       openBodyTitle === undefined
                         ? undefined
-                        : { label: openBodyTitle, onSelect: () => void openNode(node, true) };
+                        : {
+                            label: openBodyTitle,
+                            onSelect: () => {
+                              recordUse("open_panel", "body");
+                              void openNode(node, true);
+                            },
+                          };
                     const openTaken: MenuAction | undefined =
                       taken === undefined
                         ? undefined
                         : {
                             label: taken.openTitle,
-                            onSelect: () => void openDecompressed(node, taken),
+                            onSelect: () => {
+                              recordUse("open_panel", "decompressed");
+                              void openDecompressed(node, taken);
+                            },
                           };
                     // What a double click on the row opens comes first, so the reader sees which
                     // of the items that is (`openContent`).
@@ -2616,7 +2701,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                         ? undefined
                         : {
                             label: L("Open Decompressed Variable"),
-                            onSelect: () => void openUnpacked(node),
+                            onSelect: () => {
+                              recordUse("open_panel", "unpacked");
+                              void openUnpacked(node);
+                            },
                           },
                       // The BIOS region is what a vendor's update file carries.
                       !isBIOSRegion(node)
@@ -2677,10 +2765,15 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
               rows={contentSearch.rows}
               selected={contentSearch.selected}
               onChoose={contentSearch.choose}
-              onOpen={contentSearch.open}
+              onOpen={(index) => {
+                recordUse("open_panel", "search_result");
+                contentSearch.open(index);
+              }}
               onStop={contentSearch.stop}
               onClose={contentSearch.close}
-              onSpace={(list) => toggleLargeDetail(selected !== undefined, list)}
+              onSpace={(list) =>
+                toggleLargeDetailByUser(selected !== undefined, list, recordDetailsExpand)
+              }
             />
           ) : null}
 
@@ -2701,6 +2794,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         />
 
         <ToolDetail
+          onLargeOpenedByUser={recordDetailsExpand}
           subject={meFocus ?? (shown === undefined ? undefined : pathKey(shown.node))}
           detail={
             meShown !== undefined

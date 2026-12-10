@@ -4,8 +4,10 @@ import type { AnalyticsValue } from "@/core/analytics/analyticsEvent";
 import {
   edition,
   recordUsage,
+  runningRowFrom,
   sendsFrom,
   setSendsUsageStatistics,
+  toolRoute,
   usageStatisticsStore,
 } from "@/state/usageStatistics";
 
@@ -59,7 +61,7 @@ describe("the usage statistics, the app's side", () => {
   it("counts nothing while switched off", () => {
     const sink = configured();
     setSendsUsageStatistics(false);
-    recordUsage({ kind: "toolOpened", tool: "dev.maxik.tool.fit" });
+    recordUsage({ kind: "toolOpened", tool: "dev.maxik.tool.fit", via: "menu" });
     expect(sink.captured).toEqual([]);
     setSendsUsageStatistics(true);
   });
@@ -73,5 +75,15 @@ describe("the usage statistics, the app's side", () => {
     for (const hostname of ["localhost", "LOCALHOST", "bench.localhost", "127.0.0.1", "[::1]"]) {
       expect(sendsFrom({ protocol: "http:", hostname }, false)).toBe(false);
     }
+  });
+
+  // @upstream ByteRipperTests/UsageStatisticsTests.swift#UsageStatisticsTests.testAToolsRowOfTheToolbarPullDownIsAToolNotACommand
+  it("says which way a tool was chosen, the menu unless a runner says otherwise", () => {
+    expect(toolRoute()).toBe("menu");
+    expect(runningRowFrom("toolbar", () => toolRoute())).toBe("toolbar");
+    expect(runningRowFrom("key", () => runningRowFrom("toolbar", () => toolRoute()))).toBe(
+      "toolbar"
+    );
+    expect(toolRoute()).toBe("menu");
   });
 });

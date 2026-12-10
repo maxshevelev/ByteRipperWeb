@@ -51,6 +51,24 @@ export const queryIsEmpty = (query: UEFITreeQuery): boolean =>
   needleOf(query).length === 0 && query.type === undefined;
 
 /**
+ * Whether a search of the tree for `query` is one the usage statistics count: a query that asks
+ * for something, other than the one this panel counted last — other text, or the same text with
+ * another type or subtype. Return or ⌘G stepping through the matches of one query is one search.
+ *
+ * @web-only the comparison upstream's synthesized `Equatable` makes inline, in `search`, against
+ * `UEFIToolViewController.lastCountedNodeSearch`; a function of its own here so the rule is tested
+ */
+export const countsAsNewSearch = (
+  lastCounted: UEFITreeQuery | undefined,
+  query: UEFITreeQuery
+): boolean =>
+  !queryIsEmpty(query) &&
+  (lastCounted === undefined ||
+    lastCounted.text !== query.text ||
+    lastCounted.type !== query.type ||
+    lastCounted.subtype !== query.subtype);
+
+/**
  * Whether a subtype means anything for the type: a file and a section have one worth
  * choosing among.
  *

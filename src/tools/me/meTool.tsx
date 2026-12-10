@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { analytics } from "@/core/analytics/analytics";
 import { TOPIC } from "@/core/help/helpIds";
 import { L, localized } from "@/core/localization/localization";
 import { huffmanDictionariesWanted } from "@/firmware/me/engine/huffmanNeed";
@@ -19,7 +20,7 @@ import {
   huffmanDictionaryStore,
   loadHuffmanDictionaries,
 } from "@/state/huffmanDictionaryStore";
-import { toggleLargeDetail, useLargeDetailOf } from "@/state/largeDetailStore";
+import { useLargeDetailOf } from "@/state/largeDetailStore";
 import { liveMeData, useMeDataReplaced } from "@/state/meData";
 import {
   cancelMEDatabase,
@@ -85,6 +86,7 @@ import {
   type FieldHelp,
   type ListedField,
   ToolDetail,
+  toggleLargeDetailByUser,
 } from "@/ui/toolPanel/ToolDetail";
 import { ToolRowMarksLegend, useShowsMarkings } from "@/ui/toolPanel/ToolRowMarksLegend";
 import { ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
@@ -111,6 +113,31 @@ import { ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
  */
 type Tab = "summary" | "configuration" | "tree";
 const TABS: readonly Tab[] = ["summary", "configuration", "tree"];
+
+/** @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolModule.identifier */
+const ME_TOOL_ID = "dev.maxik.tool.me-analyzer";
+
+/**
+ * A view chosen with the segmented control, counted in the usage statistics by upstream's names
+ * for the three: Full Info is `full_info`.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.tabChanged
+ */
+function countView(tab: Tab): void {
+  const views: Record<Tab, string> = {
+    summary: "summary",
+    configuration: "configuration",
+    tree: "full_info",
+  };
+  analytics.recordTool(ME_TOOL_ID, "view", views[tab]);
+}
+
+/**
+ * The large view of the details opened by the reader, counted in the usage statistics.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.loadView
+ */
+const countDetailsExpand = () => analytics.recordTool(ME_TOOL_ID, "details_expand");
 
 /**
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAParkedState
@@ -697,7 +724,11 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
         // again.
         case " ":
           if (event.ctrlKey || event.metaKey || event.altKey) return;
-          if (!toggleLargeDetail(current !== undefined, event.currentTarget)) return;
+          if (
+            !toggleLargeDetailByUser(current !== undefined, event.currentTarget, countDetailsExpand)
+          ) {
+            return;
+          }
           break;
         case "ArrowDown":
           moveTo(rows[index + 1]);
@@ -723,11 +754,26 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     [rows, focus, open, choose, toggle, showRow]
   );
 
-  const onTabKey = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    const step = event.key === "ArrowRight" ? 1 : TABS.length - 1;
-    setTab((current) => TABS[(TABS.indexOf(current) + step) % TABS.length] ?? current);
+  const onTabKey = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const step = event.key === "ArrowRight" ? 1 : TABS.length - 1;
+      const next = TABS[(TABS.indexOf(tab) + step) % TABS.length] ?? tab;
+      countView(next);
+      setTab(next);
+    },
+    [tab]
+  );
+
+  /**
+   * A view chosen with the segmented control's click.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.tabChanged
+   */
+  const chooseTab = useCallback((next: Tab) => {
+    countView(next);
+    setTab(next);
   }, []);
 
   const changeTreeShare = useCallback((share: number) => {
@@ -797,13 +843,13 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
           tabIndex={-1}
           onKeyDown={onTabKey}
         >
-          <TabButton tab="summary" current={tab} onChoose={setTab}>
+          <TabButton tab="summary" current={tab} onChoose={chooseTab}>
             {L("Summary")}
           </TabButton>
-          <TabButton tab="configuration" current={tab} onChoose={setTab}>
+          <TabButton tab="configuration" current={tab} onChoose={chooseTab}>
             {L("Configuration")}
           </TabButton>
-          <TabButton tab="tree" current={tab} onChoose={setTab}>
+          <TabButton tab="tree" current={tab} onChoose={chooseTab}>
             {L("Full Info")}
           </TabButton>
         </div>
@@ -999,6 +1045,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
             />
             <ToolDetail
               onFocusTable={() => treeRef.current?.focus()}
+              onLargeOpenedByUser={countDetailsExpand}
               subject={focus}
               detail={detailOf(selected)}
               placeholder={L("Select a row to see what it is.")}
@@ -1346,7 +1393,11 @@ export function ConfigurationView({
           >
             <DetailFields
               nameWidth={nameWidth}
-              onHelp={(help, anchor) => setShownHelp({ help, anchor })}
+              onHelp={(help, anchor) => {
+                // @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.renderConfiguration
+                analytics.recordTool(ME_TOOL_ID, "setting_info");
+                setShownHelp({ help, anchor });
+              }}
               fields={block.rows.map((row): ListedField => {
                 const value = cell(first(row), false, row.disabled);
                 return {
@@ -1684,7 +1735,7 @@ function summaryPicture(
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolModule.title
  */
 export const meTool: ToolModule = {
-  id: "dev.maxik.tool.me-analyzer",
+  id: ME_TOOL_ID,
   // Resolved on every access: the page can switch language while the panel is
   // open, and a name computed once at import would go stale.
   get title() {

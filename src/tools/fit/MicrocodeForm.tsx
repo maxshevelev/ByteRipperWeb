@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { analytics } from "@/core/analytics/analytics";
 import { L, localized } from "@/core/localization/localization";
 import { processorTablesStore } from "@/state/processorTablesStore";
 import { useStore } from "@/state/useStore";
@@ -7,12 +8,14 @@ import {
   FitProcessorsPopover,
   ProcessorsInfoMark,
 } from "@/tools/fit/FitProcessorsPopover";
+import { FIT_TOOL_ID } from "@/tools/fit/fitText";
 import { type MicrocodeCatalogueEntry, platformText } from "@/tools/fit/microcodeCatalogue";
 import {
   actionTitle,
   countText,
   formTitle,
   type MicrocodeFormMode,
+  MicrocodeSearchCount,
   narrowingCpuids,
   narrowingTitle,
   releaseText,
@@ -121,6 +124,13 @@ export function MicrocodeForm({
   const busy = status?.busy === true;
   const line = status ?? { text: countText(shown.length, entries), busy: false, problem: false };
 
+  // The search as the usage statistics count it, read when the typing settles: the text the
+  // list is filtered by and the rows it found (`MicrocodeSearchCount`).
+  const searchState = useRef({ search, shown, tables });
+  searchState.current = { search: searchIsHidden(mode, narrowed) ? "" : search, shown, tables };
+  const [searchCount] = useState(() => new MicrocodeSearchCount(() => searchState.current));
+  useEffect(() => () => searchCount.cancel(), [searchCount]);
+
   // A narrowing that drops the selected row drops the selection with it, and
   // the button stands down, as upstream's does.
   useEffect(() => {
@@ -142,9 +152,24 @@ export function MicrocodeForm({
     observerRef.current = observer;
   }, []);
 
+  /**
+   * The form confirmed with `entry` — its button, Return, or a double click: a search still
+   * settling is counted first, then the confirm, by the form's mode.
+   *
+   * @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.addClicked
+   */
+  const confirm = useCallback(
+    (entry: MicrocodeCatalogueEntry) => {
+      searchCount.flush();
+      analytics.recordTool(FIT_TOOL_ID, mode.kind === "replace" ? "form_replace" : "form_add");
+      onPick(entry);
+    },
+    [searchCount, mode.kind, onPick]
+  );
+
   const pick = useCallback(() => {
-    if (selected !== undefined && !busy) onPick(selected);
-  }, [selected, busy, onPick]);
+    if (selected !== undefined && !busy) confirm(selected);
+  }, [selected, busy, confirm]);
 
   /**
    * @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.selectedEntry
@@ -194,7 +219,16 @@ export function MicrocodeForm({
               type="checkbox"
               checked={narrowed}
               disabled={narrowingCpuids(mode).size === 0}
-              onChange={(event) => setNarrowed(event.target.checked)}
+              // @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.onlyInImageChanged
+              onChange={(event) => {
+                analytics.recordTool(
+                  FIT_TOOL_ID,
+                  "form_only_in_image",
+                  undefined,
+                  event.target.checked
+                );
+                setNarrowed(event.target.checked);
+              }}
             />
             {narrowingTitle(mode)}
           </label>
@@ -208,7 +242,10 @@ export function MicrocodeForm({
               // The list is searched by what a bench writes down: the CPUID, or
               // the processor — part of its model name, or its S-SPEC
               // (`filterCatalogue`).
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                searchCount.changed(event.target.value);
+              }}
               onKeyDown={(event) => {
                 if (event.key === "ArrowDown") {
                   event.preventDefault();
@@ -259,13 +296,16 @@ export function MicrocodeForm({
                   onClick={() => setSelectedPath(one.path)}
                   onDoubleClick={() => {
                     setSelectedPath(one.path);
-                    if (!busy) onPick(one);
+                    if (!busy) confirm(one);
                   }}
                 >
                   <td>
                     <CatalogueCpuid
                       entry={one}
-                      onInfo={(group, anchor) => setProcessors({ group, anchor })}
+                      onInfo={(group, anchor) => {
+                        analytics.recordTool(FIT_TOOL_ID, "cpuid_info", "form");
+                        setProcessors({ group, anchor });
+                      }}
                     />
                   </td>
                   <ExtendedCpuids entry={one} />
@@ -291,7 +331,11 @@ export function MicrocodeForm({
           <button
             type="button"
             className="toolbar-button"
-            onClick={onChooseFile}
+            // @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.chooseFileClicked
+            onClick={() => {
+              analytics.recordTool(FIT_TOOL_ID, "form_choose_file");
+              onChooseFile();
+            }}
             disabled={busy}
             title={L("Add a microcode you already have, without the network")}
           >

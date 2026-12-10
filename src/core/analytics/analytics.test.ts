@@ -5,6 +5,7 @@ import {
   eventName,
   eventProperties,
   fileSizeBucket,
+  isWellFormed,
 } from "@/core/analytics/analyticsEvent";
 
 class RecordingSink implements AnalyticsSink {
@@ -35,7 +36,7 @@ describe("the usage statistics' gate", () => {
     const sink = new RecordingSink();
     const analytics = gate(sink);
     expect(analytics.isEnabled).toBe(true);
-    analytics.record({ kind: "toolOpened", tool: "dev.maxik.tool.fit" });
+    analytics.record({ kind: "toolOpened", tool: "dev.maxik.tool.fit", via: "menu" });
     expect(sink.captured.map(([name]) => name)).toEqual(["tool_opened"]);
   });
 
@@ -116,8 +117,8 @@ describe("the usage statistics' gate", () => {
     const analytics = gate(sink);
     analytics.record({ kind: "commandUsed", command: "Edit ▸ Find", via: "menu" });
     analytics.record({ kind: "commandUsed", command: "dev.maxik.tool.fit", via: "menu" });
-    analytics.record({ kind: "toolOpened", tool: "/Users/someone/dump.bin" });
-    analytics.record({ kind: "toolOpened", tool: "a".repeat(65) });
+    analytics.record({ kind: "toolOpened", tool: "/Users/someone/dump.bin", via: "menu" });
+    analytics.record({ kind: "toolOpened", tool: "a".repeat(65), via: "menu" });
     expect(sink.captured).toEqual([]);
   });
 });
@@ -135,7 +136,9 @@ describe("the usage statistics' events", () => {
     expect(eventName({ kind: "commandUsed", command: "menu.edit.find", via: "key" })).toBe(
       "command_used"
     );
-    expect(eventName({ kind: "toolOpened", tool: "dev.maxik.tool.fit" })).toBe("tool_opened");
+    expect(eventName({ kind: "toolOpened", tool: "dev.maxik.tool.fit", via: "menu" })).toBe(
+      "tool_opened"
+    );
     expect(eventName({ kind: "findUsed", findKind: "smart" })).toBe("find_used");
   });
 
@@ -150,5 +153,61 @@ describe("the usage statistics' events", () => {
     expect(fileSizeBucket(16 * mib)).toBe("up_to_16mb");
     expect(fileSizeBucket(32 * mib)).toBe("up_to_32mb");
     expect(fileSizeBucket(32 * mib + 1)).toBe("over_32mb");
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testNothingIsRecordedWhileTheAppActsForAnAgent
+  it("records nothing while the app acts for an agent", async () => {
+    const sink = new RecordingSink();
+    const analytics = gate(sink);
+    analytics.withoutRecording(() => {
+      analytics.record({ kind: "fileOpened", size: "up_to_1mb", comparing: false });
+      analytics.withoutRecording(() => analytics.record({ kind: "findUsed", findKind: "smart" }));
+      analytics.record({ kind: "findUsed", findKind: "pattern" });
+    });
+    expect(sink.captured).toEqual([]);
+    // An asynchronous open keeps the gate shut until it settles.
+    let settle = () => {};
+    const open = analytics.withoutRecording(
+      () => new Promise<void>((resolve) => (settle = resolve))
+    );
+    analytics.record({ kind: "findUsed", findKind: "smart" });
+    settle();
+    await open;
+    analytics.record({ kind: "findUsed", findKind: "code" });
+    expect(sink.captured.map(([, properties]) => properties.kind)).toEqual(["code"]);
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testAToolActionCarriesOnlyWhatItWasGiven
+  it("a tool action carries only what it was given", () => {
+    expect(
+      eventProperties({ kind: "toolAction", tool: "dev.maxik.tool.fit", action: "add_microcode" })
+    ).toEqual({ tool: "dev.maxik.tool.fit", action: "add_microcode" });
+    expect(
+      eventProperties({
+        kind: "toolAction",
+        tool: "dev.maxik.tool.uefi-structure",
+        action: "filter",
+        option: "empty_padding",
+        on: true,
+      })
+    ).toEqual({
+      tool: "dev.maxik.tool.uefi-structure",
+      action: "filter",
+      option: "empty_padding",
+      on: true,
+    });
+    expect(
+      eventProperties({ kind: "toolOpened", tool: "dev.maxik.tool.fit", via: "toolbar" })
+    ).toEqual({ tool: "dev.maxik.tool.fit", via: "toolbar" });
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testAToolActionWithAnythingButIdentifiersIsDropped
+  it("drops a tool action with anything but identifiers", () => {
+    const tool = "dev.maxik.tool.uefi-structure";
+    expect(
+      isWellFormed({ kind: "toolAction", tool, action: "node_search", option: "8C8CE578-8A3D" })
+    ).toBe(false);
+    expect(isWellFormed({ kind: "toolAction", tool, action: "Search DXE" })).toBe(false);
+    expect(isWellFormed({ kind: "toolAction", tool, action: "node_search" })).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { activate, sessionOn, toolController } from "@/state/toolController";
 import { focusToolChoice } from "@/state/toolNavigation";
-import { recordUsage } from "@/state/usageStatistics";
+import { recordUsage, toolRoute } from "@/state/usageStatistics";
 import { frontSurface, type PaneId } from "@/state/workspaceStore";
 
 /**
@@ -14,7 +14,8 @@ import { frontSurface, type PaneId } from "@/state/workspaceStore";
  */
 export function activateTool(identifier: string | undefined): void {
   // The reader's choice, by the module's identifier; None closes the panel and is no tool.
-  if (identifier !== undefined) recordUsage({ kind: "toolOpened", tool: identifier });
+  if (identifier !== undefined)
+    recordUsage({ kind: "toolOpened", tool: identifier, via: toolRoute() });
   const surface = frontSurface();
   const reading = sessionOn(toolController.getSnapshot(), surface).boundPane;
   activate(identifier, surface);

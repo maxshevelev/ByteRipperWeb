@@ -1,10 +1,14 @@
+import { analytics } from "@/core/analytics/analytics";
 import { hexNumber } from "@/core/hexText/hexText";
 import { L } from "@/core/localization/localization";
 import type { ProcessorTables } from "@/firmware/intelCpuid/processorTables";
+import { FIT_TOOL_ID } from "@/tools/fit/fitText";
 import {
   catalogueCounts,
   filterCatalogue,
   type MicrocodeCatalogueEntry,
+  type SearchMatch,
+  searchMatches,
 } from "@/tools/fit/microcodeCatalogue";
 
 /**
@@ -145,4 +149,91 @@ export const sizeText = (entry: MicrocodeCatalogueEntry): string => hexNumber(en
  */
 export function cpuidsOf(rows: readonly { readonly cpuids: readonly number[] }[]): Set<number> {
   return new Set(rows.flatMap((row) => row.cpuids));
+}
+
+/**
+ * What a search in the form is counted as: the field the rows it found matched,
+ * `mixed` when they matched by more than one, `no_match` when nothing was found.
+ * Never the text itself.
+ *
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.countSearch
+ */
+export function searchOption(matched: ReadonlySet<SearchMatch>): string {
+  if (matched.size === 0) return "no_match";
+  if (matched.size > 1) return "mixed";
+  return [...matched][0] ?? "no_match";
+}
+
+/** What the form shows when a search settles: the text it filters by, and the rows it found. */
+export interface MicrocodeSearchState {
+  /** The text the list is filtered by — empty while the field is hidden. */
+  readonly search: string;
+  readonly shown: readonly MicrocodeCatalogueEntry[];
+  readonly tables?: ProcessorTables | undefined;
+}
+
+/**
+ * The form's search, counted in the usage statistics once the typing settles —
+ * `settleDelay` after the last key, or at once when the form is confirmed before
+ * that (`flush`) — by the field the rows it found matched (`searchOption`).
+ * Settling again on the text last counted is not a second search.
+ *
+ * Fed only by the field's own change handler and the form's confirm, so an agent
+ * or a test that fills the form counts nothing.
+ *
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.searchChanged
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.pendingSearchCount
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.lastCountedSearch
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.countPendingSearch
+ * @upstream-differs reads the form's state through `current` when it fires: a React form's state is
+ * a render's, not a field's to ask
+ */
+export class MicrocodeSearchCount {
+  /** @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.searchSettleDelay */
+  static readonly settleDelay = 1500;
+
+  private pending: ReturnType<typeof setTimeout> | undefined;
+  private lastCounted: string | undefined;
+
+  private readonly current: () => MicrocodeSearchState;
+
+  constructor(current: () => MicrocodeSearchState) {
+    this.current = current;
+  }
+
+  /** The field typed in: the count waits for the typing to settle. */
+  changed(text: string): void {
+    this.cancel();
+    if (text.length === 0) return;
+    this.pending = setTimeout(() => {
+      this.pending = undefined;
+      this.count();
+    }, MicrocodeSearchCount.settleDelay);
+  }
+
+  /** The form confirmed: a search still settling is counted now, with what it found. */
+  flush(): void {
+    if (this.pending === undefined) return;
+    this.cancel();
+    this.count();
+  }
+
+  /** The form closed: a search still settling is not counted. */
+  cancel(): void {
+    if (this.pending !== undefined) clearTimeout(this.pending);
+    this.pending = undefined;
+  }
+
+  private count(): void {
+    const { search, shown, tables } = this.current();
+    const text = search.trim();
+    if (text.length === 0 || text === this.lastCounted) return;
+    this.lastCounted = text;
+    const matched = searchMatches(
+      text,
+      shown,
+      tables === undefined ? {} : { processors: tables.families, signatures: tables.microcode }
+    );
+    analytics.recordTool(FIT_TOOL_ID, "form_search", searchOption(matched));
+  }
 }

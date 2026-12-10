@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   FILE_NAME_STANDIN,
   PATH_STANDIN,
+  QUOTED_STANDIN,
   scrubProperties,
   scrubText,
 } from "@/core/analytics/scrub";
@@ -75,43 +76,66 @@ describe("what is taken out of an event before it leaves", () => {
     )[0];
     expect(exception?.value).toBe(`Could not read ${FILE_NAME_STANDIN} at 0x1000`);
     expect(exception?.stacktrace.frames[0]).toEqual({
-      filename: "…/byteripper.html",
+      filename: "byteripper.html",
       lineno: 12,
       in_app: true,
     });
   });
 
-  it("takes a Windows, network or home path out whole", () => {
-    expect(scrubText("ENOENT: open 'C:\\Users\\anna\\Dumps\\x570\\bios.bin'", [])).toBe(
-      `ENOENT: open '${PATH_STANDIN}'`
+  // Upstream's CrashRedactionTests, case by case.
+  it("takes a path in a reason out whole", () => {
+    expect(scrubText("cannot read /Users/someone/Dumps/bios.bin: denied", [])).toBe(
+      `cannot read ${PATH_STANDIN}: denied`
     );
-    expect(scrubText("at \\\\bench-nas\\dumps\\board.bin", [])).toBe(`at ${PATH_STANDIN}`);
-    expect(scrubText("read /Users/anna/Dumps/bios.bin failed", [])).toBe(
-      `read ${PATH_STANDIN} failed`
+    expect(scrubText("at file:///Volumes/USB/x.rom", [])).toBe(`at ${PATH_STANDIN}`);
+    expect(scrubText("see ~/Desktop/a.bin", [])).toBe(`see ${PATH_STANDIN}`);
+  });
+
+  it("takes a folder with spaces out with its path", () => {
+    expect(scrubText("cannot read /Volumes/USB DISK/bios.bin: denied", [])).toBe(
+      `cannot read ${PATH_STANDIN}: denied`
     );
-    expect(scrubText("read /home/anna/bios.bin failed", [])).toBe(`read ${PATH_STANDIN} failed`);
-    // The program's own scripts keep their address: it says where in the program it failed.
+    expect(scrubText("at /Users/me/My Dumps/x.rom now", [])).toBe(`at ${PATH_STANDIN} now`);
+  });
+
+  it("takes a quoted name out", () => {
+    expect(scrubText("The file “bios.bin” couldn’t be opened.", [])).toBe(
+      `The file ${QUOTED_STANDIN} couldn’t be opened.`
+    );
+  });
+
+  it("takes straight quotes out too, but not an apostrophe", () => {
+    expect(scrubText(`cannot open "bios.bin" or 'me.rom'`, [])).toBe(
+      `cannot open ${QUOTED_STANDIN} or ${QUOTED_STANDIN}`
+    );
+    expect(scrubText("couldn't read it", [])).toBe("couldn't read it");
+  });
+
+  it("leaves a script the browser names in a stack", () => {
+    expect(scrubText("at assets/index.js:600:12", [])).toBe("at assets/index.js:600:12");
     expect(scrubText("at https://example.org/ByteRipperWeb/assets/index.js:1:2", [])).toBe(
       "at https://example.org/ByteRipperWeb/assets/index.js:1:2"
     );
   });
 
-  it("takes a quoted path out to its quote, spaces and all", () => {
-    expect(scrubText("open 'C:\\Users\\John Smith\\Dumps\\bios.bin'", [])).toBe(
-      `open '${PATH_STANDIN}'`
-    );
-    expect(scrubText('open "/Users/Max Mustermann/Desktop/Board X/dump.bin"', [])).toBe(
-      `open "${PATH_STANDIN}"`
-    );
+  it("leaves a message with no path", () => {
+    expect(scrubText("Index out of range", [])).toBe("Index out of range");
   });
 
-  it("knows a drive path written with forward slashes", () => {
-    expect(scrubText("open 'C:/Users/John Smith/x.bin'", [])).toBe(`open '${PATH_STANDIN}'`);
-  });
-
-  it("does not keep a path's last part, which may be the account's folder", () => {
-    expect(scrubText("mkdir '/Users/max'", [])).toBe(`mkdir '${PATH_STANDIN}'`);
+  // The web's own: the desktop shell on Windows.
+  it("takes a Windows drive or network path out whole", () => {
+    expect(scrubText("ENOENT: open C:\\Users\\anna\\Dumps\\x570\\bios.bin", [])).toBe(
+      `ENOENT: open ${PATH_STANDIN}`
+    );
+    expect(scrubText("at \\\\bench-nas\\dumps\\board.bin now", [])).toBe(`at ${PATH_STANDIN} now`);
+    expect(scrubText("open C:\\Users\\John Smith\\Dumps\\bios.bin: denied", [])).toBe(
+      `open ${PATH_STANDIN}: denied`
+    );
+    expect(scrubText("open C:/Users/John Smith/x.bin", [])).toBe(`open ${PATH_STANDIN}`);
     expect(scrubText("cd C:\\Users\\John", [])).toBe(`cd ${PATH_STANDIN}`);
+    expect(scrubText("ENOENT: open 'C:\\Users\\John Smith\\bios.bin'", [])).toBe(
+      `ENOENT: open ${QUOTED_STANDIN}`
+    );
   });
 
   it("leaves a name too short to look for where it is", () => {

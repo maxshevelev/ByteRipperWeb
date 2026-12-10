@@ -6862,7 +6862,7 @@
         "src/platform/analytics"
       ],
       "status": "ported",
-      "note": "The anonymous usage statistics (upstream Design/ANALYTICS.md, the contract both editions send by): AnalyticsEvent and the gate in src/core/analytics, PostHogSink over posthog-js (the build without external scripts, exception capture bundled) in src/platform/analytics. Web-only: scrub.ts takes the SDK's own address properties out of every event and the open files' names and file:// folders out of an exception. Ported from 21ed6f2b..e733b6b8 (2026-12-10)."
+      "note": "The anonymous usage statistics (upstream Design/ANALYTICS.md, the contract both editions send by). The split is upstream's: the events, the gate and the sink's interface in src/core/analytics (upstream's Analytics product, which the tools use — `analytics.recordTool`), the provider in src/platform/analytics (upstream's AnalyticsPostHog: PostHogSink over posthog-js, the build without external scripts, exception capture bundled), which only the app loads. Web-only: scrub.ts takes the SDK's own address properties out of every event, and besides upstream's paths and quoted text, Windows paths and the known files' names out of an exception. Ported from 21ed6f2b..2c5d9b4c (2026-12-10)."
     },
     {
       "swift": "ByteRipperApp/App/UsageStatistics.swift",

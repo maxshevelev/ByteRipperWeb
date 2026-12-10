@@ -1966,4 +1966,4 @@
 
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Anonyme Nutzungsstatistik senden";
-"Which commands and tools are used, the approximate size of opened files, and the country. File names, contents, addresses and anything typed are never sent." = "Welche Befehle und Werkzeuge verwendet werden, die ungefähre Größe geöffneter Dateien und das Land. Dateinamen, Inhalte, Adressen und Eingaben werden nie gesendet.";
+"Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Welche Befehle und Werkzeuge verwendet werden, die ungefähre Größe geöffneter Dateien, das Land und Absturzberichte. Dateinamen, Inhalte, Adressen und Eingaben werden nie gesendet.";

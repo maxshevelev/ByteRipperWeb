@@ -11,6 +11,7 @@
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.commandUsed
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.fileOpened
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.toolOpened
+ * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.toolAction
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.findUsed
  */
 export type AnalyticsEvent =
@@ -18,8 +19,22 @@ export type AnalyticsEvent =
   | { readonly kind: "commandUsed"; readonly command: string; readonly via: CommandRoute }
   /** A file was opened into a pane; `comparing` when both panes hold a file afterwards. */
   | { readonly kind: "fileOpened"; readonly size: FileSizeBucket; readonly comparing: boolean }
-  /** A tool-module was chosen for a pane, by its identifier (`dev.maxik.tool.fit`). */
-  | { readonly kind: "toolOpened"; readonly tool: string }
+  /**
+   * A tool-module was chosen for a pane, by its identifier (`dev.maxik.tool.fit`), from the Tools
+   * menu, by its key, or from the Tools pull-down in the toolbar.
+   */
+  | { readonly kind: "toolOpened"; readonly tool: string; readonly via: ToolRoute }
+  /**
+   * Something done inside a tool-module: `action` is the module's own name for it
+   * (`node_search`), `option` which of several (`summary`, a filter), `on` what a switch was set to.
+   */
+  | {
+      readonly kind: "toolAction";
+      readonly tool: string;
+      readonly action: string;
+      readonly option?: string;
+      readonly on?: boolean;
+    }
   /** A new search was started from the Find bar (not a step through one already found). */
   | { readonly kind: "findUsed"; readonly findKind: FindKind };
 
@@ -29,6 +44,13 @@ export type AnalyticsEvent =
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.CommandRoute
  */
 export type CommandRoute = "menu" | "key";
+
+/**
+ * How a tool was chosen.
+ *
+ * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.ToolRoute
+ */
+export type ToolRoute = "menu" | "key" | "toolbar";
 
 /**
  * What the Find bar was asked for — its kind, never its text: hex bytes (masked or not), Smart
@@ -41,14 +63,14 @@ export type CommandRoute = "menu" | "key";
 export type FindKind = "pattern" | "smart" | "code";
 
 /**
- * A property value: what PostHog's properties may hold, and nothing richer.
+ * A property value: a string or a flag — what any analytics service takes, and nothing richer.
  *
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsValue
  */
 export type AnalyticsValue = string | boolean;
 
 /**
- * The event's name, as PostHog lists it.
+ * The event's name, as the analytics service lists it.
  *
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.name
  */
@@ -60,6 +82,8 @@ export function eventName(event: AnalyticsEvent): string {
       return "file_opened";
     case "toolOpened":
       return "tool_opened";
+    case "toolAction":
+      return "tool_action";
     case "findUsed":
       return "find_used";
   }
@@ -77,7 +101,13 @@ export function eventProperties(event: AnalyticsEvent): Record<string, Analytics
     case "fileOpened":
       return { size: event.size, comparing: event.comparing };
     case "toolOpened":
-      return { tool: event.tool };
+      return { tool: event.tool, via: event.via };
+    case "toolAction": {
+      const result: Record<string, AnalyticsValue> = { tool: event.tool, action: event.action };
+      if (event.option !== undefined) result.option = event.option;
+      if (event.on !== undefined) result.on = event.on;
+      return result;
+    }
     case "findUsed":
       return { kind: event.findKind };
   }
@@ -96,6 +126,12 @@ export function isWellFormed(event: AnalyticsEvent): boolean {
       return event.command.startsWith("menu.") && isIdentifier(event.command);
     case "toolOpened":
       return isIdentifier(event.tool);
+    case "toolAction":
+      return (
+        isIdentifier(event.tool) &&
+        isIdentifier(event.action) &&
+        (event.option === undefined || isIdentifier(event.option))
+      );
     case "fileOpened":
     case "findUsed":
       return true;

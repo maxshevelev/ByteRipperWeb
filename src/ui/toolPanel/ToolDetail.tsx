@@ -7,6 +7,7 @@ import {
   closeLargeDetail,
   keyTableNear,
   largeDetailKeyTable,
+  largeDetailStore,
   toggleLargeDetail,
   useLargeDetailOf,
 } from "@/state/largeDetailStore";
@@ -66,6 +67,7 @@ export function ToolDetail({
   onFocusTable,
   after,
   largeWhenEmpty = false,
+  onLargeOpenedByUser,
 }: {
   /** What the rows describe — a node's path — or nothing while none is chosen. */
   readonly subject: string | undefined;
@@ -118,6 +120,14 @@ export function ToolDetail({
    * @upstream-differs upstream's pane opens the card only on a row (`showQuickLook` wants details)
    */
   readonly largeWhenEmpty?: boolean;
+  /**
+   * Called when the reader opens the large view — the expand button or Space — and not when
+   * code opens it. The panel that owns the details counts it in its usage statistics; a table's
+   * own Space goes through `toggleLargeDetailByUser` with the same callback.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailPane.swift#ToolDetailPane.onQuickLookOpenedByUser
+   */
+  readonly onLargeOpenedByUser?: (() => void) | undefined;
 }) {
   // @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.hasRows
   const hasRows = detail.fields.length > 0;
@@ -207,7 +217,7 @@ export function ToolDetail({
         if (selecting.selectAll(event)) return;
         if (event.key !== " " || event.ctrlKey || event.metaKey || event.altKey) return;
         if (isTextEntryTarget(event.target)) return;
-        if (toggleLargeDetail(opens, keyTableNear(paneRef.current))) {
+        if (toggleLargeDetailByUser(opens, keyTableNear(paneRef.current), onLargeOpenedByUser)) {
           event.preventDefault();
           onFocusTable?.();
         }
@@ -216,7 +226,9 @@ export function ToolDetail({
       {opens ? (
         <ExpandButton
           open={open}
-          onClick={() => toggleLargeDetail(opens, keyTableNear(paneRef.current))}
+          onClick={() =>
+            toggleLargeDetailByUser(opens, keyTableNear(paneRef.current), onLargeOpenedByUser)
+          }
         />
       ) : null}
       <DetailBody {...bodyProps} onSelectNode={onSelectNode} onOutlineRange={onOutlineRange} />
@@ -237,6 +249,26 @@ export function ToolDetail({
         : null}
     </div>
   );
+}
+
+/**
+ * Opens the large view or closes it, as the reader's key or click asks — and tells `onOpened`
+ * when it opened it, so the panel counts the opening in its usage statistics. Called only from
+ * the handlers of a key or a click: never by code that opens the view on its own.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailPane.swift#ToolDetailPane.toggleQuickLook
+ * @upstream-differs a table's own Space is the panel's handler here, where upstream's pane sees
+ * the key itself; both the pane and the tables go through this, and count alike
+ */
+export function toggleLargeDetailByUser(
+  hasDetail: boolean,
+  keyTable: HTMLElement | null | undefined,
+  onOpened: (() => void) | undefined
+): boolean {
+  const wasOpen = largeDetailStore.getSnapshot().open;
+  const taken = toggleLargeDetail(hasDetail, keyTable);
+  if (taken && !wasOpen) onOpened?.();
+  return taken;
 }
 
 /**

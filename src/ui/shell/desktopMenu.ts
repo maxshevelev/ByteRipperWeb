@@ -2,7 +2,7 @@ import { type KeyShortcut, MOD, shortcut } from "@/core/keyBindings/keyShortcut"
 import { L } from "@/core/localization/localization";
 import { commandForShortcut, shortcutFor } from "@/state/keyboardShortcuts";
 import { languageStore } from "@/state/settingsStore";
-import { recordUsage } from "@/state/usageStatistics";
+import { recordUsage, runningRowFrom } from "@/state/usageStatistics";
 import { isMenuAction, type MenuEntry } from "@/ui/shell/menuModel";
 import type { ToolbarState } from "@/ui/shell/toolbarState";
 
@@ -530,7 +530,7 @@ function publish(
   (globalThis as Record<string, unknown>)[COMMAND_ENTRY] = (id: string, via?: string) => {
     const run = commands.get(id);
     if (run === undefined) return;
-    run();
+    runningRowFrom(via === "key" ? "key" : "menu", run);
     // A command of the menu bar — clicked, or by the key the menu answers itself.
     if (id.startsWith("menu.")) {
       recordUsage({ kind: "commandUsed", command: id, via: via === "key" ? "key" : "menu" });

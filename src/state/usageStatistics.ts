@@ -1,5 +1,5 @@
 import { analytics } from "@/core/analytics/analytics";
-import type { AnalyticsEvent } from "@/core/analytics/analyticsEvent";
+import type { AnalyticsEvent, ToolRoute } from "@/core/analytics/analyticsEvent";
 import { currentLanguage } from "@/core/localization/localization";
 import { PostHogSink } from "@/platform/analytics/postHogSink";
 import { inDesktopShell } from "@/platform/desktop/desktopFiles";
@@ -122,6 +122,7 @@ export async function startUsageStatistics(): Promise<void> {
   onSettingsFromOtherWindows(() => {
     void loadSendsUsageStatistics().then((on) => {
       usageStatisticsStore.update(() => on);
+      if (on && !analytics.isEnabled) sink?.followOtherPage();
       analytics.setEnabled(on);
     });
   });
@@ -144,4 +145,34 @@ export function setSendsUsageStatistics(on: boolean): void {
 /** Reports `event`, unless the reader switched the statistics off. */
 export function recordUsage(event: AnalyticsEvent): void {
   analytics.record(event);
+}
+
+/** How the tool being chosen now was reached, while a menu row runs. */
+let toolRouteNow: ToolRoute | undefined;
+
+/**
+ * Runs a row of a menu that may choose a tool — `via` says from where: the toolbar's Tools
+ * pull-down, the menu, the key — so `tool_opened` says it.
+ *
+ * @upstream ByteRipperApp/App/UsageStatistics.swift#UsageStatistics.isInMenuBar
+ * @upstream-differs the row's runner says where it was, rather than the item's menu being walked
+ * up to the menu bar
+ */
+export function runningRowFrom<T>(via: ToolRoute, body: () => T): T {
+  const was = toolRouteNow;
+  toolRouteNow = via;
+  try {
+    return body();
+  } finally {
+    toolRouteNow = was;
+  }
+}
+
+/**
+ * How the tool being chosen was reached: the menu unless a runner said otherwise.
+ *
+ * @upstream ByteRipperApp/App/UsageStatistics.swift#UsageStatistics.toolRoute
+ */
+export function toolRoute(): ToolRoute {
+  return toolRouteNow ?? "menu";
 }

@@ -8,6 +8,14 @@ import { microcodeCpuid } from "@/firmware/uefi/microcodeParser";
  */
 
 /**
+ * The tool's identifier — here, a leaf, so the microcode form can name the tool
+ * in its usage statistics without reaching for the panel that opens it.
+ *
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolModule.identifier
+ */
+export const FIT_TOOL_ID = "dev.maxik.tool.fit";
+
+/**
  * The CPUID as a bench writes it: hex digits, no leading zero, no `0x` —
  * `806EA`, not `0x000806EA`. It is what gets written on a sticky note and typed
  * into a search box, so it is the one number here that is not spelled as hex.

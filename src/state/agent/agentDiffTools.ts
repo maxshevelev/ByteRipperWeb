@@ -10,6 +10,7 @@ import {
   VIEW,
 } from "@/core/agent/agentTool";
 import type { Json } from "@/core/agent/json";
+import { analytics } from "@/core/analytics/analytics";
 import type { DiffBlock } from "@/core/diff/diffBlock";
 import { DiffCancelled, scanDiffRange } from "@/core/diff/diffEngine";
 import { hexNumber } from "@/core/hexText/hexText";
@@ -493,14 +494,17 @@ export class AgentDiffTools {
           );
         }
         const bytes = await one.document.read(0, size);
-        openInPane(slot, {
-          name: one.name,
-          size,
-          lastModified: Date.now(),
-          source: new Blob([bytes.slice()], { type: "application/octet-stream" }),
-        });
+        // The agent's doing, not the reader's: no `file_opened`.
+        analytics.withoutRecording(() =>
+          openInPane(slot, {
+            name: one.name,
+            size,
+            lastModified: Date.now(),
+            source: new Blob([bytes.slice()], { type: "application/octet-stream" }),
+          })
+        );
       } else {
-        openInPane(slot, held.file);
+        analytics.withoutRecording(() => openInPane(slot, held.file));
       }
       // A background copy gives way to the pane, as with `show`.
       if (!one.isOnScreen && one.pane !== undefined) this.desk.background.close(one.pane);

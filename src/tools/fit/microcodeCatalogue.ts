@@ -302,6 +302,62 @@ export function filterCatalogue(
 }
 
 /**
+ * Which field of a row a search matched: how the user searched, read off what
+ * the search found rather than guessed from what was typed. The values are what
+ * the usage statistics send.
+ *
+ * @upstream Modules/FITTool/Sources/FITTool/MicrocodeCatalogue.swift#MicrocodeCatalogue.SearchMatch
+ */
+export type SearchMatch = "cpuid" | "model" | "sspec";
+
+/**
+ * What admitted each of `found` — the rows `filterCatalogue` returned for
+ * `search` — by the same rules it applies: a CPUID it begins (its own or one of
+ * its extended signature table), else a processor it serves whose S-SPEC or
+ * model name holds the text. Empty when nothing was found, or nothing was
+ * searched for.
+ *
+ * @upstream Modules/FITTool/Sources/FITTool/MicrocodeCatalogue.swift#MicrocodeCatalogue.matches
+ */
+export function searchMatches(
+  search: string,
+  found: readonly MicrocodeCatalogueEntry[],
+  options: {
+    readonly processors?: readonly ProcessorFamily[];
+    readonly signatures?: MicrocodeSignatures;
+  } = {}
+): Set<SearchMatch> {
+  const needle = search.trim().toUpperCase();
+  const result = new Set<SearchMatch>();
+  if (needle.length === 0) return result;
+  const tables = currentProcessorTables();
+  const signatures = options.signatures ?? tables.microcode;
+  const processors = options.processors ?? tables.families;
+  const long = needle.length >= 3;
+  const bySSpec = long
+    ? processors.filter((family) => family.processors.some((one) => one.sSpec.includes(needle)))
+    : [];
+  const byName = long
+    ? processors.filter((family) =>
+        family.processors.some((one) => one.name.toUpperCase().includes(needle))
+      )
+    : [];
+  for (const entry of found) {
+    const extended = extendedCpuids(entry, signatures);
+    if (entry.cpuidText.startsWith(needle) || extended.some((one) => one.startsWith(needle))) {
+      result.add("cpuid");
+      continue;
+    }
+    if (entry.vendor !== "Intel" || entry.cpuid === undefined) continue;
+    const served = [microcodeCpuid(entry.cpuid), ...extended];
+    const serves = (family: ProcessorFamily) => served.some((one) => familyMatches(family, one));
+    if (bySSpec.some(serves)) result.add("sspec");
+    if (byName.some(serves)) result.add("model");
+  }
+  return result;
+}
+
+/**
  * The groups of processors a search names: one with a model whose name holds
  * the text — `12800H`, `i7-1260P`; three characters at least, or every name
  * would match — or one sold under exactly that S-SPEC, `SRLD1`. A part of an
