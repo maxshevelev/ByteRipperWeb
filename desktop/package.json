@@ -12,7 +12,7 @@
     "test": "npm --prefix .. run build:agent && node --test test/*.test.cjs"
   },
   "devDependencies": {
-    "electron": "^44.5.0",
+    "electron": "44.5.0",
     "electron-builder": "^26.15.3"
   },
   "overrides": {
