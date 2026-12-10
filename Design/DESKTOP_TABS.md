@@ -212,6 +212,9 @@ driven through what the phase changed.
   The strip's free room moves it too, on every platform, as AppKit's tab bar moves
   its window (the owner's decision, 2026-12-10); the tabs and the `+` are pressed, not
   dragged by, and while a tab's menu is open the room is the page's.
+  The toolbar's free room — the band, its spaces and an app tab's name — moves it as
+  well (the owner's decision, 2026-12-10), as AppKit's toolbar does; its controls are
+  pressed, and while a list hangs from it the room is the page's.
   - **Step 1, done:** the row and its lists. The strip draws the selected tab's
     `Menu`, described by the main process (`describeMenu`); an item chosen is run by
     the main process as the menu bar would run it (`runMenu`: its role or its click,

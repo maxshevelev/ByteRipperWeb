@@ -548,6 +548,23 @@ textarea,
   outline-offset: 2px;
 }
 
+/* The shell's toolbar moves its window by its free room, as the title bar and the strip of tabs do
+   and as AppKit's toolbar does: the band and its spaces, and the name of an app tab alone in its
+   window. Every control is pressed, not dragged by. While a list hangs from it the room is the
+   page's, a press there folding the list. */
+:root[data-shell-toolbar]:not([data-covering]) .toolbar {
+  -webkit-app-region: drag;
+}
+:root[data-shell-toolbar] .toolbar > *,
+:root[data-shell-toolbar][data-covering] .toolbar {
+  -webkit-app-region: no-drag;
+}
+:root[data-shell-toolbar]:not([data-covering])
+  .toolbar
+  > :is(.toolbar-space, .toolbar-spacer, .toolbar-app-tab-title) {
+  -webkit-app-region: drag;
+}
+
 /* ── Toolbar controls ─────────────────────────────────────────────────── */
 
 .toolbar-spacer {
