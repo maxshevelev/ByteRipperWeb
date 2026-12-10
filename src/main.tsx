@@ -13,6 +13,7 @@ import { publishFieldMenu, publishTabColors, publishTabWords } from "@/ui/shell/
 import { installShortcutKeys } from "@/ui/shell/shortcutKeys";
 import "@/ui/theme/theme.css";
 import "@/app/app.css";
+import { startUsageStatistics } from "@/state/usageStatistics";
 
 const found = document.getElementById("root");
 if (!found) throw new Error("index.html is missing its #root element");
@@ -60,6 +61,9 @@ function startPage() {
   ]);
   void settled.then((results) => {
     for (const result of results) if (result.status === "rejected") console.error(result.reason);
+    // Anonymous usage statistics, unless switched off in Settings ▸ General — from the
+    // workspace's pages, in the language the settings chose.
+    if (own === undefined) void startUsageStatistics();
     // In the language the settings chose, which is the one the page draws in.
     publishFieldMenu();
     publishTabColors();

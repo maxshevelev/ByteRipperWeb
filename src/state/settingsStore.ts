@@ -903,3 +903,23 @@ export function setRestoresWorkspace(on: boolean): void {
   remember(RESTORES_WORKSPACE_KEY, on);
   settingsStore.update((state) => ({ ...state, restoresWorkspace: on }));
 }
+
+// MARK: - Usage statistics
+
+/** @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.enabledKey */
+export const SENDS_USAGE_STATISTICS_KEY = "SendsUsageStatistics";
+
+/**
+ * Whether the anonymous usage statistics are sent: on unless the reader switched them off — only
+ * an explicit `false` kept stops them (`Design/ANALYTICS.md` upstream).
+ */
+export async function loadSendsUsageStatistics(): Promise<boolean> {
+  const kept = await values()
+    .get<boolean>(SENDS_USAGE_STATISTICS_KEY)
+    .catch(() => undefined);
+  return kept !== false;
+}
+
+export function rememberSendsUsageStatistics(on: boolean): void {
+  remember(SENDS_USAGE_STATISTICS_KEY, on);
+}

@@ -120,4 +120,6 @@ export const TOPIC = {
   keyboardShortcuts: topicId("keyboard-shortcuts"),
   /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.workspace */
   workspace: topicId("workspace"),
+  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.usageStatistics */
+  usageStatistics: topicId("usage-statistics"),
 } as const;

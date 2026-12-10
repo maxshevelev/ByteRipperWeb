@@ -27,6 +27,9 @@ Stack:
   Safari work fully but save through the download flow, and the UI says so.
 - Long-running work in Web Workers, always cancellable, always with progress.
 - No dependency is added without a reason worth writing down.
+- One runtime dependency besides React: `posthog-js` (pinned), for the
+  anonymous usage statistics. Only `src/platform/analytics` loads it, and
+  upstream's `Design/ANALYTICS.md` is the contract of what may be sent.
 
 Running it:
 - Start the dev server as plain `npm run dev`, with no flags. Which names it

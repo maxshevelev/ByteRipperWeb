@@ -37,6 +37,7 @@ import {
   undoStepsFrom,
   wordSizeFrom,
 } from "@/state/settingsStore";
+import { setSendsUsageStatistics, usageStatisticsStore } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
 import {
   decoderFor,
@@ -232,7 +233,43 @@ function GeneralTab() {
       <ComparisonTab />
       <hr className="settings-rule" />
       <EditingTab />
+      <hr className="settings-rule" />
+      <UsageStatisticsSection />
     </div>
+  );
+}
+
+/**
+ * The General tab's last section: whether anonymous usage statistics are sent (`Design/ANALYTICS.md`
+ * upstream). On until switched off here.
+ *
+ * @upstream ByteRipperApp/Settings/GeneralSettings.swift#UsageStatisticsSettingsViewController
+ * @upstream ByteRipperApp/Settings/GeneralSettings.swift#UsageStatisticsSettingsViewController.checkbox
+ * @upstream ByteRipperApp/Settings/GeneralSettings.swift#UsageStatisticsSettingsViewController.loadView
+ * @upstream ByteRipperApp/Settings/GeneralSettings.swift#UsageStatisticsSettingsViewController.refresh
+ */
+function UsageStatisticsSection() {
+  const sends = useStore(usageStatisticsStore);
+  return (
+    <section>
+      <div className="settings-first-row">
+        {/* help: settings.general.usage-statistics */}
+        <label className="settings-check">
+          <input
+            type="checkbox"
+            checked={sends}
+            onChange={(event) => setSendsUsageStatistics(event.target.checked)}
+          />
+          {L("Send anonymous usage statistics")}
+        </label>
+        <HelpButton link={topicLink(TOPIC.usageStatistics)} />
+      </div>
+      <p className="settings-caption">
+        {L(
+          "Which commands and tools are used, the approximate size of opened files, and the country. File names, contents, addresses and anything typed are never sent."
+        )}
+      </p>
+    </section>
   );
 }
 

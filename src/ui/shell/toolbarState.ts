@@ -1,3 +1,4 @@
+import { recordUsage } from "@/state/usageStatistics";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 import type { ToolbarItemId } from "@/ui/shell/toolbarModel";
 
@@ -115,7 +116,12 @@ export function encodeMenu(
     if (entry.kind === "separator") return { kind: "separator" };
     if (entry.kind === "heading") return { kind: "heading", label: entry.label };
     const id = `${prefix}:${index}`;
-    actions.set(id, entry.onSelect);
+    const { command } = entry;
+    actions.set(id, () => {
+      entry.onSelect();
+      // A command of the menu, chosen from the shell's toolbar: by its id, from the menu.
+      if (command !== undefined) recordUsage({ kind: "commandUsed", command, via: "menu" });
+    });
     return {
       kind: "action",
       id,

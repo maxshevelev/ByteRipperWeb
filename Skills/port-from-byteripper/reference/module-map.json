@@ -235,6 +235,78 @@
     {
       "prefix": "Packages/Find/Package.swift",
       "why": "SwiftPM manifest."
+    },
+    {
+      "prefix": "Packages/ByteRipperServer",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Packages/CASService",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Packages/HTTPService",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Packages/CodeView",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Packages/GhidraHost",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Packages/AnalysisProfiles",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "ByteRipperApp/Pane/CodeAnalysisStore",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "ByteRipperApp/Pane/CodeAnalysisLocation",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "ByteRipperApp/Pane/CodeBadge",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "ByteRipperApp/Pane/CodeServerIndicator",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "ByteRipperApp/Fragments/CodeScreenWiring",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "ByteRipperApp/Fragments/FragmentPanels+ChipRead",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables. The run-time data this file feeds to the Code panel's Data tab is shown in the web's UEFI tool panel instead (src/tools/uefi/uefiECRuntimeTables.ts)."
+    },
+    {
+      "prefix": "ByteRipperApp/Agent/AgentCodeTools",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "ByteRipperApp/Agent/AgentGhidraTools",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Skills/ghidra-ec",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Skills/ghidra-uefi",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    },
+    {
+      "prefix": "Skills/review-roles",
+      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
     }
   ],
   "modules": [
@@ -798,7 +870,7 @@
         "src/firmware/testing/ecImages.ts"
       ],
       "status": "ported",
-      "note": "An embedded controller's firmware image as bytes (upstream 03870f1b): the ITE NDS32 family's profile, the image recognised by its signature in either form, its extent read off the reset code's .data copy (or the last written byte), its identity hash with the byte the EC rewrites normalised, whether the slice is a chip read, and the parts the UEFI tree shows under it. NDS32Decode is the few instructions those walks need. The SHA-256 is the ME port's synchronous one (src/firmware/me/crypto/digest.ts). Swift's throwing init is a union here (readECFirmware), with ecFirmwareOf for upstream's `try?`. Left out: what only the analysis server reads — ECLayout and the flash references past the extent. Upstream's tests run over real images an environment variable names (GHIDRA_EC_MODULE, EC_D711_SPI, EC_D711_CHIP) and skip without them, as they do there.",
+      "note": "An embedded controller's firmware image as bytes (upstream 03870f1b): the ITE NDS32 family's profile, the image recognised by its signature in either form, its extent read off the reset code's .data copy (or the last written byte), its identity hash with the byte the EC rewrites normalised, whether the slice is a chip read, and the parts the UEFI tree shows under it. NDS32Decode is the few instructions those walks need. The SHA-256 is the ME port's synchronous one (src/firmware/me/crypto/digest.ts). Swift's throwing init is a union here (readECFirmware), with ecFirmwareOf for upstream's `try?`. Left out: what only the analysis server reads — ECLayout and the flash references past the extent. Upstream's tests run over real images an environment variable names (GHIDRA_EC_MODULE, EC_D711_SPI, EC_D711_CHIP) and skip without them, as they do there. Must stay level with upstream (the owner's decision, 2026-12-10): it is the deterministic parser, not the analysis service; what moved from it to CodeAnalysis (77624836, the IT83xx register and interrupt lists) goes with the service.",
       "files": {
         "Packages/ECImage/Sources/ECImage/ECChipFamily.swift": "src/firmware/ecImage/ecChipFamily.ts",
         "Packages/ECImage/Sources/ECImage/ECFirmware.swift": "src/firmware/ecImage/ecFirmware.ts",
@@ -5933,8 +6005,8 @@
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarksLegend.swift": "src/ui/toolPanel/ToolRowMarksLegend.tsx",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarksLegend+Pane.swift": [
           "src/ui/toolPanel/ToolRowMarksLegend.tsx",
-        "src/ui/toolPanel/treeMotion.ts",
-        "src/ui/toolPanel/roomBeforeOpening.ts",
+          "src/ui/toolPanel/treeMotion.ts",
+          "src/ui/toolPanel/roomBeforeOpening.ts",
           "src/app/app.css"
         ],
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift": [
@@ -6782,6 +6854,38 @@
         "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.readKept": "n/a — freshRemote's seed reads the kept copy",
         "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.keep": "n/a — remoteSource keeps a body once `accept` has read it"
       }
+    },
+    {
+      "swift": "Packages/Analytics",
+      "web": [
+        "src/core/analytics",
+        "src/platform/analytics"
+      ],
+      "status": "ported",
+      "note": "The anonymous usage statistics (upstream Design/ANALYTICS.md, the contract both editions send by): AnalyticsEvent and the gate in src/core/analytics, PostHogSink over posthog-js (the build without external scripts, exception capture bundled) in src/platform/analytics. Web-only: scrub.ts takes the SDK's own address properties out of every event and the open files' names and file:// folders out of an exception. Ported from 21ed6f2b..e733b6b8 (2026-12-10)."
+    },
+    {
+      "swift": "ByteRipperApp/App/UsageStatistics.swift",
+      "web": [
+        "src/state/usageStatistics.ts"
+      ],
+      "status": "ported",
+      "note": "Token, host, edition (web, or windows in the desktop shell) and start. The web sends nothing from the dev server or a page served from this machine (the owner's decision, 2026-12-10). The menu commands are counted where the page runs them — shortcutDispatcher (key), MenuItems and toolbarState (menu), desktopMenu's native-menu entry (Electron's triggeredByAccelerator tells key from click) — rather than at one AppKit notification."
+    },
+    {
+      "swift": "ByteRipperTests/UsageStatisticsTests.swift",
+      "web": [
+        "src/state/usageStatistics.test.ts"
+      ],
+      "status": "ported"
+    },
+    {
+      "swift": "Packages/ECRuntimeTables",
+      "web": [
+        "src/tools/uefi/uefiECRuntimeTables.ts"
+      ],
+      "status": "in-progress",
+      "note": "An EC chip read's run-time data as a detail list shows it. Upstream moved it here from UEFITool's UEFIECRuntimeTables (2e33f020) so the UEFI tree and the Code panel's Data tab draw the same tables; the web has the UEFI tree's use only, the Code panel being the analysis service's. The anchors still name the old UEFITool path and move with G131. Part of the deterministic EC parser the web must carry (the owner's decision, 2026-12-10)."
     }
   ]
 }

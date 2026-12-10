@@ -495,7 +495,14 @@ in `Skills/port-from-byteripper/SKILL.md`.
   yesterday's pair back with one permission click. Wanted, not before M4.
 - **Hosting.** GitHub Pages from CI is the default; a shop's own server changes
   nothing architecturally.
-- **Telemetry.** None, and the README says so.
+- **Telemetry.** Anonymous usage statistics, by the macOS app's contract
+  (`Design/ANALYTICS.md` upstream), word for word: a closed list of events plus
+  uncaught errors, on by default, switched off in Settings ▸ General, sent to
+  PostHog's EU cloud. Never a file name, a byte or anything typed; nothing is
+  sent from the dev server or a page served from localhost. The README and the
+  help page *Usage Statistics* say so (the owner's decision, 2026-12-10).
+  posthog-js, pinned exactly, in the build without external scripts and with
+  its exception capture bundled; loaded only when statistics are on.
 - **WASM.** Not in the project, and now settled rather than deferred. M10's
   measurement was the condition, and it has been taken: a 16 MB region analyses
   in ~22 ms against a 2 s budget, and the three real manifests — one 2048-bit

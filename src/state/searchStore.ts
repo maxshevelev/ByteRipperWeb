@@ -32,6 +32,7 @@ import { BackgroundOperation, beginOperation } from "@/state/operationStore";
 import { WorkerByteFindContent } from "@/state/searchWorkerContent";
 import { createStore } from "@/state/store";
 import { createTimeSlicer } from "@/state/timeSlice";
+import { recordUsage } from "@/state/usageStatistics";
 import {
   frontSurface,
   isSlot,
@@ -589,6 +590,8 @@ export function runSearch(
     stepSearch(direction, surface);
     return;
   }
+  // A new search, not a step: its kind, never its text.
+  recordUsage({ kind: "findUsed", findKind: state.smart ? "smart" : "pattern" });
   startSearch({ query, direction, surface });
 }
 

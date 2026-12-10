@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fileSizeBucket } from "@/core/analytics/analyticsEvent";
 import type { DiffEdit } from "@/core/diff/diffEngine";
 import { JoinEmpty, type JoinPosition } from "@/core/document/binaryDocument";
 import type { FindRange } from "@/core/find/findContent";
@@ -96,6 +97,7 @@ import { keyboardIsInTreePanel, openTreeSearch } from "@/state/uefiSearchSetting
 import { undoHooks } from "@/state/undoRouter";
 import { watchForUnsavedWork } from "@/state/unsavedWork";
 import { startUpdateChecks } from "@/state/updateStore";
+import { recordUsage } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
 import { openOnce, openOnceHooks, revealOpenFile } from "@/state/workspace/openOnce";
 import {
@@ -542,6 +544,15 @@ export function AppShell() {
         // — would stand over the name of the file arriving in its place.
         forgetTransientMessage(slot);
         openInPane(slot, file);
+        // Its size class only — never its name (`Design/ANALYTICS.md` upstream).
+        const opened = workspaceStore.getSnapshot().panes;
+        if (opened[slot]?.file === file) {
+          recordUsage({
+            kind: "fileOpened",
+            size: fileSizeBucket(file.source.size),
+            comparing: opened.a !== undefined && opened.b !== undefined,
+          });
+        }
         // A handle is what makes this file re-openable from File ▸ Open Recent
         // without a picker, so it is recorded where a file actually opened — the
         // one place every open path, Open… and a drop, runs through.

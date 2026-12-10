@@ -13,12 +13,18 @@ The point of the web edition is reach. A URL instead of an installer, Windows
 and Linux benches as well as Macs, and every machine in a shop running the same
 version at once.
 
-**Your dumps never leave your machine.** There is no backend and no telemetry:
-the file is opened by the browser, read in chunks, and every byte of analysis
-happens locally. The app does reach GitHub for one thing — the firmware
-databases the tools check a dump against, fetched fresh from the upstream
-projects that publish them, exactly as the macOS app does. Nothing about your
-file is part of that request.
+**Your dumps never leave your machine.** There is no backend: the file is
+opened by the browser, read in chunks, and every byte of analysis happens
+locally. The app reaches out for two things. It fetches the firmware databases
+the tools check a dump against from GitHub, fresh from the upstream projects
+that publish them, exactly as the macOS app does; nothing about your file is
+part of that request. And it sends its author anonymous usage statistics to
+PostHog's EU cloud: which commands and tools are used, the size class of opened
+files, the country, and the errors the app runs into, with the names of open
+files taken out. They are on by default and switched off in
+**Settings ▸ General**; file names, contents, addresses and anything typed are
+never part of them. The help page *Usage Statistics* lists everything that is
+sent.
 
 ## Status
 

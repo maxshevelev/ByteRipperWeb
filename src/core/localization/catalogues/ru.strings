@@ -1962,3 +1962,7 @@
 "Agent — waiting for a connection" = "Агент — ожидание подключения";
 "Agent — connected" = "Агент — подключён";
 "Agent — %1$@ connections" = "Агент — подключений: %1$@";
+
+/* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
+"Send anonymous usage statistics" = "Отправлять анонимную статистику использования";
+"Which commands and tools are used, the approximate size of opened files, and the country. File names, contents, addresses and anything typed are never sent." = "Какие команды и инструменты используются, примерный размер открытых файлов и страна. Имена файлов, их содержимое, адреса и введённый текст не отправляются никогда.";

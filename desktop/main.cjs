@@ -435,7 +435,18 @@ function showAppMenu(contents) {
   if (!holder || windows === undefined || menuShape === undefined) return;
   const state = menuStates.get(contents) ?? checkedState(undefined);
   const template = menuTemplate(menuShape, state, {
-    app: (name) => () => runAppCommand(contents, name),
+    // Told to the page first, for the usage statistics: the command may close it.
+    app: (name) => (_item, _window, event) => {
+      void contents
+        .executeJavaScript(
+          `window.__byteripperAppCommand?.(${JSON.stringify(name)}, ${JSON.stringify(
+            event?.triggeredByAccelerator === true ? "key" : "menu"
+          )})`,
+          true
+        )
+        .catch(() => {});
+      runAppCommand(contents, name);
+    },
     // View ▸ Show Tab Bar says Show or Hide as the tab's window stands, and is greyed in a window
     // of several tabs, as AppKit's is.
     stands: (name) => {
@@ -447,9 +458,15 @@ function showAppMenu(contents) {
         enabled: bar.enabled,
       };
     },
-    page: (id) => () =>
+    // Clicked, or by the key the menu answers itself: the usage statistics tell the two apart.
+    page: (id) => (_item, _window, event) =>
       void contents
-        .executeJavaScript(`window.__byteripperMenuCommand?.(${JSON.stringify(id)})`, true)
+        .executeJavaScript(
+          `window.__byteripperMenuCommand?.(${JSON.stringify(id)}, ${JSON.stringify(
+            event?.triggeredByAccelerator === true ? "key" : "menu"
+          )})`,
+          true
+        )
         .catch(() => {}),
   });
   const options = state.options;

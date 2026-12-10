@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { recordUsage } from "@/state/usageStatistics";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 
 /**
@@ -46,6 +47,10 @@ export function MenuItems({
             title={entry.tooltip}
             onClick={() => {
               entry.onSelect();
+              // A command of the menu, by its id; a row with none is no command.
+              if (entry.command !== undefined) {
+                recordUsage({ kind: "commandUsed", command: entry.command, via: "menu" });
+              }
               onChosen();
             }}
           >

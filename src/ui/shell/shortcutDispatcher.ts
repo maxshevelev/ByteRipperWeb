@@ -3,6 +3,7 @@ import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { shortcutFromKeyEvent, TEXT_FIELD_SHORTCUTS } from "@/core/keyBindings/webKeys";
 import { commandForShortcut, inShellEdition, shortcutPlatform } from "@/state/keyboardShortcuts";
 import { isTextEntry } from "@/state/textFocusStore";
+import { recordUsage } from "@/state/usageStatistics";
 import { workspaceStore } from "@/state/workspaceStore";
 import { isMenuAction, type MenuEntry } from "@/ui/shell/menuModel";
 
@@ -251,6 +252,7 @@ export function dispatchShortcutKey(event: KeyboardEvent): void {
   if (own?.(target) === true) {
     event.preventDefault();
     event.stopPropagation();
+    recordUsage({ kind: "commandUsed", command, via: "key" });
     return;
   }
   const row = menuRow(command);
@@ -273,4 +275,5 @@ export function dispatchShortcutKey(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopPropagation();
   row.run();
+  recordUsage({ kind: "commandUsed", command, via: "key" });
 }

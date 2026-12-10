@@ -2,6 +2,7 @@ import { type KeyShortcut, MOD, shortcut } from "@/core/keyBindings/keyShortcut"
 import { L } from "@/core/localization/localization";
 import { commandForShortcut, shortcutFor } from "@/state/keyboardShortcuts";
 import { languageStore } from "@/state/settingsStore";
+import { recordUsage } from "@/state/usageStatistics";
 import { isMenuAction, type MenuEntry } from "@/ui/shell/menuModel";
 import type { ToolbarState } from "@/ui/shell/toolbarState";
 
@@ -206,6 +207,8 @@ export type UpdateInstallResult =
  * called as a gesture is let through, as a click on the page's own menu is.
  */
 const COMMAND_ENTRY = "__byteripperMenuCommand";
+/** Where the shell reports a command of its own it ran, for the usage statistics. */
+const APP_COMMAND_ENTRY = "__byteripperAppCommand";
 
 /** The shell's bridge, or nothing in a browser. */
 export function desktopBridge(): DesktopBridge | undefined {
@@ -511,7 +514,28 @@ function publish(
 ): void {
   const bridge = desktopBridge();
   if (bridge === undefined) return;
-  (globalThis as Record<string, unknown>)[COMMAND_ENTRY] = (id: string) => commands.get(id)?.();
+  // The shell's own commands — New Tab, Close Window, the zoom — run in the shell, which tells the
+  // page each one it ran so the usage statistics count it by its id, as they do the page's.
+  const appCommands = new Map<string, string>();
+  for (const entry of entries) {
+    if (isMenuAction(entry) && entry.app !== undefined && entry.command !== undefined) {
+      appCommands.set(entry.app, entry.command);
+    }
+  }
+  (globalThis as Record<string, unknown>)[APP_COMMAND_ENTRY] = (app: string, via?: string) => {
+    const command = appCommands.get(app);
+    if (command === undefined) return;
+    recordUsage({ kind: "commandUsed", command, via: via === "key" ? "key" : "menu" });
+  };
+  (globalThis as Record<string, unknown>)[COMMAND_ENTRY] = (id: string, via?: string) => {
+    const run = commands.get(id);
+    if (run === undefined) return;
+    run();
+    // A command of the menu bar — clicked, or by the key the menu answers itself.
+    if (id.startsWith("menu.")) {
+      recordUsage({ kind: "commandUsed", command: id, via: via === "key" ? "key" : "menu" });
+    }
+  };
   const built = nativeMenus(entries);
   commands = built.commands;
   if (openRecent !== undefined) injectOpenRecent(built.menus, built.commands, openRecent);

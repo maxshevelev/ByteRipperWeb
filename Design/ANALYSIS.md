@@ -484,7 +484,12 @@ not coming.
 - **Session restore.** Handles can be kept in IndexedDB so a reload offers to
   re-open yesterday's pair with one permission click. Worth doing, but not
   before milestone 3.
-- **Telemetry.** None. Worth stating in the README so a shop knows.
+- **Telemetry.** Anonymous usage statistics, by the macOS app's contract
+  (`Design/ANALYTICS.md` upstream), word for word: a closed list of events plus
+  uncaught errors, on by default, switched off in Settings ▸ General, sent to
+  PostHog's EU cloud. Never a file name, a byte or anything typed; nothing is
+  sent from the dev server or a page served from localhost. The README and the
+  help page *Usage Statistics* say so (the owner's decision, 2026-12-10).
 - **The agent.** Upstream's MCP service — an agent beside the person at the
   bench that sees the caret, asks the parsers and marks bytes — is built, and
   its contract is `AGENT_PROTOCOL.md`. The Electron build carries it
