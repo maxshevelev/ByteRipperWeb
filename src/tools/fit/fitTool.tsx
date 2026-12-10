@@ -755,7 +755,12 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
   const toggle = useCallback(
     (row: FITOutlineRow) => {
       if (!row.expandable) return;
-      const flip = () => setOpenings((now) => withOpening(now, row.item, !row.isOpen));
+      // From the openings as they are when it runs, not as the row was drawn.
+      const flip = () =>
+        setOpenings((now) => withOpening(now, row.item, now.has(outlineItemId(row.item))));
+      // An opening that waits for its scroll opens, whatever opened or shut the row meanwhile —
+      // as the ME tree's: a second click on a row still drawn closed asks for it open too.
+      const openIt = () => setOpenings((now) => withOpening(now, row.item, true));
       const element = listElement.current;
       const line = element?.querySelector<HTMLElement>(
         `[${ROW_KEY_ATTRIBUTE}="${CSS.escape(row.id)}"]`
@@ -777,7 +782,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
           childrenHeight,
         }),
         room: childrenHeight,
-        open: flip,
+        open: openIt,
       });
     },
     [entryOf, room.openWithRoom]

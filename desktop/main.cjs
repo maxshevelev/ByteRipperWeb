@@ -701,7 +701,7 @@ app.whenReady().then(() => {
   for (const contents of menuStates.keys()) showAppMenu(contents);
   frames.connect({
     newTab: (beside) => windows.makeTab(beside),
-    quit: () => void windows.quit(),
+    quit: () => windows.quit(),
     ownSize: {
       read: (kind) => windows.ownSizeOf(kind),
       keep: (kind, bounds) => windows.keepOwnSize(kind, bounds),

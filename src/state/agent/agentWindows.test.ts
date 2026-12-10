@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AgentArguments } from "@/core/agent/agentArguments";
-import { documentsFrontToBack, type Runner, windowToRun } from "@/core/agent/agentHost";
-import { AgentToolError, jsonAnswer } from "@/core/agent/agentTool";
+import {
+  AgentRouter,
+  documentsFrontToBack,
+  type Runner,
+  windowToRun,
+} from "@/core/agent/agentHost";
+import { AgentCancelled, AgentToolError, jsonAnswer } from "@/core/agent/agentTool";
 import { AgentDesk } from "@/state/agent/agentDesk";
 import { openEmptyInPane, workspaceStore } from "@/state/workspaceStore";
 
@@ -68,5 +73,50 @@ describe("documents of the same name in two windows (D7d)", () => {
     desk.others = undefined;
     expect(desk.placeOf("a")?.label).toBe("bios.bin");
     workspaceStore.update((state) => ({ ...state, panes: { a: undefined, b: undefined } }));
+  });
+});
+
+describe("a call the router has sent (D7d)", () => {
+  // A window that can no longer answer — its page crashed, the tab still there — must not hold
+  // a withdrawn call: the client's cancel is over at once, and the window is told too.
+  it("is over at once when the client withdraws it", async () => {
+    vi.useFakeTimers();
+    try {
+      const cancelled: [string, number][] = [];
+      const router = new AgentRouter({
+        call: () => undefined,
+        cancel: (runner, id) => cancelled.push([runner, id]),
+      });
+      router.said("front", { ids: ["d1"], focusedAt: 1 });
+      const signal = { aborted: false };
+      const answer = router.route("bytes", {
+        tool: "bytes",
+        arguments: new AgentArguments({}),
+        progress: () => undefined,
+        signal,
+      });
+      const settled = expect(answer).rejects.toBeInstanceOf(AgentCancelled);
+      signal.aborted = true;
+      await vi.advanceTimersByTimeAsync(250);
+      await settled;
+      expect(cancelled).toEqual([["front", 1]]);
+      // An answer arriving afterwards finds nothing to settle.
+      router.answered(1, jsonAnswer({}));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails when its window goes", async () => {
+    const router = new AgentRouter({ call: () => undefined, cancel: () => undefined });
+    router.said("front", { ids: ["d1"], focusedAt: 1 });
+    const answer = router.route("bytes", {
+      tool: "bytes",
+      arguments: new AgentArguments({}),
+      progress: () => undefined,
+      signal: { aborted: false },
+    });
+    router.gone("front");
+    await expect(answer).rejects.toBeInstanceOf(AgentToolError);
   });
 });

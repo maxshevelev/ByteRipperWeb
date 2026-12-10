@@ -383,6 +383,65 @@ test("a call is run by the window holding its document, and logged by the servic
   }
 });
 
+// A tab whose renderer crashed stays on its strip, blank, and can answer nothing: the call it was
+// running fails rather than waits for ever, and the next goes to a window that can answer.
+test("a call sent to a window whose page crashed fails, and the next goes elsewhere", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  process.env.BYTERIPPER_AGENT_SOCKET = where;
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }), {
+    catalogue: { read: () => undefined, write: () => undefined },
+  });
+  const crashing = fakePage(1);
+  const behind = fakePage(2);
+  const post = (sender, channel, ...args) => ipc.emit(channel, { sender }, ...args);
+  const call = (id) =>
+    throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id, method: "tools/call", params: { name: "bytes", arguments: {} } },
+      ],
+      id
+    );
+  try {
+    post(crashing, "agent:catalogue", {
+      info: { name: "byteripper", version: "test" },
+      instructions: "Test.",
+      tools: [
+        {
+          name: "bytes",
+          description: "Reads bytes.",
+          inputSchema: { type: "object" },
+          annotations: { readOnly: true, destructive: false, idempotent: true },
+        },
+      ],
+    });
+    post(crashing, "agent:runner", { ids: ["d1"], focusedAt: 20 });
+    post(behind, "agent:runner", { ids: ["d2"], focusedAt: 10 });
+    // The page in front hears the call and dies before it answers; the webContents stays.
+    crashing.on("sent:agent:call", () => crashing.emit("render-process-gone", {}, {}));
+    behind.on("sent:agent:call", (sent) =>
+      post(behind, "agent:answer", sent.id, { kind: "json", value: { ran: "behind" } })
+    );
+    await handlers.get("agent:enable")({ sender: behind }, true);
+
+    const failed = await call(2);
+    assert.equal(failed.result.isError, true);
+    assert.match(failed.result.content[0].text, /closed while it ran/);
+    const next = await call(3);
+    assert.equal(next.result.isError ?? false, false);
+    assert.deepEqual(JSON.parse(next.result.content[0].text), { ran: "behind" });
+  } finally {
+    await handlers.get("agent:enable")({ sender: behind }, false);
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 // Upstream's `AgentUITests.testTheRelayHandedOutIsTheInstalledCopyOfThisBuildsHelper`, the shell's
 // half: what a client is told to run is this build's relay — not an installed copy beside the
 // endpoint (upstream's `AgentRelayInstall`), but the script beside the app's own executable, run

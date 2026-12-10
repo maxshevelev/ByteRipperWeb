@@ -79,6 +79,8 @@ function fakeElectron() {
       this.asks = false;
       /** The scripts run in it. */
       this.scripts = [];
+      /** Whether the page answers a close a moment later, as one asking its reader does. */
+      this.later = false;
     }
     isDestroyed() {
       return this.destroyed;
@@ -112,6 +114,11 @@ function fakeElectron() {
     }
     setWindowOpenHandler() {}
     close(options) {
+      if (this.later) {
+        this.later = false;
+        setImmediate(() => this.close(options));
+        return;
+      }
       if (options?.waitForBeforeUnload === true && this.asks) {
         this.emit("will-prevent-unload");
         return;
@@ -243,7 +250,9 @@ function setUp(more = {}) {
     view.webContents.on("will-prevent-unload", () => frames.stayed(view.webContents));
     return frames.attach(frame, view, after);
   };
-  return { electron, frames, page, quits: () => quits, changed };
+  const counted = () => quits;
+  counted.bump = () => quits++;
+  return { electron, frames, page, quits: counted, changed };
 }
 
 test("a new tab goes after the one it is made beside, and is selected", () => {
@@ -329,6 +338,87 @@ test("closing the last frame is the quit", async () => {
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(quits(), 1);
   assert.equal(frame.window.isDestroyed(), false);
+});
+
+test("closing the last frame of dumps is the quit, though a frame of the app's own tabs stays", async () => {
+  const { frames, page, quits, electron } = setUp();
+  // The annotations moved to a window of their own: no dump in it.
+  const notesFrame = frames.newFrame();
+  frames.attach(notesFrame, new electron.WebContentsView(), undefined, "notes");
+  const frame = frames.newFrame();
+  const dump = page(frame);
+  frame.window.close();
+  await new Promise((resolve) => setImmediate(resolve));
+  // The workspace's last window: kept whole, every tab of it, rather than closed tab by tab.
+  assert.equal(quits(), 1);
+  assert.equal(dump.isDestroyed(), false);
+  assert.equal(frame.window.isDestroyed(), false);
+});
+
+test("two frames closed together: the second's close is the quit once the first has gone", async () => {
+  const { frames, page, quits } = setUp();
+  const first = frames.newFrame();
+  // Its reader takes a moment to answer, so the second close is asked for meanwhile.
+  page(first).webContents.later = true;
+  const second = frames.newFrame();
+  const kept = page(second);
+  first.window.close();
+  second.window.close();
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(first.window.isDestroyed(), true);
+  // The last frame of dumps quits, keeping the workspace, rather than closing tab by tab.
+  assert.equal(quits(), 1);
+  assert.equal(kept.isDestroyed(), false);
+});
+
+test("two frames closed together: the first one staying, the second closes on its own", async () => {
+  const { frames, page, quits } = setUp();
+  const first = frames.newFrame();
+  const staying = page(first).webContents;
+  staying.asks = true;
+  staying.later = true;
+  const second = frames.newFrame();
+  page(second);
+  first.window.close();
+  second.window.close();
+  // A second ✕ on the first while it asks is the same close, not another question after it.
+  first.window.close();
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(first.window.isDestroyed(), false);
+  assert.equal(second.window.isDestroyed(), true);
+  assert.equal(quits(), 0);
+});
+
+test("a tab's ✕ while a frame closes takes its turn: the last dump's close is the quit", async () => {
+  const { frames, page, quits } = setUp();
+  const first = frames.newFrame();
+  page(first).webContents.later = true;
+  const second = frames.newFrame();
+  const last = page(second);
+  // As windows.cjs has it: the last window of the workspace going is the quit.
+  last.on("close", (event) => {
+    if ([first, second].some((one) => one !== last.frame && !one.window.isDestroyed())) return;
+    event.preventDefault();
+    quits.bump();
+  });
+  first.window.close();
+  const closed = last.close();
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(first.window.isDestroyed(), true);
+  assert.equal(await closed, false, "kept, by the quit");
+  assert.equal(last.isDestroyed(), false);
+  assert.equal(quits(), 1);
+});
+
+test("a frame of the app's own tabs closes alone while a frame of dumps stays", async () => {
+  const { frames, page, quits, electron } = setUp();
+  page(frames.newFrame());
+  const notesFrame = frames.newFrame();
+  frames.attach(notesFrame, new electron.WebContentsView(), undefined, "notes");
+  notesFrame.window.close();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(quits(), 0);
+  assert.equal(notesFrame.window.isDestroyed(), true);
 });
 
 test("a tab's close asks first whether the app goes with it", async () => {
@@ -1072,7 +1162,7 @@ test("a frame's title bar closes with it", () => {
   assert.equal(frame.head.webContents.isDestroyed(), true);
 });
 
-test("a tab's menu is the strip's own: it spreads the strip over the window and runs its commands", () => {
+test("a tab's menu is the strip's own: it spreads the strip over the window and runs its commands", async () => {
   const { electron, frames, page } = setUp();
   const frame = frames.newFrame();
   const a = page(frame);
@@ -1083,6 +1173,8 @@ test("a tab's menu is the strip's own: it spreads the strip over the window and 
   assert.equal(frame.strip.bounds.height, 36);
   page(frame);
   electron.handlers.get("strip:tabcommand")(sender, a.id, "close");
+  // A tab's close takes its turn among the closes (`closeFrame`).
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(frame.tabs.includes(a), false);
 });
 

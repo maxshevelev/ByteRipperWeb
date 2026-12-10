@@ -7,7 +7,7 @@
   "scripts": {
     "web": "npm --prefix .. run build && npm --prefix .. run build:agent && node copy-web.mjs",
     "start": "npm run web && node devDockTypes.cjs && electron .",
-    "open": "node devDockTypes.cjs && electron .",
+    "open": "npm --prefix .. run build:agent && node devDockTypes.cjs && electron .",
     "dist:win": "npm run web && electron-builder --win --x64 --config electron-builder.config.cjs",
     "test": "npm --prefix .. run build:agent && node --test test/*.test.cjs"
   },

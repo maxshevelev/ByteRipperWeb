@@ -337,6 +337,9 @@ export function acceleratorFor(keyed: KeyShortcut | undefined): string | undefin
 /** Windows reads `&` as the next letter's mnemonic; a label means it literally. */
 const plain = (label: string) => label.replaceAll("&", "&&");
 
+/** How many characters of its menu's words and its own an uncommanded row's id carries. */
+const MENU_ID_WORDS = 80;
+
 /**
  * The flat command list as menus: every heading that opens a menu starts one,
  * and what comes before the first closes the first. A heading inside a menu is a
@@ -370,12 +373,16 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
     }
     if (!isMenuAction(entry)) continue;
     // An id the item keeps whatever the page and whenever it is built, which is how the shell's
-    // menu knows it in every tab: the command's, the app command's, or its place in its menu.
+    // menu knows it in every tab: the command's, the app command's, or its words in its menu's —
+    // not its place, which a row added above it in one tab and not another would give to a
+    // different item, run in a tab that means another by it. Words cut short: the shell takes no
+    // id longer than 200 (`appMenu.cjs`), and a recent project's name may be.
+    const words = (text: string) => plain(text).slice(0, MENU_ID_WORDS);
     const base =
       entry.app !== undefined
         ? `app.${entry.app}`
         : (entry.command ??
-          `${current === undefined ? "lead" : `m${menus.length - 1}`}.${into.length}`);
+          `${current === undefined ? "lead" : `m:${current.label.slice(0, MENU_ID_WORDS)}`}:${words(entry.restingLabel ?? entry.label)}`);
     let id = base;
     for (let again = 2; commands.has(id); again++) id = `${base}#${again}`;
     commands.set(id, entry.onSelect);

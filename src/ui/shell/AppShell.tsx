@@ -2503,7 +2503,8 @@ export function AppShell() {
   // The window's layout changed — a file opened, a New File made, a second pane come or gone, a
   // pane given another document: the
   // active pane's dump takes the keyboard, so typing goes into the file at once. Not when the
-  // focus is somewhere the reader types or moves of their own — a field, a dialog, a list.
+  // focus is somewhere the reader types or moves of their own — a field, a dialog, a list, or a
+  // panel risen from the dock (the help, the Agent, a part), which is over the panes.
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.apply
   // A pane given another document — a New File into one of two panes — is a new layout too.
   const layoutKey = panes.map((id) => `${id}:${String(state.panes[id]?.document.id)}`).join(",");
@@ -2514,8 +2515,9 @@ export function AppShell() {
       if (
         now instanceof HTMLElement &&
         (now.isContentEditable ||
-          now.closest('input, textarea, select, [role="dialog"], [role="tree"], [role="grid"]') !==
-            null)
+          now.closest(
+            'input, textarea, select, dialog, [role="dialog"], [role="tree"], [role="grid"], .fragment-panel'
+          ) !== null)
       ) {
         return;
       }

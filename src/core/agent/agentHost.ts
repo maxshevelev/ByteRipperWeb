@@ -445,11 +445,14 @@ export class AgentRouter {
   private runIn(runner: string, tool: string, call: AgentCall): Promise<AgentAnswer> {
     const id = this.nextCall++;
     return new Promise<AgentAnswer>((resolve, reject) => {
-      // A call the client withdraws is withdrawn where it runs.
+      // A call the client withdraws is withdrawn where it runs, and is over here at once: a
+      // window that can no longer answer (its page gone without closing) does not hold it.
       const watch = setInterval(() => {
         if (!call.signal.aborted) return;
-        clearInterval(watch);
-        if (this.pending.has(id)) this.transport.cancel(runner, id);
+        const one = this.settle(id);
+        if (one === undefined) return;
+        this.transport.cancel(runner, id);
+        one.reject(new AgentCancelled());
       }, 200);
       this.pending.set(id, { runner, call, resolve, reject, watch });
       this.transport.call(runner, {

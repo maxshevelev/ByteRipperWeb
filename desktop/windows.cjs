@@ -391,7 +391,8 @@ function register({
     window.on("close", (event) => {
       if (leaving || quitting || switching || live().length > 1) return;
       event.preventDefault();
-      void quit();
+      // Handed back to a tab's close (`tabs.cjs`), whose queue waits for the quit's questions.
+      event.quit = quit();
     });
     window.on("closed", () => {
       const at = order.indexOf(window);

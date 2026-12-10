@@ -241,12 +241,12 @@ describe("the menus and their state", () => {
     expect(shapes.at(-1)?.[0]?.items).toEqual([
       { type: "normal", id: "menu.edit.undo", label: "Undo", accelerator: "CmdOrCtrl+Z" },
       { type: "normal", id: "app.newTab", label: "New Tab", app: "newTab" },
-      { type: "checkbox", id: "m0.2", label: "Wrap" },
+      { type: "checkbox", id: "m:Edit:Wrap", label: "Wrap" },
     ]);
     expect(states.at(-1)?.items).toEqual({
       "menu.edit.undo": { enabled: true, label: "Undo Typing" },
       "app.newTab": { enabled: true },
-      "m0.2": { enabled: true, checked: true },
+      "m:Edit:Wrap": { enabled: true, checked: true },
     });
   });
 

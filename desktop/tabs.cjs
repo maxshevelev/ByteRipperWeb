@@ -762,6 +762,11 @@ function makeFrames({
     window.on("closed", () => {
       if (ghost?.frame === frame) dropGhost();
       frames.delete(frame);
+      // The hidden window the drag's picture is drawn in is a window too: kept past the last
+      // frame, it would keep the app running with nothing on screen.
+      if (frames.size === 0 && ghostWindow !== undefined && !ghostWindow.isDestroyed()) {
+        ghostWindow.destroy();
+      }
       strips.delete(view.webContents);
       for (const page of [...frame.tabs]) page.destroy();
       if (!view.webContents.isDestroyed()) view.webContents.close();
@@ -861,17 +866,18 @@ function makeFrames({
       },
       // The tab's ✕, Close on an empty tab: asked first whether the app goes with it — the last
       // tab of the last frame is the quit — and otherwise the tab goes once its page agrees.
+      // In the one queue with the frames' closes (`closeFrame`): whether this tab's close is the
+      // quit — the last dump going — is decided at its turn, not while another close still asks.
       close() {
         if (page.destroyed) return Promise.resolve(true);
-        const event = {
-          defaultPrevented: false,
-          preventDefault() {
-            this.defaultPrevented = true;
-          },
-        };
-        page.emit("close", event);
-        if (event.defaultPrevented) return Promise.resolve(false);
-        return closeAsking(page);
+        // Asked again while it waits or asks — a second ✕ — it is that close.
+        if (page.queued !== undefined) return page.queued;
+        const queued = inTurn(() => closeTab(page), false);
+        page.queued = queued;
+        void queued.finally(() => {
+          if (page.queued === queued) page.queued = undefined;
+        });
+        return queued;
       },
       // At once, asking nothing: the quit, a project replacing every window.
       destroy() {
@@ -1046,12 +1052,13 @@ function makeFrames({
    * @upstream-differs AppKit's `mergeAllWindows:`, which upstream's menu takes from the system
    */
   function mergeAll(page) {
-    if (page.destroyed || held(page.frame)) return;
+    // A frame closing, or waiting its turn to, gathers nothing: what it took would close with it.
+    if (page.destroyed || held(page.frame) || closingFrame(page.frame)) return;
     const into = page.frame;
     for (const frame of [...frames]) {
       // A frame closing, or one with a tab asking about its work, is left as it is: its question
       // and the dialogs over it stay where the reader is answering them.
-      if (frame === into || frame.closing || frame.tabs.some(busy) || held(frame)) continue;
+      if (frame === into || closingFrame(frame) || frame.tabs.some(busy) || held(frame)) continue;
       for (const one of [...frame.tabs]) moveTab(one, into);
     }
     focusPage(page);
@@ -1084,7 +1091,7 @@ function makeFrames({
 
   /** Whether a tab may be carried into `frame`: not closing, not held by a dialog, still there. */
   function open(frame) {
-    return !frame.window.isDestroyed() && frame.closing !== true && !held(frame);
+    return !frame.window.isDestroyed() && !closingFrame(frame) && !held(frame);
   }
 
   /**
@@ -1378,14 +1385,68 @@ function makeFrames({
   }
 
   /**
-   * Close Window and the frame's ✕: its tabs close one after another, each asking about its own
-   * work; one whose reader stays keeps the frame open with it. The last frame of the app quits
-   * instead, as the last window did.
+   * The closes asked for, one after another: whether a frame's close is the quit is decided at
+   * its turn, not when it was asked for. Two frames closed together would otherwise each count
+   * the other's dumps as staying, and the last of them go without the quit that keeps the session.
    */
-  async function closeFrame(frame) {
-    const others = [...frames].some((one) => one !== frame && one.tabs.length > 0);
+  let closings = Promise.resolve();
+
+  /** `run` at its turn in the queue of closes; `failed` what a close that threw answers. */
+  function inTurn(run, failed) {
+    const turn = closings.then(run).catch(() => failed);
+    closings = turn;
+    return turn;
+  }
+
+  function closeFrame(frame) {
+    // A close asked for again while one waits or asks — a second ✕ — is that close.
+    if (frame.queued !== undefined) return frame.queued;
+    const queued = inTurn(() => closeFrameNow(frame), undefined);
+    frame.queued = queued;
+    void queued.finally(() => {
+      if (frame.queued === queued) frame.queued = undefined;
+    });
+    return queued;
+  }
+
+  /** A tab's own close, at its turn: the app may take it as the quit (its "close" listeners). */
+  async function closeTab(page) {
+    if (page.destroyed) return true;
+    const event = {
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+    };
+    page.emit("close", event);
+    if (event.defaultPrevented) {
+      // Kept for the quit (windows.cjs): the next close waits for its questions.
+      if (event.quit !== undefined) await event.quit;
+      return false;
+    }
+    return closeAsking(page);
+  }
+
+  /** A frame closing, or waiting its turn to: nothing is carried into it. */
+  function closingFrame(frame) {
+    return frame.closing === true || frame.queued !== undefined;
+  }
+
+  /**
+   * Close Window and the frame's ✕: its tabs close one after another, each asking about its own
+   * work; one whose reader stays keeps the frame open with it. The last frame holding a dump quits
+   * instead, as the last window did — a frame of the app's own tabs alone (the annotations, the
+   * agent, the CPUID lookup) is not the workspace going on, and quitting keeps it with the rest.
+   */
+  async function closeFrameNow(frame) {
+    // Gone already, or closed with the frame before it.
+    if (!frames.has(frame) || frame.window.isDestroyed()) return;
+    const others = [...frames].some(
+      (one) => one !== frame && one.tabs.some((page) => page.own === undefined)
+    );
     if (!others) {
-      quit();
+      // The next close waits for the quit's questions: a reader staying leaves the app as it was.
+      await quit();
       return;
     }
     frame.closing = true;

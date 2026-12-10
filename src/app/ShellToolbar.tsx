@@ -35,7 +35,10 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
   useEffect(() => bridge.onState(setState), [bridge]);
 
   // A pull-down open — Tools, the help — has its list hang over the strip and the page: the view
-  // covers the window while it is, as the title bar's does for the menu.
+  // covers the window while it is, as the title bar's does for the menu. The host is made again
+  // when the language changes (its `key`), so the watch follows it; a list open as it went is
+  // closed with it, and the cover goes too.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `language` replaces the host watched
   useEffect(() => {
     const element = host.current;
     if (element === null) return;
@@ -54,8 +57,13 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
       attributes: true,
       attributeFilter: ["aria-expanded"],
     });
-    return () => watch.disconnect();
-  }, [bridge]);
+    return () => {
+      watch.disconnect();
+      if (!covering) return;
+      document.documentElement.toggleAttribute("data-covering", false);
+      bridge.cover(false);
+    };
+  }, [bridge, language]);
 
   const run: RunToolbar = (command, arg) => bridge.run(command, arg);
   return (

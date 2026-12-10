@@ -280,10 +280,22 @@ function register(ipcMain, fromApp, app, { service = undefined, catalogue = unde
     const key = String(page.id);
     if (!runners.has(key)) {
       runners.set(key, page);
-      page.once("destroyed", () => {
+      // A page that can no longer answer is gone for the service, closed or not: its renderer
+      // crashed (the tab stays, blank), or it loaded again and forgot the calls it was sent. The
+      // calls sent to it fail, and the next ones go elsewhere; a page loaded again says itself
+      // again. A load is heard once it is made (`did-navigate`, the main frame's alone), not when
+      // it starts: one the shell refuses (`will-navigate`) leaves the page as it was.
+      const forget = () => {
+        if (runners.get(key) !== page) return;
         runners.delete(key);
+        page.off("destroyed", forget);
+        page.off("render-process-gone", forget);
+        page.off("did-navigate", forget);
         core.router.gone(key);
-      });
+      };
+      page.once("destroyed", forget);
+      page.on("render-process-gone", forget);
+      page.on("did-navigate", forget);
     }
     core.router.said(key, { ids: runner.ids.map(String), focusedAt: runner.focusedAt });
   });
