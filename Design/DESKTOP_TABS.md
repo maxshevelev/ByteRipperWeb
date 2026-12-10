@@ -197,8 +197,12 @@ driven through what the phase changed.
   of tab — a view taken out of its window would end the drag it began. The
   Annotations tab takes no pane and does not spring.
 - **A new tab goes last** (the owner's decision, 2026-12-09): File ▸ New Tab, the
-  strip's `+`, Open in New Tab and the Annotations each add their tab after every
-  tab of the window, as a Mac's tab bar does, not beside the tab asked from.
+  strip's `+` and the app's tabs (the Annotations, the Agent, the CPUID lookup)
+  each add their tab after every tab of the window, as a Mac's tab bar does.
+  **A tab made of another's content goes right after it** (the owner's decision,
+  2026-12-10): Open in New Tab, Move/Duplicate to New Tab and a pane or panel
+  dragged into a new tab hand something over, and their tab opens next to the
+  one it came from (`createPage`, a launch with a `handover`).
 - [ ] **T6 — the rest.** These cannot wait until after the work, because every
   phase above changes what they say:
   - The agent lists tabs and addresses them.

@@ -603,8 +603,10 @@ function createWindow(bounds, launch, shown = true) {
 
 /**
  * A tab of the workspace (Design/DESKTOP_TABS.md): the page in a view of its own, in a frame of its
- * own at the bounds given — or, `beside` a tab, the last tab of that one's frame: a new tab goes
- * after every tab there is, as a Mac's do (the owner's decision, 2026-12-09).
+ * own at the bounds given — or, `beside` a tab, in that one's frame. An empty tab (New Tab, the
+ * strip's `+`) and an app tab go after every tab there is, as a Mac's do; a tab made of what
+ * `beside` handed over (Open in New Tab, a pane or panel dragged into a new tab) is its child and
+ * goes right after it (the owner's decisions, 2026-12-09 and 2026-12-10).
  */
 function createPage(bounds, launch, shown = true, beside = undefined) {
   const view = new WebContentsView({ webPreferences: PAGE_PREFERENCES });
@@ -612,7 +614,8 @@ function createPage(bounds, launch, shown = true, beside = undefined) {
   view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff");
   const frame =
     beside !== undefined && !beside.isDestroyed() ? beside.frame : frames.newFrame(bounds, shown);
-  const page = frames.attach(frame, view, frame.tabs.at(-1), launch?.own);
+  const child = launch?.handover !== undefined && beside?.frame === frame;
+  const page = frames.attach(frame, view, child ? beside : frame.tabs.at(-1), launch?.own);
   preparePage(view.webContents, () => page, launch);
   return page;
 }
