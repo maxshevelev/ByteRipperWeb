@@ -1,3 +1,4 @@
+import { handleAnswer } from "@/platform/files/handleAnswer";
 import { type KeyValueStore, openKeyValueStore } from "@/platform/storage/keyValueStore";
 import { createStore } from "@/state/store";
 
@@ -35,6 +36,13 @@ export const RECENT_FILE_LIMIT = 10;
 export interface RecentFileEntry {
   readonly handle: FileSystemFileHandle;
   readonly name: string;
+  /**
+   * The file's full path, where the desktop shell knew it (a drop, the file input): what the row
+   * is re-opened by when its handle does not answer.
+   *
+   * @web-only upstream's row is the path
+   */
+  readonly path?: string | undefined;
 }
 
 export interface RecentFilesState {
@@ -106,17 +114,22 @@ function listenToOtherWindows(): void {
  * @upstream ByteRipperApp/Documents/RecentFilesStore.swift#RecentFilesStore.record
  * @upstream-differs keyed by name rather than by the standardized path
  */
-export function recordRecentFile(handle: FileSystemFileHandle, name: string): boolean {
+export function recordRecentFile(
+  handle: FileSystemFileHandle,
+  name: string,
+  path?: string
+): boolean {
   const before = recentFilesStore.getSnapshot().rows;
-  const next = [{ handle, name }, ...before.filter((row) => row.name !== name)].slice(
-    0,
-    RECENT_FILE_LIMIT
-  );
+  const row: RecentFileEntry = path === undefined ? { handle, name } : { handle, name, path };
+  const next = [row, ...before.filter((one) => one.name !== name)].slice(0, RECENT_FILE_LIMIT);
   // The common case is re-opening the file already at the front, which changes
   // nothing; the list is read by name, so the list changed only when the names,
   // in order, changed.
+  // A path learnt for the file at the front changes it too: it is what a silent handle falls back on.
   const changed =
-    next.length !== before.length || next.some((row, at) => row.name !== before[at]?.name);
+    next.length !== before.length ||
+    next.some((one, at) => one.name !== before[at]?.name) ||
+    (path !== undefined && before[0]?.path !== path);
   if (!changed) return false;
   recentFilesStore.update(() => ({ rows: next }));
   persist(next);
@@ -166,11 +179,13 @@ export function dropRecentFile(name: string): void {
  */
 export async function fileFromRecentHandle(handle: FileSystemFileHandle): Promise<File> {
   const permissions = handle as HandlePermissions;
+  // Each step in time or a `TimeoutError` (`handleAnswer`): a handle that never answers would
+  // leave the open waiting for ever, and the reader with nothing on screen.
   if (permissions.queryPermission !== undefined && permissions.requestPermission !== undefined) {
-    const state = await permissions.queryPermission({ mode: "read" });
-    if (state !== "granted") await permissions.requestPermission({ mode: "read" });
+    const state = await handleAnswer(permissions.queryPermission({ mode: "read" }));
+    if (state !== "granted") await handleAnswer(permissions.requestPermission({ mode: "read" }));
   }
-  return handle.getFile();
+  return handleAnswer(handle.getFile());
 }
 
 /**
@@ -197,10 +212,11 @@ export async function pruneMissingRecentFiles(): Promise<void> {
       const state =
         permissions.queryPermission === undefined
           ? "granted"
-          : await permissions.queryPermission({ mode: "read" });
+          : await handleAnswer(permissions.queryPermission({ mode: "read" }));
       // A launch has no gesture to ask with, so a not-granted handle is only
       // *read* when it already may be; the row stays, not deleted for asking.
-      if (state === "granted") await row.handle.getFile();
+      // One that does not answer stays too: its file may be there.
+      if (state === "granted") await handleAnswer(row.handle.getFile());
     } catch (error) {
       if (error instanceof DOMException && error.name === "NotFoundError") continue;
     }

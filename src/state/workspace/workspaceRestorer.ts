@@ -25,6 +25,7 @@ import { loadWorkspace } from "@/core/workspace/workspaceMigration";
 import type { UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import { desktopFiles, isMissingFile, readFileByPath } from "@/platform/desktop/desktopFiles";
 import { desktopOwnWindows, desktopProject, windowLaunch } from "@/platform/desktop/desktopWindows";
+import { handleAnswer, isHandleTimeout } from "@/platform/files/handleAnswer";
 import { type OpenedFile, openedFileFrom } from "@/platform/files/openedFile";
 import { operate, type RecordedActData } from "@/platform/sessions/sessionOperations";
 import { BYTES_PER_ROW } from "@/render/hexGrid/hexLayout";
@@ -133,29 +134,43 @@ async function reach(
   handle: FileSystemFileHandle | undefined,
   asking: boolean
 ): Promise<Reached> {
+  // A handle that does not answer (`handleAnswer`) is passed over for the path, where there is one.
+  let silent = false;
   if (handle !== undefined) {
     const permissions = handle as HandlePermissions;
     let state: PermissionState = "granted";
     if (permissions.queryPermission !== undefined) {
-      state = await permissions.queryPermission({ mode: "read" }).catch(() => "prompt");
-      if (state !== "granted" && asking && permissions.requestPermission !== undefined) {
+      state = await handleAnswer(permissions.queryPermission({ mode: "read" })).catch(
+        (error: unknown) => {
+          silent = isHandleTimeout(error);
+          return "prompt" as PermissionState;
+        }
+      );
+      if (silent) state = "denied";
+      else if (state !== "granted" && asking && permissions.requestPermission !== undefined) {
         try {
-          state = await permissions.requestPermission({ mode: "read" });
-        } catch {
+          state = await handleAnswer(permissions.requestPermission({ mode: "read" }));
+        } catch (error) {
+          if (isHandleTimeout(error)) return reachByPath(stamp, true);
           // The browser would not ask now — the click it needs has passed: the workspace keeps
           // waiting, and the next click asks again.
           return { kind: "asks" };
         }
       }
     }
+    if (silent) return reachByPath(stamp, true);
     // Not granted yet — or refused before, as a cancelled question about writing was: a click on
     // the empty window asks again, about reading only, rather than the file being given up.
     if (state !== "granted" && !asking) return { kind: "asks" };
     if (state !== "granted")
       return { kind: "issue", issue: { kind: "notAllowed", name: stamp.name } };
     try {
-      return { kind: "opened", file: openedFileFrom(await handle.getFile(), handle) };
+      return {
+        kind: "opened",
+        file: openedFileFrom(await handleAnswer(handle.getFile()), handle, stamp.path),
+      };
     } catch (error) {
+      if (isHandleTimeout(error)) return reachByPath(stamp, true);
       if (error instanceof DOMException && error.name === "NotFoundError") {
         return { kind: "issue", issue: { kind: "missing", name: stamp.name } };
       }
@@ -163,6 +178,14 @@ async function reach(
       return { kind: "issue", issue: { kind: "unreadable", name: stamp.name, reason } };
     }
   }
+  return reachByPath(stamp, false);
+}
+
+/**
+ * The file a stamp names, by its path where the shell can read one; `silent` when its handle was
+ * there and did not answer, which is said as the file being unreachable rather than kept.
+ */
+async function reachByPath(stamp: FileStamp, silent: boolean): Promise<Reached> {
   const files = desktopFiles();
   if (stamp.path !== undefined && files !== undefined) {
     try {
@@ -184,7 +207,12 @@ async function reach(
       };
     }
   }
-  return { kind: "issue", issue: { kind: "unreachable", name: stamp.name } };
+  return {
+    kind: "issue",
+    issue: silent
+      ? { kind: "unreadable", name: stamp.name, reason: L("The file did not respond.") }
+      : { kind: "unreachable", name: stamp.name },
+  };
 }
 
 /** What this restore works from, kept while it waits for a click. */

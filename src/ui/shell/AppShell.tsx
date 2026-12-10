@@ -15,6 +15,7 @@ import {
   type HandedPaths,
 } from "@/platform/desktop/desktopWindows";
 import { dragCarriesFiles, filesFromDrop } from "@/platform/files/dragDrop";
+import { isHandleTimeout } from "@/platform/files/handleAnswer";
 import { type OpenedFile, openedFileFrom } from "@/platform/files/openedFile";
 import { openFiles } from "@/platform/files/openFile";
 import { OpfsScratchStore, sweepOrphanedScratch } from "@/platform/files/opfsScratchStore";
@@ -556,7 +557,9 @@ export function AppShell() {
         // A handle is what makes this file re-openable from File ▸ Open Recent
         // without a picker, so it is recorded where a file actually opened — the
         // one place every open path, Open… and a drop, runs through.
-        if (file.handle !== undefined && inDesktopShell()) recordRecentFile(file.handle, file.name);
+        if (file.handle !== undefined && inDesktopShell()) {
+          recordRecentFile(file.handle, file.name, file.path);
+        }
       }
       if (plan.ignoredCount > 0) {
         const ignored = ignoredFilesAlert(plan.ignoredCount, "open");
@@ -606,8 +609,24 @@ export function AppShell() {
       const row = recentFilesStore.getSnapshot().rows[index];
       if (row === undefined) return;
       void fileFromRecentHandle(row.handle)
-        .then((file) => accept([openedFileFrom(file, row.handle)], undefined, "activePane"))
-        .catch((error: unknown) => {
+        .then((file) =>
+          accept([openedFileFrom(file, row.handle, row.path)], undefined, "activePane")
+        )
+        .catch(async (error: unknown) => {
+          // A handle that does not answer (`handleAnswer`): the file is read by its path where
+          // the shell knew one, and otherwise the reader is told to hand it over again.
+          if (isHandleTimeout(error)) {
+            const read = row.path === undefined ? undefined : await openFileAtPath(row.path);
+            if (read?.kind === "opened") {
+              await accept([read.file], undefined, "activePane");
+              return;
+            }
+            reportAlert(
+              L("Could not open file."),
+              L("“%1$@” did not respond. Open it again with Open… or by dragging it in.", row.name)
+            );
+            return;
+          }
           // A file that is gone drops out of the menu at once, and the alert says it is gone,
           // as upstream's does; a refused permission, or any other failure, is kept — the file
           // exists, and the next re-open can ask for it again — and the alert says which.

@@ -1,10 +1,12 @@
 import { type FileIdentity, sameFile } from "@/core/agent/agentAnnotation";
+import { L } from "@/core/localization/localization";
 import {
   desktopFiles,
   isMissingFile,
   readFileByPath,
   shellReason,
 } from "@/platform/desktop/desktopFiles";
+import { isHandleTimeout } from "@/platform/files/handleAnswer";
 import { type OpenedFile, openedFileFrom } from "@/platform/files/openedFile";
 import { fileFromRecentHandle } from "@/state/recentFilesStore";
 
@@ -134,12 +136,16 @@ export async function reopenFile(identity: FileIdentity): Promise<Reopened> {
     try {
       return { kind: "opened", file: openedFileFrom(await fileFromRecentHandle(handle), handle) };
     } catch (error) {
-      // A handle whose file is gone may still have a path that leads somewhere else; any other
-      // failure is the file's own, and is said.
-      if (!(error instanceof DOMException && error.name === "NotFoundError")) {
+      // A handle whose file is gone may still have a path that leads somewhere else, and so may
+      // one that does not answer (`handleAnswer`); any other failure is the file's own, and is said.
+      const silent = isHandleTimeout(error);
+      if (!silent && !(error instanceof DOMException && error.name === "NotFoundError")) {
         return { kind: "failed", reason: error instanceof Error ? error.message : String(error) };
       }
-      missing = true;
+      if (silent && (identity.path === undefined || desktopFiles() === undefined)) {
+        return { kind: "failed", reason: L("The file did not respond.") };
+      }
+      missing = !silent;
     }
   }
   const path = identity.path;

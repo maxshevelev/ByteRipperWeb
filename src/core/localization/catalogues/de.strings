@@ -1983,3 +1983,5 @@
 "Byte rewritten by the EC" = "Vom EC überschriebenes Byte";
 "%1$@: %2$@ in the dump, %3$@ in the identity" = "%1$@: im Dump %2$@, für die Identität %3$@";
 "Read of the EC chip" = "Auslesung des EC-Chips";
+"The file did not respond." = "Die Datei hat nicht geantwortet.";
+"“%1$@” did not respond. Open it again with Open… or by dragging it in." = "„%1$@“ antwortet nicht. Öffnen Sie die Datei erneut mit „Öffnen…“ oder ziehen Sie sie ins Fenster.";

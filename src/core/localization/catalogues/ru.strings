@@ -1982,3 +1982,5 @@
 "Byte rewritten by the EC" = "Байт, перезаписываемый EC";
 "%1$@: %2$@ in the dump, %3$@ in the identity" = "%1$@: в дампе %2$@, для идентификации %3$@";
 "Read of the EC chip" = "Дамп чипа EC";
+"The file did not respond." = "Файл не ответил.";
+"“%1$@” did not respond. Open it again with Open… or by dragging it in." = "«%1$@» не отвечает. Откройте его заново командой «Открыть…» или перетащите в окно.";
