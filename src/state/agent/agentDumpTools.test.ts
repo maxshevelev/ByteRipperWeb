@@ -467,6 +467,13 @@ describe("survey", () => {
   it("only runs tools that take a document", async () => {
     const refused = await call("survey", { folder: "/dumps", tool: "documents" });
     expect(refused.text).toBe("`documents` is not a tool that answers about one document.");
+    // A read's name over a folder of dumps: never an edit.
+    const edit = await call("survey", {
+      folder: "/dumps",
+      tool: "write",
+      arguments: { offset: 0, bytes: "00", label: "x" },
+    });
+    expect(edit.text).toBe("`write` changes something; `survey` runs only tools that read.");
   });
 
   it("says when there is nothing to survey", async () => {

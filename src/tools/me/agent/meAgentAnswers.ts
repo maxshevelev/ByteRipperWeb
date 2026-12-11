@@ -337,9 +337,10 @@ export const idText = (path: readonly number[]): string => path.join(".");
 
 /** @upstream Modules/MEATool/Sources/MEATool/MEAAgentQueries.swift#MEAAgentQueries.path */
 export function parsePath(text: string | undefined): number[] {
-  if (text === undefined || text === "" || text === "root") return [];
+  if (text === undefined || text === "root") return [];
+  // Digits between single dots and nothing else, as the UEFI ids.
   const parts = text.split(".").map((part) => (/^[0-9]+$/.test(part) ? Number(part) : -1));
-  if (parts.some((part) => part < 0)) {
+  if (text === "" || parts.some((part) => part < 0)) {
     throw new AgentToolError(
       `\`${text}\` is not an ME node id. Ids look like "2.0.3" and come from \`me_tree\`.`
     );

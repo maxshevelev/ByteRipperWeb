@@ -158,7 +158,7 @@ The header's state byte records how far the file got: header written, data writt
 @name Padding file
 @short A file that exists only to fill space so the next real file starts where it should.
 
-It has a GUID because every file header does — usually all ones — and that GUID names nothing. An empty one can safely be ignored.
+It has a GUID because every file header does — usually all ones — and that GUID names nothing. An empty one can safely be ignored, and the tree lists it only when **Show Empty Padding** is ticked.
 
 A pad file is not always empty. The one directly in front of the Volume Top File often holds the Startup AP data: a jump that the processor's other cores execute first when they start, sending them to their entry point in the Volume Top File. Its address is fixed. ByteRipper shows such a file as **Startup AP data padding file**; it must not be moved or overwritten. Any other data in a pad file is shown as **Non-UEFI data**, the file as **Non-empty padding file**, and the parse reports it. Some vendors keep structures of their own there — a Boot Guard key manifest, for example; elsewhere it is damage.
 
@@ -469,7 +469,7 @@ Lost fields are not always lost for good. Some vendors — HP and Acer among the
 
 Where the fields sit inside the image is not standardised. Each vendor puts them where it likes and the layout moves between generations, so carrying them over is in general a job of comparing two images.
 
-Six layouts are the exceptions the app reads. Lenovo InsydeH2O firmware keeps these fields in an encoded store of its own, the [[term:lenv|LENV]] blocks ([[topic:lenovo-dmi|Lenovo DMI]]). ASUS laptops on AMI firmware keep them in a [[term:gpnv|GPNV]] store. Acer keeps them in an 8 KiB block in the [[term:padding|padding]] of the BIOS region, the [[term:acer-dmi|Acer DMI]] area. HP keeps them in NVRAM variables of the main [[term:vss|VSS2]] store, [[term:hp-dmi|HP DMI]]. Apple keeps them in the SysF store of the NVRAM, [[term:apple-dmi|Apple DMI]]. Panasonic keeps them in an area with a directory of records in the padding of the BIOS region, [[term:panasonic-dmi|Panasonic DMI]]. Each layout was read off the dumps of that vendor's machines; none of the six vendors has published it.
+Seven layouts are the exceptions the app reads. Lenovo InsydeH2O firmware keeps these fields in an encoded store of its own, the [[term:lenv|LENV]] blocks ([[topic:lenovo-dmi|Lenovo DMI]]). ASUS laptops on AMI firmware keep them in a [[term:gpnv|GPNV]] store. Acer keeps them in an 8 KiB block in the [[term:padding|padding]] of the BIOS region, the [[term:acer-dmi|Acer DMI]] area. HP keeps them in NVRAM variables of the main [[term:vss|VSS2]] store, [[term:hp-dmi|HP DMI]]. Apple keeps them in the SysF store of the NVRAM, [[term:apple-dmi|Apple DMI]]. Panasonic keeps them in an area with a directory of records in the padding of the BIOS region, [[term:panasonic-dmi|Panasonic DMI]]. InsydeH2O firmware of other vendors — Huawei, Acer, Schenker among them — keeps them as records written over its SMBIOS tables, the `$DMI` store, [[term:insyde-dmi|Insyde DMI]]. Each layout was read off the dumps of machines that use it; none of them has been published.
 
 **Tools ▸ UEFI Structure** shows that store as one row of the tree, **Lenovo DMI**, wherever in the image it lies: in place of the three regions the Insyde flash device map declares as "Unknown", or inside padding where there is no map. Its detail names the block the firmware reads and lists that block's entries decoded, the serial number and the UUID among them; a click on an entry opens its row. Under the row are the change log and both blocks, each entry with its value beside its name.
 
@@ -480,6 +480,7 @@ Six layouts are the exceptions the app reads. Lenovo InsydeH2O firmware keeps th
 @see term:hp-dmi
 @see term:apple-dmi
 @see term:panasonic-dmi
+@see term:insyde-dmi
 @see topic:recipe-board-data
 
 @term acer-dmi
@@ -515,6 +516,26 @@ Panasonic has not published the layout, and no public description of it was foun
 
 @see term:dmi
 @see term:padding
+
+@term insyde-dmi
+@name Insyde DMI
+@short The store in which InsydeH2O firmware keeps the values written over its own SMBIOS tables — the serial numbers, the UUID, the model — in the range the flash device map names SMBIOS Update.
+
+InsydeH2O firmware builds its [[term:dmi|SMBIOS]] tables from values compiled into the BIOS and from a store of values written over them, the `$DMI` store. A DMI utility writes the machine's serial numbers, UUID and model there at the factory, and again after a board is replaced. The store lies in the [[term:padding|padding]] of the BIOS region, in the range the Insyde [[term:flash-device-map|flash device map]] names **SMBIOS Update**.
+
+The store begins with the signature `$DMI`. Records follow back to back, each a five-byte header and a value: the SMBIOS structure type (1 the system, 2 the baseboard, 3 the chassis, 11 the OEM strings), the offset of the field within that structure, a state byte, and the record's length, header included. The value is a string without its terminating zero, or, for the UUID, its 16 bytes in SMBIOS byte order. After the last record the store is filled with `FF`. The store has no checksum.
+
+The store is a log. Flash memory can change a bit from 1 to 0 without an erase, but not back, so a value is never overwritten in place: the DMI utility appends a new record, whose state byte stays `FF`, and clears the state byte of the record it replaces to `00`. The record in force for a field is therefore the one with `FF`; the records before it with `00` are history. The utility writes every field again each time it runs, which is why most fields are found as a pair, a replaced record and the one in force, often with the same value. On every board examined each field has exactly one record with `FF`, and it is the field's last. The app takes that record as the field's value; that the firmware does the same follows from the layout of the log, but has not been checked against the tables of a running machine. Where a field has no record marked `FF`, or more than one, the app takes its last record and the details name the field.
+
+The [[topic:tool-uefi|UEFI tool]] finds the store by its content: `$DMI` on a 4 KB boundary, records that follow one another, and `FF` up to 4 KB past the signature. The tree shows it as a row, **Insyde DMI**, with the product name and the system serial number beside the name; under it a row per record, which gives the field and its value, for example `Board version = M1050`; where the field is not a known one, the row names the structure type and the offset instead. A record's details give its structure type, its offset in the structure, the state byte, whether the record is in force or replaced, its length and its value. The details of the store list the value in force of each field under **Entries** and every record under **Records**: its type, its offset in the structure, its state, the field and the value. A click on a row in either table opens that row in the tree.
+
+Many boards keep the store empty: the signature, then `FF`. No value is then written over the built-in tables, and the row reads **Insyde DMI · empty**. Lenovo boards keep the identity in the [[term:lenv|LENV]] blocks instead; their empty `$DMI` store is shown as well, and **Show DMI Area** goes to the LENV store.
+
+Insyde has not published the layout. It was read off dumps of two Huawei boards, an Acer Swift SF314-57 and a Schenker Slim15, and the vendors write different fields: the Huawei boards the serial numbers, the UUID, the SKU and an OEM string; the Schenker only the manufacturer, the product name and the UUID. When a clean BIOS or another machine's BIOS is written to the chip, carry the store over from the old dump — the whole store, to the same address — or the machine loses its serial numbers and UUID.
+
+@see term:dmi
+@see term:padding
+@see term:flash-device-map
 
 @term hp-dmi
 @name HP DMI
@@ -820,3 +841,75 @@ A region that should consist of volumes and reads as non-UEFI data is, however, 
 
 The same name is given to what is left of a file's body once it stops reading as [[term:section|sections]] — a section size of zero, or one larger than what is left — and to what is left of a volume once a file header declares more than the volume holds. UEFITool reads both the same way. A [[term:sound|sound]] kept where a file's sections would be is shown as a row inside such data.
 
+@term pei
+@name PEI
+@short Pre-EFI Initialization: the firmware phase after SEC, in which memory is set up and PEIMs run.
+
+PEI is a small environment: permanent memory is not there yet when it begins. The PEI Core publishes the services a [[term:peim|PEIM]] uses, dispatches the PEIMs of each firmware volume, and installs some PPIs itself. [[topic:pei-dxe]] explains the phases and the dispatch.
+
+@see term:peim
+@see term:ppi
+@see topic:pei-dxe
+
+@term peim
+@name PEIM
+@short PEI Module: an FFS file of type PEIM (0x06) that runs in the PEI phase.
+
+A PEIM is a file in a firmware volume whose body is a run of [[term:section|sections]]: a dependency expression (`0x1B`), a TE or PE32 image, a Name section and often a Version. Its entry point is called with the file handle and the PEI services table. The PEIM may install PPIs and create HOBs; the PEI Core calls it when its dependency expression is true for the PPIs installed so far. A combined PEIM and DXE driver (type `0x08`) holds both kinds of image.
+
+@see term:pei
+@see term:ppi
+@see term:depex
+@see topic:pei-dxe
+
+@term ppi
+@name PPI
+@short PEIM-to-PEIM Interface: a GUID and a table of functions, or a piece of data, that one PEIM publishes for the others.
+
+A PPI is installed with `InstallPpi` and found with `LocatePpi`; a PEIM can subscribe to its appearance with `NotifyPpi`. Several modules may install the same GUID, and the dispatcher is satisfied by any one instance. A dependency expression therefore names the interface, not a module. In DXE the same idea is a [[term:protocol|protocol]].
+
+@see term:peim
+@see term:protocol
+@see term:depex
+
+@term depex
+@name DEPEX
+@short Dependency expression: the bytecode that names the PPIs or protocols a module needs before it may run.
+
+The body is a postfix expression: `PUSH` a GUID, combine the values with `AND`, `OR` and `NOT`, finish with `END`; `TRUE` and `FALSE` are literals. A DXE expression may begin with `BEFORE`, `AFTER` or `SOR`, which say when the driver is dispatched. The section type is `0x1B` for PEI, `0x13` for DXE and `0x1C` for MM. The expression names an interface: the module that installs the GUID is not stored in the image, and several may install it. [[topic:pei-dxe]] explains how to look for an installer.
+
+@see term:pei
+@see term:dxe
+@see term:ppi
+@see topic:pei-dxe
+
+@term dxe
+@name DXE
+@short Driver Execution Environment: the phase after PEI in which DXE drivers install protocols and the boot services come up.
+
+The DXE Core is a driver itself. The dispatcher walks the DXE firmware volume, evaluates each driver's dependency expression against the protocols installed so far, and calls the driver when it is true. What a driver publishes is a protocol: a GUID and a table of functions, the DXE counterpart of a PPI. [[topic:pei-dxe]] has the whole chain.
+
+@see term:dxe-driver
+@see term:protocol
+@see topic:pei-dxe
+
+@term dxe-driver
+@name DXE driver
+@short A firmware volume file of type DRIVER (0x07) that runs in the DXE phase.
+
+A DXE driver is a PE32 or TE image. Its dependency expression (section `0x13`) names protocols; the DXE Core calls its entry point, which receives the image handle and the system table, and the driver installs the protocols it provides. A UEFI application (type `0x09`) is not a driver: it is started on request and exits. A PEIM runs earlier, in PEI.
+
+@see term:dxe
+@see term:protocol
+@see term:depex
+@see topic:pei-dxe
+
+@term protocol
+@name Protocol
+@short DXE's interface: a GUID and a table of functions, the DXE counterpart of a PPI.
+
+A driver installs a protocol and another driver locates it through the boot services. Several drivers may install the same GUID; the dispatcher is satisfied by any one. A dependency expression names the protocol, not the driver that installs it. The PEI counterpart is a [[term:ppi|PPI]].
+
+@see term:dxe
+@see term:ppi
+@see topic:pei-dxe

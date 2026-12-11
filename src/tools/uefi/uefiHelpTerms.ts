@@ -16,6 +16,7 @@
  */
 
 import { type HelpTermId, termId } from "@/core/help/helpIds";
+import { dependencyKind } from "@/firmware/uefi/dependencyExpression";
 import { isECFirmwarePadding } from "@/firmware/uefi/ecFirmware";
 import { type EFIGUID, guidEquals, guidFromText } from "@/firmware/uefi/efiGuid";
 import { fitComponentKindOf } from "@/firmware/uefi/fitComponents";
@@ -87,11 +88,28 @@ export function uefiHelpTerm(node: UEFINodeSort): HelpTermId | undefined {
       return termId("volume");
     // A pad file is a file only in the sense that every slot in a volume has a
     // header. Naming it as one would send the reader to the page about files,
-    // which is not what they are looking at.
+    // which is not what they are looking at. A module is a file too, but what a
+    // reader asks of it is what kind of module it is and how it is dispatched.
     case "file":
-      return node.subtype === 0xf0 ? termId("pad-file") : termId("ffs-file");
+      switch (node.subtype) {
+        case 0xf0:
+          return termId("pad-file");
+        case 0x04:
+          return termId("pei");
+        case 0x05:
+          return termId("dxe");
+        case 0x06:
+        case 0x08:
+          return termId("peim");
+        case 0x07:
+          return termId("dxe-driver");
+        default:
+          return termId("ffs-file");
+      }
     case "section":
-      return termId("section");
+      return node.subtype !== undefined && dependencyKind(node.subtype) !== undefined
+        ? termId("depex")
+        : termId("section");
     case "microcode":
     case "amdMicrocode":
       return termId("microcode");
@@ -121,6 +139,9 @@ export function uefiHelpTerm(node: UEFINodeSort): HelpTermId | undefined {
     case "panasonicDMIStore":
     case "panasonicDMIRecord":
       return termId("panasonic-dmi");
+    case "insydeDMIStore":
+    case "insydeDMIRecord":
+      return termId("insyde-dmi");
     // A field of Acer's area or of HP's `HP_MUD`: what the bench reads these areas for is the
     // page about DMI.
     case "dmiField":

@@ -103,6 +103,7 @@
 "a compressed section" = "сжатой секции";
 "A cut has to fall inside the file, past its first byte." = "Разрез должен приходиться внутрь файла, дальше его первого байта.";
 "A FIT needs at least one microcode entry." = "В FIT должна быть хотя бы одна запись микрокода.";
+"A PEI dependency expression cannot use %1$@ (at %2$@)." = "Выражение зависимостей PEI не может использовать %1$@ (адрес %2$@).";
 "A second header entry, where there may be only one" = "Вторая запись-заголовок, хотя она может быть только одна";
 "Access width" = "Ширина доступа";
 "Actual Size" = "Реальный размер";
@@ -179,6 +180,12 @@
 "Shortcuts" = "Сочетания клавиш";
 "Show only the commands whose name contains this text" = "Показывать только команды, в названии которых есть этот текст";
 "The app's own shortcuts: those of a Mac app where the system has one. Changing a shortcut switches to the custom profile, based on this one; the shortcuts already changed there are kept." = "Собственные сочетания программы; там, где у системы есть общепринятое сочетание, используется оно. При изменении сочетания включается пользовательский профиль на основе этого; уже изменённые в нём сочетания сохраняются.";
+"The dependency expression ends inside a GUID at %1$@." = "Выражение зависимостей обрывается внутри GUID по адресу %1$@.";
+"The dependency expression has bytes after END (%1$@)." = "После END в выражении зависимостей остаются байты (%1$@).";
+"The dependency expression has no END." = "В выражении зависимостей нет END.";
+"The dependency expression leaves values on the stack (%1$@)." = "В выражении зависимостей остаются значения (%1$@).";
+"The dependency expression needs more operands at %1$@." = "В выражении зависимостей не хватает операндов: %1$@.";
+"The dependency expression uses %1$@ at %2$@; it belongs only at its start." = "Выражение зависимостей использует %1$@ по адресу %2$@; эта операция допустима только в начале.";
 "This shortcut cannot be assigned in the browser: the browser uses it itself." = "Это сочетание в браузере назначить нельзя: браузер использует его сам.";
 "The menu commands and their shortcuts. Double-click a shortcut to type a new one." = "Команды меню и их сочетания клавиш. Дважды кликните по сочетанию, чтобы ввести новое.";
 "The shortcuts of HxD for Windows: F3 and Shift+F3 find the next and the previous match, Ctrl+G goes to an address, Ctrl+B pastes over the bytes; Ctrl+V inserts, and Del and Backspace delete — these shift the rest of the file and ask first, unless that is turned off in General. Changing a shortcut switches to the custom profile, based on this one; the shortcuts already changed there are kept." = "Сочетания HxD для Windows: F3 и Shift+F3 ищут следующее и предыдущее совпадение, Ctrl+G переходит к адресу, Ctrl+B вставляет данные поверх байтов. Ctrl+V вставляет со сдвигом, Del и Backspace удаляют байты; эти команды сдвигают остаток файла и требуют подтверждения, если оно не отключено на вкладке «Основные». При изменении сочетания включается пользовательский профиль на основе этого; уже изменённые в нём сочетания сохраняются.";
@@ -189,6 +196,7 @@
 "Type a new shortcut for this command" = "Ввести новое сочетание для этой команды";
 "Type a shortcut…" = "Нажмите сочетание…";
 "Type the new shortcut for “%1$@”. ⌫ removes it; Esc cancels." = "Нажмите новое сочетание для команды «%1$@». ⌫ убирает сочетание, Esc отменяет ввод.";
+"Unknown dependency operation %1$@ at %2$@." = "Неизвестная операция выражения зависимостей: %1$@, адрес %2$@.";
 "Which keyboard shortcuts the menus answer to" = "На какие сочетания клавиш отвечают меню";
 "Write and erase clock" = "Частота записи и стирания";
 "Fast read clock" = "Частота Fast Read";
@@ -469,6 +477,7 @@
 "Contents" = "Содержание";
 "Copy" = "Скопировать";
 "Copy File Name" = "Скопировать имя файла";
+"Copy Name" = "Скопировать имя";
 "Copy hex size" = "Скопировать размер в hex";
 "Copy offset" = "Скопировать адрес";
 "Copy offset %1$@" = "Скопировать адрес %1$@";
@@ -1276,8 +1285,8 @@
 "Command" = "Команда";
 "Configuration for:" = "Настройка для:";
 "Configuration text" = "Текст настройки";
-"Copied." = "Скопировано.";
-"Copy the text above to the clipboard" = "Скопировать текст выше в буфер обмена";
+"Copied" = "Скопировано";
+"Copy to the clipboard" = "Скопировать в буфер обмена";
 "Log records" = "События журнала";
 "Could not start: %1$@" = "Не удалось запустить: %1$@";
 "Enter these parameters in the client's MCP server settings." = "Введите эти параметры в настройках MCP-серверов клиента.";
@@ -1984,3 +1993,34 @@
 "Read of the EC chip" = "Дамп чипа EC";
 "The file did not respond." = "Файл не ответил.";
 "“%1$@” did not respond. Open it again with Open… or by dragging it in." = "«%1$@» не отвечает. Откройте его заново командой «Открыть…» или перетащите в окно.";
+
+/* Insyde's $DMI store (InsydeDMIStore, UEFIInsydeDMIDetail), copied word for word from upstream 5ce2282a */
+"Insyde DMI" = "Insyde DMI";
+"Insyde DMI record" = "Запись Insyde DMI";
+"In force" = "Действует";
+"Replaced" = "Заменена";
+"%1$@, in force %2$@" = "%1$@, действуют %2$@";
+"No single record is marked in force for: %1$@. The value shown is the last record's." = "Нет единственной действующей записи для полей: %1$@. Показано значение последней записи.";
+"Type %1$@, offset %2$@" = "Тип %1$@, поле %2$@";
+"Records" = "Записи хранилища";
+"None. The firmware keeps the values of its own SMBIOS tables." = "Нет. Прошивка использует значения собственных таблиц SMBIOS.";
+"Offset in structure" = "Смещение в структуре";
+"Flag" = "Флаг";
+"SMBIOS type" = "Тип SMBIOS";
+"empty" = "пусто";
+"BIOS vendor" = "Производитель BIOS";
+"BIOS release date" = "Дата выпуска BIOS";
+"System manufacturer" = "Производитель системы";
+"System version" = "Версия системы";
+"System serial number" = "Серийный номер системы";
+"Board manufacturer" = "Производитель платы";
+"Board name" = "Название платы";
+"Board version" = "Версия платы";
+"Board serial number" = "Серийный номер платы";
+"Board asset tag" = "Инвентарный номер платы";
+"Chassis manufacturer" = "Производитель корпуса";
+"Chassis version" = "Версия корпуса";
+"Chassis serial number" = "Серийный номер корпуса";
+"Chassis asset tag" = "Инвентарный номер корпуса";
+"Chassis SKU" = "SKU корпуса";
+"OEM string" = "Строка OEM";

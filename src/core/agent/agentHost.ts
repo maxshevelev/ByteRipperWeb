@@ -1,6 +1,10 @@
 import type { AgentArguments } from "@/core/agent/agentArguments";
 import { AgentConnection } from "@/core/agent/agentConnection";
-import { type AgentCallRecord, AgentServer } from "@/core/agent/agentServer";
+import {
+  type AgentCallRecord,
+  type AgentConnectionTag,
+  AgentServer,
+} from "@/core/agent/agentServer";
 import {
   type AgentAnswer,
   type AgentCall,
@@ -105,6 +109,14 @@ const SYSTEM_CLOCK: AgentClock = {
   clearTimeout: (timer) => clearTimeout(timer),
 };
 
+/**
+ * The app's answer bound: a page of a list, or a large read, is one answer, where the library's
+ * 24 KiB cut it short.
+ *
+ * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.server
+ */
+export const APP_ANSWER_BOUND = 96 << 10;
+
 export class AgentHost {
   private server: AgentServer;
   private offered = "";
@@ -142,15 +154,21 @@ export class AgentHost {
   ) {
     this.changed = changed;
     this.clock = clock;
-    this.server = new AgentServer({ info: { name: "byteripper", version: "" }, tools: [] });
+    this.server = new AgentServer({
+      info: { name: "byteripper", version: "" },
+      tools: [],
+      limits: { maxAnswerBytes: APP_ANSWER_BOUND },
+    });
   }
 
   /**
-   * The server the connections made from now on answer through. A connection already open keeps
-   * the one it was made with: the tools do not change while the app runs, and the same tools offered
-   * again change nothing.
+   * The server the connections answer through. The same tools offered again change nothing; new
+   * ones reach the connections already open too, each of whose clients is told the list changed —
+   * a relay attaches as soon as the endpoint listens, which on a first launch, or after an update,
+   * is before any window has described the tools.
    *
    * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.server
+   * @upstream-differs the tools come from the app's pages and can arrive after a client has asked
    */
   serve(options: {
     readonly info: AgentServerInfo;
@@ -164,7 +182,9 @@ export class AgentHost {
     });
     if (key === this.offered) return;
     this.offered = key;
-    this.server = new AgentServer(options);
+    const server = new AgentServer({ ...options, limits: { maxAnswerBytes: APP_ANSWER_BOUND } });
+    this.server = server;
+    for (const connection of this.connections.values()) connection.serve(server);
   }
 
   /** Whether any tools have been handed in. */
@@ -207,25 +227,45 @@ export class AgentHost {
    *
    * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.connect
    */
-  connect(send: (line: Uint8Array) => void, onFirstMessage?: () => void): AgentConnection {
+  connect(
+    send: (line: Uint8Array) => void,
+    onFirstMessage?: () => void,
+    connection?: AgentConnectionTag
+  ): AgentConnection {
     return new AgentConnection(
       this.server,
       send,
       (record) => this.record(record),
       onFirstMessage,
-      (record) => this.record(record)
+      (record) => this.record(record),
+      connection
     );
   }
 
-  /** A connection taken by the endpoint, under the id it was given there. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.adopt */
+  /**
+   * A connection taken by the endpoint, under the id it was given there. The id is the log's
+   * number for the connection, counted from 1 since the shell started. What is behind it is not
+   * said: a pipe or a socket in Node does not name its peer process, which upstream reads through
+   * `LOCAL_PEERPID`.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.adopt
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.nextConnectionNumber
+   * @upstream-differs counted by the shell's endpoint (`nextId` in `desktop/agent.cjs`), which hands the number in as `id`
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.connectionAbout
+   * @upstream-differs the peer process is not known, so `about` is always absent
+   */
   adopt(id: number, send: (line: Uint8Array) => void): void {
     this.connections.set(
       id,
-      this.connect(send, () => {
-        if (!this.connections.has(id)) return;
-        this.clients.add(id);
-        this.setStatus({ connections: this.clients.size });
-      })
+      this.connect(
+        send,
+        () => {
+          if (!this.connections.has(id)) return;
+          this.clients.add(id);
+          this.setStatus({ connections: this.clients.size });
+        },
+        { number: id, about: undefined }
+      )
     );
   }
 

@@ -11,13 +11,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   APP_LANGUAGES,
+  type AppLanguage,
   type LanguageChoice,
   languageOwnName,
   resolveLanguage,
   storedLanguageChoice,
 } from "@/core/localization/appLanguage";
+import { loadCatalogue } from "@/core/localization/bundledCatalogues";
 import {
   appLanguage,
+  catalogueKeys,
+  catalogueString,
   currentLanguage,
   forgetCatalogues,
   formatMessage,
@@ -250,5 +254,20 @@ describe("the .strings file", () => {
   it("is empty when there is nothing in it", () => {
     expect(parseStringsFile("")).toEqual({});
     expect(parseStringsFile("/* only a comment */")).toEqual({});
+  });
+});
+
+/** The catalogues the build ships, and a language it ships none for. */
+describe("the bundled catalogues", () => {
+  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testTheResourcesAreFoundWithoutBundleModule
+  it("are found, so the words below them are really read", async () => {
+    const russian = await loadCatalogue("ru");
+    expect(catalogueKeys(russian).size).toBeGreaterThan(0);
+  });
+
+  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testNoResourcesMeansTheEnglishKeys
+  it("without a file for the language give the English keys, not a failure", async () => {
+    const none = await loadCatalogue("xx" as AppLanguage);
+    expect(catalogueString(none, "Some sentence")).toBe("Some sentence");
   });
 });

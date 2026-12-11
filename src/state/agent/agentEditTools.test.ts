@@ -181,6 +181,10 @@ describe("write", () => {
     expect((await call("write", { offset: 0, bytes: "ABC", label: "X" })).text).toBe(
       '`bytes` is not hex bytes. Give pairs of hex digits, e.g. "DE AD BE EF".'
     );
+    // Fullwidth digits are hex digits to Unicode, not to a byte parser.
+    expect((await call("write", { offset: 0, bytes: "ＤＥ", label: "X" })).text).toBe(
+      '`bytes` is not hex bytes. Give pairs of hex digits, e.g. "DE AD BE EF".'
+    );
     expect((await call("write", { offset: 0, bytes: "AA", label: "  " })).text).toBe(
       "`label` is empty; say what the change is."
     );

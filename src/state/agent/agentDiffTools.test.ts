@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { APP_ANSWER_BOUND } from "@/core/agent/agentHost";
 import { type Json, jsonText, member, parseJson } from "@/core/agent/json";
 import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 import type { AgentBridge } from "@/platform/desktop/agentBridge";
@@ -309,7 +310,8 @@ describe("diff", () => {
         ...(after === undefined ? {} : { after }),
       });
       expect(answer.isError, answer.text).toBe(false);
-      expect(answer.text.length).toBeLessThanOrEqual(24 << 10);
+      // The app's own bound, not a number of its own (upstream 25d7867c).
+      expect(answer.text.length).toBeLessThanOrEqual(APP_ANSWER_BOUND);
       const page = answer.json;
       expect(member(member(page, "totals"), "runs")).toBe(0x1000);
       const got = runsText(page);
@@ -449,11 +451,13 @@ describe("find_bytes", () => {
   // @upstream ByteRipperTests/AgentFindToolsTests.swift#AgentFindToolsTests.testManyMatchesComeInPagesWithAnExactTotal
   it("comes in pages under the bound with an exact total", async () => {
     open(zeros(0x2000, 0xff));
-    const plain = await call("find_bytes", { hex: "FF FF", limit: 1000 });
+    // @upstream-differs a row here is a little shorter than upstream's, so a thousand plain rows fit
+    // in the app's 96 KiB; the bytes around each make the page pass it.
+    const plain = await call("find_bytes", { hex: "FF FF", limit: 1000, context: 16 });
     // One match per byte but the last, as in the find bar: matches overlap unless asked otherwise.
     expect(member(plain.json, "total")).toBe(0x1fff);
     expect(member(plain.json, "truncated")).toBe("size");
-    expect(plain.text.length).toBeLessThanOrEqual(24 << 10);
+    expect(plain.text.length).toBeLessThanOrEqual(APP_ANSWER_BOUND);
     const apart = (await call("find_bytes", { hex: "FF FF", overlapping: false, limit: 1 })).json;
     expect(member(apart, "total")).toBe(0x1000);
 
@@ -472,6 +476,24 @@ describe("find_bytes", () => {
       after = next === null ? undefined : next;
     } while (after !== undefined);
     expect(seen).toBe(0x1fff);
+  });
+
+  // A cursor is bound to the document it paged, as upstream's is (`document.id` in its
+  // fingerprint): the same question of another document with the same content is refused.
+  it("refuses a cursor on another document", async () => {
+    open(zeros(0x100, 0xff), "a", "front.bin");
+    open(zeros(0x100, 0xff), "b", "back.bin");
+    workspaceStore.update((state) => ({ ...state, activePane: "a" }));
+    const first = (await call("find_bytes", { hex: "FF", limit: 1 })).json;
+    const after = member(first, "next");
+    expect(after).not.toBeNull();
+    expect((await call("find_bytes", { hex: "FF", limit: 1, after: after ?? null })).isError).toBe(
+      false
+    );
+    workspaceStore.update((state) => ({ ...state, activePane: "b" }));
+    const elsewhere = await call("find_bytes", { hex: "FF", limit: 1, after: after ?? null });
+    expect(elsewhere.isError).toBe(true);
+    expect(elsewhere.text).toContain("ask again without `after`");
   });
 
   // @upstream ByteRipperTests/AgentFindToolsTests.swift#AgentFindToolsTests.testAGuidIsFoundAsItsBytesInMemory

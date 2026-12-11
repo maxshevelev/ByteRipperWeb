@@ -479,6 +479,24 @@ test("a session holding nothing is not asked about before a project replaces it"
   assert.equal(windows.currentProject(), folder);
 });
 
+// Upstream: AppDelegate.sessionHoldsAnything, which counts the Annotations, Agent and CPUID Lookup
+// tabs as well as the dumps.
+test("a session whose only content is an app tab is asked about before a project replaces it", async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { made, windows } = harness({ toOpen: folder });
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  windows.openOwn("agent", undefined, true, first);
+  made[0].answers.holdsAnything = false;
+  made[0].answers.askSaveSession = "cancel";
+  await windows.openProject(made[0], undefined, "Project");
+  assert.equal(
+    made[0].calls.some(([name]) => name === "askSaveSession"),
+    true
+  );
+  assert.equal(windows.currentProject(), undefined);
+});
+
 test("cancelling the question keeps the session as it was", async () => {
   const folder = projectFolder([{ workspace: tab("one") }]);
   const { made, windows } = harness({ toOpen: folder });
@@ -693,6 +711,7 @@ test("the Agent window is one for the app, and closing it closes it", () => {
 // The Annotations, the Agent and Intel CPUID Lookup are kept with the workspace at their places
 // among the tabs, and a launch puts them back there, the Annotations with the cards it had selected.
 // Upstream: WorkspaceTests.testAppTabsAreOptionalAndKeptWhenWritten.
+// @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testAppTabsAreOptionalAndKeptWhenWritten
 test("app tabs are kept with the workspace at their places, and a launch puts them back", () => {
   const { made, windows } = harness();
   const first = windows.makeWindow();
@@ -730,6 +749,7 @@ test("app tabs are kept with the workspace at their places, and a launch puts th
 });
 
 // Upstream: WorkspaceTests.testAWindowWithOnlyAnAppTabIsNotEmpty.
+// @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testAWindowWithOnlyAnAppTabIsNotEmpty
 test("a window that held only app tabs comes back as a window of them, where it stood", () => {
   const frame = { x: 50, y: 60, width: 700, height: 500 };
   const { made, windows } = harness({

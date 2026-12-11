@@ -94,6 +94,8 @@ export const TOPIC = {
   // The firmware panels
   toolsOverview: topicId("tools-overview"),
   toolUEFI: topicId("tool-uefi"),
+  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.peiDXE */
+  peiDXE: topicId("pei-dxe"),
   toolME: topicId("tool-me"),
   toolFIT: topicId("tool-fit"),
   /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.lenovoDMI */

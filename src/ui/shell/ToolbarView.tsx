@@ -69,6 +69,11 @@ export function ToolbarView({
    * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeFilesIdenticalBadgeView
    * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeWordSizeItem
    * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeToolsItem
+   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeGoToItem
+   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeFindItem
+   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeSegmentsItem
+   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeMinimapItem
+   * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.makeItem
    * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.noToolTitle
    * @upstream-differs elements built on each render from the state, rather than NSToolbarItems cached on the window controller
    */

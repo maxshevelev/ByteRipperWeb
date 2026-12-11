@@ -1,4 +1,4 @@
-import { createStore } from "@/state/store";
+import { createStore, type Store } from "@/state/store";
 import {
   EMPTY_QUERY,
   hasSubtypes,
@@ -7,19 +7,16 @@ import {
 } from "@/tools/uefi/uefiTreeSearch";
 
 /**
- * What the tree's search asks for, kept for the app rather than for a panel: the same
- * query in both panes, through a reparse and through a change of file, and through a
- * restart. A panel on screen reads the store and shows the new one when it moves.
- *
- * Stored as codes and text — no word of the interface, so a change of language leaves
- * the query as it was.
+ * The names the tree's search is kept under, and the shapes of what it asks for. Kept as codes
+ * and text — no word of the interface, so a change of language leaves the query as it was. What a
+ * panel holds is its `UEFISearchStateStore`.
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.didChange
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.isOpenKey
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.typeKey
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.subtypeKey
- * @upstream-differs a store the panels subscribe to, where upstream posts a notification;
+ * @upstream-differs a store each panel subscribes to, where upstream posts a notification;
  * `localStorage` for the panel defaults
  */
 /**
@@ -42,13 +39,19 @@ export interface UEFIContentQuery {
   readonly wholeTree: boolean;
 }
 
+/** What one panel's search holds at a moment. */
 export interface UEFISearchState {
+  /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.query */
   readonly query: UEFITreeQuery;
-  /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.mode */
+  /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.mode */
   readonly mode: UEFISearchMode;
-  /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.content */
+  /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.content */
   readonly content: UEFIContentQuery;
-  /** Whether the bar is open: the reader opens it from the tree's header, and it stays so. */
+  /**
+   * Whether the bar is open: the reader opens it from the tree's header, and it stays so.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.isOpen
+   */
   readonly isOpen: boolean;
   /** Moves on each time the field is asked to take the keyboard (Edit ▸ Find in the tree). */
   readonly focusToken: number;
@@ -121,81 +124,163 @@ function stored(): UEFISearchState {
   }
 }
 
-export const uefiSearchStore = createStore<UEFISearchState>(stored());
+/** The stored record's fields, one per thing the bar asks for, as upstream keeps a key apiece. */
+function record(state: UEFISearchState): Record<string, unknown> {
+  return {
+    text: state.query.text,
+    type: state.query.type,
+    subtype: state.query.subtype,
+    isOpen: state.isOpen,
+    mode: state.mode,
+    contentText: state.content.text,
+    contentFromSelection: !state.content.wholeTree,
+  };
+}
 
-function remember(state: UEFISearchState): void {
+/**
+ * Writes back the fields `next` changed from `previous`, and only those, over what is stored now:
+ * another pane's panel may have stored a field since, and a change of the query here does not
+ * take its mode, scope or open bar back to this panel's.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.set
+ * @upstream-differs one record read, merged and written again, where upstream sets a key apiece
+ */
+function remember(previous: UEFISearchState, next: UEFISearchState): void {
+  const before = record(previous);
+  const after = record(next);
+  const changed = Object.keys(after).filter((key) => before[key] !== after[key]);
+  if (changed.length === 0) return;
   try {
-    localStorage.setItem(
-      SEARCH_KEY,
-      JSON.stringify({
-        text: state.query.text,
-        type: state.query.type,
-        subtype: state.query.subtype,
-        isOpen: state.isOpen,
-        mode: state.mode,
-        contentText: state.content.text,
-        contentFromSelection: !state.content.wholeTree,
-      })
-    );
+    const current = record(stored());
+    for (const key of changed) current[key] = after[key];
+    localStorage.setItem(SEARCH_KEY, JSON.stringify(current));
   } catch {
     // A private window keeps the query for the tab alone.
   }
 }
 
-/** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.query */
-export function setSearchQuery(query: UEFITreeQuery): void {
-  uefiSearchStore.update((current) => {
-    if (sameQuery(current.query, query)) return current;
-    const next = { ...current, query };
-    remember(next);
-    return next;
-  });
+/**
+ * One panel's search: whether its bar is open, what it asks for and where.
+ *
+ * Every UEFI Structure panel — a pane's, a part panel's — has its own, and no panel follows
+ * another's; only the pattern goes from one to the next, as it does between Find bars. A pane's
+ * panel starts from what the last one left in the panel defaults and leaves its own there for the
+ * next; a part panel starts shut and keeps what it changes to itself.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState
+ */
+export interface UEFISearchStateStore extends Store<UEFISearchState> {
+  /**
+   * Whether a change goes back to the defaults too, for the next panel.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.isStored
+   */
+  readonly isStored: boolean;
+  /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.query */
+  readonly setQuery: (query: UEFITreeQuery) => void;
+  /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.mode */
+  readonly setMode: (mode: UEFISearchMode) => void;
+  /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.content */
+  readonly setContent: (content: UEFIContentQuery) => void;
+  /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.isOpen */
+  readonly setOpen: (isOpen: boolean) => void;
+  /**
+   * Edit ▸ Find with the keyboard in the tree or its details: the bar opens and the cursor goes
+   * to the field.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.findPattern
+   */
+  readonly openForFind: () => void;
 }
 
-/** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.mode */
-export function setSearchMode(mode: UEFISearchMode): void {
-  uefiSearchStore.update((current) => {
-    if (current.mode === mode) return current;
-    const next = { ...current, mode };
-    remember(next);
-    return next;
-  });
-}
-
-/** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.content */
-export function setContentQuery(content: UEFIContentQuery): void {
-  uefiSearchStore.update((current) => {
-    if (current.content.text === content.text && current.content.wholeTree === content.wholeTree) {
-      return current;
-    }
-    const next = { ...current, content };
-    remember(next);
-    return next;
-  });
-}
-
-/** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchSettings.isOpen */
-export function setSearchOpen(isOpen: boolean): void {
-  uefiSearchStore.update((current) => {
-    if (current.isOpen === isOpen) return current;
-    const next = { ...current, isOpen };
-    remember(next);
-    return next;
-  });
+function searchState(initial: UEFISearchState, isStored: boolean): UEFISearchStateStore {
+  const store = createStore<UEFISearchState>(initial);
+  const change = (produce: (current: UEFISearchState) => UEFISearchState) =>
+    store.update((current) => {
+      const next = produce(current);
+      if (next !== current && isStored) remember(current, next);
+      return next;
+    });
+  return {
+    ...store,
+    isStored,
+    setQuery: (query) =>
+      change((current) => (sameQuery(current.query, query) ? current : { ...current, query })),
+    setMode: (mode) =>
+      change((current) => (current.mode === mode ? current : { ...current, mode })),
+    setContent: (content) =>
+      change((current) =>
+        current.content.text === content.text && current.content.wholeTree === content.wholeTree
+          ? current
+          : { ...current, content }
+      ),
+    setOpen: (isOpen) =>
+      change((current) => (current.isOpen === isOpen ? current : { ...current, isOpen })),
+    openForFind: () =>
+      change((current) => ({ ...current, isOpen: true, focusToken: current.focusToken + 1 })),
+  };
 }
 
 /**
- * Edit ▸ Find with the keyboard in the tree or its details: the tree's search, not the
- * dump's. The bar opens and the cursor goes to the field.
+ * A pane's panel's search: from what the last one left in the defaults.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.forWindow
+ * @upstream-differs a panel of either pane, the two of a window being two panels here as there
+ */
+export const searchStateForWindow = (): UEFISearchStateStore => searchState(stored(), true);
+
+/**
+ * A part panel's search: shut, and starting from what was last asked for, so the reader does
+ * not type it again.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchSettings.swift#UEFISearchState.forPart
+ */
+export const searchStateForPart = (): UEFISearchStateStore =>
+  searchState({ ...stored(), isOpen: false }, false);
+
+/** The search of each panel on screen, by the element that holds its tree and its details. */
+const scopes = new WeakMap<Element, UEFISearchStateStore>();
+
+/**
+ * Gives the panel whose tree and details `element` holds its search, so Edit ▸ Find finds it;
+ * answers what takes it back.
+ *
+ * @web-only upstream's menu reaches the panel through the responder chain
+ */
+export function registerSearchScope(element: Element, state: UEFISearchStateStore): () => void {
+  scopes.set(element, state);
+  return () => {
+    if (scopes.get(element) === state) scopes.delete(element);
+  };
+}
+
+/**
+ * A callback ref for the element that holds a panel's tree and its details: registers `state`
+ * for whichever element is mounted under it, and takes it back when that element goes. The
+ * element comes and goes with the tree — not there while the image is read, a new one after it
+ * is read again — so registering once, on the panel's first render, would leave ⌘F nothing to
+ * find.
+ *
+ * @web-only upstream's menu reaches the panel through the responder chain
+ */
+export function searchScopeRef(state: UEFISearchStateStore): (element: Element | null) => void {
+  let release: (() => void) | undefined;
+  return (element) => {
+    release?.();
+    release = element === null ? undefined : registerSearchScope(element, state);
+  };
+}
+
+/**
+ * Edit ▸ Find with the keyboard in the tree or its details: that panel's search, not the dump's.
+ * The bar opens and the cursor goes to the field.
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.findPattern
  */
-export function openTreeSearch(): void {
-  uefiSearchStore.update((current) => {
-    const next = { ...current, isOpen: true, focusToken: current.focusToken + 1 };
-    remember(next);
-    return next;
-  });
+export function openTreeSearch(element: Element | null = document.activeElement): void {
+  const scope = element?.closest("[data-uefi-search-scope]");
+  if (scope == null) return;
+  scopes.get(scope)?.openForFind();
 }
 
 /**

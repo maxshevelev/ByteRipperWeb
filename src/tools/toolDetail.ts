@@ -7,6 +7,10 @@
  * the panel that draws it (`ui/toolPanel/ToolDetail`) is one component for every
  * firmware tool, as upstream's `ToolDetailScroll` is — and a shape that has to
  * cross a worker boundary is plain data, which this is.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable
+ * @upstream-differs upstream's alias of `DetailTable` for the UEFI target; the web's table is one
+ * type for every tool
  */
 
 import { L } from "@/core/localization/localization";
@@ -52,15 +56,15 @@ export const isProblemField = (one: DetailField): boolean => one.tone === "bad";
 /**
  * A cell, and whether it is an answer worth colouring.
  *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Cell
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell
  */
 export interface DetailCell {
-  /** @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Cell.text */
+  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.text */
   readonly text: string;
   /**
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Cell.tone
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.tone
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Cell.Tone
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.Tone
    *
    * `quiet` is words that explain the row rather than state its value, in the
    * secondary colour.
@@ -70,7 +74,7 @@ export interface DetailCell {
    * Drawn in bold: a value that stands out from the ones around it — a strap field
    * this board's build set away from the tool's default.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Cell.isStrong
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.isStrong
    */
   readonly isStrong?: boolean | undefined;
 }
@@ -93,28 +97,28 @@ export type DetailSymbol =
   | "cable.connector"
   | "square.grid.4x3.fill";
 
-/** @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable */
+/** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable */
 export interface DetailTable {
-  /** @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.title */
+  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.title */
   readonly title: string;
-  /** @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.symbol */
+  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.symbol */
   readonly symbol: DetailSymbol;
-  /** @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.columns */
+  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.columns */
   readonly columns: readonly string[];
-  /** @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.rows */
+  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.rows */
   readonly rows: readonly (readonly DetailCell[])[];
   /**
    * What each row stands for, where a row stands for something: a click on the row
    * goes there. Absent, or undefined for a row, when it is text only.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.rowTargets
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.rowTargets
    */
   readonly rowTargets?: readonly (DetailTableTarget | undefined)[] | undefined;
   /**
    * The column a row with a target draws as a link: the one that says where the
    * target is. Absent means the second.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.linkColumn
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.linkColumn
    */
   readonly linkColumn?: number | undefined;
   /**
@@ -122,14 +126,14 @@ export interface DetailTable {
    * one long enough to push everything after it out of sight, and read only now and then
    * — a descriptor's strap words.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.startsFolded
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.startsFolded
    */
   readonly startsFolded?: boolean | undefined;
   /**
    * The sections the rows fall into, in order, covering every row. Absent for a table
    * of plain rows.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.sections
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.sections
    */
   readonly sections?: readonly DetailTableSection[] | undefined;
   /**
@@ -138,24 +142,24 @@ export interface DetailTable {
    * drawn in the ordinary colour: it says what the rows show, not a second answer in a
    * tone of its own.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.note
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.note
    */
   readonly note?: string | undefined;
   /**
    * Per row, its (i), drawn after the text of `infoColumn`: the words behind the row.
    * Absent, or undefined for a row, where there is none.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.rowInfo
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.RowInfo
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.RowInfo.help
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.RowInfo.init
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.rowInfo
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo.help
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo.init
    * @upstream-differs the help itself per row, where upstream wraps it in a struct of one field
    */
   readonly rowInfo?: readonly (FieldHelp | undefined)[] | undefined;
   /**
    * The column whose text a row's (i) follows. Absent means the first.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.infoColumn
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.infoColumn
    */
   readonly infoColumn?: number | undefined;
   /**
@@ -167,7 +171,7 @@ export interface DetailTable {
    * first, which wraps at a fixed limit so that one long field name does not push every
    * value to the right.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.wrapColumn
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.wrapColumn
    */
   readonly wrapColumn?: number | undefined;
 }
@@ -218,22 +222,22 @@ export interface FieldHelp {
  * A run of rows under a line of its own, folded until the reader opens it: a
  * descriptor's strap fields, under the word they are bits of.
  *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section
  */
 export interface DetailTableSection {
   /**
    * What the section is — `PCHSTRP1` — and, in `subtitle`, what its rows have in
    * common, where they have anything (`GPCOM4_gpio_sstrap`).
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.title
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.title
    */
   readonly title: string;
-  /** @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.subtitle */
+  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.subtitle */
   readonly subtitle?: string | undefined;
   /**
    * The rows it holds, as indices into the table's rows: `[start, end)`.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.rows
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.rows
    */
   readonly start: number;
   readonly end: number;
@@ -241,16 +245,16 @@ export interface DetailTableSection {
    * Where a click on the section's address goes, and the address as it is shown.
    * Absent for a section that stands for nothing in the dump.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.target
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.target
    */
   readonly target?: DetailTableTarget | undefined;
-  /** @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.address */
+  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.address */
   readonly address?: string | undefined;
   /**
    * What the folded line says about the rows it hides, where something in them stands
    * out: how many strap fields the build set.
    *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.note
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.note
    */
   readonly note?: string | undefined;
 }
@@ -258,8 +262,11 @@ export interface DetailTableSection {
 /**
  * Where a click on a row goes.
  *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Target
- * @upstream-differs a tagged object, where upstream has an enum with payloads
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Target
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget
+ * @upstream-differs a tagged object, where upstream has an enum with payloads; one kind for every
+ * panel, where upstream's table is generic over each panel's own (`DetailTableTarget`), and no
+ * `code` place, which is the code-analysis service's (the owner's decision, 2026-12-10)
  */
 export type DetailTableTarget =
   /** A node: the click puts it in focus, its detail and its bytes. */
@@ -330,7 +337,7 @@ export const tonedField = (label: string, value: string, tone: ToolValueTone): D
   tone,
 });
 
-/** @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Cell.init */
+/** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.init */
 export const cell = (text: string, tone: DetailCell["tone"] = "plain"): DetailCell => ({
   text,
   tone,
@@ -339,7 +346,7 @@ export const cell = (text: string, tone: DetailCell["tone"] = "plain"): DetailCe
 /**
  * A permission, as the word and the colour that go with it.
  *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Cell.permission
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.permission
  */
 export const permission = (allowed: boolean): DetailCell =>
   cell(allowed ? L("Yes") : L("No"), allowed ? "yes" : "no");

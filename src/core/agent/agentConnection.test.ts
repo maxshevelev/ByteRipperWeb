@@ -64,7 +64,10 @@ function connection(tools: AgentTool[] = [echo], limits: Partial<AgentLimits> = 
   const wire = new Wire();
   const server = new AgentServer({ info, instructions: "Ask about the dump.", tools, limits });
   return {
-    connection: new AgentConnection(server, wire.send, wire.record, undefined, wire.callStarted),
+    connection: new AgentConnection(server, wire.send, wire.record, undefined, wire.callStarted, {
+      number: 7,
+      about: "claude, PID 42531",
+    }),
     wire,
   };
 }
@@ -100,7 +103,7 @@ describe("the legacy handshake", () => {
       id: 0,
       result: {
         protocolVersion: "2025-06-18",
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: true } },
         serverInfo: { name: "ByteRipper", version: "1.0" },
         instructions: "Ask about the dump.",
       },
@@ -152,7 +155,7 @@ describe("the modern era", () => {
       "2025-03-26",
       "2024-11-05",
     ]);
-    expect(member(discover, "capabilities")).toEqual({ tools: {} });
+    expect(member(discover, "capabilities")).toEqual({ tools: { listChanged: true } });
     expect(member(discover, "instructions")).toBe("Ask about the dump.");
     expect(
       member(member(member(discover, "_meta"), "io.modelcontextprotocol/serverInfo"), "name")
@@ -173,6 +176,8 @@ describe("the modern era", () => {
       { type: "text", text: '{"said":"hi"}' },
     ]);
     expect(wire.calls[0]?.client).toBe("test-client");
+    // The host's tag for the connection.
+    expect(wire.calls[0]?.connection).toEqual({ number: 7, about: "claude, PID 42531" });
   });
 
   // @upstream Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAModernRequestForAnUnknownVersionListsTheOnesSpoken

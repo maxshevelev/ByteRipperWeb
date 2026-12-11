@@ -1,6 +1,7 @@
 import { type AgentArguments, AgentSchema, parseOffset } from "@/core/agent/agentArguments";
 import {
   contextArgument,
+  MAX_CONTEXT,
   previewJson,
   toWire,
   type WantedPattern,
@@ -19,7 +20,7 @@ import {
 import { type Json, jsonText, member } from "@/core/agent/json";
 import { halfOpenHexText, hexExtent, hexNumber } from "@/core/hexText/hexText";
 import { CopyPartCodec, type PartCodec } from "@/core/parts/partCodec";
-import { maskedMatches } from "@/core/search/maskedSearch";
+import { maskedMatches, maskedPattern } from "@/core/search/maskedSearch";
 import type { ByteStorage } from "@/core/storage/byteStorage";
 import { LenovoDMIBlockCodec } from "@/firmware/lenovoDmi/lenovoDmiValue";
 import { LENVBlock } from "@/firmware/lenovoDmi/lenvBlock";
@@ -43,7 +44,9 @@ import { partsLinkedTo } from "@/state/partUpdate";
 import { sessionOn, toolController } from "@/state/toolController";
 import { UEFIPartCodec } from "@/state/uefiPartCodec";
 import { type PaneId, type PartId, paneState, raisePart } from "@/state/workspaceStore";
-import type { ToolAgentPlace } from "@/tools/toolAgent";
+import type { ToolAgentPlace, ToolReadHost } from "@/tools/toolAgent";
+import { compactMatch, FIND_SHOW_HELP, FIND_SHOWS } from "@/tools/uefi/agent/uefiAgentFind";
+import { PATTERN_PROPERTIES } from "@/tools/uefi/agent/uefiAgentNodeData";
 import { isSecretName } from "@/tools/uefi/agent/uefiAgentRegions";
 import {
   compressionName,
@@ -71,6 +74,94 @@ import type { WireNode } from "@/workers/protocol";
  * @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.tools
  */
 
+/**
+ * The tool's description. `contents` says what the document's bytes are to this host — the
+ * panel's, unsaved edits included; `opensParts`, whether it has `open_part`; `extra` is said last.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.description
+ */
+export function findDescription(contents: string, opensParts: boolean, extra = ""): string {
+  return (
+    "Every place a text or a byte pattern occurs, in one of two scopes. Without `node`: " +
+    contents +
+    " — the find bar's own search — in address order, `offset`/`end` limiting the range. With " +
+    '`node` (an id from `uefi_tree`, `uefi_find` or `uefi_at`, or "root" for the whole image): what ' +
+    "the UEFI tree holds at and under that node — every container opened, every compressed section " +
+    "searched in what it decompresses to (nested ones too), a BIOS Guard update in its assembled " +
+    "region, a Lenovo LENV block stored XOR-encoded decoded — and only so: a compressed stream or an " +
+    "encoded block as stored is not searched, nor is an ME region. Opening everything takes a few " +
+    "seconds on a large image the first time; the same search of unchanged bytes again — a next " +
+    "page — is answered from the last one. A text the file holds only compressed is found this way " +
+    "and not the other. `text` is looked for as ASCII, as UTF-16LE, or both (`encoding`, default " +
+    "both), any case with `ignore_case`; `hex` is bytes, with `??` for a byte that may be anything " +
+    '("24 ?? 4D 49"); `guid` is a GUID as code writes it, "CDEA2BD3-FC25-4C1C-B97C-B31186064990", ' +
+    "looked for as the 16 bytes it is in an image — the first three groups byte-reversed: " +
+    "D3 2B EA CD 25 FC 1C 4C B9 7C B3 11 86 06 49 90. Each match: the `encoding` that matched; " +
+    "without `node`, `start`, `end` (half-open file addresses) and `where` it is, as `diff` places " +
+    "a run; with `node`, in tree order, the `node` that holds it whole (as `uefi_tree` gives it) " +
+    'with `node_offset`, from its first byte (its part "all"), and `body_offset`, from its body\'s, ' +
+    'when the match lies in the body (its part "body", what `uefi_node_data` and `pattern_part` ' +
+    "read by default), its `volume` and `volume_offset`, and `start`/`end` in the file — or, inside " +
+    "a compressed section, `in_compressed: true`, the `section`" +
+    (opensParts ? ' (open it with `open_part` part "decompressed")' : "") +
+    " and `buffer_start`/`buffer_end` in what it decompresses to, which `uefi_node_data` reads — " +
+    'and `decoded` ("XOR 77") in a LENV block decoded. With `context`, a `preview` of the bytes ' +
+    "around it — none, and `redacted: true`, in an area the flash map names MSDM, Password or Key. " +
+    "`total` counts every match; with `node`, `unread` lists the compressed sections that would " +
+    'not decompress. Matches overlap, as in the find bar: "AA" in "AAAA" is three, or two with ' +
+    "`overlapping` false. Pages: `limit` is a ceiling — a page also stops before the answer passes " +
+    'the size bound and says `truncated: "size"`; pass `next` back as `after` until it is null. ' +
+    '`show` "compact" answers each match as where it is and no more — `node` by its id with ' +
+    '`node_offset` and `body_offset`, or `start` — and "count" answers `total` alone. ' +
+    "`pattern_node`, `pattern_range` and `pattern_part` take the pattern from a node's bytes " +
+    "instead of `text` or `hex`, the place it came from among the matches; `any` marks bytes of it " +
+    "that may be anything, such as an operand that holds an address." +
+    (extra === "" ? "" : ` ${extra}`)
+  );
+}
+
+/**
+ * The tool's arguments. `document` is the host's to describe.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.properties
+ */
+export function findProperties(document: string): { [key: string]: Json } {
+  return {
+    ...PATTERN_PROPERTIES,
+    document: AgentSchema.string(document),
+    text: AgentSchema.string("A text to find. Give one of `text`, `hex` and `guid`."),
+    hex: AgentSchema.string('Bytes to find, as hex pairs; `??` for any byte: "24 ?? 4D 49".'),
+    guid: AgentSchema.string(
+      'A GUID to find, "CDEA2BD3-FC25-4C1C-B97C-B31186064990", braces optional: its bytes in memory.'
+    ),
+    encoding: AgentSchema.choice(
+      ["ascii", "utf16le", "both"],
+      'How `text` is stored. Default "both".'
+    ),
+    ignore_case: AgentSchema.boolean(
+      "Letters in either case — ASCII letters of `text`. Default false."
+    ),
+    overlapping: AgentSchema.boolean(
+      "Count matches that overlap one another, as the find bar does. Default true."
+    ),
+    offset: AgentSchema.offset(
+      "Where the search of the document starts. Default 0x0. Not with `node`."
+    ),
+    end: AgentSchema.offset(
+      "The first byte after the searched range. Default: the end. Not with `node`."
+    ),
+    node: AgentSchema.string(
+      'Search what the UEFI tree holds at and under this node, decompressed and decoded; "root" for the whole image.'
+    ),
+    context: AgentSchema.integer(
+      `Bytes before and after each match to show in \`preview\`. Default 0, at most ${MAX_CONTEXT}.`
+    ),
+    show: AgentSchema.choice(FIND_SHOWS, FIND_SHOW_HELP),
+    limit: AgentSchema.limit(100, 1000),
+    after: AgentSchema.after,
+  };
+}
+
 export class AgentFindTools {
   private readonly desk: AgentDesk;
   /** Where a match is in the firmware: the byte comparison's own helper. */
@@ -89,94 +180,62 @@ export class AgentFindTools {
 
   // MARK: - find_bytes
 
+  /**
+   * `find_bytes`, over the document's bytes as they are stored, unsaved edits included — or with
+   * `node`, what the tree holds under it.
+   *
+   * @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.findTool
+   */
   private findTool(): AgentTool {
     return agentTool({
       name: "find_bytes",
       title: "Find bytes or text",
-      description:
-        "Every place a text or a byte pattern occurs, in one of two scopes. Without `node`: the " +
-        "document's bytes as they are stored, with unsaved edits — the find bar's own search — in " +
-        "address order, `offset`/`end` limiting the range. With `node` (an id from `uefi_tree`, " +
-        '`uefi_find` or `uefi_at`, or "root" for the whole image): what the UEFI tree holds at and ' +
-        "under that node — every container opened, every compressed section searched in what it " +
-        "decompresses to (nested ones too), a BIOS Guard update in its assembled region, a Lenovo LENV " +
-        "block stored XOR-encoded decoded — and only so: a compressed stream or an encoded block as " +
-        "stored is not searched, nor is an ME region. Opening everything takes a few seconds on a large " +
-        "image the first time; the same search of unchanged bytes again — a next page — is answered " +
-        "from the last one. A text the file holds only compressed is found this way and not the " +
-        "other. `text` is looked for as ASCII, as UTF-16LE, or both (`encoding`, default both), any " +
-        "case with `ignore_case`; `hex` is bytes, with `??` for a byte that may be anything " +
-        '("24 ?? 4D 49"); `guid` is a GUID as code writes it, "CDEA2BD3-FC25-4C1C-B97C-B31186064990", ' +
-        "looked for as the 16 bytes it is in an image — the first three groups byte-reversed: " +
-        "D3 2B EA CD 25 FC 1C 4C B9 7C B3 11 86 06 49 90. Each match: the `encoding` that matched; " +
-        "without `node`, `start`, `end` " +
-        "(half-open file addresses) and `where` it is, as `diff` places a run; with `node`, in tree " +
-        "order, the `node` that holds it whole (as `uefi_tree` gives it) with `node_offset`, its " +
-        "`volume` and `volume_offset`, and `start`/`end` in the file — or, inside a compressed " +
-        "section, `in_compressed: true`, the `section` (open it with `open_part` part " +
-        '"decompressed") and `buffer_start`/`buffer_end` in what it decompresses to, which ' +
-        '`uefi_node_data` reads — and `decoded` ("XOR 77") in a LENV block decoded. With `context`, ' +
-        "a `preview` of the bytes around it — none, and `redacted: true`, in an area the flash map " +
-        "names MSDM, Password or Key. `total` counts every match; with `node`, `unread` lists the " +
-        "compressed sections that would not decompress. Matches overlap, as in the find " +
-        'bar: "AA" in "AAAA" is three, or two with `overlapping` false. Pages: `limit` is a ceiling — a ' +
-        'page also stops before the answer passes the size bound and says `truncated: "size"`; pass ' +
-        "`next` back as `after` until it is null. With `survey`, which dumps of a folder hold a " +
-        "string.",
-      inputSchema: AgentSchema.object({
-        document: AgentSchema.string(
-          "The document's id from `documents`. Default: the focused one."
-        ),
-        text: AgentSchema.string("A text to find. Give one of `text`, `hex` and `guid`."),
-        hex: AgentSchema.string('Bytes to find, as hex pairs; `??` for any byte: "24 ?? 4D 49".'),
-        guid: AgentSchema.string(
-          'A GUID to find, "CDEA2BD3-FC25-4C1C-B97C-B31186064990", braces optional: its bytes in memory.'
-        ),
-        encoding: AgentSchema.choice(
-          ["ascii", "utf16le", "both"],
-          'How `text` is stored. Default "both".'
-        ),
-        ignore_case: AgentSchema.boolean(
-          "Letters in either case — ASCII letters of `text`. Default false."
-        ),
-        overlapping: AgentSchema.boolean(
-          "Count matches that overlap one another, as the find bar does. Default true."
-        ),
-        offset: AgentSchema.offset(
-          "Where the search of the document starts. Default 0x0. Not with `node`."
-        ),
-        end: AgentSchema.offset(
-          "The first byte after the searched range. Default: the end. Not with `node`."
-        ),
-        node: AgentSchema.string(
-          'Search what the UEFI tree holds at and under this node, decompressed and decoded; "root" for the whole image.'
-        ),
-        context: AgentSchema.integer(
-          "Bytes before and after each match to show in `preview`. Default 0, at most 64."
-        ),
-        limit: AgentSchema.limit(100, 1000),
-        after: AgentSchema.after,
-      }),
+      description: findDescription(
+        "the document's bytes as they are stored, with unsaved edits",
+        true,
+        "With `survey`, which dumps of a folder hold a string."
+      ),
+      inputSchema: AgentSchema.object(
+        findProperties("The document's id from `documents`. Default: the focused one.")
+      ),
       annotations: READ_ONLY,
       run: async (call) => jsonAnswer(await this.find(call)),
     });
   }
 
-  /** @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.find */
+  /**
+   * @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.find
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.run
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.inBytes
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.paging
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.dropPreview
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.Document
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.Document.id
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.Document.named
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.Document.init
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.locate
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.placeJSON
+   * @upstream-differs a match is placed by the byte comparison's own locator (`AgentDiffTools`), and
+   * the document is the desk's place, which names itself
+   */
   async find(call: AgentCall): Promise<Json> {
     const args = call.arguments;
     const place = this.desk.placeNamed(args.optionalString("document"));
-    const wanted = wantedPatterns(args);
+    const host = this.moduleTools.hostFor(place);
+    const wanted = (await this.nodePattern(host, args)) ?? wantedPatterns(args);
     const overlapping = args.bool("overlapping", true);
     const context = contextArgument(args);
-    const limit = args.limit(100, 1000);
-    const host = this.moduleTools.hostFor(place);
+    const show = args.choice("show", FIND_SHOWS, "full");
+    if (show !== "full" && context > 0) {
+      throw new AgentToolError('`context` shows bytes around a match: it needs `show` "full".');
+    }
+    const limit = show === "count" ? 0 : args.limit(100, 1000);
     const question: { [key: string]: Json } = { ...args.values };
     delete question.after;
     delete question.limit;
     const paging = new AgentPage(
       args,
-      AgentPage.fingerprint([host.contentVersion, jsonText(question)])
+      AgentPage.fingerprint([place.id, host.contentVersion, jsonText(question)])
     );
     const envelope: { [key: string]: Json } = { document: place.id };
     const nodeText = args.optionalString("node");
@@ -252,6 +311,17 @@ export class AgentFindTools {
     }
     envelope.total = total;
 
+    if (show === "count") {
+      envelope.matches = [];
+      envelope.next = null;
+      delete envelope.note;
+      return envelope;
+    }
+    if (show === "compact") {
+      const rows = items.map((item) => compactMatch(item, wanted.length > 1));
+      return paging.answer(envelope, "matches", rows, total, args.answerBound);
+    }
+
     // Where each match is: the firmware's areas it lies in (a tree search's were placed in the tree,
     // and its secret areas redacted there).
     if (!inTree) {
@@ -266,8 +336,6 @@ export class AgentFindTools {
     }
     // An area the flash map names for a secret — MSDM, a password, a key — gives its matches but
     // not the bytes around them.
-    //
-    // @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.find
     if (context > 0 && !inTree) {
       for (const item of items) {
         const places = Array.isArray(item.where) ? item.where : [];
@@ -287,6 +355,42 @@ export class AgentFindTools {
       const { preview: _dropped, ...rest } = members;
       return { ...rest, truncated: "item" };
     });
+  }
+
+  /**
+   * The pattern `find_bytes` was asked to take from a node's bytes, read where the tree is; nothing
+   * when it was not asked for. Its arguments are checked before the tree is asked.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentNodeData.swift#UEFIAgentNodeData.pattern
+   * @upstream-differs the bytes are read by the worker that holds the tree, and made the find bar's
+   * pattern here
+   */
+  private async nodePattern(
+    host: ToolReadHost,
+    args: AgentArguments
+  ): Promise<WantedPattern[] | undefined> {
+    if (!args.has("pattern_node")) {
+      for (const name of ["pattern_part", "pattern_range", "any"]) {
+        if (args.has(name)) {
+          throw new AgentToolError(`\`${name}\` belongs to \`pattern_node\`, which was not given.`);
+        }
+      }
+      return undefined;
+    }
+    if (args.has("text") || args.has("hex")) {
+      throw new AgentToolError("Give `text`, `hex` or `pattern_node`, one of them.");
+    }
+    await readyFirmware(host.pane);
+    const response = await askUefiAgent(host.pane, {
+      query: "uefi_find_pattern",
+      values: args.values,
+      answerBound: args.answerBound,
+      contentVersion: host.contentVersion,
+    });
+    if (response.error !== undefined) throw new AgentToolError(response.error);
+    const found = response.answer as { bytes: number[]; wild: boolean[] } | null | undefined;
+    if (found === null || found === undefined) return undefined;
+    return [{ pattern: maskedPattern(found.bytes, { isWild: found.wild }), encoding: "hex" }];
   }
 
   private async searchDocument(
@@ -618,7 +722,7 @@ export class AgentFindTools {
     parent: PaneId,
     asking: { readonly answerBound: number; readonly contentVersion: number }
   ): Promise<PartPlan> {
-    const body = decompressedBody(node);
+    const body = decompressedBody(node, roots);
     const source = body === undefined ? undefined : fileSourceOf(node, roots);
     if (body === undefined || source === undefined) {
       throw new AgentToolError(

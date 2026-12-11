@@ -69,6 +69,21 @@ describe("the forms", () => {
     expect(tiny.skipped).toEqual(["region"]);
   });
 
+  // An address below or past the BIOS region has a file form only, and working out the others does
+  // not read as a negative address.
+  // @upstream ByteRipperTests/AgentRefsToolsTests.swift#AgentRefsToolsTests.testAnAddressOutsideTheRegionHasOnlyItsFileForm
+  it("gives an address outside the region its file form only", () => {
+    for (const address of [0x3000, 0x1000000, 0x1_2000_0000]) {
+      const made = forms(
+        address,
+        false,
+        { start: 0x800000, end: 0x1000000 },
+        new Set(["bus", "file", "region"])
+      );
+      expect(made.forms.map((one) => one.name)).toEqual(["file"]);
+    }
+  });
+
   // @upstream ByteRipperTests/AgentRefsToolsTests.swift#AgentRefsToolsTests.testAHitInsideALongerFormsHitIsLeftOut
   it("leaves out a hit inside a longer form's hit", () => {
     const wanted: Form[] = [

@@ -3727,9 +3727,13 @@ button.uefi-title {
   text-overflow: ellipsis;
 }
 
-/* The (i) after an EC image's name: what was read from the image, in a link's
-   colour because it opens something. It keeps its size while the name is cut. */
-.uefi-info-mark {
+/* The (i) a row wears where something stands behind it to open
+   (`ui/toolPanel/ToolPanelInfoButton`): an EC image's facts in the UEFI tree, a
+   CPUID's processors in the FIT table and the microcode form. In a link's
+   colour, because it opens something, at the weight of the marks beside it;
+   on a selected row the selected-row rule gives it the selection's text
+   colour. It keeps its size while the name before it is cut. */
+.tool-panel-info-button {
   display: inline-grid;
   flex: none;
   place-items: center;
@@ -3745,12 +3749,12 @@ button.uefi-title {
   -webkit-user-select: none;
 }
 
-.uefi-info-mark svg {
+.tool-panel-info-button svg {
   width: 13px;
   height: 13px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.4;
+  stroke-width: 1.7;
   stroke-linecap: round;
 }
 
@@ -4002,7 +4006,12 @@ button.uefi-title {
    rows are set to give the table the whole height) while the list stands in a card on the
    right of the window (`state/largeDetailStore`). */
 .tool-split[data-detail-large] > .pane-divider,
-.tool-split[data-detail-large] > .tool-detail {
+.tool-split[data-detail-large] > .tool-detail,
+/* The same fold while the details have nothing to show — no row selected, or a row with
+   nothing to list (`ui/toolPanel/detailFold`): the table takes the whole height, and the
+   details open again at their share when rows come. */
+.tool-split[data-detail-empty] > .pane-divider,
+.tool-split[data-detail-empty] > .tool-detail {
   display: none;
 }
 
@@ -4132,8 +4141,9 @@ button.uefi-title {
   font-weight: 700;
 }
 
-/* A row's `?`, right after the name's last word, in the glyph's quiet colour, under an
-   arrow rather than the text's I-beam. Not selected with the row's text. */
+/* A row's (i), right after the name's last word, in a link's colour — it opens the
+   field's explanation, as a table row's opens more of the row — under an arrow rather
+   than the text's I-beam. Not selected with the row's text. */
 .tool-detail-row-help {
   display: inline-flex;
   vertical-align: -0.15em;
@@ -4141,14 +4151,9 @@ button.uefi-title {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--text-muted);
+  color: var(--accent);
   cursor: default;
   user-select: none;
-}
-
-/* A table row's (i) is in the link colour: what it opens is more of the row. */
-.tool-detail-row-help[data-info] {
-  color: var(--accent);
 }
 
 .tool-detail-row-help svg {
@@ -4674,43 +4679,17 @@ button.uefi-title {
   color: var(--text-muted);
 }
 
-/* The ⓘ after a CPUID: a link to its processors, in a link's colour and the
-   CPUID's weight. A button with no text, so a copy of the words leaves it out;
-   on a selected row the selection's rule gives it the selection's text colour. */
-.fit-info-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  margin: 0 0 0 5px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* In the panel's CPUID line it is centred on the line, as a Microcode row's
-   marks are centred on their row (`align-items: center`): its top at the
+/* In the panel's CPUID line the (i) is centred on the line, as a Microcode
+   row's marks are centred on their row (`align-items: center`): its top at the
    line's top and half of what the line has over it below that. The line is
    text, not a flex row (a copy of it must read as one line), so the centring
    is said here; in the form's cell a flex row centres it. */
-.fit-cpuid-line .fit-info-mark {
+.fit-cpuid-line .tool-panel-info-button {
   vertical-align: top;
   /* The line's height, not a button's own: `lh` reads it off the mark. */
   line-height: inherit;
   margin-top: calc((1lh - 14px) / 2);
-}
-
-.fit-info-mark svg {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
+  margin-left: 5px;
 }
 
 /* The processors' popover's list: a model with its S-SPECs quieter after it, a
@@ -4740,6 +4719,11 @@ button.uefi-title {
 .microcode-cpuid {
   display: inline-flex;
   align-items: center;
+}
+
+/* Five points after the CPUID, as in the panel's line. */
+.microcode-cpuid .tool-panel-info-button {
+  margin-left: 5px;
 }
 
 /* A square the row's full height takes the click, as the trees' triangles do. */
@@ -5432,33 +5416,46 @@ button.uefi-title {
   border-top: 1px solid var(--border);
 }
 
-/* Settings ▸ Agent: the configuration text, to be looked at and copied. */
-.settings-agent-preview {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  color: inherit;
+/* A command or a configuration to copy into another program (CopyableText): the whole text in a
+   monospaced box, wrapped so none of it is hidden, the copy button at its first line. */
+.copyable-text {
+  /* A fieldset, to name the box for a screen reader; none of its own frame. */
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   margin: 0.4rem 0 0;
-  padding: 6px 8px;
-  max-height: 9rem;
-  overflow: auto;
+  padding: 7px 6px 7px 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--surface-raised);
+}
+
+.copyable-text-body {
+  flex: 1;
+  min-width: 0;
   font:
-    11px / 1.45 ui-monospace,
+    11.5px / 1.45 ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;
-  white-space: pre;
+  /* By words, and a path longer than the line breaks inside itself. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   user-select: text;
 }
 
-.settings-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 0.5rem;
+.copyable-text-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  margin-top: -2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
 }
 
 .settings-bad {
@@ -6259,8 +6256,10 @@ button.uefi-title {
   flex: none;
   box-sizing: border-box;
   height: 24px;
-  /* Past this the name truncates rather than the pill taking the whole dock. */
-  max-width: 220px;
+  /* Past this the name truncates rather than the pill taking the whole dock: wide enough for a
+     module's section with its codec badge, `S3RestoreAcpiPei ▸ LZMA compressed section` with
+     **LZMA** (upstream's FragmentPillView.maximumWidth). */
+  max-width: 360px;
   padding-right: 6px;
   border: 0.5px solid color-mix(in srgb, var(--border) 50%, transparent);
   border-radius: 12px;
@@ -6776,7 +6775,13 @@ button.uefi-title {
   height: 18px;
 }
 
-/* A panel's chrome: sized like the icon controls beside it. */
+/* A panel's chrome: sized like the icon controls beside it, and in a link's
+   colour, because it opens something — the help (upstream b7248e3c, the
+   design guide's §4). */
+.help-button[data-shape="inline"] {
+  color: var(--accent);
+}
+
 .help-button[data-shape="inline"] svg {
   width: 15px;
   height: 15px;
@@ -6924,6 +6929,60 @@ button.uefi-title {
    sized to its words it is an empty line under them. */
 .help-popover-body > :last-child {
   margin-bottom: 0;
+}
+
+/* An information popover (`ui/toolPanel/ToolPanelPopover`, upstream's
+   ToolPanelPopover): the title over the parts in one column, every size in
+   `em` of the panels' type — 40 wide, a margin of 1.3 on all four sides, 0.6
+   between the parts, the words at the body size as the help popovers' are,
+   the title bold at 1.2 times them — so the box follows the panels' size. */
+.tool-panel-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  box-sizing: border-box;
+  width: 40em;
+  max-width: 100%;
+  min-height: 0;
+  padding: 1.3em;
+  font-size: var(--hex-font-size, 13px);
+  font-weight: 400;
+  line-height: 1.4;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.tool-panel-popover-title {
+  flex: 0 0 auto;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.2em;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Prose keeps its line breaks and wraps to the popover's width; quiet where it
+   is a note beside the words. */
+.tool-panel-popover-prose {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.tool-panel-popover-prose[data-quiet] {
+  color: var(--text-muted);
+}
+
+/* A long list or text scrolls inside the popover past 22 lines' worth of the
+   type, and the popover stays on the screen. */
+.tool-panel-popover-scrolling {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 22em;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* The `?` beside a detail's title, level with the name it explains and

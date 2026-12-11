@@ -50,6 +50,7 @@ export type ToolbarItemId =
  * could only ever speak for the active pane (§24.2).
  *
  * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.toolbarDefaultItemIdentifiers
+ * @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.defaultItemIdentifiers
  */
 export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
   "tools",
@@ -85,6 +86,7 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.toolbarDefaultItemIdentifiers
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.toolbar
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.syncAgentItem
+ * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.syncAgentItem
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#InactiveToolbarTarget
  */
 export function appTabToolbarItems(

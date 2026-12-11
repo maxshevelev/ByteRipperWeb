@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detailFields, isProblem, logText } from "@/core/agent/agentLogText";
+import { detailFields, isProblem, logText, slotText } from "@/core/agent/agentLogText";
 import type { AgentCallRecord } from "@/core/agent/agentServer";
 
 /** Ported from `AgentUITests`: what the window's log says of a call. */
@@ -24,6 +24,21 @@ describe("the log's words", () => {
     expect(logText(record({ arguments: {} }), "arguments")).toBe("");
     expect(logText(record(), "time")).toBe("15:04:05");
     expect(logText(record(), "tool")).toBe("read");
+  });
+
+  // Each request says which connection it came on — the slot's number in the column, what is behind
+  // it on hover and in the details — so two Claude Code sessions, both called `claude-code`, are
+  // told apart.
+  // @upstream ByteRipperTests/AgentUITests.swift#AgentUITests.testTheLogSaysWhichConnectionARequestCameOn
+  it("says which connection a request came on", () => {
+    const slot = { number: 3, about: "claude, PID 42531" };
+    const tagged = record({ connection: slot });
+    expect(logText(tagged, "connection")).toBe("3");
+    expect(detailFields(tagged).find((field) => field.label === "Slot")?.value).toBe(
+      "3 — claude, PID 42531"
+    );
+    expect(slotText({ number: 5, about: undefined })).toBe("5");
+    expect(logText(record(), "connection")).toBe("");
   });
 
   it("says how long a call took, in milliseconds and then in seconds", () => {

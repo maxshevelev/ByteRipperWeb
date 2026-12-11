@@ -30,6 +30,7 @@ import { UEFI_DMI } from "@/tools/uefi/agent/uefiAgentDMI";
 import type { WirePlace } from "@/tools/uefi/agent/uefiAgentLocator";
 import { UEFI_NODE_DATA } from "@/tools/uefi/agent/uefiAgentNodeData";
 import {
+  namedDependencies,
   UEFI_AT,
   UEFI_FIND,
   UEFI_NODE,
@@ -197,8 +198,8 @@ async function lenovoReadersWait(pane: PaneId): Promise<void> {
 }
 
 /**
- * A node as the panel's detail shows it: with the catalogue's name for a file, and for Lenovo's DMI
- * store the drivers that read it.
+ * A node as the panel's detail shows it: with the catalogue's name for a file or a dependency's
+ * GUIDs, and for Lenovo's DMI store the drivers that read it.
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentQueries.swift#UEFIAgentQueries.node
  * @upstream-differs the catalogue's name is put into the worker's answer here, as the panel puts
@@ -220,7 +221,15 @@ async function nodeAsThePanelShowsIt(host: ToolReadHost, args: AgentArguments): 
     response = await ask_();
     if (response.error !== undefined) throw new AgentToolError(response.error);
   }
-  const answer = response.answer ?? null;
+  let answer = response.answer ?? null;
+  // A dependency expression's GUIDs, by the catalogue's names where it has them.
+  if (isObject(answer) && answer.dependencies !== undefined) {
+    const names = await agentCatalogue();
+    answer = {
+      ...answer,
+      dependencies: namedDependencies(answer.dependencies, (one) => names.nameOf(one)),
+    };
+  }
   const node = isObject(answer) ? answer.node : undefined;
   if (!isObject(answer) || !isObject(node) || node.type !== "File") return answer;
   const guid = typeof node.guid === "string" ? guidFromText(node.guid) : undefined;
@@ -353,8 +362,9 @@ export const uefiAgentEdits: readonly ToolAgentEdit[] = [
       "microcode's, an AMD PSP or BIOS directory's — computed by the code the UEFI Structure panel's " +
       "Fix Checksum runs, and writes them as one undo step. Give `node` for one node, or `all: true` " +
       "for every wrong checksum in the image (or under `node`) that can be written in place: a file " +
-      "that holds a volume is put right after the files inside it, over their fixed bytes. " +
-      "`uefi_checksums` lists the wrong ones, `uefi_node` marks one with `problem`. A node inside a " +
+      "that holds a volume is put right after the files inside it, over their fixed bytes. One " +
+      "`node` alone fixes that node only: the files around it whose checksum it breaks are named in " +
+      "`outer_now_wrong`. `uefi_checksums` lists the wrong ones, `uefi_node` marks one with `problem`. A node inside a " +
       "compressed section is never written (the file holds those bytes compressed): refused by " +
       "itself, left out of `all` and counted in `skipped_compressed`. Refused when nothing is wrong, " +
       "and without the person's permission to edit.",
@@ -374,6 +384,8 @@ export const uefiAgentEdits: readonly ToolAgentEdit[] = [
         writes: { offset: number; bytes: string }[];
         fixed?: Json;
         skipped_compressed?: Json;
+        outer_now_wrong?: Json;
+        note?: Json;
       };
       const transaction = {
         name: "Fix Checksum",
@@ -382,6 +394,12 @@ export const uefiAgentEdits: readonly ToolAgentEdit[] = [
           bytes: parseHexBytes(one.bytes, "bytes"),
         })),
       };
+      if (answer.outer_now_wrong !== undefined) {
+        return {
+          transaction,
+          report: { outer_now_wrong: answer.outer_now_wrong, note: answer.note ?? null },
+        };
+      }
       if (answer.fixed === undefined) return transaction;
       return {
         transaction,

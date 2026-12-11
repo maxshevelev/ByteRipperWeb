@@ -210,6 +210,156 @@ describe("a compressed section, searched and read", () => {
   });
 });
 
+describe("find_bytes answering less, and taking its pattern from a node", () => {
+  // @upstream ByteRipperTests/AgentFindToolsTests.swift#AgentFindToolsTests.testACountAndACompactRowAnswerTheSameSearch
+  it("answers a count and a compact row for the same search", async () => {
+    open(compressedTestImage("SECRET-MODEL-GH51G"));
+    const full = await answer("find_bytes", { node: "root", text: "GH51G" });
+    const count = await answer("find_bytes", { node: "root", text: "GH51G", show: "count" });
+    expect(member(count, "total")).toBe(member(full, "total"));
+    expect(member(count, "matches")).toEqual([]);
+    expect(member(count, "next")).toBeNull();
+
+    const compact = await answer("find_bytes", { node: "root", text: "GH51G", show: "compact" });
+    const row = (member(compact, "matches") as Json[])[0];
+    const whole = (member(full, "matches") as Json[])[0];
+    expect(member(row, "node")).toBe(member(member(whole, "node"), "id"));
+    expect(member(row, "node_offset")).toBe(member(whole, "node_offset"));
+    // A text searches two encodings.
+    expect(member(row, "encoding")).toBe(member(whole, "encoding"));
+    expect(member(row, "volume")).toBeUndefined();
+
+    const hex = await answer("find_bytes", {
+      node: "root",
+      hex: "47 48 35 31 47",
+      show: "compact",
+    });
+    // One pattern, nothing to tell apart.
+    expect(member((member(hex, "matches") as Json[])[0], "encoding")).toBeUndefined();
+
+    open(uefiTestImage());
+    const plain = await answer("find_bytes", { hex: "5F 46 56 48", show: "compact" });
+    const first = (member(plain, "matches") as Json[])[0];
+    expect(member(first, "start")).toBeDefined();
+    expect(member(first, "where")).toBeUndefined();
+    const refused = await call("find_bytes", { text: "x", show: "count", context: 4 });
+    expect(refused.isError).toBe(true);
+  });
+
+  // Each offset of a match, given to the part it goes with, reads the match's own bytes, here in a
+  // node inside a compressed section.
+  // @upstream ByteRipperTests/AgentFindToolsTests.swift#AgentFindToolsTests.testAMatchsOffsetsReadItInTheirOwnParts
+  it("reads a match through each of its offsets in its own part", async () => {
+    open(compressedTestImage("SECRET-MODEL-GH51G"));
+    const found = await answer("find_bytes", { node: "root", text: "GH51G", encoding: "ascii" });
+    const match = (member(found, "matches") as Json[])[0];
+    const node = member(member(match, "node"), "id") as string;
+    const all = member(match, "node_offset") as string;
+    const body = member(match, "body_offset") as string;
+    // The node has a header.
+    expect(all).not.toBe(body);
+    for (const [part, offset] of [
+      ["all", all],
+      ["body", body],
+    ] as const) {
+      const read = await answer("uefi_node_data", {
+        node,
+        part,
+        offset,
+        length: "0x5",
+        format: "ascii",
+      });
+      expect(member(read, "text")).toBe("GH51G");
+    }
+  });
+
+  // A pattern taken from a node reads as the same bytes written out, holes included, and finds what
+  // the tree holds decompressed.
+  // @upstream ByteRipperTests/AgentFindToolsTests.swift#AgentFindToolsTests.testAPatternComesFromANodesBytes
+  it("takes a pattern from a node's bytes", async () => {
+    open(compressedTestImage("SECRET-MODEL-GH51G"));
+    const found = await answer("find_bytes", { node: "root", text: "GH51G", encoding: "ascii" });
+    const match = (member(found, "matches") as Json[])[0];
+    const section = member(match, "section") as string;
+    const place = `${member(match, "buffer_start") as string}+5`;
+    const exact = await answer("find_bytes", {
+      node: "root",
+      pattern_node: section,
+      pattern_part: "decompressed",
+      pattern_range: place,
+    });
+    expect(member(exact, "total")).toBe(1);
+    expect(member((member(exact, "matches") as Json[])[0], "encoding")).toBe("hex");
+    const holes = await answer("find_bytes", {
+      node: "root",
+      pattern_node: section,
+      pattern_part: "decompressed",
+      pattern_range: place,
+      any: ["0x2+1"],
+      show: "count",
+    });
+    expect(member(holes, "total")).toBe(1);
+
+    const from = { pattern_node: section, pattern_part: "decompressed" };
+    for (const bad of [
+      { pattern_node: section },
+      { pattern_range: "0x0+1" },
+      { ...from, pattern_range: "0x0+1", hex: "AA" },
+      { ...from, pattern_range: "0x0+0x7FFFFFF" },
+      { ...from, pattern_range: "0x0+2", any: ["0x0+2"] },
+      { ...from, pattern_range: "0x0+2", any: ["0x1+2"] },
+    ]) {
+      expect((await call("find_bytes", bad)).isError).toBe(true);
+    }
+  });
+
+  // Several places of a node in one call read as each alone does.
+  // @upstream ByteRipperTests/AgentFindToolsTests.swift#AgentFindToolsTests.testRangesReadSeveralPlacesOfANode
+  it("reads several places of a node in one call", async () => {
+    open(uefiTestImage());
+    const first = await answer("uefi_node_data", {
+      node: "0",
+      part: "all",
+      offset: "0x10",
+      length: 16,
+    });
+    const second = await answer("uefi_node_data", {
+      node: "0",
+      part: "all",
+      offset: "0x28",
+      length: 8,
+    });
+    const both = await answer("uefi_node_data", {
+      node: "0",
+      part: "all",
+      ranges: ["0x10+0x10", "0x28+8"],
+    });
+    const rows = member(both, "ranges") as Json[];
+    expect(member(rows[0], "rows")).toEqual(member(first, "rows"));
+    expect(member(rows[1], "rows")).toEqual(member(second, "rows"));
+    expect(member(rows[1], "offset")).toBe("0x28");
+    expect(member(both, "size")).toBe(member(first, "size"));
+
+    const size = member(first, "size") as string;
+    expect(
+      (await call("uefi_node_data", { node: "0", part: "all", ranges: [`${size}+1`] })).isError
+    ).toBe(true);
+    // Lengths that would overflow a sum, or an offset that would overflow with its length, are refused.
+    for (const bad of [
+      ["10"],
+      ["0x0+0"],
+      ["0x0+0x1001"],
+      ["0x0+0xFFFFFFFFFFFFFFFF", "0x0+0x1"],
+      ["0xFFFFFFFFFFFFFFFF+0x2"],
+    ]) {
+      expect((await call("uefi_node_data", { node: "0", ranges: bad })).isError).toBe(true);
+    }
+    expect(
+      (await call("uefi_node_data", { node: "0", offset: "0x0", ranges: ["0x0+1"] })).isError
+    ).toBe(true);
+  });
+});
+
 describe("the checksums an agent puts right", () => {
   // @upstream ByteRipperTests/AgentEditToolsTests.swift#AgentEditToolsTests.testAVolumeChecksumIsPutRightAsOneUndoStep
   it("puts a volume's right as one undo step, once editing is allowed", async () => {

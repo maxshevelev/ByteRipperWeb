@@ -539,6 +539,9 @@ export interface FindPatternState {
  *
  * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#Workspace.isEmpty
  * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.isEmpty
+ * @upstream-differs the Agent and Intel CPUID Lookup tabs are not a page's: the desktop shell's
+ *   structure keeps them (`desktop/windows.cjs`), and a browser tab shows them as panels it does not
+ *   keep
  */
 export const workspaceIsEmpty = (workspace: Workspace): boolean =>
   workspace.tab.panes.every((pane) => pane === undefined) &&

@@ -64,6 +64,7 @@ export const HELP_SECTIONS: readonly HelpSectionShape[] = [
     topics: [
       TOPIC.toolsOverview,
       TOPIC.toolUEFI,
+      TOPIC.peiDXE,
       TOPIC.toolME,
       TOPIC.toolFIT,
       TOPIC.lenovoDMI,

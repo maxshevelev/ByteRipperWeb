@@ -43,6 +43,7 @@
       "handedFiles.cjs",
       "agent-endpoint.cjs",
       "relay.cjs",
+      "relayStandIn.cjs",
       "web/**/*"
     ],
     "win": {
@@ -78,6 +79,7 @@
     },
     "asarUnpack": [
       "relay.cjs",
+      "relayStandIn.cjs",
       "agent-endpoint.cjs"
     ]
   }

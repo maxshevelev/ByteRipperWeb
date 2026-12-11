@@ -133,6 +133,24 @@ export function desktopWindowFocus(): (() => void) | undefined {
   return bridge?.focusWindow === undefined ? undefined : () => bridge.focusWindow?.();
 }
 
+/**
+ * Files dropped from another app bring the app forward with the window they fell on, so the
+ * keyboard works in it at once: a drop by itself leaves the app it came from in front. A page in a
+ * browser cannot raise its browser, so there it only asks for the page's focus.
+ *
+ * @upstream ByteRipperApp/DragDrop/DragDrop.swift#DropFocus
+ * @upstream ByteRipperApp/DragDrop/DragDrop.swift#DropFocus.take
+ * @upstream-differs no source to test: a page hears a drag of its own as one of its own kinds
+ *   (`dragCarried`), so every drop of files is one from another app
+ */
+export function takeDropFocus(): void {
+  if (typeof window === "undefined") return;
+  const bridge = (window as { byteripperDesktop?: { takeDropFocus?: () => void } })
+    .byteripperDesktop;
+  if (bridge?.takeDropFocus !== undefined) bridge.takeDropFocus();
+  else window.focus();
+}
+
 /** What the shell's preload script exposes for this. */
 export interface DesktopWorkspaceBridge {
   launch(): WindowLaunch | null;

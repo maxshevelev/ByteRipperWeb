@@ -20,7 +20,7 @@ import {
   huffmanDictionaryStore,
   loadHuffmanDictionaries,
 } from "@/state/huffmanDictionaryStore";
-import { useLargeDetailOf } from "@/state/largeDetailStore";
+import { useLargeDetailOf, useLargeDetailReturningTo } from "@/state/largeDetailStore";
 import { liveMeData, useMeDataReplaced } from "@/state/meData";
 import {
   cancelMEDatabase,
@@ -78,6 +78,7 @@ import { PaneDivider } from "@/ui/shell/PaneDivider";
 import { ColumnResizer } from "@/ui/toolPanel/ColumnResizer";
 import { columnTemplate, type TableColumn, useColumnWidths } from "@/ui/toolPanel/columnWidths";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
+import { detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold";
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { roomTarget, rowTopIn, useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
 import {
@@ -305,6 +306,8 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
   // The split this panel's details fold out of; the card open over another panel leaves it be.
   const detailSplit = useRef<HTMLDivElement>(null);
   const detailLarge = useLargeDetailOf(detailSplit);
+  // The card flying back into the details: they stay unfolded under it until it lands.
+  const detailReturning = useLargeDetailReturningTo(detailSplit);
   const huffman = useStore(huffmanDictionaryStore);
   const fileTable = useStore(fileTableStore);
   const park = restoredParked(context.restored);
@@ -337,6 +340,8 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
    */
   const shown = useRef<FirmwareAnalysis | undefined>(undefined);
   const treeRef = useRef<HTMLDivElement | null>(null);
+  // The details folding away with the keyboard in them hand it to the table.
+  useFocusLeavesFold(detailSplit, () => treeRef.current?.focus());
   const summaryRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -545,6 +550,8 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
   // A branch opens and shuts in motion, as the UEFI tree's does.
   const motion = useTreeMotion(rows, rowKeyOf, treeRef, ROW_HEIGHT);
   const selected = focus === undefined ? undefined : meaNodeAt(tree, pathOf(focus));
+  // What the details show, which also decides whether they are folded away (`detailSplitProps`).
+  const shownDetail = detailOf(selected);
 
   // The row in focus, outlined over the dump and in the minimap's gutter.
   const zones = useMemo(() => meaZones(selected), [selected]);
@@ -950,12 +957,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
           <div
             className="tool-split"
             ref={detailSplit}
-            data-detail-large={detailLarge ? "" : undefined}
-            style={{
-              gridTemplateRows: detailLarge
-                ? "minmax(0, 1fr) 0 0"
-                : `minmax(0, ${treeShare}fr) 6px minmax(0, ${1 - treeShare}fr)`,
-            }}
+            {...detailSplitProps(treeShare, detailLarge, shownDetail, detailReturning)}
           >
             {/* The tree and its legend are one pane of the split: the legend
                 takes its room at the pane's bottom edge and the tree gives it
@@ -1047,7 +1049,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
               onFocusTable={() => treeRef.current?.focus()}
               onLargeOpenedByUser={countDetailsExpand}
               subject={focus}
-              detail={detailOf(selected)}
+              detail={shownDetail}
               placeholder={L("Select a row to see what it is.")}
               // @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.renderDetail
               // Decided by the curator, with the name: this is the one place

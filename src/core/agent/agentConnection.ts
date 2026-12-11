@@ -1,5 +1,10 @@
 import { AgentArguments } from "@/core/agent/agentArguments";
-import type { AgentCallOutcome, AgentCallRecord, AgentServer } from "@/core/agent/agentServer";
+import type {
+  AgentCallOutcome,
+  AgentCallRecord,
+  AgentConnectionTag,
+  AgentServer,
+} from "@/core/agent/agentServer";
 import {
   type AgentAnswer,
   AgentCancelled,
@@ -58,11 +63,17 @@ let nextRecordId = 1;
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.server
  */
 export class AgentConnection {
-  readonly server: AgentServer;
+  private serving: AgentServer;
   private readonly send: (line: Uint8Array) => void;
   private readonly observer: (record: AgentCallRecord) => void;
   private readonly onFirstMessage: () => void;
   private readonly onCallStarted: (record: AgentCallRecord) => void;
+  /**
+   * Which connection this is, as the host's log names it.
+   *
+   * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.connection
+   */
+  private readonly connection: AgentConnectionTag | undefined;
   /** Whether the client has sent anything yet. */
   private hasSpoken = false;
   private readonly framer: LineFramer;
@@ -98,9 +109,11 @@ export class AgentConnection {
     send: (line: Uint8Array) => void,
     observer: (record: AgentCallRecord) => void = () => undefined,
     onFirstMessage: () => void = () => undefined,
-    onCallStarted: (record: AgentCallRecord) => void = () => undefined
+    onCallStarted: (record: AgentCallRecord) => void = () => undefined,
+    connection?: AgentConnectionTag
   ) {
-    this.server = server;
+    this.connection = connection;
+    this.serving = server;
     this.send = send;
     this.observer = observer;
     this.onFirstMessage = onFirstMessage;
@@ -130,6 +143,25 @@ export class AgentConnection {
         );
       }
     }
+  }
+
+  /** What this connection answers through. */
+  get server(): AgentServer {
+    return this.serving;
+  }
+
+  /**
+   * The tools have changed under an open connection: it answers through `server` from now on, and
+   * a client that has spoken is told `notifications/tools/list_changed`, so it asks again rather
+   * than keep the list it was given. A call already running finishes with the tool it began with.
+   *
+   * @web-only upstream's server is made once and never changes while the app runs; here the
+   *   catalogue comes from the app's pages, and can arrive after a relay has attached
+   */
+  serve(server: AgentServer): void {
+    if (server === this.serving) return;
+    this.serving = server;
+    if (this.hasSpoken) this.write({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
   }
 
   /**
@@ -309,7 +341,7 @@ export class AgentConnection {
     this.clientName = typeof name === "string" ? name : undefined;
     return {
       protocolVersion: agreed,
-      capabilities: { tools: { listChanged: false } },
+      capabilities: capabilities(),
       serverInfo: serverInfoJson(this.server.info),
       ...(this.server.instructions === undefined ? {} : { instructions: this.server.instructions }),
     };
@@ -318,7 +350,7 @@ export class AgentConnection {
   private discovery(): { [key: string]: Json } {
     return {
       supportedVersions: supportedVersions(),
-      capabilities: { tools: {} },
+      capabilities: capabilities(),
       ...(this.server.instructions === undefined ? {} : { instructions: this.server.instructions }),
     };
   }
@@ -376,6 +408,7 @@ export class AgentConnection {
     this.onCallStarted({
       id: callId,
       client,
+      connection: this.connection,
       tool: name,
       arguments: args,
       started: startedAt,
@@ -432,6 +465,7 @@ export class AgentConnection {
         id: record.id,
         started: record.started,
         client: record.client,
+        connection: this.connection,
         tool: record.tool,
         arguments: record.arguments,
         durationMilliseconds: record.durationMilliseconds,
@@ -515,3 +549,14 @@ type CallOutcome =
   | { readonly kind: "answer"; readonly answer: AgentAnswer }
   | { readonly kind: "toolError"; readonly message: string }
   | { readonly kind: "cancelled" };
+
+/**
+ * What this server serves. The list can change: the server's own does not while it runs, but the
+ * relay in front of it (`desktop/relayStandIn.cjs`) answers for it while it is away, with an empty
+ * list, and says `list_changed` when it comes — the client then asks this server.
+ *
+ * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.capabilities
+ * @upstream-differs tools only: the web offers no prompts or resources (upstream's are the
+ * code-analysis review kit)
+ */
+const capabilities = (): Json => ({ tools: { listChanged: true } });

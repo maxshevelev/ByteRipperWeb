@@ -127,3 +127,28 @@ export function useLargeDetailOf(ref: RefObject<Element | null>): boolean {
   const state = useStore(largeDetailStore);
   return state.open && ownsLargeDetail(ref.current, state);
 }
+
+/**
+ * The details pane the card is flying back into, while it does: the pane must stay unfolded under
+ * it until it lands, though the row it lands on has nothing to show — the card would otherwise
+ * fly into a pane that is not there.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailPane.swift#ToolDetailPane.unfoldedLayout
+ * @upstream-differs the pane the card is returning to, where upstream keeps the layout the flight
+ * will put back
+ */
+const returningStore = createStore<{ readonly pane: Element | undefined }>({ pane: undefined });
+
+/** The card has begun flying back into `pane`, or (`false`) has landed or gone with it. */
+export function setLargeDetailReturning(pane: Element, returning: boolean): void {
+  returningStore.update((state) => {
+    if (returning) return state.pane === pane ? state : { pane };
+    return state.pane === pane ? { pane: undefined } : state;
+  });
+}
+
+/** Whether the card is flying back into the details pane of the split `ref` is. */
+export function useLargeDetailReturningTo(ref: RefObject<Element | null>): boolean {
+  const { pane } = useStore(returningStore);
+  return pane !== undefined && ref.current?.contains(pane) === true;
+}

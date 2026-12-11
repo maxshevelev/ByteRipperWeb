@@ -163,9 +163,11 @@ export function allNodes(tree: AgentTree): UEFINode[] {
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentQueries.swift#UEFIAgentQueries.nodeID
  */
 export function parseNodeId(text: string | undefined): NodeID {
-  if (text === undefined || text === "" || text === "root") return ROOT_ID;
+  if (text === undefined || text === "root") return ROOT_ID;
+  // Digits between single dots and nothing else: "0..2.5", "0.2.5." or "0.+2" would read as
+  // another node, and a fix written there would be answered ok.
   const parts = text.split(".").map((part) => (/^[0-9]+$/.test(part) ? Number(part) : -1));
-  if (parts.length === 0 || parts.some((part) => part < 0)) {
+  if (text === "" || parts.some((part) => part < 0)) {
     throw new AgentToolError(
       `\`${text}\` is not a node id. Ids look like "0.2.5" and come from \`uefi_tree\`, \`uefi_find\` or \`uefi_at\`.`
     );

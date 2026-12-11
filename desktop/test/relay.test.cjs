@@ -62,10 +62,22 @@ function startRelay(where, environment = {}) {
     }
   });
   return {
-    send: (id) => relay.stdin.write(`{"jsonrpc":"2.0","id":${id},"method":"tools/list"}\n`),
-    /** The next line the relay writes, or undefined when it writes none in time. */
-    async answer(timeout = 10_000) {
-      await waitUntil("the relay answers", () => lines.length > 0, timeout).catch(() => undefined);
+    send: (id) =>
+      relay.stdin.write(
+        `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"documents"}}\n`
+      ),
+    write: (line) => relay.stdin.write(`${line}\n`),
+    /**
+     * The next answer the relay writes — or, with `notifications`, the next line of any kind — or
+     * undefined when it writes none in time. The relay's `list_changed` when an app comes is passed
+     * over otherwise.
+     */
+    async answer(timeout = 10_000, notifications = false) {
+      const wanted = () => {
+        while (lines.length > 0 && !notifications && lines[0].method !== undefined) lines.shift();
+        return lines.length > 0;
+      };
+      await waitUntil("the relay answers", wanted, timeout).catch(() => undefined);
       return lines.shift();
     },
     get isRunning() {
@@ -308,6 +320,37 @@ test("a relay running from the temporary folder that finds no app answers with t
     relay.send(1);
     assert.equal(reason(await relay.answer()), NOT_STARTED_MESSAGE);
     await waitUntil("the relay ends instead of waiting for an app", () => !relay.isRunning);
+  } finally {
+    await relay.stop();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+// No app: the relay opens the session itself, with no tools, rather than answer the handshake with
+// an error a client would never come back from; when the app comes, the client is told its list
+// changed.
+// @upstream ByteRipperTests/AgentRelayTests.swift#AgentRelayTests.testWithNoAppTheRelayOpensTheSessionAndSaysWhenTheAppComes
+test("with no app the relay opens the session, and says when the app comes", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  const relay = startRelay(where);
+  try {
+    relay.write(
+      '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}'
+    );
+    const opened = await relay.answer();
+    assert.equal(opened?.result?.capabilities?.tools?.listChanged, true, JSON.stringify(opened));
+    relay.write('{"jsonrpc":"2.0","id":2,"method":"tools/list"}');
+    assert.deepEqual((await relay.answer())?.result?.tools, []);
+
+    const app = await fakeApp(where);
+    await waitUntil("the relay attaches to the app that appeared", () => app.isConnected);
+    assert.equal(
+      (await relay.answer(10_000, true))?.method,
+      "notifications/tools/list_changed",
+      "the client is told to ask for its list again"
+    );
+    await app.quit();
   } finally {
     await relay.stop();
     fs.rmSync(folder, { recursive: true, force: true });

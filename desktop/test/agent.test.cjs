@@ -138,7 +138,9 @@ test("an endpoint another copy holds is reported, not taken", async () => {
   }
 });
 
-test("with the service off, the relay answers every request with where the switch is", async () => {
+// The stand-in answers the handshake and the lists while the app is away (upstream bf864892);
+// a call is what it cannot answer, and that answer says where the switch is.
+test("with the service off, the relay answers a call with where the switch is", async () => {
   const folder = temporary();
   process.env.BYTERIPPER_AGENT_SOCKET = addressIn(folder);
   try {
@@ -150,7 +152,7 @@ test("with the service off, the relay answers every request with where the switc
       relay.stdout.once("data", (chunk) => resolve(chunk.toString()))
     );
     relay.stdin.write(
-      '{"jsonrpc":"2.0","id":7,"method":"tools/list"}\n{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
+      '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"documents","arguments":{}}}\n{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
     );
     const reply = JSON.parse(await answer);
     assert.equal(reply.id, 7);

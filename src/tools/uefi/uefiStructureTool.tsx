@@ -12,6 +12,7 @@ import type { BIOSGuardUpdate } from "@/firmware/uefi/biosGuardUpdate";
 import { guidFromText } from "@/firmware/uefi/efiGuid";
 import { IMAGE_LAYOUT } from "@/firmware/uefi/rootLayout";
 import type { TopSwapCopy } from "@/firmware/uefi/topSwap";
+import { writePlainText } from "@/platform/clipboard/richClipboard";
 import { downloadBlob } from "@/platform/files/download";
 import {
   askFirmwareDetail,
@@ -32,7 +33,7 @@ import {
   readSpaceBytes,
 } from "@/state/firmwareStore";
 import { cancelGuidCatalogue, catalogueStore, loadGuidCatalogue } from "@/state/guidCatalogue";
-import { useLargeDetailOf } from "@/state/largeDetailStore";
+import { useLargeDetailOf, useLargeDetailReturningTo } from "@/state/largeDetailStore";
 import { showItemWishes, takeOpensTopLevelRows, takeShowItemAt } from "@/state/opensTopLevelRows";
 import type { ToolSessionState } from "@/state/parkedToolState";
 import { setDumpActions } from "@/state/toolDumpActions";
@@ -40,14 +41,12 @@ import { applyTransaction } from "@/state/toolEdits";
 import { registerUefiPanelLink } from "@/state/uefiPanelLinks";
 import { UEFIPartCodec } from "@/state/uefiPartCodec";
 import {
-  setContentQuery,
-  setSearchMode,
-  setSearchOpen,
-  setSearchQuery,
-  uefiSearchStore,
+  searchScopeRef,
+  searchStateForPart,
+  searchStateForWindow,
 } from "@/state/uefiSearchSettings";
 import { useStore } from "@/state/useStore";
-import { paneState } from "@/state/workspaceStore";
+import { isSlot, paneState } from "@/state/workspaceStore";
 import { clearZones, publishZones } from "@/state/zoneStore";
 import { useAgentSession } from "@/tools/agentSession";
 import { meaPartOpen } from "@/tools/meaParts";
@@ -143,6 +142,7 @@ import {
   useColumnWidths,
 } from "@/ui/toolPanel/columnWidths";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
+import { detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold";
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
 import { forgetTableFolds, ToolDetail, toggleLargeDetailByUser } from "@/ui/toolPanel/ToolDetail";
@@ -453,6 +453,8 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
   // The split this panel's details fold out of; the card open over another panel leaves it be.
   const detailSplit = useRef<HTMLDivElement>(null);
   const detailLarge = useLargeDetailOf(detailSplit);
+  // The card flying back into the details: they stay unfolded under it until it lands.
+  const detailReturning = useLargeDetailReturningTo(detailSplit);
   const park = restoredParked(context.restored);
   const [open, setOpen] = useState<ReadonlySet<string>>(park?.open ?? new Set());
   /** Branches slow enough to have earned a "Loading…" row. */
@@ -468,7 +470,22 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.meFocus
    */
   const [meFocus, setMeFocus] = useState<string | undefined>(park?.meFocus);
-  const searchState = useStore(uefiSearchStore);
+  /**
+   * This panel's own search: a pane's starts from what the last one left, a part's starts shut.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.searchState
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFISearchBar.swift#UEFISearchBar.state
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.init
+   * @upstream-differs the pane says whether the panel is a part's, where upstream is told `isInPart`
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.isPart
+   * @upstream-differs the web has no host object: whether the pane is a slot answers it
+   */
+  const [search] = useState(() =>
+    isSlot(context.pane) ? searchStateForWindow() : searchStateForPart()
+  );
+  const searchState = useStore(search);
+  // The element is there only while the tree is: registered as it mounts, each time it does.
+  const [searchScope] = useState(() => searchScopeRef(search));
   /**
    * The tree search the usage statistics last counted in this panel: stepping through the
    * matches of one query is one search (`countsAsNewSearch`).
@@ -526,6 +543,8 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  // The details folding away with the keyboard in them hand it to the table.
+  useFocusLeavesFold(detailSplit, () => scrollRef.current?.focus());
   const observerRef = useRef<ResizeObserver | null>(null);
 
   // The pane's image, parsed when the panel first asks for it. The zones go
@@ -679,6 +698,22 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
     if (settings === undefined || key === undefined) return;
     askFirmwareDetail(context.pane, key.split(".").map(Number));
   }, [settings, context.pane]);
+  // An edit in the pane moves the tree, and the worker drops the detail it answered with it: the
+  // row still selected is asked again, and the details it had stay up until the answer comes, as
+  // they do over a refresh upstream — not folded away and opened again a round trip later.
+  //
+  // @upstream-differs upstream's show draws the detail with the tree it presents; here the worker
+  // answers the detail apart from the tree, and after it
+  const detailDropped = status === "ready" && state?.detail === undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a second edit before the answer moves the tree again, and the row is asked about the tree as it now stands
+  useEffect(() => {
+    const key = selectedRow.current;
+    if (!detailDropped || key === undefined) return;
+    askFirmwareDetail(context.pane, key.split(".").map(Number));
+  }, [detailDropped, roots, context.pane]);
+  const heldDetail = useRef(state?.detail);
+  if (state?.detail !== undefined) heldDetail.current = state.detail;
+  else if (status !== "ready") heldDetail.current = undefined;
   useEffect(() => {
     if (roots === undefined || status !== "ready") return;
     // A branch the reader asked for has arrived: the row opens now, once, with
@@ -1129,7 +1164,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * A click on a row of a detail table that stands for a node: that node in focus,
    * its detail and its bytes in the dump — the way to a copy the tree leaves out.
    *
-   * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableRow.follow
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#DetailTableRow.follow
    */
 
   /**
@@ -1357,7 +1392,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         return;
       }
       context.openPart(
-        partName(node, true),
+        partName(node, true, roots),
         source,
         new ReadOnlyPartCodec(
           text,
@@ -1516,7 +1551,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       }
       switch (contentOf(node)) {
         case "decompressedBody": {
-          const taken = decompressedBody(node);
+          const taken = decompressedBody(node, roots);
           if (taken !== undefined) void openDecompressed(node, taken);
           return;
         }
@@ -1527,7 +1562,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           void openNode(node, false);
       }
     },
-    [openDecodedBlock, openDecompressed, openNode]
+    [openDecodedBlock, openDecompressed, openNode, roots]
   );
 
   /**
@@ -1611,7 +1646,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       return;
     }
     const section = match.section === undefined ? undefined : firmwareNodeAt(from, match.section);
-    const taken = section === undefined ? undefined : decompressedBody(section);
+    const taken = section === undefined ? undefined : decompressedBody(section, from);
     if (section === undefined || taken === undefined) return;
     openDecompressed(section, taken, match.range);
   };
@@ -2012,18 +2047,23 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
     });
   }, [rows, showStretchOf, loading, open]);
 
-  // Closing the large details card gives the table back the room the pane takes: the row
-  // selected while it was out is brought back on screen.
+  // The details unfolding under the table take room from it — the large card closed, or a row
+  // with something to show selected after none was, or revealed (Show in Tree, the DMI button, a
+  // zone picked) while the details were folded, their rows coming a round trip later: the row
+  // selected is brought back on screen.
   //
   // @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailPane.swift#ToolDetailPane.keepSelectionInView
-  const wasLarge = useRef(detailLarge);
+  // @upstream-differs read off the split after each render: whether the details are folded for
+  // nothing to show is worked out where the tree is drawn, after this hook
+  const wasFolded = useRef(true);
   useEffect(() => {
-    if (wasLarge.current && !detailLarge) {
+    const folded = detailLarge || detailSplit.current?.hasAttribute("data-detail-empty") !== false;
+    if (wasFolded.current && !folded) {
       const key = selectedRow.current;
       if (key !== undefined) setScrollTarget(key);
     }
-    wasLarge.current = detailLarge;
-  }, [detailLarge]);
+    wasFolded.current = folded;
+  });
 
   // Brings a row the panel chose itself into view, once it is in the list.
   //
@@ -2283,7 +2323,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
   const minWidth = columnsMinWidth(UEFI_COLUMNS()) + maxDepth * INDENT;
   const title = presented.title;
   const titleKey = title === undefined ? undefined : pathKey(title.id);
-  const shown = selected === undefined ? undefined : state.detail;
+  const shown = selected === undefined ? undefined : (state.detail ?? heldDetail.current);
   // The row the detail is about, for the `?` that says what kind of thing it
   // is: the detail itself is text the worker built and carries no kind.
   // A copy the tree leaves out is shown by the row of the copy it stands behind; its
@@ -2295,11 +2335,23 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
   // own curated fields, which the worker knows nothing of; a UEFI node's is the
   // header the worker read back.
   const meShown = meFocus === undefined ? undefined : meNodeAt(meRoots, meFocus);
+  // What the details show, which also decides whether they are folded away (`detailSplitProps`).
+  const shownDetail =
+    meShown !== undefined
+      ? meDetail(meShown)
+      : shown === undefined
+        ? EMPTY_DETAIL
+        : withCatalogueName(
+            shown.detail,
+            firmwareNodeAt(roots ?? [], shown.node),
+            catalogue.catalogue
+          );
 
   return (
     <div
       className={`uefi-tool${searchState.isOpen ? " has-search" : ""}`}
       data-uefi-search-scope=""
+      ref={searchScope}
     >
       <div className="uefi-title-row">
         {title === undefined ? (
@@ -2384,7 +2436,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         <button
           type="button"
           className={`uefi-search-toggle${searchState.isOpen ? " is-open" : ""}`}
-          onClick={() => setSearchOpen(!searchState.isOpen)}
+          onClick={() => search.setOpen(!searchState.isOpen)}
           title={L("Look for a node by its name, its GUID or its type")}
           aria-label={L("Search the tree")}
           aria-pressed={searchState.isOpen}
@@ -2494,11 +2546,11 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
               selected === undefined ? undefined : firmwareNodeAt(roots ?? [], pathOf(selected));
             return node === undefined ? undefined : shownName(node, roots ?? []);
           })()}
-          onMode={setSearchMode}
+          onMode={search.setMode}
           onContent={(next) => {
             // An edit clears what the bar said about the field.
             setContentProblem(undefined);
-            setContentQuery(next);
+            search.setContent(next);
           }}
           patternQuery={context.patternQuery}
           problem={contentProblem}
@@ -2506,13 +2558,13 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
             recordUse("content_search");
             void contentSearch.findAll();
           }}
-          onClose={() => setSearchOpen(false)}
+          onClose={() => search.setOpen(false)}
           showsResults={contentSearch.shown}
           status={treeSearch.status}
           progress={treeSearch.progress}
           showsMeNote={meRegionKey !== undefined}
           focusToken={searchState.focusToken}
-          onQuery={setSearchQuery}
+          onQuery={search.setQuery}
           onSearch={(direction) => {
             const query = searchState.query;
             if (roots !== undefined && countsAsNewSearch(lastCountedNodeSearch.current, query)) {
@@ -2528,12 +2580,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       <div
         className="tool-split"
         ref={detailSplit}
-        data-detail-large={detailLarge ? "" : undefined}
-        style={{
-          gridTemplateRows: detailLarge
-            ? "minmax(0, 1fr) 0 0"
-            : `minmax(0, ${treeShare}fr) 6px minmax(0, ${1 - treeShare}fr)`,
-        }}
+        {...detailSplitProps(treeShare, detailLarge, shownDetail, detailReturning)}
       >
         {/* The tree and its legend are one pane of the split: the legend takes
             its room at the pane's bottom edge and the tree gives it up, so it
@@ -2653,7 +2700,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                     choose(node);
                     // What this row has decompressed, if anything: a compressed section's whole
                     // buffer. A node inside one is opened and saved by the items below.
-                    const taken = decompressedBody(node);
+                    const taken = decompressedBody(node, roots);
                     // Fix Checksum is offered only on a node whose checksum is
                     // wrong — a clean row gets no menu at all. Never inside a
                     // compressed section: the fix would be a write into a
@@ -2796,6 +2843,16 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                       // other, so the reader sees which copy of a volume or file
                       // stands for which.
                       topSwapItem(node),
+                      // help: panel.uefi.copy-name
+                      // The name as the row reads it: what a technician pastes into a search, a
+                      // report or a message.
+                      // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.treeMenuItems
+                      // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.copyNodeNameClicked
+                      { kind: "separator" },
+                      {
+                        label: L("Copy Name"),
+                        onSelect: () => void writePlainText(shownName(node, roots ?? [])),
+                      },
                       // help: panel.uefi.annotate-node
                       // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onAnnotateNode
                       // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.annotateNode
@@ -2849,17 +2906,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         <ToolDetail
           onLargeOpenedByUser={recordDetailsExpand}
           subject={meFocus ?? (shown === undefined ? undefined : pathKey(shown.node))}
-          detail={
-            meShown !== undefined
-              ? meDetail(meShown)
-              : shown === undefined
-                ? EMPTY_DETAIL
-                : withCatalogueName(
-                    shown.detail,
-                    firmwareNodeAt(roots ?? [], shown.node),
-                    catalogue.catalogue
-                  )
-          }
+          detail={shownDetail}
           placeholder={L("Select a node to see what it is.")}
           onSelectNode={(path) => void followLink(path)}
           onOutlineRange={outlineRange}
@@ -3074,8 +3121,9 @@ function TreeRow({
       data-selected={isSelected ? "" : undefined}
       data-alt={alternate}
       // Erased padding, free space and an erased pad file read grey, the whole row,
-      // the way an empty ME section does.
-      data-empty={node.isEmptySpace === true ? "" : undefined}
+      // the way an empty ME section does — and a record of Insyde's `$DMI` that a later one
+      // replaced: it is history, not the value in force.
+      data-empty={node.isEmptySpace === true || node.isReplaced === true ? "" : undefined}
       // The row's background and rail in words, so nothing it says is said by
       // colour alone (`Design/ROW_MARKS.md` §2).
       title={rowMarkTitle(marks)}

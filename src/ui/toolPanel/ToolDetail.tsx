@@ -8,6 +8,7 @@ import {
   keyTableNear,
   largeDetailKeyTable,
   largeDetailStore,
+  setLargeDetailReturning,
   toggleLargeDetail,
   useLargeDetailOf,
 } from "@/state/largeDetailStore";
@@ -28,6 +29,7 @@ import { TintedSymbol } from "@/ui/theme/TintedSymbol";
 import { type Box, playCardMotion } from "@/ui/toolPanel/cardMotion";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { detailCopyText } from "@/ui/toolPanel/detailCopy";
+import { detailHasRows } from "@/ui/toolPanel/detailFold";
 import { pressLeavesLargeDetailOpen } from "@/ui/toolPanel/largeDetailClick";
 import { largeDetailFrame, largeDetailTop } from "@/ui/toolPanel/largeDetailFrame";
 import {
@@ -86,7 +88,7 @@ export function ToolDetail({
    * What a click on a table row that stands for a node does: puts that node in
    * focus. Without it the rows are text only.
    *
-   * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableRow.follow
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#DetailTableRow.follow
    */
   readonly onSelectNode?: ((path: readonly number[]) => void) | undefined;
   /**
@@ -129,8 +131,7 @@ export function ToolDetail({
    */
   readonly onLargeOpenedByUser?: (() => void) | undefined;
 }) {
-  // @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.hasRows
-  const hasRows = detail.fields.length > 0;
+  const hasRows = detailHasRows(detail);
   // What the large view can be opened on: the rows, or the placeholder where the panel asks.
   const opens = hasRows || largeWhenEmpty;
   const paneRef = useRef<HTMLDivElement | null>(null);
@@ -171,6 +172,17 @@ export function ToolDetail({
   useEffect(() => {
     if (open) setFolding(true);
   }, [open]);
+  // While it flies back the pane stays unfolded under it, though the row it lands on has nothing
+  // to show: it folds once the card is gone. Told in a layout effect, so the split never draws
+  // folded for a frame under a card on its way back.
+  // @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailPane.swift#ToolDetailPane.foldWhileEmpty
+  const returning = folding && !open;
+  useLayoutEffect(() => {
+    const pane = paneRef.current;
+    if (!returning || pane === null) return;
+    setLargeDetailReturning(pane, true);
+    return () => setLargeDetailReturning(pane, false);
+  }, [returning]);
   useScrollToTopOnSubject(paneRef, subject, hasRows);
 
   // A link followed from the card closes it, and goes where it points.
@@ -700,7 +712,7 @@ function DetailBody({
 }) {
   const termButton = useRef<HTMLSpanElement | null>(null);
   const [termShown, setTermShown] = useState(false);
-  const hasRows = detail.fields.length > 0;
+  const hasRows = detailHasRows(detail);
 
   // The popover belongs to the row it was opened for: moving to another row
   // with it up would leave a sentence about the row that is gone.
@@ -932,33 +944,27 @@ export function DetailFields({
 }
 
 /**
- * A row's `?`: the quiet glyph the panels' own help buttons carry, named with the words
- * the panel put on the help. An arrow over it, not the text's I-beam: a pointer on the
- * button is on something to press, not on text to select.
+ * A row's (i), a field's and a table row's alike: in a link's colour, because it opens the
+ * row's explanation, and named with the words the panel put on the help. An arrow over
+ * it, not the text's I-beam: a pointer on the button is on something to press, not on
+ * text to select.
  *
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldRow.makeInfoButton
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldRow.showHelp
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolInfoButton
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#DetailTableRow.infoImage
  */
 function HelpRowButton({
   help,
   onHelp,
-  variant = "help",
 }: {
   readonly help: FieldHelp;
   readonly onHelp: ((help: FieldHelp, button: HTMLElement) => void) | undefined;
-  /**
-   * A field's `?` in the glyph's quiet colour, or a table row's (i) in the link colour.
-   *
-   * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableRow.infoImage
-   */
-  readonly variant?: "help" | "info";
 }) {
   return (
     <button
       type="button"
       className="tool-detail-row-help"
-      data-info={variant === "info" ? "" : undefined}
       aria-label={help.buttonName}
       title={help.buttonTooltip}
       onClick={(event) => onHelp?.(help, event.currentTarget)}
@@ -1053,6 +1059,8 @@ function PicturePreview({ bytes, mime }: { readonly bytes: Uint8Array; readonly 
       <img
         ref={imgRef}
         className="tool-detail-picture-img"
+        // The picture is no file to drag: a drag of it would read as files from another app.
+        draggable={false}
         src={url}
         alt={L("Picture preview")}
         onLoad={onImageLoad}
@@ -1096,7 +1104,7 @@ export function forgetTableFolds(): void {
  * broken after an underscore, where its words end. The break opportunities are
  * elements, so what is selected and copied is the name as it is.
  *
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#WrappedCell
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#WrappedCell
  */
 function breakingAtUnderscores(text: string): ReactNode {
   if (!text.includes("_")) return text;
@@ -1118,8 +1126,8 @@ function breakingAtUnderscores(text: string): ReactNode {
  * between nothing — or, wrapping, its floor (`.tool-detail-grid-cell[data-wraps]`) — and
  * its widest cell: the last column, or the wrapping one.
  *
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableView.fit
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableView.narrowestWrap
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#DetailTableView.fit
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#DetailTableView.narrowestWrap
  * @upstream-differs the browser's grid gives the wrapping column what the others leave,
  * where upstream works the width out at each layout
  */
@@ -1151,7 +1159,7 @@ export function gridColumns(count: number, wraps: number | undefined): string {
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.addTable
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.makeTableBody
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableView
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#DetailTableView
  * @upstream-differs a cap on the last column's width, where upstream's compression priority
  * makes it give way to whatever the list leaves
  */
@@ -1287,12 +1295,11 @@ function DetailTableView({
               {
                 // The row's (i), right after the text of its column: the words behind the
                 // row — what a value or an event means in full.
-                // @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableRow.infoColumn
-                // @upstream Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#DetailTableRow.onInfo
+                // @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#DetailTableRow.infoColumn
+                // @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#DetailTableRow.onInfo
                 at !== infoColumn || info === undefined ? null : (
                   <HelpRowButton
                     help={info}
-                    variant="info"
                     onHelp={(help, anchor) => setShownInfo({ help, anchor, rows: table.rows })}
                   />
                 )
@@ -1448,13 +1455,13 @@ function DetailTableView({
  * panel put behind it — for the EC run-time data, what the value means in full. The
  * shape is the help popovers' own, as a setting's in the ME panel.
  *
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover.help
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover.init
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover.show
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift#UEFIFieldHelpPopover.makeContent
- * @upstream-differs beside the table that opens it, which every panel shares, rather than in
- * the UEFI panel's own module
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.help
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.init
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.show
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.makeContent
+ * @upstream-differs no links under the words: upstream's lead to the code that writes and reads a
+ * value, which is the code-analysis service's (the owner's decision, 2026-12-10)
  */
 // help: panel.uefi.ec-runtime-data
 function FieldHelpPopover({

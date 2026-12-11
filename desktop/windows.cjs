@@ -84,6 +84,7 @@ function structureOf(entries, project) {
  *
  * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#AppTabState
  * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#NotesState
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#WindowState.appTabs
  */
 function tabEntry({ id, frame, window, selected, ...rest }) {
   return {
@@ -222,6 +223,11 @@ function register({
    *
    * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.openAppTabs
    * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.openNotesWindow
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openAppTabWindows
+   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.appTabs
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentWindowIfMade
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade
+   * @upstream-differs one list of the kinds made, where upstream asks each kind whether it was made
    */
   function ownTabs() {
     return [...own.entries()]
@@ -445,6 +451,8 @@ function register({
    * frame its own window is kept with, which a tab standing alone resized keeps too.
    *
    * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.giveOwnSize
+   * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.ownSizeKey
+   * @upstream-differs kept by kind in one record, where upstream gives each kind a defaults key
    */
   function ownSizeOf(kind) {
     const kept = framesOfOwn()[kind];
@@ -790,7 +798,9 @@ function register({
     const holding = await Promise.all(
       windows.map((window) => callBriefly(window, "holdsAnything"))
     );
-    if (!holding.some((one) => one === true)) return true;
+    // The Annotations, Agent or CPUID Lookup tab is something a project would keep as well.
+    // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.sessionHoldsAnything
+    if (!holding.some((one) => one === true) && ownTabs().length === 0) return true;
     const answer = await call(issuer, "askSaveSession");
     if (answer === "save") return (await saveAsProject(issuer, suggestedName)).ok === true;
     if (answer !== "discard") return false;

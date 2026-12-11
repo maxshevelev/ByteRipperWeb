@@ -301,7 +301,8 @@ export class AgentPlace {
    * The label with the id, for a sentence the agent reads: it names the document to the person by
    * the first and to a tool by the second.
    *
-   * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.named
+   * @upstream-differs upstream keeps it on `AgentDocument`, a protocol of the code-analysis service's
+   * `AgentDocuments` package, which is not ported; here it stays on the place
    */
   get named(): string {
     return this.label === "" || this.label === this.id ? this.id : `${this.label} (${this.id})`;

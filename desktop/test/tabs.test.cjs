@@ -525,6 +525,7 @@ test("Move Tab to New Window carries the tab, alive, into a frame of its own", (
 });
 
 // @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.keepOwnSize
+// @upstream ByteRipperTests/CPUIDLookupWindowTests.swift#CPUIDLookupWindowTests.testTakenOutTheTabTakesTheWindowsOwnSize
 test("an app tab taken out into a window takes the size its own window last had", () => {
   const { electron, frames, page } = setUp();
   const kept = new Map([["agent", { width: 720, height: 600 }]]);

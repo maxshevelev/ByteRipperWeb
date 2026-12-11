@@ -91,7 +91,7 @@ import { fixChecksumAnswer, uefiChecksums } from "@/tools/uefi/agent/uefiAgentCh
 import { uefiDMI } from "@/tools/uefi/agent/uefiAgentDMI";
 import { type FindInNodeParams, findInNode } from "@/tools/uefi/agent/uefiAgentFind";
 import { areasIn, locateIn, place, placesJson } from "@/tools/uefi/agent/uefiAgentLocator";
-import { uefiNodeData } from "@/tools/uefi/agent/uefiAgentNodeData";
+import { nodePattern, uefiNodeData } from "@/tools/uefi/agent/uefiAgentNodeData";
 import { runUefiAgentQuery, uefiNodeReadsLenovoDMI } from "@/tools/uefi/agent/uefiAgentQueries";
 import { refs } from "@/tools/uefi/agent/uefiAgentRefs";
 import { regionScan } from "@/tools/uefi/agent/uefiAgentRegions";
@@ -102,6 +102,11 @@ import { acerDMIRowText } from "@/tools/uefi/uefiAcerDMIDetail";
 import { appleDMIRowText } from "@/tools/uefi/uefiAppleDMIDetail";
 import { type ContentSearchResult, runContentSearch } from "@/tools/uefi/uefiContentSearch";
 import { hpDMIRowText } from "@/tools/uefi/uefiHPDMIDetail";
+import {
+  insydeDMIRecordRowText,
+  insydeDMIRowText,
+  insydeRecordIsReplaced,
+} from "@/tools/uefi/uefiInsydeDMIDetail";
 import {
   decodableBlockOf,
   encodingRole,
@@ -429,6 +434,25 @@ function appleDMIWireFields(node: UEFINode): { valueRow?: string; isAppleDMIArea
 }
 
 /**
+ * Insyde's `$DMI` store says the product and the system serial it writes, a record of it the
+ * field it writes and its value; a record a later one replaced is drawn grey.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeDisplay.swift#UEFITreeDisplay.baseName
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.outlineView
+ * @upstream-differs the panel holds no bytes, so the worker reads the rows and the flag
+ */
+function insydeDMIWireFields(node: UEFINode): { valueRow?: string; isReplaced?: true } {
+  if (node.kind !== "insydeDMIStore" && node.kind !== "insydeDMIRecord") return {};
+  const reader = readerFor(node);
+  if (reader === undefined) return {};
+  if (node.kind === "insydeDMIStore") return { valueRow: insydeDMIRowText(node, reader) };
+  return {
+    valueRow: insydeDMIRecordRowText(node, reader),
+    ...(insydeRecordIsReplaced(node, reader) ? { isReplaced: true as const } : {}),
+  };
+}
+
+/**
  * HP's area of each store, read once. Every entry under HP's GUID asks for its store's area,
  * and the whole tree crosses the wire on every reveal: read afresh each time, a store of eight
  * hundred entries was read eight hundred times over, seconds per reveal. Emptied with the
@@ -467,6 +491,7 @@ const wireNode = (node: UEFINode, store?: UEFINode): WireNode => ({
   ...(node.kind === "panasonicDMIStore" && readerFor(node) !== undefined
     ? { valueRow: panasonicDMIRowText(node, readerFor(node) as ImageReader) }
     : {}),
+  ...insydeDMIWireFields(node),
   ...lenovoWireFields(node, store),
   hiddenCopies: hiddenCopiesOf(node),
   isEmptySpace: isEmptySpace(node),
@@ -1143,6 +1168,17 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
             switch (request.query) {
               case "uefi_node_data":
                 return { answer: uefiNodeData(tree, args) };
+              // The pattern `find_bytes` takes from a node's bytes: the bytes and which of them may
+              // be anything, for the page to search the document or the tree with.
+              //
+              // @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentNodeData.swift#UEFIAgentNodeData.pattern
+              case "uefi_find_pattern": {
+                const found = nodePattern(tree, args);
+                return {
+                  answer:
+                    found === undefined ? null : { bytes: [...found.bytes], wild: found.isWild },
+                };
+              }
               case "variable_rows":
                 return { rows: variableRows(tree) };
               // Where the parts of the image are, and where ranges of the file fall in them: what

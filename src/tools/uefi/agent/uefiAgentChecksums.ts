@@ -19,6 +19,7 @@ import {
   reachable,
   unknownNode,
 } from "@/tools/uefi/agent/uefiAgentTree";
+import { ownName } from "@/tools/uefi/uefiTreeDisplay";
 
 /**
  * Every checksum of an image checked at once, for an agent: what the panel's red flags say,
@@ -309,7 +310,42 @@ export function fixChecksumAnswer(tree: AgentTree, args: AgentArguments): Json {
       `The checksums of ${nodeIdText(id)} already check out; nothing to write.`
     );
   }
-  return {
+  const answer: { [key: string]: Json } = {
     writes: repairs.map((one) => ({ offset: one.offset, bytes: hexByteText(one.bytes) })),
   };
+  // A node inside a volume a file holds changes that file's body: its data checksum, right before,
+  // is wrong after. Named in the answer — `all: true` under it puts the chain right — rather than
+  // left for the agent to report the image as fixed.
+  const outer = allNodes(tree).filter(
+    (other) =>
+      other.space.length === 0 &&
+      other.id.length > 0 &&
+      nodeIdText(other.id) !== nodeIdText(id) &&
+      carriesChecksum(other) &&
+      isUnder(id, other.id)
+  );
+  const whole = outer.length === 0 ? undefined : tree.reader.bytes(tree.reader.all);
+  if (whole !== undefined) {
+    const before = new Set(
+      outer
+        .filter((node) => tree.repairs(node, node.id, tree.reader).length > 0)
+        .map((node) => nodeIdText(node.id))
+    );
+    const copy = Uint8Array.from(whole);
+    for (const repair of repairs) copy.set(repair.bytes, repair.offset);
+    const after = new ImageReader(sourceOver(copy));
+    const broken = outer.filter(
+      (node) => !before.has(nodeIdText(node.id)) && tree.repairs(node, node.id, after).length > 0
+    );
+    if (broken.length > 0) {
+      answer.outer_now_wrong = broken.map((node) => ({
+        id: nodeIdText(node.id),
+        name: ownName(node) ?? node.name,
+      }));
+      answer.note =
+        "The fix changed the body of the files that hold this node, so their checksums are " +
+        "wrong now; `uefi_fix_checksum` with `all: true` and the outermost of them as `node` puts the chain right.";
+    }
+  }
+  return answer;
 }

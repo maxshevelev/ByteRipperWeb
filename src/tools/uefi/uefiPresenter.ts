@@ -8,6 +8,7 @@ import {
 } from "@/firmware/uefi/rootLayout";
 import { displayName, type NameText } from "@/firmware/uefi/uefiNode";
 import type { RebuildTarget } from "@/firmware/uefi/uefiRebuild";
+import { type OwnNameNode, ownName } from "@/tools/uefi/uefiTreeDisplay";
 import type { ZoneMap } from "@/tools/zone";
 
 /**
@@ -63,7 +64,10 @@ const PART_SEPARATOR = "#";
  * parsed one once its ranges are written as pairs.
  */
 export interface CompressedSectionNode {
+  /** Where the row is in the tree, where the caller has it: what finds its module's name. */
+  readonly id?: readonly number[] | undefined;
   readonly kind: string;
+  readonly subtype?: number | undefined;
   readonly name: string;
   readonly nameText?: NameText | undefined;
   readonly header: readonly [number, number];
@@ -184,7 +188,10 @@ export interface CompressionHolder {
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.decompressedBody
  */
-export function decompressedBody(node: CompressedSectionNode): DecompressedBody | undefined {
+export function decompressedBody(
+  node: CompressedSectionNode,
+  roots?: readonly PartNamedNode[]
+): DecompressedBody | undefined {
   const children = node.children ?? [];
   const opened = children.some((child) => !sameSpace(child.space, node.space));
   const closed = node.compression?.decodes === true && node.isExpandable && children.length === 0;
@@ -200,7 +207,7 @@ export function decompressedBody(node: CompressedSectionNode): DecompressedBody 
       space: [...node.space, node.header[0]],
       layout: IMAGE_LAYOUT,
       suggestedName: "BIOS region.bin",
-      partName: partName(node, true),
+      partName: partName(node, true, roots),
       saveTitle: L("Save Assembled BIOS Region as…"),
       openTitle: L("Open Assembled BIOS Region"),
     };
@@ -225,7 +232,7 @@ export function decompressedBody(node: CompressedSectionNode): DecompressedBody 
     // section, a stretch of flash out of the BIOS image the AMD PSP inflates.
     layout: node.kind === "section" ? DECOMPRESSED_BODY_LAYOUT : IMAGE_LAYOUT,
     suggestedName: `${marked}.bin`,
-    partName: partName(node, true),
+    partName: partName(node, true, roots),
     saveTitle: L("Save Decompressed Body as…"),
     openTitle: L("Open Decompressed Body"),
   };
@@ -284,19 +291,104 @@ export function contentOf(node: CompressedSectionNode & ZonedNode): NodeContent 
  * are two different stretches of bytes. Nothing else: not the dump's name, which the panel's
  * link names, and not what was done to the bytes, which the codec's badge on the pill says.
  *
- * `body` is English in every language, as it is in a saved file's name: the name is the
- * file's, and a file's name is not translated.
+ * A section of a module's file is named after the module first, since `Raw` or `PE32 image`
+ * alone is the same in every module: `SecCore ▸ PE32`, `AmdSpiRom ▸ Raw`. Its body is the
+ * section the tree shows, an image type shortened to its format; the whole section, header
+ * and all, says `with header`. That needs the tree's `roots` to find the file.
+ *
+ * `body` and `with header` are English in every language, as in a saved file's name: the
+ * name is the file's, and a file's name is not translated.
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.partName
- * @upstream-differs the language in force, as `displayName` has it, where upstream takes one
+ * @upstream-differs the language in force, as `displayName` has it, where upstream takes one;
+ * the tree's roots where upstream takes the image
  */
 export function partName(
-  node: Pick<ZonedNode, "name" | "nameText" | "header">,
-  body = false
+  node: PartNamedNode,
+  body = false,
+  roots?: readonly PartNamedNode[]
 ): string {
-  const shown = displayName(node);
+  const shown = fileName(node) ?? displayName(node);
   const name = shown.length === 0 ? L("Node") : shown;
+  if (node.kind === "section" && node.id !== undefined && roots !== undefined) {
+    const module = moduleName(node.id, roots);
+    if (module !== undefined) {
+      const section = imageFormat(node) ?? name;
+      return `${module} ▸ ${section}${body || !hasHeader(node) ? "" : " with header"}`;
+    }
+  }
   return body && hasHeader(node) ? `${name} body` : name;
+}
+
+/** What `partName` reads off a row of the tree — a wire node has it. */
+export interface PartNamedNode {
+  readonly id?: readonly number[] | undefined;
+  readonly kind?: string | undefined;
+  readonly subtype?: number | undefined;
+  readonly name: string;
+  readonly nameText?: NameText | undefined;
+  readonly header: readonly [number, number];
+  readonly children?: readonly unknown[] | undefined;
+}
+
+/**
+ * The name of the FFS file at or above node `id`, as the tree shows it; nothing when there
+ * is none or it has no name.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.moduleName
+ */
+export function moduleName(
+  id: readonly number[],
+  roots: readonly PartNamedNode[]
+): string | undefined {
+  // The chain from the top down to the node, so that the nearest file above it is the last
+  // one on the way.
+  let nodes: readonly PartNamedNode[] = roots;
+  let nearest: PartNamedNode | undefined;
+  for (const index of id) {
+    const node = nodes[index];
+    if (node === undefined) break;
+    if (node.kind === "file") nearest = node;
+    nodes = (node.children ?? []) as readonly PartNamedNode[];
+  }
+  if (nearest === undefined) return undefined;
+  const name = fileName(nearest) ?? displayName(nearest);
+  return name.length === 0 ? undefined : name;
+}
+
+/**
+ * A file's name as the tree shows it ahead of its header's: the text of its Name section,
+ * found inside a compressed section too. A PEIM whose Name section is compressed has none on
+ * its header, and the parser names it by its type — `PEIM` — which every such module shares.
+ * Nothing for a node that is not a file, or a file with no Name section.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.fileName
+ */
+function fileName(node: PartNamedNode): string | undefined {
+  if (node.kind !== "file") return undefined;
+  return ownName({ kind: "file", children: node.children as readonly OwnNameNode[] | undefined });
+}
+
+/**
+ * An image section's format, `PE32`, `PIC`, `TE`; nothing for any other.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.imageFormat
+ */
+export function imageFormat(node: {
+  readonly kind?: string | undefined;
+  readonly subtype?: number | undefined;
+}): string | undefined {
+  if (node.kind !== "section") return undefined;
+  switch (node.subtype) {
+    case 0x10:
+      return "PE32";
+    case 0x11:
+      return "PIC";
+    case 0x12:
+      return "TE";
+    default:
+      return undefined;
+  }
 }
 
 /** Whether `node` has a header, so that its body is less than the node. */
@@ -486,7 +578,7 @@ export function nodeOpen(
     ...(rebuild === undefined ? {} : { rebuild }),
     // A picture or a sound saves as what it is, so the file opens in a viewer or a player.
     suggestedName: `${fileNameOf(node.name, "node")}${decompressed}${suffix}.${extensionOf(node)}`,
-    partName: partName(node, body),
+    partName: partName(node, body, roots),
     menuTitle: title,
   };
 }

@@ -5,7 +5,8 @@
 // pipe (Windows) or a socket (`agent-endpoint.cjs`). This copies bytes between the two and
 // does nothing else. It reads a message only for its `id`: to answer for the app when there is
 // no app to pass it to, and to know which requests the app had not answered yet when it went
-// (Design/PORT_AGENT.md).
+// (Design/PORT_AGENT.md). While the app is away it answers the handshake and the tools list itself,
+// with no tools, and tells the client its list changed when the app comes (`relayStandIn.cjs`).
 //
 // **It outlives the app.** A client starts this process once and keeps it for the whole
 // conversation, and the app may be quit and opened again in the middle of one. So when the app
@@ -30,6 +31,7 @@ const {
   NOT_STARTED_MESSAGE,
   UNAVAILABLE_MESSAGE,
 } = require("./agent-endpoint.cjs");
+const standIn = require("./relayStandIn.cjs");
 
 /** How long to wait for the app's endpoint after launching the app. */
 const LAUNCH_WAIT_MS = 10_000;
@@ -113,6 +115,18 @@ const launches = launchesApp();
 /** Why there is nothing to talk to: the service is off — or, from a relay that does not start the app, the app may simply not be open. */
 const unavailableMessage = launches ? UNAVAILABLE_MESSAGE : NOT_STARTED_MESSAGE;
 
+/**
+ * The app's instructions from the last handshake this relay passed on, kept on disk: the session a
+ * stand-in opens keeps them.
+ */
+const kept = standIn.instructionsCache(standIn.instructionsFile(address));
+
+/**
+ * Whether the client has said anything yet. When it has, and the app then comes, the client's list
+ * is the stand-in's empty one — or the app's from before it went: it is told to ask again.
+ */
+let clientSpoke = false;
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The app's end of the conversation, undefined while there is no app to talk to. */
@@ -191,6 +205,17 @@ function writeToClient(data) {
   }
 }
 
+/**
+ * Answers `line` for the app while it is away: the handshake and the tools list the relay gives
+ * itself (`relayStandIn.cjs`), anything else with the reason.
+ */
+function answerWhileAway(line, id) {
+  const instructions = standIn.instructions(kept.load(), unavailableMessage);
+  const answer = standIn.answer(line, standIn.STAND_IN_INFO, instructions);
+  if (answer !== undefined) writeToClient(answer);
+  else if (id !== undefined) answerUnavailable(id);
+}
+
 /** The answer to one request when there is no app to pass it to: the reason, so the client shows the person something they can act on instead of a timeout. */
 function answerUnavailable(id) {
   writeToClient(
@@ -225,11 +250,18 @@ const outlivesTheApp = !runsFromTemporaryFolder();
 /** Takes a socket as the app's end: its answers go to the client, and when it goes, the relay waits for the app again. */
 function adopt(socket) {
   upstream = socket;
+  // The app came under a client that has been talking to the stand-in, or to the app before it
+  // went: its list is to be asked for again. Node runs one callback at a time, so no stand-in
+  // answer comes after this word.
+  if (clientSpoke) writeToClient(standIn.listsChanged());
   // The answers go on as the bytes they came in; the lines are read only for their ids, to
-  // strike them off `pending`.
+  // strike them off `pending`, and a handshake's for the instructions it carries.
   const answers = lineReader((line) => {
-    const id = answeredID(line.toString("utf8"));
-    if (id !== undefined) pending.delete(JSON.stringify(id));
+    const text = line.toString("utf8");
+    const id = answeredID(text);
+    if (id === undefined) return;
+    pending.delete(JSON.stringify(id));
+    kept.remember(text);
   }, MAX_ANSWER_BYTES);
   socket.on("data", (chunk) => {
     answers(chunk);
@@ -269,12 +301,17 @@ function serveClient() {
     const line = bytes.toString("utf8");
     if (line.trim().length === 0) return;
     const id = requestID(line);
+    clientSpoke = true;
     if (upstream === undefined) {
-      if (id === undefined) return;
-      answerUnavailable(id);
-      // A relay that ends with the app does not wait for one either: told why, the client is
-      // done with it, and the folder it runs from is not held open.
-      if (!outlivesTheApp) process.stdout.end(() => process.exit(0));
+      // A relay that ends with the app does not stand in for it: told why, the client is done
+      // with it, and the folder it runs from is not held open.
+      if (!outlivesTheApp) {
+        if (id === undefined) return;
+        answerUnavailable(id);
+        process.stdout.end(() => process.exit(0));
+        return;
+      }
+      answerWhileAway(line, id);
       return;
     }
     // On the list before it is written: if the app goes now, the socket's close answers it.

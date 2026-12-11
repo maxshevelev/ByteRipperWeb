@@ -2,31 +2,38 @@ import { Fragment } from "react";
 import { L } from "@/core/localization/localization";
 import type { MicrocodeVendor } from "@/tools/fit/microcodeCatalogue";
 import { type FITProcessorGroup, processorGroups } from "@/tools/fit/processorNames";
-import { HelpPopover } from "@/ui/help/HelpPopover";
-import { HelpPopoverLayout } from "@/ui/help/HelpPopoverLayout";
+import { ToolPanelInfoButton } from "@/ui/toolPanel/ToolPanelInfoButton";
+import {
+  ToolPanelPopover,
+  ToolPanelPopoverProse,
+  ToolPanelPopoverScrolling,
+} from "@/ui/toolPanel/ToolPanelPopover";
 
 /**
  * The processors behind one CPUID of a microcode, where a reader of the FIT
  * panel or the microcode form asks for them: a popover off the `ⓘ` after the
- * CPUID.
+ * CPUID, beside it.
  *
  * They are not rows of the tree, because they are not part of the update — only
  * what a published table of brand names says about who runs it. The shape is
- * every help popover's (`HelpPopoverLayout`): the CPUID as the title; under it,
- * what the table says of its group — the code names, the product families, the
- * cores, the stepping, the segments; then the models with the S-SPECs they were
- * sold under. A CPUID of several groups says each over its own models instead:
- * two groups may share a code name, and a head that listed both would not say
- * whose models are whose. All of it is text to select and copy, the title too.
- *
- * Ported from `Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift`.
+ * every information popover's (`ToolPanelPopover`): the CPUID as the title;
+ * under it, what the table says of its group — the code names, the product
+ * families, the cores, the stepping, the segments; then the models with the
+ * S-SPECs they were sold under. A CPUID of several groups says each over its own
+ * models instead: two groups may share a code name, and a head that listed both
+ * would not say whose models are whose. All of it is text to select and copy,
+ * the title too.
  *
  * @upstream Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover
  * @upstream Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.group
  * @upstream Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.show
- * @upstream Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.makeContent
- * @upstream-differs a React component over the shared `HelpPopover`, rendered by its owner while
- * it is open, rather than a controller presented off a rect of a text view
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.loadView
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.isShown
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.close
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.popoverDidClose
+ * @upstream-differs a React component over the shared `ToolPanelPopover`, rendered by its owner
+ * while it is open — which is being shown — and closed by its owner stopping, rather than a
+ * controller presented off a view and let go of when its popover closes
  */
 export function FitProcessorsPopover({
   group,
@@ -38,7 +45,6 @@ export function FitProcessorsPopover({
   readonly anchor: HTMLElement | null;
   readonly onClose: () => void;
 }) {
-  const title = L("CPUID %1$@", group.cpuid);
   // The CPUIDs its microcode also serves (the update's extended signature
   // table) are said under what the table says of the group.
   // help: fit.processors
@@ -50,11 +56,12 @@ export function FitProcessorsPopover({
     .filter((one) => one !== undefined && one.length > 0)
     .join("\n");
   return (
-    <HelpPopover anchor={anchor} label={title} onClose={onClose}>
-      <HelpPopoverLayout title={title} note={note}>
+    <ToolPanelPopover anchor={anchor} title={L("CPUID %1$@", group.cpuid)} onClose={onClose}>
+      {note.length === 0 ? null : <ToolPanelPopoverProse text={note} said={false} />}
+      <ToolPanelPopoverScrolling>
         <ProcessorList group={group} />
-      </HelpPopoverLayout>
-    </HelpPopover>
+      </ToolPanelPopoverScrolling>
+    </ToolPanelPopover>
   );
 }
 
@@ -100,33 +107,31 @@ function ProcessorList({ group }: { readonly group: FITProcessorGroup }) {
 }
 
 /**
- * The `ⓘ` that opens the popover, wherever a CPUID has one: the panel's info
- * glyph in a CPUID's weight and the colour of a link — which it is. On a
- * selected row it takes the selection's text colour (the stylesheet's), where
- * the link's blue would be lost. It is a button with no text of its own, so a
- * copy of the words around it leaves it out.
+ * The `ⓘ` that opens the popover, wherever a CPUID has one: the panel's own (i)
+ * (`ToolPanelInfoButton`), as a module's is in the UEFI tree, between the
+ * CPUID and its code names.
  *
- * @upstream Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.infoImage
- * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.infoMark
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDPlate.infoButtons
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.infoRoom
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.infoLine
+ * @upstream-differs the button stands in the line's own text, where upstream's is laid over the
+ * room an empty attachment keeps for it in a text view
  */
-export function ProcessorsInfoMark({ onOpen }: { readonly onOpen: (anchor: HTMLElement) => void }) {
+export function ProcessorsInfoMark({
+  onOpen,
+  inert = false,
+}: {
+  readonly onOpen: (anchor: HTMLElement) => void;
+  /** A line fading out: drawn, but no stop for the keyboard. */
+  readonly inert?: boolean;
+}) {
   return (
-    <button
-      type="button"
-      className="fit-info-mark"
-      aria-label={L("Processors")}
-      title={L("Show the processors with this CPUID")}
-      onClick={(event) => {
-        // The mark is the CPUID's, not the row's: it chooses nothing.
-        event.stopPropagation();
-        onOpen(event.currentTarget);
-      }}
-      onDoubleClick={(event) => event.stopPropagation()}
-    >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M8 1.8a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4ZM8 7.2v4M8 4.8v.02" />
-      </svg>
-    </button>
+    <ToolPanelInfoButton
+      name={L("Processors")}
+      tooltip={L("Show the processors with this CPUID")}
+      onOpen={onOpen}
+      inert={inert}
+    />
   );
 }
 

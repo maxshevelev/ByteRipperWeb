@@ -103,6 +103,7 @@
 "a compressed section" = "einer komprimierten Section";
 "A cut has to fall inside the file, past its first byte." = "Der Schnitt muss innerhalb der Datei liegen, hinter ihrem ersten Byte.";
 "A FIT needs at least one microcode entry." = "Eine FIT braucht mindestens einen Microcode-Eintrag.";
+"A PEI dependency expression cannot use %1$@ (at %2$@)." = "Ein PEI-Abhängigkeitsausdruck darf %1$@ nicht verwenden (bei %2$@).";
 "A second header entry, where there may be only one" = "Ein zweiter Kopfeintrag, obwohl es nur einen geben darf";
 "Access width" = "Zugriffsbreite";
 "Actual Size" = "Tatsächliche Größe";
@@ -179,6 +180,12 @@
 "Shortcuts" = "Kurzbefehle";
 "Show only the commands whose name contains this text" = "Nur die Befehle zeigen, deren Name diesen Text enthält";
 "The app's own shortcuts: those of a Mac app where the system has one. Changing a shortcut switches to the custom profile, based on this one; the shortcuts already changed there are kept." = "Die Kurzbefehle des Programms; wo das System eine übliche Belegung hat, gilt diese. Wird ein Kurzbefehl geändert, wechselt das Programm zum benutzerdefinierten Profil auf Grundlage dieses Profils; die dort bereits geänderten Kurzbefehle bleiben erhalten.";
+"The dependency expression ends inside a GUID at %1$@." = "Der Abhängigkeitsausdruck endet innerhalb einer GUID bei %1$@.";
+"The dependency expression has bytes after END (%1$@)." = "Nach END folgen im Abhängigkeitsausdruck noch Bytes (%1$@).";
+"The dependency expression has no END." = "Dem Abhängigkeitsausdruck fehlt END.";
+"The dependency expression leaves values on the stack (%1$@)." = "Im Abhängigkeitsausdruck bleiben Werte auf dem Stapel (%1$@).";
+"The dependency expression needs more operands at %1$@." = "Dem Abhängigkeitsausdruck fehlen Operanden bei %1$@.";
+"The dependency expression uses %1$@ at %2$@; it belongs only at its start." = "Der Abhängigkeitsausdruck verwendet %1$@ bei %2$@; die Operation ist nur am Anfang zulässig.";
 "This shortcut cannot be assigned in the browser: the browser uses it itself." = "Dieser Kurzbefehl lässt sich im Browser nicht zuweisen, weil der Browser ihn selbst verwendet.";
 "The menu commands and their shortcuts. Double-click a shortcut to type a new one." = "Die Menübefehle und ihre Kurzbefehle. Auf einen Kurzbefehl doppelklicken, um einen neuen einzugeben.";
 "The shortcuts of HxD for Windows: F3 and Shift+F3 find the next and the previous match, Ctrl+G goes to an address, Ctrl+B pastes over the bytes; Ctrl+V inserts, and Del and Backspace delete — these shift the rest of the file and ask first, unless that is turned off in General. Changing a shortcut switches to the custom profile, based on this one; the shortcuts already changed there are kept." = "Die Kurzbefehle von HxD für Windows: F3 und Umschalt+F3 suchen den nächsten und den vorherigen Treffer, Strg+G springt zu einer Adresse, Strg+B setzt Daten über die vorhandenen Bytes ein. Strg+V fügt ein, Entf und die Rücktaste löschen; diese Befehle verschieben den Rest der Datei und fragen vorher nach, sofern das unter „Allgemein“ nicht ausgeschaltet ist. Wird ein Kurzbefehl geändert, wechselt das Programm zum benutzerdefinierten Profil auf Grundlage dieses Profils; die dort bereits geänderten Kurzbefehle bleiben erhalten.";
@@ -189,6 +196,7 @@
 "Type a new shortcut for this command" = "Einen neuen Kurzbefehl für diesen Befehl eingeben";
 "Type a shortcut…" = "Kurzbefehl drücken…";
 "Type the new shortcut for “%1$@”. ⌫ removes it; Esc cancels." = "Den neuen Kurzbefehl für „%1$@“ drücken. ⌫ entfernt ihn, Esc bricht ab.";
+"Unknown dependency operation %1$@ at %2$@." = "Unbekannte Operation im Abhängigkeitsausdruck: %1$@ bei %2$@.";
 "Which keyboard shortcuts the menus answer to" = "Auf welche Kurzbefehle die Menüs reagieren";
 "Write and erase clock" = "Takt für Schreiben und Löschen";
 "Fast read clock" = "Takt für Fast Read";
@@ -469,6 +477,7 @@
 "Contents" = "Inhalt";
 "Copy" = "Kopieren";
 "Copy File Name" = "Dateinamen kopieren";
+"Copy Name" = "Namen kopieren";
 "Copy hex size" = "Größe als Hex kopieren";
 "Copy offset" = "Offset kopieren";
 "Copy offset %1$@" = "Offset %1$@ kopieren";
@@ -1276,8 +1285,8 @@
 "Command" = "Befehl";
 "Configuration for:" = "Konfiguration für:";
 "Configuration text" = "Konfigurationstext";
-"Copied." = "Kopiert.";
-"Copy the text above to the clipboard" = "Den Text oben in die Zwischenablage kopieren";
+"Copied" = "Kopiert";
+"Copy to the clipboard" = "In die Zwischenablage kopieren";
 "Log records" = "Ereignisse des Protokolls";
 "Could not start: %1$@" = "Start nicht möglich: %1$@";
 "Enter these parameters in the client's MCP server settings." = "Diese Parameter in den MCP-Servereinstellungen des Clients eintragen.";
@@ -1985,3 +1994,34 @@
 "Read of the EC chip" = "Auslesung des EC-Chips";
 "The file did not respond." = "Die Datei hat nicht geantwortet.";
 "“%1$@” did not respond. Open it again with Open… or by dragging it in." = "„%1$@“ antwortet nicht. Öffnen Sie die Datei erneut mit „Öffnen…“ oder ziehen Sie sie ins Fenster.";
+
+/* Insyde's $DMI store (InsydeDMIStore, UEFIInsydeDMIDetail), copied word for word from upstream 5ce2282a */
+"Insyde DMI" = "Insyde DMI";
+"Insyde DMI record" = "Insyde-DMI-Datensatz";
+"In force" = "Gültig";
+"Replaced" = "Ersetzt";
+"%1$@, in force %2$@" = "%1$@, davon gültig %2$@";
+"No single record is marked in force for: %1$@. The value shown is the last record's." = "Kein einzelner Datensatz ist als gültig markiert für: %1$@. Gezeigt wird der Wert des letzten Datensatzes.";
+"Type %1$@, offset %2$@" = "Typ %1$@, Offset %2$@";
+"Records" = "Datensätze";
+"None. The firmware keeps the values of its own SMBIOS tables." = "Keine. Die Firmware verwendet die Werte ihrer eigenen SMBIOS-Tabellen.";
+"Offset in structure" = "Offset in der Struktur";
+"Flag" = "Flag";
+"SMBIOS type" = "SMBIOS-Typ";
+"empty" = "leer";
+"BIOS vendor" = "BIOS-Hersteller";
+"BIOS release date" = "BIOS-Veröffentlichungsdatum";
+"System manufacturer" = "Systemhersteller";
+"System version" = "Systemversion";
+"System serial number" = "System-Seriennummer";
+"Board manufacturer" = "Platinenhersteller";
+"Board name" = "Platinenname";
+"Board version" = "Platinenversion";
+"Board serial number" = "Platine-Seriennummer";
+"Board asset tag" = "Inventarnummer der Platine";
+"Chassis manufacturer" = "Gehäusehersteller";
+"Chassis version" = "Gehäuseversion";
+"Chassis serial number" = "Gehäuse-Seriennummer";
+"Chassis asset tag" = "Inventarnummer des Gehäuses";
+"Chassis SKU" = "Gehäuse-SKU";
+"OEM string" = "OEM-Zeichenkette";

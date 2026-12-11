@@ -543,6 +543,34 @@ describe("empty padding", () => {
     ]);
   });
 
+  // An erased pad file is hidden with the empty padding; one holding data stays.
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/EmptyPaddingTests.swift#EmptyPaddingTests.testAnErasedPadFileIsEmptyPadding
+  it("hides an erased pad file with the empty padding", () => {
+    const empty = makeNode({
+      kind: "file",
+      subtype: 0xf0,
+      name: "Padding file",
+      header: r(0, 0x18),
+      body: r(0x18, 0x100),
+    });
+    const holding = {
+      ...empty,
+      children: [makeSpan({ kind: "padding", name: "Non-UEFI data", range: r(0x40, 0x100) })],
+    };
+    const raw = makeNode({
+      kind: "file",
+      subtype: 0x01,
+      name: "",
+      header: r(0, 0x18),
+      body: r(0x18, 0x100),
+    });
+    expect(isEmptyPadding(empty)).toBe(true);
+    expect(isEmptyPadding(holding)).toBe(false);
+    expect(isEmptyPadding(raw)).toBe(false);
+    expect(listed([empty, holding, raw], false)).toHaveLength(2);
+    expect(listed([empty, holding, raw], true)).toHaveLength(3);
+  });
+
   // A file that names itself is called that in the tree and in its detail, even where the
   // catalogue has another name for its GUID — a vendor can have given the GUID to another
   // module. The catalogue's name is a field.

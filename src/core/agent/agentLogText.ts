@@ -1,4 +1,4 @@
-import type { AgentCallRecord } from "@/core/agent/agentServer";
+import type { AgentCallRecord, AgentConnectionTag } from "@/core/agent/agentServer";
 import { jsonText, prettyText } from "@/core/agent/json";
 import { currentLanguage, L } from "@/core/localization/localization";
 import { friendlySize } from "@/core/text/byteSize";
@@ -11,10 +11,18 @@ import { friendlySize } from "@/core/text/byteSize";
  */
 
 /** @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.Column */
-export type AgentLogColumn = "time" | "tool" | "arguments" | "duration" | "size" | "result";
+export type AgentLogColumn =
+  | "time"
+  | "connection"
+  | "tool"
+  | "arguments"
+  | "duration"
+  | "size"
+  | "result";
 
 export const AGENT_LOG_COLUMNS: readonly AgentLogColumn[] = [
   "time",
+  "connection",
   "tool",
   "arguments",
   "duration",
@@ -26,6 +34,8 @@ export function columnTitle(column: AgentLogColumn): string {
   switch (column) {
     case "time":
       return L("Time");
+    case "connection":
+      return L("Slot");
     case "tool":
       return L("Tool");
     case "arguments":
@@ -71,6 +81,9 @@ export function logText(
       // A call still running has no end yet: the row says when it came in.
       return clockText(record.outcome.kind === "running" ? record.started : record.finished);
     }
+    case "connection":
+      // The slot's number alone; what is behind it is on hover and in the details.
+      return record.connection === undefined ? "" : String(record.connection.number);
     case "tool":
       return record.tool;
     case "arguments":
@@ -154,5 +167,22 @@ export function detailFields(record: AgentCallRecord, now: Date = new Date()): D
   if (record.client !== undefined) {
     fields.splice(1, 0, { label: L("Client"), value: record.client, isProblem: false });
   }
+  if (record.connection !== undefined) {
+    fields.splice(record.client === undefined ? 1 : 2, 0, {
+      label: L("Slot"),
+      value: slotText(record.connection),
+      isProblem: false,
+    });
+  }
   return fields;
 }
+
+/**
+ * A slot as the hover and the details say it: its number and what is behind it.
+ *
+ * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.slotText
+ */
+export const slotText = (connection: AgentConnectionTag): string =>
+  connection.about === undefined
+    ? String(connection.number)
+    : `${connection.number} — ${connection.about}`;

@@ -1,9 +1,10 @@
 import { type AgentArguments, AgentSchema } from "@/core/agent/agentArguments";
 import { AgentPage } from "@/core/agent/agentPage";
+import { AgentToolError } from "@/core/agent/agentTool";
 import { isObject, type Json } from "@/core/agent/json";
 import { halfOpenHexText, hexNumber } from "@/core/hexText/hexText";
 import type { ImageReader } from "@/firmware/imageReader";
-import { guidText } from "@/firmware/uefi/efiGuid";
+import { guidFromText, guidText } from "@/firmware/uefi/efiGuid";
 import { readNvramValue } from "@/firmware/uefi/nvramValue";
 import { variablesIn } from "@/firmware/uefi/nvramVariableHistory";
 import { nodeFileRange, nodeIdText, type UEFINode } from "@/firmware/uefi/uefiNode";
@@ -160,7 +161,7 @@ export const VARIABLES = {
   description:
     "The NVRAM variables the image keeps, from every VSS, VSS2, NVAR, Dell DVAR and GPNV store — " +
     "those inside compressed sections too, so the first call on a large image takes a few seconds. " +
-    "`stores` lists the stores the rows are in, with how many variables each holds. " +
+    "`stores` lists the stores the rows are in, with how many variables each holds (`variables`) and, apart from them, how many it no longer holds (`deleted`). " +
     "One row per variable: the copy that stands for it now. `copies` above 1 says the store still " +
     "keeps earlier values (`uefi_node` on the entry lists them); `deleted: true` is a variable the " +
     "store no longer holds, listed only with `deleted`. Each row: name, GUID, the store's and the " +
@@ -211,7 +212,19 @@ export function variablesAnswer(
   contentVersion: number
 ): Json {
   const name = args.optionalString("name")?.toLowerCase();
-  const guid = args.optionalString("guid")?.toUpperCase();
+  const guidArgument = args.optionalString("guid");
+  let guid: string | undefined;
+  if (guidArgument !== undefined) {
+    // Parsed, so a GUID written another way is refused rather than matching nothing and reading
+    // as "not in this image".
+    const parsed = guidFromText(guidArgument.trim());
+    if (parsed === undefined) {
+      throw new AgentToolError(
+        `\`guid\` is not a GUID: "${guidArgument}". Write it as 8C8CE578-8A3D-4F1C-9935-896185C32DD3.`
+      );
+    }
+    guid = guidText(parsed).toUpperCase();
+  }
   const store = args.optionalString("store");
   const deleted = args.bool("deleted", false);
   const limit = args.limit(80, 300);
@@ -233,10 +246,15 @@ export function variablesAnswer(
     for (const row of rows) stores.set(row.store.id, row.store);
     return [...stores.values()]
       .sort((left, right) => comparePath(left.id, right.id))
-      .map((one) => ({
-        ...one.summary,
-        variables: all.filter((row) => row.store.id === one.id).length,
-      }));
+      .map((one) => {
+        // @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentVariables.swift#UEFIAgentVariables.storeSummary
+        const held = all.filter((row) => row.store.id === one.id);
+        return {
+          ...one.summary,
+          variables: held.filter((row) => !row.isDeleted).length,
+          deleted: held.filter((row) => row.isDeleted).length,
+        };
+      });
   };
   const candidates = chosen.slice(paging.first, paging.first + limit);
   const envelope: { [key: string]: Json } = { total: chosen.length, stores: storesOf(candidates) };

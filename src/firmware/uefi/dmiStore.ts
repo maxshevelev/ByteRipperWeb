@@ -8,7 +8,8 @@ import { flattened, nodeRange, type UEFINode, type UEFINodeKind } from "@/firmwa
  * Where an image keeps the board's identity — the serial numbers, the UUID, the
  * model, the Windows key — in a store the tree reads as a row of its own: Lenovo's
  * DMI store (`lenovoDmiStore.ts`), AMI's GPNV store, ASUS's (`gpnvStore.ts`), Acer's DMI
- * area (`acerDmiStore.ts`), Panasonic's (`panasonicDmiStore.ts`), HP's `HP_MUD` variable (`hpDmiArea.ts`), the one store that
+ * area (`acerDmiStore.ts`), Panasonic's (`panasonicDmiStore.ts`), InsydeH2O's `$DMI` store
+ * (`insydeDmiStore.ts`), HP's `HP_MUD` variable (`hpDmiArea.ts`), the one store that
  * is an NVRAM entry rather than a row of its own, or Apple's SysF store (`appleDmiArea.ts`), a row
  * of its own but one the tree has for every Mac. What a bench looks for first in a dump,
  * and what can sit several levels down: in padding inside a region, or after a volume's free
@@ -19,7 +20,8 @@ import { flattened, nodeRange, type UEFINode, type UEFINodeKind } from "@/firmwa
  */
 export interface DMIStore {
   /**
-   * The row's kind: `lenovoDMIStore`, `gpnvStore`, `acerDMIStore`, `panasonicDMIStore`, or
+   * The row's kind: `lenovoDMIStore`, `gpnvStore`, `acerDMIStore`, `panasonicDMIStore`,
+   * `insydeDMIStore`, or
    * `vssEntry` for HP's
    * `HP_MUD`, `sysFStore` for Apple's.
    *
@@ -44,7 +46,8 @@ export const isDMIStore = (kind: string): boolean =>
   kind === "lenovoDMIStore" ||
   kind === "gpnvStore" ||
   kind === "acerDMIStore" ||
-  kind === "panasonicDMIStore";
+  kind === "panasonicDMIStore" ||
+  kind === "insydeDMIStore";
 
 /**
  * Every store in `nodes` and below, in file order. Only in the file: none of the formats
@@ -76,5 +79,20 @@ export function allDMIStores(nodes: readonly UEFINode[], reader?: ImageReader): 
       if (area !== undefined) apple.push({ kind: "sysFStore", range: area.store });
     }
   }
-  return [...rows, ...hp, ...apple].sort((left, right) => left.range.start - right.range.start);
+  // An Insyde `$DMI` store with no record is kept on most InsydeH2O boards beside the store that
+  // does hold the identity — Lenovo's, Acer's: it counts only where nothing else is found.
+  const emptyInsyde = inFile.filter(
+    (node) => node.kind === "insydeDMIStore" && node.children.length === 0
+  );
+  const isEmptyInsyde = (store: DMIStore): boolean =>
+    store.kind === "insydeDMIStore" &&
+    emptyInsyde.some((node) => {
+      const range = nodeRange(node);
+      return range.start === store.range.start && range.end === store.range.end;
+    });
+  const found = [...rows, ...hp, ...apple];
+  const filled = found.filter((store) => !isEmptyInsyde(store));
+  return (filled.length === 0 ? found : filled).sort(
+    (left, right) => left.range.start - right.range.start
+  );
 }

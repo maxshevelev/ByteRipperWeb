@@ -78,6 +78,15 @@ describe("a tool's arguments", () => {
     expect(message(() => args({ select: "no" }).bool("select", true))).toBeDefined();
   });
 
+  // Issue a66b9aee: a client holding an older schema sends a new flag as the string "true" or
+  // "false"; the word is taken, anything else is not.
+  // @upstream Packages/AgentKit/Tests/AgentKitTests/AgentArgumentsTests.swift#AgentArgumentsTests.testABooleanSentAsItsWordIsTaken
+  it("takes a boolean sent as its word", () => {
+    expect(args({ select: "true" }).bool("select", false)).toBe(true);
+    expect(args({ select: "False" }).bool("select", true)).toBe(false);
+    expect(message(() => args({ select: "1" }).bool("select", true))).toBeDefined();
+  });
+
   // @upstream Packages/AgentKit/Tests/AgentKitTests/AgentArgumentsTests.swift#AgentArgumentsTests.testTheSchemaOfAnObjectAllowsNothingElse
   it("describes an object as allowing nothing else", () => {
     const schema = AgentSchema.object({ path: AgentSchema.string("A file.") }, ["path"]) as {
@@ -166,5 +175,72 @@ describe("arguments a tool does not take", () => {
     expect(message(() => args({ length: "0x10000000000000000" }).exactOffset("length"))).toBe(
       'Argument `length`: expected an integer, or a string such as "0x7F3000".'
     );
+  });
+});
+
+describe("inside an argument", () => {
+  const comments = agentTool({
+    name: "comment",
+    description: "Comments.",
+    inputSchema: AgentSchema.object({
+      kind: AgentSchema.choice(["pre", "eol"], "Which."),
+      items: {
+        type: "array",
+        items: AgentSchema.object(
+          {
+            address: AgentSchema.string("Where."),
+            text: AgentSchema.string("What."),
+            kind: AgentSchema.choice(["pre", "eol"], "Which."),
+            keep: AgentSchema.boolean("Kept."),
+          },
+          ["address", "text"]
+        ),
+      },
+    }),
+    run: async () => textAnswer("written"),
+  });
+  const refusal = async (values: { [key: string]: Json }): Promise<string | undefined> => {
+    try {
+      await comments.run({
+        tool: comments.name,
+        arguments: args(values),
+        progress: () => undefined,
+        signal: { aborted: false },
+      });
+      return undefined;
+    } catch (error) {
+      return error instanceof AgentToolError ? error.message : String(error);
+    }
+  };
+
+  // `comment` for `text` erased the comment and answered ok: an item is held to its schema as the
+  // arguments are.
+  // @upstream Packages/AgentKit/Tests/AgentKitTests/AgentArgumentsTests.swift#AgentArgumentsTests.testAnItemsKeyItDoesNotTakeOrLacksIsRefused
+  it("refuses an item's key it does not take or lacks", async () => {
+    expect(await refusal({ items: [{ address: "0x10", comment: "Step" }] })).toBe(
+      "`comment`: Item 0 of `items` has `comment`, which it does not take. " +
+        "It takes: `address`, `keep`, `kind`, `text`. Nothing was done."
+    );
+    expect(await refusal({ items: [{ address: "0x10", text: "A" }, { address: "0x20" }] })).toBe(
+      "`comment`: Item 1 of `items` has no `text`, which it needs. Nothing was done."
+    );
+  });
+
+  // @upstream Packages/AgentKit/Tests/AgentKitTests/AgentArgumentsTests.swift#AgentArgumentsTests.testAWordOutsideAnEnumAndAValueOfTheWrongKindAreRefused
+  it("refuses a word outside an enum and a value of the wrong kind", async () => {
+    expect(await refusal({ kind: "Pre" })).toBe(
+      '`comment`: `kind` is "Pre"; it takes "pre", "eol".'
+    );
+    expect(await refusal({ items: [{ address: "0x10", text: "A", kind: "plate" }] })).toBe(
+      '`comment`: `kind` of Item 0 of `items` is "plate"; it takes "pre", "eol".'
+    );
+    expect(await refusal({ items: [{ address: "0x10", text: "A", keep: "true" }] })).toBe(
+      "`comment`: `keep` of Item 0 of `items` is not a boolean. Nothing was done."
+    );
+    // An argument's own kind is its reader's to check.
+    expect(await refusal({ items: { address: "0x10" } })).toBeUndefined();
+    expect(
+      await refusal({ kind: "eol", items: [{ address: "0x10", text: "", keep: true }] })
+    ).toBeUndefined();
   });
 });

@@ -268,8 +268,8 @@ export class AgentDumpTools {
       name: "survey",
       title: "Ask one question of many dumps",
       description:
-        "Runs one tool that takes `document` (`uefi_find`, `uefi_node`, `uefi_at`, `read`…) on every " +
-        "file in `folder` (or in `paths`), opening each in the background, and returns the answers " +
+        "Runs one tool that reads and takes `document` (`uefi_find`, `uefi_node`, `uefi_at`, `read`…; " +
+        "never one that changes something) on every file in `folder` (or in `paths`), opening each in the background, and returns the answers " +
         'grouped by the value at `group_by` — a dotted path into the tool\'s answer, e.g. "total", ' +
         '"matches.0.start", "values.0", "chain.-1.name" (a negative index counts from the end). Each ' +
         "group: the value, how many files gave it, and up to ten of the files; the largest groups " +
@@ -311,6 +311,13 @@ export class AgentDumpTools {
     const schema = tool?.inputSchema as { properties?: { [key: string]: Json } } | undefined;
     if (tool === undefined || schema?.properties?.document === undefined || toolName === "survey") {
       throw new AgentToolError(`\`${toolName}\` is not a tool that answers about one document.`);
+    }
+    // `survey` is a read: an edit, a tab put on screen or a file closed over a folder of dumps would
+    // be done under a read's name.
+    if (!tool.annotations.readOnly) {
+      throw new AgentToolError(
+        `\`${toolName}\` changes something; \`survey\` runs only tools that read.`
+      );
     }
     const given = args.get("arguments");
     if (

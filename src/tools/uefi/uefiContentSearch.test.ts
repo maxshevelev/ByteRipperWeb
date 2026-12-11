@@ -87,6 +87,20 @@ describe("the contents search", () => {
     expect(result.unreadSections).toEqual([]);
   });
 
+  // A search from a node, on a tree nothing has opened yet, reaches the compressed sections under
+  // it the first time (issue 4fba4adc).
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIContentSearchTests.swift#UEFIContentSearchTests.testASearchFromANodeReachesItsCompressedSectionsTheFirstTime
+  it("reaches the compressed sections under a node the first time", async () => {
+    const tree = agentTreeOver(image().bytes);
+    const volume = tree.roots.findIndex((node) => node.kind === "volume");
+    expect(volume).toBeGreaterThanOrEqual(0);
+    const first = await runContentSearch([utf16(HIDDEN)], [volume], tree, ask);
+    expect(first.total).toBe(1);
+    expect(first.buffers).toBe(1);
+    const again = await runContentSearch([ascii(HIDDEN.toLowerCase(), true)], [volume], tree, ask);
+    expect(again.buffers).toBe(first.buffers);
+  });
+
   // A compressed stream holds nothing to look for: its bytes as stored are not searched, only what
   // they decompress to.
   // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIContentSearchTests.swift#UEFIContentSearchTests.testTheBytesOfACompressedStreamAreNotSearched

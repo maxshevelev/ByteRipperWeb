@@ -14,7 +14,7 @@ import {
   heldPaneFit,
   readPaneFit,
 } from "@/state/firmwareStore";
-import { useLargeDetailOf } from "@/state/largeDetailStore";
+import { useLargeDetailOf, useLargeDetailReturningTo } from "@/state/largeDetailStore";
 import {
   cancelMicrocodeCatalogue,
   downloadMicrocode,
@@ -77,6 +77,7 @@ import { useZoneSelection } from "@/tools/toolZoneSelection";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
 import { PaneDivider } from "@/ui/shell/PaneDivider";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
+import { detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold";
 import { RowMarkIcon } from "@/ui/toolPanel/RowMarkIcon";
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { roomTarget, rowTopIn, useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
@@ -217,6 +218,8 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
   // The split this panel's details fold out of; the card open over another panel leaves it be.
   const detailSplit = useRef<HTMLDivElement>(null);
   const detailLarge = useLargeDetailOf(detailSplit);
+  // The card flying back into the details: they stay unfolded under it until it lands.
+  const detailReturning = useLargeDetailReturningTo(detailSplit);
   const park = restoredParked(context.restored);
   /**
    * The table on screen. The pane kept the one this panel last read, and no edit
@@ -260,6 +263,8 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
   const observerRef = useRef<ResizeObserver | null>(null);
   /** The table's scroller, which takes the keyboard. */
   const listElement = useRef<HTMLDivElement | null>(null);
+  // The details folding away with the keyboard in them hand it to the table.
+  useFocusLeavesFold(detailSplit, () => listElement.current?.focus());
   const listRef = useCallback((element: HTMLDivElement | null) => {
     observerRef.current?.disconnect();
     observerRef.current = null;
@@ -856,7 +861,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
         : message !== undefined
           ? { text: message, busy: false, problem: true }
           : undefined);
-  const detail: NodeDetail = {
+  const shownDetail: NodeDetail = {
     title: display.detail.title,
     // The FIT table's own field carries a flag, as upstream's does; the shared
     // detail carries a tone, and a problem is the `bad` one.
@@ -926,12 +931,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
       <div
         className="tool-split"
         ref={detailSplit}
-        data-detail-large={detailLarge ? "" : undefined}
-        style={{
-          gridTemplateRows: detailLarge
-            ? "minmax(0, 1fr) 0 0"
-            : `minmax(0, ${tableShare}fr) 6px minmax(0, ${1 - tableShare}fr)`,
-        }}
+        {...detailSplitProps(tableShare, detailLarge, shownDetail, detailReturning)}
       >
         {/* The entries and their legend are one pane of the split: the legend
             takes its room at the pane's bottom edge and the table gives it up,
@@ -1060,7 +1060,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
           onFocusTable={() => listElement.current?.focus()}
           onLargeOpenedByUser={countDetailsExpand}
           subject={focus === undefined || tableFocused ? undefined : String(focus)}
-          detail={detail}
+          detail={shownDetail}
           placeholder={L("Select a row to see what it is.")}
           // @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.renderDetail
         />
@@ -1326,8 +1326,13 @@ function FitCpuidLines({
           {cpuidLines(entry).map((line, group) => (
             <div key={line.cpuid} className="fit-cpuid-line">
               <span className="fit-cpuid-text">{line.cpuid}</span>
+              {/* @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDPlate.openInfo */}
               {line.hasInfo ? (
-                <ProcessorsInfoMark onOpen={(anchor) => onInfo(rowKey(entry), group, anchor)} />
+                <ProcessorsInfoMark
+                  onOpen={(anchor) => onInfo(rowKey(entry), group, anchor)}
+                  // A line fading out is drawn, but is no stop for the keyboard.
+                  inert={motion["data-motion-exit"] !== undefined}
+                />
               ) : null}
               {line.names.length === 0 ? null : (
                 <span className="fit-line-detail">{`  ${line.names}`}</span>

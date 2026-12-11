@@ -13,6 +13,7 @@ import {
   desktopHanded,
   desktopWindowFocus,
   type HandedPaths,
+  takeDropFocus,
 } from "@/platform/desktop/desktopWindows";
 import { dragCarriesFiles, filesFromDrop } from "@/platform/files/dragDrop";
 import { isHandleTimeout } from "@/platform/files/handleAnswer";
@@ -847,7 +848,10 @@ export function AppShell() {
       endDrag();
       if (!dragCarriesFiles(event.dataTransfer)) return;
       filesFromDrop(event.dataTransfer)
-        .then((files) => accept(files))
+        .then((files) => {
+          if (files.length > 0) takeDropFocus();
+          accept(files);
+        })
         .catch(() => reportAlert(L("Could not read the file."), L("That file could not be read.")));
     };
 
@@ -2139,6 +2143,7 @@ export function AppShell() {
     void filesFromDrop(transfer).then((files) => {
       const peer = panePeer();
       if (peer === undefined || files.length === 0) return;
+      takeDropFocus();
       desktopBridge()?.newWindow({ kind: "files", from: peer.me, ask: peer.offerFiles(files) });
     });
   }, []);
@@ -2569,8 +2574,13 @@ export function AppShell() {
    */
   const acceptDroppedFiles = useCallback(
     (transfer: DataTransfer, into: (files: OpenedFile[]) => void) => {
+      // Files from another app: the app comes forward with the window they fell on, once
+      // there are files — as upstream takes it only for a drop with URLs.
       filesFromDrop(transfer)
-        .then(into)
+        .then((files) => {
+          if (files.length > 0) takeDropFocus();
+          into(files);
+        })
         .catch(() => reportAlert(L("Could not read the file."), L("That file could not be read.")));
     },
     []

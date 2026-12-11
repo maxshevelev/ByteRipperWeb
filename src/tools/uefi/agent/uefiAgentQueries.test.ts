@@ -6,9 +6,12 @@ import { hexExtent } from "@/core/hexText/hexText";
 import * as Test from "@/firmware/testing/testImage";
 import { MTM, SERIAL, STANDARD_LOG, testBlock, testLog } from "@/firmware/testing/testLenovoDMI";
 import { nvramVolume, vssStore } from "@/firmware/testing/testNvram";
-import { guid } from "@/firmware/uefi/efiGuid";
+import { guid, guidBytes, guidText } from "@/firmware/uefi/efiGuid";
 import { DRIVER_LZMA, driverBody, streamBytes } from "@/firmware/uefi/testing/compressedFixtures";
 import {
+  dependencyAnswer,
+  dependencyPushes,
+  namedDependencies,
   runUefiAgentQuery,
   type UefiAgentQueryName,
   uefiAt,
@@ -16,7 +19,12 @@ import {
   uefiNode,
   uefiTree,
 } from "@/tools/uefi/agent/uefiAgentQueries";
-import { agentTreeOver } from "@/tools/uefi/agent/uefiAgentTree";
+import {
+  agentTreeOver,
+  allNodes,
+  openEverything,
+  parseNodeId,
+} from "@/tools/uefi/agent/uefiAgentTree";
 
 /**
  * What the UEFI Structure answers an agent from the bytes alone.
@@ -268,5 +276,121 @@ describe("how the file holds a node", () => {
     const plain = agentTreeOver(fixture());
     const all = member(uefiFind(plain, args({ type: "File" }), context), "matches") as Json[];
     expect(all.every((one) => member(one, "encoded") === undefined)).toBe(true);
+  });
+});
+
+/**
+ * What `uefi_node` answers about a module's dependency expression, and what `uefi_find`'s
+ * `depends_on` matches: the same tree the panel reads.
+ *
+ * @upstream Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests
+ */
+describe("dependency expressions", () => {
+  const first = guid("11111111-1111-1111-1111-111111111111");
+  const second = guid("22222222-2222-2222-2222-222222222222");
+  const unrelated = guid("33333333-3333-3333-3333-333333333333");
+
+  const depexTree = (fileType: number, sectionType: number, depex: readonly number[]) => {
+    const module = Test.sectionedFile({
+      guid: guid("33333333-3333-3333-3333-333333333333"),
+      type: fileType,
+      sections: [Test.section({ type: sectionType, body: Uint8Array.from(depex) })],
+    });
+    const driver = Test.sectionedFile({
+      guid: guid("44444444-4444-4444-4444-444444444444"),
+      type: 0x07,
+      sections: [Test.nameSection("Driver")],
+    });
+    const tree = agentTreeOver(Test.image({ volume: Test.volume({ files: [module, driver] }) }));
+    openEverything(tree);
+    return tree;
+  };
+  const peiTree = () =>
+    depexTree(0x06, 0x1b, [0x02, ...guidBytes(first), 0x02, ...guidBytes(second), 0x03, 0x08]);
+  const file = (tree: ReturnType<typeof agentTreeOver>, type: number) => {
+    const found = allNodes(tree).find((node) => node.kind === "file" && node.subtype === type);
+    if (found === undefined) throw new Error("no such file");
+    return found;
+  };
+  const names = new Map([
+    [guidText(first), "First PPI"],
+    [guidText(second), "Second PPI"],
+  ]);
+  const nameOf = (one: Parameters<typeof guidText>[0]) => names.get(guidText(one));
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.testADXEDriverAnswerSaysDXE
+  it("say DXE for a DXE driver's", () => {
+    const tree = depexTree(0x07, 0x13, [0x00, 0x02, ...guidBytes(first), 0x08]);
+    const named = namedDependencies(dependencyAnswer(tree, file(tree, 0x07)) ?? null, (one) =>
+      guidText(one) === guidText(first) ? "First Protocol" : undefined
+    );
+    expect(member(named, "kind")).toBe("DXE");
+    expect(member(named, "expression")).toBe("BEFORE First Protocol");
+    expect(member(named, "problems")).toEqual([]);
+    const tokens = member(named, "tokens") as Json[];
+    expect(member(tokens[0], "operation")).toBe("BEFORE");
+    expect(member(tokens[1], "operation")).toBe("PUSH");
+    expect(member(tokens[1], "name")).toBe("First Protocol");
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.testTheNodeAnswerCarriesTheExpression
+  it("are carried by the node's answer", () => {
+    const tree = peiTree();
+    const answer = namedDependencies(dependencyAnswer(tree, file(tree, 0x06)) ?? null, nameOf);
+    expect(member(answer, "kind")).toBe("PEI");
+    expect(member(answer, "expression")).toBe("First PPI AND Second PPI");
+    expect(member(answer, "always")).toBe(false);
+    expect(member(answer, "malformed")).toBe(false);
+    expect(member(answer, "guids")).toEqual([guidText(first), guidText(second)]);
+    expect(member(answer, "problems")).toEqual([]);
+    const tokens = member(answer, "tokens") as Json[];
+    expect(tokens.length).toBe(4);
+    expect(member(tokens[0], "operation")).toBe("PUSH");
+    expect(member(tokens[0], "guid")).toBe(guidText(first));
+    expect(member(tokens[0], "name")).toBe("First PPI");
+    expect(member(tokens[2], "operation")).toBe("AND");
+    expect(member(tokens[3], "operation")).toBe("END");
+    // And `uefi_node` on the module carries it.
+    const id = file(tree, 0x06).id.join(".");
+    expect(member(member(uefiNode(tree, args({ node: id })), "dependencies"), "kind")).toBe("PEI");
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.testDependsOnMatchesTheFilesThatPushTheGUID
+  it("match the files that push a GUID with depends_on", () => {
+    const tree = peiTree();
+    const peim = file(tree, 0x06);
+    const driver = file(tree, 0x07);
+    expect(dependencyPushes(first, peim, tree)).toBe(true);
+    expect(dependencyPushes(second, peim, tree)).toBe(true);
+    expect(dependencyPushes(unrelated, peim, tree)).toBe(false);
+    expect(dependencyPushes(first, driver, tree)).toBe(false);
+    const found = uefiFind(tree, args({ depends_on: guidText(second) }), context);
+    expect(ids(member(found, "matches"))).toEqual([peim.id.join(".")]);
+    expect(() => uefiFind(tree, args({ depends_on: "nope" }), context)).toThrow(/is not a GUID/);
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.testAFileWithoutADependencyHasNoAnswer
+  it("are none for a file without one", () => {
+    const tree = peiTree();
+    expect(dependencyAnswer(tree, file(tree, 0x07))).toBeUndefined();
+  });
+});
+
+describe("node ids and GUIDs an agent gives", () => {
+  // An agent's node id is digits between single dots: a slip never reads as another node.
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIToolTests.swift#UEFIPresenterTests.testAnAgentsNodeIdThatIsNotAPathIsRefused
+  it("refuse a node id that is not a path", () => {
+    expect(parseNodeId("0.2.5")).toEqual([0, 2, 5]);
+    expect(parseNodeId(undefined)).toEqual([]);
+    for (const text of ["0..2.5", "0.2.5.", ".5", "0.+2", "", "0.2a", "0.\u0662"]) {
+      expect(() => parseNodeId(text), text).toThrow(AgentToolError);
+    }
+  });
+
+  it("refuse a GUID to find that is not one, rather than match nothing", () => {
+    const tree = agentTreeOver(fixture());
+    expect(() => uefiFind(tree, args({ guid: "899407D7" }), context)).toThrow(/is not a GUID/);
+    const found = uefiFind(tree, args({ guid: `{${guidText(SETUP).toLowerCase()}}` }), context);
+    expect(member(found, "total")).toBe(1);
   });
 });

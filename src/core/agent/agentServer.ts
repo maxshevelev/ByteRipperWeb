@@ -8,8 +8,9 @@ import type { AgentServerInfo } from "@/core/agent/mcpProtocol";
  *
  * A value, shared by every connection. The list of tools does not change while the app runs —
  * a panel that is closed does not take its tools away, it makes them answer that the panel is
- * closed — so the server never has to tell a client that its list went stale, and says so:
- * `listChanged` is false.
+ * closed — so the server itself never tells a client that its list went stale. It declares
+ * `listChanged` all the same: the relay in front of it answers with an empty list while the app is
+ * away and sends `list_changed` when it comes (`desktop/relayStandIn.cjs`).
  *
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentServer
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentServer.info
@@ -75,6 +76,7 @@ export class AgentServer {
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentCallRecord.answerBytes
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentCallRecord.arguments
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentCallRecord.client
+ * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentCallRecord.connection
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentCallRecord.duration
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentCallRecord.finished
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentCallRecord.id
@@ -95,6 +97,11 @@ export interface AgentCallRecord {
   readonly started: Date;
   /** The client's own name for itself, when it gave one. */
   readonly client: string | undefined;
+  /**
+   * Which connection the call came on, as the host tags it, so calls from two clients of the same
+   * name are told apart.
+   */
+  readonly connection?: AgentConnectionTag | undefined;
   readonly tool: string;
   readonly arguments: Json;
   readonly durationMilliseconds: number;
@@ -122,3 +129,17 @@ export type AgentCallOutcome =
 
 /** Whether the tool is still working on the call. */
 export const isRunning = (record: AgentCallRecord): boolean => record.outcome.kind === "running";
+
+/**
+ * A connection as the host's log names it: its number since the host started, and what is behind
+ * it — the client process and its id, when the host can tell.
+ *
+ * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentConnectionTag
+ * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentConnectionTag.number
+ * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentConnectionTag.about
+ * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentConnectionTag.init
+ */
+export interface AgentConnectionTag {
+  readonly number: number;
+  readonly about: string | undefined;
+}

@@ -62,7 +62,28 @@ describe("which entry a node's ? opens", () => {
   // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIHelpTermsTests.swift#UEFIHelpTermsTests.testAPadFileIsNotAFile
   it("does not call a pad file a file", () => {
     expect(uefiHelpTerm(node("file", 0xf0))).toBe(termId("pad-file"));
-    expect(uefiHelpTerm(node("file", 0x07))).toBe(termId("ffs-file"));
+  });
+
+  // A module is a file, but the question a reader asks of it is what kind of module it is: a
+  // PEIM, a DXE driver, or one of the cores.
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIHelpTermsTests.swift#UEFIHelpTermsTests.testAModuleGoesToItsKind
+  it("sends a module to its kind", () => {
+    expect(uefiHelpTerm(node("file", 0x04))).toBe(termId("pei"));
+    expect(uefiHelpTerm(node("file", 0x05))).toBe(termId("dxe"));
+    expect(uefiHelpTerm(node("file", 0x06))).toBe(termId("peim"));
+    expect(uefiHelpTerm(node("file", 0x07))).toBe(termId("dxe-driver"));
+    expect(uefiHelpTerm(node("file", 0x08))).toBe(termId("peim"));
+    expect(uefiHelpTerm(node("file", 0x09))).toBe(termId("ffs-file"));
+  });
+
+  // A dependency section is the thing a reader most often wants explained, in every
+  // dispatcher's flavour.
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIHelpTermsTests.swift#UEFIHelpTermsTests.testADependencySectionGoesToItsEntry
+  it("sends a dependency section to its entry", () => {
+    for (const subtype of [0x13, 0x1b, 0x1c]) {
+      expect(uefiHelpTerm(node("section", subtype))).toBe(termId("depex"));
+    }
+    expect(uefiHelpTerm(node("section", 0x19))).toBe(termId("section"));
   });
 
   /**

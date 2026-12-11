@@ -148,6 +148,28 @@ describe("FindIndexer", () => {
     expect(indexer.currentIndex).toBe(0);
   });
 
+  // @web-only upstream's f676b480 carries no test of its own: the outcome is heard in the step
+  // that landed on the match, before the promise of the search has resolved to anyone
+  it("tells the outcome in the step that lands on the match", async () => {
+    const indexer = new FindIndexer(new TextContent("one two"));
+    const heard: { kind: string; current: unknown }[] = [];
+    let resolved = false;
+    const search = indexer.start(["two"], 0, "forward", true, (outcome) => {
+      heard.push({ kind: outcome.kind, current: indexer.current });
+      expect(resolved).toBe(false);
+    });
+    void search.then(() => {
+      resolved = true;
+    });
+    await search;
+    expect(heard).toEqual([{ kind: "found", current: { start: 4, end: 7 } }]);
+    // A second press for the search under way is heard at once.
+    const again: string[] = [];
+    indexer.start(["x"], 0, "forward", true);
+    indexer.start(["x"], 0, "forward", true, (outcome) => again.push(outcome.kind));
+    expect(again).toEqual(["alreadyRunning"]);
+  });
+
   // @upstream Packages/Find/Tests/FindTests/FindIndexerTests.swift#FindIndexerTests.testNothingFoundIsAFinishedEmptySearch
   it("finds nothing as a finished empty search, in the last candidate's name", async () => {
     const indexer = new FindIndexer(new TextContent("abc"));

@@ -315,6 +315,22 @@
     {
       "prefix": "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests",
       "why": "Tests of UEFIECRuntimeDetail. Read only with the code-analysis service, which the web does not port for now (the owner's decision, 2026-12-10)."
+    },
+    {
+      "prefix": "INSTALL.md",
+      "why": "The first-install guide of upstream's analysis server (the code-analysis service, not ported: the owner's decision, 2026-12-10)."
+    },
+    {
+      "prefix": ".gitignore",
+      "why": "Upstream's ignore list, for its Xcode build, its agent tool-list golden and its analysis distribution; this repository keeps its own."
+    },
+    {
+      "prefix": "Packages/TestWindowHiding",
+      "why": "Keeps an XCTest run's AppKit windows off screen (bded5a74); the web's suites draw nothing on screen."
+    },
+    {
+      "prefix": "ByteRipperTests/HostedWindowHider",
+      "why": "Keeps the hosted app test suite's windows off screen (bded5a74); the web's suites draw nothing on screen."
     }
   ],
   "modules": [
@@ -507,7 +523,10 @@
         "Packages/Find/Sources/Find/FindIndexer.swift#FindIndexer.Query": "n/a — a Swift typealias inside the class; the web's indexer is generic over Query and names MatchSet<Query> where it means it",
         "Packages/Find/Tests/FindTests/FindIndexerTests.swift#TextContent.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
         "Packages/Find/Tests/FindTests/FindIndexerTests.swift#Gate.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
-        "Packages/Find/Tests/FindTests/FindIndexerTests.swift#Activity.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts"
+        "Packages/Find/Tests/FindTests/FindIndexerTests.swift#Activity.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
+        "Packages/Find/Sources/Find/TextFindContent.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/Find/Sources/Find/TextCorpusSearch.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/Find/Tests/FindTests/TextFindContentTests.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
       }
     },
     {
@@ -611,6 +630,8 @@
         "UEFIImage/SpaceReaders.swift": "src/firmware/uefi/spaceReaders.ts",
         "UEFIImageTests/ByteSpaceTests.swift": "src/firmware/uefi/byteSpace.test.ts",
         "UEFIImageTests/CompressedSectionTests.swift": "src/firmware/uefi/compressedSection.test.ts",
+        "Packages/UEFIImage/Sources/UEFIImage/DependencyExpression.swift": "src/firmware/uefi/dependencyExpression.ts",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift": "src/firmware/uefi/dependencyExpression.test.ts",
         "UEFIImage/FlashDeviceMapParser.swift": [
           "src/firmware/uefi/flashDeviceMapParser.ts",
           "src/firmware/uefi/flashDeviceMapFormat.ts"
@@ -685,6 +706,8 @@
         "Packages/UEFIImage/Tests/UEFIImageTests/AcerDMIStoreTests.swift": "src/firmware/uefi/acerDmiStore.test.ts",
         "Packages/UEFIImage/Sources/UEFIImage/PanasonicDMIStore.swift": "src/firmware/uefi/panasonicDmiStore.ts",
         "Packages/UEFIImage/Tests/UEFIImageTests/PanasonicDMIStoreTests.swift": "src/firmware/uefi/panasonicDmiStore.test.ts",
+        "Packages/UEFIImage/Sources/UEFIImage/InsydeDMIStore.swift": "src/firmware/uefi/insydeDmiStore.ts",
+        "Packages/UEFIImage/Tests/UEFIImageTests/InsydeDMIStoreTests.swift": "src/firmware/uefi/insydeDmiStore.test.ts",
         "Packages/UEFIImage/Sources/UEFIImage/HPDMIArea.swift": "src/firmware/uefi/hpDmiArea.ts",
         "Packages/UEFIImage/Tests/UEFIImageTests/HPDMIAreaTests.swift": [
           "src/firmware/uefi/hpDmiArea.test.ts",
@@ -712,6 +735,8 @@
         ]
       },
       "unported": {
+        "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingANodePathOpensOnlyItsAncestors": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the overload that opens a node's path serves only the code badge",
+        "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingAnImpossiblePathAnswersNil": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the overload that opens a node's path serves only the code badge",
         "Packages/UEFIImage/Sources/UEFIImage/UEFINode.swift#NodeID.init": "n/a — an object literal; there is nothing to construct",
         "Packages/UEFIImage/Tests/UEFIImageTests/AcerDMIStoreTests.swift#AcerDMIStoreTests.testTheTreeFindsTheStoreWhereverItLies": "later — a LazyUEFITree over the real tree: the worker's DMI-store resolution is covered for no vendor yet",
         "Packages/UEFIImage/Tests/UEFIImageTests/AcerDMIStoreTests.swift#AcerDMIStoreTests.size": "n/a — test scaffolding",
@@ -737,6 +762,12 @@
         "Packages/UEFIImage/Tests/UEFIImageTests/PanasonicDMIStoreTests.swift#PanasonicDMIStoreTests.block": "n/a — test scaffolding (`src/firmware/testing/testPanasonicDMI.ts` builds the block for both test files)",
         "Packages/UEFIImage/Tests/UEFIImageTests/PanasonicDMIStoreTests.swift#PanasonicDMIStoreTests.image": "n/a — test scaffolding (`src/firmware/testing/testPanasonicDMI.ts` builds the block for both test files)",
         "Packages/UEFIImage/Tests/UEFIImageTests/PanasonicDMIStoreTests.swift#PanasonicDMIStoreTests.stores": "n/a — test scaffolding (`src/firmware/testing/testPanasonicDMI.ts` builds the block for both test files)",
+        "Packages/UEFIImage/Tests/UEFIImageTests/InsydeDMIStoreTests.swift#InsydeDMIStoreTests.size": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
+        "Packages/UEFIImage/Tests/UEFIImageTests/InsydeDMIStoreTests.swift#InsydeDMIStoreTests.uuid": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
+        "Packages/UEFIImage/Tests/UEFIImageTests/InsydeDMIStoreTests.swift#InsydeDMIStoreTests.records": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
+        "Packages/UEFIImage/Tests/UEFIImageTests/InsydeDMIStoreTests.swift#InsydeDMIStoreTests.store": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
+        "Packages/UEFIImage/Tests/UEFIImageTests/InsydeDMIStoreTests.swift#InsydeDMIStoreTests.image": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
+        "Packages/UEFIImage/Tests/UEFIImageTests/InsydeDMIStoreTests.swift#InsydeDMIStoreTests.stores": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
         "Packages/UEFIImage/Tests/UEFIImageTests/HPDMIAreaTests.swift#HPDMIAreaTests.serial": "n/a — test scaffolding (testHPDMI.ts)",
         "Packages/UEFIImage/Tests/UEFIImageTests/HPDMIAreaTests.swift#HPDMIAreaTests.uuid": "n/a — test scaffolding (testHPDMI.ts)",
         "Packages/UEFIImage/Tests/UEFIImageTests/HPDMIAreaTests.swift#HPDMIAreaTests.utf16": "n/a — test scaffolding (testHPDMI.ts)",
@@ -763,6 +794,11 @@
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIPanasonicDMIDetailTests.swift#UEFIPanasonicDMIDetailTests.image": "n/a — test scaffolding (`src/firmware/testing/testPanasonicDMI.ts` builds the block for both test files)",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIPanasonicDMIDetailTests.swift#UEFIPanasonicDMIDetailTests.parsed": "n/a — test scaffolding (`src/firmware/testing/testPanasonicDMI.ts` builds the block for both test files)",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIPanasonicDMIDetailTests.swift#UEFIPanasonicDMIDetailTests.value": "n/a — test scaffolding (`src/firmware/testing/testPanasonicDMI.ts` builds the block for both test files)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIInsydeDMIDetailTests.swift#UEFIInsydeDMIDetailTests.serial": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIInsydeDMIDetailTests.swift#UEFIInsydeDMIDetailTests.image": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIInsydeDMIDetailTests.swift#UEFIInsydeDMIDetailTests.records": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIInsydeDMIDetailTests.swift#UEFIInsydeDMIDetailTests.parsed": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIInsydeDMIDetailTests.swift#UEFIInsydeDMIDetailTests.value": "n/a — test scaffolding: the test file builds its store and image with helpers of its own",
         "Packages/UEFIImage/Sources/UEFIImage/UEFIDiagnostic.swift#UEFIDiagnostic.init": "n/a — an object literal; there is nothing to construct",
         "Packages/UEFIImage/Sources/UEFIImage/OverlayByteSource.swift#OverlayByteSource.Patch.init": "n/a — an object literal; there is nothing to construct",
         "Packages/UEFIImage/Sources/UEFIImage/OverlayByteSource.swift#OverlayByteSource.Patch.range": "n/a — offset + bytes.length where it is needed",
@@ -1300,7 +1336,9 @@
         "Packages/PartCodec/Sources/PartCodec/PartCodec.swift": "src/core/parts/partCodec.ts",
         "Packages/PartCodec/Tests/PartCodecTests/PartCodecTests.swift": "src/core/parts/partCodec.test.ts"
       },
-      "unported": {}
+      "unported": {
+        "Packages/PartCodec/Sources/PartCodec/PartCodec.swift#PartBadge.symbolName": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+      }
     },
     {
       "swift": "Packages/LenovoDMI",
@@ -1423,7 +1461,6 @@
           "src/ui/toolPanel/pictureBackground.ts",
           "src/ui/toolPanel/ToolDetail.tsx"
         ],
-        "Sources/UEFIToolUI/DetailTableView.swift": "src/ui/toolPanel/ToolDetail.tsx",
         "Modules/UEFITool/Tests/UEFIToolTests/AMDMicrocodeDisplayTests.swift": "src/tools/uefi/uefiNodeDetail.test.ts",
         "Modules/UEFITool/Tests/UEFIToolTests/SoundDisplayTests.swift": "src/tools/uefi/uefiNodeDetail.test.ts",
         "Modules/UEFITool/Sources/UEFIToolUI/SoundPlayerView.swift": "src/ui/toolPanel/SoundPlayer.tsx",
@@ -1442,6 +1479,8 @@
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIAcerDMIDetailTests.swift": "src/tools/uefi/uefiAcerDMIDetail.test.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFIPanasonicDMIDetail.swift": "src/tools/uefi/uefiPanasonicDMIDetail.ts",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIPanasonicDMIDetailTests.swift": "src/tools/uefi/uefiPanasonicDMIDetail.test.ts",
+        "Modules/UEFITool/Sources/UEFITool/UEFIInsydeDMIDetail.swift": "src/tools/uefi/uefiInsydeDMIDetail.ts",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIInsydeDMIDetailTests.swift": "src/tools/uefi/uefiInsydeDMIDetail.test.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFIHPDMIDetail.swift": "src/tools/uefi/uefiHPDMIDetail.ts",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift": "src/tools/uefi/uefiHPDMIDetail.test.ts",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIDMIBadgeButton.swift": "src/tools/uefi/uefiStructureTool.tsx",
@@ -1457,20 +1496,91 @@
         "Modules/UEFITool/Sources/UEFITool/UEFIContentSearch.swift": "src/tools/uefi/uefiContentSearch.ts",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIContentSearchTests.swift": "src/tools/uefi/uefiContentSearch.test.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentContentSearch.swift": "src/tools/uefi/agent/uefiAgentFind.ts",
+        "Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift": "src/state/agent/agentFindTools.ts",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift": "src/tools/uefi/agent/uefiAgentQueries.test.ts",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyDetailTests.swift": "src/tools/uefi/dependencyDetail.test.ts",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIContentResultsView.swift": "src/tools/uefi/UefiContentResults.tsx",
         "Modules/UEFITool/Sources/UEFITool/UEFIAppleDMIDetail.swift": "src/tools/uefi/uefiAppleDMIDetail.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFIDMIEntries.swift": "src/tools/uefi/uefiDMIEntries.ts",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIAppleDMIDetailTests.swift": "src/tools/uefi/uefiVendorDMIDetail.test.ts",
         "Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift": "src/tools/uefi/uefiECRuntimeTables.ts",
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift": "src/tools/uefi/uefiECRuntimeTables.test.ts",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIFieldHelpPopover.swift": "src/ui/toolPanel/ToolDetail.tsx",
         "Modules/UEFITool/Sources/UEFITool/UEFIECFacts.swift": "src/tools/uefi/uefiECFacts.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFICodeCandidates.swift": "src/tools/uefi/uefiECFacts.ts",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift": "src/tools/uefi/UefiECImagePopover.tsx",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift": "src/tools/uefi/uefiECFacts.test.ts"
       },
       "unported": {
+        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.OpenChoice": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.openChoice": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.offersBodyOpen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.codePartName": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.codeModule": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.moduleFile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.origin": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.summaryImage": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.help": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the (i) and its links on a field are the EC run-time data's review words",
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.links": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the (i) and its links on a field are the EC run-time data's review words",
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.Link": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the (i) and its links on a field are the EC run-time data's review words",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.codeAnalysisRoot": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.makeTitleStatus": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.useDefaultCodeAnalysisStore": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeAnalysisNodes": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecRuntimeStates": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the run-time data read through the image's review",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.moduleSummaryPopover": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.openCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.showModuleSummary": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.moduleSummaryPopover": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onModuleInfo": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCodeAt": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.showModuleSummary": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.titleStatus": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the analysis server's cloud after the image's name",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.redrawRows": "n/a — AppKit outline mechanics: a zoom step here re-renders the rows React holds, and the open rows are state that a zoom does not touch",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.rowNameForTesting": "n/a — test scaffolding",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.treeMenuForTesting": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAnAnalyzedImageOpensWithCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAContainerKeepsItsOwnOpenChoice": "code-analysis service, not ported (the owner's decision, 2026-12-10) — what the test guards is the open choice beside Open with Code",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAContainerOfModulesWearsNoCircle": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAModuleFileKeepsItsBadgeOpenOrShut": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAModuleFileShowsItsLeastReviewedImage": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testASectionInAModuleFileWearsNothing": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAVolumeWearsNoBadgeForWhatItHolds": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAnAnalyzedImageWearsTheCodeBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAnImageWithoutAnAnalysisWearsNoCodeBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheBadgeIsFilledAsFarAsTheReviewHasGot": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheImageItselfKeepsItsOwnBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheModuleFileOfADescribedModuleWearsTheInfoButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheOriginStandsOnlyOnTheModuleFile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentNodeData.swift#UEFIAgentNodeData.Bytes*": "n/a — a plain record here (`NodeBytes`)",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.first": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.second": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.unrelated": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.le": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.section": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.file": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.volume": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.tree": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.dxeTree": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyDetailTests.swift#DependencyDetailTests.first": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyDetailTests.swift#DependencyDetailTests.second": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyDetailTests.swift#DependencyDetailTests.Built*": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyDetailTests.swift#DependencyDetailTests.built": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyDetailTests.swift#DependencyDetailTests.fields": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyDetailTests.swift#DependencyDetailTests.chain": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.a": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.b": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.c": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.push": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.and": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.or": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.not": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.always": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.never": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.end": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.bytes": "n/a — test scaffolding",
+        "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.pushed": "n/a — test scaffolding",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.testTheCodePanelOutlineIsTheImagesFileExpression": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift#UEFIHPDMIDetailTests.serial": "n/a — test scaffolding",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift#UEFIHPDMIDetailTests.utf16": "n/a — test scaffolding",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift#UEFIHPDMIDetailTests.mud": "n/a — test scaffolding",
@@ -1492,7 +1602,6 @@
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentVariables.swift#UEFIAgentVariables.Variable*": "n/a — a plain record here (`VariableRow`)",
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentVariables.swift#UEFIAgentVariables.comparisons": "n/a — the module's list is `uefiAgentComparisons`",
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentVariables.swift#UEFIAgentVariables.queries": "n/a — the module's list is `uefiAgentQueries`",
-        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.init": "n/a — an object literal",
         "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFINodeDetail.init": "n/a — an object literal",
         "Modules/UEFITool/Sources/UEFITool/UEFITreeDisplay.swift#UEFITreeDisplay.PresentedImage.init": "n/a — an object literal",
         "Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumField*": "n/a — a checksum problem is a sentence on the row, not a field set",
@@ -1530,7 +1639,6 @@
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onGoToTopSwapCounterpart": "n/a — the row menu is built where it is opened and calls the command directly; there is no view controller between the two",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onSaveNode": "n/a — the row menu is built where it is opened and calls the command directly; there is no view controller between the two",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.detailPane": "n/a — the tool renders `ToolDetail`, which is the pane",
-        "Modules/UEFITool/Sources/UEFIToolUI/DetailTableView.swift#*": "n/a — AppKit view mechanics: one view per row, measured and drawn by hand, with its own selection and its own accessibility. The browser lays out, draws and selects the text of a table itself; what is left of it — a link only from its cell, the folded rows built when opened, and the copy with a tab between cells — is in `ToolDetail.tsx` and `detailCopy.ts`",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFISearchBar.swift#UEFISearchBar.applyFont": "n/a — the panel's type size is CSS here",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.emptyPaddingQuestionForTesting": "n/a — a test seam",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.followSelectionNowForTesting": "n/a — a test seam of the AppKit follow-selection ordering",
@@ -1563,7 +1671,6 @@
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.findPreviousMatch": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFISearchBar.swift#UEFISearchBar.iconPointSize": "n/a — the glyphs are the Find bar's SVGs (findGlyphs.tsx), sized there",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.nodeMenuTitlesForTesting": "n/a — a test seam",
-        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTable.Section.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.Layout": "n/a — test scaffolding: an import alias here",
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.make": "n/a — test scaffolding: the tables are made by `ecRuntimeTables` directly, with no review links to pass",
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
@@ -1573,7 +1680,9 @@
         "Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests.*": "n/a — the scan for analysed modules: the code-analysis service, which the web does not port. Only `testAnECImageRowWearsItsInfoAndFacts` is ported (uefiECFacts.test.ts)",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.offersCode": "n/a — whether **Open with Code** is offered: the web has no code-analysis service, so it never is",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.isShown": "n/a — a test seam; the popover is rendered while its owner's state holds it",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.popoverDidClose": "n/a — AppKit lets go of the content when the popover closes; React drops the component"
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.popoverDidClose": "n/a — AppKit lets go of the content when the popover closes; React drops the component",
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.followHint": "n/a — the link's words are chosen by the table that draws it (`ToolDetail.tsx`), from the target's kind",
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.code": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
       }
     },
     {
@@ -1705,18 +1814,15 @@
         "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDPlate.textView": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
         "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.acceptsFirstMouse": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
         "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.init": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
-        "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.line": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
-        "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.onInfo": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
-        "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.openInfo": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
         "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.rectOfInfo": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
-        "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.scheme": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
-        "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.textView": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
         "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.writablePasteboardTypes": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
         "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITCPUIDTextView.writeSelection": "n/a — NSTextView mechanics of the CPUID lines: the web's lines are the page's own text, which the browser selects and copies, with the ⓘ a button between the words (`FitCpuidLines` in fitTool.tsx)",
         "Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITEntriesOutlineView*": "n/a — an NSOutlineView that lets a click into the CPUIDs' text; a click in a page's text reaches the text",
         "Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITCatalogueCPUIDCell.init": "n/a — a React component; there is nothing to construct",
         "Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.init": "n/a — a React component; there is nothing to construct",
-        "Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.shownText": "n/a — a seam for upstream's flow tests"
+        "Modules/FITTool/Sources/FITToolUI/FITProcessorsPopover.swift#FITProcessorsPopover.shownText": "n/a — a seam for upstream's flow tests",
+        "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testAClickOnTheInfoMarkOpensThePopoverEveryTime": "later — an app flow test; the port has no component or end-to-end test for it yet",
+        "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.infoTarget": "n/a — test scaffolding"
       }
     },
     {
@@ -2066,7 +2172,45 @@
         "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.host": "n/a — the store calls the stores; there is no window controller to point back at",
         "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.park": "n/a — React renders a surface's bar where the surface is, while it is open; there is no view to keep in the hierarchy between shows",
         "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.findAgain": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.returnsFocusTo": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history"
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.returnsFocusTo": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
+        "ByteRipperApp/Search/FindBarView.swift#FindBarView.profile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/FindBarView.swift#FindBarView.wholeWordRule": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/FindBarView.swift#FindBarView.wordButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.profile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.recordFoundCodeSearch": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.storedWholeWord": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.syncWordButtonAppearance": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wholeWordKey": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wholeWordRule": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wordButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.setUpWordButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wordToggled": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.applyProfile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.recentsOnlyMenu": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeMenuHeader": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeRecentPicked": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.clearCodeRecents": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeSearchToRecord": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.Request.text": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.contentChanged": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.navigatorQuery": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchedCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showSearchInFunctions": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.stageCodeSelection": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.place": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.shownIn": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.runCodeSearch": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.navigatorQueryRow": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchTabPane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.attachCodeSearch": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showInSearchTabField": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchAllFunctions": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/FindBarProfile.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/WholeWordGlyph.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/CodeFindHistoryStore.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/FindBarView.swift#FindBarView.findAllButtonForTests": "n/a — a test accessor",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.findPasteboardWatch": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.findPasteboardChanged": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history"
       }
     },
     {
@@ -2426,7 +2570,22 @@
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.annotationTitles": "n/a — the pane imports `annotationTitles`",
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.annotationsChanged": "n/a — the pane subscribes to the annotation store",
         "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerHeight": "n/a — the stylesheet's height of the pane header; nothing here zooms a window to fit its content",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.font": "n/a — the stylesheet's font on .part-badge, one size wherever the badge stands"
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.font": "n/a — the stylesheet's font on .part-badge, one size wherever the badge stands",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.hidesCloseButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.restoreHeader": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.setHeaderAccessory": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessory": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessoryGap": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.columnHeaderAtTop": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeWidth": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeEdge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.clearCodeRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.focusCodeRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.onSelectionObserved": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.panelBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.point": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pointedRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.codeRangeZoneID": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
       }
     },
     {
@@ -2544,7 +2703,10 @@
         "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.onSubmit": "n/a — AppKit host of the controls; a tool renders `ToolPatternQueryControls` and asks `toolPatternAttempts`",
         "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.view": "n/a — AppKit host of the controls; a tool renders `ToolPatternQueryControls` and asks `toolPatternAttempts`",
         "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history"
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
+        "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isPart": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.openCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Tools/ToolController.swift#ToolController.allowsSelection": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
       }
     },
     {
@@ -2726,7 +2888,30 @@
         "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.shownChoice": "n/a — a hook for upstream's AppKit UI tests",
         "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.shownCommands": "n/a — a hook for upstream's AppKit UI tests",
         "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.shownShortcut": "n/a — a hook for upstream's AppKit UI tests",
-        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.statusText": "n/a — a hook for upstream's AppKit UI tests"
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.statusText": "n/a — a hook for upstream's AppKit UI tests",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.allFontFamilies": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.codeLineSpacing": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.codeLineSpacingRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentFontFamily": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffset": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffsetRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSizeOffset": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSpacing": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingSlider": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontPopup": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeStepper": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeValueLabel": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingValueLabel": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingChanged": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontChanged": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeChanged": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisController": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisItemID": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.layout": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
+        "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.updateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
+        "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.wantsUpdateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
+        "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.copyForTesting": "n/a — a test accessor"
       },
       "files": {
         "ByteRipperApp/Settings/AppearanceSettings.swift": "",
@@ -2796,7 +2981,6 @@
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.debounceInterval": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.onChange": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.source": "n/a — a browser cannot watch a file on disk for changes",
-        "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.fileDescriptor": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.debounceWorkItem": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.queue": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.init": "n/a — a browser cannot watch a file on disk for changes",
@@ -2804,7 +2988,6 @@
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.rebind": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.stop": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.start": "n/a — a browser cannot watch a file on disk for changes",
-        "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.closeDescriptor": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.scheduleNotify": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.Entry": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
         "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.Entry.controller": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
@@ -2924,7 +3107,6 @@
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.showWindow": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.increaseHexFontSize": "n/a — no zoom of the app's own: the browser's page zoom (Ctrl/Cmd + / −) is the zoom (ANALYSIS.md)",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.decreaseHexFontSize": "n/a — no zoom of the app's own: the browser's page zoom (Ctrl/Cmd + / −) is the zoom (ANALYSIS.md)",
-        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.validateMenuItem": "n/a — it only dims Zoom In and Zoom Out, and the browser's page zoom is the zoom (ANALYSIS.md)",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.applicationShouldTerminate": "n/a — the desktop shell's main process (desktop/windows.cjs), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs (closeAll: the windows front to back, each asking); a browser owns the tab's own close",
         "ByteRipperApp/App/OpenRecentMenuController.swift#OpenRecentMenuController.menuNeedsUpdate": "n/a — the delegate callback that fills the submenu on display; the shell's menu is built at publish time and re-sent when the list changes (`injectOpenRecent`)",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.showNotesWindow": "n/a — the Annotations pill of the dock (`toggleNotesPanel`)",
@@ -2936,7 +3118,11 @@
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.workspaceRecorder": "n/a — the recorder is module state of the page (workspaceRecorder.ts), not an object the app holds",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.handedFiles": "n/a — the desktop shell's main process (desktop/main.cjs over desktop/handedFiles.cjs, the files of one gesture gathered), outside src/, which the anchor check reads; tested in desktop/test/handedFiles.test.cjs",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.launchWindowAtHand": "n/a — the desktop shell's main process (desktop/windows.cjs, `atHand`), outside src/, which the anchor check reads; tested in desktop/test/handedFiles.test.cjs",
-        "ByteRipperApp/App/MainWindowController.swift#MainWindowController.fitToFiles": "n/a — the shell sizes no window to its dump (Window ▸ Zoom is the page zoom): a window for handed files stands off the window in front at its size, as any new window does (desktop/windows.cjs, `cascadeFrom`)"
+        "ByteRipperApp/App/MainWindowController.swift#MainWindowController.fitToFiles": "n/a — the shell sizes no window to its dump (Window ▸ Zoom is the page zoom): a window for handed files stands off the window in front at its size, as any new window does (desktop/windows.cjs, `cascadeFrom`)",
+        "ByteRipperApp/App/MainWindowController.swift#MainWindowController.windowsFrontToBack": "n/a — a test seam over AppKit's window order (beddef98); the desktop shell's windows keep their own order (`order` in desktop/windows.cjs), which its tests set directly",
+        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.openAppTabWindows": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
+        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
+        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs"
       }
     },
     {
@@ -3116,6 +3302,10 @@
         "ByteRipperTests/KeyboardShortcutsTests.swift": "src/ui/shell/shortcutDispatcher.test.ts"
       },
       "unported": {
+        "ByteRipperTests/UEFIToolFlowTests.swift#UEFITestImage.nested": "n/a — test scaffolding",
+        "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testAZoomStepKeepsTheOpenRowsAndRedrawsThemAtTheNewSize": "n/a — AppKit outline mechanics: a zoom step re-renders the rows React holds, and the open rows are state a zoom does not touch",
+        "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testCopyNameCopiesTheRowsNameAndTheTitleWearsTheServerSign": "later — an app flow test; the port has no component or end-to-end test for it yet; the server sign half is the code-analysis service's, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testTheDetailIsFoldedUntilARowIsSelected": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests": "n/a — test scaffolding",
         "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testTheCreditsNameEveryProjectAndItsAuthor": "n/a — the About panel; the credits are in the README",
         "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testEachProjectSaysWhatWasTakenFromIt": "n/a — the About panel; the credits are in the README",
@@ -3439,7 +3629,7 @@
         "ByteRipperTests/EmptyStateViewTests.swift#EmptyStateViewTests.makeEmptyView": "n/a — test scaffolding",
         "ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.setUp": "n/a — test scaffolding",
         "ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.tearDown": "n/a — test scaffolding",
-        "ByteRipperTests/EmptyStateViewTests.swift#EmptyStateViewTests.testOpenFileIconReplacesTitledButtonUnderTheHeadlineAndHint": "later — an app flow test; the port has no component or end-to-end test for it yet",
+        "ByteRipperTests/EmptyStateViewTests.swift#EmptyStateViewTests.testOpenFileIconReplacesTitledButtonAboveTheHeadline": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.files": "n/a — test scaffolding",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.controller": "n/a — test scaffolding",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.window": "n/a — test scaffolding",
@@ -3461,7 +3651,6 @@
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testPickingARowFocusesItInTheDump": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testPickingARowFillsTheDetail": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testTheDetailPanelIsTheLowerPaneAtFullWidth": "later — an app flow test; the port has no component or end-to-end test for it yet",
-        "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testTheDetailPlaceholderIsInsideTheVisibleAreaOnAFirstOpen": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testGoingToARowsOffsetFocusesTheComponentWithoutSelectingIt": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testClickingTheTitleShowsTheWholeTable": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testTheTitleDoesNothingWithoutATable": "later — an app flow test; the port has no component or end-to-end test for it yet",
@@ -5029,7 +5218,6 @@
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testATreeRowsTextIsCentredInTheRow": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testALongDetailValueWrapsInsideItsColumn": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testTheDetailPanelIsTheLowerPaneAtFullWidth": "later — an app flow test; the port has no component or end-to-end test for it yet",
-        "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testTheDetailPlaceholderIsInsideTheVisibleAreaOnAFirstOpen": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testTheDescriptorsDetailDrawsItsTwoTables": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testTheDetailSaysWhatTheNodeIs": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFITestImage": "n/a — test scaffolding",
@@ -5317,7 +5505,41 @@
         "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testAKeyThatTypesIsRefused": "n/a — the rule is shortcutProblem's, tested in keyBindings.test.ts; the recorder's sentence is G24's",
         "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testDefaultKeepsTheKeysTheMenuAlwaysHad": "n/a — upstream's menu bar read back; the web's table is the catalogue, tested in keyBindings.test.ts",
         "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testEveryCommandOfTheBarHasAnIdentifier": "later — G24: the command menu is built by a component, with no test that renders it",
-        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testThePaneHeaderMenuShowsTheProfilesKeys": "later — G24: the command menu is built by a component, with no test that renders it"
+        "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testThePaneHeaderMenuShowsTheProfilesKeys": "later — G24: the command menu is built by a component, with no test that renders it",
+        "ByteRipperTests/PaneViewModelTests.swift#PaneViewModelTests.testACodeFunctionIsAFocusedZoneNotASelection": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAFunctionMarkedNewShowsTheComparisonItStandsFor": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAPlateSaysWhyAFunctionIsNewWhenTheCodeDidNotChange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabFollowsARepublishedReading": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelComesBackAtTheLatestReading": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testNewMarksComeBackAfterARestart": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAWorkspaceKeepsWhereEachFunctionWasLeft": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelInTheDockOffersTheComparisonsATabDoes": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testCodePanelComesBackAsCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabComesBackAsCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabsSearchesComeBack": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testACodePartOpensReadOnlyWithItsPane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testBackFromAUseInAnotherFunctionReturns": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnotherRecipeRedrawsTheSamePanel": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAgentReadsTheCodeArtifact": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectCarriesItsCodeAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectKeepsWhereEachFunctionWasLeft": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/ProjectTests.swift#ProjectTests.testARepublishedReadingIsBundledAgain": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/PaneHeaderIconTests.swift#PaneHeaderIconTests.testTheAccessoryStandsBeforeThePanelsButtons": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/WorkspaceSearchPlacesTests.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/FileChangeWatcherTests.swift#FileChangeWatcherTests.testAWatcherLetGoClosesItsFile": "n/a — a browser cannot watch a file on disk for changes",
+        "ByteRipperTests/FileChangeWatcherTests.swift#FileChangeWatcherTests.testRebindClosesTheOldFileAndKeepsTheNew": "n/a — a browser cannot watch a file on disk for changes",
+        "ByteRipperTests/DropFocusTests.swift#DropFocusTests.testADragInsideTheAppChangesNothing": "n/a — a page hears a drag of its own as one of its own kinds (`dragCarried`), never as files, so there is no source to tell apart; `takeDropFocus` is called on file drops only",
+        "ByteRipperTests/DropFocusTests.swift#DropFocusTests": "n/a — test scaffolding",
+        "ByteRipperTests/AgentUITests.swift#AgentUITests.testAnOpenAgentTabIsRecordedInTheWorkspace": "n/a — an app tab's window behaviour, the desktop shell's main process (desktop/windows.cjs, tabs.cjs), covered by desktop/test/windows.test.cjs and tabs.test.cjs, which the anchor check does not read",
+        "ByteRipperTests/AgentUITests.swift#AgentUITests.testAskedForElsewhereTheTabMovesIntoThatWindow": "n/a — an app tab's window behaviour, the desktop shell's main process (desktop/windows.cjs, tabs.cjs), covered by desktop/test/windows.test.cjs and tabs.test.cjs, which the anchor check does not read",
+        "ByteRipperTests/AgentUITests.swift#AgentUITests.testTakenOutTheTabTakesTheAgentWindowsOwnSize": "n/a — an app tab's window behaviour, the desktop shell's main process (desktop/windows.cjs, tabs.cjs), covered by desktop/test/windows.test.cjs and tabs.test.cjs, which the anchor check does not read",
+        "ByteRipperTests/AgentUITests.swift#AgentUITests.testTheTabTitleSaysTheConnections": "n/a — an app tab's window behaviour, the desktop shell's main process (desktop/windows.cjs, tabs.cjs), covered by desktop/test/windows.test.cjs and tabs.test.cjs, which the anchor check does not read",
+        "ByteRipperTests/AgentUITests.swift#AgentUITests.testTheTitleIsInTheToolbarWhileTheTabBarIsHidden": "n/a — an app tab's window behaviour, the desktop shell's main process (desktop/windows.cjs, tabs.cjs), covered by desktop/test/windows.test.cjs and tabs.test.cjs, which the anchor check does not read",
+        "ByteRipperTests/AgentUITests.swift#AgentUITests.testTheWindowIsATabBesideTheDumps": "n/a — an app tab's window behaviour, the desktop shell's main process (desktop/windows.cjs, tabs.cjs), covered by desktop/test/windows.test.cjs and tabs.test.cjs, which the anchor check does not read",
+        "ByteRipperTests/CPUIDLookupWindowTests.swift#CPUIDLookupWindowTests.testTakenOutTheTabTakesTheWindowsOwnSize": "n/a — ported as desktop/test/tabs.test.cjs (anchored there), which the anchor check does not read",
+        "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testTheWindowsToolbarIsTheDumpsWithBackForwardHelpAndTheAgentButton": "n/a — an AppKit toolbar test; the shell's Annotations tab draws its toolbar from src/ui/shell/toolbarModel.ts"
       }
     },
     {
@@ -5680,7 +5902,6 @@
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.bookmarkEditPresenter": "n/a — a test seam",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.wireStatusBar": "ported — a React status line wires its own parts where it draws them: the size and the offset open paneMenus.statusSizeMenu / statusOffsetMenu, and the mode box's click toggles the mode (src/ui/pane/PaneStatusLine.tsx, src/ui/shell/paneMenus.ts)",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.stagedFindPatternForTests": "n/a — a test seam: what a selection staged for the next find is `searchStore`'s `stagedPattern`, which the tests read directly",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.canTearOffFragment": "n/a — a panel torn off into a tab of its own: one workspace per browser tab (D11) leaves it nowhere to go",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.fragmentCloseConfirm": "n/a — a test seam for the close question's answer: the web's question is a dialog the suite does not drive",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.fragmentPanel": "n/a — a part's pane id spells the panel it is in (`panelOf`), so nothing has to look one up",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.setFragmentDockVisible": "n/a — the dock's row collapses when nothing is in it, so there is no height to set",
@@ -5723,7 +5944,23 @@
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.grantedByScreen": "n/a — AppKit layout: no window grows for a panel here; CSS takes the panel's room from the dump",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.contentSplit": "n/a — AppKit split furniture: the web lays the surface out in CSS",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.paneHost": "n/a — AppKit split furniture: the web lays the surface out in CSS",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.panesPaneIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS"
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.panesPaneIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeFitHeight": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeScreen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeScreenView": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreRootObserver": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreWatcher": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.findInFunctions": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.hasCodeScreen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.heldCodeScreens": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapAllowed": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapVisibleBeforeCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevision": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevisionChange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.toolSelectionAllowed": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptPanel": "n/a — a panel's screen (`PanelContent`) differs from its pane only for a code screen, which is not ported (the owner's decision, 2026-12-10); a panel's pane arrives through `adoptPane` and a copy through `openDuplicate`, as before",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy": "n/a — a panel's screen (`PanelContent`) differs from its pane only for a code screen, which is not ported (the owner's decision, 2026-12-10); a panel's pane arrives through `adoptPane` and a copy through `openDuplicate`, as before"
       },
       "files": {
         "ByteRipperApp/Window/MainViewController.swift": "src/ui/shell/AppShell.tsx",
@@ -6002,7 +6239,47 @@
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.view": "n/a — the protocol of an AppKit view a tool hosts; ToolContext.patternQuery hands a tool the React controls and `toolPatternAttempts`",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternAttempt.init": "n/a — a plain record, made as an object literal",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/FindPasteboard.swift#*": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/FindPasteboardTests.swift#*": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history"
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/FindPasteboardTests.swift#*": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#*": "n/a — AppKit view mechanics: one view per row, measured and drawn by hand, with its own selection and its own accessibility. The browser lays out, draws and selects the text of a table itself; what is left of it — a link only from its cell, the folded rows built when opened, and the copy with a tab between cells — is in `ToolDetail.tsx` and `detailCopy.ts`",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.init": "n/a — an object literal",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Link*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo.links": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTableTarget*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableBlock.swift#*": "n/a — AppKit view mechanics: a table's heading and the note under it are the table's own markup in `ToolDetail.tsx`",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.links": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.onLink": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.footer": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.linkClicked": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.action": "n/a — its one user is Go to Function or Open with Code, the code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.FlippedClip*": "n/a — AppKit: a clip view that starts at the top; a browser's box scrolls from its top",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoResponder*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.init": "code-analysis service, not ported (the owner's decision, 2026-12-10): the module summary's (i); the web's row wears the EC image's alone (`ECImageInfoMark`)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.tag": "n/a — AppKit: a tag that finds the button in a recycled cell; the web's (i) is a component of its row",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummary*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelOriginBadge.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelToolTips.swift#*": "n/a — AppKit shows a covered view's tooltip as if nothing lay over it; a browser's `title` shows only for the element the pointer is on",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/CodeReadinessDisplay.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.CodeReadiness*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.codeBadgeSymbol": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.codeReadiness": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.isCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.CodeReadiness*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.origin": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#CodePartOpening*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAFailedLoadSaysWhyAndCannotOpen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testALongSummaryKeepsThePopoversMargins": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testARowCoveredByAPanelSaysNothing": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testEachCategoryHasItsWord": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheBadgeOnAModuleFileSaysItIsTheModule": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheCodeBadgeStandsAfterTheName": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonComesAfterTheOriginAndAsksTheResponderChain": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonKeepsItsImageWhenTheStyleIsHandedAgain": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheOriginIsAFramedWordAfterTheCodeBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testThePopoversActionIsTheDefaultButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheReadinessCircleFollowsTheSetting": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheSummaryPopoverShowsProgressUntilItsPartsAreLoaded": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.symbolName": "code-analysis service, not ported (the owner's decision, 2026-12-10): the code glyph on a Code badge"
       },
       "files": {
         "Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift": "src/tools/zone.ts",
@@ -6043,15 +6320,25 @@
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailPane.swift": [
           "src/state/largeDetailStore.ts",
           "src/ui/toolPanel/ToolDetail.tsx",
-          "src/ui/toolPanel/largeDetailClick.ts"
+          "src/ui/toolPanel/largeDetailClick.ts",
+          "src/ui/toolPanel/detailFold.ts"
         ],
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolDetailPaneTests.swift": [
           "src/state/largeDetailStore.test.ts",
-          "src/ui/toolPanel/largeDetailClick.test.ts"
+          "src/ui/toolPanel/largeDetailClick.test.ts",
+          "src/ui/toolPanel/detailFold.test.ts"
         ],
         "ToolModuleKit/SearchWrapSigns.swift": "src/state/noticeStore.ts",
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift": "src/tools/seam.test.ts",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift": "src/tools/toolAgent.ts"
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift": "src/tools/toolAgent.ts",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift": "src/tools/toolDetail.ts",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift": "src/ui/toolPanel/ToolDetail.tsx",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift": "src/ui/toolPanel/ToolDetail.tsx",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift": "src/ui/toolPanel/ToolPanelPopover.tsx",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift": [
+          "src/ui/toolPanel/ToolPanelInfoButton.tsx",
+          "src/tools/uefi/UefiECImagePopover.tsx"
+        ]
       }
     },
     {
@@ -6125,7 +6412,31 @@
         "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.zPosition": "n/a — AppKit layer drawing: the dock's and the pills' shadows, places and theme colours are the stylesheet's (.fragment-dock, .fragment-pill, --pill-folded), which a theme switch cannot zero",
         "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentPillView.layout": "n/a — AppKit layer drawing: the dock's and the pills' shadows, places and theme colours are the stylesheet's (.fragment-dock, .fragment-pill, --pill-folded), which a theme switch cannot zero",
         "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentPillView.viewDidChangeEffectiveAppearance": "n/a — AppKit layer drawing: the dock's and the pills' shadows, places and theme colours are the stylesheet's (.fragment-dock, .fragment-pill, --pill-folded), which a theme switch cannot zero",
-        "ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelView.shadowOpacity": "n/a — the stylesheet's box-shadow on .fragment-panel"
+        "ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelView.shadowOpacity": "n/a — the stylesheet's box-shadow on .fragment-panel",
+        "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformIsTransform": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformSymbol": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeManifests": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanel": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanes": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeScreen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.content": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontCodePane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontIsCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.reopenAsCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.codePane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/PanelContent.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels+ChipRead.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelHost.coverToolTips": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
+        "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
+        "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip.*": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel"
       },
       "files": {
         "FragmentDock.swift": "src/state/fragmentDock.ts",
@@ -6152,7 +6463,9 @@
         "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*DividerIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS",
         "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*PaneIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS",
         "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.host": "n/a — a surface is an id the stores are keyed by, not an object with an owner",
-        "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*": "n/a — AppKit split furniture and the accessors over it: the web lays the surface out in CSS and keys its stores by SurfaceId"
+        "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*": "n/a — AppKit split furniture and the accessors over it: the web lays the surface out in CSS and keys its stores by SurfaceId",
+        "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.shownCodePane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.findMade": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
       }
     },
     {
@@ -6177,7 +6490,9 @@
         "Packages/Localization/Sources/Localization/Localization.swift#Catalogue.entries": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
         "Packages/Localization/Sources/Localization/Localization.swift#Catalogue.language": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
         "Packages/Localization/Sources/Localization/Localization.swift#Localization.preferredLanguages": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
-        "Packages/Localization/Sources/Localization/Localization.swift#Localization.resolvedLanguage": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types"
+        "Packages/Localization/Sources/Localization/Localization.swift#Localization.resolvedLanguage": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+        "Packages/Localization/Sources/Localization/Localization.swift#Localization.resources": "n/a — finding the package's resource bundle without `Bundle.module` (3ae78ece); the web's catalogues are modules of the build (`bundledCatalogues.ts`), and one that does not arrive is already the English keys",
+        "Packages/Localization/Sources/Localization/Localization.swift#Localization.ResourcesToken": "n/a — finding the package's resource bundle without `Bundle.module` (3ae78ece); the web's catalogues are modules of the build (`bundledCatalogues.ts`), and one that does not arrive is already the English keys"
       }
     },
     {
@@ -6253,7 +6568,9 @@
         "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.covers": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
         "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.id": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
         "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.summary": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
-        "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.title": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types"
+        "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.title": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+        "Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.codeAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.codePanel": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
       }
     },
     {
@@ -6317,7 +6634,11 @@
         "Packages/HelpUI/Sources/HelpUI/HelpPopoverController.swift#HelpPopoverController.loadView": "n/a — AppKit view plumbing, the controller's own view a Zoom swaps the words inside; React re-renders the words in the dialog it keeps",
         "Packages/HelpUI/Sources/HelpUI/HelpPopoverController.swift#HelpPopoverController.isShown": "n/a — whether the NSPopover is on screen; the web's popover is on screen exactly while its owner renders it",
         "Packages/HelpUI/Sources/HelpUI/HelpPopoverController.swift#HelpPopoverController.followsZoom": "n/a — whether the Zoom observer is held, for upstream's tests; there is no observer here (`textSizeDidChange`)",
-        "Packages/HelpUI/Tests/HelpUITests/HelpUITests.swift#HelpBodyViewTests.testTheContentHeightFollowsTheText": "n/a — tests `HelpBodyView.contentHeight` and `textInset`, which the browser's layout stands for (above)"
+        "Packages/HelpUI/Tests/HelpUITests/HelpUITests.swift#HelpBodyViewTests.testTheContentHeightFollowsTheText": "n/a — tests `HelpBodyView.contentHeight` and `textInset`, which the browser's layout stands for (above)",
+        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol*": "code-analysis service, not ported (the owner's decision, 2026-12-10): the Code panel's title-bar help and close buttons",
+        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.greyCircle": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol.*": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
       }
     },
     {
@@ -6390,6 +6711,8 @@
         "Sources/AgentKit/AgentServer.swift": "src/core/agent/agentServer.ts",
         "Sources/AgentKit/AgentPage.swift": "src/core/agent/agentPage.ts",
         "Sources/AgentKit/AgentEndpoint.swift": "src/core/agent/agentEndpoint.ts",
+        "Sources/AgentKit/RelayStandIn.swift": "desktop/relayStandIn.cjs",
+        "Tests/AgentKitTests/RelayStandInTests.swift": "desktop/test/relayStandIn.test.cjs",
         "Tests/AgentKitTests/JSONValueTests.swift": "src/core/agent/json.test.ts",
         "Tests/AgentKitTests/LineFramerTests.swift": "src/core/agent/lineFramer.test.ts",
         "Tests/AgentKitTests/AgentArgumentsTests.swift": "src/core/agent/agentArguments.test.ts",
@@ -6400,6 +6723,18 @@
       "unported": {
         "Packages/AgentKit/Sources/AgentKit/UnixSocket.swift#*": "n/a — the socket is the shell's: Node's net module, a named pipe on Windows (desktop/main.cjs)",
         "Packages/AgentKit/Tests/AgentKitTests/UnixSocketTests.swift#*": "n/a — tests UnixSocket",
+        "Packages/AgentKit/Sources/AgentKit/AgentContent.swift#*": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentServer.content": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.pending": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.startContent": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.answer": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.finishContent": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testALegacyClientIsToldOfPromptsAndResourcesAndReadsThem": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAModernClientDiscoversPromptsAndResourcesAndMayKeepTheLists": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAServerWithoutContentHasNoPromptsAndNoResources": "n/a — a server without content is the only kind here, and a prompts or resources request is an unknown method to it, as to any",
+        "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#Kit*": "n/a — the prompts-and-resources fixture",
+        "Packages/AgentKit/Sources/AgentKit/RelayStandIn.swift#RelayStandIn.Lists*": "n/a — the app offers the tools list alone, so the stand-in has one list and no set of them",
+        "Packages/AgentKit/Sources/AgentKit/RelayStandIn.swift#RelayStandIn.encodedLine": "n/a — `JSON.stringify` and a newline, inline",
         "Packages/AgentKit/Sources/AgentKit/AgentEndpoint.swift#AgentEndpoint.socketPath": "n/a — the path is the shell's (desktop/agent-endpoint.cjs): a named pipe on Windows",
         "Packages/AgentKit/Sources/AgentKit/AgentEndpoint.swift#AgentEndpoint.launchesApp": "n/a — read by the relay, which is the shell's (desktop/agent-endpoint.cjs, launchesApp)",
         "Packages/AgentKit/Sources/AgentKit/AgentBytes.swift#AgentBytes.shown": "@web-only name",
@@ -6534,6 +6869,19 @@
         "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.keyTab": "n/a — one workspace per browser tab (D11): there is no controller of a tab to name",
         "ByteRipperApp/Agent/AgentService.swift#AgentService.socketPath": "n/a — the endpoint is the shell's (desktop/agent-endpoint.cjs)",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentTableStyle.cell": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
+        "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code*": "n/a — an annotation on a module's code: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.code": "n/a — an annotation on a module's code: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.refreshCodeNames": "n/a — the names of a code annotation: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.readHost": "n/a — `AgentDocument`'s, of the AgentDocuments package the code tools share with the analysis server: code-analysis service, not ported (the owner's decision, 2026-12-10); a place's host is `AgentModuleTools.hostFor`",
+        "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.documents": "n/a — `AgentDocumentSet`'s, of the AgentDocuments package: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.resolve": "n/a — `AgentDocumentSet`'s, of the AgentDocuments package: code-analysis service, not ported (the owner's decision, 2026-12-10); the web's tools name a document through `AgentDesk.placeNamed`",
+        "ByteRipperApp/Agent/AgentDiffTools.swift#AgentDiffTools.locators": "n/a — handed to `UEFIAgentFind.run`, which the web does not share with a server: `find_bytes` places a match through `AgentDiffTools.locate`",
+        "ByteRipperApp/Agent/AgentService.swift#AgentService.codeTools": "n/a — code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Agent/AgentService.swift#AgentService.ghidraTools": "n/a — code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Agent/AgentService.swift#AgentService.macName": "n/a — names this Mac in the review kit's prompts: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Agent/AgentService.swift#AgentService.reviewKit": "n/a — the review kit offered as prompts and resources: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.headerFramesForTesting": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
+        "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testTheAppFindsItsTranslations": "n/a — finds the SwiftPM resource bundle in the built app (3ae78ece); the web's catalogues are bundled modules (`bundledCatalogues.ts`)",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.detailsPane": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.init": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.logScrollToTopForTesting": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
@@ -6684,7 +7032,12 @@
         "ByteRipperTests/AgentUITests.swift#AgentUITests.testTheRelayHandedOutIsTheInstalledCopyOfThisBuildsHelper": "n/a — the shell keeps no installed copy of the relay beside the endpoint (AgentRelayInstall is n/a): its helper is the app's own executable run as Node over relay.cjs, the whole Electron runtime, and the path an installed build hands out is its install folder, which the setup updates in place; desktop/test/agent.test.cjs checks that agent:info hands out this build's relay.cjs and executable, outside src/, which the anchor check reads",
         "ByteRipperApp/Agent/AgentRelayInstall.swift#*": "n/a — the shell keeps no installed copy of the relay beside the endpoint (AgentRelayInstall is n/a): its helper is the app's own executable run as Node over relay.cjs, the whole Electron runtime, and the path an installed build hands out is its install folder, which the setup updates in place. Upstream's problem — a path inside a DerivedData build that changes with the folder the app was built in — is not the installed build's; the portable .exe's runtime exists only while it runs (unpacked to %TEMP% and removed when it quits), which no copy of the script fixes: the help says so, and its relay ends with the app (desktop/relay.cjs, runsFromTemporaryFolder)",
         "ByteRipperTests/AgentRelayInstallTests.swift#*": "n/a — tests AgentRelayInstall, which is n/a",
-        "ByteRipperTests/AgentRelayTests.swift#*": "n/a — the relay is the shell's (desktop/relay.cjs), outside src/, which the anchor check reads; its three tests are ported in desktop/test/relay.test.cjs against a stand-in app over an endpoint of the test's own"
+        "ByteRipperTests/AgentRelayTests.swift#*": "n/a — the relay is the shell's (desktop/relay.cjs), outside src/, which the anchor check reads; its three tests are ported in desktop/test/relay.test.cjs against a stand-in app over an endpoint of the test's own",
+        "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
+        "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.tabSymbol": "n/a — the desktop shell's main process (desktop/tabs.cjs, the tab's glyph, filled while an agent is connected), outside src/, which the anchor check reads; the tab strip draws it",
+        "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.windowDidBecomeKey": "n/a — AppKit dresses a window's tab when it becomes key; the shell's tab strip (desktop/tabs.cjs) draws every tab's glyph and title itself",
+        "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.windowShouldClose": "n/a — the desktop shell's main process (desktop/windows.cjs, an own tab's close), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
+        "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.show": "n/a — the desktop shell's main process (desktop/windows.cjs `openOwn`, the Agent tab beside the dumps), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
       }
     },
     {
@@ -6744,7 +7097,9 @@
         "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteMenuTarget.pane": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.isOpen": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.toolbar*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
-        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.window*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is"
+        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.window*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+        "ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.annotateCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
       }
     },
     {
@@ -6773,7 +7128,14 @@
       "note": "The workspace's model and what a restore applies (Design/WORKSPACE.md): one tab, the page's, where upstream keeps windows of tabs; files stamped by name, size and date, with the browser's handle or the shell's path. The folder is a record per workspace id in IndexedDB (src/state/workspace/workspaceRecords.ts). A workspace of an earlier version is read through WorkspaceMigration's chain (workspaceMigration.ts, from version 2, the first a release writes); a newer one is refused, and a newer build's session is left alone (Design/WORKSPACE.md, \"Versions\"). Each readable version is a fixture never rewritten (src/core/workspace/fixtures).",
       "unported": {
         "Packages/Workspace/Sources/Workspace/Workspace.swift#PaneState.uefiOpenRows": "n/a — the UEFI panel's open rows are its parked state here (UEFIParkedState keeps them), so they travel in ToolState.state with the panel",
-        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testAMigratedWorkspaceIsWrittenInThisVersion": "n/a — a snapshot is gathered from the live panes and stamped with this build's version; nothing writes a record back as it was read"
+        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testAMigratedWorkspaceIsWrittenInThisVersion": "n/a — a snapshot is gathered from the live panes and stamped with this build's version; nothing writes a record back as it was read",
+        "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.code": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/Workspace/Sources/Workspace/Workspace.swift#FragmentState.code": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/Workspace/Sources/Workspace/PaneRestore.swift#RestoreIssue.codeNotRestored": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenPlaceIsAnAddedOptionalField": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenSearchIsAnAddedOptionalField": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
       }
     },
     {
@@ -6790,7 +7152,12 @@
         "src/state/workspace/keptWriter.ts"
       ],
       "status": "ported",
-      "note": "Recording and restoring the tab's workspace (G29), phase by phase as Design/WORKSPACE.md lists them: W2 files, active pane and each pane's position; W3 segments, minimap and find bar; W4 documents never saved and files' unsaved changes; W5 the fragment panels — a part extracted from its file again, with its unsaved bytes laid over, an orphan or an untitled fragment from kept bytes; W6 the tool panel on the pane it read, with what it had chosen (a tool-module's encodedState/restoredState), and the Annotations panel up or folded with its chosen cards; W7 projects — a folder picked with showDirectoryPicker (Chromium and the shell) holding Project.json, Untitled/ and Edits/, recorded into whatever the switch says, switched between by reloading the tab with a hand-off in sessionStorage, the folder's and files' handles kept in IndexedDB, one tab per project (Web Locks); a fresh tab takes up the workspace left most recently that no tab holds (Web Locks). A click may be needed to reach a file through its handle, which the empty window asks for."
+      "note": "Recording and restoring the tab's workspace (G29), phase by phase as Design/WORKSPACE.md lists them: W2 files, active pane and each pane's position; W3 segments, minimap and find bar; W4 documents never saved and files' unsaved changes; W5 the fragment panels — a part extracted from its file again, with its unsaved bytes laid over, an orphan or an untitled fragment from kept bytes; W6 the tool panel on the pane it read, with what it had chosen (a tool-module's encodedState/restoredState), and the Annotations panel up or folded with its chosen cards; W7 projects — a folder picked with showDirectoryPicker (Chromium and the shell) holding Project.json, Untitled/ and Edits/, recorded into whatever the switch says, switched between by reloading the tab with a hand-off in sessionStorage, the folder's and files' handles kept in IndexedDB, one tab per project (Web Locks); a fresh tab takes up the workspace left most recently that no tab holds (Web Locks). A click may be needed to reach a file through its handle, which the empty window asks for.",
+      "unported": {
+        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundledAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundleAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.codeManifests": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+      }
     },
     {
       "swift": "ByteRipperApp/CPUIDLookup",
@@ -6828,7 +7195,11 @@
         "ByteRipperApp/CPUIDLookup/CPUIDSuggestions.swift#CPUIDSuggestionCell.backgroundStyle": "n/a — a chosen completion's colours are the stylesheet's",
         "ByteRipperApp/CPUIDLookup/CPUIDSuggestions.swift#CPUIDSuggestions.rowHeight": "n/a — the completions' rows are set in the panel's text size, which the stylesheet scales",
         "ByteRipperApp/CPUIDLookup/CPUIDSuggestions.swift#CPUIDSuggestions.zoomChanged": "n/a — the completions' rows are set in the panel's text size, which the stylesheet scales",
-        "ByteRipperApp/CPUIDLookup/CPUIDSuggestions.swift#CPUIDSuggestions.shownTexts": "n/a — a test hook of the AppKit list; the web's test reads the rendered panel"
+        "ByteRipperApp/CPUIDLookup/CPUIDSuggestions.swift#CPUIDSuggestions.shownTexts": "n/a — a test hook of the AppKit list; the web's test reads the rendered panel",
+        "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
+        "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.tabSymbol": "n/a — the desktop shell's main process (desktop/tabs.cjs, the tab's glyph), outside src/, which the anchor check reads; the tab strip draws it",
+        "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.windowDidBecomeKey": "n/a — AppKit dresses a window's tab when it becomes key; the shell's tab strip (desktop/tabs.cjs) draws every tab's glyph and title itself",
+        "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.windowShouldClose": "n/a — the desktop shell's main process (desktop/windows.cjs, an own tab's close), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs"
       }
     },
     {

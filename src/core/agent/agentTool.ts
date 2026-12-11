@@ -77,6 +77,7 @@ export const EDIT: AgentToolAnnotations = {
 /**
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentTool.swift#AgentTool.init
  * @upstream Packages/AgentKit/Sources/AgentKit/AgentTool.swift#AgentTool.refuseUnknownArguments
+ * @upstream Packages/AgentKit/Sources/AgentKit/AgentTool.swift#AgentTool.refuseMalformedValues
  */
 export function agentTool(
   tool: Pick<AgentTool, "name" | "description" | "run"> & Partial<AgentTool>
@@ -97,6 +98,7 @@ export function agentTool(
     // did something else.
     run: (call) => {
       refuseUnknownArguments(call.arguments, tool.name, inputSchema);
+      refuseMalformedValues(call.arguments, tool.name, inputSchema);
       return run(call);
     },
   };
@@ -130,6 +132,106 @@ export function refuseUnknownArguments(args: AgentArguments, tool: string, schem
 }
 
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Throws when a value inside an argument breaks what the schema says of it: a key an item does not
+ * take or lacks, or a word outside an `enum`.
+ *
+ * The top-level check above sees only the arguments' names. Below them a tool used to pass an item
+ * on as it came, and the reader took the keys it knew. A schema that lists an object's
+ * `properties` with `additionalProperties: false` is held to it at every depth, and an `enum` to
+ * its words, before the tool runs.
+ *
+ * @upstream Packages/AgentKit/Sources/AgentKit/AgentTool.swift#AgentTool.refuseMalformedValues
+ */
+export function refuseMalformedValues(args: AgentArguments, tool: string, schema: Json): void {
+  const properties = schemaProperties(schema);
+  for (const name of Object.keys(args.values).sort(compareStrings)) {
+    const property = properties[name];
+    const value = args.get(name);
+    if (property === undefined || value === undefined) continue;
+    checkValue(value, property, `\`${name}\``, tool, false);
+  }
+}
+
+/** @upstream Packages/AgentKit/Sources/AgentKit/AgentTool.swift#AgentTool.check */
+function checkValue(value: Json, schema: Json, place: string, tool: string, nested = true): void {
+  if (!isObject(schema)) return;
+  // Inside an argument, where no reader looks at a value's kind, the schema's type is the check.
+  // An argument itself is its reader's to check.
+  const kind = schema.type;
+  if (nested && typeof kind === "string" && !valueIsOf(value, kind)) {
+    throw new AgentToolError(
+      `\`${tool}\`: ${place} is not ${kind === "integer" ? "an" : "a"} ${kind}. Nothing was done.`
+    );
+  }
+  const choices = Array.isArray(schema.enum)
+    ? schema.enum.filter((one): one is string => typeof one === "string")
+    : undefined;
+  if (choices !== undefined && typeof value === "string" && !choices.includes(value)) {
+    throw new AgentToolError(
+      `\`${tool}\`: ${place} is "${value}"; it takes ${choices.map((one) => `"${one}"`).join(", ")}.`
+    );
+  }
+  if (schema.items !== undefined && Array.isArray(value)) {
+    for (const [index, element] of value.entries()) {
+      checkValue(element, schema.items, `Item ${index} of ${place}`, tool);
+    }
+  }
+  const fields = isObject(schema.properties) ? schema.properties : undefined;
+  if (fields === undefined || !isObject(value)) return;
+  if (schema.additionalProperties === false) {
+    const unknown = Object.keys(value)
+      .filter((key) => !Object.hasOwn(fields, key))
+      .sort(compareStrings);
+    const first = unknown[0];
+    if (first !== undefined) {
+      let message = `\`${tool}\`: ${place} has ${unknown.map((one) => `\`${one}\``).join(", ")}, which it does not take.`;
+      const meant = meaning(first, fields);
+      if (meant !== undefined) message += ` Perhaps ${meant}.`;
+      message += ` It takes: ${Object.keys(fields)
+        .sort(compareStrings)
+        .map((one) => `\`${one}\``)
+        .join(", ")}. Nothing was done.`;
+      throw new AgentToolError(message);
+    }
+  }
+  const required = Array.isArray(schema.required)
+    ? schema.required.filter((one): one is string => typeof one === "string")
+    : [];
+  const missing = required.find((key) => value[key] === undefined);
+  if (missing !== undefined) {
+    throw new AgentToolError(
+      `\`${tool}\`: ${place} has no \`${missing}\`, which it needs. Nothing was done.`
+    );
+  }
+  for (const key of Object.keys(value).sort(compareStrings)) {
+    const field = fields[key];
+    const inner = value[key];
+    if (field === undefined || inner === undefined) continue;
+    checkValue(inner, field, `\`${key}\` of ${place}`, tool);
+  }
+}
+
+/** @upstream Packages/AgentKit/Sources/AgentKit/AgentTool.swift#AgentTool.value */
+function valueIsOf(value: Json, kind: string): boolean {
+  switch (kind) {
+    case "string":
+      return typeof value === "string";
+    case "boolean":
+      return typeof value === "boolean";
+    case "array":
+      return Array.isArray(value);
+    case "object":
+      return isObject(value);
+    case "integer":
+      return typeof value === "number" && Number.isInteger(value);
+    case "number":
+      return typeof value === "number";
+    default:
+      return true;
+  }
+}
 
 function schemaProperties(schema: Json): { readonly [key: string]: Json } {
   const properties = isObject(schema) ? schema.properties : undefined;

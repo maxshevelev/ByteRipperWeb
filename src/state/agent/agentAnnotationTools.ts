@@ -230,7 +230,7 @@ export class AgentAnnotationTools {
     // Without `node`, `offset` is in the document; with it, in the node.
     let range: readonly [number, number] | undefined = node === undefined ? asked : undefined;
     const within: readonly [number, number] | undefined = node === undefined ? undefined : asked;
-    if (node === undefined && args.has("length") && offset === undefined) {
+    if (args.has("length") && offset === undefined) {
       throw new AgentToolError("Give `offset` with `length`.");
     }
     let decoded: AnnotationDecoded | undefined;

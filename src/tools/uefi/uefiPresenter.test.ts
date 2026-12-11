@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   nodeIDOfZone,
+  nodeOpen,
+  partName,
   uefiZones,
   uefiZonesOutlining,
   type ZonedNode,
@@ -153,5 +155,58 @@ describe("a range outlined from a detail row", () => {
     expect(uefiZonesOutlining({ start: 0x1000, end: 0x2000 }, "EC Firmware", outlined)).toEqual(
       outlined
     );
+  });
+});
+
+describe("what a part opened from a module is called", () => {
+  const row = (
+    id: number[],
+    kind: string,
+    subtype: number,
+    name: string,
+    header: [number, number],
+    children: ZonedNode[] = []
+  ): ZonedNode => ({
+    id,
+    kind,
+    subtype,
+    name,
+    header,
+    body: [header[1], header[1] + 0x10],
+    tail: [header[1] + 0x10, header[1] + 0x10],
+    space: [],
+    children,
+  });
+
+  // Any section of a module opens under the module's name; a Name section's own name is its
+  // text, as the parser reads it. The file itself keeps its own name.
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/CodePartNameTests.swift#CodePartNameTests.testACodePanelIsNamedAfterItsModuleAndFormat
+  // @upstream-differs the Code panel's own name (`codePartName`) is not ported: the code-analysis service stays out
+  it("names a section of a module after the module", () => {
+    const pe32 = row([0, 0, 1], "section", 0x10, "PE32 image", [0x1c, 0x20]);
+    const ui = row([0, 0, 0], "section", 0x15, "SecCore", [0x18, 0x1c]);
+    const secCore = row([0, 0], "file", 0x03, "SecCore", [0, 0x18], [ui, pe32]);
+    const volume = row([0], "volume", 0, "Volume", [0, 0], [secCore]);
+    const roots = [volume];
+
+    expect(partName(ui, true, roots)).toBe("SecCore ▸ SecCore");
+    expect(partName(ui, false, roots)).toBe("SecCore ▸ SecCore with header");
+    expect(nodeOpen(pe32, true, roots)?.partName).toBe("SecCore ▸ PE32");
+    expect(partName(secCore, true, roots)).toBe("SecCore body");
+    expect(partName(pe32, true)).toBe("PE32 image body");
+  });
+
+  // A module whose Name section is inside its compressed section has no name on its file
+  // header: the parser names the file by its type. Its panel takes the name the tree shows.
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/CodePartNameTests.swift#CodePartNameTests.testAModuleNamedInsideItsCompressedSectionIsCalledByThatName
+  it("calls a module named inside its compressed section by that name", () => {
+    const name = row([0, 0, 0, 0], "section", 0x15, "AhciBusPei", [0x30, 0x34]);
+    const pe32 = row([0, 0, 0, 1], "section", 0x10, "PE32 image", [0x4c, 0x50]);
+    const lzma = row([0, 0, 0], "section", 0x02, "LZMA section", [0x18, 0x30], [name, pe32]);
+    const file = row([0, 0], "file", 0x06, "PEIM", [0, 0x18], [lzma]);
+    const roots = [row([0], "volume", 0, "Volume", [0, 0], [file])];
+
+    expect(partName(pe32, true, roots)).toBe("AhciBusPei ▸ PE32");
+    expect(partName(file, true, roots)).toBe("AhciBusPei body");
   });
 });

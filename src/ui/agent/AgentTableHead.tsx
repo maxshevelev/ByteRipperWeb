@@ -51,6 +51,7 @@ const column = (id: string, title: string, width: number, grows = false): TableC
  */
 export const logColumns = localized((): readonly TableColumn[] => [
   column("time", columnTitle("time"), 64),
+  column("connection", columnTitle("connection"), 36),
   column("tool", columnTitle("tool"), 90),
   column("arguments", columnTitle("arguments"), 250, true),
   column("duration", columnTitle("duration"), 60),

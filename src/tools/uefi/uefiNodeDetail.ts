@@ -151,6 +151,11 @@ import { appleDMIDetail } from "@/tools/uefi/uefiAppleDMIDetail";
 import { type DMIEntryRow, dmiEntriesTable } from "@/tools/uefi/uefiDMIEntries";
 import { ecRuntimeTablesFor } from "@/tools/uefi/uefiECRuntimeTables";
 import { hpDMIDetail } from "@/tools/uefi/uefiHPDMIDetail";
+import {
+  insydeDMIDetail,
+  insydeDMIRecordFields,
+  readsInsydeDMI,
+} from "@/tools/uefi/uefiInsydeDMIDetail";
 import { lenovoDMIDetail, readsLenovoDMI } from "@/tools/uefi/uefiLenovoDMIDetail";
 import {
   panasonicDMIDetail,
@@ -189,14 +194,18 @@ export function buildNodeDetail(
     withListedRanges(
       withVariableHistory(
         withHPDMI(
-          withPanasonicDMI(
-            withAcerDMI(
-              withLenovoDMI(
-                buildDetailRows(node, image, reader, repairs),
+          withInsydeDMI(
+            withPanasonicDMI(
+              withAcerDMI(
+                withLenovoDMI(
+                  buildDetailRows(node, image, reader, repairs),
+                  node,
+                  image,
+                  reader,
+                  lenovoDMIReaders
+                ),
                 node,
-                image,
-                reader,
-                lenovoDMIReaders
+                reader
               ),
               node,
               reader
@@ -283,6 +292,21 @@ function withPanasonicDMI(detail: NodeDetail, node: UEFINode, reader: ImageReade
     ...detail,
     fields: [...detail.fields, ...panasonic.fields],
     tables: [...detail.tables, ...panasonic.tables],
+  };
+}
+
+/**
+ * Insyde's `$DMI`: the values it writes, then its records.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetail.build
+ */
+function withInsydeDMI(detail: NodeDetail, node: UEFINode, reader: ImageReader): NodeDetail {
+  if (!readsInsydeDMI(node.kind)) return detail;
+  const insyde = insydeDMIDetail(node, reader);
+  return {
+    ...detail,
+    fields: [...detail.fields, ...insyde.fields],
+    tables: [...detail.tables, ...insyde.tables],
   };
 }
 
@@ -1720,6 +1744,14 @@ function headerFields(
       break;
     case "panasonicDMIRecord":
       fields.push(...panasonicDMIRecordFields(node, reader));
+      break;
+
+    // Insyde's `$DMI` store is read in `insydeDMIDetail`; a record's header names the SMBIOS
+    // field it writes.
+    case "insydeDMIStore":
+      break;
+    case "insydeDMIRecord":
+      fields.push(...insydeDMIRecordFields(node, reader));
       break;
 
     // A field of an identity area: its value, read from its own bytes as the area writes it.

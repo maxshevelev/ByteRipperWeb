@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import stylesheet from "@/app/app.css?raw";
-import { holdHelpPopover } from "@/ui/help/HelpPopover";
+import { holdHelpPopover, placeBeside } from "@/ui/help/HelpPopover";
 import {
   HELP_POPOVER_MAX_BODY_HEIGHT,
   HELP_POPOVER_WIDTH,
@@ -167,5 +167,30 @@ describe("holdHelpPopover", () => {
     vi.runAllTimers();
     events.dispatchEvent(new Event("pointerdown"));
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("a popover beside its button", () => {
+  const button = (left: number, top: number) => ({ left, right: left + 16, top });
+
+  // @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.show
+  it("stands on the right, its top level with the button's", () => {
+    expect(placeBeside(button(100, 200), 1200, 800, 300, 200)).toEqual({ left: 120, top: 194 });
+  });
+
+  /** @web-only worked out against the window, where AppKit places the popover itself */
+  it("goes left only where it does not fit on the right and the left has more room", () => {
+    // No room on the right, more on the left: on the left, its right edge 4 px off the button.
+    expect(placeBeside(button(1000, 200), 1200, 800, 300, 200).left).toBe(1000 - 4 - 300);
+    // No room on the right, and less on the left: on the right still, pulled back inside.
+    expect(placeBeside(button(150, 200), 400, 800, 300, 200).left).toBe(400 - 300 - 8);
+  });
+
+  /** @web-only */
+  it("is held 8 px inside the window's edges, and pulled up from its bottom", () => {
+    expect(placeBeside(button(100, 700), 1200, 800, 300, 200).top).toBe(800 - 200 - 8);
+    expect(placeBeside(button(100, 2), 1200, 800, 300, 200).top).toBe(8);
+    // Wider than the window: its left edge at 8.
+    expect(placeBeside(button(10, 100), 200, 800, 300, 200).left).toBe(8);
   });
 });

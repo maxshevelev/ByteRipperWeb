@@ -53,10 +53,14 @@ export function edition(): "web" | "windows" {
 export const usageStatisticsStore = createStore<boolean>(true);
 
 /**
- * Whether this page may send at all: not the dev server, and not a page served from this
- * machine — the author's own runs are not the readers' (the owner's decision, 2026-12-10).
+ * Whether this page may send at all: not the dev server — its runs, its errors and the
+ * commands tried while developing are not anybody's use of the app — and not a page served
+ * from this machine (the owner's decision, 2026-12-10). The gate still runs, so the switch and
+ * the events are tried the same either way.
  *
- * @web-only upstream's test host is the one build that never sends
+ * @upstream ByteRipperApp/App/UsageStatistics.swift#UsageStatistics.buildSends
+ * @upstream-differs upstream's Debug build is the web's dev server; a page served from this
+ * machine is the web's own addition, and the empty token is checked here too
  */
 export function sendsFrom(
   location: { readonly protocol: string; readonly hostname: string },

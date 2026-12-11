@@ -23,6 +23,7 @@ describe("the DMI button's word", () => {
     expect(title("gpnvStore")).toBe("ASUS DMI");
     expect(title("acerDMIStore")).toBe("Acer DMI");
     expect(title("panasonicDMIStore")).toBe("Panasonic DMI");
+    expect(title("insydeDMIStore")).toBe("Insyde DMI");
     expect(title("vssEntry")).toBe("HP DMI");
     expect(title("sysFStore")).toBe("Apple DMI");
   });

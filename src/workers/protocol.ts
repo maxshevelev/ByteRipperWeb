@@ -677,7 +677,8 @@ export interface AgentUefiRequest {
     | "uefi_fix_checksum"
     | "uefi_areas"
     | "uefi_locate"
-    | "uefi_find_bytes";
+    | "uefi_find_bytes"
+    | "uefi_find_pattern";
   readonly values: { readonly [key: string]: Json };
   readonly answerBound: number;
   readonly contentVersion: number;
@@ -839,6 +840,14 @@ export interface WireNode {
    * Subtype column is made from, so the worker asks
    */
   readonly isEmptySpace?: boolean | undefined;
+  /**
+   * For a record of Insyde's `$DMI` store that a later one replaced: set, and the tree draws it
+   * grey as well — it is history, not the value in force.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIInsydeDMIDetail.swift#UEFIInsydeDMIDetail.isReplaced
+   * @upstream-differs the panel holds no bytes, so the worker reads the record's flag
+   */
+  readonly isReplaced?: boolean | undefined;
   /**
    * For a store of variable entries: the copies a later one replaced, as child indices
    * — each hidden copy and the copy that stands for its variable instead. What the

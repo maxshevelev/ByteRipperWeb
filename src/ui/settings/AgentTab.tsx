@@ -13,6 +13,7 @@ import { AGENT_BACKGROUND_LIMITS } from "@/state/agent/agentBackgroundDocuments"
 import { agentService } from "@/state/agent/agentService";
 import { useStore } from "@/state/useStore";
 import { HelpButton } from "@/ui/help/HelpButton";
+import { CopyableText } from "@/ui/settings/CopyableText";
 import { memoryTitle } from "@/ui/settings/settingsText";
 
 /**
@@ -27,7 +28,7 @@ import { memoryTitle } from "@/ui/settings/settingsText";
  * @upstream ByteRipperApp/Settings/AgentSettings.swift#AgentSettingsViewController.client
  * @upstream ByteRipperApp/Settings/AgentSettings.swift#AgentSettingsViewController.showClient
  * @upstream ByteRipperApp/Settings/AgentSettings.swift#AgentSettingsViewController.clientChanged
- * @upstream ByteRipperApp/Settings/AgentSettings.swift#AgentSettingsViewController.copyConfiguration
+ * @upstream ByteRipperApp/Settings/AgentSettings.swift#AgentSettingsViewController.preview
  * @upstream ByteRipperApp/Settings/AgentSettings.swift#AgentSettingsViewController.editsChanged
  * @upstream ByteRipperApp/Settings/AgentSettings.swift#AgentSettingsViewController.enableChanged
  * @upstream ByteRipperApp/Settings/AgentSettings.swift#AgentSettingsViewController.launchChanged
@@ -41,15 +42,12 @@ import { memoryTitle } from "@/ui/settings/settingsText";
 export function AgentTab() {
   const state = useStore(agentService.store);
   const [client, setClient] = useState<AgentClient>("claudeCode");
-  const [copied, setCopied] = useState(false);
-  const status = copied
-    ? L("Copied.")
-    : agentStatusText({
-        available: agentService.isAvailable,
-        failure: state.failure,
-        running: state.running,
-        connections: state.connections,
-      });
+  const status = agentStatusText({
+    available: agentService.isAvailable,
+    failure: state.failure,
+    running: state.running,
+    connections: state.connections,
+  });
   const relay = state.relay;
 
   return (
@@ -102,10 +100,7 @@ export function AgentTab() {
           type="checkbox"
           checked={state.launchesApp}
           disabled={!agentService.isAvailable}
-          onChange={(event) => {
-            agentService.setLaunchesApp(event.target.checked);
-            setCopied(false);
-          }}
+          onChange={(event) => agentService.setLaunchesApp(event.target.checked)}
         />
         {L("Start ByteRipper when an agent connects")}
       </label>
@@ -163,10 +158,7 @@ export function AgentTab() {
           className="settings-select"
           value={client}
           title={L("The program the agent runs in, whose configuration is shown below")}
-          onChange={(event) => {
-            setClient(event.target.value as AgentClient);
-            setCopied(false);
-          }}
+          onChange={(event) => setClient(event.target.value as AgentClient)}
         >
           {AGENT_CLIENTS.map((one) => (
             <option key={one} value={one}>
@@ -178,29 +170,12 @@ export function AgentTab() {
       {relay === undefined ? null : (
         <>
           <p className="settings-caption">{clientDestination(client, relay)}</p>
-          <textarea
-            className="settings-agent-preview"
-            readOnly
-            spellCheck={false}
-            rows={6}
-            aria-label={L("Configuration text")}
-            value={clientText(client, relay, state.launchesApp)}
+          {/* The whole text, wrapped: what is copied is all on screen. */}
+          <CopyableText
+            text={clientText(client, relay, state.launchesApp)}
+            copyHelp={L("Copy to the clipboard")}
+            label={L("Configuration text")}
           />
-          <div className="settings-actions">
-            <button
-              type="button"
-              title={L("Copy the text above to the clipboard")}
-              onClick={() => {
-                void navigator.clipboard
-                  .writeText(clientText(client, relay, state.launchesApp))
-                  .then(() => {
-                    setCopied(true);
-                  });
-              }}
-            >
-              {L("Copy")}
-            </button>
-          </div>
         </>
       )}
     </section>

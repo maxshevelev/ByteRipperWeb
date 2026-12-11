@@ -8,8 +8,9 @@
  * - `standard` belongs at the foot of a form or a dialog — the platform's own
  *   round help button upstream, and here a circle of the same size and weight
  *   as the buttons beside it.
- * - `inline` is a quiet glyph for a panel's own chrome, where a bezelled round
- *   button would not fit and would read as one somebody forgot to style.
+ * - `inline` is a glyph for a panel's own chrome, where a bezelled round
+ *   button would not fit and would read as one somebody forgot to style. It is
+ *   in a link's colour (the stylesheet's), because it opens something: the help.
  *
  * Both carry their destination, so a caller wires nothing: the button knows its
  * page and opens it.

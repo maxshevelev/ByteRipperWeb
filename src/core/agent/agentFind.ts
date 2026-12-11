@@ -18,24 +18,30 @@ import { type CaseFolding, parsePattern } from "@/core/search/searchPattern";
  * The search is the find bar's own engine, so an agent and a person find the same; it is given holes
  * in a hex pattern, and matches overlap as they do in the find bar unless `overlapping` is false.
  *
- * @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools
- * @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.Wanted
- * @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.patterns
- * @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.maxContext
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.Wanted
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.patterns
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.maxContext
  */
 
-/** The most bytes a preview takes on either side of a match. @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.maxContext */
+/** The most bytes a preview takes on either side of a match. @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.maxContext */
 export const MAX_CONTEXT = 64;
 
 export type FindEncoding = "hex" | "guid" | "ascii" | "utf16le";
 
-/** One pattern the search runs, and what its matches are called. */
+/**
+ * One pattern the search runs, and what its matches are called.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.Wanted.init
+ */
 export interface WantedPattern {
+  /** @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.Wanted.pattern */
   readonly pattern: MaskedPattern;
+  /** @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.Wanted.encoding */
   readonly encoding: FindEncoding;
 }
 
-/** @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.patterns */
+/** @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.patterns */
 export function wantedPatterns(args: AgentArguments): WantedPattern[] {
   const text = args.optionalString("text");
   const hex = args.optionalString("hex");
@@ -130,7 +136,7 @@ export function fromWire(wire: WirePattern): WantedPattern {
   };
 }
 
-/** What a match's `preview` says: the bytes around it. @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.find */
+/** What a match's `preview` says: the bytes around it. @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.preview */
 export function previewJson(bytes: Uint8Array, encoding: FindEncoding, before: number): Json {
   return {
     hex: hexText(bytes),

@@ -290,20 +290,26 @@ export class FindIndexer<Query> {
    * first candidate's, covering nothing, and a second press already finds it under way. The
    * promise is the rest — the pass, then the index.
    *
+   * `then` hears the outcome in the same step that put the reader on the match, so what the owner
+   * shows with it — the encoding a Smart Search settled on — is never a step behind the match.
+   *
    * @upstream Packages/Find/Sources/Find/FindIndexer.swift#FindIndexer.start
    */
   start(
     candidates: readonly Query[],
     anchor: number,
     direction: SearchDirection,
-    landing = true
+    landing = true,
+    then?: (outcome: FindOutcome<Query>) => void
   ): Promise<FindOutcome<Query>> {
     const content = this.content;
     const first = candidates[0];
     if (content === undefined || first === undefined) {
+      then?.({ kind: "nothing" });
       return Promise.resolve({ kind: "nothing" });
     }
     if (this.pass !== undefined && this.sameCandidates(this.pass, candidates)) {
+      then?.({ kind: "alreadyRunning" });
       return Promise.resolve({ kind: "alreadyRunning" });
     }
     this.cancelNavigation();
@@ -319,7 +325,7 @@ export class FindIndexer<Query> {
       () => flag.isCancelled,
       (fraction) => activity?.report(fraction)
     ).catch(() => undefined);
-    return this.finishPass(candidates, scan, flag, activity, content, landing);
+    return this.finishPass(candidates, scan, flag, activity, content, landing, then);
   }
 
   /** @upstream Packages/Find/Sources/Find/FindIndexer.swift#FindIndexer.finishPass */
@@ -332,11 +338,17 @@ export class FindIndexer<Query> {
     flag: FindCancelFlag,
     activity: FindActivity | undefined,
     content: FindContent<Query>,
-    landing: boolean
+    landing: boolean,
+    then?: (outcome: FindOutcome<Query>) => void
   ): Promise<FindOutcome<Query>> {
+    // Heard here, in the step that installs the set and lands on the match, not a promise later.
+    const heard = (outcome: FindOutcome<Query>): FindOutcome<Query> => {
+      then?.(outcome);
+      return outcome;
+    };
     const result = await scan;
     activity?.finish();
-    if (this.navigationFlag !== flag || flag.isCancelled) return { kind: "cancelled" };
+    if (this.navigationFlag !== flag || flag.isCancelled) return heard({ kind: "cancelled" });
     this.navigationFlag = undefined;
     this.pass = undefined;
     if (result === undefined) {
@@ -346,18 +358,18 @@ export class FindIndexer<Query> {
           content.extent
         )
       );
-      return { kind: "nothing" };
+      return heard({ kind: "nothing" });
     }
     this.install(this.placeholder(result.query, content));
     if (landing) this.highlightOnMatch(result.range);
     this.startIndexing(result.query);
-    return {
+    return heard({
       kind: "found",
       index: result.index,
       query: result.query,
       range: result.range,
       wrapped: result.wrapped,
-    };
+    });
   }
 
   /**

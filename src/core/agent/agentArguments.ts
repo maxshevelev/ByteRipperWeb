@@ -105,8 +105,13 @@ export class AgentArguments {
   bool(name: string, fallback: boolean): boolean {
     const value = this.get(name);
     if (value === undefined) return fallback;
-    if (typeof value !== "boolean") throw wrong(name, "true or false");
-    return value;
+    if (typeof value === "boolean") return value;
+    // A client holding a schema older than the server's — connected before a flag was added —
+    // sends it as a string (issue a66b9aee). The words are not ambiguous, so they are taken.
+    const word = typeof value === "string" ? value.trim().toLowerCase() : undefined;
+    if (word === "true") return true;
+    if (word === "false") return false;
+    throw wrong(name, "true or false");
   }
 
   /**

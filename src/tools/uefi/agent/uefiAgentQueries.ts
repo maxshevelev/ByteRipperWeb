@@ -3,8 +3,17 @@ import { AgentPage } from "@/core/agent/agentPage";
 import { AgentToolError } from "@/core/agent/agentTool";
 import { type Json, member } from "@/core/agent/json";
 import { bareHexNumber, hexExtent, hexNumber } from "@/core/hexText/hexText";
+import { withEnglish } from "@/core/localization/localization";
 import { isFileSpace } from "@/firmware/uefi/byteSpace";
-import { guidText } from "@/firmware/uefi/efiGuid";
+import {
+  DependencyExpression,
+  dependencyKind,
+  dependencyKindTitle,
+  dependencyProblemText,
+  operationGuid,
+  operationName,
+} from "@/firmware/uefi/dependencyExpression";
+import { type EFIGUID, guidEquals, guidFromText, guidText } from "@/firmware/uefi/efiGuid";
 import {
   type NodeID,
   nodeFileRange,
@@ -286,7 +295,8 @@ export const UEFI_NODE = {
     "Everything the UEFI Structure panel's detail says about one node: its fields (header values, " +
     "sizes, attributes, checksums — a wrong checksum is marked `problem`), its tables, the path of " +
     "names down to it, and the parser's diagnostics inside its bytes. NVRAM variables come with their " +
-    "value decoded.",
+    "value decoded. A module with a dependency expression adds `dependencies`: the expression in " +
+    "words, the GUIDs it pushes, every opcode with its offset, and what does not parse.",
   properties: { node: AgentSchema.string('The node\'s id, e.g. "0.2.5".') },
   required: ["node"],
 } as const;
@@ -304,14 +314,20 @@ export function uefiNode(tree: AgentTree, args: AgentArguments): Json {
   reachable(tree, id);
   const node = nodeAtPath(tree, id);
   if (node === undefined) throw unknownNode(id);
+  // A file's sections are its children; make sure they are read before the answer looks for a
+  // dependency section among them.
+  if (node.kind === "file") expanded(tree, id);
   const detail = tree.detail(node, id);
-  return {
+  const answer: { [key: string]: Json } = {
     node: nodeSummary(tree, node),
     path: pathNames(tree, id),
     ...detailMembers(detail),
     // A file's own name, the name its Name section gives it, as the panel's detail titles it.
     title: node.kind === "file" ? (ownName(node) ?? detail.title) : detail.title,
   };
+  const dependencies = dependencyAnswer(tree, node);
+  if (dependencies !== undefined) answer.dependencies = dependencies;
+  return answer;
 }
 
 /**
@@ -352,6 +368,125 @@ export function uefiNodeReadsLenovoDMI(tree: AgentTree, args: AgentArguments): b
   return node !== undefined && readsLenovoDMI(node.kind);
 }
 
+// MARK: - Dependency expressions
+
+/**
+ * The section that carries a dependency expression: the node itself when it is one, otherwise the
+ * dependency section among a file's children.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentQueries.swift#UEFIAgentQueries.dependencySection
+ */
+export function dependencySection(node: UEFINode): UEFINode | undefined {
+  const isDependency = (one: UEFINode) =>
+    one.kind === "section" &&
+    one.subtype !== undefined &&
+    dependencyKind(one.subtype) !== undefined;
+  if (isDependency(node)) return node;
+  if (node.kind !== "file") return undefined;
+  return node.children.find(isDependency);
+}
+
+/** The expression a node's dependency section holds, read from its own space; nothing without one. */
+function dependencyOf(
+  tree: AgentTree,
+  node: UEFINode,
+  withOffsets: boolean
+): { section: UEFINode; kind: string; expression: DependencyExpression } | undefined {
+  const section = dependencySection(node);
+  const kind = section?.subtype === undefined ? undefined : dependencyKind(section.subtype);
+  if (section === undefined || kind === undefined) return undefined;
+  const bytes = tree.spaceReaders.readerFor(section.space)?.bytes(section.body);
+  if (bytes === undefined) return undefined;
+  const expression = new DependencyExpression(kind, bytes, withOffsets ? section.body.start : 0);
+  return { section, kind: dependencyKindTitle(kind), expression };
+}
+
+/**
+ * A module's dependency expression, as an agent reads it: the kind, the text, the GUIDs it pushes,
+ * every opcode with its offset, and what does not parse. Nothing when the node has no dependency
+ * expression.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentQueries.swift#UEFIAgentQueries.dependencyAnswer
+ * @upstream-differs without the catalogue's names: the page holds the catalogue, and puts a name
+ * in for each GUID it knows (`namedDependencies`) as it does for a file's title
+ */
+export function dependencyAnswer(tree: AgentTree, node: UEFINode): Json | undefined {
+  const read = dependencyOf(tree, node, true);
+  if (read === undefined) return undefined;
+  const { expression } = read;
+  return {
+    kind: read.kind,
+    section: nodeSummary(tree, read.section),
+    expression: expression.text() ?? null,
+    always: expression.isAlways,
+    never: expression.isNever,
+    malformed: expression.isMalformed,
+    guids: expression.pushedGUIDs.map(guidText),
+    tokens: expression.tokens.map((token) => {
+      const entry: { [key: string]: Json } = {
+        offset: hexNumber(token.offset),
+        operation: operationName(token.operation),
+      };
+      const pushed = operationGuid(token.operation);
+      if (pushed !== undefined) entry.guid = guidText(pushed);
+      return entry;
+    }),
+    problems: withEnglish(() => expression.problems.map(dependencyProblemText)),
+  };
+}
+
+/**
+ * Whether `node`'s dependency expression asks for `guid`. False for a node without one.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentQueries.swift#UEFIAgentQueries.dependencyPushes
+ */
+export function dependencyPushes(guid: EFIGUID, node: UEFINode, tree: AgentTree): boolean {
+  const read = dependencyOf(tree, node, false);
+  return read?.expression.pushedGUIDs.some((one) => guidEquals(one, guid)) ?? false;
+}
+
+/**
+ * A worker's `dependencies` with the catalogue's names in: a `name` on each pushed GUID's token,
+ * and the name in place of the GUID in `expression` — which is what upstream's text with names
+ * reads, since a GUID without a name is written as itself.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentQueries.swift#UEFIAgentQueries.dependencyAnswer
+ * @upstream-differs the names are put in by the page, which holds the catalogue
+ */
+export function namedDependencies(
+  dependencies: Json,
+  nameOf: (guid: EFIGUID) => string | undefined
+): Json {
+  if (typeof dependencies !== "object" || dependencies === null || Array.isArray(dependencies)) {
+    return dependencies;
+  }
+  const named = (text: Json | undefined): string | undefined => {
+    if (typeof text !== "string") return undefined;
+    const parsed = guidFromText(text);
+    return parsed === undefined ? undefined : nameOf(parsed);
+  };
+  const tokens = Array.isArray(dependencies.tokens)
+    ? dependencies.tokens.map((token) => {
+        if (typeof token !== "object" || token === null || Array.isArray(token)) return token;
+        const name = named(token.guid);
+        return name === undefined ? token : { ...token, name };
+      })
+    : dependencies.tokens;
+  let expression = dependencies.expression;
+  if (typeof expression === "string" && Array.isArray(dependencies.guids)) {
+    for (const one of dependencies.guids) {
+      const name = named(one);
+      if (typeof one === "string" && name !== undefined)
+        expression = expression.split(one).join(name);
+    }
+  }
+  return {
+    ...dependencies,
+    ...(expression === undefined ? {} : { expression }),
+    ...(tokens === undefined ? {} : { tokens }),
+  };
+}
+
 // MARK: - uefi_find
 
 export const UEFI_FIND = {
@@ -361,8 +496,9 @@ export const UEFI_FIND = {
     "Finds nodes anywhere in the image — opening every volume and decompressing every section it " +
     "can, which takes a few seconds on a large image the first time. Give any of: `name` (part of the " +
     "name, any case; the whole name with `exact`), `guid` (exact), `type` (the Type column, e.g. " +
-    '"File", "Section", "Volume", "VSS entry", "NVAR entry"). All given must match. Each match has its ' +
-    "id and the path of names to it; `total` counts them all. Pages: `limit` is a ceiling — a page " +
+    '"File", "Section", "Volume", "VSS entry", "NVAR entry"), `depends_on` (a PPI or protocol GUID — ' +
+    "the files whose dependency expression pushes it, and only files). All given must match. Each " +
+    "match has its id and the path of names to it; `total` counts them all. Pages: `limit` is a ceiling — a page " +
     'also stops before the answer passes the size bound and then says `truncated: "size"`; pass ' +
     "`next` back as `after` until it is null.",
   properties: {
@@ -370,6 +506,9 @@ export const UEFI_FIND = {
     exact: AgentSchema.boolean("Match the whole name rather than a part of it. Default false."),
     guid: AgentSchema.string('A GUID, e.g. "8C8CE578-8A3D-4F1C-9935-896185C32DD3".'),
     type: AgentSchema.string("The node type as the Type column shows it."),
+    depends_on: AgentSchema.string(
+      "A PPI or protocol GUID a module's dependency expression pushes."
+    ),
     limit: AgentSchema.limit(50, 200),
     after: AgentSchema.after,
   },
@@ -378,16 +517,43 @@ export const UEFI_FIND = {
 /** @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentQueries.swift#UEFIAgentQueries.find */
 export function uefiFind(tree: AgentTree, args: AgentArguments, context: UefiAgentContext): Json {
   const name = args.optionalString("name")?.toLowerCase();
-  const guid = args.optionalString("guid")?.toUpperCase();
+  const guidArgument = args.optionalString("guid");
+  let guid: string | undefined;
+  if (guidArgument !== undefined) {
+    // Parsed, so a GUID written another way is refused rather than matching nothing and reading
+    // as "not in this image".
+    const parsed = guidFromText(guidArgument.trim());
+    if (parsed === undefined) {
+      throw new AgentToolError(
+        `\`guid\` is not a GUID: "${guidArgument}". Write it as 8C8CE578-8A3D-4F1C-9935-896185C32DD3.`
+      );
+    }
+    guid = guidText(parsed).toUpperCase();
+  }
   const type = args.optionalString("type")?.toLowerCase();
   const exact = args.bool("exact", false);
-  if (name === undefined && guid === undefined && type === undefined) {
-    throw new AgentToolError("Give at least one of `name`, `guid` or `type`.");
+  const dependsOnArgument = args.optionalString("depends_on");
+  let dependsOn: EFIGUID | undefined;
+  if (dependsOnArgument !== undefined) {
+    dependsOn = guidFromText(dependsOnArgument);
+    if (dependsOn === undefined) {
+      throw new AgentToolError(`\`depends_on\`: ${dependsOnArgument} is not a GUID.`);
+    }
+  }
+  if (name === undefined && guid === undefined && type === undefined && dependsOn === undefined) {
+    throw new AgentToolError("Give at least one of `name`, `guid`, `type` or `depends_on`.");
   }
   const limit = args.limit(50, 200);
   const paging = new AgentPage(
     args,
-    AgentPage.fingerprint([context.contentVersion, name ?? null, guid ?? null, type ?? null, exact])
+    AgentPage.fingerprint([
+      context.contentVersion,
+      name ?? null,
+      guid ?? null,
+      type ?? null,
+      dependsOn === undefined ? null : guidText(dependsOn),
+      exact,
+    ])
   );
   openEverything(tree);
 
@@ -406,6 +572,12 @@ export function uefiFind(tree: AgentTree, args: AgentArguments, context: UefiAge
       continue;
     }
     if (type !== undefined && typeText(node).toLowerCase() !== type) continue;
+    if (
+      dependsOn !== undefined &&
+      (node.kind !== "file" || !dependencyPushes(dependsOn, node, tree))
+    ) {
+      continue;
+    }
     total += 1;
     if (total > paging.first && matches.length < limit) {
       matches.push({ ...nodeSummary(tree, node), path: pathNames(tree, node.id) });

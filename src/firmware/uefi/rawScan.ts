@@ -12,6 +12,7 @@ import { FlashDeviceMap } from "@/firmware/uefi/flashDeviceMapFormat";
 import { parseFlashDeviceMap, readingMapRegions } from "@/firmware/uefi/flashDeviceMapParser";
 import { readingGPNVStores } from "@/firmware/uefi/gpnvStore";
 import { readingHPSignatureBlocks } from "@/firmware/uefi/hpSignatureBlock";
+import { readingInsydeDMIStores } from "@/firmware/uefi/insydeDmiStore";
 import { readingLenovoDMIStores } from "@/firmware/uefi/lenovoDmiStore";
 import { Microcode, parseMicrocode } from "@/firmware/uefi/microcodeParser";
 import { readingPanasonicDMIStores } from "@/firmware/uefi/panasonicDmiStore";
@@ -218,6 +219,7 @@ export function scanRawArea(
   read = readingGPNVStores(parser, read, emptyByte);
   read = readingAcerDMIStores(parser, read, emptyByte);
   read = readingPanasonicDMIStores(parser, read, emptyByte);
+  read = readingInsydeDMIStores(parser, read, emptyByte);
   read = readingAMDMicrocode(parser, read, emptyByte);
   // After the microcode: a patch the directories list is already its row, and keeps it.
   return readingAMDFirmware(parser, read, emptyByte, depth);

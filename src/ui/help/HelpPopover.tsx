@@ -100,10 +100,19 @@ export function HelpPopover({
   anchor,
   label,
   onClose,
+  edge = "below",
   children,
 }: {
   /** The button it hangs from, so it opens where the reader clicked. */
   readonly anchor: HTMLElement | null;
+  /**
+   * Which side of the button it opens on: under it, as off a word in text, or beside it, as
+   * off a row of a list or a tree, so the rows under it stay in sight.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.show
+   * @upstream-differs a side of this one shell rather than an `NSRectEdge` handed to AppKit
+   */
+  readonly edge?: PopoverEdge;
   /** What the popover is about, for a reader who cannot see it. */
   readonly label: string;
   /**
@@ -165,7 +174,7 @@ export function HelpPopover({
       element.querySelector(".help-popover-body")?.scrollTo(0, 0);
     }
     const follow = () => {
-      if (anchor !== null) place(element, anchor);
+      if (anchor !== null) place(element, anchor, edge);
     };
     follow();
     // It stands in the window's coordinates, so it follows its button when what holds the
@@ -183,7 +192,7 @@ export function HelpPopover({
       window.removeEventListener("resize", follow);
       release();
     };
-  }, [anchor, onClose]);
+  }, [anchor, onClose, edge]);
 
   return (
     <div
@@ -207,6 +216,9 @@ export function HelpPopover({
   );
 }
 
+/** Which side of its button a popover opens on (`HelpPopover.edge`). */
+export type PopoverEdge = "below" | "beside";
+
 /** The gap kept between the popover and the window's edges. */
 const EDGE = 8;
 
@@ -217,10 +229,18 @@ const EDGE = 8;
  * sentence cannot be read. The room it is given is the room on its side of the button, which
  * the stylesheet takes into the cap beside its own 80%.
  */
-function place(element: HTMLElement, anchor: HTMLElement): void {
+function place(element: HTMLElement, anchor: HTMLElement, edge: PopoverEdge): void {
   const at = anchor.getBoundingClientRect();
   const width = document.documentElement.clientWidth;
   const height = document.documentElement.clientHeight;
+  if (edge === "beside") {
+    // The room is set first: the box's size is what it takes in that room.
+    element.style.setProperty("--help-popover-room", `${Math.max(0, height - 2 * EDGE)}px`);
+    const spot = placeBeside(at, width, height, element.offsetWidth, element.offsetHeight);
+    element.style.left = `${spot.left}px`;
+    element.style.top = `${spot.top}px`;
+    return;
+  }
   const below = height - at.bottom - 4 - EDGE;
   const above = at.top - 4 - EDGE;
   // As tall as its words ask, held only by the stylesheet's own cap: the height it wants.
@@ -233,6 +253,34 @@ function place(element: HTMLElement, anchor: HTMLElement): void {
   // The width comes from the box itself, not from a number in here that a change to the
   // stylesheet would forget.
   element.style.left = `${Math.max(EDGE, Math.min(at.left, width - element.offsetWidth - EDGE))}px`;
+}
+
+/**
+ * Beside the button, on its right — or on its left, where the window has more room there and
+ * the popover does not fit on the right — its top level with the button's and pulled up as far
+ * as the window's bottom edge asks: the rows of the list the button stands in stay in sight
+ * under it, and never past the window's edges, 8 px in. `wide` and `tall` are the popover's size
+ * in the room it is given, which is the window's height less the gaps.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.show
+ * @upstream-differs worked out against the window here, where AppKit places an `NSPopover` off
+ * `.maxX` itself
+ */
+export function placeBeside(
+  at: { readonly left: number; readonly right: number; readonly top: number },
+  width: number,
+  height: number,
+  wide: number,
+  tall: number
+): { readonly left: number; readonly top: number } {
+  const right = width - at.right - 4 - EDGE;
+  const left = at.left - 4 - EDGE;
+  const onLeft = wide > right && left > right;
+  const x = onLeft ? at.left - 4 - wide : at.right + 4;
+  return {
+    left: Math.max(EDGE, Math.min(x, width - wide - EDGE)),
+    top: Math.max(EDGE, Math.min(at.top - 6, height - tall - EDGE)),
+  };
 }
 
 /** Whether the last thing the reader did was a key rather than a press of the pointer. */

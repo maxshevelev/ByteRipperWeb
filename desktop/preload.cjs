@@ -110,6 +110,8 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   },
   // Show in Its Window (D4): this window brought forward.
   focusWindow: () => ipcRenderer.send("window:focus"),
+  // Files dropped from another app: the app comes forward with this window.
+  takeDropFocus: () => ipcRenderer.send("window:drop-focus"),
   canInstallUpdate: ipcRenderer.sendSync("update:installable"),
   installUpdate: (version) => ipcRenderer.invoke("update:install", version),
   latestRelease: () => ipcRenderer.invoke("update:latest"),

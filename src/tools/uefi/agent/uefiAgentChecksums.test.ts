@@ -3,8 +3,9 @@ import { AgentArguments } from "@/core/agent/agentArguments";
 import { AgentToolError } from "@/core/agent/agentTool";
 import { type Json, member } from "@/core/agent/json";
 import * as Test from "@/firmware/testing/testImage";
+import { nodeIdText } from "@/firmware/uefi/uefiNode";
 import { fixChecksumAnswer, uefiChecksums } from "@/tools/uefi/agent/uefiAgentChecksums";
-import { agentTreeOver } from "@/tools/uefi/agent/uefiAgentTree";
+import { agentTreeOver, allNodes, openEverything } from "@/tools/uefi/agent/uefiAgentTree";
 
 /**
  * Every UEFI checksum checked at once, and every wrong one put right at once.
@@ -92,5 +93,51 @@ describe("uefi_fix_checksum", () => {
     expect(() => fixChecksumAnswer(agentTreeOver(good()), args({ node: "0" }))).toThrow(
       "The checksums of 0 already check out; nothing to write."
     );
+  });
+});
+
+describe("uefi_fix_checksum on one node", () => {
+  /** A file holding a volume, with a data checksum, and a driver inside that volume. */
+  function nested(): Uint8Array {
+    const inner = Test.volume({
+      length: 0x200,
+      files: [Test.file({ body: new Uint8Array(24).fill(0x5a) })],
+    });
+    const holder = Test.file({
+      guid: Test.DRIVER_GUID,
+      type: 0x0b,
+      attributes: 0x40,
+      body: Test.section({ type: 0x17, body: inner }),
+    });
+    return Test.image({ volume: Test.volume({ length: 0x800, files: [holder] }) });
+  }
+
+  // A file inside a volume another file holds: fixing it alone changes the outer file's body, and
+  // the answer names the outer file whose data checksum is wrong now.
+  // @upstream ByteRipperTests/AgentEditToolsTests.swift#AgentEditToolsTests.testFixingOneNodeNamesTheOuterChecksumItBreaks
+  it("names the outer checksum it breaks", () => {
+    let bytes = nested();
+    expect(member(uefiChecksums(agentTreeOver(bytes), args(), context), "wrong")).toBe(0);
+    const tree = agentTreeOver(bytes);
+    openEverything(tree);
+    const files = allNodes(tree).filter((node) => node.kind === "file");
+    const outer = files.find((node) => node.id.length === 2);
+    const inner = files.find((node) => node.id.length > 2);
+    if (outer === undefined || inner === undefined) throw new Error("no nested file");
+    // The inner file's header checksum broken, and the outer file's data checksum then made to fit
+    // it: the state the scenario starts from.
+    bytes = Uint8Array.from(bytes);
+    const at = inner.header.start + 0x10;
+    bytes[at] = (bytes[at] ?? 0) ^ 0x01;
+    bytes = applied(
+      bytes,
+      fixChecksumAnswer(agentTreeOver(bytes), args({ node: nodeIdText(outer.id) }))
+    );
+
+    const fixed = fixChecksumAnswer(agentTreeOver(bytes), args({ node: nodeIdText(inner.id) }));
+    const broken = member(fixed, "outer_now_wrong") as Json[];
+    expect(broken.map((one) => member(one, "id"))).toEqual([nodeIdText(outer.id)]);
+    const after = applied(bytes, fixed);
+    expect(member(uefiChecksums(agentTreeOver(after), args(), context), "wrong")).toBe(1);
   });
 });

@@ -129,16 +129,28 @@ function isWrapper(kind: string): boolean {
  * that stands for nothing is a row to scroll past. Padding that holds data
  * stays, and so does free space inside a volume, which says how much room the
  * volume has. So does erased padding with rows read inside it — an Insyde map's
- * region nobody has written yet — since hiding it would hide them.
+ * region nobody has written yet — since hiding it would hide them. A pad file
+ * whose body is erased is the same nothing in an FFS file's clothes, and goes
+ * with them; one that holds data, or the Startup AP data, has rows under it and
+ * stays.
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeDisplay.swift#UEFITreeDisplay.isEmptyPadding
  */
 export function isEmptyPadding(node: {
   readonly kind: string;
+  readonly subtype?: number | undefined;
   readonly isErased: boolean;
   readonly children?: readonly unknown[] | undefined;
 }): boolean {
-  return node.kind === "padding" && node.isErased && (node.children?.length ?? 0) === 0;
+  if ((node.children?.length ?? 0) !== 0) return false;
+  switch (node.kind) {
+    case "padding":
+      return node.isErased;
+    case "file":
+      return node.subtype === 0xf0;
+    default:
+      return false;
+  }
 }
 
 /**
@@ -175,6 +187,7 @@ export function isEmptySpace(node: UEFINode): boolean {
 export function showsValue(node: { readonly kind: string; readonly name?: string }): boolean {
   return (
     node.kind === "dmiField" ||
+    node.kind === "insydeDMIRecord" ||
     (node.kind === "sysFEntry" && APPLE_IDENTITY_NAMES.has(node.name ?? "")) ||
     node.kind === "dvarEntry" ||
     node.kind === "vssEntry" ||
@@ -432,6 +445,13 @@ function baseName(node: NamedNode, catalogue: GuidsCatalogue): string {
   // @upstream Modules/UEFITool/Sources/UEFITool/UEFIPanasonicDMIDetail.swift#UEFIPanasonicDMIDetail.row
   if (node.kind === "panasonicDMIStore") return node.valueRow ?? displayName(node);
   if (node.kind === "panasonicDMIRecord") return panasonicDMIRecordRow(node);
+  // Insyde's `$DMI` says the product and the system serial it writes; a record the field it
+  // writes and its value.
+  // @upstream Modules/UEFITool/Sources/UEFITool/UEFIInsydeDMIDetail.swift#UEFIInsydeDMIDetail.row
+  // @upstream Modules/UEFITool/Sources/UEFITool/UEFIInsydeDMIDetail.swift#UEFIInsydeDMIDetail.recordRow
+  if (node.kind === "insydeDMIStore" || node.kind === "insydeDMIRecord") {
+    return node.valueRow ?? displayName(node);
+  }
   // HP's `HP_MUD` says whose it is: the serial, the rest in the detail — on a copy the store
   // marks deleted as well, which is where most HP boards keep it.
   if (node.kind === "vssEntry" && node.isHPDMIArea === true && node.valueRow !== undefined) {
@@ -571,6 +591,8 @@ const KIND_LABELS: () => Readonly<Record<UEFINodeKind, string>> = localized(() =
   acerDMIStore: L("Acer DMI"),
   panasonicDMIStore: L("Panasonic DMI"),
   panasonicDMIRecord: L("Panasonic DMI record"),
+  insydeDMIStore: L("Insyde DMI"),
+  insydeDMIRecord: L("Insyde DMI record"),
   dmiField: L("DMI field"),
   amdEFS: L("Embedded Firmware Structure"),
   amdDirectory: L("AMD firmware directory"),
@@ -621,6 +643,8 @@ function dmiVendorTitle(kind: string): string | undefined {
       return L("Acer DMI");
     case "panasonicDMIStore":
       return L("Panasonic DMI");
+    case "insydeDMIStore":
+      return L("Insyde DMI");
     case "vssEntry":
       return L("HP DMI");
     case "sysFStore":

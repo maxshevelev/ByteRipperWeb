@@ -83,8 +83,15 @@ export interface ContentMatch {
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFIContentSearch.swift#UEFIContentSearch.Match.volumeOffset
    */
   readonly volumeOffset?: number | undefined;
-  /** From `node`'s first byte. @upstream Modules/UEFITool/Sources/UEFITool/UEFIContentSearch.swift#UEFIContentSearch.Match.nodeOffset */
+  /** From `node`'s first byte, its header included. @upstream Modules/UEFITool/Sources/UEFITool/UEFIContentSearch.swift#UEFIContentSearch.Match.nodeOffset */
   readonly nodeOffset?: number | undefined;
+  /**
+   * From the first byte of `node`'s body, when the match lies whole in the body: what reads the
+   * body back counts from there, not from `nodeOffset`'s zero.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIContentSearch.swift#UEFIContentSearch.Match.bodyOffset
+   */
+  readonly bodyOffset?: number | undefined;
   /**
    * The innermost compressed section whose decompressed bytes hold the match; nothing for a match
    * in the file.
@@ -609,6 +616,7 @@ function placeMatch(
     volume?: NodeID;
     volumeOffset?: number;
     nodeOffset?: number;
+    bodyOffset?: number;
     section?: NodeID;
   } = { pattern, space: scope.space, range };
   if (scope.xorKey !== undefined) match.decodedXORKey = scope.xorKey;
@@ -633,8 +641,12 @@ function placeMatch(
   }
   if (current === undefined) return match;
   match.node = current.id;
-  if (sameSpace(current.space, scope.space))
+  if (sameSpace(current.space, scope.space)) {
     match.nodeOffset = range.start - nodeRange(current).start;
+    if (current.body.start <= range.start && range.end <= current.body.end) {
+      match.bodyOffset = range.start - current.body.start;
+    }
+  }
   const path = [...current.id];
   while (path.length > 0) {
     const above = nodeAtPath(tree, path);

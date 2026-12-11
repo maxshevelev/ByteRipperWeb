@@ -32,6 +32,7 @@ export const UEFI_TREE_MARKS = {
    * Every mark this tree draws — what its legend lists.
    *
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.legendMarks
+   * @upstream-differs no code badge: the code-analysis service is not ported (the owner's decision, 2026-12-10)
    */
   legendMarks: [
     "protectedIBB",

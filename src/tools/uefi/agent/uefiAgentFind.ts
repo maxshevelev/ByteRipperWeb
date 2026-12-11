@@ -66,7 +66,7 @@ export interface FindInNodeParams {
  * (`runContentSearch`, the UEFI panel's Contents search), each match placed at its node and in its
  * volume.
  *
- * @upstream ByteRipperApp/Agent/AgentFindTools.swift#AgentFindTools.findInTree
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentFind.swift#UEFIAgentFind.inTree
  * @upstream-differs runs in the worker that holds the tree, so the envelope and the page are made
  * there and handed back to the tool
  */
@@ -119,7 +119,8 @@ export async function findInNode(
 }
 
 /**
- * One match as an agent reads it: `node` (as `uefi_tree` gives it) and `node_offset`, `volume` and
+ * One match as an agent reads it: `node` (as `uefi_tree` gives it), `node_offset` from its first
+ * byte and `body_offset` from its body's, when it lies there, `volume` and
  * `volume_offset`, `start`/`end` in the file — or `in_compressed`, `buffer_start`/`buffer_end` and
  * the `section` whose decompressed bytes hold it — and `decoded` for a LENV block decoded.
  *
@@ -134,6 +135,7 @@ export function contentMatchEntry(
   const node = match.node === undefined ? undefined : nodeAtPath(tree, match.node);
   if (node !== undefined) members.node = nodeSummary(tree, node);
   if (match.nodeOffset !== undefined) members.node_offset = hexNumber(match.nodeOffset);
+  if (match.bodyOffset !== undefined) members.body_offset = hexNumber(match.bodyOffset);
   const volume = match.volume === undefined ? undefined : nodeAtPath(tree, match.volume);
   if (volume !== undefined) {
     members.volume = { id: nodeIdText(volume.id), label: nodeLabel(volume, tree) };
@@ -153,4 +155,47 @@ export function contentMatchEntry(
     members.decoded = `XOR ${bareHexNumber(match.decodedXORKey, { digits: 2 })}`;
   }
   return members;
+}
+
+/**
+ * How much of each match `find_bytes` answers: all of it, the row that says where and no more, or
+ * only how many there are.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentContentSearch.swift#UEFIAgentContentSearch.shows
+ */
+export const FIND_SHOWS = ["full", "compact", "count"] as const;
+
+/**
+ * The schema's words for `show`, the same in every host.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentContentSearch.swift#UEFIAgentContentSearch.showHelp
+ */
+export const FIND_SHOW_HELP =
+  'What to answer: "full" rows; "compact" rows, only where each match is; ' +
+  '"count", `total` alone. Default "full".';
+
+/**
+ * `compact`: a match as the place to read it. The node by its id and the offsets in it; a match no
+ * node holds keeps its address. The encoding only when more than one was searched.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentContentSearch.swift#UEFIAgentContentSearch.compact
+ */
+export function compactMatch(item: Json, keepingEncoding: boolean): Json {
+  if (typeof item !== "object" || item === null || Array.isArray(item)) return item;
+  const row: { [key: string]: Json } = {};
+  const node = item.node;
+  const id =
+    typeof node === "object" && node !== null && !Array.isArray(node) ? node.id : undefined;
+  if (id !== undefined && item.node_offset !== undefined) {
+    row.node = id;
+    row.node_offset = item.node_offset;
+    if (item.body_offset !== undefined) row.body_offset = item.body_offset;
+  } else {
+    for (const key of ["start", "section", "buffer_start"]) {
+      const value = item[key];
+      if (value !== undefined) row[key] = value;
+    }
+  }
+  if (keepingEncoding && item.encoding !== undefined) row.encoding = item.encoding;
+  return row;
 }

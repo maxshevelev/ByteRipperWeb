@@ -1008,6 +1008,18 @@ app.whenReady().then(() => {
     window.show();
     window.focus();
   });
+  // Files dropped from another app — the Finder, the Explorer — bring the app forward with the
+  // window they fell on, so the keyboard works in it at once: a drop by itself leaves the app it
+  // came from in front.
+  // @upstream ByteRipperApp/DragDrop/DragDrop.swift#DropFocus.take
+  ipcMain.on("window:drop-focus", (event) => {
+    const window = sender(event);
+    if (!window) return;
+    if (process.platform === "darwin") app.focus({ steal: true });
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  });
 
   updates.register(
     ipcMain,

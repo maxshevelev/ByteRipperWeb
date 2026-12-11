@@ -53,11 +53,31 @@ describe("variables", () => {
     expect(names(answer)).toEqual(["Lang"]);
     expect(member(answer, "total")).toBe(1);
     expect((member(answer, "stores") as Json[]).length).toBe(1);
-    expect(member((member(answer, "stores") as Json[])[0], "variables")).toBe(2);
+    expect(member((member(answer, "stores") as Json[])[0], "variables")).toBe(1);
     expect(names(variablesAnswer(rows, args({ deleted: true }), 1)).sort()).toEqual([
       "Gone",
       "Lang",
     ]);
+  });
+
+  // @upstream ByteRipperTests/AgentFirmwareToolsTests.swift#AgentFirmwareToolsTests.testAStoreCountsWhatItHoldsApartFromWhatItNoLongerHolds
+  it("count what a store holds apart from what it no longer holds", () => {
+    const rows = rowsOf([
+      vssVariable({ name: "Gone", data: bytes(9), state: MARKED }),
+      vssVariable({ name: "Lang", data: bytes(0x65, 0x6e, 0x67, 0) }),
+    ]);
+    const held = variablesAnswer(rows, args(), 1);
+    expect(member(held, "total")).toBe(1);
+    expect(member((member(held, "stores") as Json[])[0], "variables")).toBe(1);
+    expect(member((member(held, "stores") as Json[])[0], "deleted")).toBe(1);
+    const all = variablesAnswer(rows, args({ deleted: true }), 1);
+    expect(member(all, "total")).toBe(2);
+    expect(member((member(all, "stores") as Json[])[0], "variables")).toBe(1);
+  });
+
+  it("refuse a GUID that is not one, rather than match nothing", () => {
+    const rows = rowsOf([vssVariable({ name: "Lang" })]);
+    expect(() => variablesAnswer(rows, args({ guid: "not-a-guid" }), 1)).toThrow(/is not a GUID/);
   });
 
   it("filter by a part of the name and by store, and say when the image has none", () => {

@@ -72,6 +72,7 @@ function register(ipcMain, fromApp, app, { service = undefined, catalogue = unde
   let address;
   let enabled = false;
   const sockets = new Map();
+  /** The number the next connection gets, in the log too, from 1 each launch (upstream's `AgentService.nextConnectionNumber`; the anchor is on `AgentHost.adopt`). */
   let nextId = 1;
 
   /** The pages that run calls, by the id the router knows them by. */

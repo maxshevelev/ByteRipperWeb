@@ -1,4 +1,4 @@
-@source-sha 5d9261069a91598625ffb6dd49be9d092357930283feba4ff19f5b0158434c09
+@source-sha 9b71585d62d06f5d45e460c4ca73a0fe7304e459650afbcb6da73f12b8d3fb3d
 @term flash-descriptor
 @name Flash Descriptor
 @short Die ersten `0x1000` Bytes eines Intel-Flash-Images: die Karte des Chips.
@@ -159,7 +159,7 @@ Das Statusbyte im Header hält fest, wie weit das Schreiben der Datei gekommen i
 @name Padding-Datei
 @short Eine Datei, die es nur gibt, damit die nächste echte Datei dort beginnt, wo sie soll.
 
-Eine GUID hat sie nur, weil jeder Datei-Header eine hat — in der Regel lauter Einsen —, und sie benennt nichts. Ist sie leer, kann sie unbedenklich übergangen werden.
+Eine GUID hat sie nur, weil jeder Datei-Header eine hat — in der Regel lauter Einsen —, und sie benennt nichts. Ist sie leer, kann sie unbedenklich übergangen werden; der Baum führt sie nur auf, wenn **Leeres Padding anzeigen** abgehakt ist.
 
 Leer ist eine Padding-Datei allerdings nicht immer. Die Datei unmittelbar vor der Volume Top File enthält häufig die Startup AP data: einen Sprung, den die übrigen Prozessorkerne beim Start als Erstes ausführen und der sie zu ihrem Einsprungpunkt in der Volume Top File führt. Ihre Adresse ist fest vorgegeben. ByteRipper zeigt eine solche Datei als **Padding-Datei mit Startup AP data** an; sie darf weder verschoben noch überschrieben werden. Andere Daten in einer Padding-Datei erscheinen als **Nicht-UEFI-Daten**, die Datei selbst als **Nicht leere Padding-Datei**, und die Analyse meldet dies. Mitunter legt der Hersteller dort eigene Strukturen ab, etwa ein Boot-Guard-Key-Manifest; in anderen Fällen handelt es sich um eine Beschädigung.
 
@@ -470,7 +470,7 @@ Verlorene Felder sind nicht immer endgültig verloren. Einige Hersteller — dar
 
 Wo diese Felder im Abbild stehen, ist nicht standardisiert. Jeder Hersteller legt sie dorthin, wo er will, und die Aufteilung wandert von Generation zu Generation; im Allgemeinen läuft das Übertragen deshalb auf den Vergleich zweier Abbilder hinaus.
 
-Sechs Aufteilungen sind die Ausnahmen, die das Programm lesen kann. Die Firmware Lenovo InsydeH2O hält diese Felder in einem eigenen, kodierten Speicher, den [[term:lenv|LENV]]-Blöcken ([[topic:lenovo-dmi|Lenovo DMI]]). ASUS-Notebooks mit AMI-Firmware halten sie in einem [[term:gpnv|GPNV]]-Speicher. Acer hält sie in einem 8-KiB-Block im [[term:padding|Padding]] des BIOS-Regions, dem Bereich [[term:acer-dmi|Acer DMI]]. HP hält sie in NVRAM-Variablen des Hauptspeichers [[term:vss|VSS2]], siehe [[term:hp-dmi|HP DMI]]. Apple hält sie im SysF-Speicher des NVRAM, siehe [[term:apple-dmi|Apple DMI]]. Panasonic hält sie in einem Bereich mit einem Verzeichnis von Datensätzen im Padding des BIOS-Regions, siehe [[term:panasonic-dmi|Panasonic DMI]]. Jede Aufteilung wurde aus den Dumps der Maschinen dieses Herstellers erschlossen; keiner der sechs hat sie veröffentlicht.
+Sieben Aufteilungen sind die Ausnahmen, die das Programm lesen kann. Die Firmware Lenovo InsydeH2O hält diese Felder in einem eigenen, kodierten Speicher, den [[term:lenv|LENV]]-Blöcken ([[topic:lenovo-dmi|Lenovo DMI]]). ASUS-Notebooks mit AMI-Firmware halten sie in einem [[term:gpnv|GPNV]]-Speicher. Acer hält sie in einem 8-KiB-Block im [[term:padding|Padding]] des BIOS-Regions, dem Bereich [[term:acer-dmi|Acer DMI]]. HP hält sie in NVRAM-Variablen des Hauptspeichers [[term:vss|VSS2]], siehe [[term:hp-dmi|HP DMI]]. Apple hält sie im SysF-Speicher des NVRAM, siehe [[term:apple-dmi|Apple DMI]]. Panasonic hält sie in einem Bereich mit einem Verzeichnis von Datensätzen im Padding des BIOS-Regions, siehe [[term:panasonic-dmi|Panasonic DMI]]. Die InsydeH2O-Firmware anderer Hersteller — darunter Huawei, Acer und Schenker — hält sie als Datensätze, die ihre SMBIOS-Tabellen überschreiben, im Speicher `$DMI`, siehe [[term:insyde-dmi|Insyde DMI]]. Jede Aufteilung wurde aus den Dumps der Maschinen erschlossen, die sie verwenden; veröffentlicht ist keine davon.
 
 Im Baum von **Werkzeuge ▸ UEFI-Struktur** erscheint dieser Speicher als ein Knoten, **Lenovo DMI**, gleich wo er im Abbild liegt: anstelle der drei Regionen, die die Insyde-Flash-Device-Map als „Unknown" deklariert, oder innerhalb von Padding, wenn es keine Map gibt. Seine Beschreibung nennt den Block, den die Firmware liest, und führt dessen Einträge dekodiert auf, darunter Seriennummer und UUID; ein Klick auf einen Eintrag öffnet seinen Knoten. Unter dem Knoten liegen das Änderungsprotokoll und beide Blöcke, jeder Eintrag mit seinem Wert neben dem Namen.
 
@@ -481,6 +481,7 @@ Im Baum von **Werkzeuge ▸ UEFI-Struktur** erscheint dieser Speicher als ein Kn
 @see term:hp-dmi
 @see term:apple-dmi
 @see term:panasonic-dmi
+@see term:insyde-dmi
 @see topic:recipe-board-data
 
 @term acer-dmi
@@ -516,6 +517,26 @@ Panasonic hat den Aufbau nicht veröffentlicht, und eine öffentliche Beschreibu
 
 @see term:dmi
 @see term:padding
+
+@term insyde-dmi
+@name Insyde DMI
+@short Der Speicher, in dem eine InsydeH2O-Firmware die Werte hält, die ihre eigenen SMBIOS-Tabellen überschreiben — Seriennummern, UUID, Modell —, in dem Bereich, den die Flash Device Map SMBIOS Update nennt.
+
+Eine InsydeH2O-Firmware baut ihre [[term:dmi|SMBIOS]]-Tabellen aus Werten, die im BIOS selbst hinterlegt sind, und aus einem Speicher von Werten, die diese überschreiben: dem Speicher `$DMI`. Ein DMI-Werkzeug schreibt die Seriennummern, die UUID und das Modell der Maschine im Werk dorthin und nach einem Platinentausch erneut. Der Speicher liegt im [[term:padding|Padding]] des BIOS-Regions, in dem Bereich, den die [[term:flash-device-map|Flash Device Map]] von Insyde **SMBIOS Update** nennt.
+
+Der Speicher beginnt mit der Signatur `$DMI`. Darauf folgen lückenlos Datensätze aus einem Kopf von fünf Bytes und einem Wert. Der Kopf enthält den Typ der SMBIOS-Struktur (1 das System, 2 die Hauptplatine, 3 das Gehäuse, 11 die OEM-Zeichenketten), den Offset des Feldes in dieser Struktur, ein Statusbyte und die Länge des Datensatzes einschließlich Kopf. Der Wert ist eine Zeichenkette ohne abschließende Null, bei der UUID deren 16 Bytes in SMBIOS-Reihenfolge. Nach dem letzten Datensatz ist der Speicher mit `FF` gefüllt. Eine Prüfsumme hat er nicht.
+
+Der Speicher ist ein Protokoll. Im Flash-Speicher lässt sich ein Bit ohne Löschen von 1 auf 0 setzen, aber nicht zurück; ein Wert wird daher nie an Ort und Stelle überschrieben. Das DMI-Werkzeug hängt einen neuen Datensatz an, dessen Statusbyte `FF` bleibt, und setzt das Statusbyte des ersetzten Datensatzes auf `00`. Gültig ist für ein Feld also der Datensatz mit `FF`; die vorangehenden mit `00` sind Verlauf. Das Werkzeug schreibt bei jedem Lauf alle Felder neu, weshalb die meisten Felder als Paar vorliegen, ein ersetzter und der gültige Datensatz, oft mit gleichem Wert. Auf allen untersuchten Platinen hat jedes Feld genau einen Datensatz mit `FF`, und dieser ist der letzte des Feldes. Das Programm nimmt den Wert aus diesem Datensatz; dass die Firmware ebenso verfährt, folgt aus dem Aufbau des Protokolls, ist aber nicht an den Tabellen einer laufenden Maschine geprüft. Hat ein Feld keinen Datensatz mit `FF` oder mehrere, nimmt das Programm den letzten, und die Details nennen das Feld.
+
+Das [[topic:tool-uefi|UEFI-Werkzeug]] findet den Speicher an seinem Inhalt: `$DMI` an einer 4-KB-Grenze, aufeinanderfolgende Datensätze und `FF` bis 4 KB hinter der Signatur. Der Baum zeigt ihn als Zeile **Insyde DMI** mit dem Produktnamen und der Seriennummer des Systems neben dem Namen; darunter eine Zeile je Datensatz mit dem Feld und seinem Wert, etwa `Platinenversion = M1050`; ist das Feld nicht bekannt, nennt die Zeile stattdessen Strukturtyp und Offset. Die Details eines Datensatzes geben Strukturtyp, Offset in der Struktur, Statusbyte, ob der Datensatz gültig oder ersetzt ist, Länge und Wert an. Die Details des Speichers listen den gültigen Wert jedes Feldes unter **Einträge** und alle Datensätze unter **Datensätze**: Typ, Offset in der Struktur, Status, Feld und Wert. Ein Klick auf eine Zeile einer der beiden Tabellen öffnet die zugehörige Zeile im Baum.
+
+Viele Platinen halten den Speicher leer: die Signatur, danach `FF`. Dann wird nichts über die eingebauten Tabellen geschrieben, und die Zeile lautet **Insyde DMI · leer**. Lenovo hält die Angaben der Maschine in den [[term:lenv|LENV]]-Blöcken; der leere Speicher `$DMI` wird dort ebenfalls gezeigt, **DMI-Bereich zeigen** führt aber zum LENV-Speicher.
+
+Insyde hat den Aufbau nicht veröffentlicht. Er wurde aus Dumps zweier Huawei-Platinen, eines Acer Swift SF314-57 und eines Schenker Slim15 erschlossen, und die Hersteller schreiben unterschiedliche Felder: die Huawei-Platinen die Seriennummern, die UUID, die SKU und eine OEM-Zeichenkette, das Schenker nur den Hersteller, den Produktnamen und die UUID. Wird ein sauberes BIOS oder das einer anderen Maschine auf den Chip geschrieben, ist der Speicher aus dem alten Dump zu übernehmen — vollständig und an dieselbe Adresse —, sonst verliert die Maschine ihre Seriennummern und die UUID.
+
+@see term:dmi
+@see term:padding
+@see term:flash-device-map
 
 @term hp-dmi
 @name HP DMI
@@ -821,3 +842,75 @@ Eine Region, die aus Volumes bestehen sollte und sich als Nicht-UEFI-Daten liest
 
 Denselben Namen trägt der Rest des Datenteils einer Datei, sobald er sich nicht mehr als [[term:section|Sections]] liest — eine Section-Größe von null oder eine größere als der Rest —, und der Rest eines Volumes, sobald ein Datei-Header mehr angibt, als das Volume noch enthält. UEFITool liest beides ebenso. Eine [[term:sound|Audiodatei]], die dort liegt, wo die Sections einer Datei stünden, erscheint als Zeile innerhalb solcher Daten.
 
+@term pei
+@name PEI
+@short Pre-EFI Initialization: die Firmware-Phase nach SEC, in der der Speicher eingerichtet wird und PEIMs laufen.
+
+PEI ist eine kleine Umgebung: Dauerhafter Speicher ist zu Beginn noch nicht vorhanden. Der PEI Core veröffentlicht die Dienste, die ein [[term:peim|PEIM]] nutzt, führt die PEIMs jedes Firmware-Volumes aus und installiert einige PPIs selbst. [[topic:pei-dxe]] erklärt die Phasen und die Ausführung.
+
+@see term:peim
+@see term:ppi
+@see topic:pei-dxe
+
+@term peim
+@name PEIM
+@short PEI Module: ein FFS-File vom Typ PEIM (0x06), das in der PEI-Phase läuft.
+
+Ein PEIM ist eine Datei in einem Firmware-Volume; ihr Rumpf besteht aus [[term:section|Sections]]: ein Abhängigkeitsausdruck (`0x1B`), ein TE- oder PE32-Image, eine Name-Section und oft eine Version-Section. Der Einstiegspunkt erhält das Datei-Handle und die PEI-Services-Tabelle. Der PEIM kann PPIs installieren und HOBs anlegen; der PEI Core ruft ihn auf, wenn sein Abhängigkeitsausdruck für die bisher installierten PPIs wahr ist. Ein kombinierter PEIM und DXE-Treiber (Typ `0x08`) enthält Bilder beider Arten.
+
+@see term:pei
+@see term:ppi
+@see term:depex
+@see topic:pei-dxe
+
+@term ppi
+@name PPI
+@short PEIM-to-PEIM Interface: eine GUID und eine Tabelle von Funktionen oder ein Datenstück, das ein PEIM für die anderen veröffentlicht.
+
+Ein PPI wird mit `InstallPpi` installiert und mit `LocatePpi` gefunden; ein PEIM kann sein Erscheinen mit `NotifyPpi` abonnieren. Mehrere Module können dieselbe GUID installieren, und dem Dispatcher genügt eine beliebige Instanz. Ein Abhängigkeitsausdruck nennt daher die Schnittstelle, nicht ein Modul. In DXE heißt dieselbe Idee [[term:protocol|Protokoll]].
+
+@see term:peim
+@see term:protocol
+@see term:depex
+
+@term depex
+@name DEPEX
+@short Abhängigkeitsausdruck: der Bytecode, der die PPIs oder Protokolle nennt, die ein Modul zum Ausführen braucht.
+
+Der Rumpf ist ein Postfix-Ausdruck: `PUSH` einer GUID, dann verbinden `AND`, `OR` und `NOT` die Werte, `END` schließt ab; `TRUE` und `FALSE` sind Literale. Ein DXE-Ausdruck darf mit `BEFORE`, `AFTER` oder `SOR` beginnen; sie sagen, wann der Treiber ausgeführt wird. Der Section-Typ ist `0x1B` für PEI, `0x13` für DXE und `0x1C` für MM. Der Ausdruck nennt eine Schnittstelle: Das Modul, das die GUID installiert, steht nicht im Image, und es können mehrere sein. [[topic:pei-dxe]] erklärt, wie man einen Installierer sucht.
+
+@see term:pei
+@see term:dxe
+@see term:ppi
+@see topic:pei-dxe
+
+@term dxe
+@name DXE
+@short Driver Execution Environment: die Phase nach PEI, in der DXE-Treiber Protokolle installieren und die Boot-Services entstehen.
+
+Der DXE Core ist selbst ein Treiber. Der Dispatcher geht das DXE-Firmware-Volume durch, wertet den Abhängigkeitsausdruck jedes Treibers gegen die bisher installierten Protokolle aus und ruft den Treiber auf, wenn er wahr ist. Was ein Treiber veröffentlicht, ist ein Protokoll: eine GUID und eine Tabelle von Funktionen, das DXE-Gegenstück zu einem PPI. [[topic:pei-dxe]] beschreibt die ganze Kette.
+
+@see term:dxe-driver
+@see term:protocol
+@see topic:pei-dxe
+
+@term dxe-driver
+@name DXE-Treiber
+@short Ein Firmware-Volume-File vom Typ DRIVER (0x07), das in der DXE-Phase läuft.
+
+Ein DXE-Treiber ist ein PE32- oder TE-Image. Sein Abhängigkeitsausdruck (Section `0x13`) nennt Protokolle; der DXE Core ruft seinen Einstiegspunkt auf, der das Image-Handle und die Systemtabelle erhält, und der Treiber installiert seine Protokolle. Eine UEFI-Anwendung (Typ `0x09`) ist kein Treiber: Sie wird auf Anfrage gestartet und beendet sich. Ein PEIM läuft früher, in PEI.
+
+@see term:dxe
+@see term:protocol
+@see term:depex
+@see topic:pei-dxe
+
+@term protocol
+@name Protokoll
+@short Die Schnittstelle von DXE: eine GUID und eine Tabelle von Funktionen, das DXE-Gegenstück zu einem PPI.
+
+Ein Treiber installiert ein Protokoll, ein anderer Treiber findet es über die Boot-Services. Mehrere Treiber können dieselbe GUID installieren; dem Dispatcher genügt ein beliebiger. Ein Abhängigkeitsausdruck nennt das Protokoll, nicht den Treiber, der es installiert. Das Gegenstück in PEI ist ein [[term:ppi|PPI]].
+
+@see term:dxe
+@see term:ppi
+@see topic:pei-dxe

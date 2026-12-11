@@ -105,8 +105,11 @@ export function forms(
   names: ReadonlySet<string>
 ): { forms: Form[]; skipped: string[] } {
   const file = relativeToRegion ? bios.start + address : address;
-  const region = file - bios.start;
-  const bus = 0x1_0000_0000 - (bios.end - file);
+  // An address outside the region has no region or bus form: worked out only inside it, so an
+  // address below or past it never reads as a negative one.
+  const inside = file >= bios.start && file < bios.end && bios.end - file <= 0x1_0000_0000;
+  const region = inside ? file - bios.start : 0;
+  const bus = inside ? 0x1_0000_0000 - (bios.end - file) : 0;
   const made: Form[] = [];
   const skipped: string[] = [];
   const add = (name: string, value: number, width: number): void => {
@@ -124,10 +127,12 @@ export function forms(
     if (made.some((one) => one.bytes.join(",") === bytes.join(","))) return;
     made.push({ name, bytes });
   };
-  add("bus", bus, 8);
-  add("bus", bus, 4);
+  if (inside) {
+    add("bus", bus, 8);
+    add("bus", bus, 4);
+  }
   add("file", file, 4);
-  add("region", region, 4);
+  if (inside) add("region", region, 4);
   return { forms: made, skipped };
 }
 

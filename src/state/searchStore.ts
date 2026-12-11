@@ -688,7 +688,9 @@ export function startSearch(options: {
 
   const direction = options.direction ?? "forward";
   const finder = prepare(pane, surface, slot);
-  const search = finder.start(
+  // The outcome is heard in the step that landed on the match, so the encoding a Smart Search
+  // settled on is shown with the match and never a step behind it.
+  finder.start(
     attempts.map(attemptQuery),
     options.from ??
       searchAnchor(
@@ -698,22 +700,22 @@ export function startSearch(options: {
         Math.max(1, ...attempts.map((attempt) => attempt.pattern.bytes.length))
       ),
     direction,
-    goal === "show"
-  );
-  void search.then((outcome) => {
-    if (paneState(pane) === undefined) return;
-    switch (outcome.kind) {
-      case "found":
-        adoptAttempt(surface, pane, attempts[outcome.index], outcome.wrapped, direction, goal);
-        break;
-      case "nothing":
-        reportNothingFound(attempts, pane);
-        break;
-      case "cancelled":
-      case "alreadyRunning":
-        break;
+    goal === "show",
+    (outcome) => {
+      if (paneState(pane) === undefined) return;
+      switch (outcome.kind) {
+        case "found":
+          adoptAttempt(surface, pane, attempts[outcome.index], outcome.wrapped, direction, goal);
+          break;
+        case "nothing":
+          reportNothingFound(attempts, pane);
+          break;
+        case "cancelled":
+        case "alreadyRunning":
+          break;
+      }
     }
-  });
+  );
 }
 
 /**

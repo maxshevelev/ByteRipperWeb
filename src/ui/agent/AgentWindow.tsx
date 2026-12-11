@@ -5,6 +5,7 @@ import {
   detailFields,
   isProblem,
   logText,
+  slotText,
 } from "@/core/agent/agentLogText";
 import { isRunning } from "@/core/agent/agentServer";
 import { agentStatusText } from "@/core/agent/agentStatus";
@@ -282,7 +283,9 @@ export function AgentWindow({
                         title={
                           column === "arguments" || column === "result"
                             ? logText(one, column)
-                            : undefined
+                            : column === "connection" && one.connection !== undefined
+                              ? slotText(one.connection)
+                              : undefined
                         }
                       >
                         {logText(one, column)}
