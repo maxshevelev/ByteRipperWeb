@@ -768,6 +768,11 @@ app.whenReady().then(() => {
   // the app's own, in every window (`showAppMenu`), from what the last run kept.
   Menu.setApplicationMenu(null);
 
+  // Whether this is a run from the source tree, which the page's usage statistics never count.
+  ipcMain.on("app:development", (event) => {
+    event.returnValue = !app.isPackaged;
+  });
+
   // The app's menu bar (`appMenu.cjs`): the app's menus, the shell's, with each page's word on how
   // its items stand. A page's command runs in that page as a user gesture: Chromium shows a file
   // picker — Open…, Save As… — only to code handling one, and a message over IPC carries none.

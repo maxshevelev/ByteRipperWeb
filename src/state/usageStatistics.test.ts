@@ -67,14 +67,37 @@ describe("the usage statistics, the app's side", () => {
   });
 
   // @web-only where a page may send from
-  it("sends from a served page, never from the dev server or this machine", () => {
-    expect(sendsFrom({ protocol: "https:", hostname: "maxshevelev.github.io" }, false)).toBe(true);
-    expect(sendsFrom({ protocol: "app:", hostname: "byteripper" }, false)).toBe(true);
-    expect(sendsFrom({ protocol: "file:", hostname: "" }, false)).toBe(true);
-    expect(sendsFrom({ protocol: "https:", hostname: "maxshevelev.github.io" }, true)).toBe(false);
-    for (const hostname of ["localhost", "LOCALHOST", "bench.localhost", "127.0.0.1", "[::1]"]) {
-      expect(sendsFrom({ protocol: "http:", hostname }, false)).toBe(false);
+  it("sends from a released build only, never from a development one or this network", () => {
+    const released = { dev: false, version: "0.12-1", unpackagedShell: false };
+    const hosted = { protocol: "https:", hostname: "maxshevelev.github.io" };
+    expect(sendsFrom(hosted, released)).toBe(true);
+    expect(sendsFrom({ protocol: "app:", hostname: "byteripper" }, released)).toBe(true);
+    expect(sendsFrom({ protocol: "file:", hostname: "" }, released)).toBe(true);
+    // The dev server, the development preview and the shell run from the source tree.
+    expect(sendsFrom(hosted, { ...released, dev: true })).toBe(false);
+    expect(sendsFrom(hosted, { ...released, version: "0.12-1-dev" })).toBe(false);
+    expect(
+      sendsFrom(
+        { protocol: "app:", hostname: "byteripper" },
+        { ...released, unpackagedShell: true }
+      )
+    ).toBe(false);
+    for (const hostname of [
+      "localhost",
+      "LOCALHOST",
+      "bench.localhost",
+      "127.0.0.1",
+      "[::1]",
+      "192.168.0.95",
+      "10.0.0.7",
+      "172.20.1.1",
+      "admins-imac",
+      "admins-imac.local",
+      "[fd00::1]",
+    ]) {
+      expect(sendsFrom({ protocol: "http:", hostname }, released)).toBe(false);
     }
+    expect(sendsFrom({ protocol: "https:", hostname: "172.32.0.1" }, released)).toBe(true);
   });
 
   // @upstream ByteRipperTests/UsageStatisticsTests.swift#UsageStatisticsTests.testAToolsRowOfTheToolbarPullDownIsAToolNotACommand

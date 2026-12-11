@@ -118,6 +118,11 @@ export interface DesktopBridge {
     readonly maximize: string;
     readonly close: string;
   }): void;
+  /**
+   * The shell runs from the source tree (`npm start`), not from an installed build: it sends
+   * no usage statistics. Absent from a shell built before, which is taken as an installed one.
+   */
+  readonly development?: boolean;
   /** The window's page zoom, one step in or out, or back to 100 % for 0. */
   zoom(step: -1 | 0 | 1): void;
   /**

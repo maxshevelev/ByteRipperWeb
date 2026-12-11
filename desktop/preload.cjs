@@ -19,6 +19,8 @@ ipcRenderer.on("host:port", (event) =>
 );
 
 contextBridge.exposeInMainWorld("byteripperDesktop", {
+  // Run from the source tree, not installed: the page sends no usage statistics.
+  development: ipcRenderer.sendSync("app:development") === true,
   agent: {
     setEnabled: (on) => ipcRenderer.invoke("agent:enable", on),
     info: () => ipcRenderer.invoke("agent:info"),

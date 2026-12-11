@@ -18,8 +18,7 @@ import { appVersionText } from "@/ui/shell/appVersion";
  * The app's side of the anonymous usage statistics (`Design/ANALYTICS.md` upstream): where they
  * go, and what tells this edition's apart.
  *
- * Sent unless switched off in Settings ▸ General; a build with no project token, the dev server
- * and a page served from this machine send nothing.
+ * Sent unless switched off in Settings ▸ General, and only by a released build (`sendsFrom`).
  *
  * @upstream ByteRipperApp/App/UsageStatistics.swift#UsageStatistics
  */
@@ -52,29 +51,59 @@ export function edition(): "web" | "windows" {
 /** The Settings switch, as it stands: on until the switch-off is read. */
 export const usageStatisticsStore = createStore<boolean>(true);
 
+/** What a page knows of the build it is part of. */
+export interface BuildKind {
+  /** Served by Vite's dev server. */
+  readonly dev: boolean;
+  /** The version the landing screen signs off with; a development build's ends in `-dev`. */
+  readonly version: string;
+  /** The desktop shell run from the source tree (`npm start`), not from an installed build. */
+  readonly unpackagedShell: boolean;
+}
+
 /**
- * Whether this page may send at all: not the dev server — its runs, its errors and the
- * commands tried while developing are not anybody's use of the app — and not a page served
- * from this machine (the owner's decision, 2026-12-10). The gate still runs, so the switch and
- * the events are tried the same either way.
+ * Whether this page may send at all: only a released build counts as use (the owner's
+ * decisions, 2026-12-10 and 2026-12-11). Not the dev server, not the development preview (both
+ * sign off `-dev`), not the shell run from the source tree, and not a page served from this
+ * machine or its local network — their runs, their errors and the commands tried while
+ * developing are not anybody's use of the app. The gate still runs, so the switch and the
+ * events are tried the same either way.
  *
  * @upstream ByteRipperApp/App/UsageStatistics.swift#UsageStatistics.buildSends
- * @upstream-differs upstream's Debug build is the web's dev server; a page served from this
- * machine is the web's own addition, and the empty token is checked here too
+ * @upstream-differs upstream's Debug build is the web's dev server, its preview and the shell
+ * run from source; a page served locally is the web's own addition, and the empty token is
+ * checked here too
  */
 export function sendsFrom(
   location: { readonly protocol: string; readonly hostname: string },
-  dev: boolean
+  build: BuildKind
 ): boolean {
-  if (dev || PROJECT_TOKEN === "") return false;
-  const host = location.hostname.toLowerCase();
-  return !(
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host === "127.0.0.1" ||
-    host === "[::1]" ||
-    host === "::1"
-  );
+  if (build.dev || build.unpackagedShell || PROJECT_TOKEN === "") return false;
+  if (/-dev$/i.test(build.version)) return false;
+  const web = location.protocol === "http:" || location.protocol === "https:";
+  return !(web && servedLocally(location.hostname));
+}
+
+/**
+ * Whether `hostname` names this machine or one on its local network: loopback, a private or
+ * link-local address, a local-only domain, or a bare machine name (`admins-imac`).
+ */
+function servedLocally(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "" || !host.includes(".")) return true;
+  if (/\.(localhost|local|lan|internal|home\.arpa)$/.test(host)) return true;
+  const ipv4 = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
+  if (ipv4 !== null) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    return (
+      a === 10 ||
+      a === 127 ||
+      (a === 192 && b === 168) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 169 && b === 254)
+    );
+  }
+  return host.includes(":") && (host === "::1" || /^f[cde]/.test(host));
 }
 
 /** The page's origin when it is a web one; the address of a page opened from disk is its folders. */
@@ -110,7 +139,14 @@ export async function startUsageStatistics(): Promise<void> {
   // A switch turned while the kept one was being read is the newer word.
   const enabled = switchedAtLaunch ?? loaded;
   usageStatisticsStore.update(() => enabled);
-  const sink = sendsFrom(location, import.meta.env.DEV)
+  const sink = sendsFrom(location, {
+    dev: import.meta.env.DEV,
+    version: appVersionText(),
+    // Read off the bridge here: `desktopMenu` records through this module.
+    unpackagedShell:
+      (globalThis as { byteripperDesktop?: { development?: boolean } }).byteripperDesktop
+        ?.development === true,
+  })
     ? new PostHogSink(PROJECT_TOKEN, HOST, () => ({ origin: webOrigin(), names: knownNames() }))
     : undefined;
   analytics.configure({
