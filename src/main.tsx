@@ -61,9 +61,11 @@ function startPage() {
   ]);
   void settled.then((results) => {
     for (const result of results) if (result.status === "rejected") console.error(result.reason);
-    // Anonymous usage statistics, unless switched off in Settings ▸ General — from the
-    // workspace's pages, in the language the settings chose.
-    if (own === undefined) void startUsageStatistics();
+    // Anonymous usage statistics, unless switched off in Settings ▸ General — from every page
+    // of the app, as upstream counts from its one process: a workspace's, and in the desktop
+    // shell the help's own window, which counts the pages it shows, and the Agent, Annotations
+    // and CPUID Lookup tabs, whose ? buttons, menu and keys are counted where they are used.
+    void startUsageStatistics();
     // In the language the settings chose, which is the one the page draws in.
     publishFieldMenu();
     publishTabColors();

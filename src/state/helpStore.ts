@@ -159,7 +159,12 @@ export function helpStatisticsId(link: HelpLink): string {
  * @upstream Packages/HelpUI/Sources/HelpUI/HelpTermPopover.swift#HelpTermPopover.show
  */
 export function countHelpTermShown(term: HelpTermId): void {
-  analytics.record({ kind: "helpTermViewed", term });
+  // Only a term the book has: upstream shows no popover, and counts none, for one it lacks.
+  void ensureHelpBook()
+    .then((book) => {
+      if (book.termsById.has(term)) analytics.record({ kind: "helpTermViewed", term });
+    })
+    .catch(() => undefined);
 }
 
 /** Counts `link` shown at the user's doing, `via` how they got there. */
@@ -276,11 +281,22 @@ languageStore.subscribe(() => reloadHelpBook());
  * @upstream-differs the ask arrives from another window's page through the shell
  */
 export function startHelpWindow(first: unknown): () => void {
-  const show = (message: unknown) => {
+  const read = (message: unknown) => {
     const { link, via } = (message ?? {}) as { link?: unknown; via?: unknown };
-    showHelp(isHelpLink(link) ? link : undefined, isHelpRoute(via) ? via : undefined);
+    return {
+      link: isHelpLink(link) ? link : undefined,
+      via: isHelpRoute(via) ? via : undefined,
+    };
   };
-  show(first);
+  const show = (message: unknown) => {
+    const { link, via } = read(message);
+    showHelp(link, via);
+  };
+  // The page the window was opened for is shown at once, and counted once the window's
+  // statistics are set up: before then nothing recorded is kept.
+  const opened = read(first);
+  showHelp(opened.link);
+  void analytics.configured.then(() => countShown(opened.link, opened.via));
   return desktopOwnWindows()?.onShow(show) ?? (() => undefined);
 }
 

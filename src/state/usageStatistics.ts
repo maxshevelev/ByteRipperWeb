@@ -98,8 +98,10 @@ function knownNames(): string[] {
 let switchedAtLaunch: boolean | undefined;
 
 /**
- * Called once as the page starts, the workspace's page only. Reads the switch, then sets the gate
- * up — with somewhere to send to only where this page may send.
+ * Called once as every page of the app starts — a workspace's, and in the desktop shell the
+ * help's own window and the Agent, Annotations and CPUID Lookup tabs — so what is used there is
+ * counted where it is used, as upstream counts from its one process. Reads the switch, then sets
+ * the gate up — with somewhere to send to only where this page may send.
  *
  * @upstream ByteRipperApp/App/UsageStatistics.swift#UsageStatistics.start
  */

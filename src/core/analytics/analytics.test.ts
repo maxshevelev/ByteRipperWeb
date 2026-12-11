@@ -31,6 +31,25 @@ function gate(sink: AnalyticsSink | undefined, enabled = true): Analytics {
 }
 
 describe("the usage statistics' gate", () => {
+  // @web-only a page's gate is set up after the kept switch is read, so what it does as it starts
+  // waits for `configured`
+  it("drops what is recorded before it is set up, and says when it is", async () => {
+    const sink = new RecordingSink();
+    const analytics = new Analytics();
+    let configured = false;
+    void analytics.configured.then(() => {
+      configured = true;
+    });
+    analytics.record({ kind: "toolOpened", tool: "dev.maxik.tool.fit", via: "menu" });
+    await Promise.resolve();
+    expect(configured).toBe(false);
+    analytics.configure({ sink, enabled: true, superProperties: {} });
+    await analytics.configured;
+    expect(configured).toBe(true);
+    analytics.record({ kind: "toolOpened", tool: "dev.maxik.tool.me", via: "menu" });
+    expect(sink.captured.map(([, properties]) => properties.tool)).toEqual(["dev.maxik.tool.me"]);
+  });
+
   // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testSentUnlessSwitchedOff
   it("sends unless switched off", () => {
     const sink = new RecordingSink();

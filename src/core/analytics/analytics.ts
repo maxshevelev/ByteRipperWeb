@@ -54,6 +54,17 @@ export class Analytics {
   private unrecordedDepth = 0;
   /** The clock, in milliseconds, for the tests of the repeat rule. */
   now: () => number = () => Date.now();
+  private markConfigured: () => void = () => undefined;
+  /**
+   * Settles once the gate is configured. A page's gate is set up only after the kept switch is
+   * read, and what is recorded before that is dropped — so what a page does as it starts, before
+   * then, is counted once this settles.
+   *
+   * @web-only upstream configures the gate before anything can be recorded
+   */
+  readonly configured: Promise<void> = new Promise((resolve) => {
+    this.markConfigured = resolve;
+  });
 
   /**
    * Configures the gate. Called once at launch; `sink` is undefined when the build carries no
@@ -71,6 +82,7 @@ export class Analytics {
     this.enabled = options.enabled;
     this.superProperties = { ...options.superProperties };
     if (this.enabled) this.sink?.start(this.superProperties);
+    this.markConfigured();
   }
 
   /**

@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "bbfdaa93102db42f34648c42f6800b8e9a5d78ba",
-  "baselineNote": "Usage statistics: which help pages are read, and how they were reached (2026-12-11)"
+  "baseCommit": "84e3e6b8d9b2658d7ea33a234d57844c433f19b1",
+  "baselineNote": "README: the analysis server's section goes \u2014 a closed, experimental project (2026-12-11)"
 }

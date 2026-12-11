@@ -18,6 +18,7 @@ import { EMPTY_DOCK } from "@/state/fragmentDock";
 import {
   closeHelp,
   countHelpTermShown,
+  ensureHelpBook,
   goToHelp,
   helpBack,
   helpForward,
@@ -90,9 +91,19 @@ describe("the help's statistics", () => {
   });
 
   // @upstream Packages/HelpUI/Tests/HelpUITests/HelpStatisticsTests.swift#HelpStatisticsTests.testATermPopoverCountsItsTerm
-  it("count a term popover's term", () => {
+  it("count a term popover's term", async () => {
     countHelpTermShown(termId("fpt"));
+    await ensureHelpBook();
+    await Promise.resolve();
     expect(captured).toEqual([["help_term_viewed", { term: "fpt" }]]);
+  });
+
+  // @web-only upstream shows no popover for a term the book lacks, so has nothing to count
+  it("count no term the book lacks", async () => {
+    countHelpTermShown(termId("no-such-term"));
+    await ensureHelpBook();
+    await Promise.resolve();
+    expect(captured).toEqual([]);
   });
 
   it("name a topic by its id and a term as term.<id>", () => {
@@ -101,7 +112,7 @@ describe("the help's statistics", () => {
   });
 
   /** In the desktop shell the page is shown, and counted, in the help's own window. */
-  it("count in the shell's help window, with the route the asking window gave", () => {
+  it("count in the shell's help window, with the route the asking window gave", async () => {
     const asked: unknown[] = [];
     installDesktopOwnWindowsForTesting({
       open: (kind, message) => asked.push([kind, message]),
@@ -126,6 +137,8 @@ describe("the help's statistics", () => {
       hold: () => undefined,
     });
     const stop = startHelpWindow({ link: topicLink(TOPIC.colors), via: "menu" });
+    // The page the window opened for is counted once the window's gate is set up.
+    await analytics.configured;
     shown?.({ link: topicLink(TOPIC.settings), via: "button" });
     // A window restored at launch is handed no route, and a route that is none is dropped.
     shown?.({ link: topicLink(TOPIC.bookmarks) });
