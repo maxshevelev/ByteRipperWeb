@@ -144,7 +144,7 @@ function sourceGuard(pane: PaneId, target: "name" | "folder") {
     const source = linkedSourceNamed(pane, handle.name);
     if (source === undefined) return Promise.resolve(true);
     const words = sourceWriteConflict([source.name], target);
-    reportAlert(words.title, words.message);
+    reportAlert(words.title, words.message, "problem");
     return Promise.resolve(false);
   };
 }
@@ -185,7 +185,8 @@ export async function savePiece(pane: PaneId, piece: Segment): Promise<void> {
   } catch (error) {
     reportAlert(
       L("Could not save “%1$@”.", name),
-      error instanceof Error ? error.message : L("That segment could not be saved.")
+      error instanceof Error ? error.message : L("That segment could not be saved."),
+      "problem"
     );
   }
 }
@@ -237,7 +238,7 @@ export async function saveAllPieces(
         }
         if (conflicts.size > 0) {
           const words = sourceWriteConflict([...conflicts], "folder");
-          reportAlert(words.title, words.message);
+          reportAlert(words.title, words.message, "problem");
           continue;
         }
         const preview = previewWrite(parts, await namesIn(directory));
@@ -269,7 +270,8 @@ export async function saveAllPieces(
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.runSegmentWrite
     reportAlert(
       L("Saving segments failed."),
-      error instanceof Error ? error.message : L("Those segments could not be written.")
+      error instanceof Error ? error.message : L("Those segments could not be written."),
+      "problem"
     );
   } finally {
     operation.finish();
@@ -429,7 +431,8 @@ export async function revertPiece(pane: PaneId, piece: Segment): Promise<void> {
       L(
         "%1$@ came from it, but it is no longer there to go back to. Nothing in the dump was changed.",
         segmentLabel(piece.index)
-      )
+      ),
+      "problem"
     );
     return;
   }
@@ -471,7 +474,8 @@ export async function revertPiece(pane: PaneId, piece: Segment): Promise<void> {
   } catch (error) {
     reportAlert(
       L("Reverting the segment failed."),
-      error instanceof Error ? error.message : L("That segment could not be reverted.")
+      error instanceof Error ? error.message : L("That segment could not be reverted."),
+      "problem"
     );
   }
 }
@@ -540,14 +544,16 @@ export async function replacePieceFromFile(pane: PaneId, piece: Segment): Promis
       } catch (inner) {
         reportAlert(
           L("Replacing the segment failed."),
-          inner instanceof Error ? inner.message : L("That segment could not be replaced.")
+          inner instanceof Error ? inner.message : L("That segment could not be replaced."),
+          "problem"
         );
       }
       return;
     }
     reportAlert(
       L("Replacing the segment failed."),
-      error instanceof Error ? error.message : L("That segment could not be replaced.")
+      error instanceof Error ? error.message : L("That segment could not be replaced."),
+      "problem"
     );
   }
 }

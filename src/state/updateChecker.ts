@@ -35,7 +35,7 @@ export interface UpdateCheckerOptions {
   /** Shows the offer; settles when it is answered. */
   readonly present: (release: Release, running: AppVersion) => void | Promise<void>;
   /** Tells the answer of a check someone asked for: a title and a sentence. */
-  readonly inform: (title: string, text: string) => void | Promise<void>;
+  readonly inform: (title: string, text: string, outcome?: "problem") => void | Promise<void>;
 }
 
 /**
@@ -230,7 +230,7 @@ export class UpdateChecker {
         this.recordFailure();
         if (this.presentingDialog) return;
         await this.showing(() =>
-          this.options.inform(L("Could Not Check for Updates"), checkFailure(error))
+          this.options.inform(L("Could Not Check for Updates"), checkFailure(error), "problem")
         );
         return;
       }

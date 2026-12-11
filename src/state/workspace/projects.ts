@@ -51,19 +51,23 @@ const suggestedName = () => projectsStore.getSnapshot().current?.name ?? L("Proj
 /** What the shell said it could not do, said here. */
 function report(refusal: ProjectRefusal): void {
   const name = refusal.name ?? "";
-  if (refusal.error === "unreadable") reportAlert(L("The project could not be read."), name);
-  if (refusal.error === "unwritable") reportAlert(L("The project could not be written."), name);
+  if (refusal.error === "unreadable")
+    reportAlert(L("The project could not be read."), name, "problem");
+  if (refusal.error === "unwritable")
+    reportAlert(L("The project could not be written."), name, "problem");
   // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.openProject
   if (refusal.error === "newer") {
     reportAlert(
       L("The project was saved by a newer version of ByteRipper. Open it in that version."),
-      name
+      name,
+      "problem"
     );
   }
   if (refusal.error === "tooOld") {
     reportAlert(
       L("The project was saved by an early version of ByteRipper that this one cannot read."),
-      name
+      name,
+      "problem"
     );
   }
 }

@@ -32,6 +32,7 @@ const { makeFrames } = require("./tabs.cjs");
 const { checkedShape, checkedState, firstShape, menuTemplate } = require("./appMenu.cjs");
 const hostDisk = require("./hostDisk.cjs");
 const { pathsOfCommandLine, handedFilesBatch } = require("./handedFiles.cjs");
+const { restrictedPathAnswer } = require("./fileAccess.cjs");
 
 const SCHEME = "app";
 const HOST = "byteripper";
@@ -749,6 +750,16 @@ app.whenReady().then(() => {
   );
   session.defaultSession.setPermissionCheckHandler((_contents, _permission, origin, details) =>
     isApp(details?.requestingUrl || origin)
+  );
+  // A folder Chromium keeps from pages — the Desktop itself, the home folder,
+  // Windows, Program Files — chosen in a file picker. Chrome explains and
+  // offers the picker again; Electron asks this event, and with no one
+  // answering the picker never returns: it stays on the screen after Save, and
+  // every picker after it is refused as "already active". The user chose the
+  // folder in the system's own dialog, and the app writes only what it has
+  // shown and been told to, so the app's page is let in, the way a program is.
+  session.defaultSession.on("file-system-access-restricted", (_event, details, answer) =>
+    answer(restrictedPathAnswer(details, isApp))
   );
 
   // Never Electron's default menu, which carries Reload — it would throw every open file away:

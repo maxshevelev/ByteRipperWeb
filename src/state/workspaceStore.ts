@@ -697,7 +697,8 @@ export function openInPane(pane: SlotId, file: OpenedFile): void {
   } catch (error) {
     reportAlert(
       L("Could not open file."),
-      error instanceof Error ? error.message : L("This file could not be opened.")
+      error instanceof Error ? error.message : L("This file could not be opened."),
+      "problem"
     );
   }
 }
@@ -992,7 +993,7 @@ export async function savePane(pane: PaneId, as = false): Promise<SaveOutcome> {
         const source = linkedSourceNamed(pane, handle.name);
         if (source === undefined) return Promise.resolve(true);
         const words = sourceWriteConflict([source.name], "name");
-        reportAlert(words.title, words.message);
+        reportAlert(words.title, words.message, "problem");
         return Promise.resolve(false);
       },
     },

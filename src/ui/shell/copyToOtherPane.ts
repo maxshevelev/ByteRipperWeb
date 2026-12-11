@@ -77,7 +77,8 @@ export async function copySelectionToOtherPane(source: PaneId): Promise<void> {
         hexNumber(lastByte(start, end)),
         into.name,
         exactSizeText(into.document.size)
-      )
+      ),
+      "problem"
     );
     return;
   }
@@ -89,7 +90,7 @@ export async function copySelectionToOtherPane(source: PaneId): Promise<void> {
     problem = error instanceof Error ? error.message : String(error);
   }
   if (problem !== undefined) {
-    reportAlert(name, problem);
+    reportAlert(name, problem, "problem");
     return;
   }
   // The receiving pane may well be scrolled somewhere else.

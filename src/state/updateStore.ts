@@ -133,7 +133,7 @@ export const updateChecker = new UpdateChecker({
   // An open `<dialog>` is upstream's modal panel or sheet: the offer waits for it to close.
   isBusy: () => typeof document !== "undefined" && document.querySelector("dialog[open]") !== null,
   present: (release) => presentOffer(release),
-  inform: (title, text) => informOnce(title, text),
+  inform: (title, text, outcome) => informOnce(title, text, outcome),
 });
 
 /**
@@ -172,8 +172,8 @@ async function presentOffer(release: Release): Promise<void> {
  *
  * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.showAnswer
  */
-async function informOnce(title: string, text: string): Promise<void> {
-  reportAlert(title, text);
+async function informOnce(title: string, text: string, outcome?: "problem"): Promise<void> {
+  reportAlert(title, text, outcome);
   const shown = workspaceStore.getSnapshot().alert;
   await until(workspaceStore, (state) => state.alert !== shown);
 }
@@ -287,6 +287,7 @@ export async function acceptUpdate(release: Release): Promise<void> {
       ? L("The downloaded file does not match the release's checksum, so it was not run.")
       : result.reason === "download"
         ? L("The update could not be downloaded. Check the internet connection and try again.")
-        : L("This release has no installer for Windows. Its page has the download.")
+        : L("This release has no installer for Windows. Its page has the download."),
+    "problem"
   );
 }

@@ -587,7 +587,8 @@ export function AppShell() {
         // the user closing it — not a failure to report.
         reportAlert(
           L("Could not open file."),
-          error instanceof Error ? error.message : L("This file could not be opened.")
+          error instanceof Error ? error.message : L("This file could not be opened."),
+          "problem"
         );
       }
     },
@@ -624,7 +625,8 @@ export function AppShell() {
             }
             reportAlert(
               L("Could not open file."),
-              L("“%1$@” did not respond. Open it again with Open… or by dragging it in.", row.name)
+              L("“%1$@” did not respond. Open it again with Open… or by dragging it in.", row.name),
+              "problem"
             );
             return;
           }
@@ -634,15 +636,20 @@ export function AppShell() {
           const name = error instanceof DOMException ? error.name : "";
           if (name === "NotFoundError") {
             dropRecentFile(row.name);
-            reportAlert(L("File not found"), L("“%1$@” is no longer there.", row.name));
+            reportAlert(L("File not found"), L("“%1$@” is no longer there.", row.name), "problem");
           } else if (name === "NotAllowedError" || name === "SecurityError") {
-            reportAlert(L("Could not open file."), L("The browser refused access to this file."));
+            reportAlert(
+              L("Could not open file."),
+              L("The browser refused access to this file."),
+              "problem"
+            );
           } else {
             reportAlert(
               L("Could not open file."),
               error instanceof Error && error.message.length > 0
                 ? error.message
-                : L("This file could not be opened.")
+                : L("This file could not be opened."),
+              "problem"
             );
           }
         });
@@ -672,13 +679,14 @@ export function AppShell() {
         if (read.kind === "opened") files.push(read.file);
         else if (read.kind === "gone") {
           const name = path.split(/[\\/]/).pop() ?? path;
-          reportAlert(L("File not found"), L("“%1$@” is no longer there.", name));
+          reportAlert(L("File not found"), L("“%1$@” is no longer there.", name), "problem");
         } else {
           reportAlert(
             L("Could not open file."),
             read.kind === "failed" && read.reason.length > 0
               ? read.reason
-              : L("This file could not be opened.")
+              : L("This file could not be opened."),
+            "problem"
           );
         }
       }
@@ -852,7 +860,9 @@ export function AppShell() {
           if (files.length > 0) takeDropFocus();
           accept(files);
         })
-        .catch(() => reportAlert(L("Could not read the file."), L("That file could not be read.")));
+        .catch(() =>
+          reportAlert(L("Could not read the file."), L("That file could not be read."), "problem")
+        );
     };
 
     window.addEventListener("dragover", onDragOver);
@@ -920,7 +930,8 @@ export function AppShell() {
       } catch (error) {
         reportAlert(
           as ? L("Save As failed.") : L("Save failed."),
-          error instanceof Error ? error.message : L("That file could not be saved.")
+          error instanceof Error ? error.message : L("That file could not be saved."),
+          "problem"
         );
       }
     },
@@ -970,7 +981,8 @@ export function AppShell() {
     void revertPane(target).catch(() =>
       reportAlert(
         L("Revert failed."),
-        L("That file could not be read again — it may have changed or been moved.")
+        L("That file could not be read again — it may have changed or been moved."),
+        "problem"
       )
     );
   }, []);
@@ -1558,7 +1570,8 @@ export function AppShell() {
     void duplicatePane(workspaceStore.getSnapshot().activePane).catch((error: unknown) =>
       reportAlert(
         L("Could not duplicate the file."),
-        error instanceof Error ? error.message : L("That copy could not be made.")
+        error instanceof Error ? error.message : L("That copy could not be made."),
+        "problem"
       )
     );
   }, []);
@@ -1859,12 +1872,17 @@ export function AppShell() {
         revealSeam(pane);
       } catch (error) {
         if (error instanceof JoinEmpty) {
-          reportAlert(L("Nothing was joined."), L("%1$@ Nothing was joined.", error.message));
+          reportAlert(
+            L("Nothing was joined."),
+            L("%1$@ Nothing was joined.", error.message),
+            "problem"
+          );
           return;
         }
         reportAlert(
           L("Could not join the pane."),
-          error instanceof Error ? error.message : L("That file could not be joined.")
+          error instanceof Error ? error.message : L("That file could not be joined."),
+          "problem"
         );
       }
     },
@@ -1938,7 +1956,8 @@ export function AppShell() {
       } catch (error) {
         reportAlert(
           L("Could not join the pane."),
-          error instanceof Error ? error.message : L("That file could not be joined.")
+          error instanceof Error ? error.message : L("That file could not be joined."),
+          "problem"
         );
       }
     },
@@ -2238,7 +2257,8 @@ export function AppShell() {
           })().catch((error: unknown) =>
             reportAlert(
               L("Could not duplicate the file."),
-              error instanceof Error ? error.message : L("That copy could not be made.")
+              error instanceof Error ? error.message : L("That copy could not be made."),
+              "problem"
             )
           );
           return;
@@ -2581,7 +2601,9 @@ export function AppShell() {
           if (files.length > 0) takeDropFocus();
           into(files);
         })
-        .catch(() => reportAlert(L("Could not read the file."), L("That file could not be read.")));
+        .catch(() =>
+          reportAlert(L("Could not read the file."), L("That file could not be read."), "problem")
+        );
     },
     []
   );

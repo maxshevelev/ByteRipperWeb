@@ -1446,7 +1446,8 @@ export function HexPane({
       }
       // The write is asked for now, inside the gesture, with the bytes to follow.
       void copyBytesToClipboard(count, () => doc.read(start, count)).then((outcome) => {
-        if (outcome !== "copied") reportAlert(L("Copy failed."), clipboardCopyProblem(outcome));
+        if (outcome !== "copied")
+          reportAlert(L("Copy failed."), clipboardCopyProblem(outcome), "problem");
       });
     },
     [doc]

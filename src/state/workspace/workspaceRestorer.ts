@@ -291,7 +291,8 @@ function presentNewerSessionNotice(): void {
     L("The workspace was saved by a newer version of ByteRipper."),
     L(
       "It is left as it is, for that version to reopen. Until you quit, this version does not keep the workspace: quitting asks about unsaved changes."
-    )
+    ),
+    "problem"
   );
 }
 
@@ -1141,5 +1142,5 @@ export function reportRestoreIssues(issues: readonly RestoreIssue[]): void {
       `${L("Changed on disk since the last session. Opened without their unsaved changes, segments, parts and tool state:")}\n${changed}`
     );
   }
-  reportAlert(L("The workspace was not restored in full"), sections.join("\n\n"));
+  reportAlert(L("The workspace was not restored in full"), sections.join("\n\n"), "problem");
 }

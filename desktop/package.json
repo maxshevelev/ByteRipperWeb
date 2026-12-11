@@ -41,6 +41,7 @@
       "projects.cjs",
       "hostDisk.cjs",
       "handedFiles.cjs",
+      "fileAccess.cjs",
       "agent-endpoint.cjs",
       "relay.cjs",
       "relayStandIn.cjs",

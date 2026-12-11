@@ -251,7 +251,11 @@ async function scanOnThisThread(id: JobId, gap: number): Promise<void> {
  * @web-only nothing upstream shows this error; the browser needs it said
  */
 function reportComparisonFailure(message: string | undefined): void {
-  reportAlert(L("Comparison failed."), message ?? L("Those two files could not be compared."));
+  reportAlert(
+    L("Comparison failed."),
+    message ?? L("Those two files could not be compared."),
+    "problem"
+  );
 }
 
 /**
