@@ -56,7 +56,7 @@ export function HelpTermPopover({
    */
   const follow = (link: HelpLink) => {
     onClose();
-    showHelp(link);
+    showHelp(link, "popover");
   };
 
   const name = plainHelpName(term.name);

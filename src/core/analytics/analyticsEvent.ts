@@ -13,6 +13,8 @@
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.toolOpened
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.toolAction
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.findUsed
+ * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.helpPageViewed
+ * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.helpTermViewed
  */
 export type AnalyticsEvent =
   /** A command of the menu was given, by its `MenuCommandID`, from the menu or by its key. */
@@ -36,7 +38,23 @@ export type AnalyticsEvent =
       readonly on?: boolean;
     }
   /** A new search was started from the Find bar (not a step through one already found). */
-  | { readonly kind: "findUsed"; readonly findKind: FindKind };
+  | { readonly kind: "findUsed"; readonly findKind: FindKind }
+  /**
+   * A page of the help was shown in its window — a topic by its id (`usage-statistics`), a
+   * glossary entry as `term.<id>` — and how the user got there.
+   */
+  | { readonly kind: "helpPageViewed"; readonly page: string; readonly via: HelpRoute }
+  /** A glossary entry was shown in a popover by the `?` beside a panel's detail list, by its id (`fpt`). */
+  | { readonly kind: "helpTermViewed"; readonly term: string };
+
+/**
+ * How a page of the help was reached: a `?` in a panel, a form or a dialog; the Help menu; a
+ * term's popover (its Open in Help, or a link in it); the help's contents list; a result of the
+ * help's search; a link in a page; Back or Forward.
+ *
+ * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.HelpRoute
+ */
+export type HelpRoute = "button" | "menu" | "popover" | "contents" | "search" | "link" | "history";
 
 /**
  * How a command reached the app.
@@ -86,6 +104,10 @@ export function eventName(event: AnalyticsEvent): string {
       return "tool_action";
     case "findUsed":
       return "find_used";
+    case "helpPageViewed":
+      return "help_page_viewed";
+    case "helpTermViewed":
+      return "help_term_viewed";
   }
 }
 
@@ -110,6 +132,10 @@ export function eventProperties(event: AnalyticsEvent): Record<string, Analytics
     }
     case "findUsed":
       return { kind: event.findKind };
+    case "helpPageViewed":
+      return { page: event.page, via: event.via };
+    case "helpTermViewed":
+      return { term: event.term };
   }
 }
 
@@ -132,6 +158,10 @@ export function isWellFormed(event: AnalyticsEvent): boolean {
         isIdentifier(event.action) &&
         (event.option === undefined || isIdentifier(event.option))
       );
+    case "helpPageViewed":
+      return isIdentifier(event.page);
+    case "helpTermViewed":
+      return isIdentifier(event.term);
     case "fileOpened":
     case "findUsed":
       return true;

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { HelpTermId } from "@/core/help/helpIds";
 import { termLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
+import { countHelpTermShown } from "@/state/helpStore";
 import {
   closeLargeDetail,
   keyTableNear,
@@ -741,7 +742,10 @@ function DetailBody({
                     link={termLink(helpTerm)}
                     shape="inline"
                     label={L("What %1$@ is", detail.title)}
-                    onOpen={() => setTermShown((shown) => !shown)}
+                    onOpen={() => {
+                      if (!termShown) countHelpTermShown(helpTerm);
+                      setTermShown(!termShown);
+                    }}
                   />
                   {termShown ? (
                     <HelpTermPopover

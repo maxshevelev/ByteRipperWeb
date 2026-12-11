@@ -1,4 +1,4 @@
-@source-sha 15d4ceb5a87d74bb97e3b725dd4258300cf190f5e8b7fe084445ca41385a64ef
+@source-sha c683a9a756ac0f529cf572fd0808b735146f232fd8fe78ec2852f9c23ba5adb8
 # Nutzungsstatistik
 
 > ByteRipper sendet seinem Autor eine anonyme Statistik darüber, welche Funktionen des Programms verwendet werden. Daten aus Ihren Dateien sind nie Teil davon, und das Senden lässt sich abschalten.
@@ -13,6 +13,7 @@
 - Dass eine Datei geöffnet wurde, ihre Größenklasse (bis 1, 4, 8, 16 oder 32 MB oder größer) und ob zwei Dateien verglichen werden.
 - Welches Werkzeug gewählt wird und welche seiner Bedienelemente verwendet werden: Suchen, Schaltflächen, Filter, Ansichten und eingeblendete Informationen. Nie, wonach gesucht wurde, und nie, welcher Knoten, Eintrag oder Parameter betroffen war.
 - Dass eine Suche gestartet wurde, und ihre Art: Bytes oder intelligente Suche.
+- Welche Seiten und Glossareinträge der Hilfe geöffnet werden und auf welchem Weg: über die Schaltfläche ?, das Menü „Hilfe“, ein Glossar-Popover, das Inhaltsverzeichnis, die Suche in der Hilfe, einen Verweis oder „Zurück“ und „Vorwärts“.
 - Die Version von ByteRipper, [[edition:des Browsers||der Laufzeitumgebung des Programms]] und des Betriebssystems, die Sprache der Oberfläche und das Land, abgeleitet aus der Netzwerkadresse; die Adresse selbst wird nicht gespeichert.
 - Tritt in ByteRipper ein Fehler auf, seine Meldung und die Stelle im Programm, an der er entstand. Pfade zu Dateien und Ordnern werden daraus entfernt.
 

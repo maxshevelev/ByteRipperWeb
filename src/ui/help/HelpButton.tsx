@@ -84,7 +84,7 @@ export function HelpButton({ link, shape = "standard", label, onOpen }: HelpButt
       // help: panel.help-button
       className="help-button"
       data-shape={shape}
-      onClick={() => (onOpen === undefined ? showHelp(link) : onOpen())}
+      onClick={() => (onOpen === undefined ? showHelp(link, "button") : onOpen())}
       title={says}
       aria-label={says}
     >

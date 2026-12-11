@@ -16,10 +16,12 @@
  * promise into this store and the place is kept here beside it
  */
 
+import { analytics } from "@/core/analytics/analytics";
+import type { HelpRoute } from "@/core/analytics/analyticsEvent";
 import { BUNDLED_HELP_LANGUAGES, bundledHelpContent } from "@/core/help/bundledHelp";
 import type { HelpBook } from "@/core/help/helpBook";
 import { helpDestinationExists } from "@/core/help/helpBook";
-import { type HelpLink, sameLink, TOPIC, topicLink } from "@/core/help/helpIds";
+import { type HelpLink, type HelpTermId, sameLink, TOPIC, topicLink } from "@/core/help/helpIds";
 import { HELP_FALLBACK_LANGUAGE, loadHelpBook } from "@/core/help/helpLoader";
 import { currentLanguage } from "@/core/localization/localization";
 import { desktopOwnWindows, ownWindowKind } from "@/platform/desktop/desktopWindows";
@@ -118,22 +120,52 @@ export function reloadHelpBook(): void {
  * that answers "what is this for", the question somebody opening the help
  * cold is asking.
  *
+ * `via` is how the user asked, for the usage statistics; nothing for a page the help shows by
+ * itself — the one an address names as the page loads.
+ *
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showHelpBook
  * @upstream Packages/HelpUI/Sources/HelpUI/HelpPresenter.swift#HelpPresenter.show
+ * @upstream Packages/HelpUI/Sources/HelpUI/HelpWindowController.swift#HelpWindowController.reveal
  */
-export function showHelp(link?: HelpLink): void {
+export function showHelp(link?: HelpLink, via?: HelpRoute): void {
   void ensureHelpBook();
   // The desktop shell gives the book a window of its own (`Design/DESKTOP_WINDOWS.md`, D7), which
-  // keeps the reader's place: it is asked to show the page, or where the reader left off.
+  // keeps the reader's place: it is asked to show the page, or where the reader left off — and
+  // counts it, being where it is shown.
   const own = desktopOwnWindows();
   if (own !== undefined && ownWindowKind() !== "help") {
-    own.open("help", { link });
+    own.open("help", { link, via });
     return;
   }
   if (ownWindowKind() !== "help") openHelpPanel();
   const state = helpStore.getSnapshot();
   const wanted = link ?? helpHere(state) ?? topicLink(TOPIC.overview);
-  goToHelp(wanted);
+  goToHelp(wanted, via);
+}
+
+/**
+ * A page as the statistics name it: a topic by its id, a term as `term.<id>`.
+ *
+ * @upstream Packages/HelpUI/Sources/HelpUI/HelpWindowController.swift#HelpWindowController.statisticsID
+ */
+export function helpStatisticsId(link: HelpLink): string {
+  return link.kind === "topic" ? link.id : `term.${link.id}`;
+}
+
+/**
+ * A glossary entry shown in a popover by the `?` beside a panel's detail list: counted
+ * (`help_term_viewed`).
+ *
+ * @upstream Packages/HelpUI/Sources/HelpUI/HelpTermPopover.swift#HelpTermPopover.show
+ */
+export function countHelpTermShown(term: HelpTermId): void {
+  analytics.record({ kind: "helpTermViewed", term });
+}
+
+/** Counts `link` shown at the user's doing, `via` how they got there. */
+function countShown(link: HelpLink | undefined, via: HelpRoute | undefined): void {
+  if (link === undefined || via === undefined) return;
+  analytics.record({ kind: "helpPageViewed", page: helpStatisticsId(link), via });
 }
 
 /**
@@ -144,8 +176,14 @@ export function showHelp(link?: HelpLink): void {
  * page, not a place to stand: leaving it up over the page the reader just
  * picked would answer their click with the same list again. Where they were is
  * still one ‹ away, and the field is free for the next question.
+ *
+ * `via` is how the user got there — the contents, a result of the search, a link — and counts
+ * the page; nothing for a page the help shows by itself.
+ *
+ * @upstream Packages/HelpUI/Sources/HelpUI/HelpWindowController.swift#HelpWindowController.show
  */
-export function goToHelp(link: HelpLink): void {
+export function goToHelp(link: HelpLink, via?: HelpRoute): void {
+  countShown(link, via);
   helpStore.update((state) => {
     const here = helpHere(state);
     if (here !== undefined && sameLink(here, link)) {
@@ -164,16 +202,18 @@ export function goToHelp(link: HelpLink): void {
 
 /** @upstream Packages/HelpUI/Sources/HelpUI/HelpWindowController.swift#HelpWindowController.goBack */
 export function helpBack(): void {
-  helpStore.update((state) =>
-    helpCanGoBack(state) ? { ...state, at: state.at - 1, contentsOpen: false } : state
-  );
+  const state = helpStore.getSnapshot();
+  if (!helpCanGoBack(state)) return;
+  countShown(state.trail[state.at - 1], "history");
+  helpStore.update((now) => ({ ...now, at: now.at - 1, contentsOpen: false }));
 }
 
 /** @upstream Packages/HelpUI/Sources/HelpUI/HelpWindowController.swift#HelpWindowController.goForward */
 export function helpForward(): void {
-  helpStore.update((state) =>
-    helpCanGoForward(state) ? { ...state, at: state.at + 1, contentsOpen: false } : state
-  );
+  const state = helpStore.getSnapshot();
+  if (!helpCanGoForward(state)) return;
+  countShown(state.trail[state.at + 1], "history");
+  helpStore.update((now) => ({ ...now, at: now.at + 1, contentsOpen: false }));
 }
 
 /** What the reader typed in the panel's search field. */
@@ -237,11 +277,25 @@ languageStore.subscribe(() => reloadHelpBook());
  */
 export function startHelpWindow(first: unknown): () => void {
   const show = (message: unknown) => {
-    const link = (message as { link?: HelpLink } | undefined)?.link;
-    showHelp(isHelpLink(link) ? link : undefined);
+    const { link, via } = (message ?? {}) as { link?: unknown; via?: unknown };
+    showHelp(isHelpLink(link) ? link : undefined, isHelpRoute(via) ? via : undefined);
   };
   show(first);
   return desktopOwnWindows()?.onShow(show) ?? (() => undefined);
+}
+
+const HELP_ROUTES: readonly HelpRoute[] = [
+  "button",
+  "menu",
+  "popover",
+  "contents",
+  "search",
+  "link",
+  "history",
+];
+
+function isHelpRoute(value: unknown): value is HelpRoute {
+  return HELP_ROUTES.includes(value as HelpRoute);
 }
 
 function isHelpLink(value: unknown): value is HelpLink {

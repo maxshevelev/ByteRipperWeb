@@ -30,32 +30,32 @@ export function helpMenuEntries(): MenuEntry[] {
     {
       label: L("ByteRipper Help"),
       command: MenuCommandID.helpBook,
-      onSelect: () => showHelp(topicLink(TOPIC.overview)),
+      onSelect: () => showHelp(topicLink(TOPIC.overview), "menu"),
     },
     {
       label: L("Getting Started"),
       command: MenuCommandID.gettingStarted,
-      onSelect: () => showHelp(topicLink(TOPIC.firstComparison)),
+      onSelect: () => showHelp(topicLink(TOPIC.firstComparison), "menu"),
     },
     {
       label: L("Editing Constraints"),
       command: MenuCommandID.editingConstraints,
-      onSelect: () => showHelp(topicLink(TOPIC.benchSafety)),
+      onSelect: () => showHelp(topicLink(TOPIC.benchSafety), "menu"),
     },
     {
       label: L("Glossary: UEFI Images"),
       command: MenuCommandID.glossaryUEFI,
-      onSelect: () => showHelp(termLink(termId("flash-descriptor"))),
+      onSelect: () => showHelp(termLink(termId("flash-descriptor")), "menu"),
     },
     {
       label: L("Glossary: Intel ME"),
       command: MenuCommandID.glossaryME,
-      onSelect: () => showHelp(termLink(termId("fpt"))),
+      onSelect: () => showHelp(termLink(termId("fpt")), "menu"),
     },
     {
       label: L("Where This Knowledge Comes From"),
       command: MenuCommandID.provenance,
-      onSelect: () => showHelp(topicLink(TOPIC.provenance)),
+      onSelect: () => showHelp(topicLink(TOPIC.provenance), "menu"),
     },
   ];
 }

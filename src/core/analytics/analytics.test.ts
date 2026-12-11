@@ -210,4 +210,21 @@ describe("the usage statistics' events", () => {
     expect(isWellFormed({ kind: "toolAction", tool, action: "Search DXE" })).toBe(false);
     expect(isWellFormed({ kind: "toolAction", tool, action: "node_search" })).toBe(true);
   });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testAHelpPageCarriesItsIdAndRoute
+  it("a help page carries its id and route", () => {
+    expect(eventName({ kind: "helpPageViewed", page: "usage-statistics", via: "button" })).toBe(
+      "help_page_viewed"
+    );
+    expect(eventProperties({ kind: "helpPageViewed", page: "term.fpt", via: "search" })).toEqual({
+      page: "term.fpt",
+      via: "search",
+    });
+    expect(eventName({ kind: "helpTermViewed", term: "fpt" })).toBe("help_term_viewed");
+    expect(eventProperties({ kind: "helpTermViewed", term: "fpt" })).toEqual({ term: "fpt" });
+    expect(isWellFormed({ kind: "helpPageViewed", page: "Usage Statistics", via: "menu" })).toBe(
+      false
+    );
+    expect(isWellFormed({ kind: "helpTermViewed", term: "UTFL field" })).toBe(false);
+  });
 });

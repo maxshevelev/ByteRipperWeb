@@ -12,6 +12,7 @@ The statistics are on [[edition:from the first visit||after installation]]. **Se
 - That a file was opened, its size class (up to 1, 4, 8, 16 or 32 MB, or larger), and whether two files are being compared.
 - Which tool is chosen, and which of its controls are used: its searches, buttons, filters, views and pop-up information. Never what was searched for, nor which node, entry or setting.
 - That a search was started, and its kind: bytes or Smart Search.
+- Which pages and glossary entries of the help are opened, and how: a ? button, the Help menu, a glossary popover, the contents, the help search, a link, or Back and Forward.
 - The version of ByteRipper, [[edition:of the browser||of the program's engine]] and of the operating system, the language of the interface, and the country, derived from the network address; the address itself is not kept.
 - When an error occurs in ByteRipper, its message and the place in the program where it occurred. Paths to files and folders are removed from it.
 

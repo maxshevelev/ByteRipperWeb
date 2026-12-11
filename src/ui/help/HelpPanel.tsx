@@ -328,7 +328,7 @@ function Row({
       className="help-row"
       data-current={current ? "" : undefined}
       aria-current={current ? "page" : undefined}
-      onClick={() => goToHelp(link)}
+      onClick={() => goToHelp(link, "contents")}
     >
       {label}
     </button>
@@ -357,7 +357,7 @@ function Page({ book, link }: { readonly book: HelpBook; readonly link: HelpLink
             <Inline text={term.summary} />
           </p>
         )}
-        <HelpBlocks blocks={term.blocks} onFollow={goToHelp} />
+        <HelpBlocks blocks={term.blocks} onFollow={followLink} />
         {term.seeAlso.length === 0 ? null : (
           <p className="help-see-also">
             <span className="help-see-also-label">{L("See also:")}</span>
@@ -366,7 +366,7 @@ function Page({ book, link }: { readonly book: HelpBook; readonly link: HelpLink
                 key={linkKey(see)}
                 type="button"
                 className="help-link"
-                onClick={() => goToHelp(see)}
+                onClick={() => goToHelp(see, "link")}
               >
                 {helpNameOf(book, see)}
               </button>
@@ -389,10 +389,13 @@ function Page({ book, link }: { readonly book: HelpBook; readonly link: HelpLink
           <Inline text={topic.summary} />
         </p>
       )}
-      <HelpBlocks blocks={topic.blocks} onFollow={goToHelp} />
+      <HelpBlocks blocks={topic.blocks} onFollow={followLink} />
     </article>
   );
 }
+
+/** A link in a page, followed: counted as one (`help_page_viewed`, via `link`). */
+const followLink = (link: HelpLink) => goToHelp(link, "link");
 
 /** What a link into nothing shows. The content tests make this unreachable. */
 const MissingPage = () => (
@@ -415,7 +418,11 @@ function Results({ book, query }: { readonly book: HelpBook; readonly query: str
     <ul className="help-results" aria-label={L("Search results")}>
       {hits.map((hit) => (
         <li key={linkKey(resultLink(hit))}>
-          <button type="button" className="help-result" onClick={() => goToHelp(resultLink(hit))}>
+          <button
+            type="button"
+            className="help-result"
+            onClick={() => goToHelp(resultLink(hit), "search")}
+          >
             <span className="help-result-title">{plainHelpName(resultTitle(hit))}</span>
             <span className="help-result-summary">
               <Inline text={resultSummary(hit)} />
