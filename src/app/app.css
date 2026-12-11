@@ -161,6 +161,15 @@ textarea,
   background: var(--shell-band);
 }
 
+/* A dialog up in the selected tab is modal to the whole window: the toolbar lies under the same
+   shade as the page's backdrop and the strip's, and takes nothing (`inert`) until it goes. */
+.shell-toolbar-held::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.35);
+}
+
 .toolbar-title {
   font-weight: 600;
   letter-spacing: 0.01em;

@@ -31,14 +31,17 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
   const language = useStore(languageStore);
   const [state, setState] = useState<ToolbarState | undefined>(undefined);
   const host = useRef<HTMLDivElement>(null);
+  // A dialog up in the selected tab is modal to the whole window, this toolbar too.
+  const modal = state?.modal === true;
 
   useEffect(() => bridge.onState(setState), [bridge]);
 
   // A pull-down open — Tools, the help — has its list hang over the strip and the page: the view
   // covers the window while it is, as the title bar's does for the menu. The host is made again
   // when the language changes (its `key`), so the watch follows it; a list open as it went is
-  // closed with it, and the cover goes too.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `language` replaces the host watched
+  // closed with it, and the cover goes too. So it is when a dialog comes up: a list left down
+  // would hang over the dialog, and the toolbar under its shade offers nothing.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `language` and `modal` replace the host watched
   useEffect(() => {
     const element = host.current;
     if (element === null) return;
@@ -63,11 +66,16 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
       document.documentElement.toggleAttribute("data-covering", false);
       bridge.cover(false);
     };
-  }, [bridge, language]);
+  }, [bridge, language, modal]);
 
   const run: RunToolbar = (command, arg) => bridge.run(command, arg);
   return (
-    <div ref={host} key={language}>
+    <div
+      ref={host}
+      key={`${language}${modal ? ":modal" : ""}`}
+      className={modal ? "shell-toolbar-held" : undefined}
+      inert={modal}
+    >
       {/* The band before any tab has said its toolbar: the window has one from its first frame. */}
       {state === undefined ? (
         <header className="toolbar" />

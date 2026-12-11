@@ -596,7 +596,13 @@ function makeFrames({
             own: page.own,
           }
         : undefined;
-    bar.webContents.send("bar:state", title === undefined ? state : { ...state, title });
+    // A dialog up in the tab holds the toolbar under its shade, as it does the strip.
+    const modal = held(frame);
+    bar.webContents.send("bar:state", {
+      ...state,
+      ...(title === undefined ? {} : { title }),
+      ...(modal ? { modal } : {}),
+    });
   }
 
   /** A toolbar's state with every control disabled. */
@@ -1645,7 +1651,9 @@ function makeFrames({
       page.modal = up === true;
       // A dialog up mid-drag ends the drag: the lifted strip would cover the dialog.
       if (page.modal && page.frame.selected === page) endLift(page.frame);
-      if (page.frame.selected === page) refresh(page.frame);
+      if (page.frame.selected !== page) return;
+      refresh(page.frame);
+      tellBar(page.frame);
     },
     /** Whether a dialog in `page`'s window holds its tabs. */
     held: (page) => page !== undefined && !page.destroyed && held(page.frame),

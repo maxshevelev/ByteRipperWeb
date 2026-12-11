@@ -46,6 +46,11 @@ export interface ToolbarState {
    * strip is hidden, its name and picture shown in the middle of the toolbar.
    */
   readonly title?: { readonly text: string; readonly own: string } | undefined;
+  /**
+   * The desktop shell's word, never the page's: the selected tab has a dialog up, which is modal
+   * to the whole window — the toolbar lies under its shade and takes nothing until it goes.
+   */
+  readonly modal?: boolean | undefined;
 }
 
 export interface ToolbarStateItem {

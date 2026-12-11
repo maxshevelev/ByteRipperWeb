@@ -469,6 +469,8 @@ function showAppMenu(contents) {
           true
         )
         .catch(() => {}),
+    // A dialog up in the window's tab holds the menus as it holds the strip and the toolbar.
+    held: frames?.held(frames.pageOf(contents)) === true,
   });
   const options = state.options;
   // The page's words for the keyless menu's items, in the reader's language; the system's
@@ -908,7 +910,10 @@ app.whenReady().then(() => {
   });
   ipcMain.on("tab:modal", (event, up) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
-    if (page !== undefined) frames.setModal(page, up === true);
+    if (page === undefined) return;
+    frames.setModal(page, up === true);
+    // The menus grey with it, and stand again when it goes.
+    showAppMenu(event.sender);
   });
   ipcMain.on("tab:close", (event) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;

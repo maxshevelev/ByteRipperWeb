@@ -112,6 +112,7 @@
 | Show All Tabs | n/a: Windows has no such gesture |
 | A pane's Open in New Tab, the New Tab strip while a pane is dragged | The same. The pane is carried as it is between windows (S8) |
 | A fragment panel's Open in New Tab, a panel dropped on the strip | The same, as D6 does for windows |
+| A sheet holds its window: the tab bar, the toolbar and the menus' commands wait for it | A dialog up in the selected tab is modal to the whole window (`setModal`): the strip, the toolbar and the title bar lie under the backdrop's shade and take nothing, the tab keys and the tab commands do nothing, and every item of the menus is greyed — the app's own commands too — but Cut, Copy and Paste, for the dialog's fields. In the browser `showModal` already holds the page's toolbar and ☰ menu |
 
 ## Costs to accept
 

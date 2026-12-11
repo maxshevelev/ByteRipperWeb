@@ -1079,6 +1079,18 @@ test("the toolbar shows the selected tab's state; a new tab shows the last one, 
   assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", state]);
 });
 
+test("a dialog up in the selected tab holds the toolbar under its shade, and lets it go after", () => {
+  const { frames, page } = setUp({ toolbar: TOOLBAR });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const state = { items: [{ id: "goTo", key: "goTo0", disabled: false }] };
+  frames.setToolbarState(a, state);
+  frames.setModal(a, true);
+  assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", { ...state, modal: true }]);
+  frames.setModal(a, false);
+  assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", state]);
+});
+
 test("the toolbar is one height at its zoom, whatever its page says", () => {
   const { electron, frames, page } = setUp({ toolbar: TOOLBAR });
   const one = frames.newFrame();

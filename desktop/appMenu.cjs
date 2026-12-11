@@ -162,8 +162,13 @@ const ALSO = {
  * allows it); any other runs
  * `run.page(id)` in the page, and is greyed unless the page said it can be chosen. A heading — an
  * item with no id — is a greyed title.
+ *
+ * While the window's tab has a dialog up (`run.held`), the dialog is modal to the whole window, its
+ * menus too: every command is greyed, the app's own as well, and only Cut, Copy and Paste stand,
+ * for the dialog's fields.
  */
 function menuTemplate(shape, state, run) {
+  const held = run.held === true;
   // While a shortcut is recorded (`keys: false`) the menu answers no key: none is drawn, and Cut,
   // Copy and Paste are plain items running the page's command, as a role keeps its key.
   const keys = state.options.keys !== false;
@@ -176,9 +181,9 @@ function menuTemplate(shape, state, run) {
       return { type: "submenu", label, submenu: items(one.submenu) };
     }
     const app = one.app !== undefined;
-    const enabled = app
-      ? stands?.enabled !== false
-      : one.id !== undefined && stands?.enabled === true;
+    const enabled =
+      !(held && (one.role === undefined || !keys)) &&
+      (app ? stands?.enabled !== false : one.id !== undefined && stands?.enabled === true);
     const keyed =
       one.accelerator === undefined || !keys
         ? {}
