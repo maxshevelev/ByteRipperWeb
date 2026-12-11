@@ -5342,6 +5342,19 @@ button.uefi-title {
   max-width: min(44rem, 94vw);
 }
 
+/* Only the page scrolls: the title and the tab strip stay on screen however long the tab is, as
+   a settings window's toolbar does. A closed dialog keeps the browser's `display: none`. */
+.settings-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.settings-dialog > .dialog-head,
+.settings-dialog > .settings-tabs {
+  flex: none;
+}
+
 /* The segmented strip every switch between pages or modes is drawn as — the Settings tabs, the
    Agent window's pages, the minimap's modes: a raised well, the chosen one a card on it. */
 .tab-strip {
@@ -5406,6 +5419,8 @@ button.uefi-title {
 }
 
 .settings-pane {
+  min-height: 0;
+  overflow-y: auto;
   padding: 18px;
 }
 
