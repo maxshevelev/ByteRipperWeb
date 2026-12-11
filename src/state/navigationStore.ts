@@ -187,8 +187,13 @@ export function navigationPlaceOf(pane: PaneId): NavigationPlace {
     const { start, end } = document.selection;
     return [{ pane: one, document, start, end }];
   });
+  // Where a glide under way goes, not a frame on the way: a step taken while rows still glide
+  // past is a step from where the view was going.
+  // @upstream ByteRipperApp/Hex/HexView.swift#HexView.settledVisibleByteRange
   const top =
-    scrollLink.visibleRange(pane, BYTES_PER_ROW)?.start ?? paneState(pane)?.document.caret ?? 0;
+    scrollLink.settledVisibleRange(pane, BYTES_PER_ROW)?.start ??
+    paneState(pane)?.document.caret ??
+    0;
   return { spots, top, tool: toolChoiceOf(pane) };
 }
 

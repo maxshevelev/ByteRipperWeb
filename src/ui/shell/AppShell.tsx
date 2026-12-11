@@ -363,6 +363,21 @@ export interface RevealRequest {
    * @upstream ByteRipperApp/Hex/HexView.swift#HexView.revealSelectionCenteredIfNeeded
    */
   readonly last?: number;
+  /**
+   * Glides to the place rather than jumping, so the rows show which way it lay: the steps through
+   * search matches and through differences. A reveal elsewhere — a go-to, a bookmark, a restore —
+   * still jumps, and so does every reveal with Reduce Motion on.
+   *
+   * @upstream ByteRipperApp/Hex/HexView.swift#HexView.gliding
+   */
+  readonly glide?: boolean;
+  /**
+   * False moves the caret and scrolls nothing: the other pane of a step whose reader's pane
+   * glides, which follows it through the panes' synchronized scroll.
+   *
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.moveCaret
+   */
+  readonly scrolls?: boolean;
 }
 
 /**
@@ -1605,13 +1620,21 @@ export function AppShell() {
    *
    * @upstream ByteRipperApp/Minimap/SurfaceMinimapController.swift#SurfaceMinimapController.scrollPanes
    */
-  const revealInBoth = useCallback((offset: number, moveCaret = true, ifNeeded?: IfNeeded) => {
-    const needed = ifNeeded === undefined ? {} : { onlyIfOffScreen: true, last: ifNeeded.last };
-    setReveal({
-      a: { offset, token: ++revealToken.current, moveCaret, ...needed },
-      b: { offset, token: revealToken.current, moveCaret, ...needed },
-    });
-  }, []);
+  const revealInBoth = useCallback(
+    (offset: number, moveCaret = true, ifNeeded?: IfNeeded, glideIn?: SlotId) => {
+      const needed = ifNeeded === undefined ? {} : { onlyIfOffScreen: true, last: ifNeeded.last };
+      const token = ++revealToken.current;
+      const request = (pane: SlotId): RevealRequest =>
+        glideIn === undefined
+          ? { offset, token, moveCaret, ...needed }
+          : pane === glideIn
+            ? { offset, token, moveCaret, ...needed, glide: true }
+            : // The pane not read follows the gliding one through the link.
+              { offset, token, moveCaret, scrolls: false };
+      setReveal({ a: request("a"), b: request("b") });
+    },
+    []
+  );
 
   /**
    * Shows an offset in the pane it was asked about: in both of the workspace's
@@ -1621,14 +1644,17 @@ export function AppShell() {
    * `moveCaret` (default `true`) is forwarded to the reveal: navigation takes
    * the caret along, while a range that is selected and then shown does not.
    * `ifNeeded` leaves a range already on screen where it is, and centres one
-   * that is not.
+   * that is not. `glide` glides `pane` there — a step through search matches —
+   * and the other of the workspace's panes follows it through the link.
    */
   const revealIn = useCallback(
-    (pane: PaneId, offset: number, moveCaret = true, ifNeeded?: IfNeeded) => {
-      if (isSlot(pane)) revealInBoth(offset, moveCaret, ifNeeded);
+    (pane: PaneId, offset: number, moveCaret = true, ifNeeded?: IfNeeded, glide = false) => {
+      if (isSlot(pane)) revealInBoth(offset, moveCaret, ifNeeded, glide ? pane : undefined);
       else {
         const needed = ifNeeded === undefined ? {} : { onlyIfOffScreen: true, last: ifNeeded.last };
-        setReveal({ [pane]: { offset, token: ++revealToken.current, moveCaret, ...needed } });
+        setReveal({
+          [pane]: { offset, token: ++revealToken.current, moveCaret, ...needed, glide },
+        });
       }
     },
     [revealInBoth]
@@ -1665,10 +1691,12 @@ export function AppShell() {
     // A dialog the person is in the middle of is not driven over.
     agentShell.busy = () =>
       document.querySelector("dialog:modal") === null ? undefined : "A dialog is open.";
-    agentShell.reveal = async (pane, start, end, select) => {
+    agentShell.reveal = async (pane, start, end, select, glide = false) => {
       bringForward(pane);
       if (select) await paneState(pane)?.typing.setSelection(start, end);
-      revealIn(pane, start, !select);
+      // Centred as a tool's reveal is — always, not only when off screen — and glided to when
+      // asked, the reader's pane alone, as the difference arrows do.
+      revealIn(pane, start, !select, undefined, glide);
     };
     agentShell.openInNewWindow = openInNewWindow;
     agentShell.openSettings = () => {
@@ -2433,9 +2461,15 @@ export function AppShell() {
       // press find the same block again and go nowhere.
       const offset = direction > 0 ? target.start : Math.max(target.start, target.end - 1);
       recordJump(state.activePane);
+      // Both carets move, and only the pane the reader is in scrolls — gliding, so the rows show
+      // which way the block lay; the other follows through the panes' synchronized scroll. Two
+      // glides would race, and where one file is shorter its pane's clamped place could win over
+      // the reader's centred one.
+      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.land
+      const reader = state.activePane;
       setReveal({
-        a: { offset, token: ++revealToken.current },
-        b: { offset, token: revealToken.current },
+        [reader]: { offset, token: ++revealToken.current, glide: true },
+        [reader === "a" ? "b" : "a"]: { offset, token: revealToken.current, scrolls: false },
       });
     },
     [diff.hunks, selections, state.activePane]
@@ -3196,7 +3230,13 @@ export function AppShell() {
  */
 function useMatchLanding(
   search: SearchState,
-  reveal: (pane: PaneId, offset: number, moveCaret: boolean, ifNeeded: IfNeeded) => void
+  reveal: (
+    pane: PaneId,
+    offset: number,
+    moveCaret: boolean,
+    ifNeeded: IfNeeded,
+    glide: boolean
+  ) => void
 ): void {
   const shown = useRef<Map<PaneId, FindRange> | undefined>(undefined);
   const revealRef = useRef(reveal);
@@ -3213,11 +3253,12 @@ function useMatchLanding(
       }
       if (seen.get(pane) === current) continue;
       seen.set(pane, current);
-      // A match already on screen moves the highlight, not the page; one off screen is centred.
+      // A match already on screen moves the highlight, not the page; one off screen is centred —
+      // glided to, so the rows show which way the match lay.
       // @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.show
       if (!first) {
         const last = current.end > current.start ? current.end - 1 : current.start;
-        revealRef.current(pane, current.start, true, { last });
+        revealRef.current(pane, current.start, true, { last }, true);
       }
     }
   }, [search.results]);

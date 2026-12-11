@@ -320,10 +320,18 @@ export class TypingController {
    * it is already on screen. Incremental callers — arrow keys, mouse, Home/End —
    * send `false` and get the minimum scroll that keeps the caret on screen.
    *
+   * `scrolls: false` moves it without any scroll, for a caller that reveals it itself — a
+   * difference step, whose reader's pane glides and whose other pane follows through the link.
+   *
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.moveCaret
    */
-  moveCaretTo(offset: number, extendSelection = false, centre = true): Promise<void> {
-    return this.run(() => this.moveCaretInQueue(offset, extendSelection, centre));
+  moveCaretTo(
+    offset: number,
+    extendSelection = false,
+    centre = true,
+    scrolls = true
+  ): Promise<void> {
+    return this.run(() => this.moveCaretInQueue(offset, extendSelection, centre, scrolls));
   }
 
   /**
@@ -421,7 +429,8 @@ export class TypingController {
   private async moveCaretInQueue(
     offset: number,
     extendSelection: boolean,
-    centre: boolean
+    centre: boolean,
+    scrolls = true
   ): Promise<void> {
     // Caret movement ends the byte being typed: it breaks the typing series
     // *and* closes the nibble group, so a half-typed byte left behind is
@@ -440,7 +449,7 @@ export class TypingController {
       this.doc.setSelection(caretAt(clamped, this.doc.size));
     }
     this.dropHalfTypedByte();
-    this.revealCaret(centre);
+    if (scrolls) this.revealCaret(centre);
   }
 
   /** One step of a caret move, resolved where the caret actually is. */

@@ -108,6 +108,13 @@ export interface LinkedScroller {
   extent(): { readonly maxTop: number; readonly maxLeft: number; readonly viewportHeight: number };
   /** Moves it without reporting back: a move the link makes is not a scroll to mirror. */
   moveTo(position: ScrollPosition): void;
+  /**
+   * Where the pane will stand once a glide under way is over, in content pixels; absent, or
+   * undefined, when nothing glides and it stands where it is.
+   *
+   * @upstream ByteRipperApp/Hex/HexView.swift#HexView.settledVisibleByteRange
+   */
+  settledTop?(): number | undefined;
 }
 
 /**
@@ -268,12 +275,21 @@ export class ScrollLink {
    */
   visibleRange(id: string, bytesPerRow: number): { start: number; end: number } | undefined {
     const pane = this.panes.get(id)?.scroller;
+    return pane === undefined ? undefined : byteRange(pane, pane.position().top, bytesPerRow);
+  }
+
+  /**
+   * The byte range a pane stands on once a glide under way is over — what it shows now when
+   * nothing glides. The navigation history, the workspace and the test for "already on screen"
+   * keep a place by it: a step taken while rows still glide past is a step from where the pane
+   * was going, not from a frame on the way.
+   *
+   * @upstream ByteRipperApp/Hex/HexView.swift#HexView.settledVisibleByteRange
+   */
+  settledVisibleRange(id: string, bytesPerRow: number): { start: number; end: number } | undefined {
+    const pane = this.panes.get(id)?.scroller;
     if (pane === undefined) return undefined;
-    const rowHeight = pane.rowHeight();
-    if (rowHeight <= 0) return undefined;
-    const firstRow = Math.floor(pane.position().top / rowHeight);
-    const rows = Math.ceil(pane.extent().viewportHeight / rowHeight);
-    return { start: firstRow * bytesPerRow, end: (firstRow + rows) * bytesPerRow };
+    return byteRange(pane, pane.settledTop?.() ?? pane.position().top, bytesPerRow);
   }
 
   /**
@@ -335,6 +351,23 @@ export class ScrollLink {
     }
     this.announce();
   }
+}
+
+/**
+ * The bytes a pane shows with its viewport's top at `top`, rounded outward.
+ *
+ * @upstream ByteRipperApp/Hex/HexView.swift#HexView.byteRange
+ */
+function byteRange(
+  pane: LinkedScroller,
+  top: number,
+  bytesPerRow: number
+): { start: number; end: number } | undefined {
+  const rowHeight = pane.rowHeight();
+  if (rowHeight <= 0) return undefined;
+  const firstRow = Math.floor(top / rowHeight);
+  const rows = Math.ceil(pane.extent().viewportHeight / rowHeight);
+  return { start: firstRow * bytesPerRow, end: (firstRow + rows) * bytesPerRow };
 }
 
 /**

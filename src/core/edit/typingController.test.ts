@@ -1042,6 +1042,16 @@ describe("centring the caret an arrow brings back", () => {
     expect(t.reveals).toEqual([{ offset: 16, centre: false }]);
   });
 
+  it("asks for no scroll at all when the caller reveals it itself", async () => {
+    // A difference step: the carets of both panes move, and only the reader's pane is scrolled —
+    // gliding — by the step itself; the other follows through the link.
+    const t = blank(4096);
+    t.reveals.length = 0;
+    await t.typing.moveCaretTo(2048, false, true, false);
+    expect(t.doc.caret).toBe(2048);
+    expect(t.reveals).toEqual([]);
+  });
+
   it("keeps the mode through the collapse to a selection's active edge", async () => {
     // The first arrow after a selection is a step *and* a collapse; the collapse
     // must not lose the mode the press carried.

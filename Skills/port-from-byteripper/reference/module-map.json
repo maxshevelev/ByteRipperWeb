@@ -2005,9 +2005,15 @@
         "HexView.swift": [
           "src/render/hexGrid/hexGridRenderer.ts",
           "src/render/hexGrid/spanContour.ts",
-          "src/ui/pane/hexPointer.ts"
+          "src/ui/pane/hexPointer.ts",
+          "src/ui/pane/scrollGlider.ts"
         ],
-        "HexColumnHeaderView.swift": "src/render/hexGrid/hexHeaderRenderer.ts"
+        "HexColumnHeaderView.swift": "src/render/hexGrid/hexHeaderRenderer.ts",
+        "ScrollGlide.swift": "src/render/hexGrid/scrollGlide.ts",
+        "ByteRipperTests/ScrollGlideTests.swift": [
+          "src/render/hexGrid/scrollGlide.test.ts",
+          "src/ui/pane/scrollGlider.test.ts"
+        ]
       },
       "unported": {
         "ByteRipperApp/Hex/WordSize.swift#WordSize.didChangeNotification": "n/a — panes read the word size from the workspace store they subscribe to",
@@ -2033,6 +2039,12 @@
         "ByteRipperApp/Hex/HexView.swift#HexView.IndicatorShadow*": "n/a — the web edition's find indicator is a flat yellow plate with an outline: no lift, bounce or shadow (GAPS.md G9)",
         "ByteRipperApp/Hex/HexView.swift#HexView.bounceFindIndicator": "n/a — the web edition's find indicator is a flat yellow plate with an outline: no lift, bounce or shadow (GAPS.md G9)",
         "ByteRipperApp/Hex/HexView.swift#HexView.isBouncingFindIndicatorForTests": "n/a — the web edition's find indicator is a flat yellow plate with an outline: no lift, bounce or shadow (GAPS.md G9)",
+        "ByteRipperApp/Hex/HexView.swift#HexView.isBounceWaitingForGlideForTests": "n/a — the hop that waits for a glide to end is the find indicator's, and this edition's does not hop: no lift, bounce or shadow (GAPS.md G9)",
+        "ByteRipperApp/Hex/HexView.swift#HexView.animatesScrollGlides": "n/a — the switch keeps glides out of upstream's test host, where a scroll must be in place when the call returns; no web test drives a pane on a page, and the glider's own tests hand it a clock of theirs (`scrollGlider.test.ts`)",
+        "ByteRipperTests/ScrollGlideTests.swift#ScrollGlideTests.testTheMatchHopsOnlyOnceTheRowsStand": "n/a — the hop that waits for a glide to end is the find indicator's, and this edition's does not hop: no lift, bounce or shadow (GAPS.md G9)",
+        "ByteRipperTests/ScrollGlideTests.swift#ScrollGlideTests.makePanes": "n/a — test scaffolding",
+        "ByteRipperTests/ScrollGlideTests.swift#ScrollGlideTests.originY": "n/a — test scaffolding",
+        "ByteRipperTests/ScrollGlideTests.swift#ScrollGlideTests.waitForGlides": "n/a — test scaffolding",
         "ByteRipperApp/Hex/HexView.swift#HexTheme.indicatorShadow": "n/a — the web edition's find indicator is a flat yellow plate with an outline: no lift, bounce or shadow (GAPS.md G9)",
         "ByteRipperApp/Hex/HexView.swift#HexTheme.mutedIndicatorInk": "n/a — the decoded-text column draws a placeholder in its byte's own ink, so there is no dimmed placeholder ink to swap for one on the indicator"
       }
@@ -2569,7 +2581,7 @@
         "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.intrinsicContentSize": "n/a — AppKit drawing; the badge is a span the theme's tokens colour",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.accessibilityValue": "n/a — AppKit drawing; the badge is a span the theme's tokens colour",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.draw": "n/a — AppKit drawing; the badge is a span the theme's tokens colour",
-        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.firstVisibleOffset": "n/a — scrollLink.visibleRange(pane, rowBytes).start",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.firstVisibleOffset": "n/a — scrollLink.settledVisibleRange(pane, rowBytes).start: where a glide under way goes, not a frame on the way",
         "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.visibleOffsets": "n/a — what is on screen is the scroll link's (`scrollLink.visibleRange`)",
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.agentAnnotations": "n/a — the pane reads `drawnIn` off the annotation store",
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.annotationGeneration": "n/a — the pane subscribes to the annotation store",

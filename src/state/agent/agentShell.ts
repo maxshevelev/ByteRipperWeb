@@ -15,9 +15,21 @@ export const agentShell: {
    * Brings the pane to the front — the part's panel raised, or the stage cleared for a file's
    * own pane — and shows `[start, end)` in it, selecting it when asked: as a tool's reveal does. Settled when the selection is, so a `focus`
    * asked right after sees it.
+   *
+   * `glide` glides the pane there instead of jumping, the other of a comparison following it —
+   * what the difference arrows do, and so `reveal_diff`, which lands the way they land. Reduce
+   * Motion still jumps.
+   *
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.land
    */
   reveal?:
-    | ((pane: PaneId, start: number, end: number, select: boolean) => void | Promise<void>)
+    | ((
+        pane: PaneId,
+        start: number,
+        end: number,
+        select: boolean,
+        glide?: boolean
+      ) => void | Promise<void>)
     | undefined;
   /**
    * Brings the pane to the front without moving anything in it: the part's panel raised, or the

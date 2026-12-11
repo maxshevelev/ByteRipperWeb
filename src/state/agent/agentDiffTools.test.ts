@@ -7,6 +7,8 @@ import { discardAnnotationsForTesting, drawnIn } from "@/state/agent/agentAnnota
 import { divided, runsOf } from "@/state/agent/agentDiffTools";
 import { AgentService } from "@/state/agent/agentService";
 import { agentShell } from "@/state/agent/agentShell";
+import type { DiffState } from "@/state/diffStore";
+import { diffStore } from "@/state/diffStore";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { forgetCaretOnScreen, navigationHistory } from "@/state/navigationStore";
 import { partsLinkedTo } from "@/state/partUpdate";
@@ -395,6 +397,29 @@ describe("compare and reveal_diff", () => {
     const refused = await call("compare", { against: other });
     expect(refused.isError).toBe(true);
     expect(refused.text).toMatch(/Both panes of the window hold files/);
+  });
+
+  it("glides to the difference, as the arrows do", async () => {
+    // Upstream's step lands through the arrows' own landing, which glides the reader's pane.
+    open(zeros(0x400));
+    open(zeros(0x400), "b", "second.bin");
+    const before = diffStore.getSnapshot();
+    const hunks = {
+      nextDifference: (from: number) => (from < 0x100 ? { start: 0x100, end: 0x104 } : undefined),
+      previousDifference: () => undefined,
+    } as unknown as NonNullable<DiffState["hunks"]>;
+    diffStore.update((state) => ({ ...state, status: "ready", hunks }));
+    const reveals: { start: number; select: boolean; glide: boolean | undefined }[] = [];
+    agentShell.reveal = (_pane, start, _end, select, glide) => {
+      reveals.push({ start, select, glide });
+    };
+    try {
+      const answer = await call("reveal_diff");
+      expect(answer.isError, answer.text).toBe(false);
+      expect(reveals).toEqual([{ start: 0x100, select: false, glide: true }]);
+    } finally {
+      diffStore.update(() => before);
+    }
   });
 
   // @upstream ByteRipperTests/AgentDiffToolsTests.swift#AgentDiffToolsTests.testRevealDiffNeedsAPair

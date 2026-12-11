@@ -269,7 +269,7 @@ function positionOf(
     selectionEnd: held?.document.selection.end ?? start,
     inputRegion: held?.typing.inputRegion ?? "hex",
     insertMode: held?.typing.isInsertMode ?? false,
-    topOffset: scrollLink.visibleRange(pane, BYTES_PER_ROW)?.start ?? start,
+    topOffset: scrollLink.settledVisibleRange(pane, BYTES_PER_ROW)?.start ?? start,
   };
 }
 
@@ -420,7 +420,7 @@ async function paneSnapshot(
       selectionEnd: end,
       inputRegion: typing.inputRegion,
       insertMode: typing.isInsertMode,
-      topOffset: scrollLink.visibleRange(slot, BYTES_PER_ROW)?.start ?? start,
+      topOffset: scrollLink.settledVisibleRange(slot, BYTES_PER_ROW)?.start ?? start,
     };
   }
   const segments = segmentsSnapshot(slot, handles);
@@ -453,7 +453,7 @@ async function paneSnapshot(
     selectionEnd: end,
     inputRegion: typing.inputRegion,
     insertMode: typing.isInsertMode,
-    topOffset: scrollLink.visibleRange(slot, BYTES_PER_ROW)?.start ?? start,
+    topOffset: scrollLink.settledVisibleRange(slot, BYTES_PER_ROW)?.start ?? start,
   };
 }
 

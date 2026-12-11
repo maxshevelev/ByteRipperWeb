@@ -584,7 +584,8 @@ export class AgentDiffTools {
     // next step find the same block again.
     const landing = direction === "next" ? block.start : Math.max(block.start, block.end - 1);
     recordJump(pane);
-    await agentShell.reveal?.(pane, landing, landing, false);
+    // Glided to, as the difference arrows glide: the reader's pane, the other following it.
+    await agentShell.reveal?.(pane, landing, landing, false, true);
     return {
       ...(rangeJson(block.start, block.end) as { [key: string]: Json }),
       document: place.id,

@@ -111,12 +111,14 @@ import { PaneStatusLine } from "@/ui/pane/PaneStatusLine";
 import { PaneHeaderHostContext } from "@/ui/pane/paneHeaderHost";
 import { PaneScroller } from "@/ui/pane/paneScroller";
 import { RenameField } from "@/ui/pane/RenameField";
+import { ScrollGlider } from "@/ui/pane/scrollGlider";
 import { remeasuredTop, scrollLink } from "@/ui/pane/scrollLink";
 import { PartBadge } from "@/ui/parts/PartBadge";
 import { SearchResults } from "@/ui/search/SearchResults";
 import { takePasteInsert } from "@/ui/shell/shortcutDispatcher";
 import { titleWhenCut } from "@/ui/shell/titleWhenCut";
 import { observeHexColors, readHexColors, readSegmentTints } from "@/ui/theme/hexColors";
+import { prefersReducedMotion } from "@/ui/toolPanel/cardMotion";
 
 /**
  * A pane: the canvas the grid is drawn on, and everything that has to be a DOM
@@ -325,6 +327,8 @@ export interface HexPaneProps {
         moveCaret?: boolean | undefined;
         onlyIfOffScreen?: boolean | undefined;
         last?: number | undefined;
+        glide?: boolean | undefined;
+        scrolls?: boolean | undefined;
       }
     | undefined;
   /**
@@ -496,6 +500,8 @@ export function HexPane({
    * taller than the browser lays out turns into a scaled thumb position.
    */
   const scrollerRef = useRef<PaneScroller | null>(null);
+  /** Runs the glide a Find bar step or a difference arrow scrolls by. */
+  const gliderRef = useRef<ScrollGlider | null>(null);
   const rendererRef = useRef<HexGridRenderer | null>(null);
   const frameRef = useRef<number | undefined>(undefined);
   /** @upstream ByteRipperApp/Hex/HexView.swift#HexView.hexLayout */
@@ -690,11 +696,29 @@ export function HexPane({
     },
     [scrolled]
   );
+  /**
+   * How the glider moves the pane, kept current, so the glider is made once per canvas. A move
+   * made on a glide's frame is painted on that frame — the pane, and through the link the other
+   * pane — not asked of the next one, which would show every step a frame late.
+   */
+  const glideMoveRef = useRef<(top: number, onFrame: boolean) => void>(() => undefined);
+  glideMoveRef.current = (top, onFrame) => {
+    if (!onFrame) {
+      scrollPaneTo(top);
+      return;
+    }
+    scrollerRef.current?.moveTo(top);
+    applyViewport();
+    drawHeader();
+    scrollLink.report(paneId);
+    drawNow();
+  };
 
   /**
    * Whether the row containing `offset` is already inside the viewport — the
    * test that decides a centred reveal is needed at all. A command that lands
-   * the caret on screen leaves the view where it is.
+   * the caret on screen leaves the view where it is. While a glide runs, the viewport it is going
+   * to: a match the glide passes on its way is not where the view will stand.
    *
    * @upstream ByteRipperApp/Hex/HexView.swift#HexView.isRowVisible
    */
@@ -702,10 +726,9 @@ export function HexPane({
     const scroller = scrollerRef.current;
     const layout = layoutRef.current;
     if (scroller === null || layout === undefined) return true;
+    const top = gliderRef.current?.settledTop ?? scroller.top;
     const rowTop = Math.floor(offset / BYTES_PER_ROW) * layout.rowHeight;
-    return (
-      rowTop + layout.rowHeight > scroller.top && rowTop < scroller.top + scroller.viewportHeight
-    );
+    return rowTop + layout.rowHeight > top && rowTop < top + scroller.viewportHeight;
   }, []);
 
   /**
@@ -715,18 +738,62 @@ export function HexPane({
    * or bottom edge. Shared by the reveal a "go to" asks for and the caret an
    * arrow brings back from off screen.
    *
+   * `glide` glides there rather than jumping — a Find bar step, a difference
+   * arrow — unless the reader asked for less motion. Every other centred reveal
+   * jumps, and stops a glide under way.
+   *
    * @upstream ByteRipperApp/Hex/HexView.swift#HexView.centerRow
+   * @upstream ByteRipperApp/Hex/HexView.swift#HexView.gliding
    */
-  const centreRow = useCallback(
-    (offset: number) => {
-      const scroller = scrollerRef.current;
-      const layout = layoutRef.current;
-      if (scroller === null || layout === undefined) return;
-      const rowMid = Math.floor(offset / BYTES_PER_ROW) * layout.rowHeight + layout.rowHeight / 2;
-      scrollPaneTo(Math.min(Math.max(0, rowMid - scroller.viewportHeight / 2), scroller.maxTop));
-    },
-    [scrollPaneTo]
-  );
+  const centreRow = useCallback((offset: number, glide = false) => {
+    const scroller = scrollerRef.current;
+    const layout = layoutRef.current;
+    const glider = gliderRef.current;
+    if (scroller === null || layout === undefined || glider === null) return;
+    const rowMid = Math.floor(offset / BYTES_PER_ROW) * layout.rowHeight + layout.rowHeight / 2;
+    const top = Math.min(Math.max(0, rowMid - scroller.viewportHeight / 2), scroller.maxTop);
+    glider.scroll(top, glide && !prefersReducedMotion());
+  }, []);
+
+  /**
+   * Runs a re-layout — a resize, a change of measure — under a glide without ending it: the pane
+   * fitting itself moves it, which the glide's next frame would otherwise take for the reader's
+   * own scroll and stop short, a far place left off screen. The glide carries on toward the same
+   * row, centred in the viewport as it now is.
+   */
+  const keepingGlide = useCallback((relayout: () => void) => {
+    const glider = gliderRef.current;
+    const going = glider?.settledTop;
+    // Taken before the re-layout: a pane moved by someone else since the glide's last frame — the
+    // other pane through the link — has already been let go, and the re-layout must not make
+    // that move look like the glide's own.
+    const untouched = glider?.isUntouched === true;
+    const before = layoutRef.current?.rowHeight;
+    const viewportBefore = scrollerRef.current?.viewportHeight;
+    relayout();
+    const scroller = scrollerRef.current;
+    const rowHeight = layoutRef.current?.rowHeight;
+    if (
+      glider === null ||
+      !glider.isGliding ||
+      going === undefined ||
+      before === undefined ||
+      viewportBefore === undefined ||
+      scroller === null ||
+      rowHeight === undefined
+    ) {
+      return;
+    }
+    if (!untouched) {
+      glider.end();
+      return;
+    }
+    // The middle of where the glide was going, at the old measure, is the middle at the new one.
+    const middle = going + viewportBefore / 2;
+    const centre =
+      before === rowHeight ? middle : Math.floor(middle / before) * rowHeight + rowHeight / 2;
+    glider.adopt(Math.min(Math.max(0, centre - scroller.viewportHeight / 2), scroller.maxTop));
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -737,7 +804,16 @@ export function HexPane({
     renderer.setBytesArrivedHandler(scheduleDraw);
     rendererRef.current = renderer;
     scrollerRef.current = new PaneScroller(host, spacer, elementHeightLimit());
+    const glider = new ScrollGlider({
+      top: () => (layoutRef.current === undefined ? undefined : scrollerRef.current?.top),
+      viewportHeight: () => scrollerRef.current?.viewportHeight ?? 0,
+      moveTo: (top, onFrame) => glideMoveRef.current(top, onFrame),
+    });
+    gliderRef.current = glider;
     return () => {
+      // A pane going away takes its glide with it.
+      glider.end();
+      gliderRef.current = null;
       renderer.setBytesArrivedHandler(undefined);
       rendererRef.current = null;
       scrollerRef.current = null;
@@ -751,7 +827,9 @@ export function HexPane({
     const renderer = rendererRef.current;
     if (renderer === null) return;
 
-    const configure = () => {
+    // Under a glide, a change of measure keeps it going to the same row (`keepingGlide`).
+    const configure = () => keepingGlide(configureNow);
+    const configureNow = () => {
       // Where the pane is, captured at the old measure before the metrics move.
       // Without it a font change scrolls the file out from under the reader,
       // further the further down they are.
@@ -850,6 +928,7 @@ export function HexPane({
     applyViewport,
     paneId,
     onContentWidth,
+    keepingGlide,
   ]);
 
   /**
@@ -873,24 +952,25 @@ export function HexPane({
     const renderer = rendererRef.current;
     if (host === null || renderer === null) return;
 
-    const measure = () => {
-      viewportHeightRef.current = host.clientHeight;
-      // The track's mapping depends on the viewport's height, so a resize can
-      // move the element's offset without moving the content.
-      const moved = scrollerRef.current?.fit() === true;
-      // A resize is not a scroll: a shorter viewport can clamp the pane, and
-      // reporting that would drag the other pane with it.
-      const settled = scrollLink.settle(paneId);
-      applyViewport();
-      drawNow();
-      if (moved && !settled) scrollLink.report(paneId);
-    };
+    const measure = () =>
+      keepingGlide(() => {
+        viewportHeightRef.current = host.clientHeight;
+        // The track's mapping depends on the viewport's height, so a resize can
+        // move the element's offset without moving the content.
+        const moved = scrollerRef.current?.fit() === true;
+        // A resize is not a scroll: a shorter viewport can clamp the pane, and
+        // reporting that would drag the other pane with it.
+        const settled = scrollLink.settle(paneId);
+        applyViewport();
+        drawNow();
+        if (moved && !settled) scrollLink.report(paneId);
+      });
 
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(host);
     return () => observer.disconnect();
-  }, [drawNow, applyViewport, paneId]);
+  }, [drawNow, applyViewport, paneId, keepingGlide]);
 
   // Selection changes from anywhere — a click, a key, an edit's clamp.
   useEffect(() => {
@@ -933,25 +1013,27 @@ export function HexPane({
   }, [saved, partition, paneId, scheduleDraw]);
 
   useEffect(() => {
-    const apply = () => {
-      // An edit can rename, move or remove the mark the callout is naming.
-      // @upstream ByteRipperApp/Hex/HexView.swift#HexView.reloadData
-      calloutRef.current?.hide();
-      setDirty(doc.isDirty);
-      setFileSize(doc.size);
-      const height = rendererRef.current?.contentHeight ?? 0;
-      const moved = scrollerRef.current?.setContentHeight(height) === true;
-      // A file that grew or shrank — an insert, a delete, a revert — fits itself
-      // back under the shared position; the clamp at a shorter end is not a
-      // scroll to hand to the other pane, and a longer file comes level again.
-      if (scrollLink.settle(paneId)) {
-        if (moved) {
-          applyViewport();
-          drawHeader();
-        }
-      } else if (moved) scrolled();
-      scheduleDraw();
-    };
+    // Under a glide, a file growing or shrinking keeps it going (`keepingGlide`).
+    const apply = () =>
+      keepingGlide(() => {
+        // An edit can rename, move or remove the mark the callout is naming.
+        // @upstream ByteRipperApp/Hex/HexView.swift#HexView.reloadData
+        calloutRef.current?.hide();
+        setDirty(doc.isDirty);
+        setFileSize(doc.size);
+        const height = rendererRef.current?.contentHeight ?? 0;
+        const moved = scrollerRef.current?.setContentHeight(height) === true;
+        // A file that grew or shrank — an insert, a delete, a revert — fits itself
+        // back under the shared position; the clamp at a shorter end is not a
+        // scroll to hand to the other pane, and a longer file comes level again.
+        if (scrollLink.settle(paneId)) {
+          if (moved) {
+            applyViewport();
+            drawHeader();
+          }
+        } else if (moved) scrolled();
+        scheduleDraw();
+      });
     apply();
 
     /**
@@ -976,7 +1058,7 @@ export function HexPane({
       stopContent();
       stopCommit();
     };
-  }, [doc, scheduleDraw, scrolled, applyViewport, drawHeader, paneId]);
+  }, [doc, scheduleDraw, scrolled, applyViewport, drawHeader, paneId, keepingGlide]);
 
   // The comparison, and the other pane's selection outlined here.
   useEffect(() => {
@@ -1008,16 +1090,24 @@ export function HexPane({
     //
     // A minimap click moves neither: it is a way of *looking* somewhere, and
     // taking the caret along would lose the place the user was editing.
+    //
+    // `scrolls: false` moves the caret and leaves the scroll to the other pane: a difference step
+    // glides only the reader's pane, and this one follows through the link. Two glides would race,
+    // and where this file is shorter its clamped place could win over the reader's centred one.
+    // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.moveCaret
+    const scrolls = revealRequest.scrolls !== false;
     if (revealRequest.moveCaret !== false) {
-      void typing.moveCaretTo(revealRequest.offset, false);
+      void typing.moveCaretTo(revealRequest.offset, false, true, scrolls);
     }
+    if (!scrolls) return;
     // A tool focusing a zone is showing the user something, not sending them
     // there: a zone already in front of them is left exactly where it is, and
     // the rows do not move under someone who can already see them.
     if (revealRequest.onlyIfOffScreen === true) {
       // Both ends, when the request names the last: a match can straddle a row boundary, and
       // one hanging over the viewport's edge is not on screen.
-      const onScreen = scrollLink.visibleRange(paneId, BYTES_PER_ROW);
+      // Where a glide under way is going: a match it passes on its way is not on screen.
+      const onScreen = scrollLink.settledVisibleRange(paneId, BYTES_PER_ROW);
       const last = revealRequest.last ?? revealRequest.offset;
       if (
         onScreen !== undefined &&
@@ -1031,8 +1121,10 @@ export function HexPane({
     }
 
     // Centred, not merely brought inside the edge: a change the user asked to
-    // be shown should have its surroundings visible too.
-    centreRow(revealRequest.offset);
+    // be shown should have its surroundings visible too. Glided to, when the
+    // request is a Find bar step's or a difference arrow's: the rows show which
+    // way the place lay.
+    centreRow(revealRequest.offset, revealRequest.glide === true);
   }, [revealRequest, typing, centreRow, paneId]);
 
   // Comparison locks the panes to the same offsets. With one file open the
@@ -1052,9 +1144,11 @@ export function HexPane({
     linkMovedRef.current = () => {
       applyViewport();
       drawHeader();
-      scheduleDraw();
+      // Moved by the other pane's glide, on its frame: painted on it too.
+      if (ScrollGlider.isStepping) drawNow();
+      else scheduleDraw();
     };
-  }, [applyViewport, drawHeader, scheduleDraw]);
+  }, [applyViewport, drawHeader, scheduleDraw, drawNow]);
 
   useEffect(() => {
     // The workspace's panes scroll together, being a comparison by absolute
@@ -1077,6 +1171,7 @@ export function HexPane({
           scrollerRef.current?.moveTo(position.top, position.left);
           linkMovedRef.current();
         },
+        settledTop: () => gliderRef.current?.settledTop,
       },
       isSlot(paneId) ? undefined : paneId
     );
