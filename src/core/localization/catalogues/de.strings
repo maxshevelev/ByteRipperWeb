@@ -1758,7 +1758,7 @@
 "Manufacturing Lock" = "Manufacturing Lock";
 "Boot Guard" = "Boot Guard";
 "No profile record in this image" = "Kein Profil-Eintrag in diesem Image";
-"OEM Public Key Hash" = "OEM Public Key Hash (SHA-384)";
+"OEM Public Key Hash" = "OEM Public Key Hash";
 "No key material in this image" = "Kein Schlüsselmaterial in diesem Image";
 "FPF Settings" = "FPF-Einstellungen";
 "Other" = "Sonstige";

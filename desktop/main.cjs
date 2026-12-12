@@ -59,6 +59,12 @@ const LEAVE_PROMPT = {
     message: "Mit ungesicherten Änderungen schließen?",
     detail: "Ihre Änderungen gehen verloren.",
   },
+  uk: {
+    leave: "Вийти",
+    stay: "Залишитися",
+    message: "Закрити з незбереженими змінами?",
+    detail: "Внесені зміни буде втрачено.",
+  },
 };
 /** The tab strip's words, in the system's language: upstream's New Tab, and the tab's ✕. */
 const STRIP_WORDS = {
@@ -100,6 +106,19 @@ const STRIP_WORDS = {
     minimize: "Minimieren",
     maximize: "Maximieren",
     close: "Schließen",
+  },
+  uk: {
+    lang: "uk",
+    newTab: "Нова вкладка",
+    closeTab: "Закрити вкладку",
+    moveTab: "Перемістити вкладку в нове вікно",
+    mergeAll: "Об’єднати всі вікна",
+    showTabBar: "Показати панель вкладок",
+    hideTabBar: "Сховати панель вкладок",
+    restore: "Відновити",
+    minimize: "Згорнути",
+    maximize: "Розгорнути",
+    close: "Закрити",
   },
 };
 /** The strip's words: the system's language until a page says which the app is set to. */

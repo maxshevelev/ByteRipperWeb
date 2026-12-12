@@ -1,4 +1,4 @@
-@source-sha 7d5722f80b6f3a4711a09c9ae2e28cfd54e28876891ff1fe01b2fa8e6a83cbf7
+@source-sha d72016ebbd9901822685ff896db461178b430ab7e95f0a0f385a925a48556db6
 @term flash-descriptor
 @name Flash Descriptor
 @short Die ersten `0x1000` Bytes eines Intel-Flash-Images: die Karte des Chips.
@@ -27,7 +27,7 @@ Der [[term:flash-descriptor|Descriptor]] vergibt Rechte nicht an Programme, sond
 - **GbE** — der kabelgebundene Netzwerk-Controller, für seine eigene Region.
 - **EC** — der [[term:ec|Embedded Controller]], und nur im Descriptor der Version 2, ab Skylake.
 
-Jeder Master hat eine Lese- und eine Schreibmaske, ein Bit je [[term:region|Region]]. Die Masken regeln nur das Schreiben über den Chipsatz: ein [[term:programmer|Programmer]] beachtet sie nicht, und die Bytes werden in jede Region geschrieben. Der Unterschied zeigt sich beim nächsten Start — das [[term:acm|ACM]] prüft den Bootblock, die Engine ihre eigene Region —, und eine Änderung im [[term:ibb|IBB]] oder in der ME-Region ist dann geschrieben und abgewiesen. Was diese Prüfungen nicht abdecken, bleibt geschrieben und läuft.
+Jeder Master hat eine Lese- und eine Schreibmaske, ein Bit je [[term:region|Region]]. Die Masken regeln nur das Lesen und Schreiben über den Chipsatz: ein [[term:programmer|Programmer]] beachtet sie nicht, und die Bytes werden in jede Region geschrieben. Der Unterschied zeigt sich beim nächsten Start — das [[term:acm|ACM]] prüft den Bootblock, die Engine ihre eigene Region —, und eine Änderung im [[term:ibb|IBB]] oder in der ME-Region ist dann geschrieben und abgewiesen. Was diese Prüfungen nicht abdecken, bleibt geschrieben und läuft.
 
 @see topic:flash-writes
 @see term:flash-descriptor

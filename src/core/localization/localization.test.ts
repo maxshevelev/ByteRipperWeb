@@ -45,9 +45,10 @@ describe("which language the app comes out speaking", () => {
   it("takes the browser's first language the app has", () => {
     expect(resolveLanguage("system", ["ru-RU", "en"])).toBe("ru");
     expect(resolveLanguage("system", ["fr", "de"])).toBe("de");
+    expect(resolveLanguage("system", ["uk-UA", "ru"])).toBe("uk");
   });
 
-  /** A region says nothing about which of three translations to show. */
+  /** A region says nothing about which translation to show. */
   // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#LanguageChoiceTests.testARegionMatchesThePlainLanguage
   it("matches a regional name to the plain language behind it", () => {
     expect(resolveLanguage("system", ["de-AT"])).toBe("de");
@@ -83,6 +84,7 @@ describe("which language the app comes out speaking", () => {
     expect(languageOwnName("ru")).toBe("Русский");
     expect(languageOwnName("de")).toBe("Deutsch");
     expect(languageOwnName("en")).toBe("English");
+    expect(languageOwnName("uk")).toBe("Українська");
   });
 });
 

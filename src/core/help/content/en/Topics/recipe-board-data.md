@@ -23,7 +23,7 @@ Four separate mechanisms account for it.
 
 ## The DMI area
 
-[[term:dmi|DMI]] is the one item on the list that is not a node in the tree: it has no signature the parser can find, and its position is a manufacturer's decision. The manufacturer writes it at the factory, and operating systems and diagnostic utilities read it instead of interrogating the hardware. It usually holds:
+The position and the format of the [[term:dmi|DMI]] area are the manufacturer's decision. Where the program recognises the format, the tree has a row for the store, and **Show DMI Area** opens it ([[topic:tool-uefi|UEFI Structure]]). The manufacturer writes the area at the factory, and operating systems and diagnostic utilities read it instead of interrogating the hardware. It usually holds:
 
 - **Serial numbers** — of the machine and of the board, which are two different numbers.
 - **MAC addresses** of the integrated wired and wireless adapters. On some notebook models they are held here rather than in the [[term:gbe-region|GbE region]].
@@ -31,7 +31,7 @@ Four separate mechanisms account for it.
 - **Inventory fields** — asset tag, manufacturer, exact model, BIOS version.
 - **The Windows OEM key** on some notebooks, in the same manufacturer block; see [[term:slic|SLIC / MSDM]].
 
-Because the area is not a tree node, it is located by searching for a value that is known independently — a serial number read from the label, a MAC address read from the operating system — using [[topic:search|Finding Bytes and Text]], and marked with a [[topic:bookmarks|bookmark]].
+Where the tree has no such row, the area is located by searching for a value that is known independently — a serial number read from the label, a MAC address read from the operating system — using [[topic:search|Finding Bytes and Text]], and marked with a [[topic:bookmarks|bookmark]].
 
 ## What the program provides
 

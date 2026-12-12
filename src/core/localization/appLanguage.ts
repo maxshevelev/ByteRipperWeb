@@ -1,21 +1,21 @@
 /**
  * A language the app ships, or the decision to follow the browser.
  *
- * Three codes and no `Intl.Locale`: what the app has is a small closed set of
+ * A few codes and no `Intl.Locale`: what the app has is a small closed set of
  * translations, and a language it has not been translated into is not a choice
  * a reader can usefully make. The code is also the directory the words are
  * read from, so a language and its files cannot drift apart.
  *
  * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#AppLanguage
  */
-export type AppLanguage = "en" | "ru" | "de";
+export type AppLanguage = "en" | "ru" | "de" | "uk";
 
 /**
  * Every language the app ships, in the order a list offers them.
  *
  * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#AppLanguage
  */
-export const APP_LANGUAGES: readonly AppLanguage[] = ["en", "ru", "de"];
+export const APP_LANGUAGES: readonly AppLanguage[] = ["en", "ru", "de", "uk"];
 
 /**
  * The language everything falls back to, word by word: every key exists in it,
@@ -40,10 +40,12 @@ export function languageOwnName(language: AppLanguage): string {
       return "Русский";
     case "de":
       return "Deutsch";
+    case "uk":
+      return "Українська";
   }
 }
 
-/** Whether `code` is one of the three, so an unknown string cannot become one. */
+/** Whether `code` is one of the app's languages, so an unknown string cannot become one. */
 export const isAppLanguage = (code: string): code is AppLanguage =>
   (APP_LANGUAGES as readonly string[]).includes(code);
 
@@ -79,7 +81,7 @@ export function storedLanguageChoice(stored: string | undefined | null): Languag
  *
  * The browser's list is asked in order, and a regional name matches the plain
  * language behind it: `de-AT` is German, because the region says nothing about
- * which of three translations to show. A browser set to a language the app does
+ * which of the translations to show. A browser set to a language the app does
  * not have falls back to English rather than to its own next choice.
  *
  * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#LanguageChoice.resolve

@@ -1,6 +1,6 @@
 # Localization: the language the app speaks, and how it stays true
 
-> English, Russian and German. The browser's language by default, the user's
+> English, Russian, German and Ukrainian. The browser's language by default, the user's
 > own choice when they want one — and, unlike the Mac app, no relaunch, because
 > in a browser a relaunch would throw the open files away.
 
@@ -29,9 +29,10 @@ page is not written without it.
   "Datenteil", not «боди» and "Body". The format and structure names that
   `Skills/help-coverage` lists under "How to translate" (`$FPT`, `Boot Guard`,
   `FIT`…) are the only English that stays.
-- **A translation is its own text.** The Russian and German pages describe the
-  same functionality, with the same meaning and the same facts, as the English,
-  and are written as a Russian or a German technical author would write them:
+- **A translation is its own text.** The Russian, German and Ukrainian pages
+  describe the same functionality, with the same meaning and the same facts, as
+  the English, and are written as a technical author in that language would
+  write them:
   their own sentence order, their own paragraphing where that reads better,
   their own way of addressing the reader (formal «вы», "Sie"). A sentence that
   is recognisably the English one with the words swapped is a calque, and a
@@ -94,7 +95,7 @@ it (`de-AT` is German), and a language the app does not have falls back to
 English rather than to the browser's next choice.
 
 **Settings ▸ Language** offers *Same as the browser (…)*, naming what it
-currently resolves to, and then each language in itself: Русский, Deutsch.
+currently resolves to, and then each language in itself: Русский, Deutsch, Українська.
 
 ## No relaunch — the app changes language where it stands
 

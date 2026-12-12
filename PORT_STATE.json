@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "0a3d7bf15335bc07c1256394f1ac080264ac7c75",
-  "baselineNote": "EC skill: groups are part of a full review (2026-12-12)"
+  "baseCommit": "b761b1cfc342ab1435eadb0aae94f16de8c67b23",
+  "baselineNote": "Help: the ME Summary tab is described in the words it shows (2026-12-12)"
 }

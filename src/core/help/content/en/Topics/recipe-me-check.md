@@ -57,14 +57,14 @@ On the **Summary** tab and in the **Firmware** row of the **Full Info** tab alik
 
 Five further rows answer, from the dump alone, what is asked before an image is written to a board. None of them is the upstream project's. Like every row of the **Summary** tab, they are named in English in every language of the interface, and so are their values.
 
-**EOM on First Boot** — whether the platform closes End of Manufacturing on the first boot of a board carrying this image. Two things decide it, and the second is the one manufacturers normally rely on:
+**EOM on First Boot** — whether the platform closes End of Manufacturing on the first boot of a board carrying this image. Two things decide it, and manufacturers normally rely on the first:
 
 - the **access rights in the flash descriptor**. A serial image leaves the host CPU / BIOS master with the factory rights rather than the all-ones of a service image that lets the host rewrite every region, and the platform closes Manufacturing on its first boot. This is how End of Manufacturing was done before Flash Image Tool received the setting below, and it is still how serial images that carry no setting are done;
 - the **`EOM on first boot` setting** — `CsePlugin:EomNvar`, bit 0 of the MFS file `/home/mca/eom_config` — an explicit order on top of that. Manufacturers do not set it; it is set deliberately in Flash Image Tool.
 
 A clear setting therefore does not mean Manufacturing stays open: it means the descriptor decides. The row takes these values:
 
-- **Will close on the EOM flag** — the setting is enabled. Flash Image Tool was set to close Manufacturing on the first power-on after this image is written, and the row below says what that will lock.
+- **Will close on the EOM flag** — the setting is enabled. Flash Image Tool was set to close Manufacturing on the first power-on after this image is written, and the `FlexibleEomSettings` setting, described below, determines what that will lock.
 - **Will close on the descriptor's rights** — the setting is clear or absent, and the descriptor carries the factory rights: the platform closes Manufacturing on its first boot by itself. This is the serial image, and the one a manufacturer's dump carries.
 - **Will not close** — the setting is clear and the descriptor's access rights are open. This is the image a bench prepares for itself when the machine is to boot and remain open to further work.
 - **Will close on the EOM flag, with the descriptor open** — the setting is enabled while the descriptor's access rights are open. Flash Image Tool refuses to build such an image, so the two were put there by another tool or by hand.
