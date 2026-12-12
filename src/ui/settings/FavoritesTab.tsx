@@ -821,7 +821,7 @@ export function FavoritesTab() {
             {leftBehind === undefined
               ? ""
               : L(
-                  "“%1$@” is no longer where the pattern library lives, and this browser's copy of the patterns there will not be updated again. If it is a synced folder, removing the file removes it on your other machines too — keep it if one of them publishes there.",
+                  "“%1$@” no longer holds the pattern library, and this browser's copy of the patterns there will not be updated again. If it is a synced folder, removing the file removes it on your other machines too — keep it if one of them publishes there.",
                   leftBehind.name
                 )}
           </p>

@@ -2464,7 +2464,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
             {
               label: L("Show Empty Padding"),
               checked: showsEmptyPadding,
-              tooltip: L("List the padding nobody wrote to — erased bytes between structures"),
+              tooltip: L("List empty padding — erased bytes between structures"),
               onSelect: () => {
                 changeShowsEmptyPadding(!showsEmptyPadding);
                 recordUse("filter", "empty_padding", !showsEmptyPadding);

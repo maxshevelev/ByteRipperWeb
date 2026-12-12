@@ -246,7 +246,7 @@ export type AcerDMIFinding =
   | "tailCopyErased"
   /**
    * The copy of the UUID's last six bytes is there, but it does not read as the UUID's last
-   * six. It is a copy, not a checksum: it went stale when the UUID was changed after.
+   * six. It is a copy, not a checksum: it became out of date when the UUID was changed later.
    */
   | "tailCopyStale";
 
@@ -283,7 +283,7 @@ export function acerFindingText(finding: AcerDMIFinding): string {
       );
     case "tailCopyStale":
       return L(
-        "The copy of the UUID's last six bytes does not read as the UUID's last six. It is a copy, not a checksum: it went stale when the UUID was changed after."
+        "The copy of the UUID's last six bytes does not read as the UUID's last six. It is a copy, not a checksum: it became out of date when the UUID was changed later."
       );
   }
 }

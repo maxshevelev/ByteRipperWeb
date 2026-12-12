@@ -122,7 +122,9 @@ describe("the summary", () => {
   it("offers the candidates when the pointer has lost the table", () => {
     const shown = display([microcodeRow], { pointerAddress: 0xffff_5000 });
 
-    expect(shown.summary).toBe("No FIT table where the pointer leads. A signature sits at 0x1000.");
+    expect(shown.summary).toBe(
+      "No FIT table at the address the pointer gives. A signature is located at 0x1000."
+    );
     expect(shown.rows).toEqual([]);
   });
 });

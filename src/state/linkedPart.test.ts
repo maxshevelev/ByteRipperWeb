@@ -303,8 +303,8 @@ describe("what closing a parent would strand", () => {
 
   /** @upstream ByteRipperTests/FragmentToolTests.swift#FragmentToolTests.testTheTabCountsWhatItWouldAskAbout */
   it("is said in the singular for one and the plural for more", () => {
-    expect(strandingSentence(1)).toContain("One panel was opened out of it");
-    expect(strandingSentence(3)).toContain("3 panels were opened out of it");
+    expect(strandingSentence(1)).toContain("One panel was opened from it");
+    expect(strandingSentence(3)).toContain("3 panels were opened from it");
     expect(strandingCloseButton(1)).toBe("Close and Break Link");
     expect(strandingCloseButton(2)).toBe("Close and Break Links");
   });

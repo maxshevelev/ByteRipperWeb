@@ -60,7 +60,7 @@
 "%1$@ of %2$@" = "%1$@ von %2$@";
 "%1$@ of %2$@ Intel microcodes" = "%1$@ von %2$@ Intel-Microcodes";
 "%1$@ of these names are segment sources" = "%1$@ dieser Namen sind Segmentquellen";
-"%1$@ panels were opened out of it and will lose their way back. Their bytes stay as they are; only the way back goes." = "%1$@ Bereiche wurden daraus geöffnet und verlieren den Weg zurück. Ihre Bytes bleiben unverändert; verloren geht allein die Verbindung zur Herkunft.";
+"%1$@ panels were opened from it and will lose the link to their source. Their bytes stay as they are; they can no longer be written back." = "%1$@ Bereiche wurden daraus geöffnet und verlieren die Verbindung zur Herkunft. Ihre Bytes bleiben unverändert, lassen sich aber nicht mehr zurückschreiben.";
 "%1$@ partitions" = "%1$@ Partitionen";
 "%1$@ records" = "%1$@ Sätze";
 "%1$@ regions" = "%1$@ Regionen";
@@ -485,7 +485,7 @@
 "Copy size" = "Größe kopieren";
 "Copy Summary" = "Übersicht kopieren";
 "Copy to Other Pane" = "In den anderen Bereich kopieren";
-"Could not be checked, or wants a second look" = "Ließ sich nicht prüfen oder verlangt einen zweiten Blick";
+"Could not be checked, or needs a further check" = "Ließ sich nicht prüfen oder erfordert eine weitere Prüfung";
 "Could not duplicate the file." = "Die Datei konnte nicht dupliziert werden.";
 "Could not join the pane." = "Der Bereich konnte nicht zusammengefügt werden.";
 "Could not open file." = "Die Datei konnte nicht geöffnet werden.";
@@ -671,7 +671,7 @@
 "Invalid start offset." = "Ungültige Startadresse.";
 "Issues" = "Probleme";
 "It changed while the update was being worked out. Nothing was written." = "Es hat sich geändert, während die Aktualisierung vorbereitet wurde. Es wurde nichts geschrieben.";
-"It has changes %1$@ has not got. Closing this panel without putting them back loses them." = "Hier gibt es Änderungen, die %1$@ nicht hat. Wer diesen Bereich schließt, ohne sie zurückzuschreiben, verliert sie.";
+"It has changes that are not in %1$@. If you close this panel without writing them back, they will be lost." = "Hier gibt es Änderungen, die in %1$@ nicht enthalten sind. Wird dieser Bereich geschlossen, ohne sie zurückzuschreiben, gehen sie verloren.";
 "It writes at 0x%1$@ inside a %2$@: the hash the firmware checks it against no longer matches." = "Sie schreibt bei 0x%1$@ in %2$@: der Hash, gegen den die Firmware das prüft, stimmt nicht mehr.";
 "Its bytes there are no longer the ones this part was opened from. Updating overwrites those changes with this part's bytes." = "Die Bytes dort sind nicht mehr die, aus denen dieses Fragment geöffnet wurde. Das Aktualisieren überschreibt jene Änderungen mit den Bytes dieses Fragments.";
 "JEDEC ID" = "JEDEC ID";
@@ -691,7 +691,7 @@
 "length changed" = "Länge geändert";
 "Library folder: %1$@" = "Bibliotheksordner: %1$@";
 "theme|Light" = "Hell";
-"List the padding nobody wrote to — erased bytes between structures" = "Padding anzeigen, in das nie geschrieben wurde — gelöschte Bytes zwischen Strukturen";
+"List empty padding — erased bytes between structures" = "Leeres Padding anzeigen — gelöschte Bytes zwischen Strukturen";
 "Listed at" = "Gelistet bei";
 "Listed by the rbe or pm metadata table, and hashed to by no module of the image — most often an encrypted module (NFTP pavp, PCOD), which cannot be hashed as it is loaded" = "In der rbe- oder pm-Metadatentabelle geführt, aber kein Modul des Images hasht darauf — meist ein verschlüsseltes Modul (NFTP pavp, PCOD), das sich so, wie es geladen wird, nicht hashen lässt";
 "Loading…" = "Wird geladen…";
@@ -754,7 +754,7 @@
 "No file" = "Keine Datei";
 "No FIT signature at %1$@, where the pointer leads" = "Keine FIT-Signatur bei %1$@, wohin der Zeiger führt";
 "No FIT table in this file." = "Keine FIT-Tabelle in dieser Datei.";
-"No FIT table where the pointer leads. A signature sits at %1$@." = "Dort, wohin der Zeiger führt, liegt keine FIT-Tabelle. Eine Signatur befindet sich bei %1$@.";
+"No FIT table at the address the pointer gives. A signature is located at %1$@." = "An der Adresse, die der Zeiger angibt, liegt keine FIT-Tabelle. Eine Signatur befindet sich bei %1$@.";
 "No matches." = "Keine Treffer.";
 "No ME firmware" = "Keine ME-Firmware";
 "No microcode entry, and there must be at least one" = "Kein Microcode-Eintrag, und es muss mindestens einen geben";
@@ -781,7 +781,7 @@
 "Offset:" = "Offset:";
 "OK" = "OK";
 "One conflicting change" = "Eine abweichende Änderung";
-"One panel was opened out of it and will lose its way back. Its bytes stay as they are; only the way back goes." = "Ein Bereich wurde daraus geöffnet und verliert den Weg zurück. Seine Bytes bleiben unverändert; verloren geht allein die Verbindung zur Herkunft.";
+"One panel was opened from it and will lose the link to its source. Its bytes stay as they are; they can no longer be written back." = "Ein Bereich wurde daraus geöffnet und verliert die Verbindung zur Herkunft. Seine Bytes bleiben unverändert, lassen sich aber nicht mehr zurückschreiben.";
 "Only a microcode entry can be removed." = "Nur ein Microcode-Eintrag lässt sich entfernen.";
 "Only CPUIDs in this image" = "Nur CPUIDs aus diesem Image";
 "Open Body of “%1$@”" = "Rumpf von „%1$@“ öffnen";
@@ -958,7 +958,7 @@
 "Smart Search — off, searching the chosen encoding only" = "Intelligente Suche — aus, es wird nur in der gewählten Codierung gesucht";
 "Smart Search — the encoding is whichever one finds a match" = "Intelligente Suche — die Codierung ist die, in der etwas gefunden wird";
 "Smart search." = "Intelligente Suche.";
-"Something is wrong: the pointer says what" = "Etwas stimmt nicht: Näheres im Kurzhinweis";
+"An error was found: see the tooltip for details" = "Fehler gefunden: Näheres im Kurzhinweis";
 "Source" = "Quelle";
 "Split Here at %1$@" = "Hier bei %1$@ schneiden";
 "Split Here…" = "Hier trennen…";
@@ -1424,7 +1424,7 @@
 "“%1$@” does not say which browser wrote it." = "„%1$@“ sagt nicht, welcher Browser sie geschrieben hat.";
 "“%1$@” holds no pattern library." = "„%1$@“ enthält keine Musterbibliothek.";
 "“%1$@” holds nothing this browser does not already have." = "„%1$@“ enthält nichts, was dieser Browser nicht schon hat.";
-"“%1$@” is no longer where the pattern library lives, and this browser's copy of the patterns there will not be updated again. If it is a synced folder, removing the file removes it on your other machines too — keep it if one of them publishes there." = "„%1$@“ beherbergt die Musterbibliothek nicht mehr, und die dortige Kopie der Muster dieses Browsers wird nicht mehr aktualisiert. Liegt der Ordner in einem Abgleich, entfernt das Löschen die Datei auch auf Ihren anderen Rechnern — behalten Sie sie, wenn einer von dort veröffentlicht.";
+"“%1$@” no longer holds the pattern library, and this browser's copy of the patterns there will not be updated again. If it is a synced folder, removing the file removes it on your other machines too — keep it if one of them publishes there." = "„%1$@“ enthält die Musterbibliothek nicht mehr, und die dortige Kopie der Muster dieses Browsers wird nicht mehr aktualisiert. Liegt der Ordner in einem Abgleich, entfernt das Löschen die Datei auch auf Ihren anderen Rechnern — behalten Sie sie, wenn einer von dort veröffentlicht.";
 "“%1$@” is not a ByteRipper pattern library." = "„%1$@“ ist keine ByteRipper-Musterbibliothek.";
 "%1$@ found" = "%1$@ gefunden";
 "%1$@+ found" = "%1$@+ gefunden";
@@ -1636,7 +1636,7 @@
 "The UUID is not a version 1 one, as the factory ones are." = "Die UUID ist keine Version 1, wie die Werks-UUIDs.";
 "The UUID's variant bit is not set, as it is on the factory ones. A cleaned or tampered UUID is the usual reason." = "Das Varianten-Bit der UUID ist nicht gesetzt, wie bei den Werks-UUIDs. Die übliche Ursache ist eine bereinigte oder veränderte UUID.";
 "The constant at +0xF3 is not 02." = "Die Konstante an +0xF3 ist nicht 02.";
-"The copy of the UUID's last six bytes does not read as the UUID's last six. It is a copy, not a checksum: it went stale when the UUID was changed after." = "Die Kopie der letzten sechs Bytes der UUID liest sich nicht wie die letzten sechs Bytes der UUID. Es ist eine Kopie, keine Prüfsumme: sie ist veraltet, weil die UUID später geändert wurde.";
+"The copy of the UUID's last six bytes does not read as the UUID's last six. It is a copy, not a checksum: it became out of date when the UUID was changed later." = "Die Kopie der letzten sechs Bytes der UUID liest sich nicht wie die letzten sechs Bytes der UUID. Es ist eine Kopie, keine Prüfsumme: sie ist veraltet, weil die UUID später geändert wurde.";
 "The copy of the UUID's last six bytes is erased. It is a copy, not a checksum, so nothing checks wrong because of it." = "Die Kopie der letzten sechs Bytes der UUID ist gelöscht. Es ist eine Kopie, keine Prüfsumme, deshalb meldet keine Prüfung wegen ihr einen Fehler.";
 "Product name" = "Produktname";
 "Kernel version" = "Kernel-Version";

@@ -60,7 +60,7 @@
 "%1$@ of %2$@" = "%1$@ из %2$@";
 "%1$@ of %2$@ Intel microcodes" = "%1$@ из %2$@ микрокодов Intel";
 "%1$@ of these names are segment sources" = "Источников сегментов среди этих имён: %1$@";
-"%1$@ panels were opened out of it and will lose their way back. Their bytes stay as they are; only the way back goes." = "Из неё открыто панелей: %1$@. Все они потеряют обратный путь: байты в них остаются прежними, утрачивается только связь с источником.";
+"%1$@ panels were opened from it and will lose the link to their source. Their bytes stay as they are; they can no longer be written back." = "Из неё открыто панелей: %1$@. Они потеряют связь с источником: байты в них останутся прежними, но записать их обратно будет нельзя.";
 "%1$@ partitions" = "разделов: %1$@";
 "%1$@ records" = "записей: %1$@";
 "%1$@ regions" = "регионов: %1$@";
@@ -485,7 +485,7 @@
 "Copy size" = "Скопировать размер";
 "Copy Summary" = "Скопировать сводку";
 "Copy to Other Pane" = "Скопировать в соседнюю панель";
-"Could not be checked, or wants a second look" = "Проверить не удалось либо требуется дополнительная проверка";
+"Could not be checked, or needs a further check" = "Проверить не удалось либо требуется дополнительная проверка";
 "Could not duplicate the file." = "Не удалось создать копию файла.";
 "Could not join the pane." = "Не удалось присоединить файловую панель.";
 "Could not open file." = "Не удалось открыть файл.";
@@ -671,7 +671,7 @@
 "Invalid start offset." = "Некорректный начальный адрес.";
 "Issues" = "Проблемы";
 "It changed while the update was being worked out. Nothing was written." = "Он изменился, пока готовилась запись. Ничего не записано.";
-"It has changes %1$@ has not got. Closing this panel without putting them back loses them." = "Здесь есть изменения, которых нет в %1$@. Закрыть панель, не записав их, — значит потерять их.";
+"It has changes that are not in %1$@. If you close this panel without writing them back, they will be lost." = "Здесь есть изменения, которых нет в %1$@. Если закрыть панель, не записав их обратно, они будут потеряны.";
 "It writes at 0x%1$@ inside a %2$@: the hash the firmware checks it against no longer matches." = "Пишет по 0x%1$@ внутрь %2$@: хеш, с которым прошивка это сверяет, больше не совпадает.";
 "Its bytes there are no longer the ones this part was opened from. Updating overwrites those changes with this part's bytes." = "Байты там уже не те, из которых был открыт этот фрагмент. Запись перезапишет те изменения байтами фрагмента.";
 "JEDEC ID" = "JEDEC ID";
@@ -691,7 +691,7 @@
 "length changed" = "длина изменилась";
 "Library folder: %1$@" = "Папка библиотеки: %1$@";
 "theme|Light" = "Светлая";
-"List the padding nobody wrote to — erased bytes between structures" = "Показывать padding, в который никто не писал, — стёртые байты между структурами";
+"List empty padding — erased bytes between structures" = "Показывать пустой padding — стёртые байты между структурами";
 "Listed at" = "Объявлен в";
 "Listed by the rbe or pm metadata table, and hashed to by no module of the image — most often an encrypted module (NFTP pavp, PCOD), which cannot be hashed as it is loaded" = "Перечислен в таблице метаданных rbe или pm, но ни один модуль образа в него не хешируется — чаще всего это зашифрованный модуль (NFTP pavp, PCOD), который нельзя захешировать в том виде, в каком он загружается";
 "Loading…" = "Загрузка…";
@@ -754,7 +754,7 @@
 "No file" = "Файл не открыт";
 "No FIT signature at %1$@, where the pointer leads" = "По %1$@, куда ведёт указатель, нет сигнатуры FIT";
 "No FIT table in this file." = "В этом файле нет таблицы FIT.";
-"No FIT table where the pointer leads. A signature sits at %1$@." = "По адресу из указателя таблицы FIT нет. Сигнатура находится по %1$@.";
+"No FIT table at the address the pointer gives. A signature is located at %1$@." = "По адресу из указателя таблицы FIT нет. Сигнатура находится по %1$@.";
 "No matches." = "Совпадений нет.";
 "No ME firmware" = "Прошивки ME нет";
 "No microcode entry, and there must be at least one" = "Нет ни одной записи микрокода, а должна быть хотя бы одна";
@@ -781,7 +781,7 @@
 "Offset:" = "Адрес:";
 "OK" = "OK";
 "One conflicting change" = "Одно расхождение";
-"One panel was opened out of it and will lose its way back. Its bytes stay as they are; only the way back goes." = "Из неё открыта одна панель, и она потеряет обратный путь: байты в ней остаются прежними, утрачивается только связь с источником.";
+"One panel was opened from it and will lose the link to its source. Its bytes stay as they are; they can no longer be written back." = "Из неё открыта одна панель, и она потеряет связь с источником: байты в ней останутся прежними, но записать их обратно будет нельзя.";
 "Only a microcode entry can be removed." = "Удалить можно только запись микрокода.";
 "Only CPUIDs in this image" = "Только CPUID из этого образа";
 "Open Body of “%1$@”" = "Открыть тело «%1$@»";
@@ -958,7 +958,7 @@
 "Smart Search — off, searching the chosen encoding only" = "Умный поиск — выключен, поиск только в выбранной кодировке";
 "Smart Search — the encoding is whichever one finds a match" = "Умный поиск — кодировка та, в которой нашлось совпадение";
 "Smart search." = "Умный поиск.";
-"Something is wrong: the pointer says what" = "Обнаружена ошибка: подробности — во всплывающей подсказке";
+"An error was found: see the tooltip for details" = "Обнаружена ошибка: подробности — во всплывающей подсказке";
 "Source" = "Источник";
 "Split Here at %1$@" = "Разрезать здесь, по %1$@";
 "Split Here…" = "Разрезать здесь…";
@@ -1423,7 +1423,7 @@
 "“%1$@” does not say which browser wrote it." = "По «%1$@» не видно, какой браузер его записал.";
 "“%1$@” holds no pattern library." = "В «%1$@» нет библиотеки шаблонов.";
 "“%1$@” holds nothing this browser does not already have." = "В «%1$@» нет ничего, чего бы уже не было в этом браузере.";
-"“%1$@” is no longer where the pattern library lives, and this browser's copy of the patterns there will not be updated again. If it is a synced folder, removing the file removes it on your other machines too — keep it if one of them publishes there." = "«%1$@» больше не хранит библиотеку шаблонов, и копия шаблонов этого браузера там обновляться не будет. Если папка синхронизируется, удаление уберёт файл и на других машинах — оставьте его, если туда публикует одна из них.";
+"“%1$@” no longer holds the pattern library, and this browser's copy of the patterns there will not be updated again. If it is a synced folder, removing the file removes it on your other machines too — keep it if one of them publishes there." = "«%1$@» больше не хранит библиотеку шаблонов, и копия шаблонов этого браузера там обновляться не будет. Если папка синхронизируется, удаление уберёт файл и на других машинах — оставьте его, если туда публикует одна из них.";
 "“%1$@” is not a ByteRipper pattern library." = "«%1$@» — не библиотека шаблонов ByteRipper.";
 "%1$@ found" = "найдено: %1$@";
 "%1$@+ found" = "найдено: %1$@+";
@@ -1635,7 +1635,7 @@
 "The UUID is not a version 1 one, as the factory ones are." = "UUID не версии 1, как у заводских.";
 "The UUID's variant bit is not set, as it is on the factory ones. A cleaned or tampered UUID is the usual reason." = "Бит варианта UUID не выставлен, как у заводских. Обычная причина — очищенный или подменённый UUID.";
 "The constant at +0xF3 is not 02." = "Константа по смещению +0xF3 не равна 02.";
-"The copy of the UUID's last six bytes does not read as the UUID's last six. It is a copy, not a checksum: it went stale when the UUID was changed after." = "Копия последних шести байтов UUID не читается как последние шесть байтов UUID. Это копия, а не контрольная сумма: она устарела, когда UUID был изменён позже.";
+"The copy of the UUID's last six bytes does not read as the UUID's last six. It is a copy, not a checksum: it became out of date when the UUID was changed later." = "Копия последних шести байтов UUID не читается как последние шесть байтов UUID. Это копия, а не контрольная сумма: она устарела, когда UUID был изменён позже.";
 "The copy of the UUID's last six bytes is erased. It is a copy, not a checksum, so nothing checks wrong because of it." = "Копия последних шести байтов UUID стёрта. Это копия, а не контрольная сумма, поэтому из-за неё ни одна проверка не показывает сбой.";
 "Product name" = "Название продукта";
 "Kernel version" = "Версия ядра";

@@ -659,10 +659,10 @@ export async function partsLinkedAnywhere(pane: PaneId): Promise<number> {
 export const strandingSentence = (count: number): string =>
   count === 1
     ? L(
-        "One panel was opened out of it and will lose its way back. Its bytes stay as they are; only the way back goes."
+        "One panel was opened from it and will lose the link to its source. Its bytes stay as they are; they can no longer be written back."
       )
     : L(
-        "%1$@ panels were opened out of it and will lose their way back. Their bytes stay as they are; only the way back goes.",
+        "%1$@ panels were opened from it and will lose the link to their source. Their bytes stay as they are; they can no longer be written back.",
         count
       );
 

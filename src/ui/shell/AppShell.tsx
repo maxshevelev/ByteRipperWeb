@@ -1533,7 +1533,7 @@ export function AppShell() {
         setCloseAsk({
           title: L("Put “%1$@” back into %2$@?", origin.partName, origin.parentName),
           message: L(
-            "It has changes %1$@ has not got. Closing this panel without putting them back loses them.",
+            "It has changes that are not in %1$@. If you close this panel without writing them back, they will be lost.",
             origin.parentName
           ),
           // help: menu.file.update-in-parent

@@ -730,7 +730,7 @@ function summaryOf(report: FITReport): string {
     return report.candidates.length === 0
       ? L("No FIT table in this file.")
       : L(
-          "No FIT table where the pointer leads. A signature sits at %1$@.",
+          "No FIT table at the address the pointer gives. A signature is located at %1$@.",
           report.candidates.map((one) => hexNumber(one)).join(", ")
         );
   }
