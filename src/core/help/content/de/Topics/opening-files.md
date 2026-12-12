@@ -1,9 +1,9 @@
-@source-sha 51c41e1311a8a05bd6f1d4f89aec7e98e88f558aaadcc8b55b1bb0c156763b04
+@source-sha c639b59615f95c9fbebb4a87ba47168e39f13939bf9af3b94191c65b2ac50179
 # Dateien öffnen: ein Bereich oder zwei
 
-> Der Arbeitsbereich hält zwei Dateibereiche. Eine Datei ist ein Editor; eine zweite bringt den Vergleich dazu. Bearbeiten lässt sich in beiden.
+> Der Arbeitsbereich enthält zwei Dateibereiche. Eine Datei ist ein Editor; eine zweite bringt den Vergleich dazu. Bearbeiten lässt sich in beiden.
 
-Der Arbeitsbereich hält zwei Dateibereiche. Wie viele davon eine Datei halten, entscheidet, was geschieht:
+Der Arbeitsbereich enthält zwei Dateibereiche. Wie viele davon eine Datei enthalten, entscheidet, was geschieht:
 
 - **Eine Datei offen** — Einzeldateimodus. Der Arbeitsbereich ist ein Hex-Editor für diese Datei; Bearbeiten, Suchen und die Werkzeugbereiche arbeiten wie gewohnt.
 - **Zwei Dateien offen** — Vergleichsmodus. Die beiden Dumps stehen nebeneinander (oder übereinander, siehe **Darstellung ▸ Bereiche nebeneinander**), und jedes abweichende Byte ist eingefärbt.

@@ -24,7 +24,7 @@ Dafür gibt es vier voneinander unabhängige Ursachen.
 
 ## Der DMI-Bereich
 
-[[term:dmi|DMI]] ist der einzige Punkt dieser Aufzählung, dem kein Knoten im Baum entspricht: Er trägt keine Signatur, an der ein Parser ihn erkennen könnte, und wo er liegt, entscheidet der Hersteller. Geschrieben wird er im Werk, und Betriebssysteme wie Diagnosewerkzeuge lesen ihn, statt die Hardware zu befragen. Üblicherweise enthält er:
+[[term:dmi|DMI]] ist der einzige Punkt dieser Aufzählung, dem kein Knoten im Baum entspricht: Er hat keine Signatur, an der ein Parser ihn erkennen könnte, und wo er liegt, entscheidet der Hersteller. Geschrieben wird er im Werk, und Betriebssysteme wie Diagnosewerkzeuge lesen ihn, statt die Hardware zu befragen. Üblicherweise enthält er:
 
 - **Seriennummern** — die der Maschine und die der Platine, und das sind zwei verschiedene Nummern.
 - **MAC-Adressen** der integrierten kabelgebundenen und drahtlosen Adapter. Auf manchen Notebook-Modellen liegen sie hier und nicht in der [[term:gbe-region|GbE-Region]].

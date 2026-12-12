@@ -1,4 +1,4 @@
-@source-sha 4216938532ac76ffb2bcc3b00717fc4a80d3c53d46285d8f2f8d160ec0386cb9
+@source-sha 3e04233f0e33d791894c9d4cf7f5e723867e1084a4bf9be23c6241412521d675
 # Microcode und die FIT-Tabelle
 
 > Was das Werkzeug „FIT-Tabelle“ über den Microcode eines Images meldet und was seine Befehle an der Tabelle ändern.
@@ -19,7 +19,7 @@ Unter der Tabelle stehen die Verstöße gegen die Regeln der Spezifikation: der 
 
 Der Name aus dem Katalog macht zwei Eigenschaften des Images lesbar:
 
-- **Für welche Prozessorsignaturen das Image Microcode enthält.** Eine Platine, in der ein Prozessor eines neueren Steppings sitzt, als die Firmware vorsah, enthält keinen Microcode für die Signatur in ihrem Sockel. Welche Signatur ein bestimmter Prozessor meldet, ist eine Eigenschaft des Prozessors; das Programm liest sie nicht und meldet nur, was im Image steht.
+- **Für welche Prozessorsignaturen das Image Microcode enthält.** Eine Platine, in der ein Prozessor eines neueren Steppings eingebaut ist, als die Firmware vorsah, enthält keinen Microcode für die Signatur in ihrem Sockel. Welche Signatur ein bestimmter Prozessor meldet, ist eine Eigenschaft des Prozessors; das Programm liest sie nicht und meldet nur, was im Image steht.
 - **Welche Revision der Microcode je Signatur hat.** Revision und Datum lassen sich mit dem neuesten Katalogeintrag derselben Signatur vergleichen.
 
 ## Microcode hinzufügen
@@ -32,7 +32,7 @@ Der Befehl leistet dann Folgendes:
 
 1. Er legt das Bauteil unmittelbar hinter das letzte Microcode-Bauteil der Reihe, wohin es laut Spezifikation gehört. Ist in der Datei, in der die Reihe liegt, kein Platz mehr, werden freier Speicher oder gelöschtes Padding **unmittelbar hinter dieser Datei** genutzt, und die Datei selbst wird so erweitert, dass das neue Bauteil in ihr liegt und nicht lose im Volume.
 
-   Liegt direkt hinter der Datei etwas anderes — etwa eine benachbarte Datei —, lehnt der Befehl ab, statt an anderer Stelle im Volume zu suchen. Ein in beliebigen freien Speicher gelegtes Bauteil wird beim nächsten Durchlauf des Volumes als eine Datei gelesen, die es nicht ist, und der Baum danach ergibt keinen Sinn.
+   Liegt direkt hinter der Datei etwas anderes — etwa eine benachbarte Datei —, lehnt der Befehl ab, statt an anderer Stelle im Volume zu suchen. Ein in beliebigen freien Speicher gelegtes Bauteil wird beim nächsten Durchlauf des Volumes als eine Datei gelesen, die es nicht ist, und der Baum ist ab dieser Stelle falsch.
 
    Die Suche bewegt sich ausschließlich durch die Strukturen, welche die Microcode-Reihe enthalten; eine benachbarte Region oder eine benachbarte Struktur wird daher nicht berührt.
 2. Er schreibt einen neuen Eintrag in die Tabelle, nutzt dafür einen freien Platz, sofern die Tabelle einen hat, und verlängert die Tabelle sonst in die sechzehn freien Bytes dahinter.
@@ -48,7 +48,7 @@ Das Kontextmenü einer Microcode-Zeile enthält **Microcode ersetzen**, **Microc
 - **Microcode entfernen** nimmt den Eintrag aus der Tabelle, rückt die Bauteile dahinter in den frei gewordenen Platz nach und löscht die Bytes am Ende der Reihe. Mindestens ein Microcode-Eintrag muss in der Tabelle verbleiben.
 
 Hinzufügen, Ersetzen und Entfernen werden nur für Microcode-Einträge unterstützt. Einträge anderer Typen — ein ACM, ein Boot-Guard-Manifest, ein Policy-Eintrag — zeigt und prüft das Werkzeug, ändert sie aber nicht.
-- **Prüfsumme korrigieren** schreibt den Wert, den der Header tragen müsste.
+- **Prüfsumme korrigieren** schreibt den Wert, den der Header enthalten müsste.
 
 ## Wenn eine Änderung abgelehnt wird
 
@@ -57,13 +57,13 @@ Das Werkzeug nimmt keine Änderung vor, die es nicht korrekt ausführen kann, un
 - die angebotene Datei ist kein Microcode-Image, oder ihre Prüfsumme geht nicht auf;
 - der angebotene Microcode steht bereits Byte für Byte in der Tabelle; das Werkzeug nennt die Zeile, in der er steht. Der Katalog führt ein Update unter jedem Prozessor auf, den es bedient, sodass dieselbe Datei unter mehreren CPUIDs angeboten wird;
 - ein Ersatz würde einen Prozessor bedienen, den der Microcode einer anderen Zeile auf denselben Plattformen bereits bedient; das Werkzeug nennt diese Zeile, die zu ersetzen ist;
-- die Tabelle enthält keinen Microcode-Eintrag, hinter den ein neuer gelegt werden könnte, sodass nicht feststeht, wo dieses Image seinen Microcode hält;
+- die Tabelle enthält keinen Microcode-Eintrag, hinter den ein neuer gelegt werden könnte, sodass nicht feststeht, wo dieses Image seinen Microcode enthält;
 - die Tabelle hat keinen freien Platz, und die Bytes dahinter sind belegt, sodass sie nicht wachsen kann; das Werkzeug nennt, wodurch sie belegt sind;
 - die Reihe müsste weiter wachsen, als Platz vorhanden ist; das Werkzeug nennt, wie viele Bytes fehlen und wodurch die Reihe wachsen müsste;
 - die Änderung würde in den von [[term:boot-guard|Boot Guard]] geschützten [[term:ibb|IBB]] schreiben, den der Prozessor vor dem Lauf der Firmware prüft;
 - das Image führt eine [[term:top-swap|Top-Swap]]-Sicherungskopie des Blocks, in dem die Tabelle liegt, und die beiden Kopien stimmen nicht überein, sodass eine Änderung nicht für beide richtig sein kann; oder ein Schreibvorgang würde über eine Top-Swap-Blockgrenze reichen.
 
-Führt das Image eine übereinstimmende Top-Swap-Sicherungskopie, wird die Änderung in beiden Kopien vorgenommen, und das Werkzeug sagt es.
+Führt das Image eine übereinstimmende Top-Swap-Sicherungskopie, wird die Änderung in beiden Kopien vorgenommen, und das Werkzeug weist darauf hin.
 
 ! Eine Änderung, die in einen von der Firmware geprüften Bereich geschrieben wird, weist das Werkzeug eigens aus. Ob eine bestimmte Plattform das entstandene Image annimmt, entscheidet sich bei ihrem Start, und kein Editor kann darüber Auskunft geben. Siehe [[topic:flash-writes|Wer in den Flash schreibt]].
 

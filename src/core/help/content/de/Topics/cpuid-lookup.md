@@ -1,4 +1,4 @@
-@source-sha 6668d38a87291b35b5cb985d5bf84654569a8ffc760220f16b71feb6c874fe43
+@source-sha d210389bc02bfb12063d3381904ce5658844953889f4dfcd475299da174ce32f
 # Intel-CPUID-Suche
 
 > [[edition:Ein Feld, das||Ein Tab, der]] die Tabelle der Intel-Prozessoren nach CPUID, Modell, S-SPEC, Codename oder Stepping durchsucht – dieselbe Tabelle, nach der das FIT-Werkzeug Prozessoren benennt.
@@ -15,7 +15,7 @@ Ein Klick auf eine Spaltenüberschrift sortiert die Tabelle nach dieser Spalte, 
 
 ## Eine vollständig eingegebene CPUID
 
-Ist die Eingabe genau eine CPUID, wird über den Modellen alles angezeigt, was die Tabelle über sie weiß: Codenamen, Steppings, Produktfamilie, Segment, Kerne und die Anzahl der Modelle. **Gemeinsamer Microcode** führt die Microcode-Updates auf, die über ihre erweiterte Signaturtabelle auch andere CPUIDs bedienen, jeweils mit Revision und Datum; ein Klick auf eine dieser CPUIDs sucht nach ihr. Für CPUIDs, die anhand von Intels eigenen Dokumenten in die Tabelle aufgenommen wurden, nennen **Anmerkungen** und **Quellen** die Begründung (auf Englisch) und die Seiten, denen jede Angabe entnommen wurde, mit der zitierten Zeile; ein Klick auf eine Seite öffnet sie [[edition:in einem neuen Tab||im Browser]]. Führt die Tabelle für die CPUID keine Modelle auf, zeigt [[edition:das Feld||der Tab]] nur diese Angaben. Eine CPUID ohne Eintrag in der Tabelle, die aber ein Microcode-Update nennt, wird ebenfalls angezeigt – zusammen mit den Updates, die sie bedienen.
+Ist die Eingabe genau eine CPUID, wird über den Modellen alles angezeigt, was die Tabelle über sie enthält: Codenamen, Steppings, Produktfamilie, Segment, Kerne und die Anzahl der Modelle. **Gemeinsamer Microcode** führt die Microcode-Updates auf, die über ihre erweiterte Signaturtabelle auch andere CPUIDs bedienen, jeweils mit Revision und Datum; ein Klick auf eine dieser CPUIDs sucht nach ihr. Für CPUIDs, die anhand von Intels eigenen Dokumenten in die Tabelle aufgenommen wurden, nennen **Anmerkungen** und **Quellen** die Begründung (auf Englisch) und die Seiten, denen jede Angabe entnommen wurde, mit der zitierten Zeile; ein Klick auf eine Seite öffnet sie [[edition:in einem neuen Tab||im Browser]]. Führt die Tabelle für die CPUID keine Modelle auf, zeigt [[edition:das Feld||der Tab]] nur diese Angaben. Eine CPUID ohne Eintrag in der Tabelle, die aber ein Microcode-Update nennt, wird ebenfalls angezeigt – zusammen mit den Updates, die sie bedienen.
 
 ## Kopieren
 

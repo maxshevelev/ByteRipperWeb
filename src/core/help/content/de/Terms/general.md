@@ -1,4 +1,4 @@
-@source-sha 97c730be270209ddd39ac3091c353ecd0fca675cec12f747cd9de5e8e9b181c4
+@source-sha 851b3359359007fea58a921b73b62d0e657baad3c8c8058e91473b1816ff92b9
 @term dump
 @name Dump
 @short Der Inhalt eines Chips, in eine Datei ausgelesen.
@@ -47,7 +47,7 @@ Wie jede Prüfsumme schützt er gegen Zufall, nicht gegen Absicht: wer die Bytes
 @name Signatur
 @short Ein Wort für zwei Dinge: eine Magic-Kennung und eine kryptografische Signatur.
 
-Eine **Magic-Signatur** ist eine kurze feste Zeichenfolge am Anfang einer Struktur, die sagt, was sie ist: `_FVH` bei einem Firmware-Volume, `$FPT` bei der ME-Partitionstabelle, `_FIT_` bei der Interface-Tabelle. So findet ein Parser Dinge in einem rohen Dump, und danach sucht man üblicherweise mit [[key:find]] ([[topic:search|Bytes und Text finden]]).
+Eine **Magic-Signatur** ist eine kurze feste Zeichenfolge am Anfang einer Struktur, die deren Art angibt: `_FVH` bei einem Firmware-Volume, `$FPT` bei der ME-Partitionstabelle, `_FIT_` bei der Interface-Tabelle. So findet ein Parser Strukturen in einem rohen Dump, und danach sucht man üblicherweise mit [[key:find]] ([[topic:search|Bytes und Text finden]]).
 
 Eine **kryptografische Signatur** ist eine Zahl, die mit einem privaten Schlüssel über einen Bereich berechnet wurde. Sie beweist, wer diese Bytes hergestellt hat, und ohne den Schlüssel lässt sie sich nicht nachrechnen. Deshalb sind manche Teile eines Firmware-Images grundsätzlich nicht zu ändern.
 
@@ -60,7 +60,7 @@ Eine **kryptografische Signatur** ist eine Zahl, die mit einem privaten Schlüss
 
 Eine GUID sieht so aus: `8C8CE578-8A3D-4F1C-9935-896185C32DD3`. In einem Firmware-Image werden Dateien, Sektionen, Volumes und NVRAM-Variablen über GUIDs identifiziert, nicht über Namen.
 
-Für sich genommen bedeutet eine GUID nichts — deshalb lädt das Programm einen [[topic:databases|Gemeinschaftskatalog]] mit Namen für die bekannten. Eine Zeile mit nackter GUID ist eine Struktur, für die der Katalog keinen Namen hat — kein Fehler.
+Für sich genommen bedeutet eine GUID nichts — deshalb lädt das Programm einen [[topic:databases|Gemeinschaftskatalog]] mit Namen für die bekannten. Eine Zeile, die nur eine GUID zeigt, ist eine Struktur, für die der Katalog keinen Namen hat — kein Fehler.
 
 @see term:ffs-file
 @see topic:databases
@@ -79,9 +79,9 @@ Nicht jede Struktur liegt an einem Stück. Eine Datei des ME-[[term:mfs|Dateisys
 
 @term flash-chip
 @name SPI-Flash-Chip
-@short Der Chip, in dem die Firmware steckt: feste Kapazität, gelöscht heißt `FF`.
+@short Der Chip, in dem die Firmware gespeichert ist: feste Kapazität, gelöscht heißt `FF`.
 
-Ein serieller Flash-Chip trägt die Firmware der Platine. Zwei Eigenschaften zählen hier:
+Ein serieller Flash-Chip enthält die Firmware der Platine. Zwei Eigenschaften zählen hier:
 
 - **Seine Größe steht fest.** Ein Image für einen 8-MB-Baustein muss exakt 8 MB groß sein, weshalb sich die Länge eines Dumps nicht ändern darf.
 - **Gelöscht heißt `FF`.** Flash wird auf Einsen gelöscht. Eine lange Kette `FF` im Dump ist leerer Raum, kein Schaden; eine lange Kette `00` ist dagegen meist beschriebene Fläche. Eine Ausnahme: In einem Dump aus dem laufenden System kann `FF` auch eine Region meinen, die das Werkzeug nicht lesen durfte — siehe [[topic:flash-writes|Wer in den Flash schreibt]].
@@ -90,17 +90,17 @@ Ein serieller Flash-Chip trägt die Firmware der Platine. Zwei Eigenschaften zä
 
 @term programmer
 @name Programmer
-@short Die Hardware, die den Chip liest und schreibt. ByteRipper spricht nicht mit ihr.
+@short Die Hardware, die den Chip liest und schreibt. ByteRipper kommuniziert nicht mit ihr.
 
-ByteRipper arbeitet mit Dateien. Die Bytes vom Chip zu holen und wieder daraufzuschreiben ist Sache des Programmers — Clip, Sockel oder In-Circuit-Verbindung, mit seiner eigenen Software.
+ByteRipper arbeitet mit Dateien. Die Bytes vom Chip auszulesen und wieder daraufzuschreiben ist Aufgabe des Programmers — Clip, Sockel oder In-Circuit-Verbindung, mit seiner eigenen Software.
 
 Diese Trennung ist Absicht: das Programm lässt sich mit dem Dump jedes Programmers benutzen, und es kann niemals versehentlich auf eine Platine schreiben.
 
 @term bios
 @name BIOS
-@short „Basic Input/Output System“ — die Firmware, die einen PC hochbringt, bevor irgendein Betriebssystem läuft.
+@short „Basic Input/Output System“ — die Firmware, die einen PC startet, bevor ein Betriebssystem läuft.
 
-Das BIOS ist der erste Code, den der Prozessor ausführt. Es erkennt und initialisiert die Hardware, fährt den [[term:post|Einschaltselbsttest]] und übergibt an einen Bootloader auf einem Laufwerk.
+Das BIOS ist der erste Code, den der Prozessor ausführt. Es erkennt und initialisiert die Hardware, führt den [[term:post|Einschaltselbsttest]] durch und übergibt an einen Bootloader auf einem Laufwerk.
 
 Streng genommen meint das Wort die ältere Firmware vor UEFI; auf einem heutigen Board läuft [[term:uefi|UEFI]]. In der Praxis werden beide Wörter gleichbedeutend benutzt, und „BIOS-Chip“ bezeichnet den Flash-Baustein, in dem die Firmware liegt, welche davon es auch sei.
 
@@ -130,9 +130,9 @@ Die Firmware erkennt und prüft Speicher, Grafik und Laufwerke, bevor sie nach e
 @name SPI
 @short „Serial Peripheral Interface“ — der Bus aus wenigen Leitungen, an dem der Firmware-Chip hängt.
 
-Der Flash-Chip spricht über vier Signale plus Versorgung mit dem Chipsatz. Der Bus ist langsam und einfach — deshalb kommt ein Programmiergerät mit Klammer damit zurecht, und deshalb dauert ein vollständiger Dump von 16 MB Minuten statt Sekunden.
+Der Flash-Chip kommuniziert über vier Signale plus Versorgung mit dem Chipsatz. Der Bus ist langsam und einfach — deshalb kommt ein Programmiergerät mit Klammer damit zurecht, und deshalb dauert ein vollständiger Dump von 16 MB Minuten statt Sekunden.
 
-Manche Plattformen fahren den Bus im Dual- oder Quad-Modus, mit zwei oder vier Datenleitungen statt einer. Welchen Modus ein Board nutzt, steht in den [[term:soft-straps|Straps]] des [[term:flash-descriptor|Deskriptors]].
+Manche Plattformen betreiben den Bus im Dual- oder Quad-Modus, mit zwei oder vier Datenleitungen statt einer. Welchen Modus ein Board nutzt, steht in den [[term:soft-straps|Straps]] des [[term:flash-descriptor|Deskriptors]].
 
 @see term:flash-chip
 @see term:programmer
@@ -143,7 +143,7 @@ Manche Plattformen fahren den Bus im Dual- oder Quad-Modus, mit zwei oder vier D
 
 Intels Namen dafür, vom ältesten an: ICH (I/O Controller Hub), dann PCH (Platform Controller Hub). AMDs Gegenstück heißt FCH (Fusion Controller Hub). Alle drei enden auf Hub — deshalb wird ebenso oft Hub wie Chipsatz gesagt.
 
-Hier ist er gleich doppelt wichtig. Den Flash liest der Chipsatz, nicht die CPU, und er setzt auch durch, welcher [[term:flash-master|Master]] welche [[term:region|Region]] beschreiben darf. Und bei Intel sitzt die [[term:me|Management Engine]] physisch in ihm — zusammen mit den [[term:otp|Fuses]], in denen die [[term:boot-guard|Boot-Guard]]-Konfiguration des Boards liegt.
+Hier ist er gleich doppelt wichtig. Den Flash liest der Chipsatz, nicht die CPU, und er setzt auch durch, welcher [[term:flash-master|Master]] welche [[term:region|Region]] beschreiben darf. Und bei Intel befindet sich die [[term:me|Management Engine]] physisch in ihm — zusammen mit den [[term:otp|Fuses]], in denen die [[term:boot-guard|Boot-Guard]]-Konfiguration des Boards liegt.
 
 @see term:region
 @see term:otp
@@ -152,7 +152,7 @@ Hier ist er gleich doppelt wichtig. Den Flash liest der Chipsatz, nicht die CPU,
 @name EC
 @short „Embedded Controller“ — der kleine Mikrocontroller für Tastatur, Lüfter, Akku und Einschaltreihenfolge.
 
-In einem Notebook bekommt der EC als Erstes Strom und entscheidet, ob das Hauptsystem überhaupt hochkommt. Er hat eine eigene Firmware, die auf einem eigenen Chip liegen oder sich den Flash mit dem BIOS teilen kann.
+In einem Notebook wird der EC als Erstes mit Strom versorgt und entscheidet, ob das Hauptsystem überhaupt startet. Er hat eine eigene Firmware, die auf einem eigenen Chip liegen oder sich den Flash mit dem BIOS teilen kann.
 
 @see term:ec-region
 @see term:ec-firmware
@@ -174,7 +174,7 @@ Genau deshalb lässt sich [[term:boot-guard|Boot Guard]] nicht aus einem Dump he
 
 Der Bus, der den [[term:pch|Chipsatz]] mit langsamer Peripherie verbindet. Intel führte ihn 1998 als softwarekompatiblen Ersatz für ISA ein: statt eines breiten parallelen Busses vier multiplexierte Datenleitungen mit 33 MHz und insgesamt sieben Signale, was einem Baustein einige Dutzend Anschlüsse spart. Daher der Name.
 
-Über LPC spricht der Chipsatz mit dem Super I/O (Tastatur, Maus, serielle und parallele Schnittstelle), mit dem [[term:ec|Embedded Controller]] und mit dem TPM-Header. Auf älteren Plattformen lag auch die Firmware an ihm, in einem Firmware Hub. Heute liegt die Firmware auf [[term:spi|SPI]], und von dort stammen die Dumps, mit denen dieses Programm arbeitet; LPC selbst wird auf neueren Platinen von eSPI abgelöst.
+Über LPC kommuniziert der Chipsatz mit dem Super I/O (Tastatur, Maus, serielle und parallele Schnittstelle), mit dem [[term:ec|Embedded Controller]] und mit dem TPM-Header. Auf älteren Plattformen lag auch die Firmware an ihm, in einem Firmware Hub. Heute liegt die Firmware auf [[term:spi|SPI]], und von dort stammen die Dumps, mit denen dieses Programm arbeitet; LPC selbst wird auf neueren Platinen von eSPI abgelöst.
 
 @see term:spi
 

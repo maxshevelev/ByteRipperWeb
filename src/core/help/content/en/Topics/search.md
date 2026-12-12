@@ -63,7 +63,7 @@ A match is counted at every address where the pattern begins, even where it begi
 
 Overlapping matches are filled as one grey band. **‹ ›** and [[key:findNext]] move through them one byte at a time, and **Search Results** lists each one with its own address.
 
-The result does not depend on where the search was started: Find Next from the caret lands only on matches that Search Results also lists.
+The result does not depend on where the search was started: Find Next from the caret stops only at matches that Search Results also lists.
 
 **Search Results** in the find bar opens a list of what was found, which can be clicked through; pressing it again closes the list.
 

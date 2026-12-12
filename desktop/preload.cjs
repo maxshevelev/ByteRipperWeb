@@ -21,6 +21,7 @@ ipcRenderer.on("host:port", (event) =>
 contextBridge.exposeInMainWorld("byteripperDesktop", {
   // Run from the source tree, not installed: the page sends no usage statistics.
   development: ipcRenderer.sendSync("app:development") === true,
+  firstOfLaunch: (key) => ipcRenderer.sendSync("app:firstOfLaunch", key) === true,
   agent: {
     setEnabled: (on) => ipcRenderer.invoke("agent:enable", on),
     info: () => ipcRenderer.invoke("agent:info"),
@@ -33,6 +34,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
       onLog: (callback) => listen("agent:log", callback),
       clearLog: () => ipcRenderer.send("agent:clearLog"),
       resetToolStats: () => ipcRenderer.send("agent:resetToolStats"),
+      usageCalls: () => ipcRenderer.sendSync("agent:usageCalls"),
       catalogue: (offer) => ipcRenderer.send("agent:catalogue", offer),
       runner: (runner) => ipcRenderer.send("agent:runner", runner),
       onCall: (callback) => listen("agent:call", callback),

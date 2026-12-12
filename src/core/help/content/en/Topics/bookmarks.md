@@ -18,7 +18,7 @@ A bookmark marks a **row**, not a byte: the address is rounded down to a multipl
 
 A bookmark is an **absolute address**, and it belongs to the workspace rather than to a file. In a comparison both panes display the same bookmark at the same height, so that `0x1FE000` refers to the same place in both dumps.
 
-Because the address is absolute, inserting or deleting bytes moves the content but not the bookmark. Unlike a bookmark, a [[topic:segments|segment]] cut is a mark that travels with the bytes when data in the file shifts.
+Because the address is absolute, inserting or deleting bytes moves the content but not the bookmark. Unlike a bookmark, a [[topic:segments|segment]] cut is a mark that moves with the bytes when data in the file shifts.
 
 Bookmarks last as long as the workspace, not as long as the file: closing a file and reopening it retains them.
 

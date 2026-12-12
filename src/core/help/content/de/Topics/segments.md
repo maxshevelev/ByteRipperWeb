@@ -1,4 +1,4 @@
-@source-sha 340394f423e3957a5dcd3040f15f33664b26b4a31e2890cce507f0a8a4ace384
+@source-sha 2e19bcdf5bbb812797b47d47664177c3adc84647be37b6ba49c7e52ef40541d8
 # Segmente: einen Dump in Teile schneiden
 
 > Die inneren Grenzen eines Images markieren und jedes Teil als eigene Datei sichern.
@@ -20,7 +20,7 @@ Segmente heißen **S0, S1, S2 …** in Dateireihenfolge und werden neu nummerier
 
 Das Segmentformular enthält **Alle als einzelne Dateien sichern…**, was alle Teile auf einmal schreibt. Zusammen mit [[topic:join-duplicate|Datei anhängen…]] deckt das den Fall einer Platine ab, deren Firmware in zwei SPI-Bausteinen liegt:
 
-1. Beide Bausteine werden gelesen, was zwei Dateien ergibt.
+1. Beide Bausteine werden mit dem Programmer ausgelesen, was zwei Dateien ergibt.
 2. Eine wird geöffnet und die andere angehängt, sodass die gesamte Firmware ein Image ist.
 3. Das Image wird als eine Datei verglichen, durchsucht, bearbeitet und vom [[topic:tool-uefi|UEFI-Werkzeug]] decodiert, das ein zusammenhängendes Image erwartet.
 4. Die Grenze, an der die beiden Dateien zusammentrafen, ist bereits ein Schnitt, sodass **Alle als einzelne Dateien sichern** die beiden Hälften genau an dieser Grenze zurückgibt.
@@ -45,6 +45,6 @@ Der Befehl wird angeboten, solange die verbundene Datei verfügbar ist; ein Teil
 
 Die Verbindung übersteht das Widerrufen: Der Schritt, der einen Teil zurückbringt, bringt auch seine Verbindung mit.
 
-! Ein Schnitt wandert mit den Bytes: Davor eingefügte Daten verschieben ihn. Ein [[topic:bookmarks|Lesezeichen]] verhält sich umgekehrt und bleibt an seiner Adresse. Ein Schnitt bezeichnet die Grenze eines Bereichs, ein Lesezeichen eine Adresse.
+! Ein Schnitt verschiebt sich mit den Bytes: Davor eingefügte Daten verschieben ihn. Ein [[topic:bookmarks|Lesezeichen]] verhält sich umgekehrt und bleibt an seiner Adresse. Ein Schnitt bezeichnet die Grenze eines Bereichs, ein Lesezeichen eine Adresse.
 
-Segmente leben, solange die Datei offen ist.
+Segmente bestehen, solange die Datei offen ist.

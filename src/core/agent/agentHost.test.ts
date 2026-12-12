@@ -73,3 +73,31 @@ describe("AgentHost.serve", () => {
     expect(toolNames(written.find((one) => (one as { id?: number }).id === 1))).toEqual(["echo"]);
   });
 });
+
+describe("AgentHost.usageCalls", () => {
+  const call = (id: number, tool: string, client: string | undefined, running = false) => ({
+    id,
+    started: new Date(0),
+    client,
+    tool,
+    arguments: {},
+    durationMilliseconds: 1,
+    finished: new Date(0),
+    answerBytes: 0,
+    outcome: running ? ({ kind: "running" } as const) : ({ kind: "answered" } as const),
+  });
+
+  // @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.record
+  it("counts finished calls by tool and the client's kind, and starts again once taken", () => {
+    const host = new AgentHost();
+    host.record(call(1, "read", "claude-code", true));
+    host.record(call(1, "read", "claude-code"));
+    host.record(call(2, "read", "Claude Code"));
+    host.record(call(3, "uefi_find", "my-own-client"));
+    expect(host.usageCalls()).toEqual([
+      { tool: "read", client: "claude-code", calls: 2 },
+      { tool: "uefi_find", client: "other", calls: 1 },
+    ]);
+    expect(host.usageCalls()).toEqual([]);
+  });
+});

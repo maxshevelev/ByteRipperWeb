@@ -10,7 +10,7 @@
 
 ## Two modes
 
-The switch in the minimap's header picks between them.
+The switch in the minimap's header selects one of them.
 
 - **Overview** — the whole file compressed into the column. Each row stands for a slice of the dump, shaded by **how much of that slice holds content**: erased `FF` padding stays pale, code and data are drawn dark. The layout of a firmware image is legible in this view: the end of the descriptor, the extent of the ME region, the start of a volume and the free space following it.
 - **Local** — a miniature hex dump around the caret, one map row per real dump row, coloured exactly the way the bytes are coloured in the pane.

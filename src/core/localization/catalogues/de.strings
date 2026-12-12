@@ -754,7 +754,7 @@
 "No file" = "Keine Datei";
 "No FIT signature at %1$@, where the pointer leads" = "Keine FIT-Signatur bei %1$@, wohin der Zeiger führt";
 "No FIT table in this file." = "Keine FIT-Tabelle in dieser Datei.";
-"No FIT table where the pointer leads. A signature sits at %1$@." = "Dort, wohin der Zeiger führt, liegt keine FIT-Tabelle. Eine Signatur sitzt bei %1$@.";
+"No FIT table where the pointer leads. A signature sits at %1$@." = "Dort, wohin der Zeiger führt, liegt keine FIT-Tabelle. Eine Signatur befindet sich bei %1$@.";
 "No matches." = "Keine Treffer.";
 "No ME firmware" = "Keine ME-Firmware";
 "No microcode entry, and there must be at least one" = "Kein Microcode-Eintrag, und es muss mindestens einen geben";
@@ -825,7 +825,7 @@
 "Processor" = "Prozessor";
 "Protected by" = "Geschützt durch";
 "Protection" = "Schutz";
-"Put a microcode in the image and name it in the table" = "Einen Microcode ins Image legen und ihn in der Tabelle nennen";
+"Put a microcode in the image and name it in the table" = "Einen Microcode ins Image legen und ihn in der Tabelle eintragen";
 "Put the Panes Side by Side" = "Bereiche nebeneinander";
 "Put “%1$@” back into %2$@?" = "„%1$@“ zurück in %2$@ schreiben?";
 "r.%1$@" = "r.%1$@";
@@ -958,7 +958,7 @@
 "Smart Search — off, searching the chosen encoding only" = "Intelligente Suche — aus, es wird nur in der gewählten Codierung gesucht";
 "Smart Search — the encoding is whichever one finds a match" = "Intelligente Suche — die Codierung ist die, in der etwas gefunden wird";
 "Smart search." = "Intelligente Suche.";
-"Something is wrong: the pointer says what" = "Etwas stimmt nicht: der Zeiger sagt, was";
+"Something is wrong: the pointer says what" = "Etwas stimmt nicht: Näheres im Kurzhinweis";
 "Source" = "Quelle";
 "Split Here at %1$@" = "Hier bei %1$@ schneiden";
 "Split Here…" = "Hier trennen…";
@@ -976,7 +976,7 @@
 "Swap Panes" = "Bereiche tauschen";
 "theme|System" = "Systemeinstellung";
 "System" = "System";
-"Tail" = "Schwanz";
+"Tail" = "Schlussteil";
 "Text Decoding" = "Textdecodierung";
 "That entry is no longer in the table." = "Dieser Eintrag steht nicht mehr in der Tabelle.";
 "That file does not start with an Intel microcode header." = "Diese Datei beginnt nicht mit einem Intel-Microcode-Kopf.";
@@ -994,14 +994,14 @@
 "The file's cuts and pieces" = "Die Schnitte und Teile der Datei";
 "The first entry is type %1$@, not the header" = "Der erste Eintrag hat Typ %1$@ und ist nicht der Kopf";
 "The FIT pointer, %1$@, is outside this image" = "Der FIT-Zeiger, %1$@, liegt außerhalb dieses Images";
-"The header claims %1$@ entries, which runs past the end of the image" = "Der Kopf behauptet %1$@ Einträge, womit die Tabelle über das Ende des Images hinausläuft";
+"The header claims %1$@ entries, which runs past the end of the image" = "Der Kopf gibt %1$@ Einträge an, womit die Tabelle über das Ende des Images hinausläuft";
 "The header is not an entry." = "Der Kopf ist kein Eintrag.";
-"The header says the table has no entries" = "Der Kopf sagt, die Tabelle habe keine Einträge";
+"The header says the table has no entries" = "Laut Kopf hat die Tabelle keine Einträge";
 "The help is not available." = "Die Hilfe ist nicht verfügbar.";
 "The hex dump's font and row pitch. A smaller Row Height packs more rows onto the screen. Theme applies to the whole app." = "Schrift und Zeilenabstand des Hex-Dumps. Eine kleinere Zeilenhöhe bringt mehr Zeilen auf den Bildschirm. Das Erscheinungsbild gilt für die ganze App.";
 "The image is too small to hold a FIT pointer" = "Das Image ist zu klein für einen FIT-Zeiger";
 "The length changed" = "Die Länge hat sich geändert";
-"The line below says what went wrong." = "Die Zeile darunter sagt, was schiefging.";
+"The line below says what went wrong." = "Die Fehlerursache steht in der Zeile darunter.";
 "The manifest's RSA signature does not check out" = "Die RSA-Signatur des Manifests geht nicht auf";
 "The microcode image cannot be read whole, so its checksum is not checked" = "Das Microcode-Image lässt sich nicht ganz lesen, daher wird seine Prüfsumme nicht geprüft";
 "The microcode run needs 0x%1$@ more bytes than are free after it, in %2$@." = "Der Microcode-Folge fehlen 0x%1$@ Bytes über das hinaus, was dahinter frei ist, in %2$@.";
@@ -1080,7 +1080,7 @@
 "What's new in the new version %1$@" = "Neu in der neuen Version %1$@";
 "Where This Knowledge Comes From" = "Woher dieses Wissen stammt";
 "Where to start reading the help book" = "Wo Sie in der Hilfe anfangen";
-"Whether Boot Guard is enforced is set in the chipset's fuses, not in this image: the marks say what an edit would break if it is. Vendor hashes are checked by the firmware itself." = "Ob Boot Guard erzwungen wird, steht in den Fuses des Chipsatzes, nicht in diesem Image: die Markierungen sagen, was eine Änderung bräche, wenn er es wird. Hersteller-Hashes prüft die Firmware selbst.";
+"Whether Boot Guard is enforced is set in the chipset's fuses, not in this image: the marks say what an edit would break if it is. Vendor hashes are checked by the firmware itself." = "Ob Boot Guard erzwungen wird, steht in den Fuses des Chipsatzes, nicht in diesem Image: die Markierungen zeigen, was eine Änderung ungültig macht, falls er erzwungen wird. Hersteller-Hashes prüft die Firmware selbst.";
 "Word Size" = "Wortbreite";
 "Word Size:" = "Wortbreite:";
 
@@ -1165,7 +1165,7 @@
 "Save Encoded “%1$@” as…" = "„%1$@“ (kodiert) sichern unter…";
 "Save Encoded Body of “%1$@” as…" = "Rumpf von „%1$@“ (kodiert) sichern unter…";
 "Open Decoded “%1$@”" = "„%1$@“ (dekodiert) öffnen";
-"LENV block %1$@ has no signature where it should start." = "LENV-Block %1$@ trägt an seinem Anfang keine Signatur.";
+"LENV block %1$@ has no signature where it should start." = "LENV-Block %1$@ hat an seinem Anfang keine Signatur.";
 "LENV block %1$@ is erased: every byte is FF. The firmware reads the other copy." = "LENV-Block %1$@ ist gelöscht: alle Bytes sind FF. Die Firmware liest die andere Kopie.";
 "LENV block %1$@ is stored decoded. Whether the firmware accepts that is not known." = "LENV-Block %1$@ ist dekodiert gespeichert. Ob die Firmware ihn so annimmt, ist nicht bekannt.";
 "LENV block %1$@: the checksum is %2$@, the body adds up to %3$@." = "LENV-Block %1$@: Die gespeicherte Prüfsumme ist %2$@, der Blockinhalt ergibt %3$@.";
@@ -1260,7 +1260,7 @@
 "log operation|Set" = "Schreiben";
 "log operation|Unprotect" = "Schutz aufheben";
 "Show DMI Area" = "DMI-Bereich zeigen";
-"Show in the tree where the image keeps the board's serial number, UUID and model" = "Im Baum zeigen, wo das Abbild Seriennummer, UUID und Modell der Platine hält";
+"Show in the tree where the image keeps the board's serial number, UUID and model" = "Im Baum zeigen, wo das Abbild Seriennummer, UUID und Modell der Platine speichert";
 "Go back to where the last jump left" = "Zurück zu der Stelle, die der letzte Sprung verlassen hat";
 "Go forward to where Back left" = "Vorwärts zu der Stelle, die „Zurück“ verlassen hat";
 "Row #%1$@ already holds a microcode for CPUID %2$@ on the same platforms" = "Zeile #%1$@ enthält bereits einen Microcode für CPUID %2$@ auf denselben Plattformen";
@@ -1386,7 +1386,7 @@
 "Imported “%1$@”: %2$@." = "„%1$@“ importiert: %2$@.";
 "Import…" = "Importieren…";
 "Keep in This Browser" = "In diesem Browser behalten";
-"Keep the pattern library in a folder of your own — a synced one puts it on your other machines, and one that already has a library joins it" = "Die Musterbibliothek in einem eigenen Ordner halten — ein abgeglichener Ordner bringt sie auf Ihre anderen Rechner, und einer, der schon eine Bibliothek enthält, schließt sich ihr an";
+"Keep the pattern library in a folder of your own — a synced one puts it on your other machines, and one that already has a library joins it" = "Die Musterbibliothek in einem eigenen Ordner speichern — ein abgeglichener Ordner bringt sie auf Ihre anderen Rechner, und einer, der schon eine Bibliothek enthält, schließt sich ihr an";
 "Merging keeps both lists, which is usually what you want when setting up a second machine." = "Beim Zusammenführen bleiben beide Listen erhalten — meist das, was man beim Einrichten eines zweiten Rechners will.";
 "Move… keeps the pattern library in a folder you choose. Each browser and each Mac writes its own file there and reads the others, so a folder your computer syncs — iCloud Drive, OneDrive, Dropbox — carries the library to your other machines." = "„Bewegen…“ hält die Musterbibliothek in einem Ordner Ihrer Wahl. Jeder Browser und jeder Mac schreibt dort seine eigene Datei und liest die der anderen; ein Ordner, den Ihr Rechner abgleicht — iCloud Drive, OneDrive, Dropbox —, stellt die Bibliothek daher auf Ihren übrigen Rechnern bereit.";
 "No search patterns yet. Keep a search with Save Search Pattern in the Find bar's menu, or press +." = "Noch keine Suchmuster. Behalten Sie eine Suche mit „Suchmuster sichern“ im Menü der Suchleiste, oder drücken Sie +.";
@@ -1399,7 +1399,7 @@
 "Remove this browser's file from the old folder?" = "Die Datei dieses Browsers aus dem alten Ordner entfernen?";
 "Reopen the workspace" = "Arbeitsbereich wieder öffnen";
 "Reorder" = "Umordnen";
-"Stop publishing to the folder and keep the pattern library in this browser — your other machines stop seeing your changes" = "Nicht mehr in den Ordner veröffentlichen und die Musterbibliothek in diesem Browser halten — Ihre anderen Rechner sehen Ihre Änderungen dann nicht mehr";
+"Stop publishing to the folder and keep the pattern library in this browser — your other machines stop seeing your changes" = "Nicht mehr in den Ordner veröffentlichen und die Musterbibliothek in diesem Browser ablegen — Ihre anderen Rechner sehen Ihre Änderungen dann nicht mehr";
 "Take the patterns other machines keep in a library folder, without writing to it" = "Die Muster übernehmen, die andere Rechner in einem Bibliotheksordner halten, ohne hineinzuschreiben";
 "The browser did not let the app write to “%1$@”." = "Der Browser hat dem Programm das Schreiben in „%1$@“ nicht erlaubt.";
 "The file could not be read: %1$@" = "Die Datei ließ sich nicht lesen: %1$@";
@@ -1631,8 +1631,8 @@
 "Manufacturing code" = "Fertigungscode";
 "Model" = "Modell";
 "UUID" = "UUID";
-"The serial does not hold the factory pattern: the factory ones read 00 at offset 7 and 3400 at the end." = "Die Seriennummer hält das Werksmuster nicht: die Werksnummern lesen 00 an Offset 7 und 3400 am Ende.";
-"The motherboard serial does not hold the factory pattern: the factory ones read 1100 at offset 5 and 3400 at the end." = "Die Seriennummer der Platine hält das Werksmuster nicht: die Werksnummern lesen 1100 an Offset 5 und 3400 am Ende.";
+"The serial does not hold the factory pattern: the factory ones read 00 at offset 7 and 3400 at the end." = "Die Seriennummer entspricht nicht dem Werksmuster: die Werksnummern haben 00 an Offset 7 und 3400 am Ende.";
+"The motherboard serial does not hold the factory pattern: the factory ones read 1100 at offset 5 and 3400 at the end." = "Die Seriennummer der Platine entspricht nicht dem Werksmuster: die Werksnummern haben 1100 an Offset 5 und 3400 am Ende.";
 "The UUID is not a version 1 one, as the factory ones are." = "Die UUID ist keine Version 1, wie die Werks-UUIDs.";
 "The UUID's variant bit is not set, as it is on the factory ones. A cleaned or tampered UUID is the usual reason." = "Das Varianten-Bit der UUID ist nicht gesetzt, wie bei den Werks-UUIDs. Die übliche Ursache ist eine bereinigte oder veränderte UUID.";
 "The constant at +0xF3 is not 02." = "Die Konstante an +0xF3 ist nicht 02.";
@@ -1716,10 +1716,10 @@
 "Configuration code" = "Konfigurationscode";
 "Sales order number" = "Bestellnummer (Sales Order Number)";
 "MLB (board serial)" = "MLB (Seriennummer der Platine)";
-"The store marks the serial invalid and keeps no current copy. The value is whole; where the firmware takes it from on such a board, the dump does not show." = "Der Speicher markiert die Seriennummer als ungültig und hält keine gültige Kopie. Der Wert ist vollständig; woher die Firmware einer solchen Platine ihn tatsächlich nimmt, zeigt der Dump nicht.";
+"The store marks the serial invalid and keeps no current copy. The value is whole; where the firmware takes it from on such a board, the dump does not show." = "Der Speicher markiert die Seriennummer als ungültig und enthält keine gültige Kopie. Der Wert ist vollständig; woher die Firmware einer solchen Platine ihn tatsächlich nimmt, zeigt der Dump nicht.";
 "The configuration code is not the end of the serial, as it is on a Mac's own. The serial was written without its code, or is a placeholder." = "Der Konfigurationscode stimmt nicht mit dem Ende der Seriennummer überein, wie es bei einem original Mac der Fall ist. Die Seriennummer wurde ohne ihren Code geschrieben oder ist ein Platzhalter.";
 "The serial does not begin as the board's serial does. On a Mac's own both begin with the code of the factory; the serial was changed, or came over from another machine." = "Die Seriennummer beginnt nicht wie die der Platine. Bei einem original Mac beginnen beide mit dem Code des Werks; die Seriennummer wurde geändert oder stammt von einem anderen Gerät.";
-"The store marks this copy deleted and keeps no current one. The values are whole, and on most HP boards read so far the store holds them this way; where the firmware takes them from on such a board, the dump does not show." = "Der Speicher markiert diese Kopie als gelöscht und hält keine gültige. Die Werte sind vollständig, und auf den meisten bisher untersuchten HP-Platinen liegen sie so vor; woher die Firmware einer solchen Platine sie tatsächlich nimmt, zeigt der Dump nicht.";
+"The store marks this copy deleted and keeps no current one. The values are whole, and on most HP boards read so far the store holds them this way; where the firmware takes them from on such a board, the dump does not show." = "Der Speicher markiert diese Kopie als gelöscht und enthält keine gültige. Die Werte sind vollständig, und auf den meisten bisher untersuchten HP-Platinen liegen sie so vor; woher die Firmware einer solchen Platine sie tatsächlich nimmt, zeigt der Dump nicht.";
 "The asset tracking number is not the serial number. HP writes the serial number there by default: the owner set another value, or it came over from another machine." = "Die Inventarnummer ist nicht die Seriennummer. HP schreibt dort standardmäßig die Seriennummer ein: Entweder hat der Besitzer einen anderen Wert gesetzt, oder die Nummer stammt von einem anderen Gerät.";
 "edit|Cut" = "Ausschneiden";
 
@@ -1793,7 +1793,7 @@
 "No configuration read" = "Keine Konfiguration gelesen";
 "The settings are read on CSME 11 to 18, from the configuration files the image carries." = "Die Einstellungen werden für CSME 11 bis 18 aus den Konfigurationsdateien des Abbilds gelesen.";
 "Setting help" = "Hilfe zur Einstellung";
-"Show what Flash Image Tool says about this setting" = "Zeigt, was Flash Image Tool zu dieser Einstellung sagt";
+"Show what Flash Image Tool says about this setting" = "Zeigt die Beschreibung dieser Einstellung aus Flash Image Tool";
 
 /* M10: the drop zones */
 "Open for Comparison" = "Zum Vergleich öffnen";

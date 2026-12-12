@@ -1,3 +1,4 @@
+import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { recordUsage, runningRowFrom } from "@/state/usageStatistics";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 import type { ToolbarItemId } from "@/ui/shell/toolbarModel";
@@ -107,6 +108,41 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommand[] = [
 
 /** Runs a toolbar command: `arg` is the word size chosen, or the menu row's id. */
 export type RunToolbar = (command: ToolbarCommand, arg?: string) => void;
+
+/**
+ * The menu bar's command a toolbar button gives, for the ones whose action is a command's: Back,
+ * Forward, Go To, Find, Segments, Annotations, the differences, the pane layout, the minimap.
+ * None for the word size, the Agent button and the pull-downs, whose rows count on their own.
+ *
+ * @upstream ByteRipperApp/App/UsageStatistics.swift#UsageStatistics.commandID
+ * @upstream-differs a table of the toolbar's own commands, where upstream looks the button's
+ * action up in the menu bar
+ */
+const TOOLBAR_MENU_COMMANDS: Partial<Record<ToolbarCommand, string>> = {
+  goTo: MenuCommandID.goTo,
+  find: MenuCommandID.find,
+  segments: MenuCommandID.segments,
+  notes: MenuCommandID.notes,
+  back: MenuCommandID.back,
+  forward: MenuCommandID.forward,
+  previousDifference: MenuCommandID.previousDifference,
+  nextDifference: MenuCommandID.nextDifference,
+  paneLayout: MenuCommandID.paneLayout,
+  toggleMinimap: MenuCommandID.minimap,
+};
+
+/**
+ * A toolbar button was pressed: counted as the menu bar's command it gives, from the toolbar —
+ * and the Annotations button as the window opened, as its menu item is.
+ *
+ * @upstream ByteRipperApp/App/UsageStatistics.swift#UsageStatistics.toolbarAction
+ * @upstream ByteRipperApp/App/AppMain.swift#ByteRipperApplication.sendAction
+ */
+export function recordToolbarCommand(command: ToolbarCommand): void {
+  const id = TOOLBAR_MENU_COMMANDS[command];
+  if (id !== undefined) recordUsage({ kind: "commandUsed", command: id, via: "toolbar" });
+  if (command === "notes") recordUsage({ kind: "noteAction", action: "window_opened" });
+}
 
 /**
  * `entries` as rows, each action's `onSelect` kept in `actions` under the row's id: the menu

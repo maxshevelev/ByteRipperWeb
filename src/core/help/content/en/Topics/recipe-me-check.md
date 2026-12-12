@@ -59,14 +59,14 @@ Five further rows answer, from the dump alone, what is asked before an image is 
 
 **EOM on First Boot** — whether the platform closes End of Manufacturing on the first boot of a board carrying this image. Two things decide it, and the second is the one manufacturers normally rely on:
 
-- the **access rights in the flash descriptor**. A serial image leaves the host CPU / BIOS master with the factory rights rather than the all-ones of a service image that lets the host rewrite every region, and the platform closes Manufacturing on its first boot. This is how End of Manufacturing was done before Flash Image Tool grew the setting below, and it is still how serial images that carry no setting are done;
+- the **access rights in the flash descriptor**. A serial image leaves the host CPU / BIOS master with the factory rights rather than the all-ones of a service image that lets the host rewrite every region, and the platform closes Manufacturing on its first boot. This is how End of Manufacturing was done before Flash Image Tool received the setting below, and it is still how serial images that carry no setting are done;
 - the **`EOM on first boot` setting** — `CsePlugin:EomNvar`, bit 0 of the MFS file `/home/mca/eom_config` — an explicit order on top of that. Manufacturers do not set it; it is set deliberately in Flash Image Tool.
 
-A clear setting therefore does not mean Manufacturing stays open: it means the descriptor answers. The row takes these values:
+A clear setting therefore does not mean Manufacturing stays open: it means the descriptor decides. The row takes these values:
 
-- **Will close on the EOM flag** — the setting is enabled. Flash Image Tool was told to close Manufacturing on the first power-on after this image is written, and the row below says what that will lock.
+- **Will close on the EOM flag** — the setting is enabled. Flash Image Tool was set to close Manufacturing on the first power-on after this image is written, and the row below says what that will lock.
 - **Will close on the descriptor's rights** — the setting is clear or absent, and the descriptor carries the factory rights: the platform closes Manufacturing on its first boot by itself. This is the serial image, and the one a manufacturer's dump carries.
-- **Will not close** — the setting is clear and the descriptor's access rights are open. This is the image a bench prepares for itself when it wants the machine to boot on and stay workable.
+- **Will not close** — the setting is clear and the descriptor's access rights are open. This is the image a bench prepares for itself when the machine is to boot and remain open to further work.
 - **Will close on the EOM flag, with the descriptor open** — the setting is enabled while the descriptor's access rights are open. Flash Image Tool refuses to build such an image, so the two were put there by another tool or by hand.
 - **Not readable from this image** — the setting is clear or absent and no flash descriptor was read with the region, which is what an ME region extracted on its own looks like. What its access rights would say is then unknown.
 - **No such switch in this firmware** — a generation that does not decide this at all: before CSME 11, whose descriptors are the ones the rights are read from. The Summary tab omits the row entirely for those.
@@ -75,7 +75,7 @@ The verdict carries what it was read from **in brackets after it**: `Will not cl
 
 What End of Manufacturing commits is the image's own `FlexibleEomSettings` — a field of the same configuration file as the flag, in Flash Image Tool's four values, and stored whether or not the flag is set: an image that will not close still says what it would lock if it ever ran.
 
-The verdicts are drawn in colour. A machine that will **not** close Manufacturing boots on and can still be worked on: green. One that **will** close, and one whose setting is enabled with the descriptor open, are drawn in the same tone the file system state is drawn in for **Initialized** — the image is committing itself, and what is written after that is final. A row that only says the image carries no record is drawn plain.
+The verdicts are drawn in colour. A machine that will **not** close Manufacturing boots and can still be worked on: green. One that **will** close, and one whose setting is enabled with the descriptor open, are drawn in the same tone the file system state is drawn in for **Initialized** — the image is committing itself, and what is written after that is final. A row that only says the image carries no record is drawn plain.
 
 **Manufacturing Lock** — what the *board the dump was taken from* has already done. The platform writes this byte of its file system itself, and a build leaves it alone: **Locked** — the board has been through End of Manufacturing — or **Not locked**. A byte of any other value is given as it stands. The row is shown where the file system names its files through a file table; a board that never wrote the record shows a dash. It says nothing about the board the image is about to be written to: **EOM on First Boot** answers for that one.
 
@@ -83,13 +83,13 @@ The verdicts are drawn in colour. A machine that will **not** close Manufacturin
 
 **RPMC Hardware Binding** — on CSME 13 and later, whether the platform binds the flash chip to the chipset: Flash Image Tool's *Hardware Binding* setting, as the image's file system keeps it. **Disabled** — the board takes a new flash chip — is drawn green, **Enabled** in the tone of a committed state. An image that keeps no such record reads **Not recorded in this image**.
 
-**OEM Public Key Hash** — the hash of the public key the manufacturer's signing key manifest is signed with, in the ME region: a SHA-384 on CSME 15 and later (96 hexadecimal digits) and a SHA-256 on CSME 12 to 14 (64 digits), each read out of the record its generation keeps it in. It is the value Flash Image Tool's *OEM Public Key Hash* setting carries and the repair tools print in their reports; two dumps of the same board carry the same hash, and it is what a key manifest is checked against. A key belongs to one manufacturer, so a value two vendors' images appear to share is a wrong reading by definition, and the row reads the field the value sits in rather than searching the region for likely bytes.
+**OEM Public Key Hash** — the hash of the public key the manufacturer's signing key manifest is signed with, in the ME region: a SHA-384 on CSME 15 and later (96 hexadecimal digits) and a SHA-256 on CSME 12 to 14 (64 digits), each read out of the record its generation keeps it in. It is the value Flash Image Tool's *OEM Public Key Hash* setting carries and the repair tools print in their reports; two dumps of the same board carry the same hash, and it is what a key manifest is checked against. A key belongs to one manufacturer, so a value two vendors' images appear to share is a wrong reading by definition, and the row reads the field the value is stored in rather than searching the region for likely bytes.
 
 Where that field holds no key, the row says which of three findings it is, because they are three different states of a boot chain:
 
 - **Not set (all zeros)** — the setting is there and is the all-zero one: Flash Image Tool's own "OEM signing is disabled when this hash is set to all 0s". Signing of the key manifest is switched off.
 - **Not set (the area is erased)** — the field is `FF`: nothing was ever written there. This is what a region that was never configured looks like.
-- **Layout not recognized** — the field holds something else, or the area has no entry where this one expects it: the image's layout is not one this tool reads, and nothing is claimed about its key. An older generation whose area is laid out differently answers this, and so does a region with no such area at all.
+- **Layout not recognized** — the field holds something else, or the area has no entry where this one expects it: the image's layout is not one this tool reads, and nothing is claimed about its key. An older generation whose area is laid out differently is reported this way, and so is a region with no such area at all.
 
 ## Moving a region to another board
 

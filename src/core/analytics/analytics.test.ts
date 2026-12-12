@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { Analytics, type AnalyticsSink } from "@/core/analytics/analytics";
 import {
   type AnalyticsValue,
+  agentClient,
+  countBucket,
   eventName,
   eventProperties,
   fileSizeBucket,
@@ -245,5 +247,165 @@ describe("the usage statistics' events", () => {
       false
     );
     expect(isWellFormed({ kind: "helpTermViewed", term: "UTFL field" })).toBe(false);
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testASearchCarriesWhatItWasTakenAsAndWhereItFound
+  it("a search carries what it was taken as and where it found", () => {
+    expect(eventProperties({ kind: "findUsed", findKind: "pattern", masked: true })).toEqual({
+      kind: "pattern",
+      masked: true,
+    });
+    expect(
+      eventProperties({ kind: "findUsed", findKind: "smart", smartAs: "text", encoding: "utf16le" })
+    ).toEqual({ kind: "smart", smart_as: "text", encoding: "utf16le" });
+    expect(
+      eventProperties({ kind: "findUsed", findKind: "smart", smartAs: "hex", encoding: "none" })
+        .encoding
+    ).toBe("none");
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testStepsAndResultClicksInARunCountOnce
+  it("counts steps and result clicks in a run once", () => {
+    const sink = new RecordingSink();
+    const analytics = gate(sink);
+    let time = 1_000_000;
+    analytics.now = () => time;
+    analytics.record({ kind: "findStep", direction: "next" });
+    time += 1000;
+    analytics.record({ kind: "findStep", direction: "next" });
+    analytics.record({ kind: "findStep", direction: "previous" });
+    analytics.record({ kind: "searchResults", action: "row_clicked" });
+    analytics.record({ kind: "searchResults", action: "row_clicked" });
+    analytics.record({ kind: "searchResults", action: "shown" });
+    analytics.record({ kind: "searchResults", action: "shown" });
+    time += 3000;
+    analytics.record({ kind: "findStep", direction: "next" });
+    expect(sink.captured.map(([name]) => name)).toEqual([
+      "find_step",
+      "find_step",
+      "search_results",
+      "search_results",
+      "search_results",
+      "find_step",
+    ]);
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testAgentCallsGoAsOneSummaryPerToolAndClient
+  it("sends the agent's calls as one summary per tool and client", () => {
+    const sink = new RecordingSink();
+    const analytics = gate(sink);
+    for (let i = 0; i < 3; i++) analytics.countAgentCall("uefi_find", "claude-code");
+    analytics.countAgentCall("read", "codex");
+    analytics.countAgentCall("Read Bytes", "codex");
+    expect(sink.captured).toEqual([]);
+    analytics.sendAgentCalls();
+    expect(sink.captured.map(([, properties]) => properties)).toEqual([
+      { tool: "read", calls: 1, client: "codex" },
+      { tool: "uefi_find", calls: 3, client: "claude-code" },
+    ]);
+    expect(analytics.hasAgentCalls).toBe(false);
+    analytics.sendAgentCalls();
+    expect(sink.captured.length).toBe(2);
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testAgentCallsAreNotKeptWhileSwitchedOff
+  it("keeps no agent calls while switched off", () => {
+    const sink = new RecordingSink();
+    const analytics = gate(sink);
+    analytics.countAgentCall("read", "other");
+    analytics.setEnabled(false);
+    analytics.countAgentCall("read", "other");
+    expect(analytics.hasAgentCalls).toBe(false);
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testAClientIsNamedOnlyByItsKind
+  it("names a client only by its kind", () => {
+    expect(agentClient("claude-code")).toBe("claude-code");
+    expect(agentClient("codex-mcp-client")).toBe("codex");
+    expect(agentClient("cursor-vscode")).toBe("cursor");
+    expect(agentClient("my-own-client")).toBe("other");
+    expect(agentClient(undefined)).toBe("other");
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testCountsAreExactUpToTen
+  it("counts exactly up to ten", () => {
+    expect(countBucket(0)).toBe("0");
+    expect(countBucket(10)).toBe("10");
+    expect(countBucket(11)).toBe("over_10");
+  });
+
+  // @upstream Packages/Analytics/Tests/AnalyticsTests/AnalyticsTests.swift#AnalyticsTests.testTheSettingsStateCarriesTheContractsNames
+  it("the settings state carries the contract's names", () => {
+    const event = {
+      kind: "settingsState",
+      state: {
+        languageExplicit: true,
+        theme: "system",
+        appearance: "dark",
+        sessionRestore: true,
+        agentEnabled: true,
+        agentEdits: false,
+        agentLaunchesApp: false,
+        agentKeptDumps: 4,
+        reviewReadiness: true,
+        newMarks: true,
+        layout: "left_right",
+        wordSize: 1,
+        warnShiftingEdits: true,
+        undoHistoryMiB: 256,
+        undoSteps: 0,
+        patternsScope: "shared",
+        patternsCount: 25,
+        notesByPerson: 3,
+        notesByAgent: 0,
+        projectOpen: false,
+      },
+    } as const;
+    const properties = eventProperties(event);
+    expect(eventName(event)).toBe("settings_state");
+    expect(Object.keys(properties).length).toBe(20);
+    expect(properties.theme).toBe("system");
+    expect(properties.patterns_count).toBe("over_10");
+    expect(properties.notes_by_person).toBe("3");
+    expect(properties.word_size).toBe(1);
+  });
+
+  // @web-only a setting the edition has not got is left out, not sent made up
+  it("leaves out the settings an edition has not got", () => {
+    const properties = eventProperties({
+      kind: "settingsState",
+      state: {
+        languageExplicit: false,
+        theme: "light",
+        appearance: "light",
+        layout: "top_bottom",
+        wordSize: 4,
+        patternsCount: 2,
+        notesByPerson: 0,
+        notesByAgent: 0,
+      },
+    });
+    expect(Object.keys(properties).sort()).toEqual([
+      "appearance",
+      "language_explicit",
+      "layout",
+      "notes_by_agent",
+      "notes_by_person",
+      "patterns_count",
+      "theme",
+      "word_size",
+    ]);
+  });
+
+  // @web-only the shell's service counts the calls in its own process, and a page takes them
+  it("takes a number of calls at once, and none that is not one", () => {
+    const sink = new RecordingSink();
+    const analytics = gate(sink);
+    analytics.countAgentCall("read", "codex", 4);
+    analytics.countAgentCall("read", "codex", 2);
+    analytics.countAgentCall("read", "codex", 0);
+    analytics.countAgentCall("read", "codex", 1.5);
+    analytics.sendAgentCalls();
+    expect(sink.captured.map(([, properties]) => properties.calls)).toEqual([6]);
   });
 });

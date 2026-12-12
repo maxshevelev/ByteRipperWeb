@@ -4,7 +4,7 @@
 
 The Management Engine — on newer platforms the Converged Security and Management Engine — runs independently of the main CPU, starts before it, and handles power management, provisioning, firmware-based TPM and vendor management features.
 
-Its firmware lives in the [[term:me-region|ME region]] of the same SPI chip as the BIOS, in a completely different format. Everything else in this glossary is a piece of that format.
+Its firmware is stored in the [[term:me-region|ME region]] of the same SPI chip as the BIOS, in a completely different format. Everything else in this glossary is a piece of that format.
 
 ! The engine verifies its own firmware before running it. Editing the region by hand produces a board that hangs or reboots on a timer, not a patched engine.
 
@@ -17,7 +17,7 @@ Its firmware lives in the [[term:me-region|ME region]] of the same SPI chip as t
 
 `$FPT` is the first structure the analysis looks for. Each row names a partition — by a four-character name like `FTPR`, `NFTP`, `MFS`, `UTOK` — and gives its offset, its size and some flags.
 
-The `$FPT` is what answers whether a region is complete. If a partition the table declares is not actually present, or its size does not match, the region is truncated or damaged.
+The `$FPT` shows whether a region is complete. If a partition the table declares is not actually present, or its size does not match, the region is truncated or damaged.
 
 Intel's flashing utility is called FPT as well — Flash Programming Tool. The three letters are all the two share: this `$FPT` is a table inside the image, that one is a program that writes images.
 
@@ -56,7 +56,7 @@ Some tags are well understood and named; the rest are shown by their number with
 
 @term svn
 @name SVN (Security Version Number)
-@short A counter that only ever goes up, so that old firmware cannot be put back.
+@short A counter that only ever increases, so that old firmware cannot be put back.
 
 When Intel fixes a security problem, the fixed firmware carries a higher SVN. The platform records the highest SVN it has seen and refuses anything lower — that is anti-rollback.
 
@@ -87,7 +87,7 @@ Practically: two images of the same version with different VCNs are not intercha
 @name MFS (ME File System)
 @short The engine's own file system inside the region: its configuration and its state.
 
-MFS is a paged area holding files — the engine's configuration, provisioned values, logs and state. ByteRipper walks the pages, reassembles the chunks and lists the files, naming the ones that are known.
+MFS is a paged area holding files — the engine's configuration, provisioned values, logs and state. ByteRipper reads the pages, reassembles the chunks and lists the files, naming the ones that are known.
 
 This is the part of an ME region that is **board-specific**: two boards with the same firmware version have different MFS contents. A donor ME region brings the donor's.
 
@@ -98,7 +98,7 @@ This is the part of an ME region that is **board-specific**: two boards with the
 @name EFS (Extended File System)
 @short The newer layout's equivalent of [[term:mfs|MFS]], as its own partition.
 
-On CSME 15 and later the configuration moved into its own flash partitions — EFS, and `FITC` for the OEM-configurable part — rather than living inside a module body. Same role: the engine's files and settings.
+On CSME 15 and later the configuration moved into its own flash partitions — EFS, and `FITC` for the OEM-configurable part — rather than being stored inside a module body. Same role: the engine's files and settings.
 
 @see term:mfs
 @see term:fitc
@@ -118,7 +118,7 @@ The names of these settings — and phrases like "OEM configurable" and paths su
 @name OEM Configuration
 @short The board vendor's engine settings, as records in the image.
 
-Board-specific by definition: this is where the vendor said what this particular board's engine should do. Copying it from a donor copies the donor's decisions.
+Board-specific by definition: this is where the vendor specified how this particular board's engine is to work. Copying it from a donor copies the donor's decisions.
 
 @see term:fitc
 @see topic:recipe-board-data
@@ -131,12 +131,12 @@ An ME region is mostly firmware Intel wrote, identical across every board of its
 
 - **`fitc.cfg`** — the tool's own configuration module, inside the operational [[term:cpd|`$CPD`]].
 - **`FITC`, `CDMD`, `MFSB` partitions** — configuration carried as partitions in their own right.
-- **[[term:oem-config|OEM Configuration]] records** — the vendor's answers, kept in [[term:mfs|MFS]] or [[term:efs|EFS]].
+- **[[term:oem-config|OEM Configuration]] records** — the vendor's choices, stored in [[term:mfs|MFS]] or [[term:efs|EFS]].
 - **[[term:utok|UTOK]] and OEM permission records**, where a board has them.
 
 Some of it describes the *board*: how many SPI chips, which engine features are enabled, what the platform is allowed to do. Some of it describes the *machine*, written by the engine once it had run.
 
-That split is the reason an ME region from a donor is not simply interchangeable. It carries the donor's answers to both kinds of question.
+That split is the reason an ME region from a donor is not simply interchangeable. It contains the donor's settings of both kinds.
 
 @see term:file-system-state
 @see topic:recipe-board-data
@@ -145,13 +145,13 @@ That split is the reason an ME region from a donor is not simply interchangeable
 @name File System State
 @short How far the engine's own file system has been set up: Unconfigured, Configured or Initialized.
 
-The [[term:mfs|MFS]] or [[term:efs|EFS]] volume is the engine's file system. What is inside it says how far this image has travelled from the stock firmware Intel ships, and the [[topic:tool-me|ME tool]] reports it as one row.
+The [[term:mfs|MFS]] or [[term:efs|EFS]] volume is the engine's file system. Its contents show how far this image has changed from the stock firmware Intel ships, and the [[topic:tool-me|ME tool]] reports it as one row.
 
 - **Unconfigured** — nothing in the volume says it has been set up at all. A clean image, as it comes from Intel.
-- **Configured** — the vendor's settings are present: OEM Configuration or home-directory files in the volume, or a configuration partition in the image. The board maker has written its answers; the engine has not necessarily ever run.
+- **Configured** — the vendor's settings are present: OEM Configuration or home-directory files in the volume, or a configuration partition in the image. The board maker has written its settings; the engine has not necessarily ever run.
 - **Initialized** — the volume holds the low-level files the engine creates for itself. The file system has been initialised in place.
 
-Why it matters before you write anything to a board: it tells you what kind of image you are holding. A stock Intel region is Unconfigured and carries no board settings whatsoever; a dump taken off a working machine is Initialized and carries that machine's. Putting one where the other belongs is how a board comes up without its settings — or with somebody else's.
+Why it matters before you write anything to a board: it tells you what kind of image you are holding. A stock Intel region is Unconfigured and contains no board settings at all; a dump taken off a working machine is Initialized and carries that machine's. Putting one where the other belongs leaves a board without its settings — or with another board's.
 
 ! A clean region being Unconfigured is not a fault. That is how it is supposed to arrive; the vendor's tool and then the engine itself fill it in.
 
@@ -162,13 +162,13 @@ Why it matters before you write anything to a board: it tells you what kind of i
 @name HAP bit
 @short A [[term:soft-straps|soft-strap]] in the flash descriptor that makes the engine stop after its early boot.
 
-Intel added it for a United States government programme, the High Assurance Platform, and it is what the ME-disabling tools set. On ME 11 and newer it is called HAP; the equivalent on older generations is known as AltMeDisable. Either way it lives in the descriptor's PCH strap section, not in the ME region.
+Intel added it for a United States government programme, the High Assurance Platform, and it is what the ME-disabling tools set. On ME 11 and newer it is called HAP; the equivalent on older generations is known as AltMeDisable. Either way it is stored in the descriptor's PCH strap section, not in the ME region.
 
 The engine still starts and still verifies its own firmware. The bit only stops it going further.
 
 ByteRipper shows it in the details of the [[term:flash-descriptor|flash descriptor]] as a row of its own: **HAP bit** from Sunrise Point (ME 11) on, **AltMeDisable bit** from Ibex Peak to Wildcat Point, **ICH_MeDisable bit** on ICH8 – ICH10. Intel does not document its position. Which word and which bit hold it is taken from coreboot's ifdtool and from me_cleaner, the tools that set it; on Bay Trail neither names one, and the row is not shown. A set bit is marked: it is the reason an ME region that is otherwise intact does not run.
 
-! Setting this bit is not a repair. A board whose ME region is actually damaged usually will not come up at all, and disabling the engine afterwards does not change that.
+! Setting this bit is not a repair. A board whose ME region is actually damaged usually will not start at all, and disabling the engine afterwards does not change that.
 
 @see term:soft-straps
 @see term:flash-descriptor
@@ -177,7 +177,7 @@ ByteRipper shows it in the details of the [[term:flash-descriptor|flash descript
 @name PTT
 @short "Platform Trust Technology" — a TPM provided by the Management Engine, with no separate chip.
 
-With PTT enabled the engine presents a TPM to the operating system. On most laptops that is where BitLocker's keys live, which is why work that resets the engine's state can leave a disk nobody can unlock.
+With PTT enabled the engine presents a TPM to the operating system. On most laptops that is where BitLocker's keys are stored, which is why work that resets the engine's state can leave a disk that can no longer be unlocked.
 
 PTT can also be permanently disabled in the chipset's [[term:otp|fuses]] at the factory.
 
@@ -190,7 +190,7 @@ PTT can also be permanently disabled in the chipset's [[term:otp|fuses]] at the 
 @name AMT
 @short "Active Management Technology" — remote administration served by the engine, independent of the operating system.
 
-AMT is the feature the Management Engine was built around: an administrator can reach the machine over the network while it is switched off or its operating system is dead. It appears on business models, and the provisioning that goes with it is part of what the engine keeps in [[term:mfs|MFS]].
+AMT is the feature the Management Engine was built around: an administrator can reach the machine over the network while it is switched off or its operating system no longer works. It appears on business models, and the provisioning that goes with it is part of what the engine keeps in [[term:mfs|MFS]].
 
 @see term:me
 @see term:mfs
@@ -250,7 +250,7 @@ A module the tool shows as Huffman but cannot expand is a module whose dictionar
 
 @term iup
 @name IUP (Independently Updated Partition)
-@short A partition with its own version and its own update cycle: PMC, PCHC, PHY and friends.
+@short A partition with its own version and its own update cycle: PMC, PCHC, PHY and others.
 
 Parts of the platform firmware are shipped and updated separately from the engine itself — the Power Management Controller, the chipset configuration, the USB Type-C physical layer. Each has its own manifest, version and chipset target.
 
@@ -314,7 +314,7 @@ The layout before `$CPD`: older generations of ME firmware list their modules in
 @name CSE Layout Table
 @short The map of a whole-flash IFWI image: where the boot, data and temporary areas are.
 
-On newer platforms the flash holds an IFWI image whose parts are described by a layout table rather than by a single `$FPT`. The tool reads it to find where the partition table itself lives.
+On newer platforms the flash holds an IFWI image whose parts are described by a layout table rather than by a single `$FPT`. The tool reads it to find where the partition table itself is located.
 
 @see term:fpt
 @see term:bpdt

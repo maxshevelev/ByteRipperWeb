@@ -99,6 +99,7 @@ import { keyboardIsInTreePanel, openTreeSearch } from "@/state/uefiSearchSetting
 import { undoHooks } from "@/state/undoRouter";
 import { watchForUnsavedWork } from "@/state/unsavedWork";
 import { startUpdateChecks } from "@/state/updateStore";
+import { sendSettingsState, startAgentCallSummary } from "@/state/usageReports";
 import { recordUsage } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
 import { openOnce, openOnceHooks, revealOpenFile } from "@/state/workspace/openOnce";
@@ -1168,6 +1169,13 @@ export function AppShell() {
     } else void forgetReopeningInBrowser();
   }, []);
 
+  // The usage statistics' own reports: the settings, once — in the shell after the restore, below
+  // — and the agent's tool calls, summed up as they come.
+  useEffect(() => {
+    if (!inDesktopShell()) void sendSettingsState(false);
+    return startAgentCallSummary();
+  }, []);
+
   // The workspace: written down as the session goes, and brought back when the page is opened
   // again, with the setting on (`Design/WORKSPACE.md`). The desktop shell's alone.
   useEffect(() => {
@@ -1188,6 +1196,10 @@ export function AppShell() {
       });
     };
     void restoreWorkspace()
+      .then(() => {
+        // The settings, with the workspace back to count its project.
+        void sendSettingsState(true);
+      })
       .then(() => receiveHandover())
       .then((handed) => takeUpHanded(handed))
       .then(() => {

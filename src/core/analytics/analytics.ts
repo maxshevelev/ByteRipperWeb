@@ -1,8 +1,11 @@
 import {
+  type AgentClient,
   type AnalyticsEvent,
   type AnalyticsValue,
   eventName,
   eventProperties,
+  foldKey,
+  isIdentifier,
   isWellFormed,
 } from "@/core/analytics/analyticsEvent";
 
@@ -33,7 +36,9 @@ export interface AnalyticsSink {
  * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics
  * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.init
  * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.now
- * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.lastCommand
+ * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.lastCounted
+ * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.agentCalls
+ * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.AgentCallKey
  * @upstream-differs the switch is handed in by the caller, which keeps it in the settings store:
  * the web's store is read asynchronously, so the gate holds the value rather than its storage
  */
@@ -49,7 +54,10 @@ export class Analytics {
   private sink: AnalyticsSink | undefined;
   private enabled = true;
   private superProperties: Record<string, AnalyticsValue> = {};
-  private lastCommand: { readonly id: string; readonly at: number } | undefined;
+  /** When each event that folds its repeats last counted. */
+  private readonly lastCounted = new Map<string, number>();
+  /** Agent tool calls since the last summary, by tool and client (`tool client`). */
+  private agentCalls = new Map<string, { tool: string; client: AgentClient; calls: number }>();
   /** @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.unrecordedDepth */
   private unrecordedDepth = 0;
   /** The clock, in milliseconds, for the tests of the repeat rule. */
@@ -103,7 +111,10 @@ export class Analytics {
     if (this.enabled === value) return;
     this.enabled = value;
     if (value) this.sink?.start(this.superProperties);
-    else this.sink?.stop();
+    else {
+      this.agentCalls = new Map();
+      this.sink?.stop();
+    }
   }
 
   /**
@@ -123,19 +134,57 @@ export class Analytics {
     if (this.unrecordedDepth > 0 || !this.enabled || sink === undefined || !isWellFormed(event)) {
       return;
     }
-    if (event.kind === "commandUsed") {
+    const key = foldKey(event);
+    if (key !== undefined) {
       const time = this.now();
-      const last = this.lastCommand;
-      this.lastCommand = { id: event.command, at: time };
-      if (
-        last !== undefined &&
-        last.id === event.command &&
-        time - last.at < Analytics.repeatInterval
-      ) {
-        return;
-      }
+      const last = this.lastCounted.get(key);
+      this.lastCounted.set(key, time);
+      if (last !== undefined && time - last < Analytics.repeatInterval) return;
     }
     sink.capture(eventName(event), eventProperties(event));
+  }
+
+  /**
+   * `calls` calls of an agent's tool, counted for the next summary (`sendAgentCalls`). Only the
+   * tool's name and the client's kind are kept.
+   *
+   * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.countAgentCall
+   * @upstream-differs takes a number of calls: in the desktop shell the calls are made in the main
+   * process and reach a page counted (`src/state/usageStatistics.ts`)
+   */
+  countAgentCall(tool: string, client: AgentClient, calls = 1): void {
+    if (!this.enabled || this.sink === undefined || !isIdentifier(tool)) return;
+    if (!Number.isInteger(calls) || calls <= 0) return;
+    const key = `${tool} ${client}`;
+    const held = this.agentCalls.get(key);
+    if (held !== undefined) held.calls += calls;
+    else this.agentCalls.set(key, { tool, client, calls });
+  }
+
+  /**
+   * Whether any agent call is waiting for a summary.
+   *
+   * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.hasAgentCalls
+   */
+  get hasAgentCalls(): boolean {
+    return this.agentCalls.size > 0;
+  }
+
+  /**
+   * The agent's calls since the last summary, one `mcp_tool_calls` per tool and client, and the
+   * count starts again. Nothing when there were none.
+   *
+   * @upstream Packages/Analytics/Sources/Analytics/Analytics.swift#Analytics.sendAgentCalls
+   */
+  sendAgentCalls(): void {
+    const order = (entry: { tool: string; client: string }) => `${entry.tool}\u0000${entry.client}`;
+    const calls = [...this.agentCalls.values()].sort((a, b) =>
+      order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0
+    );
+    this.agentCalls = new Map();
+    for (const { tool, client, calls: count } of calls) {
+      this.record({ kind: "mcpToolCalls", tool, calls: count, client });
+    }
   }
 
   /**

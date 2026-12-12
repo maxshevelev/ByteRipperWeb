@@ -13,7 +13,7 @@ Die Übertragung selbst ist ein Befehl, **Bearbeiten ▸ In den anderen Bereich 
 - **Die [[topic:minimap|Minimap]]** zeigt in der Übersicht die Verteilung der Unterschiede über das ganze Image in einer Spalte.
 - **Block ab hier auswählen, bei…** im Kontextmenü des Bereichs nimmt die Grenzen als Zahlen entgegen — Anfang und Ende oder Anfang und Länge — und verlangt kein Ziehen mit der Maus ([[topic:navigation|Sich bewegen]]).
 - **Bearbeiten ▸ In den anderen Bereich kopieren** schreibt die Auswahl des aktiven Bereichs an denselben Adressen in den anderen Bereich. Der Befehl überschreibt und verschiebt kein Byte hinter dem Adressbereich ([[topic:editing|Bytes bearbeiten]]); jede andere Adresse bleibt unverändert.
-- **[[topic:bookmarks|Lesezeichen]]** halten eine absolute Adresse und gelten für beide Bereiche, sodass dieselbe Adresse in beiden Images zu finden ist.
+- **[[topic:bookmarks|Lesezeichen]]** speichern eine absolute Adresse und gelten für beide Bereiche, sodass dieselbe Adresse in beiden Images zu finden ist.
 
 ## Die übliche Reihenfolge
 
@@ -29,7 +29,7 @@ Schritt 5 ist ein Widerrufsschritt ([[key:undo]]) in der Zieldatei.
 ## Was das Programm nicht tut
 
 - Es sucht dieselbe Bytefolge nicht an einer anderen Adresse und verschiebt die Dateien nicht gegeneinander: verglichen wird ausschließlich über absolute Adressen ([[topic:overview|Wofür ByteRipper da ist]]).
-- Es entscheidet nicht, welches der beiden Images das richtige ist, und sagt nicht, ob eine Plattform das Ergebnis annehmen wird.
+- Es entscheidet nicht, welches der beiden Images das richtige ist, und gibt nicht an, ob eine Plattform das Ergebnis annehmen wird.
 - Es überträgt keine Daten, die einer bestimmten Platine gehören. Welche das sind, steht unter [[topic:recipe-board-data|Platinenspezifische Daten]].
 
 ! Deklariert ein Image geschützte Bereiche von [[term:boot-guard|Boot Guard]], nennt die Übersichtszeile des UEFI-Bereichs deren Anzahl. Bytes innerhalb eines solchen Bereichs sind von einer Signatur gedeckt, die sich ohne den privaten Schlüssel des Herstellers nicht neu berechnen lässt. Das ist eine Eigenschaft der Plattform und keine Einschränkung des Programms. Siehe [[topic:flash-writes|Wer in den Flash schreibt]].

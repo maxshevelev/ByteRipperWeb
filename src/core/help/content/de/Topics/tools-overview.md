@@ -6,7 +6,7 @@
 Das Menü **Werkzeuge** schaltet jeweils einen Bereich neben dem Dump ein. Jedes Werkzeug liest die Datei des Dateibereichs, an den es gebunden ist, und zeigt seine eigene Sicht darauf:
 
 - **[[topic:tool-uefi|UEFI-Struktur]]** — die Aufteilung eines Firmware-Images: die Flash-Regionen, die Volumes, die Dateien und Sektionen darin, die NVRAM-Speicher.
-- **[[topic:tool-me|ME Analyzer]]** — was für eine Intel-Management-Engine-Firmware im Image steckt: ihre Version, ihre Partitionen, ihre Konfiguration.
+- **[[topic:tool-me|ME Analyzer]]** — was für eine Intel-Management-Engine-Firmware im Image enthalten ist: ihre Version, ihre Partitionen, ihre Konfiguration.
 - **[[topic:tool-fit|FIT-Tabelle]]** — die Firmware Interface Table und ob ihre Einträge noch auf das zeigen, was sie behaupten.
 
 [[edition:Ein Browser behält die Tastenkürzel, mit denen er zwischen seinen Tabs wechselt, für sich, daher werden die Werkzeuge im Browser aus dem Menü **Werkzeuge** in der Reihenfolge eingeblendet, in der es sie auflistet.||Die Werkzeuge haben die Tasten **[[key:tool1]]**, **[[key:tool2]]** und **[[key:tool3]]** in der Reihenfolge, in der das Menü **Werkzeuge** sie auflistet.]] Die Taste des gerade gezeigten Werkzeugs bewirkt nichts. [[edition:Ein Bereich, der über das Menü **Werkzeuge** geöffnet wird, erhält sofort den Tastaturfokus: Die Pfeiltasten bewegen die Auswahl in seiner Tabelle. **Keine** gibt den Fokus an den Dump zurück.||Ein Bereich, der über das Menü **Werkzeuge** oder mit seiner Taste geöffnet wird, erhält sofort den Tastaturfokus: Die Pfeiltasten bewegen die Auswahl in seiner Tabelle. **Keine** gibt den Fokus an den Dump zurück.]]

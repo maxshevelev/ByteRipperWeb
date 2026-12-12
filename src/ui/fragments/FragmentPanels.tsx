@@ -6,6 +6,7 @@ import { agentService } from "@/state/agent/agentService";
 import { rememberCpuidQuery } from "@/state/cpuidLookupStore";
 import { closeHelp } from "@/state/helpStore";
 import { beginPartDrag } from "@/state/paneDragStore";
+import { recordUsage } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
 import { endLocalPaneDrag } from "@/state/workspace/paneTransfer";
 import {
@@ -236,7 +237,14 @@ export function FragmentPanels({
             : id === state.agentPanel
               ? toggleAgentPanel()
               : id === state.notesPanel
-                ? toggleNotesPanel()
+                ? (() => {
+                    // The pill raising the panel is the browser's Annotations window opened.
+                    // @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.showNotesWindow
+                    if (state.dock.expanded !== state.notesPanel) {
+                      recordUsage({ kind: "noteAction", action: "window_opened" });
+                    }
+                    toggleNotesPanel();
+                  })()
                 : id === state.cpuidLookupPanel
                   ? toggleCpuidLookupPanel()
                   : togglePart(partPane(id))

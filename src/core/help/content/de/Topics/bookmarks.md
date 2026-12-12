@@ -1,4 +1,4 @@
-@source-sha 6b1fd16ab4f84626ae1b182971b1702317b39d89f43a971c6a981d4459b70b3e
+@source-sha 591c0001d265c5f87a7cd40822fe7fa656fcc453a10406fc38445f1a88a4db2d
 # Lesezeichen
 
 > Markierte Adressen, zu denen schnell zurückgekehrt werden kann: auf der Zeile angezeigt und beiden Bereichen gemeinsam.
@@ -14,9 +14,9 @@ Das Kontextmenü (Rechtsklick) wirkt auf die angeklickte Zeile und nennt deren A
 
 Ein Lesezeichen markiert eine **Zeile**, kein Byte: Die Adresse wird auf ein Vielfaches von 16 abgerundet, da die Zeile die Einheit ist, auf der die Markierung sichtbar ist.
 
-Ein Lesezeichen hält eine **absolute Adresse** und gehört zum Arbeitsbereich, nicht zu einer Datei. In einem Vergleich zeigen beide Bereiche dasselbe Lesezeichen auf derselben Höhe, sodass `0x1FE000` in beiden Dumps auf dieselbe Stelle verweist.
+Ein Lesezeichen speichert eine **absolute Adresse** und gehört zum Arbeitsbereich, nicht zu einer Datei. In einem Vergleich zeigen beide Bereiche dasselbe Lesezeichen auf derselben Höhe, sodass `0x1FE000` in beiden Dumps auf dieselbe Stelle verweist.
 
-Weil die Adresse absolut ist, verschiebt das Einfügen oder Löschen von Bytes den Inhalt, nicht aber das Lesezeichen. Anders als ein Lesezeichen ist ein [[topic:segments|Segmentschnitt]] eine Markierung, die mit den Bytes wandert, wenn sich Daten in der Datei verschieben.
+Weil die Adresse absolut ist, verschiebt das Einfügen oder Löschen von Bytes den Inhalt, nicht aber das Lesezeichen. Anders als ein Lesezeichen ist ein [[topic:segments|Segmentschnitt]] eine Markierung, die sich mit den Bytes verschiebt, wenn sich Daten in der Datei verschieben.
 
 Lesezeichen bestehen, solange der Arbeitsbereich besteht, nicht die Datei: Eine Datei zu schließen und wieder zu öffnen behält sie.
 

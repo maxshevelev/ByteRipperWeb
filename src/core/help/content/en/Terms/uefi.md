@@ -2,9 +2,9 @@
 @name Flash descriptor
 @short The first `0x1000` bytes of an Intel flash image: the map of the chip.
 
-The descriptor sits at the very start of the dump and says where every [[term:region|region]] begins and ends, which [[term:flash-master|masters]] may read or write each one, and how the chip's own straps are configured.
+The descriptor is located at the very start of the dump and states where every [[term:region|region]] begins and ends, which [[term:flash-master|masters]] may read or write each one, and how the chip's own straps are configured.
 
-It is the one structure here with real vendor documentation — it is described in Intel's chipset programming guides — so what the tool says about it rests on more than reverse engineering.
+It is the one structure here with real vendor documentation — it is described in Intel's chipset programming guides — so what the tool reports about it is based on more than reverse engineering.
 
 The chipset generation is not written in the descriptor. ByteRipper tells it from where the descriptor places its sections and how long it makes them — by the rules flashrom uses — and names it in the details as **Chipset**. Generations that share a layout cannot be told apart and are named together, for example Alder Point / Raptor Point; a layout that no rule covers is read as the nearest known one and marked as assumed. The generation decides how the rest is read: how many regions the table holds, whether a master's masks are a byte or twelve bits wide, and what a clock code means.
 
@@ -37,7 +37,7 @@ Each master carries a read mask and a write mask, one bit per [[term:region|regi
 
 Up to ICH7 a firmware chip held BIOS code and nothing else: no descriptor, no regions, no access rights. From ICH8 the chipset can start in one of two ways. **Descriptor mode** puts a [[term:flash-descriptor|flash descriptor]] in the first `0x1000` bytes, dividing the chip into [[term:region|regions]] with independent permissions, and is what makes the [[term:me|Management Engine]], the [[term:gbe-region|GbE region]] and [[term:soft-straps|soft-straps]] possible at all. **Non-descriptor mode** is the old flat layout.
 
-Every current Intel PCH requires a valid descriptor; non-descriptor mode is gone. So a dump from a modern board with no `0FF0A55A` signature near the start is a bad read or a partial image, not an old layout.
+Every current Intel PCH requires a valid descriptor; non-descriptor mode no longer exists. So a dump from a modern board with no `0FF0A55A` signature near the start is a bad read or a partial image, not an old layout.
 
 A board in descriptor mode may also spread its firmware across **two flash chips**. The image is then the two chips end to end — a 4 MB part followed by a 2 MB part is one 6 MB image — and both have to be read and joined before any of this parses. That is what [[topic:join-duplicate|joining a second dump]] is for.
 
@@ -54,7 +54,7 @@ PCH straps say how many flash chips there are, how fast they may be clocked, whe
 
 The descriptor's details list every PCH strap word in the table **PCH straps**, with its offset in the dump and its value; the table is folded at first, and a click on its heading unfolds it. The offset of each word is a link: a click on it outlines the word in the dump. Two dumps of one board can be compared word by word.
 
-What the section is made of comes from Intel's own layout of it, the one the Flash Image Tool executables carry — the tool that writes the section in the first place. The fields are grouped by the word they sit in, one folded section per word. The section's line gives the word (`PCHSTRPn`), the part of the name its fields share — the block of the chipset they belong to, such as `SPI` or `GPCOM4_gpio_sstrap`; the tool gives a word no name of its own, so this is all it says about it — and the word's address, a link that outlines the word in the dump. A click on the line opens the section, and it stays open on other nodes. Inside, every field is a row of its own: the name the tool gives it, without the prefix all of them open with, its bits, the value this image holds there and the value the tool builds into it. **A row whose two values differ is a field this board's own build set.** Its value is drawn in bold, and the line of a section says how many such fields the section holds, so that a word the build changed is seen without opening it. A field the tool calls reserved or spare is named as such, and nothing further is claimed about it. The bit that soft-disables the Management Engine is a row there as well (see [[term:hap|HAP bit]]): no layout names it, so it is named after the two tools that use it, and being no field of the layout it has no default to stand against.
+What the section is made of comes from Intel's own layout of it, the one the Flash Image Tool executables carry — the tool that writes the section in the first place. The fields are grouped by the word they belong to, one folded section per word. The section's line gives the word (`PCHSTRPn`), the part of the name its fields share — the block of the chipset they belong to, such as `SPI` or `GPCOM4_gpio_sstrap`; the tool gives a word no name of its own, so this is all it says about it — and the word's address, a link that outlines the word in the dump. A click on the line opens the section, and it stays open on other nodes. Inside, every field is a row of its own: the name the tool gives it, without the prefix all of them open with, its bits, the value this image holds there and the value the tool builds into it. **A row whose two values differ is a field this board's own build set.** Its value is drawn in bold, and the line of a section says how many such fields the section holds, so that a word the build changed is seen without opening it. A field the tool calls reserved or spare is named as such, and nothing further is claimed about it. The bit that soft-disables the Management Engine is a row there as well (see [[term:hap|HAP bit]]): no layout names it, so it is named after the two tools that use it, and being no field of the layout it has no default to stand against.
 
 The layouts are kept per length of the section — the number of words the descriptor states — because that is what tells one from another, and the app carries the lengths its own dumps showed. A section of a length that is not among them is listed as numbers, and nothing about its bits is claimed.
 
@@ -149,7 +149,7 @@ Files are what a volume holds. Each has a GUID for a name, a type (a driver, an 
 
 A row with a readable name like "DxeCore" is an FFS file whose GUID the [[topic:databases|catalogue]] recognises.
 
-The header's state byte records how far the file got: header written, data written, marked for update, deleted. It can also mark the header invalid, and the firmware then does not take the file. ByteRipper reads the byte under the volume's erase polarity and under the file's own polarity bit; when it marks the header invalid under both, the row **State** says **header marked invalid**, and the two checksums are shown as not checked rather than as wrong: a file the firmware ignores owes no checksum, and **Fix Checksum** has nothing to write. A file valid under one of the two readings was written under the other polarity and is checked as usual.
+The header's state byte records how far the file got: header written, data written, marked for update, deleted. It can also mark the header invalid, and the firmware then does not take the file. ByteRipper reads the byte under the volume's erase polarity and under the file's own polarity bit; when it marks the header invalid under both, the row **State** says **header marked invalid**, and the two checksums are shown as not checked rather than as wrong: a file the firmware ignores needs no checksum, and **Fix Checksum** has nothing to write. A file valid under one of the two readings was written under the other polarity and is checked as usual.
 
 @see term:section
 @see term:pad-file
@@ -176,7 +176,7 @@ A **compressed section** can be opened decompressed in ByteRipper — the tool e
 @name Free space
 @short The unwritten room left in a volume after its last file.
 
-Listed by the tool on purpose: it is what tells you whether a module could be added to a volume, and its size is a quick sanity check that the volume's own length field is right.
+Listed by the tool on purpose: it is what tells you whether a module could be added to a volume, and its size is a simple check of the volume's own length field.
 
 @see term:padding
 
@@ -216,7 +216,7 @@ What is not checked: the signatures on the PSP's firmware — the keys are AMD's
 @name GPNV store
 @short AMI's store in which ASUS keeps what the factory wrote of the machine: serial numbers, the model, the Windows key — the DMI area of a repair bench.
 
-ASUS laptops on AMI firmware keep the machine's identity in a GPNV store: the serial number of the board and of the machine, the part number, the model, the Windows product key, the drive and the memory modules fitted at the factory. A board whose firmware is replaced from another dump of the same model gets that board's numbers unless this area is carried over, which is why the bench calls it the DMI area. The store is a run of records named by four characters — `MFG0`, `OA30`, `_DMI`, `CNFG` — and a record that changes is written again whole after the last one, the one before it marked as replaced; nothing is erased until the whole store is.
+ASUS laptops on AMI firmware keep the machine's identity in a GPNV store: the serial number of the board and of the machine, the part number, the model, the Windows product key, the drive and the memory modules fitted at the factory. A board whose firmware is replaced from another dump of the same model receives that board's numbers unless this area is carried over, which is why the bench calls it the DMI area. The store is a run of records named by four characters — `MFG0`, `OA30`, `_DMI`, `CNFG` — and a record that changes is written again whole after the last one, the one before it marked as replaced; nothing is erased until the whole store is.
 
 The [[topic:tool-uefi|UEFI tool]] shows the store as a row `GPNV` with a row per record; a record's row gives the text its data holds, an `OA30` record's the product key, and the Subtype column says whether the record is the current one or a superseded copy. The store's details list the current records under **Current entries**; a click on a record's name opens its row. On the AMD boards the store fills a volume of its own, `3F8E4F19-8523-407F-8ACB-C562F5A36D35`, 32 KB long; on the Intel boards it lies in the [[term:padding|padding]] after [[term:nvram|NVRAM]]. To carry the area to another dump, copy that whole volume, or that whole stretch of padding, to the same address.
 
@@ -253,13 +253,13 @@ To UEFITool the block is padding, and the Type column says so.
 
 @term padding
 @name Padding
-@short Space between structures that nobody wrote to.
+@short Space between structures that has not been written.
 
-Erased padding is a dump's filler — usually `FF`. The tree hides it unless you ask for it, because a large dump is full of it and a row standing for nothing is a row to scroll past.
+Erased padding is a dump's filler — usually `FF`. The tree hides it unless you ask for it, because a large dump contains a great deal of it and such a row carries no information.
 
 Padding that **holds data** is always listed: something is there, whether or not the parser knows what.
 
-Where the data turns out to be a picture — a JPEG boot logo, for example — it gets a row of its own; see [[term:picture|Picture]]. To UEFITool such a row is still padding.
+Where the data turns out to be a picture — a JPEG boot logo, for example — it is given a row of its own; see [[term:picture|Picture]]. To UEFITool such a row is still padding.
 
 @see term:free-space
 
@@ -271,7 +271,7 @@ Most of a firmware's pictures are the body of a raw [[term:section|section]]: th
 
 Some firmware keeps several pictures one after another in a single raw section — a set of splash screens, a set of icons. Such a body is read the way UEFITool reads it, as a raw area, and each picture becomes a row of the section.
 
-A picture is recognised by its opening bytes and taken only when its structure reads through to the end: a JPEG's segments to the end marker, a PNG's chunks to `IEND`, a GIF's blocks to the trailer, a BMP's header with the size it declares. That walk is also what gives its length, since none of the four states its length in one place.
+A picture is recognised by its opening bytes and taken only when its structure reads through to the end: a JPEG's segments to the end marker, a PNG's chunks to `IEND`, a GIF's blocks to the trailer, a BMP's header with the size it declares. This check also gives its length, since none of the four states its length in one place.
 
 The details give the format — with `JFIF` or `Exif`, the GIF version or the BMP's bits per pixel — and the size in pixels, and draw the picture underneath. A GIF of more than one image is an animation: the details give its number of **Frames**, and the preview plays it. **Save … as…** offers a file with the format's own extension, which any image viewer opens.
 
@@ -327,16 +327,16 @@ The table is the quickest way to establish which firmware a dump contains, and w
 
 @term ec-firmware
 @name EC firmware inside a BIOS image
-@short The embedded controller's code, often sitting in the BIOS region with nothing to name it.
+@short The embedded controller's code, often located in the BIOS region with nothing to identify it.
 
-Since Skylake a board may have a proper [[term:ec-region|EC region]] that the descriptor declares. Before that — and on plenty of boards since — the EC firmware is simply a block inside the BIOS region, which the parser shows as [[term:padding|padding]], usually the first one. On Insyde firmware the [[term:flash-device-map|flash device map]] names that block, and the tree shows it as **EC Firmware**.
+Since Skylake a board may have a proper [[term:ec-region|EC region]] that the descriptor declares. Before that — and on many boards since — the EC firmware is simply a block inside the BIOS region, which the parser shows as [[term:padding|padding]], usually the first one. On Insyde firmware the [[term:flash-device-map|flash device map]] names that block, and the tree shows it as **EC Firmware**.
 
 What usually gives it away:
 
 - **Size.** 128 KB (131 072 bytes) and 192 KB (196 608 bytes) are the common ones.
 - **ITE controllers** carry, at offset `0x40` or `0x80` from the start of the image, a signature block of six `A5` bytes followed by an identification string.
 - **ENE controllers** carry the string `ENE` in the first bytes.
-- **Microchip (MEC)** images begin with the header `PHCM`. The header is Microchip's format, but it does not identify the chip: on one Lenovo AMD board both controllers are ITE's, and one of the images there still begins with `PHCM`. On a board with an EC region they sit in that region; according to the same community source, older boards more often keep them inside the BIOS region's first volume.
+- **Microchip (MEC)** images begin with the header `PHCM`. The header is Microchip's format, but it does not identify the chip: on one Lenovo AMD board both controllers are ITE's, and one of the images there still begins with `PHCM`. On a board with an EC region they are located in that region; according to the same community source, older boards more often keep them inside the BIOS region's first volume.
 
 Where an EC image begins — at the start of a padding block, of the map's **EC Firmware** region or of the descriptor's EC region — ByteRipper names the row after it and gives the image's size: an ITE image by the identification it carries after its signature block, for example **EC Firmware (ITE8380-EC-V1.43, 256 KB)** or **EC firmware (ITE8226-EC-V0.00, 172 KB)**, and an image with a `PHCM` header, which names neither chip nor version, as **PHCM image**; the details give the header's format, and the vendor is left unnamed. When a region of the [[term:flash-device-map|flash device map]] holds one image, the size is the one the map's entry gives, erased tail included: the entry is the firmware's own statement of the slot. Elsewhere, and in a region holding several images, whose entry gives the size of the whole region and not of any one image, an image runs to its last written byte. A block can hold several images, each on a 4 KiB boundary — the firmware of a second controller, or a second copy. Each then becomes a row of its own, named after its image and its size, for example **ITE8380-EC-V0.00, 192 KB**, while the block itself names none of them — **EC Firmware**, **EC region** or **EC firmware** — and the space between the images remains padding. An image that repeats an earlier one byte for byte is marked **(copy)**; whether the controller uses it as a backup is not documented.
 
@@ -355,14 +355,14 @@ An ITE image with an NDS32 core whose bytes ByteRipper can read is shown with it
 
 @term serial-data
 @name Serial numbers, MAC and licence data
-@short Board-specific data that has to survive a repair — and the places it hides.
+@short Board-specific data that has to be preserved in a repair — and where it is stored.
 
-A clean image from the vendor does not carry this board's serial number, its MAC address or its Windows licence. Moving them over from the old dump is often the whole job, and there is no universal tool for it: it comes down to comparing two images, which is what this app is for.
+A clean image from the vendor does not carry this board's serial number, its MAC address or its Windows licence. Moving them over from the old dump is often the main part of the work, and there is no universal tool for it: it comes down to comparing two images, which is what this app is for.
 
 Where to look:
 
 - **[[term:nvram|NVRAM]]** — most settings, and many serials.
-- **[[term:padding|Padding]] between structures.** On most Intel-based ASUS laptops the serial, the Windows key and a few settings sit in the *second* non-empty padding block of the BIOS region.
+- **[[term:padding|Padding]] between structures.** On most Intel-based ASUS laptops the serial, the Windows key and a few settings are stored in the *second* non-empty padding block of the BIOS region.
 - **`SMBiosFlashData`** — an ASUS structure, GUID `FD44820B-F1AB-41C0-AE4E-0C55556EB9BD`, holding serial information and the MAC address.
 - **[[term:gbe-region|GbE region]]** — the MAC address on boards with an Intel network controller. Not every vendor puts it there.
 - **[[term:slic|SLIC / MSDM]]** — the OEM Windows licence.
@@ -374,7 +374,7 @@ Where to look:
 @name NVRAM
 @short Where the firmware keeps its settings between boots: setup options, boot order, Secure Boot keys.
 
-NVRAM lives in its own area of the BIOS region, in a format that depends on the firmware vendor. ByteRipper reads the common ones — [[term:vss|VSS/VSS2]], AMI's [[term:nvar|NVAR]], Dell's [[term:dvar|DVAR]], FTW, EVSA, FDC and a few vendor-specific stores — and lists the variables in them.
+NVRAM is stored in its own area of the BIOS region, in a format that depends on the firmware vendor. ByteRipper reads the common ones — [[term:vss|VSS/VSS2]], AMI's [[term:nvar|NVAR]], Dell's [[term:dvar|DVAR]], FTW, EVSA, FDC and a few vendor-specific stores — and lists the variables in them.
 
 Two properties of NVRAM are worth noting: the firmware rebuilds most of what it needs when the store is absent, and the store is written on every change rather than only on a firmware update.
 
@@ -424,7 +424,7 @@ A DVAR variable has no name of its own. It is a number, the **Name ID**, within 
 
 Each entry has a state: Storing, Stored, Deleting or Deleted. Only a stored entry holds a variable's current value; the others are earlier values or variables that were deleted, and the tree calls them Invalid, as UEFITool does. An entry that declares a namespace is shown as valid whatever its state, because the declaration remains in force; the value it carries is superseded like any other. On one of the dumps examined, two stores follow each other.
 
-What a Name ID stands for is not published, but the firmware's own Setup pages say it. Dell's Setup driver ties each question whose value it keeps in DVAR to the namespace and the Name ID, and ByteRipper reads those pages from the dump. The row is then called by the question's keyword, such as `AllowBiosDowngrade` — the name Dell's configuration tools know the option by. Its detail list gives the option as the page words it (**Setup option**), the page (**Setup page**), what the stored value means there (**Value in Setup**: ticked or not, or the item chosen from a list) and the page's help text (**Setup help**). The pages are in a compressed volume, so the names appear a few seconds after the dump opens. Variables no page asks about — counters, time stamps, logs — keep the namespace and the number. A dump whose compressed volumes do not decode has no names either. The texts are the firmware's English as compiled; a line the firmware fills in while it runs reads as the placeholder the driver carries.
+What a Name ID stands for is not published, but the firmware's own Setup pages say it. Dell's Setup driver ties each question whose value it keeps in DVAR to the namespace and the Name ID, and ByteRipper reads those pages from the dump. The row is then called by the question's keyword, such as `AllowBiosDowngrade` — the name Dell's configuration tools use for the option. Its detail list gives the option as the page words it (**Setup option**), the page (**Setup page**), what the stored value means there (**Value in Setup**: ticked or not, or the item chosen from a list) and the page's help text (**Setup help**). The pages are in a compressed volume, so the names appear a few seconds after the dump opens. Variables no page asks about — counters, time stamps, logs — keep the namespace and the number. A dump whose compressed volumes do not decode has no names either. The texts are the firmware's English as compiled; a line the firmware fills in while it runs reads as the placeholder the driver carries.
 
 How full a store is, and the earlier values of a variable, are explained under [[term:nvram|NVRAM]].
 
@@ -449,7 +449,7 @@ The detail list gives the fields of the header, which depend on the form of the 
 
 What the fields of a large structure such as `Setup` mean is not stated: the firmware's Setup pages define it, and ByteRipper does not read them for VSS variables.
 
-Related stores you may see in the same area: **FTW** (a fault-tolerant write record, the journal that makes a variable update survive a power cut), **EVSA**, **FDC**, **CMDB** and vendor flash maps. They are different vendors' answers to the same problem.
+Related stores you may see in the same area: **FTW** (a fault-tolerant write record, the journal that protects a variable update against a power loss), **EVSA**, **FDC**, **CMDB** and vendor flash maps. They are different vendors' solutions to the same problem.
 
 Insyde firmware also keeps its default values as VSS stores, but outside every firmware volume: a run of stores in the range that its flash device map declares as **Variable Defaults**. ByteRipper locates them through that map. They contain the values the firmware restores when its settings are reset, not the settings currently in effect.
 
@@ -467,7 +467,7 @@ A board's own identity is held there: the system and baseboard serial numbers, t
 
 Lost fields are not always lost for good. Some vendors — HP and Acer among them — ship service utilities that write the identity again, taking the serial number and the rest off the sticker on the case or on the board. Where no such utility exists, carrying the fields over from the old dump is what is left.
 
-Where the fields sit inside the image is not standardised. Each vendor puts them where it likes and the layout moves between generations, so carrying them over is in general a job of comparing two images.
+Where the fields are located inside the image is not standardised. Each vendor puts them where it likes and the layout moves between generations, so carrying them over is in general a job of comparing two images.
 
 Seven layouts are the exceptions the app reads. Lenovo InsydeH2O firmware keeps these fields in an encoded store of its own, the [[term:lenv|LENV]] blocks ([[topic:lenovo-dmi|Lenovo DMI]]). ASUS laptops on AMI firmware keep them in a [[term:gpnv|GPNV]] store. Acer keeps them in an 8 KiB block in the [[term:padding|padding]] of the BIOS region, the [[term:acer-dmi|Acer DMI]] area. HP keeps them in NVRAM variables of the main [[term:vss|VSS2]] store, [[term:hp-dmi|HP DMI]]. Apple keeps them in the SysF store of the NVRAM, [[term:apple-dmi|Apple DMI]]. Panasonic keeps them in an area with a directory of records in the padding of the BIOS region, [[term:panasonic-dmi|Panasonic DMI]]. InsydeH2O firmware of other vendors — Huawei, Acer, Schenker among them — keeps them as records written over its SMBIOS tables, the `$DMI` store, [[term:insyde-dmi|Insyde DMI]]. Each layout was read off the dumps of machines that use it; none of them has been published.
 
@@ -487,11 +487,11 @@ Seven layouts are the exceptions the app reads. Lenovo InsydeH2O firmware keeps 
 @name Acer DMI
 @short The block in which Acer's firmware keeps what the factory wrote of the machine: the system serial, the motherboard serial, the UUID, the model — in the padding of the BIOS region.
 
-Acer's firmware keeps the machine's identity in an 8 KiB block in the [[term:padding|padding]] of the BIOS region: the system serial number, the motherboard serial, the machine UUID, the model and the product name. There is no fixed address: the block is not in the PDR, it is declared nowhere, and on the laptops at hand it sits at a different address for each model.
+Acer's firmware keeps the machine's identity in an 8 KiB block in the [[term:padding|padding]] of the BIOS region: the system serial number, the motherboard serial, the machine UUID, the model and the product name. There is no fixed address: the block is not in the PDR, it is declared nowhere, and on the laptops at hand it is located at a different address for each model.
 
 The [[topic:tool-uefi|UEFI tool]] finds it by its content: the signature `06 FF FF FF 41 63 65 72` at a fixed offset into the block — the constant `06`, three erased bytes, `Acer` — and the shape of the block: a 22-character serial beginning `N`, a 22-character motherboard serial beginning `NB`, and erased bytes in the rest of the block. Where all of this holds, the tree shows the block as a row, **Acer DMI**, the serial beside the name, and under it a row for each field the block holds, its value beside its name; a click on a field's row outlines its bytes in the dump; where the block is wiped there is nothing left to find, and the row is not shown.
 
-The details list the identity fields under **Entries**, as the block holds them, each a link to its row: the system serial, the motherboard serial, the UUID, the model, and where written the asset tag, the product name and the manufacturing code. Above the table, what the integrity checks found in them: a serial or a motherboard serial that no longer holds the factory pattern — the factory system serials read `00` at offset 7 and `3400` at the end, the factory motherboard serials `1100` at offset 5 —, a UUID that is not a version 1 one or whose variant bit is not set. The block also holds a copy of the last six bytes of the UUID; where the copy no longer reads as the UUID, it has gone stale — the UUID was written after the copy. The block holds no checksums at all, so a change leaves no broken checksum to point at it; what the checks report is all the image says of the change.
+The details list the identity fields under **Entries**, as the block holds them, each a link to its row: the system serial, the motherboard serial, the UUID, the model, and where written the asset tag, the product name and the manufacturing code. Above the table, what the integrity checks found in them: a serial or a motherboard serial that no longer holds the factory pattern — the factory system serials read `00` at offset 7 and `3400` at the end, the factory motherboard serials `1100` at offset 5 —, a UUID that is not a version 1 one or whose variant bit is not set. The block also holds a copy of the last six bytes of the UUID; where the copy no longer reads as the UUID, it is out of date — the UUID was written after the copy. The block holds no checksums at all, so a change leaves no broken checksum to point at it; what the checks report is all the image says of the change.
 
 Acer has not published the layout; it was read off the dumps of the laptops at hand. It is a method of Acer's firmware, not of DMI: other vendors put the same fields elsewhere, and what the app reads of them is named under [[term:dmi|DMI]]. To carry the area to another dump, copy the whole block to the same address.
 
@@ -638,7 +638,7 @@ AMD keeps microcode in the firmware image as well, with no FIT to point at it: o
 
 @term fit
 @name FIT (Firmware Interface Table)
-@short A table of things the CPU must load before executing BIOS code.
+@short A table of components the CPU must load before executing BIOS code.
 
 The FIT is found through a pointer at a fixed address near the top of the flash. Its entries point — by absolute address — at [[term:microcode|microcode updates]], ACMs, Boot Guard manifests and policy records.
 
@@ -655,9 +655,9 @@ This requires the image to end with its Volume Top File. A dump with bytes appen
 @name Reset vector
 @short The address an x86 processor starts executing from: the very top of the address space, `0xFFFFFFF0`.
 
-The top of the address map is wired to the firmware chip, so the first instruction the CPU ever runs comes out of the flash — sixteen bytes from the end of the image, holding a jump into the [[term:sec-phase|Security Phase]]. The [[term:fit|FIT]] pointer sits just below it, at `0xFFFFFFC0`.
+The top of the address map is wired to the firmware chip, so the first instruction the CPU ever runs comes out of the flash — sixteen bytes from the end of the image, holding a jump into the [[term:sec-phase|Security Phase]]. The [[term:fit|FIT]] pointer is located just below it, at `0xFFFFFFC0`.
 
-On a modern board this is no longer the beginning of the story. The [[term:me|Management Engine]] powers up first and only then releases the CPU from reset; the [[term:microcode|microcode]] the FIT names is applied before the reset vector runs; and on a [[term:boot-guard|Boot Guard]] platform an [[term:acm|ACM]] has already run and verified the code the reset vector is part of. The reset vector is early, not first.
+On a modern board this is no longer where the start-up begins. The [[term:me|Management Engine]] powers up first and only then releases the CPU from reset; the [[term:microcode|microcode]] the FIT names is applied before the reset vector runs; and on a [[term:boot-guard|Boot Guard]] platform an [[term:acm|ACM]] has already run and verified the code the reset vector is part of. The reset vector is early, not first.
 
 @see term:fit
 @see term:sec-phase
@@ -666,7 +666,7 @@ On a modern board this is no longer the beginning of the story. The [[term:me|Ma
 @name SEC (Security Phase)
 @short The first UEFI phase: a machine with no working memory yet.
 
-At SEC the system is entirely unconfigured — the CPU is still in 16-bit mode and DRAM is not up. The phase's whole job is to get far enough for the next one: switch to 32-bit, set up temporary memory (usually by using the CPU cache as RAM), map the flash into the address space, verify [[term:pei-phase|PEI]] and hand over.
+At SEC the system is entirely unconfigured — the CPU is still in 16-bit mode and DRAM is not up. The phase's only task is to prepare for the next one: switch to 32-bit, set up temporary memory (usually by using the CPU cache as RAM), map the flash into the address space, verify [[term:pei-phase|PEI]] and hand over.
 
 @see term:reset-vector
 @see term:ibb
@@ -684,7 +684,7 @@ Each PEIM is an [[term:ffs-file|FFS file]] of its own type, which is why the pan
 
 @term dxe-phase
 @name DXE / BDS
-@short The phase where the real drivers run, and the one that picks what to boot.
+@short The phase where the real drivers run, and the one that selects what to boot.
 
 Most of a firmware image by size is DXE drivers: storage, network, graphics, the setup screens, the vendor's own additions. They are discovered in the [[term:volume|volumes]], checked for whether their conditions are met, and run until none are left. Then the Boot Device Select (BDS) driver decides what to boot and starts it.
 
@@ -697,16 +697,16 @@ DXE is the part [[term:boot-guard|Boot Guard]] does not verify directly — see 
 @name Boot Guard
 @short A hardware-rooted check that the early firmware is the one the board vendor signed.
 
-Boot Guard makes the silicon, not the firmware, the thing that decides whether the firmware may run. What it does when a check fails is fixed in the chipset's [[term:otp|fuses]] at the end of manufacturing, and nothing written to the flash can change it.
+With Boot Guard it is the silicon, not the firmware, that decides whether the firmware may run. What it does when a check fails is fixed in the chipset's [[term:otp|fuses]] at the end of manufacturing, and nothing written to the flash can change it.
 
-How a Boot Guard board comes up:
+How a Boot Guard board starts:
 
 1. The [[term:me|Management Engine]] boots from its own on-die ROM, verifies its own firmware, and only then releases the main CPU from reset.
 2. The CPU finds the [[term:fit|FIT]] and applies the [[term:microcode|microcode]] the table names.
 3. The CPU loads the Startup [[term:acm|ACM]] the FIT names and runs it out of cache. The microcode verifies the ACM against a key Intel fused into the processor, so the chain starts with something the silicon already trusts.
 4. The ACM reads the vendor's key hash and the [[term:boot-guard-profile|profile]] out of the chipset's fuses.
 5. The ACM verifies the [[term:key-manifest|Key Manifest]] in the image against that fused hash. This is the link that ties *this* flash to *this* chipset.
-6. The Key Manifest vouches for the key that signs the [[term:boot-policy|Boot Policy]]; the Boot Policy names the ranges of the [[term:ibb|IBB]] and their hashes; the ACM verifies them.
+6. The Key Manifest authenticates the key that signs the [[term:boot-policy|Boot Policy]]; the Boot Policy names the ranges of the [[term:ibb|IBB]] and their hashes; the ACM verifies them.
 7. Only then does the [[term:reset-vector|reset vector]] run, inside code that has already been checked.
 
 The image declares which ranges are covered. The [[topic:tool-uefi|UEFI tool]] counts those **protected ranges** in its summary line.
@@ -720,7 +720,7 @@ The image declares which ranges are covered. The [[topic:tool-uefi|UEFI tool]] c
 @name ACM (Authenticated Code Module)
 @short A small signed module the CPU runs out of its own cache, before there is any usable memory.
 
-An ACM is signed by Intel and verified by the processor's own microcode against a key fused into the CPU. That is what lets it be the first link of a chain of trust: nothing in the flash vouches for it.
+An ACM is signed by Intel and verified by the processor's own microcode against a key fused into the CPU. That is what lets it be the first link of a chain of trust: it is not verified by anything in the flash.
 
 The **Startup ACM** is the one [[term:boot-guard|Boot Guard]] uses. It is named by an entry in the [[term:fit|FIT]], and it has the strictest placement rule of anything in the table — the area it runs from must hold the module and nothing else.
 
@@ -733,7 +733,7 @@ The **Startup ACM** is the one [[term:boot-guard|Boot Guard]] uses. It is named 
 
 The Key Manifest carries the board vendor's public key, and the hash of the key that signs the [[term:boot-policy|Boot Policy]]. The Startup [[term:acm|ACM]] hashes the vendor key in it and compares the result against the value burned into the chipset's [[term:otp|fuses]].
 
-That fused hash is the whole of what the silicon knows about the vendor — one value, set once, never rewritten. It is what makes a signed image belong to a board family rather than to firmware in general.
+That fused hash is all the silicon holds about the vendor — one value, set once, never rewritten. It is what makes a signed image belong to a board family rather than to firmware in general.
 
 ! Replacing the Key Manifest with one signed by a key of your own does not work: your key hashes to something else, and the fused value cannot be changed to match it. Only the manufacturer's original bytes, written back, restore it.
 
@@ -744,7 +744,7 @@ That fused hash is the whole of what the silicon knows about the vendor — one 
 @name Boot Policy Manifest (BPM)
 @short What exactly is protected: the ranges of the boot block, and their hashes.
 
-The Boot Policy names the ranges that make up the [[term:ibb|Initial Boot Block]] and records a hash for each, so the [[term:acm|ACM]] can verify precisely those bytes. It is signed by a key the [[term:key-manifest|Key Manifest]] vouches for, which is how it inherits the trust the fuses started.
+The Boot Policy names the ranges that make up the [[term:ibb|Initial Boot Block]] and records a hash for each, so the [[term:acm|ACM]] can verify precisely those bytes. It is signed by a key the [[term:key-manifest|Key Manifest]] authenticates, and so the chain of trust that begins in the fuses extends to it.
 
 The protected ranges the [[topic:tool-uefi|UEFI tool]] counts are the ones this manifest declares.
 
@@ -768,7 +768,7 @@ This is why a tool marks some ranges as protected and others not, and why the sa
 @name Boot Guard profile
 @short What the board does when verification fails — fused into the chipset, not stored in the image.
 
-Three independent things, and the names are built out of them:
+Three independent functions, and the names are built out of them:
 
 - **Verified boot (V)** — the firmware is checked against the signature and refused if it does not match.
 - **Measured boot (M)** — the firmware is hashed into the TPM, so something later can notice that it changed. On its own it stops nothing.
@@ -783,20 +783,20 @@ The profiles as they are usually written:
 - `FVE` — verified boot, immediate shutdown.
 - `FVME` — verified and measured, immediate shutdown.
 
-No tool can pull the *burned* value out of the silicon of a [[term:pch|chipset]] already installed on a board, ByteRipper included: it lives in the [[term:otp|fuses]], and nothing in the image says what a particular part was fused with.
+No tool can pull the *burned* value out of the silicon of a [[term:pch|chipset]] already installed on a board, ByteRipper included: it is stored in the [[term:otp|fuses]], and nothing in the image says what a particular part was fused with.
 
 What an image can say is what it will burn into a new [[term:pch|chipset]] that has never been installed on a board. That is the case after a [[term:pch|hub]] is replaced: the profile and the vendor's key hash are configuration that Intel's image tool wrote into the [[term:me-region|ME region]], and whether they are committed the first time the board is powered is a setting beside them. ByteRipper reads both out of an image — the profile and the key hash — in its ME Analyzer, beside the [[term:boot-policy|protected ranges]] the image declares.
 
-! A board on `VM` boots with a modified boot block. That is exactly why a modification that "worked" on one machine bricks the next one — the profile is a property of the board, not of the image.
+! A board on `VM` boots with a modified boot block. That is why a modification that worked on one machine can stop the next one from starting — the profile is a property of the board, not of the image.
 
 @see term:boot-guard
 @see term:otp
 
 @term secure-boot
 @name Secure Boot
-@short A different thing from Boot Guard: the firmware checking the operating system's loader.
+@short Not the same as Boot Guard: the firmware checking the operating system's loader.
 
-Secure Boot is part of the UEFI specification and lives in [[term:nvram|NVRAM]] as a set of databases:
+Secure Boot is part of the UEFI specification and is stored in [[term:nvram|NVRAM]] as a set of databases:
 
 - **db** — the authorized image database: keys and hashes of loaders that may run.
 - **dbx** — the forbidden image database, the revocation list.
@@ -825,7 +825,7 @@ The Boot Guard ranges name the top block. With Top Swap set, the chipset maps th
 
 @term vscc
 @name VSCC table
-@short The list of flash chips the descriptor knows how to drive.
+@short The list of flash chips the descriptor supports.
 
 "Vendor Specific Component Capabilities": for each supported chip, the commands and timings the chipset should use with it. If a board was repaired with a flash chip whose ID is not in this table, the on-board flashing path may not work — an external programmer still will.
 
@@ -885,9 +885,9 @@ The body is a postfix expression: `PUSH` a GUID, combine the values with `AND`, 
 
 @term dxe
 @name DXE
-@short Driver Execution Environment: the phase after PEI in which DXE drivers install protocols and the boot services come up.
+@short Driver Execution Environment: the phase after PEI in which DXE drivers install protocols and the boot services become available.
 
-The DXE Core is a driver itself. The dispatcher walks the DXE firmware volume, evaluates each driver's dependency expression against the protocols installed so far, and calls the driver when it is true. What a driver publishes is a protocol: a GUID and a table of functions, the DXE counterpart of a PPI. [[topic:pei-dxe]] has the whole chain.
+The DXE Core is a driver itself. The dispatcher goes through the DXE firmware volume, evaluates each driver's dependency expression against the protocols installed so far, and calls the driver when it is true. What a driver publishes is a protocol: a GUID and a table of functions, the DXE counterpart of a PPI. [[topic:pei-dxe]] has the whole chain.
 
 @see term:dxe-driver
 @see term:protocol

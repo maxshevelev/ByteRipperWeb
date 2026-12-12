@@ -110,3 +110,29 @@ describe("the usage statistics, the app's side", () => {
     expect(toolRoute()).toBe("menu");
   });
 });
+
+describe("a toolbar button, in the statistics", () => {
+  // @upstream ByteRipperTests/UsageStatisticsTests.swift#UsageStatisticsTests.testAToolbarButtonCountsAsItsCommandFromTheToolbar
+  it("counts as its command from the toolbar, and the Annotations button as the window opened", async () => {
+    const { recordToolbarCommand } = await import("@/ui/shell/toolbarState");
+    const sink = configured();
+    recordToolbarCommand("notes");
+    expect(sink.captured).toEqual([
+      ["command_used", { command: "menu.window.notes", via: "toolbar" }],
+      ["note_action", { action: "window_opened" }],
+    ]);
+  });
+
+  // @upstream ByteRipperTests/UsageStatisticsTests.swift#UsageStatisticsTests.testAToolbarActionIsNamedByTheMenuBarsCommand
+  it("is named by the menu bar's command, and one no command shares is not counted", async () => {
+    const { recordToolbarCommand } = await import("@/ui/shell/toolbarState");
+    const sink = configured();
+    recordToolbarCommand("back");
+    recordToolbarCommand("wordSize");
+    recordToolbarCommand("agent");
+    recordToolbarCommand("menu");
+    expect(sink.captured).toEqual([
+      ["command_used", { command: "menu.view.back", via: "toolbar" }],
+    ]);
+  });
+});

@@ -1,4 +1,4 @@
-@source-sha 270fda55a5e271d17ddf2f55f514667438f909a4a0baa2ba51bf4d609a3d40b8
+@source-sha b5e5e9d745accbf7f55c26957e7565692199e08be424844ce97e9129307e37c4
 # Anmerkungen
 
 > Kurze Vermerke zu Stellen in einer Datei, angelegt vom Benutzer oder von einem verbundenen Agenten. Eine Anmerkung wird über den Bytes gezeigt und in einem eigenen Bereich aufgeführt.
@@ -19,11 +19,11 @@ Ein Knoten der **UEFI-Struktur** wird ebenso annotiert: mit der rechten Maustast
 
 Legt der Agent eine Anmerkung an, während [[edition:der Bereich eingeklappt ist oder gerade mit der ersten Anmerkung entsteht, zeigt die Pille||das Fenster **Anmerkungen** nicht vorn steht, zeigt die Taste **Anmerkungen** jedes Fensters]] eine runde Plakette in Violett, der Farbe der Anmerkungen des Agenten, mit der Zahl der noch nicht angesehenen Anmerkungen. Die Plakette verschwindet, sobald [[edition:der Bereich angehoben wird; eine Anmerkung, die bei angehobenem Bereich entsteht,||das Fenster nach vorn kommt; eine Anmerkung, die entsteht, während es vorn steht,]] gilt als angesehen.
 
-Der Bereich zeigt alle Anmerkungen in allen Dateien, geöffnet oder nicht, als Karten in so vielen Spalten, wie das Fenster breit ist. Eine Karte ist so gezeichnet wie die Anmerkung über dem Dump, in der Farbe ihres Urhebers; eine Karte des Agenten trägt vor dem Titel das Agentensymbol (einen Stecker), eine von Hand angelegte einen Stift. Ein Klick auf den Stift öffnet Titel und Erläuterung zum Bearbeiten; **Sichern** übernimmt die Änderung, die Stelle bleibt dieselbe. Eine Karte enthält:
+Der Bereich zeigt alle Anmerkungen in allen Dateien, geöffnet oder nicht, als Karten in so vielen Spalten, wie das Fenster breit ist. Eine Karte ist so gezeichnet wie die Anmerkung über dem Dump, in der Farbe ihres Urhebers; eine Karte des Agenten zeigt vor dem Titel das Agentensymbol (einen Stecker), eine von Hand angelegte einen Stift. Ein Klick auf den Stift öffnet Titel und Erläuterung zum Bearbeiten; **Sichern** übernimmt die Änderung, die Stelle bleibt dieselbe. Eine Karte enthält:
 
 - den Titel und ein ✕ auf der Ecke der Karte;
 - den Dateinamen mit einem Punkt davor: gefüllt, solange die Datei geöffnet ist, hohl, solange sie es nicht ist;
-- den Knoten der **UEFI-Struktur**, in dem die Stelle liegt, mit seinem übergeordneten Knoten, so wie die Ergebnisse der Inhaltssuche ihn benennen — als Link, der die Stelle zeigt. Vor dem Knoten trägt eine Stelle in entpackten oder dekodierten Bytes Plaketten mit den Codecs, die die Bytes durchlaufen haben (`LZMA`, `XOR C0`), wie im Kopf eines Fragment-Bereichs. In einer Datei ohne Firmware-Baum stehen dort stattdessen die Adressen;
+- den Knoten der **UEFI-Struktur**, in dem die Stelle liegt, mit seinem übergeordneten Knoten, so wie die Ergebnisse der Inhaltssuche ihn benennen — als Link, der die Stelle zeigt. Vor dem Knoten zeigt eine Stelle in entpackten oder dekodierten Bytes Plaketten mit den Codecs, die die Bytes durchlaufen haben (`LZMA`, `XOR C0`), wie im Kopf eines Fragment-Bereichs. In einer Datei ohne Firmware-Baum stehen dort stattdessen die Adressen;
 - die ganze Erläuterung;
 - die zugehörigen Anmerkungen — etwa ein Zeiger und sein Ziel oder eine Prüfsumme und die Daten, über die sie gebildet wird —, jede als Link auf ihre Karte. Über dem Dump folgen sie auf die Erläuterung, nach **Zugehörige Anmerkungen:**.
 

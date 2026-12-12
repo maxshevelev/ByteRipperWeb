@@ -1,9 +1,9 @@
-@source-sha fcfefb578998c9c830e92b2a2f0dafe9da90385342d7222a38ad6ca63e877393
+@source-sha 5217917cf22af221d823d4b9259fb00c4047551ded804c126237f898e3cac606
 @term me
 @name Intel ME / CSME
 @short Ein kleiner Prozessor im Chipsatz, mit eigener Firmware in einer eigenen Flash-Region.
 
-Die Management Engine — auf neueren Plattformen die Converged Security and Management Engine — läuft unabhängig von der Haupt-CPU, startet vor ihr und kümmert sich um Energieverwaltung, Provisioning, Firmware-TPM und Verwaltungsfunktionen des Herstellers.
+Die Management Engine — auf neueren Plattformen die Converged Security and Management Engine — läuft unabhängig von der Haupt-CPU, startet vor ihr und übernimmt Energieverwaltung, Provisioning, Firmware-TPM und Verwaltungsfunktionen des Herstellers.
 
 Ihre Firmware liegt in der [[term:me-region|ME-Region]] desselben SPI-Chips wie das BIOS, in einem völlig anderen Format. Alles Weitere in diesem Glossar ist ein Teil dieses Formats.
 
@@ -59,7 +59,7 @@ Manche Tags sind gut verstanden und benannt; der Rest erscheint mit seiner Numme
 @name SVN (Security Version Number)
 @short Ein Zähler, der nur steigt, damit alte Firmware nicht zurückkann.
 
-Behebt Intel ein Sicherheitsproblem, trägt die korrigierte Firmware ein höheres SVN. Die Plattform merkt sich das höchste je gesehene SVN und weist alles Niedrigere ab — das ist Anti-Rollback.
+Behebt Intel ein Sicherheitsproblem, hat die korrigierte Firmware ein höheres SVN. Die Plattform merkt sich das höchste je gesehene SVN und weist alles Niedrigere ab — das ist Anti-Rollback.
 
 Das erklärt, warum ein Downgrade ohne Fehlermeldung scheitern kann: Das Image ist in Ordnung, und die Plattform nimmt es dennoch nicht an. **TCB SVN** ist dasselbe für die Trusted Computing Base.
 
@@ -70,7 +70,7 @@ Das erklärt, warum ein Downgrade ohne Fehlermeldung scheitern kann: Das Image i
 @name ARB SVN (Anti-Rollback SVN)
 @short Der Anti-Rollback-Zähler, so wie das Image ihn angibt.
 
-Der Wert, den die Firmware für die unter [[term:svn|SVN]] beschriebene Prüfung mitbringt. Wer Firmware zwischen Platinen bewegt: ein ARB SVN unter dem, was die Zielplatine bereits vermerkt hat, ist Firmware, die diese Platine nicht annimmt.
+Der Wert, den die Firmware für die unter [[term:svn|SVN]] beschriebene Prüfung enthält. Wer Firmware zwischen Platinen bewegt: ein ARB SVN unter dem, was die Zielplatine bereits vermerkt hat, ist Firmware, die diese Platine nicht annimmt.
 
 @see term:svn
 
@@ -78,7 +78,7 @@ Der Wert, den die Firmware für die unter [[term:svn|SVN]] beschriebene Prüfung
 @name VCN (Version Control Number)
 @short Ein Zähler für Konfigurationskompatibilität, getrennt von der Version.
 
-Das VCN sagt, ob sich das **Format der Konfiguration** geändert hat. Ein Update mit anderem VCN kann die alte Konfiguration nicht einfach übernehmen — die Einstellungen müssen neu entstehen.
+Das VCN gibt an, ob sich das **Format der Konfiguration** geändert hat. Ein Update mit anderem VCN kann die alte Konfiguration nicht einfach übernehmen — die Einstellungen müssen neu entstehen.
 
 Praktisch: zwei Images derselben Version mit verschiedenem VCN sind nicht so austauschbar, wie man erwarten würde.
 
@@ -90,7 +90,7 @@ Praktisch: zwei Images derselben Version mit verschiedenem VCN sind nicht so aus
 
 MFS ist ein seitenweise organisierter Bereich mit Dateien — Konfiguration der Engine, provisionierte Werte, Protokolle und Zustand. ByteRipper läuft die Seiten ab, setzt die Chunks zusammen und führt die Dateien auf, die bekannten mit Namen.
 
-Das ist der Teil einer ME-Region, der **platinenspezifisch** ist: zwei Platinen mit derselben Firmware-Version haben verschiedene MFS-Inhalte. Eine ME-Region vom Spender bringt dessen MFS mit.
+Das ist der Teil einer ME-Region, der **platinenspezifisch** ist: zwei Platinen mit derselben Firmware-Version haben verschiedene MFS-Inhalte. Eine ME-Region vom Spender enthält dessen MFS.
 
 @see term:efs
 @see topic:recipe-board-data
@@ -99,7 +99,7 @@ Das ist der Teil einer ME-Region, der **platinenspezifisch** ist: zwei Platinen 
 @name EFS (Extended File System)
 @short Das Gegenstück zu [[term:mfs|MFS]] in der neueren Aufteilung, als eigene Partition.
 
-Ab CSME 15 ist die Konfiguration in eigene Flash-Partitionen gewandert — EFS und `FITC` für den vom Hersteller einstellbaren Teil — statt in einem Modulrumpf zu liegen. Die Rolle ist dieselbe: die Dateien und Einstellungen der Engine.
+Ab CSME 15 ist die Konfiguration in eigene Flash-Partitionen ausgelagert — EFS und `FITC` für den vom Hersteller einstellbaren Teil — statt in einem Modulrumpf zu liegen. Die Rolle ist dieselbe: die Dateien und Einstellungen der Engine.
 
 @see term:mfs
 @see term:fitc
@@ -119,7 +119,7 @@ Die Namen dieser Einstellungen — und Wendungen wie „OEM configurable“ und 
 @name OEM-Konfiguration
 @short Die Engine-Einstellungen des Platinenherstellers, als Einträge im Image.
 
-Per Definition platinenspezifisch: hier hat der Hersteller gesagt, was die Engine auf genau dieser Platine tun soll. Vom Spender übernommen, übernimmt man dessen Entscheidungen.
+Per Definition platinenspezifisch: hier hat der Hersteller festgelegt, was die Engine auf genau dieser Platine tun soll. Vom Spender übernommen, übernimmt man dessen Entscheidungen.
 
 @see term:fitc
 @see topic:recipe-board-data
@@ -137,7 +137,7 @@ Eine ME-Region besteht überwiegend aus Firmware, die Intel geschrieben hat und 
 
 Ein Teil davon beschreibt das *Board*: wie viele SPI-Chips, welche Funktionen der Engine freigegeben sind, was die Plattform darf. Ein Teil beschreibt die *Maschine* — das hat die Engine geschrieben, nachdem sie gelaufen war.
 
-Diese Zweiteilung ist der Grund, warum eine ME-Region von einem Spender nicht einfach austauschbar ist. Sie trägt die Antworten des Spenders auf beide Arten von Frage.
+Diese Zweiteilung ist der Grund, warum eine ME-Region von einem Spender nicht einfach austauschbar ist. Sie enthält die Antworten des Spenders auf beide Arten von Fragen.
 
 @see term:file-system-state
 @see topic:recipe-board-data
@@ -146,13 +146,13 @@ Diese Zweiteilung ist der Grund, warum eine ME-Region von einem Spender nicht ei
 @name File System State
 @short Wie weit das eigene Dateisystem der Engine eingerichtet ist: Unconfigured, Configured oder Initialized.
 
-Das [[term:mfs|MFS]]- oder [[term:efs|EFS]]-Volume ist das Dateisystem der Engine. Woraus es besteht, sagt, wie weit dieses Abbild von der Stock-Firmware entfernt ist, die Intel ausliefert, und das [[topic:tool-me|ME-Werkzeug]] zeigt es als eine Zeile.
+Das [[term:mfs|MFS]]- oder [[term:efs|EFS]]-Volume ist das Dateisystem der Engine. Sein Inhalt zeigt, wie weit dieses Abbild von der Stock-Firmware entfernt ist, die Intel ausliefert, und das [[topic:tool-me|ME-Werkzeug]] zeigt es als eine Zeile.
 
-- **Unconfigured** — nichts im Volume sagt, dass es überhaupt eingerichtet wurde. Ein sauberes Abbild, so wie es von Intel kommt.
+- **Unconfigured** — nichts im Volume weist darauf hin, dass es überhaupt eingerichtet wurde. Ein sauberes Abbild, so wie es von Intel kommt.
 - **Configured** — die Einstellungen des Herstellers sind da: Dateien der OEM Configuration oder des Home-Verzeichnisses im Volume oder eine Konfigurationspartition im Abbild. Der Boardhersteller hat seine Antworten geschrieben; die Engine muss dafür nie gelaufen sein.
 - **Initialized** — im Volume liegen die Low-Level-Dateien, die die Engine sich selbst anlegt. Das Dateisystem wurde an Ort und Stelle initialisiert.
 
-Warum das zählt, bevor Sie etwas auf ein Board schreiben: Die Zeile sagt, welche Art von Abbild Sie in der Hand haben. Eine Stock-Region von Intel ist Unconfigured und trägt überhaupt keine Boardeinstellungen; ein Dump von einer laufenden Maschine ist Initialized und trägt deren Einstellungen. Das eine dorthin zu setzen, wo das andere hingehört, ist genau der Weg zu einem Board ohne eigene oder mit fremden Einstellungen.
+Warum das zählt, bevor Sie etwas auf ein Board schreiben: Die Zeile zeigt, welche Art von Abbild vorliegt. Eine Stock-Region von Intel ist Unconfigured und enthält überhaupt keine Boardeinstellungen; ein Dump von einer laufenden Maschine ist Initialized und enthält deren Einstellungen. Das eine dorthin zu setzen, wo das andere hingehört, ist genau der Weg zu einem Board ohne eigene oder mit fremden Einstellungen.
 
 ! Dass eine saubere Region Unconfigured ist, ist kein Fehler. So soll sie ankommen; gefüllt wird sie danach vom Werkzeug des Herstellers und dann von der Engine selbst.
 
@@ -167,7 +167,7 @@ Intel hat es für ein US-Regierungsprogramm eingebaut, die High Assurance Platfo
 
 Die Engine startet weiterhin und prüft weiterhin ihre eigene Firmware. Das Bit hält sie nur davon ab, weiterzugehen.
 
-ByteRipper zeigt es in den Details des [[term:flash-descriptor|Deskriptors]] als eigene Zeile: **HAP-Bit** ab Sunrise Point (ME 11), **AltMeDisable-Bit** von Ibex Peak bis Wildcat Point, **ICH_MeDisable-Bit** bei ICH8 – ICH10. Intel dokumentiert seine Position nicht. Welches Wort und welches Bit es trägt, ist dem ifdtool aus coreboot und me_cleaner entnommen, den Werkzeugen, die es setzen; für Bay Trail nennt keines der beiden eines, und die Zeile entfällt. Ein gesetztes Bit wird hervorgehoben: Es ist der Grund, warum eine ME mit sonst intakter Region nicht läuft.
+ByteRipper zeigt es in den Details des [[term:flash-descriptor|Deskriptors]] als eigene Zeile: **HAP-Bit** ab Sunrise Point (ME 11), **AltMeDisable-Bit** von Ibex Peak bis Wildcat Point, **ICH_MeDisable-Bit** bei ICH8 – ICH10. Intel dokumentiert seine Position nicht. In welchem Wort und an welcher Bitposition es liegt, ist dem ifdtool aus coreboot und me_cleaner entnommen, den Werkzeugen, die es setzen; für Bay Trail nennt keines der beiden eine Position, und die Zeile entfällt. Ein gesetztes Bit wird hervorgehoben: Es ist der Grund, warum eine ME mit sonst intakter Region nicht läuft.
 
 ! Dieses Bit zu setzen ist keine Reparatur. Ein Board mit tatsächlich beschädigter ME-Region kommt meist gar nicht hoch, und die Engine abzuschalten ändert daran nichts.
 
@@ -182,7 +182,7 @@ Mit aktiviertem PTT zeigt die Engine dem Betriebssystem ein TPM. Auf den meisten
 
 PTT kann am Werk auch dauerhaft in den [[term:otp|Fuses]] des Chipsatzes abgeschaltet werden.
 
-! Bevor Sie die ME-Region einer Maschine mit verschlüsselter Platte anfassen, fragen Sie nach dem Wiederherstellungsschlüssel. Danach ist es zu spät.
+! Bevor Sie die ME-Region einer Maschine mit verschlüsselter Platte verändern, fragen Sie nach dem Wiederherstellungsschlüssel. Danach ist es zu spät.
 
 @see term:me
 @see topic:bench-safety
@@ -191,7 +191,7 @@ PTT kann am Werk auch dauerhaft in den [[term:otp|Fuses]] des Chipsatzes abgesch
 @name AMT
 @short „Active Management Technology“ — Fernwartung durch die Engine, unabhängig vom Betriebssystem.
 
-AMT ist die Funktion, um die herum die Management Engine überhaupt gebaut wurde: Eine Administration erreicht die Maschine über das Netz, während sie ausgeschaltet oder ihr Betriebssystem tot ist. Sie findet sich auf Geschäftsmodellen, und was dafür eingerichtet wird, gehört zu dem, was die Engine im [[term:mfs|MFS]] hält.
+AMT ist die Funktion, um die herum die Management Engine überhaupt gebaut wurde: Ein Administrator erreicht die Maschine über das Netz, auch wenn sie ausgeschaltet ist oder ihr Betriebssystem nicht mehr läuft. Sie findet sich auf Geschäftsmodellen, und was dafür eingerichtet wird, gehört zu dem, was die Engine im [[term:mfs|MFS]] hält.
 
 @see term:me
 @see term:mfs
@@ -210,7 +210,7 @@ Welche davon eine Plattform tatsächlich umsetzt, hängt von ihrem Aufbau ab. Da
 
 @term mfs-backup
 @name MFS-Sicherung (`MFSB`)
-@short Eine Ersatzkopie des Dateisystems, um sich von einem beschädigten zu erholen.
+@short Eine Ersatzkopie des Dateisystems, mit der sich ein beschädigtes wiederherstellen lässt.
 
 Ein Bereich, der mit der Kennung `MFSB` statt mit einem Seiten-Tag beginnt. Dass es ihn gibt, ist normal. Beginnt dagegen der **eigentliche** MFS-Bereich mit dieser Kennung, ist das Volume in einem ungewöhnlichen oder beschädigten Zustand.
 
@@ -220,7 +220,7 @@ Ein Bereich, der mit der Kennung `MFSB` statt mit einem Seiten-Tag beginnt. Dass
 @name Integritätstabelle
 @short Hashes und Zähler, an denen die Engine eine hinter ihrem Rücken geänderte Datei erkennt.
 
-Jede geschützte Datei im [[term:mfs|Dateisystem]] hat einen Eintrag mit dem Hash, den sie haben sollte, samt Nonce und einem [[term:anti-replay|Anti-Replay]]-Zähler. Die Engine prüft ihn, bevor sie der Datei traut.
+Jede geschützte Datei im [[term:mfs|Dateisystem]] hat einen Eintrag mit dem Hash, den sie haben sollte, samt Nonce und einem [[term:anti-replay|Anti-Replay]]-Zähler. Die Engine prüft ihn, bevor sie die Datei verwendet.
 
 Der Hash ist ein **geschlüsselter** HMAC, und Flags in derselben Tabelle halten fest, ob die Datei zusätzlich verschlüsselt ist: Integrität und Vertraulichkeit werden getrennt und mit getrennten Schlüsseln geschützt. Veröffentlichte Untersuchungen des Dateisystems beschreiben vier davon — je ein Intel- und ein Nicht-Intel-Schlüssel für jeden der beiden Zwecke —, abgeleitet aus der [[term:svn|SVN]] und aus einem Root-Geheimnis in den Fuses des Chipsatzes, das für den einzelnen Baustein eindeutig ist ([[web:https://blackhat.com/docs/eu-17/materials/eu-17-Sklyarov-Intel-ME-Flash-File-System-Explained-wp.pdf|Intel ME: Flash File System Explained]]).
 
@@ -232,7 +232,7 @@ Ein im ME-Dateisystem geänderter Wert wird deshalb nicht verwendet: Die Änderu
 
 @term anti-replay
 @name Anti-Replay
-@short Schutz davor, alte, aber gültige Daten wieder unterzuschieben.
+@short Schutz davor, alte, aber gültige Daten wieder einzuspielen.
 
 Eine Signatur oder ein Hash beweist, dass Bytes nicht verändert wurden — ein **alter** Satz Bytes ist aber ebenso unverändert. Anti-Replay fügt einen Zähler hinzu, den die Engine mitführt, sodass ein früherer Zustand sich nicht wiederherstellen lässt.
 
@@ -301,7 +301,7 @@ Manche Images sind gar keine Chipsatz-Engine-Firmware, sondern Firmware für ein
 @name Option-ROM (OROM)
 @short Firmware eines Geräts, die die Plattform während des Starts ausführt.
 
-Ein Option-ROM ist ein kleines Stück Code, das ein Gerät mitbringt, damit die Plattform es vor dem Laden eines Betriebssystems nutzen kann: ein RAID-Controller, ein Netzwerk-Boot-ROM, ein Grafik-BIOS. In Firmware-Images tauchen sie als eigene Abbilder mit eigenen Headern auf.
+Ein Option-ROM ist ein kleines Stück Code, das ein Gerät enthält, damit die Plattform es vor dem Laden eines Betriebssystems nutzen kann: ein RAID-Controller, ein Netzwerk-Boot-ROM, ein Grafik-BIOS. In Firmware-Images erscheinen sie als eigene Abbilder mit eigenen Headern.
 
 @term mme
 @name `$MME`-Verzeichnis
@@ -342,6 +342,6 @@ Ein Pre-Production-Image in einer Kundenmaschine ist ungewöhnlich und einen Ver
 
 @term redundant-copy
 @name Redundante Kopie
-@short Das Image trägt zwei Kopien einer Partition, damit ein missglücktes Update zurückkann.
+@short Das Image enthält zwei Kopien einer Partition, damit ein fehlgeschlagenes Update rückgängig gemacht werden kann.
 
 Normal auf Plattformen, die Updates im Feld unterstützen. Wer das weiß, versteht, warum ein Vergleich zweier Dumps zwei fast gleiche große Blöcke zeigt.

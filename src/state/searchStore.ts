@@ -1,3 +1,4 @@
+import type { FoundEncoding, SmartAs } from "@/core/analytics/analyticsEvent";
 import type { DiffEdit } from "@/core/diff/diffEngine";
 import { type FindRange, type SearchDirection, sameRange } from "@/core/find/findContent";
 import { FindIndexer } from "@/core/find/findIndexer";
@@ -13,6 +14,7 @@ import {
   encodingTitle,
   foldingFor,
   parsePattern,
+  patternHasHoles,
   patternHexText,
   SEARCH_ENCODINGS,
   type SearchEncoding,
@@ -415,6 +417,11 @@ export function resultsFor(state: SearchState, pane: PaneId): PaneResults {
 
 /** Replaces part of one pane's results, leaving every other pane's alone. */
 function updateResults(pane: PaneId, patch: Partial<PaneResults>): void {
+  // The results table coming up is counted where it comes up, whichever way it was asked for.
+  // @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.presentSearchResults
+  if (patch.resultsShown === true && !resultsFor(searchStore.getSnapshot(), pane).resultsShown) {
+    recordUsage({ kind: "searchResults", action: "shown" });
+  }
   searchStore.update((state) => ({
     ...state,
     results: { ...state.results, [pane]: { ...resultsFor(state, pane), ...patch } },
@@ -590,9 +597,61 @@ export function runSearch(
     stepSearch(direction, surface);
     return;
   }
-  // A new search, not a step: its kind, never its text.
-  recordUsage({ kind: "findUsed", findKind: state.smart ? "smart" : "pattern" });
-  startSearch({ query, direction, surface });
+  // A new search, not a step.
+  const settled = typeof attempts === "string" ? undefined : countNewSearch(state.smart, attempts);
+  startSearch({ query, direction, surface, ...(settled !== undefined ? { settled } : {}) });
+}
+
+/**
+ * Counts a new search from the bar — its kind, never its text. A search of bytes is counted at
+ * once; Smart Search once it knows what the text was taken as and where it was found, by the
+ * function returned, which the pass calls as it settles.
+ *
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.countNewSearch
+ */
+function countNewSearch(
+  smart: boolean,
+  attempts: readonly Attempt[]
+): ((found: SearchEncoding | undefined) => void) | undefined {
+  if (!smart) {
+    const first = attempts[0];
+    recordUsage({
+      kind: "findUsed",
+      findKind: "pattern",
+      masked: first !== undefined && patternHasHoles(first.pattern),
+    });
+    return undefined;
+  }
+  return (found) => {
+    const tried = attempts[0];
+    recordUsage({
+      kind: "findUsed",
+      findKind: "smart",
+      smartAs: smartAs(found ?? (tried === undefined ? undefined : attemptEncoding(tried))),
+      encoding: found === undefined ? "none" : foundEncoding(found),
+    });
+  };
+}
+
+/**
+ * What Smart Search took its text as, by the encoding of its attempt.
+ *
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.smartAs
+ */
+function smartAs(encoding: SearchEncoding | undefined): SmartAs {
+  return encoding === "hex" ? "hex" : encoding === "guid" ? "guid" : "text";
+}
+
+/** @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.foundEncoding */
+function foundEncoding(encoding: SearchEncoding): FoundEncoding {
+  switch (encoding) {
+    case "utf16LE":
+      return "utf16le";
+    case "utf16BE":
+      return "utf16be";
+    default:
+      return encoding;
+  }
 }
 
 /**
@@ -623,6 +682,11 @@ export function startSearch(options: {
    * what is already kept elsewhere is the problem the favourites solve.
    */
   readonly recordHistory?: boolean;
+  /**
+   * Hears the encoding of the attempt that found something, or undefined when none did — not a
+   * pass cancelled before it ends.
+   */
+  readonly settled?: (found: SearchEncoding | undefined) => void;
 }): void {
   // A plate reports a search, so it goes the moment another one starts.
   dismissNotice();
@@ -704,10 +768,14 @@ export function startSearch(options: {
     (outcome) => {
       if (paneState(pane) === undefined) return;
       switch (outcome.kind) {
-        case "found":
+        case "found": {
+          const found = attempts[outcome.index];
+          options.settled?.(found === undefined ? undefined : attemptEncoding(found));
           adoptAttempt(surface, pane, attempts[outcome.index], outcome.wrapped, direction, goal);
           break;
+        }
         case "nothing":
+          options.settled?.(undefined);
           reportNothingFound(attempts, pane);
           break;
         case "cancelled":
@@ -802,13 +870,23 @@ export function toggleSearchResults(query: string, surface: SurfaceId = frontSur
     updateResults(pane, { resultsShown: true });
     return;
   }
+  // Not searched yet: a new search all the same, and counted as one.
+  const settled = countNewSearch(state.smart, attempts);
   const only = attempts.length === 1 ? attempts[0] : undefined;
   if (only === undefined) {
-    startSearch({ query, surface, pane, goal: "list" });
+    startSearch({
+      query,
+      surface,
+      pane,
+      goal: "list",
+      ...(settled !== undefined ? { settled } : {}),
+    });
     return;
   }
   dismissNotice();
   const encoding = attemptEncoding(only);
+  // With one encoding to try, it is the one the search is in.
+  settled?.(encoding);
   updateResults(pane, {
     status: "searching",
     foundEncoding: encoding,
@@ -943,6 +1021,8 @@ export function stepSearch(direction: SearchDirection, surface: SurfaceId = fron
   const finder = finders.get(pane);
   const slot = paneState(pane);
   if (finder?.matches === undefined || slot === undefined) return;
+  // @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.runSearch
+  recordUsage({ kind: "findStep", direction: direction === "forward" ? "next" : "previous" });
   const results = resultsFor(searchStore.getSnapshot(), pane);
   const { selection, caret } = slot.document;
   const matches = finder.matches;

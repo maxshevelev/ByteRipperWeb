@@ -17,6 +17,7 @@ import {
 import { type AgentToolStats, addToStats } from "@/core/agent/agentToolCatalogue";
 import type { Json } from "@/core/agent/json";
 import type { AgentServerInfo } from "@/core/agent/mcpProtocol";
+import { type AgentClient, agentClient } from "@/core/analytics/analyticsEvent";
 
 // The timers the service keeps time with, which the core's ES2023 lib does not declare: they exist
 // in every place it runs — a page, and the shell's main process.
@@ -140,6 +141,8 @@ export class AgentHost {
   private logNow: AgentHostLog = { log: [], toolStats: {} };
   private activityEnd: unknown;
   private readonly callListeners = new Set<(record: AgentCallRecord) => void>();
+  /** Finished calls not yet taken for the usage statistics, by tool and client (`usageCalls`). */
+  private usageCallsNow = new Map<string, { tool: string; client: AgentClient; calls: number }>();
 
   /**
    * @param changed told whenever the status or the log has changed, with which
@@ -323,8 +326,41 @@ export class AgentHost {
       log,
     };
     this.changed("log");
-    if (!running) for (const listener of this.callListeners) listener(record);
+    if (!running) {
+      this.countUsageCall(record);
+      for (const listener of this.callListeners) listener(record);
+    }
     this.noteActivity();
+  }
+
+  /**
+   * A finished call, counted for the usage statistics' summary: the tool's name and the client's
+   * kind, nothing the call read or answered.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.record
+   * @upstream-differs counted here and taken by a page (`usageCalls`): the service runs in the
+   * shell's main process, and the statistics are sent from the pages
+   */
+  private countUsageCall(record: AgentCallRecord): void {
+    const client = agentClient(record.client);
+    const key = `${record.tool} ${client}`;
+    const held = this.usageCallsNow.get(key);
+    if (held !== undefined) held.calls += 1;
+    else if (this.usageCallsNow.size < 1000) {
+      this.usageCallsNow.set(key, { tool: record.tool, client, calls: 1 });
+    }
+  }
+
+  /**
+   * The calls counted since a page last asked, by tool and client, and the count starts again —
+   * for the page that sends the summary (`mcp_tool_calls`).
+   *
+   * @web-only the service and the statistics live in different processes in the desktop shell
+   */
+  usageCalls(): { tool: string; client: AgentClient; calls: number }[] {
+    const calls = [...this.usageCallsNow.values()];
+    this.usageCallsNow = new Map();
+    return calls;
   }
 
   /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.clearLog */

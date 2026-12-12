@@ -1,4 +1,4 @@
-@source-sha c683a9a756ac0f529cf572fd0808b735146f232fd8fe78ec2852f9c23ba5adb8
+@source-sha 84c57d4a218a3782ec6a44eeac8469f799ae44e05e2392afeb26ac7e6cf5ac93
 # Nutzungsstatistik
 
 > ByteRipper sendet seinem Autor eine anonyme Statistik darüber, welche Funktionen des Programms verwendet werden. Daten aus Ihren Dateien sind nie Teil davon, und das Senden lässt sich abschalten.
@@ -9,11 +9,14 @@
 
 ## Was gesendet wird
 
-- Die aufgerufenen Menübefehle und ob sie über das Menü oder per Tastenkombination kamen. Ein innerhalb von zwei Sekunden wiederholter Befehl, etwa **[[key:findNext]]** durch die Treffer, zählt einmal.
+- Die aufgerufenen Menübefehle und ob sie über das Menü, per Tastenkombination oder über eine Schaltfläche der Symbolleiste kamen. Ein innerhalb von zwei Sekunden wiederholter Befehl, etwa **[[key:findNext]]** durch die Treffer, zählt einmal.
 - Dass eine Datei geöffnet wurde, ihre Größenklasse (bis 1, 4, 8, 16 oder 32 MB oder größer) und ob zwei Dateien verglichen werden.
 - Welches Werkzeug gewählt wird und welche seiner Bedienelemente verwendet werden: Suchen, Schaltflächen, Filter, Ansichten und eingeblendete Informationen. Nie, wonach gesucht wurde, und nie, welcher Knoten, Eintrag oder Parameter betroffen war.
-- Dass eine Suche gestartet wurde, und ihre Art: Bytes oder intelligente Suche.
+- Dass eine Suche gestartet wurde, und ihre Art: Bytes oder intelligente Suche; ob ein Bytemuster Platzhalter enthält; wofür die intelligente Suche den Text hielt und in welcher Kodierung sie ihn fand. Die Schritte durch die Treffer und die Nutzung der Ergebnistabelle.
 - Welche Seiten und Glossareinträge der Hilfe geöffnet werden und auf welchem Weg: über die Schaltfläche ?, das Menü „Hilfe“, ein Glossar-Popover, das Inhaltsverzeichnis, die Suche in der Hilfe, einen Verweis oder „Zurück“ und „Vorwärts“.
+- Wie Anmerkungen genutzt werden: hinzugefügt, verschoben, gelöscht, ihre Stelle angezeigt, [[edition:der Bereich||das Fenster]] „Anmerkungen“ geöffnet; und wie viele es gibt[[edition:||, von Hand und von einem Agenten angelegt]].
+- [[edition:Bei jedem Öffnen der Seite||Einmal je Start]] die geltenden Einstellungen: Sprache und Erscheinungsbild, [[edition:||das Wiederherstellen der Arbeitssitzung, die Einstellungen des Agenten, ]]die Anordnung der Bereiche, die Wortgröße, der Verlauf zum Widerrufen, wo die bevorzugten Muster gespeichert sind und wie viele es sind.
+- [[edition:||Welche Werkzeuge ein Agent aufruft und wie oft, und über welche Art von Client er arbeitet.]]
 - Die Version von ByteRipper, [[edition:des Browsers||der Laufzeitumgebung des Programms]] und des Betriebssystems, die Sprache der Oberfläche und das Land, abgeleitet aus der Netzwerkadresse; die Adresse selbst wird nicht gespeichert.
 - Tritt in ByteRipper ein Fehler auf, seine Meldung und die Stelle im Programm, an der er entstand. Pfade zu Dateien und Ordnern werden daraus entfernt.
 

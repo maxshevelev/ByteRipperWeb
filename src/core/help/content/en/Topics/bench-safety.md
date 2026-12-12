@@ -34,7 +34,7 @@ An image obtained from another board, or from the internet, carries the identify
 
 - **The file on disk is not changed until it is saved.** Edited bytes are shown in red and exist only inside ByteRipper until [[key:save]] ([[topic:saving|Saving]]).
 - **Every edit is one undo step**, including the large ones: joining files, filling, a write made by a tool panel, a fragment written back to its parent.
-- **File ▸ Duplicate** copies the content of a pane into a free pane as a new unsaved document, which is how a file is edited without the original being the thing edited.
+- **File ▸ Duplicate** copies the content of a pane into a free pane as a new unsaved document, which is how a file is edited without changing the original.
 - **A comparison against the original file** reports every address at which the edited image differs from it.
 
 ! ByteRipper does not communicate with a programmer and does not write to hardware. It edits files; reading a chip and writing it back are done by the programmer.

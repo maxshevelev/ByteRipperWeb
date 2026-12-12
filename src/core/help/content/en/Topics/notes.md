@@ -10,13 +10,13 @@
 @covers toolbar.notes
 @covers menu.window.notes
 
-An annotation is a title and a note about a place in a file: what the bytes are, or what was found there. It is drawn over the bytes whenever its file is on screen — in a pane, or in a part that keeps the file's addresses — as a dashed outline with a light wash; when the pointer reaches the outline, the title and the note are shown at once — on the outline only, so they never cover the bytes inside it. Right-clicking a byte that lies in annotations offers **Open Annotation “…”** for each of them, the innermost first: the **Annotations** [[edition:panel comes up||window comes forward]] with that card selected, and **[[key:back]]** returns to the dump. Annotations made by hand are drawn in green, those made by an agent ([[topic:agent|Working with an Agent]]) in violet.
+An annotation is a title and a note about a place in a file: what the bytes are, or what was found there. It is drawn over the bytes whenever its file is on screen — in a pane, or in a part that keeps the file's addresses — as a dashed outline with a light tint; when the pointer reaches the outline, the title and the note are shown at once — on the outline only, so they never cover the bytes inside it. Right-clicking a byte that lies in annotations offers **Open Annotation “…”** for each of them, the innermost first: the **Annotations** [[edition:panel opens||window comes forward]] with that card selected, and **[[key:back]]** returns to the dump. Annotations made by hand are drawn in green, those made by an agent ([[topic:agent|Working with an Agent]]) in violet.
 
 An annotation belongs to the file, not to the window. It is kept when the file closes and drawn again in the hex dump when the file is opened. An annotation on a document that was never saved goes with that document. Every other annotation is kept until it is removed, [[edition:in this browser, and comes back the next time the page is opened — a file is recognised again by its name, size and date, so one saved under a new date is another file||on this computer, and comes back at the next launch]].[[edition:|| Annotations can be a convenient alternative to **File ▸ Open Recent**: they show the places of interest in the files, not only the files.]]
 
 ## Making an annotation
 
-Select the bytes, right-click inside the selection and choose **Add Annotation…**. Enter a title — a few words saying what the bytes are — and, if needed, a note under it, then click **Add**. The **Annotations** [[edition:panel then comes up||window then comes forward]] to show the new card; this is a step of the navigation history, and **[[key:back]]** returns to the bytes the annotation was made on. In a fragment panel the annotation goes to the file the part came out of: at the same bytes where the part keeps the file's addresses, otherwise in the part's own bytes, where it is shown when that part is opened again.
+Select the bytes, right-click inside the selection and choose **Add Annotation…**. Enter a title — a few words saying what the bytes are — and, if needed, a note under it, then click **Add**. The **Annotations** [[edition:panel then opens||window then comes forward]] to show the new card; this is a step of the navigation history, and **[[key:back]]** returns to the bytes the annotation was made on. In a fragment panel the annotation goes to the file the part came out of: at the same bytes where the part keeps the file's addresses, otherwise in the part's own bytes, where it is shown when that part is opened again.
 
 A node of **UEFI Structure** is annotated the same way: right-click its row and choose **Add Annotation…**; the title starts as the node's name. The annotation is about the node, not only about its bytes: a node inside a compressed section, or an entry of a Lenovo LENV block stored encoded, is kept in the bytes it decompresses or decodes to, and its card shows the codecs as badges.
 
@@ -34,7 +34,7 @@ The panel shows every annotation, in every file, open or not, as cards in as man
 - the whole note;
 - the annotations it is about — a pointer and its target, a checksum and what it covers — each a link to its card. Over the dump they are listed after the note, under **Related Annotations:**.
 
-The newest card comes first and wears a **New** tag on its top edge — a card made while the panel is up at once, one made while it is folded when the panel is next raised. The tags go when the panel is folded.
+The newest card comes first and has a **New** tag on its top edge — a card made while the panel is up at once, one made while it is folded when the panel is next raised. The tags go when the panel is folded.
 
 A card can be dragged to another place with the mouse, and stays where it is put.
 

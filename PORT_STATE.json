@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "2acdbf936f4e1d37c7df501180fadc5b469cf9f2",
-  "baselineNote": "Scroll glide: the match hops once the rows stand; review fixes (2026-12-11)"
+  "baseCommit": "41914fbe765046e55a69e3bace9924eef7a1e8b4",
+  "baselineNote": "English help: no colloquial or personifying wording; Russian and German pages brought in line (2026-12-12)"
 }

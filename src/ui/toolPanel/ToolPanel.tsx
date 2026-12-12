@@ -24,6 +24,7 @@ import {
 } from "@/state/toolController";
 import { beginBlockingWork, reportToolResult } from "@/state/toolWork";
 import { showTransientMessage } from "@/state/transientMessageStore";
+import { recordUsage } from "@/state/usageStatistics";
 import { useStore, useStoreSelector } from "@/state/useStore";
 import {
   isSlot,
@@ -218,7 +219,9 @@ export function ToolPanel({
           // Seen made, as on the bytes: the panel comes up, a step Back returns from to the tree's row.
           agentService.annotationTools.addNodeNote(title, note, boundPane, nodeId).then(
             (made) => {
-              if (made) showNotesLeaving(boundPane);
+              if (!made) return;
+              recordUsage({ kind: "noteAction", action: "add" });
+              showNotesLeaving(boundPane);
             },
             () =>
               // What refuses a node is worded for an agent, in English: the person is told what to

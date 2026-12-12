@@ -911,7 +911,7 @@
 "Names" = "Имена";
 "Node" = "Узел";
 "Nothing selected: the whole tree" = "Ничего не выбрано: всё дерево";
-"Open the bytes this match is in as a panel, the match selected" = "Открыть байты, в которых лежит вхождение, панелью с выделенным вхождением";
+"Open the bytes this match is in as a panel, the match selected" = "Открыть байты, в которых находится вхождение, панелью с выделенным вхождением";
 "Search results in %1$@ (%2$@)" = "Результаты поиска в %1$@ (%2$@)";
 "Search the nodes' names and GUIDs, or the bytes the nodes hold" = "Искать по именам и GUID узлов или в байтах, которые узлы содержат";
 "Search the whole tree; unticked, the selected node and what is under it" = "Искать во всём дереве; без отметки — в выбранном узле и во всём, что под ним";
@@ -1001,7 +1001,7 @@
 "The hex dump's font and row pitch. A smaller Row Height packs more rows onto the screen. Theme applies to the whole app." = "Шрифт и шаг строк hex-дампа. Меньшая высота строки умещает на экран больше строк. Тема действует на всю программу.";
 "The image is too small to hold a FIT pointer" = "Образ слишком мал, чтобы содержать указатель FIT";
 "The length changed" = "Длина изменилась";
-"The line below says what went wrong." = "Строка ниже говорит, что пошло не так.";
+"The line below says what went wrong." = "Причина ошибки указана в строке ниже.";
 "The manifest's RSA signature does not check out" = "Подпись RSA манифеста не сходится";
 "The microcode image cannot be read whole, so its checksum is not checked" = "Образ микрокода не читается целиком, поэтому его контрольная сумма не проверяется";
 "The microcode run needs 0x%1$@ more bytes than are free after it, in %2$@." = "Последовательности микрокодов не хватает 0x%1$@ байт сверх свободных за ней, в %2$@.";
@@ -1034,7 +1034,7 @@
 "This dump has segments that came from %1$@, and writing there would replace the files those segments are measured against. Choose another folder." = "В этом дампе есть сегменты, взятые из %1$@, и запись туда заменит файлы, с которыми эти сегменты сравниваются. Выберите другую папку.";
 "This dump has segments that came from %1$@, and writing there would replace the files those segments are measured against. Choose another name." = "В этом дампе есть сегменты, взятые из %1$@, и запись туда заменит файлы, с которыми эти сегменты сравниваются. Выберите другое имя.";
 "this entry, or what it points at, is not the same as in the top block" = "эта запись или то, на что она указывает, не совпадает с верхним блоком";
-"This image keeps a Top Swap backup of the boot block at %1$@, and it is not the same as the block the FIT is in, so the change cannot be made in both. Nothing was changed." = "В образе есть резервная копия Top Swap загрузочного блока в диапазоне %1$@, и она не совпадает с блоком, где лежит FIT, поэтому правку нельзя внести в обе копии. Ничего не изменено.";
+"This image keeps a Top Swap backup of the boot block at %1$@, and it is not the same as the block the FIT is in, so the change cannot be made in both. Nothing was changed." = "В образе есть резервная копия Top Swap загрузочного блока в диапазоне %1$@, и она не совпадает с блоком, в котором находится FIT, поэтому правку нельзя внести в обе копии. Ничего не изменено.";
 "Those bytes could not be read." = "Эти байты не удалось прочитать.";
 "To Beginning" = "В начало";
 "To End" = "В конец";
@@ -1080,7 +1080,7 @@
 "What's new in the new version %1$@" = "Что нового в новой версии %1$@";
 "Where This Knowledge Comes From" = "Откуда взяты эти знания";
 "Where to start reading the help book" = "С чего начать в справке";
-"Whether Boot Guard is enforced is set in the chipset's fuses, not in this image: the marks say what an edit would break if it is. Vendor hashes are checked by the firmware itself." = "Включён ли Boot Guard, задано в фьюзах чипсета, а не в этом образе: пометки говорят, что сломает правка, если он включён. Хеши вендора проверяет сама прошивка.";
+"Whether Boot Guard is enforced is set in the chipset's fuses, not in this image: the marks say what an edit would break if it is. Vendor hashes are checked by the firmware itself." = "Включён ли Boot Guard, задано в фьюзах чипсета, а не в этом образе: пометки указывают, что нарушит правка, если он включён. Хеши вендора проверяет сама прошивка.";
 "Word Size" = "Размер слова";
 "Word Size:" = "Размер слова:";
 
@@ -1177,7 +1177,7 @@
 "OS preload suffix" = "Суффикс предустановленной ОС";
 "System UUID" = "UUID системы";
 "The change log's write offset %1$@ does not fall on an entry boundary." = "Адрес следующей записи журнала %1$@ не совпадает с границей записи.";
-"The change log's write offset %1$@ is outside the log." = "Адрес следующей записи журнала %1$@ лежит за пределами журнала.";
+"The change log's write offset %1$@ is outside the log." = "Адрес следующей записи журнала %1$@ находится за пределами журнала.";
 "The two LENV blocks hold different values for: %1$@. The firmware reads the block in use." = "Значения в двух блоках LENV различаются у записей: %1$@. Прошивка читает действующий блок.";
 "Unknown SMBIOS entry %1$@" = "Неизвестная запись SMBIOS %1$@";
 "Unknown entry %1$@" = "Неизвестная запись %1$@";
@@ -1407,7 +1407,7 @@
 "The folder holds an earlier library written by “%1$@”. If that was this browser before its data was cleared, carry on with it." = "В папке есть прежняя библиотека, записанная «%1$@». Если это был этот браузер до очистки его данных, продолжите с ней.";
 "The library changed on another machine — open Resolve… again for the questions that are left." = "Библиотека изменилась на другой машине — откройте «Разрешить конфликты…» ещё раз для оставшихся вопросов.";
 "The library is read-only until its conflicting changes are answered — Resolve… first." = "Библиотека только для чтения, пока на расхождения нет ответа, — сначала «Разрешить конфликты…».";
-"The pattern library already in “%1$@” cannot be read yet — if it is still downloading, wait for it and try again." = "Библиотеку шаблонов, уже лежащую в «%1$@», пока не прочитать — если она ещё загружается, дождитесь загрузки и повторите.";
+"The pattern library already in “%1$@” cannot be read yet — if it is still downloading, wait for it and try again." = "Библиотеку шаблонов, уже находящуюся в «%1$@», пока не прочитать — если она ещё загружается, дождитесь загрузки и повторите.";
 "The pattern library could not be exported: %1$@" = "Библиотеку шаблонов не удалось экспортировать: %1$@";
 "This Was Me" = "Это был я";
 "This browser can read a folder but not keep one. Get Patterns from a Folder… takes the patterns your other machines keep in their library folder; Export… saves this browser's list as a file you can put in that folder by hand." = "Этот браузер может прочитать папку, но не держать в ней библиотеку. «Взять шаблоны из папки…» берёт шаблоны, которые другие машины держат в своей папке библиотеки; «Экспортировать…» сохраняет список этого браузера файлом, который можно положить в ту папку вручную.";
@@ -1792,7 +1792,7 @@
 "No configuration read" = "Конфигурация не прочитана";
 "The settings are read on CSME 11 to 18, from the configuration files the image carries." = "Настройки читаются для CSME 11–18, из файлов конфигурации, которые есть в образе.";
 "Setting help" = "Справка о настройке";
-"Show what Flash Image Tool says about this setting" = "Показать, что Flash Image Tool говорит об этой настройке";
+"Show what Flash Image Tool says about this setting" = "Показать описание этой настройки из Flash Image Tool";
 
 /* M10: the drop zones */
 "Open for Comparison" = "Открыть для сравнения";
@@ -1845,7 +1845,7 @@
 "A board temperature sensor (0x4C or 0x4D) stopped answering in S0" = "Датчик температуры платы (0x4C или 0x4D) перестал отвечать в S0";
 "A code the firmware is not known to log" = "Код, который эта прошивка, по известным данным, не записывает";
 "A known build of the firmware" = "Известная сборка прошивки";
-"A record lies in the overflow slot: every later record overwrites it there." = "Запись лежит в слоте переполнения: каждая следующая запись перезаписывает её там же.";
+"A record lies in the overflow slot: every later record overwrites it there." = "Запись находится в слоте переполнения: каждая следующая запись перезаписывает её там же.";
 "A value the firmware never writes" = "Значение, которое прошивка не записывает";
 "An unknown build of the firmware: the meanings of the codes are probable." = "Неизвестная сборка прошивки: значения кодов вероятные.";
 "An unknown build, told by its event log code" = "Неизвестная сборка, опознана по коду журнала событий";
@@ -1936,7 +1936,7 @@
 "The power-off countdown the host set ran out in S0" = "Истёк отсчёт до выключения, заданный хостом, в S0";
 "The power-state timer ran out outside S5 and G3" = "Таймер состояния питания истёк вне S5 и G3";
 "The processor temperature sensor (0x4C) stopped answering" = "Датчик температуры процессора (0x4C) перестал отвечать";
-"The record lies in the overflow slot, past the log: every record written after it overwrites it there." = "Запись лежит в слоте переполнения за журналом: каждая запись после неё перезаписывает её там же.";
+"The record lies in the overflow slot, past the log: every record written after it overwrites it there." = "Запись находится в слоте переполнения за журналом: каждая запись после неё перезаписывает её там же.";
 "The second battery query failed 6 times" = "Второй запрос к батарее не выполнился 6 раз";
 "The temperature sensor at SMBus address 0x4D failed 69 reads in a row in S0" = "Датчик температуры по адресу SMBus 0x4D не ответил на 69 чтений подряд в S0";
 "Top Swap forced: every power-on boots from the backup boot block" = "Top Swap задан принудительно: машина каждый раз загружается с резервного загрузочного блока";

@@ -44,7 +44,7 @@ Jeder Sprung merkt sich die Stelle, die er verlässt: „Gehe zu“, ein Lesezei
 
 Scrollen, Bild auf/ab sowie Pos1/Ende werden gemerkt, sobald die Einfügemarke dadurch vom Bildschirm verschwindet: „Zurück“ kehrt zur Einfügemarke und zu den Zeilen zurück, die mit ihr sichtbar waren. Weiteres Scrollen, solange die Einfügemarke nicht sichtbar ist, ist derselbe Schritt. Bewegungen der Einfügemarke mit den Pfeiltasten oder der Maus sind keine Sprünge und werden nicht gemerkt. Auch das Durchlaufen der Zeilen eines Werkzeugbereichs mit den Pfeiltasten wird nicht gemerkt — nur ein Klick auf eine Zeile. Führen „Zurück“ oder „Vorwärts“ zu einem Schritt, der mit einem Klick in der Tabelle eines Werkzeugbereichs gemacht wurde, geht die Tastatur in diese Tabelle, und die Pfeiltasten setzen bei der zurückgeholten Zeile an.
 
-Der Verlauf gehört zum Tab und hält die letzten fünfzig Stellen. Im Vergleichsmodus umfasst eine Stelle beide Bereiche. Ist der Werkzeugbereich geschlossen, bringen „Zurück“ und „Vorwärts“ nur den Dump zurück; ist dasselbe Werkzeug wieder offen, werden auch seine Zeilen wieder gewählt. Eine Stelle in einer Datei, die inzwischen geschlossen oder durch eine andere ersetzt wurde, wird übersprungen.
+Der Verlauf gehört zum Tab und speichert die letzten fünfzig Stellen. Im Vergleichsmodus umfasst eine Stelle beide Bereiche. Ist der Werkzeugbereich geschlossen, bringen „Zurück“ und „Vorwärts“ nur den Dump zurück; ist dasselbe Werkzeug wieder offen, werden auch seine Zeilen wieder gewählt. Eine Stelle in einer Datei, die inzwischen geschlossen oder durch eine andere ersetzt wurde, wird übersprungen.
 
 ## Einen Block auswählen
 

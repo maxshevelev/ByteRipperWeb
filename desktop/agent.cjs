@@ -258,6 +258,11 @@ function register(ipcMain, fromApp, app, { service = undefined, catalogue = unde
   ipcMain.on("agent:resetToolStats", (event) => {
     if (fromApp(event)) core.host.resetToolStats();
   });
+  // The calls since a page last asked, by tool and client, for the usage statistics' summary
+  // (`mcp_tool_calls`): asked every few minutes and as a page goes, so synchronous.
+  ipcMain.on("agent:usageCalls", (event) => {
+    event.returnValue = fromApp(event) ? core.host.usageCalls() : [];
+  });
 
   // The tools, as a window of the workspace describes them: what `tools/list` answers. Kept, so
   // the service answers with them before any window has come up.

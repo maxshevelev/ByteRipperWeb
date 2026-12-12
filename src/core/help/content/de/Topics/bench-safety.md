@@ -1,4 +1,4 @@
-@source-sha b8536bded53fc1daaa4225d9c154c77c74a78f0c7780359a138a24742f7805f2
+@source-sha 617ac705af42f01b08458e9e5bcbbc6173e798500c0de514248dfee46003f4e4
 # Einschränkungen beim Bearbeiten eines Images
 
 > Die Eigenschaften eines Firmware-Images, die zulässige Änderungen begrenzen, und die Rückfragen, die das Programm deshalb stellt.

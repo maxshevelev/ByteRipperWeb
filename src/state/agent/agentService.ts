@@ -24,6 +24,7 @@ import {
   HOST_GROUPS,
 } from "@/core/agent/agentToolCatalogue";
 import { isObject } from "@/core/agent/json";
+import type { AgentClient } from "@/core/analytics/analyticsEvent";
 import { type AgentBridge, agentBridge } from "@/platform/desktop/agentBridge";
 import { desktopOwnWindows, ownWindowKind } from "@/platform/desktop/desktopWindows";
 import { AgentAnnotationTools } from "@/state/agent/agentAnnotationTools";
@@ -775,6 +776,18 @@ export class AgentService {
       return;
     }
     this.setWindowOpen(!agentPanelIsUp(workspaceStore.getSnapshot()));
+  }
+
+  /**
+   * The agent's calls since this was last asked, by tool and client — from the shell's service,
+   * or this page's own host where the page runs it — for the usage statistics' summary.
+   *
+   * @web-only the service and the statistics can live in different processes
+   */
+  usageCalls(): readonly { tool: string; client: AgentClient; calls: number }[] {
+    const service = this.bridge?.service;
+    if (service !== undefined) return service.usageCalls?.() ?? [];
+    return this.host.usageCalls();
   }
 
   /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.resetToolStats */

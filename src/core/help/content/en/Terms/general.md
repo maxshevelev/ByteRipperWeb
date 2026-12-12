@@ -44,7 +44,7 @@ Like any checksum it is a check against accident, not against tampering: it can 
 
 @term signature
 @name Signature
-@short Two different things wear this name: a magic string, and a cryptographic signature.
+@short The name is used for two different things: a magic string, and a cryptographic signature.
 
 **A magic signature** is a short fixed string at the start of a structure that says what the structure is: `_FVH` for a firmware volume, `$FPT` for the ME partition table, `_FIT_` for the interface table. That is how a parser finds things in a raw dump, and it is what a search for a few bytes ([[topic:search|Search]], [[key:find]]) is usually looking for.
 
@@ -78,7 +78,7 @@ Some structures are not stored in one piece. A file of the ME [[term:mfs|file sy
 
 @term flash-chip
 @name SPI flash chip
-@short The chip the firmware lives on: a fixed capacity, erased to `FF`.
+@short The chip the firmware is stored in: a fixed capacity, erased to `FF`.
 
 A serial flash chip holds the board's firmware. Two properties matter here:
 
@@ -89,7 +89,7 @@ A serial flash chip holds the board's firmware. Two properties matter here:
 
 @term programmer
 @name Programmer
-@short The hardware that reads and writes the chip. ByteRipper never talks to it.
+@short The hardware that reads and writes the chip. ByteRipper never communicates with it.
 
 ByteRipper works on files. Getting the bytes off the chip and back onto it is the programmer's job — a clip, a socket or an in-circuit connection, driven by its own software.
 
@@ -127,9 +127,9 @@ The firmware identifies and tests memory, video and storage before it looks for 
 
 @term spi
 @name SPI
-@short "Serial Peripheral Interface" — the few-wire bus the firmware chip hangs on.
+@short "Serial Peripheral Interface" — the few-wire bus the firmware chip is connected to.
 
-The flash chip talks to the chipset over four signals plus power. It is slow and simple, which is why a programmer with a clip can speak it, and why a full dump of a 16 MB part takes minutes rather than seconds.
+The flash chip communicates with the chipset over four signals plus power. It is slow and simple, which is why a programmer with a clip can read the chip over it, and why a full dump of a 16 MB part takes minutes rather than seconds.
 
 Some platforms run the bus in dual or quad mode — two or four data lines instead of one. Which mode a board uses is configured in the [[term:flash-descriptor|descriptor]]'s [[term:soft-straps|straps]].
 
@@ -151,7 +151,7 @@ It matters twice over here. The chipset, not the CPU, reads the flash and enforc
 @name EC
 @short "Embedded Controller" — the small microcontroller that runs the keyboard, fans, battery and power sequencing.
 
-On a laptop the EC is powered before anything else and decides whether the main system comes up at all. It has firmware of its own, which may sit on a separate chip or share the same flash as the BIOS.
+On a laptop the EC is powered before anything else and decides whether the main system starts at all. It has firmware of its own, which may be stored in a separate chip or share the same flash as the BIOS.
 
 @see term:ec-region
 @see term:ec-firmware
@@ -162,7 +162,7 @@ On a laptop the EC is powered before anything else and decides whether the main 
 
 Field-programmable fuses are burned at the end of manufacturing. Once set they are read-only for good: no firmware, no programmer and no amount of rewriting the flash changes them.
 
-That is the whole reason [[term:boot-guard|Boot Guard]] cannot be switched off from a dump. Its configuration, and the hash of the board vendor's key, live in fuses inside the chipset.
+That is the reason [[term:boot-guard|Boot Guard]] cannot be switched off from a dump. Its configuration, and the hash of the board vendor's key, are stored in fuses inside the chipset.
 
 @see term:boot-guard
 @see term:pch
@@ -173,7 +173,7 @@ That is the whole reason [[term:boot-guard|Boot Guard]] cannot be switched off f
 
 The bus that connects the [[term:pch|chipset]] to slow peripherals. Intel introduced it in 1998 to replace ISA while staying software-compatible with it: instead of a wide parallel bus, four multiplexed data lines at 33 MHz and seven signals in all, which saves a chip several dozen pins. Hence the name.
 
-Over LPC the chipset talks to the Super I/O (keyboard, mouse, serial and parallel ports), to the [[term:ec|embedded controller]] and to the TPM header. On older platforms the firmware sat on it too, in a Firmware Hub. The firmware now sits on [[term:spi|SPI]], which is the bus the dumps this program works with come off; LPC itself is giving way to eSPI on newer boards.
+Over LPC the chipset communicates with the Super I/O (keyboard, mouse, serial and parallel ports), with the [[term:ec|embedded controller]] and with the TPM header. On older platforms the firmware sat on it too, in a Firmware Hub. The firmware is now connected over [[term:spi|SPI]], which is the bus the dumps this program works with come off; LPC itself is giving way to eSPI on newer boards.
 
 @see term:spi
 
@@ -187,7 +187,7 @@ A BMC is a server's equivalent of the management hardware a desktop does not hav
 @name AMD PSP
 @short "Platform Security Processor" — AMD's counterpart to the Intel Management Engine.
 
-The PSP is a small processor inside the AMD chipset with firmware and a boot role of its own. Unlike the [[term:me-region|ME region]] it is not a region the descriptor declares: on an AMD image the PSP firmware sits embedded between the UEFI filesystems.
+The PSP is a small processor inside the AMD chipset with firmware and a boot role of its own. Unlike the [[term:me-region|ME region]] it is not a region the descriptor declares: on an AMD image the PSP firmware is embedded between the UEFI filesystems.
 
 @see term:me
 
@@ -209,6 +209,6 @@ Worth keeping straight when reading an image: the volume and file layout is usua
 
 Every verification chain ends somewhere. On an Intel board it ends in the CPU's microcode and the chipset's [[term:otp|fuses]]: they check the [[term:acm|ACM]], which checks the manifests, which check the firmware — and nothing checks them. That is the TCB.
 
-The practical reading: the smaller the part nobody verifies, the better, and anything you can change in a dump is by definition outside it.
+The practical reading: the smaller the unverified part, the better, and anything you can change in a dump is by definition outside it.
 
 @see term:boot-guard

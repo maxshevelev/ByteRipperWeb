@@ -29,15 +29,15 @@ A file offered from either source is validated before anything is written: it mu
 
 What the command then does:
 
-1. It places the component immediately after the last microcode of the run, where the next one belongs by the specification. Where the file holding the run has no room left inside it, the free space or erased padding **directly adjacent to that file** is used, and the file itself is extended to cover the new component, so that the component sits inside a structure rather than loose in the volume.
+1. It places the component immediately after the last microcode of the run, where the next one belongs by the specification. Where the file holding the run has no room left inside it, the free space or erased padding **directly adjacent to that file** is used, and the file itself is extended to cover the new component, so that the component is inside a structure rather than loose in the volume.
 
-   Where something else lies directly behind the file — a neighbouring file, say — the command refuses rather than looking elsewhere in the volume. A component dropped into arbitrary free space is read as a file that is not one the next time the volume is parsed, and the tree after that is nonsense.
+   Where something else lies directly behind the file — a neighbouring file, say — the command refuses rather than looking elsewhere in the volume. A component dropped into arbitrary free space is read as a file that is not one the next time the volume is parsed, and the tree after that point is wrong.
 
    The search moves only through the structures that contain the microcode run, so neither a neighbouring region nor a neighbouring structure is touched.
 2. It writes a new entry into the table, using an empty slot where the table has one and extending the table into the sixteen free bytes after it where it has not.
 3. It corrects the header's entry count and the table checksum.
 
-**The file does not change length.** The operation is one undo step ([[key:undo]]), and either lands complete or is refused with the reason.
+**The file does not change length.** The operation is one undo step ([[key:undo]]), and is either carried out completely or refused with the reason.
 
 ## Replacing and removing
 

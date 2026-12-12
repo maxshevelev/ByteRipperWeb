@@ -3,7 +3,7 @@
 
 > Rot kennzeichnet ein Byte, das von der Datei auf dem Volume abweicht. Das Sichern schreibt diese Bytes [[edition:in die Datei — oder, in manchen Browsern, in eine heruntergeladene Kopie —||zurück in die Datei,]] und das Rot wird aufgehoben.
 
-**Was auf der Taste steht, geschieht auch.** [[edition:Wo der Browser dem Programm erlaubt, Dateien zu schreiben, sagt es **Sichern**; wo nicht, sagt es **Herunterladen**.||Das Fenster schreibt in die Datei zurück, die es geöffnet hat, daher sagt die Taste **Sichern**.]]
+**Was auf der Taste steht, geschieht auch.** [[edition:Wo der Browser dem Programm erlaubt, Dateien zu schreiben, heißt die Schaltfläche **Sichern**; wo nicht, heißt sie **Herunterladen**.||Das Fenster schreibt in die Datei zurück, die es geöffnet hat, daher heißt die Taste **Sichern**.]]
 
 - **Sichern** ([[key:save]]) schreibt das Dokument des Bereichs in die Datei zurück, aus der es stammt. [[edition:Chromium-Browser können das.||Das Fenster kann das für jede Datei, die es öffnet.]]
 - [[edition:**Herunterladen** ([[key:save]]) gibt den bearbeiteten Dump stattdessen an die Downloads des Browsers. Firefox und Safari können nicht in eine Datei schreiben, die eine Seite geöffnet hat; dort heißt Sichern genau das — die geöffnete Datei bleibt unberührt, und die bearbeitete Kopie landet bei Ihren Downloads.||**Eine per Ziehen abgelegte Datei wird ebenfalls an Ort und Stelle gesichert.** Ein Drop trägt einen eigenen Verweis auf die Datei, daher wird ein Sichern im Fenster nie eine Kopie.]]

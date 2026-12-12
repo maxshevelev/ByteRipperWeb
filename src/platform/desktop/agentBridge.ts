@@ -15,6 +15,7 @@ import type {
   RunnerFailure,
 } from "@/core/agent/agentHost";
 import type { AgentAnswer } from "@/core/agent/agentTool";
+import type { AgentClient } from "@/core/analytics/analyticsEvent";
 
 /** What a client is configured with: the app's own executable run as Node over the relay. */
 export interface AgentRelayInfo {
@@ -101,6 +102,11 @@ export interface AgentServiceBridge {
   onLog(callback: (log: AgentHostLog) => void): () => void;
   clearLog(): void;
   resetToolStats(): void;
+  /**
+   * The calls since a page last asked, by tool and client, for the usage statistics; an older
+   * shell has none.
+   */
+  usageCalls?(): readonly { tool: string; client: AgentClient; calls: number }[];
   catalogue(offer: AgentCatalogueOffer): void;
   runner(runner: Runner): void;
   onCall(callback: (call: RunnerCall) => void): () => void;

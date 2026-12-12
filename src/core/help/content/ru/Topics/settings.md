@@ -1,4 +1,4 @@
-@source-sha 7cdcdefb6eb715ff93b9b039cc55d9cec8b0b4d0ca9d31265cc127f0f2a42d64
+@source-sha 17dc7d5bf96c7c9dfe220e64127bdfafce124b8f577dc27d8d80e3ab6d82343d
 # Настройки
 
 > **Файл ▸ Настройки…** [[edition:в меню тулбара||в меню]] — то, что программа запоминает.

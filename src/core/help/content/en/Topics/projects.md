@@ -1,6 +1,6 @@
 # Projects
 
-> A project is a workspace kept in a folder of its own: everything open for one job, opened again as one thing and switched between.
+> A project is a workspace kept in a folder of its own: everything open for one job, opened again together; you can switch between projects.
 
 @covers menu.file.open-project
 @covers menu.file.save-as-project

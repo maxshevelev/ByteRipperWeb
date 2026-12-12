@@ -1,15 +1,15 @@
-@source-sha 9b71585d62d06f5d45e460c4ca73a0fe7304e459650afbcb6da73f12b8d3fb3d
+@source-sha 7d5722f80b6f3a4711a09c9ae2e28cfd54e28876891ff1fe01b2fa8e6a83cbf7
 @term flash-descriptor
 @name Flash Descriptor
 @short Die ersten `0x1000` Bytes eines Intel-Flash-Images: die Karte des Chips.
 
-Der Descriptor liegt ganz am Anfang des Dumps und sagt, wo jede [[term:region|Region]] beginnt und endet, welche [[term:flash-master|Master]] sie lesen oder beschreiben dürfen und wie die Straps des Chips gesetzt sind.
+Der Descriptor liegt ganz am Anfang des Dumps und gibt an, wo jede [[term:region|Region]] beginnt und endet, welche [[term:flash-master|Master]] sie lesen oder beschreiben dürfen und wie die Straps des Chips gesetzt sind.
 
-Er ist die einzige Struktur hier mit echter Hersteller-Dokumentation — beschrieben in Intels Programming Guides zum Chipsatz —, sodass das, was das Werkzeug darüber sagt, auf mehr als Reverse Engineering ruht.
+Er ist die einzige Struktur hier mit echter Hersteller-Dokumentation — beschrieben in Intels Programming Guides zum Chipsatz —, sodass die Angaben des Werkzeugs dazu auf mehr als Reverse Engineering beruhen.
 
 Die Chipsatz-Generation steht nicht im Descriptor. ByteRipper erkennt sie daran, wo der Descriptor seine Abschnitte ablegt und wie lang sie sind — nach denselben Regeln wie flashrom —, und nennt sie in den Details unter **Chipsatz**. Generationen mit gleichem Aufbau lassen sich nicht unterscheiden und werden gemeinsam genannt, etwa Alder Point / Raptor Point; ein Aufbau, den keine Regel erfasst, wird wie der nächstliegende bekannte gelesen und als vermutet gekennzeichnet. Von der Generation hängt ab, wie der Rest zu lesen ist: wie viele Regionen die Tabelle enthält, ob die Masken eines Masters ein Byte oder zwölf Bit breit sind und was ein Taktcode bedeutet.
 
-Aus dem Komponentenabschnitt nennen die Details die Größe jedes Flash-Chips, für den das Image ausgelegt ist (**Größe der Flash-Chips**), bei zwei Chips die Adresse, an der der zweite beginnt; die SPI-Takte, mit denen der Chipsatz ID und Status des Chips liest, schreibt und löscht sowie Fast Read ausführt; und die Opcodes, die der Chipsatz nicht an den Chip sendet (**Gesperrte Opcodes**). Ein Ersatzchip muss für diese Takte ausgelegt sein. Ergeben die Chips zusammen eine andere Länge als der Dump, wird die Zeile hervorgehoben: Der Dump enthält nur einen von zwei Chips oder wurde mit falscher Größe gelesen. Die **Regionstabelle** listet jede Region mit Anfang und Ende so, wie der Descriptor sie angibt. Die Tabelle **Zugriffsrechte der Regionen** nennt die Lese- und Schreibmasken jedes Masters, und die **BIOS-Zugriffstabelle** liest sie Region für Region für den Host. Unter der zweiten sagt eine Zeile, was die Masken ergeben: der Host darf alle Regionen lesen und schreiben — so wird ein Service-Image üblicherweise gebaut —, oder der Zugriff ist eingeschränkt — so wird ein Serien-Image üblicherweise gebaut. Diese Zeile ist ein Anzeichen und kein Versprechen: Flash-Image-Tool-Versionen vor der End-of-Manufacturing-Einstellung änderten diese Masken nicht, daher können eine serienmäßig wirkende Tabelle und eine nicht gesetzte Einstellung zum selben Image gehören. Die Tabelle **PCH-Straps** listet die [[term:soft-straps|Soft-Strap]]-Wörter des Descriptors und benennt die Felder, die die Aufteilung des Chipsatzes hineinlegt — die eigene von Flash Image Tool oder die aus Intels SPI Programming Guide bei den Generationen davor —, und das Bit, mit dem die ME per Software stillgelegt wird, hat eine eigene Zeile ([[term:hap|HAP-Bit]]). Bei einem Abschnitt, dessen Aufteilung im Programm vorliegt, nennen die Straps außerdem **GPR0** und den **eSPI-Takt**. Ein GPR0-Bereich, der Schreibzugriffe verweigert, ist neben den Masken der Master der zweite Grund, warum sich eine Region aus dem Betriebssystem nicht beschreiben lässt.
+Aus dem Komponentenabschnitt nennen die Details die Größe jedes Flash-Chips, für den das Image ausgelegt ist (**Größe der Flash-Chips**), bei zwei Chips die Adresse, an der der zweite beginnt; die SPI-Takte, mit denen der Chipsatz ID und Status des Chips liest, schreibt und löscht sowie Fast Read ausführt; und die Opcodes, die der Chipsatz nicht an den Chip sendet (**Gesperrte Opcodes**). Ein Ersatzchip muss für diese Takte ausgelegt sein. Ergeben die Chips zusammen eine andere Länge als der Dump, wird die Zeile hervorgehoben: Der Dump enthält nur einen von zwei Chips oder wurde mit falscher Größe gelesen. Die **Regionstabelle** listet jede Region mit Anfang und Ende so, wie der Descriptor sie angibt. Die Tabelle **Zugriffsrechte der Regionen** nennt die Lese- und Schreibmasken jedes Masters, und die **BIOS-Zugriffstabelle** liest sie Region für Region für den Host. Unter der zweiten gibt eine Zeile an, was die Masken ergeben: der Host darf alle Regionen lesen und schreiben — so wird ein Service-Image üblicherweise gebaut —, oder der Zugriff ist eingeschränkt — so wird ein Serien-Image üblicherweise gebaut. Diese Zeile ist ein Anzeichen und keine Garantie: Flash-Image-Tool-Versionen vor der End-of-Manufacturing-Einstellung änderten diese Masken nicht, daher können eine serienmäßig wirkende Tabelle und eine nicht gesetzte Einstellung zum selben Image gehören. Die Tabelle **PCH-Straps** listet die [[term:soft-straps|Soft-Strap]]-Wörter des Descriptors und benennt die Felder, die die Aufteilung des Chipsatzes hineinlegt — die eigene von Flash Image Tool oder die aus Intels SPI Programming Guide bei den Generationen davor —, und das Bit, mit dem die ME per Software stillgelegt wird, hat eine eigene Zeile ([[term:hap|HAP-Bit]]). Bei einem Abschnitt, dessen Aufteilung im Programm vorliegt, nennen die Straps außerdem **GPR0** und den **eSPI-Takt**. Ein GPR0-Bereich, der Schreibzugriffe verweigert, ist neben den Masken der Master der zweite Grund, warum sich eine Region aus dem Betriebssystem nicht beschreiben lässt.
 
 Ist der Descriptor beschädigt, ist jede danach gerechnete Adresse unzuverlässig.
 
@@ -18,7 +18,7 @@ Ist der Descriptor beschädigt, ist jede danach gerechnete Adresse unzuverlässi
 
 @term flash-master
 @name Flash Master
-@short Ein Gerät auf der Platine, das an den Flash-Chip herankommt: BIOS, ME, GbE oder EC.
+@short Ein Gerät auf der Platine, das auf den Flash-Chip zugreifen kann: BIOS, ME, GbE oder EC.
 
 Der [[term:flash-descriptor|Descriptor]] vergibt Rechte nicht an Programme, sondern an *Master* — die vier Anfrager, die der Chipsatz auf seinem SPI-Bus auseinanderhält:
 
@@ -27,7 +27,7 @@ Der [[term:flash-descriptor|Descriptor]] vergibt Rechte nicht an Programme, sond
 - **GbE** — der kabelgebundene Netzwerk-Controller, für seine eigene Region.
 - **EC** — der [[term:ec|Embedded Controller]], und nur im Descriptor der Version 2, ab Skylake.
 
-Jeder Master trägt eine Lese- und eine Schreibmaske, ein Bit je [[term:region|Region]]. Die Masken regeln nur das Schreiben über den Chipsatz: ein [[term:programmer|Programmer]] fragt sie nicht, und die Bytes landen in jeder Region. Der Unterschied zeigt sich beim nächsten Start — das [[term:acm|ACM]] prüft den Bootblock, die Engine ihre eigene Region —, und eine Änderung im [[term:ibb|IBB]] oder in der ME-Region ist dann geschrieben und abgewiesen. Was diese Prüfungen nicht abdecken, bleibt geschrieben und läuft.
+Jeder Master hat eine Lese- und eine Schreibmaske, ein Bit je [[term:region|Region]]. Die Masken regeln nur das Schreiben über den Chipsatz: ein [[term:programmer|Programmer]] beachtet sie nicht, und die Bytes werden in jede Region geschrieben. Der Unterschied zeigt sich beim nächsten Start — das [[term:acm|ACM]] prüft den Bootblock, die Engine ihre eigene Region —, und eine Änderung im [[term:ibb|IBB]] oder in der ME-Region ist dann geschrieben und abgewiesen. Was diese Prüfungen nicht abdecken, bleibt geschrieben und läuft.
 
 @see topic:flash-writes
 @see term:flash-descriptor
@@ -51,11 +51,11 @@ Ein Board im Deskriptor-Modus kann seine Firmware außerdem auf **zwei Flash-Chi
 
 Ein Strap ist ein Konfigurationsbit, das das Silizium selbst liest. Hard-Straps sind Widerstände auf dem Board; Soft-Straps sind dasselbe, nur im [[term:flash-descriptor|Deskriptor]] — nur deshalb stehen sie überhaupt im Dump.
 
-Die PCH-Straps sagen, wie viele Flash-Chips es gibt, wie schnell sie getaktet werden dürfen, ob der Bus im Dual- oder Quad-Modus läuft, und tragen unter vielem anderen das [[term:hap|HAP-Bit]], mit dem die Management Engine per Software stillgelegt wird. Die CPU-Straps sind überwiegend Debug-Einstellungen: Kernzahl, Hyper-Threading.
+Die PCH-Straps legen fest, wie viele Flash-Chips es gibt, wie schnell sie getaktet werden dürfen, ob der Bus im Dual- oder Quad-Modus läuft, und enthalten unter vielem anderen das [[term:hap|HAP-Bit]], mit dem die Management Engine per Software stillgelegt wird. Die CPU-Straps sind überwiegend Debug-Einstellungen: Kernzahl, Hyper-Threading.
 
 Die Details des Deskriptors listen jedes PCH-Strap-Wort in der Tabelle **PCH-Straps**, mit seinem Offset im Dump und seinem Wert; die Tabelle ist zunächst eingeklappt, ein Klick auf ihre Überschrift klappt sie auf. Der Offset jedes Worts ist ein Link: Ein Klick darauf umrandet das Wort im Dump. Zwei Dumps desselben Boards lassen sich damit Wort für Wort vergleichen.
 
-Woraus der Abschnitt besteht, kommt aus Intels eigener Aufteilung — der, die die ausführbaren Dateien des Flash Image Tool mitbringen, also des Werkzeugs, das diesen Abschnitt schreibt. Die Felder sind nach dem Wort gruppiert, in dem sie liegen, mit einem eingeklappten Abschnitt je Wort. Die Zeile des Abschnitts nennt das Wort (`PCHSTRPn`), den gemeinsamen Teil der Namen seiner Felder — den Block des Chipsatzes, zu dem sie gehören, etwa `SPI` oder `GPCOM4_gpio_sstrap`; einen eigenen Namen gibt das Werkzeug einem Wort nicht, mehr sagt es darüber nicht — und die Adresse des Worts, einen Link, der das Wort im Dump umrandet. Ein Klick auf die Zeile klappt den Abschnitt auf, und er bleibt auf anderen Knoten aufgeklappt. Darin ist jedes Feld eine eigene Zeile: der Name, den das Werkzeug ihm gibt, ohne das Präfix, mit dem jedes von ihnen beginnt; seine Bits; der Wert in diesem Dump und der Wert, den das Werkzeug hineinschreibt. **Eine Zeile, in der diese beiden Werte auseinandergehen, ist ein Feld, das die Platine selbst gesetzt hat.** Sein Wert ist fett gesetzt, und die Zeile des Abschnitts nennt, wie viele solcher Felder er enthält — ein vom Build geändertes Wort ist so zu erkennen, ohne den Abschnitt aufzuklappen. Ein Feld, das das Werkzeug reserved oder spare nennt, wird so benannt, und weiter wird nichts darüber behauptet. Das Bit, mit dem die Management Engine per Software stillgelegt wird, ist dort ebenfalls eine Zeile (siehe [[term:hap|HAP-Bit]]): Keine Aufteilung nennt es, deshalb ist es nach den beiden Werkzeugen benannt, die es verwenden, und als kein Feld der Aufteilung hat es keinen Standardwert.
+Woraus der Abschnitt besteht, kommt aus Intels eigener Aufteilung — der, die die ausführbaren Dateien des Flash Image Tool mitbringen, also des Werkzeugs, das diesen Abschnitt schreibt. Die Felder sind nach dem Wort gruppiert, in dem sie liegen, mit einem eingeklappten Abschnitt je Wort. Die Zeile des Abschnitts nennt das Wort (`PCHSTRPn`), den gemeinsamen Teil der Namen seiner Felder — den Block des Chipsatzes, zu dem sie gehören, etwa `SPI` oder `GPCOM4_gpio_sstrap`; einen eigenen Namen gibt das Werkzeug einem Wort nicht, und weitere Angaben macht es dazu nicht — und die Adresse des Worts, einen Link, der das Wort im Dump umrandet. Ein Klick auf die Zeile klappt den Abschnitt auf, und er bleibt auf anderen Knoten aufgeklappt. Darin ist jedes Feld eine eigene Zeile: der Name, den das Werkzeug ihm gibt, ohne das Präfix, mit dem jedes von ihnen beginnt; seine Bits; der Wert in diesem Dump und der Wert, den das Werkzeug hineinschreibt. **Eine Zeile, in der diese beiden Werte auseinandergehen, ist ein Feld, das die Platine selbst gesetzt hat.** Sein Wert ist fett gesetzt, und die Zeile des Abschnitts nennt, wie viele solcher Felder er enthält — ein vom Build geändertes Wort ist so zu erkennen, ohne den Abschnitt aufzuklappen. Ein Feld, das das Werkzeug reserved oder spare nennt, wird so benannt, und weiter wird nichts darüber behauptet. Das Bit, mit dem die Management Engine per Software stillgelegt wird, ist dort ebenfalls eine Zeile (siehe [[term:hap|HAP-Bit]]): Keine Aufteilung nennt es, deshalb ist es nach den beiden Werkzeugen benannt, die es verwenden, und als kein Feld der Aufteilung hat es keinen Standardwert.
 
 Die Aufteilungen werden je Länge des Abschnitts geführt — nach der Anzahl Wörter, die der Deskriptor angibt —, weil diese eine von der anderen unterscheidet, und das Programm führt die Längen, die in seinen Dumps vorkamen. Ein Abschnitt einer Länge, die nicht darunter ist, wird als Zahlen allein gezeigt, und über seine Bits wird nichts behauptet.
 
@@ -89,7 +89,7 @@ Das ist die Region, die ein Firmware-Update ersetzt, und die, um die es bei den 
 @name ME-Region
 @short Intel-Management-Engine-Firmware — das Betriebssystem eines eigenen Prozessors, in einer eigenen Region.
 
-Die ME (auf neueren Plattformen CSME) ist ein kleiner eigenständiger Prozessor im Chipsatz mit eigener Firmware, die in einer eigenen Region desselben Flash-Chips liegt. Sie läuft vor und neben der Haupt-CPU und kümmert sich um Energieverwaltung, Provisioning und Sicherheitsfunktionen.
+Die ME (auf neueren Plattformen CSME) ist ein kleiner eigenständiger Prozessor im Chipsatz mit eigener Firmware, die in einer eigenen Region desselben Flash-Chips liegt. Sie läuft vor und neben der Haupt-CPU und übernimmt Energieverwaltung, Provisioning und Sicherheitsfunktionen.
 
 Mit dem Code des BIOS selbst hat sie nichts zu tun und ist ein völlig anderes Format — deshalb hat ByteRipper dafür ein [[topic:tool-me|eigenes Panel]].
 
@@ -124,7 +124,7 @@ In Notebooks liegt die EC-Firmware mal als eigene Region im selben SPI-Chip wie 
 @name IFWI
 @short „Integrated Firmware Image“ — eine andere Aufteilung des ganzen Chips, zu finden auf Atom- und TXE-Plattformen.
 
-Statt der gewohnten getrennten Regionen trägt ein IFWI-Abbild eine IFWI-Region, die in zwei **logische Bootpartitionen** geteilt ist (LBP1 und LBP2, gleich groß). Jede beginnt mit einer [[term:bpdt|BPDT]], die die darin liegenden Unterpartitionen auflistet: die Firmware der Engine, die IA-Firmware — das ist das BIOS —, die des Power-Management-Controllers, den CPU-Mikrocode. Eine eigene logische Datenregion hält die nichtflüchtigen Daten und das UEFI-[[term:nvram|NVRAM]].
+Statt der gewohnten getrennten Regionen enthält ein IFWI-Abbild eine IFWI-Region, die in zwei **logische Bootpartitionen** geteilt ist (LBP1 und LBP2, gleich groß). Jede beginnt mit einer [[term:bpdt|BPDT]], die die darin liegenden Unterpartitionen auflistet: die Firmware der Engine, die IA-Firmware — das ist das BIOS —, die des Power-Management-Controllers, den CPU-Mikrocode. Eine eigene logische Datenregion enthält die nichtflüchtigen Daten und das UEFI-[[term:nvram|NVRAM]].
 
 Üblich dort, wo die Firmware auf eMMC statt auf einem SPI-Baustein liegt.
 
@@ -150,7 +150,7 @@ Dateien sind das, was ein Volume enthält. Jede hat eine GUID statt eines Namens
 
 Eine Zeile mit lesbarem Namen wie „DxeCore“ ist eine FFS-Datei, deren GUID der [[topic:databases|Katalog]] kennt.
 
-Das Statusbyte im Header hält fest, wie weit das Schreiben der Datei gekommen ist: Header geschrieben, Daten geschrieben, zur Aktualisierung markiert, gelöscht. Es kann den Header auch als ungültig markieren; die Firmware übernimmt die Datei dann nicht. ByteRipper liest das Byte sowohl unter der Löschpolarität des Volumes als auch unter dem eigenen Polaritätsbit der Datei. Markiert es den Header in beiden Fällen als ungültig, steht in der Zeile **State** **Header als ungültig markiert**, und beide Prüfsummen werden als nicht geprüft statt als falsch angezeigt: Eine Datei, die die Firmware übergeht, schuldet keine Prüfsumme, und **Fix Checksum** hat nichts zu schreiben. Eine Datei, die unter einer der beiden Lesarten gültig ist, wurde unter der anderen Polarität geschrieben und wird wie gewohnt geprüft.
+Das Statusbyte im Header hält fest, wie weit das Schreiben der Datei gekommen ist: Header geschrieben, Daten geschrieben, zur Aktualisierung markiert, gelöscht. Es kann den Header auch als ungültig markieren; die Firmware übernimmt die Datei dann nicht. ByteRipper liest das Byte sowohl unter der Löschpolarität des Volumes als auch unter dem eigenen Polaritätsbit der Datei. Markiert es den Header in beiden Fällen als ungültig, steht in der Zeile **State** **Header als ungültig markiert**, und beide Prüfsummen werden als nicht geprüft statt als falsch angezeigt: Eine Datei, die die Firmware übergeht, braucht keine gültige Prüfsumme, und **Fix Checksum** hat nichts zu schreiben. Eine Datei, die unter einer der beiden Lesarten gültig ist, wurde unter der anderen Polarität geschrieben und wird wie gewohnt geprüft.
 
 @see term:section
 @see term:pad-file
@@ -159,7 +159,7 @@ Das Statusbyte im Header hält fest, wie weit das Schreiben der Datei gekommen i
 @name Padding-Datei
 @short Eine Datei, die es nur gibt, damit die nächste echte Datei dort beginnt, wo sie soll.
 
-Eine GUID hat sie nur, weil jeder Datei-Header eine hat — in der Regel lauter Einsen —, und sie benennt nichts. Ist sie leer, kann sie unbedenklich übergangen werden; der Baum führt sie nur auf, wenn **Leeres Padding anzeigen** abgehakt ist.
+Eine GUID hat sie nur, weil jeder Datei-Header eine hat — in der Regel lauter Einsen —, und sie benennt nichts. Ist sie leer, kann sie unbedenklich übergangen werden; der Baum führt sie nur auf, wenn **Leeres Padding anzeigen** angehakt ist.
 
 Leer ist eine Padding-Datei allerdings nicht immer. Die Datei unmittelbar vor der Volume Top File enthält häufig die Startup AP data: einen Sprung, den die übrigen Prozessorkerne beim Start als Erstes ausführen und der sie zu ihrem Einsprungpunkt in der Volume Top File führt. Ihre Adresse ist fest vorgegeben. ByteRipper zeigt eine solche Datei als **Padding-Datei mit Startup AP data** an; sie darf weder verschoben noch überschrieben werden. Andere Daten in einer Padding-Datei erscheinen als **Nicht-UEFI-Daten**, die Datei selbst als **Nicht leere Padding-Datei**, und die Analyse meldet dies. Mitunter legt der Hersteller dort eigene Strukturen ab, etwa ein Boot-Guard-Key-Manifest; in anderen Fällen handelt es sich um eine Beschädigung.
 
@@ -167,9 +167,9 @@ Leer ist eine Padding-Datei allerdings nicht immer. Die Datei unmittelbar vor de
 @name Sektion
 @short Ein Teil einer FFS-Datei: ihr Code, ihr Name, ihre Version oder ein ganzes weiteres Volume.
 
-Eine Datei besteht aus Sektionen, und Sektionen können ineinander liegen. Die üblichen sind das ausführbare Abbild (PE32), eine komprimierte Sektion (in der wieder Sektionen stecken), eine Oberflächensektion (der lesbare Name der Datei) und eine Versionssektion.
+Eine Datei besteht aus Sektionen, und Sektionen können ineinander liegen. Die üblichen sind das ausführbare Abbild (PE32), eine komprimierte Sektion (die wiederum Sektionen enthält), eine Oberflächensektion (der lesbare Name der Datei) und eine Versionssektion.
 
-Eine **komprimierte Sektion** kann ByteRipper entpackt öffnen — das Werkzeug klappt sie auf und zeigt, was wirklich darin steckt.
+Eine **komprimierte Sektion** kann ByteRipper entpackt öffnen — das Werkzeug klappt sie auf und zeigt, was wirklich darin enthalten ist.
 
 @see topic:fragments
 
@@ -204,7 +204,7 @@ Auf einer AMD-Platine gehört der erste Teil des Flash-Speichers dem Platform Se
 - **BIOS-Verzeichnisse**, `$BHD` und `$BL2`, führen auf, was der PSP für das BIOS vorbereitet: die Speicherkonfiguration APCB, die PMU-Firmware je Speicherart, die Microcode-Patches und das BIOS-Image samt der Speicheradresse, an die es kopiert wird.
 - **Kombi-Verzeichnisse**, `2PSP` und `2BHD`, enthalten je einen Satz Verzeichnisse für jede Prozessorfamilie, die die Platine aufnimmt, ausgewählt nach der PSP-ID. Neuere Platinen halten die zweite Ebene zweifach vor, in den Slots A und B, jeweils hinter einem Image-Slot-Header.
 
-Das [[topic:tool-uefi|UEFI-Werkzeug]] zeigt die EFS, jedes Verzeichnis und jedes Stück Firmware, das ein Verzeichnis aufführt, als eigene Zeile, benannt nach den Typnamen von AMD, wie PSPTool und coreboot sie verwenden — `PSP_FW_BOOT_LOADER`, `APCB`, `PMU_CODE`, `MICROCODE_PATCH` —, mit der Instanz, wo es einen Typ mehrfach gibt. Die Details eines Verzeichnisses führen seine Einträge auf: Typ, Größe, Adresse und Merkmale; ein Klick auf einen Eintrag führt zu seiner Zeile. Die Details eines Firmware-Stücks nennen die Verzeichnisse, die es aufführen. Ein Verzeichnis trägt eine Fletcher-32-Prüfsumme, die das Werkzeug prüft wie die eines Volumes; eine falsche wird markiert, und **Fix Checksum** schreibt den richtigen Wert.
+Das [[topic:tool-uefi|UEFI-Werkzeug]] zeigt die EFS, jedes Verzeichnis und jedes Stück Firmware, das ein Verzeichnis aufführt, als eigene Zeile, benannt nach den Typnamen von AMD, wie PSPTool und coreboot sie verwenden — `PSP_FW_BOOT_LOADER`, `APCB`, `PMU_CODE`, `MICROCODE_PATCH` —, mit der Instanz, wo es einen Typ mehrfach gibt. Die Details eines Verzeichnisses führen seine Einträge auf: Typ, Größe, Adresse und Merkmale; ein Klick auf einen Eintrag führt zu seiner Zeile. Die Details eines Firmware-Stücks nennen die Verzeichnisse, die es aufführen. Ein Verzeichnis enthält eine Fletcher-32-Prüfsumme, die das Werkzeug prüft wie die eines Volumes; eine falsche wird markiert, und **Fix Checksum** schreibt den richtigen Wert.
 
 Manche Platinen legen das BIOS-Image in der eigenen Form des PSP komprimiert ab: ein zlib-Datenstrom hinter einem 256 Byte langen Header, ohne FFS-Struktur darum. Seine Zeile lässt sich wie eine komprimierte Sektion aufklappen und zeigt das Volume, zu dem es sich entpackt. Der Inhalt lässt sich lesen, als Bereich öffnen und mit **In der Quelle aktualisieren** zurückschreiben; das Image wird dabei erneut komprimiert. Ob der PSP das Ergebnis annimmt, lässt sich nicht sicher sagen: Das Verhalten seines Dekompressors und die Art, wie er die Integrität des ursprünglichen zlib-Blocks prüft, sind nicht dokumentiert. Das Programm warnt deshalb zuerst und schreibt erst nach **Trotzdem aktualisieren**.
 
@@ -217,7 +217,7 @@ Nicht geprüft werden die Signaturen der PSP-Firmware — die Schlüssel gehöre
 @name GPNV-Speicher
 @short Ein Speicher von AMI, in dem ASUS die im Werk geschriebenen Angaben zum Gerät ablegt: Seriennummern, Modell, Windows-Schlüssel. In der Werkstatt heißt er DMI-Bereich.
 
-ASUS-Notebooks mit AMI-Firmware legen die Identität des Geräts in einem GPNV-Speicher ab: die Seriennummern der Platine und des Geräts, die Teilenummer, das Modell, den Windows-Produktschlüssel sowie das Laufwerk und die Speichermodule, mit denen das Gerät das Werk verlassen hat. Wird die Firmware einer Platine durch den Dump eines anderen Geräts desselben Modells ersetzt, trägt die Platine dessen Nummern, sofern dieser Bereich nicht übernommen wird; deshalb nennt die Werkstatt ihn DMI-Bereich. Der Speicher besteht aus Einträgen mit vierstelligen Namen — `MFG0`, `OA30`, `_DMI`, `CNFG`. Ein geänderter Eintrag wird vollständig hinter den letzten geschrieben und der vorige als ersetzt markiert; gelöscht wird erst der ganze Speicher.
+ASUS-Notebooks mit AMI-Firmware legen die Identität des Geräts in einem GPNV-Speicher ab: die Seriennummern der Platine und des Geräts, die Teilenummer, das Modell, den Windows-Produktschlüssel sowie das Laufwerk und die Speichermodule, mit denen das Gerät das Werk verlassen hat. Wird die Firmware einer Platine durch den Dump eines anderen Geräts desselben Modells ersetzt, hat die Platine dessen Nummern, sofern dieser Bereich nicht übernommen wird; deshalb nennt die Werkstatt ihn DMI-Bereich. Der Speicher besteht aus Einträgen mit vierstelligen Namen — `MFG0`, `OA30`, `_DMI`, `CNFG`. Ein geänderter Eintrag wird vollständig hinter den letzten geschrieben und der vorige als ersetzt markiert; gelöscht wird erst der ganze Speicher.
 
 Das [[topic:tool-uefi|UEFI-Werkzeug]] zeigt den Speicher als Zeile `GPNV` mit einer Zeile je Eintrag. Die Zeile eines Eintrags nennt den Text in seinen Daten, die eines `OA30`-Eintrags den Produktschlüssel, und die Spalte „Subtyp“ gibt an, ob der Eintrag gültig oder eine ersetzte Kopie ist. Die Details des Speichers führen die gültigen Einträge unter **Gültige Einträge** auf; ein Klick auf den Namen eines Eintrags öffnet seine Zeile. Auf den AMD-Platinen füllt der Speicher ein eigenes Volume, `3F8E4F19-8523-407F-8ACB-C562F5A36D35`, 32 KB groß; auf den Intel-Platinen liegt er im [[term:padding|Padding]] hinter dem [[term:nvram|NVRAM]]. Um den Bereich in einen anderen Dump zu übernehmen, kopiert man dieses Volume oder diesen Padding-Abschnitt vollständig an dieselbe Adresse.
 
@@ -243,7 +243,7 @@ Für UEFITool ist eine Audiozeile Padding, und die Spalte „Typ“ weist sie so
 @name HP-Signaturblock
 @short Ein Block, in dem HP festhält, welche Teile des Images signiert sind, samt Signatur und BIOS-Version.
 
-HP-Platinen legen einen solchen Block an einer 4-KiB-Grenze im [[term:padding|Padding]] ab, unmittelbar vor dem, was er signiert: einen vor dem Haupt-Volume und auf den neueren Platinen einen zweiten vor dem Bootblock. Er nennt zwei Bereiche des Flash-Speichers über ihre Adressen, trägt eine RSA-Signatur — RSA-3072 auf den neueren Platinen, RSA-2048 auf den älteren — sowie einen kurzen Eintrag mit der BIOS-Version, etwa `V77`, und deren Datum. Das [[topic:tool-uefi|UEFI-Werkzeug]] zeigt den Block als eigene Zeile, benannt nach dieser Version, und markiert beide Bereiche als geschützt, so wie die Bereiche von [[term:boot-guard|Boot Guard]] und der Hash-Tabellen der Hersteller: Eine Änderung darin verletzt, was die Firmware prüft.
+HP-Platinen legen einen solchen Block an einer 4-KiB-Grenze im [[term:padding|Padding]] ab, unmittelbar vor dem, was er signiert: einen vor dem Haupt-Volume und auf den neueren Platinen einen zweiten vor dem Bootblock. Er nennt zwei Bereiche des Flash-Speichers über ihre Adressen, enthält eine RSA-Signatur — RSA-3072 auf den neueren Platinen, RSA-2048 auf den älteren — sowie einen kurzen Eintrag mit der BIOS-Version, etwa `V77`, und deren Datum. Das [[topic:tool-uefi|UEFI-Werkzeug]] zeigt den Block als eigene Zeile, benannt nach dieser Version, und markiert beide Bereiche als geschützt, so wie die Bereiche von [[term:boot-guard|Boot Guard]] und der Hash-Tabellen der Hersteller: Nach einer Änderung darin schlägt die Prüfung durch die Firmware fehl.
 
 HP hat den Aufbau nicht veröffentlicht; er wurde aus vier Dumps von HP-Platinen mit Intel und AMD erschlossen und ist nur teilweise gesichert. Der Block vor dem Haupt-Volume enthält einen SHA-384 seines zweiten Bereichs: Das Werkzeug berechnet ihn und meldet das Ergebnis in der Tabelle **Signierte Bereiche** in den Details des Blocks. Was der Hashwert im anderen Block abdeckt, ist nicht bekannt; ein Block der älteren Version enthält keinen Hashwert seiner Bereiche, und die Signatur lässt sich überhaupt nicht prüfen, weil der öffentliche Schlüssel von HP nicht im Block liegt. Diese Bereiche werden markiert und als ungeprüft gemeldet, was nichts gegen das Image besagt.
 
@@ -254,9 +254,9 @@ Für UEFITool ist der Block Padding, und die Spalte „Typ“ weist ihn so aus.
 
 @term padding
 @name Padding
-@short Raum zwischen Strukturen, in den nie jemand geschrieben hat.
+@short Raum zwischen Strukturen, in den nichts geschrieben wurde.
 
-Gelöschtes Padding ist die Füllmasse eines Dumps — meist `FF`. Der Baum blendet es aus, bis Sie danach fragen: ein großer Dump ist voll davon, und eine Zeile, hinter der nichts steht, ist eine Zeile zum Vorbeiscrollen.
+Gelöschtes Padding ist die Füllmasse eines Dumps — meist `FF`. Der Baum blendet es aus, bis Sie danach fragen: ein großer Dump enthält sehr viel davon, und eine solche Zeile enthält keine Information.
 
 Padding, das **Daten enthält**, wird immer aufgeführt: da liegt etwas, ob der Parser es versteht oder nicht.
 
@@ -336,7 +336,7 @@ Woran man sie üblicherweise erkennt:
 
 - **Die Größe.** Verbreitet sind 128 KB (131 072 Bytes) und 192 KB (196 608 Bytes).
 - **ITE-Controller** enthalten bei Offset `0x40` oder `0x80` vom Anfang des Abbilds einen Signaturblock aus sechs `A5`-Bytes, auf den eine Kennung folgt.
-- **ENE-Controller** tragen die Zeichenfolge `ENE` in den ersten Bytes.
+- **ENE-Controller** enthalten die Zeichenfolge `ENE` in den ersten Bytes.
 - **Microchip-Abbilder (MEC)** beginnen mit dem Header `PHCM`. Der Header ist das Format von Microchip, bestimmt aber nicht den Chip: Auf einem Lenovo-Board mit AMD-Prozessor stammen beide Controller von ITE, und dennoch beginnt eines der Abbilder dort mit `PHCM`. Auf einem Board mit EC-Region liegen sie in dieser Region; nach derselben Quelle der Community befinden sie sich auf älteren Boards häufiger im ersten Volume der BIOS-Region.
 
 Beginnt ein EC-Abbild am Anfang eines Padding-Blocks, der Region **EC Firmware** aus der Map oder der EC-Region des Deskriptors, benennt ByteRipper die Zeile nach diesem Abbild und gibt dessen Größe an: ein ITE-Abbild nach der Kennung hinter seinem Signaturblock, etwa **EC Firmware (ITE8380-EC-V1.43, 256 KB)** oder **EC firmware (ITE8226-EC-V0.00, 172 KB)**, ein Abbild mit dem Header `PHCM`, der weder Chip noch Version nennt, als **PHCM image**; die Details nennen das Format des Headers, den Hersteller nennen sie nicht. Enthält eine Region der [[term:flash-device-map|Flash Device Map]] ein einziges Abbild, ist die Größe die des Map-Eintrags, den gelöschten Rest eingeschlossen: Der Eintrag ist die eigene Angabe der Firmware über ihren Platz. Andernorts, auch in einer Region mit mehreren Abbildern, deren Eintrag die Größe der ganzen Region und nicht eines einzelnen Abbilds nennt, reicht ein Abbild bis zu seinem letzten beschriebenen Byte. Ein Block kann mehrere Abbilder enthalten, jedes an einer 4-KiB-Grenze — die Firmware eines zweiten Controllers oder eine zweite Kopie. Jedes Abbild erhält dann eine eigene Zeile mit seinem Namen und seiner Größe, etwa **ITE8380-EC-V0.00, 192 KB**; der Block selbst nennt keines davon — **EC Firmware**, **EC region** oder **EC firmware** —, und der Raum zwischen den Abbildern bleibt Padding. Ein Abbild, das ein früheres Byte für Byte wiederholt, trägt den Zusatz **(Kopie)**; ob der Controller es als Sicherung verwendet, ist nicht dokumentiert.
@@ -347,7 +347,7 @@ Kein bekannter Header gibt die Länge eines Abbilds an. ByteRipper nimmt an, das
 
 Kann ByteRipper ein ITE-Abbild mit NDS32-Kern lesen, zeigt es dessen Bestandteile als Zeilen darunter: **Vektortabelle** – die Sprünge, die der Controller beim Reset und bei jedem Interrupt ausführt; **Signatur und Version**; **Code und Konstanten**; **Anfangswerte der Variablen**, die der Startcode in den RAM des Controllers kopiert; **Freier Platz** – die gelöschten Bytes hinter dem Abbild; in einer Auslesung des Controller-Chips außerdem **Laufzeitdaten des EC**, der Bereich, in den der Controller während des Betriebs schreibt. Lässt sich der Startcode nicht lesen, gilt das letzte beschriebene Byte als Ende des Abbilds, und die Anfangswerte werden nicht gesondert ausgewiesen.
 
-! Die Kennung ist ein Text, den der Entwickler der Firmware in das Abbild geschrieben hat. Sie nennt den Controller, für den die Firmware erstellt wurde, und muss nicht mit dem Modell des tatsächlich auf dem Board bestückten Controllers übereinstimmen: Eine Firmware kann für mehrere kompatible Controller bestimmt sein, und die Version in der Kennung wird nicht immer gepflegt — mehrere Dumps tragen `V0.00`. Welcher Controller bestückt ist, zeigt die Beschriftung auf seinem Gehäuse.
+! Die Kennung ist ein Text, den der Entwickler der Firmware in das Abbild geschrieben hat. Sie nennt den Controller, für den die Firmware erstellt wurde, und muss nicht mit dem Modell des tatsächlich auf dem Board bestückten Controllers übereinstimmen: Eine Firmware kann für mehrere kompatible Controller bestimmt sein, und die Version in der Kennung wird nicht immer gepflegt — mehrere Dumps enthalten `V0.00`. Welcher Controller bestückt ist, zeigt die Beschriftung auf seinem Gehäuse.
 
 ! Das sind Anzeichen und kein Beweis, und sie stammen aus einer einzelnen Quelle der Community, nicht aus einem Datenblatt. Ein Block ganz ohne Kennzeichen ist völlig normal. Geklärt wird das so, wie dieses Programm gebaut ist: durch den Vergleich mit einem bekannt guten Dump desselben Boards.
 
@@ -356,9 +356,9 @@ Kann ByteRipper ein ITE-Abbild mit NDS32-Kern lesen, zeigt es dessen Bestandteil
 
 @term serial-data
 @name Seriennummern, MAC und Lizenzdaten
-@short Boardspezifische Daten, die eine Reparatur überleben müssen — und die Stellen, an denen sie sich verstecken.
+@short Boardspezifische Daten, die bei einer Reparatur erhalten bleiben müssen — und die Stellen, an denen sie gespeichert sind.
 
-Ein sauberes Abbild vom Hersteller trägt weder die Seriennummer dieses Boards noch seine MAC-Adresse noch seine Windows-Lizenz. Sie aus dem alten Dump herüberzuholen ist oft die ganze Arbeit, und ein universelles Werkzeug dafür gibt es nicht: Es läuft auf den Vergleich zweier Abbilder hinaus, und dafür ist dieses Programm da.
+Ein sauberes Abbild vom Hersteller enthält weder die Seriennummer dieses Boards noch seine MAC-Adresse noch seine Windows-Lizenz. Sie aus dem alten Dump zu übernehmen ist oft die ganze Arbeit, und ein universelles Werkzeug dafür gibt es nicht: Es läuft auf den Vergleich zweier Abbilder hinaus, und dafür ist dieses Programm da.
 
 Wo zu suchen ist:
 
@@ -423,9 +423,9 @@ Dell-Firmware legt ihre eigenen Einstellungen in einem Speicher ab, der mit der 
 
 Eine DVAR-Variable hat keinen eigenen Namen. Sie ist eine Nummer, die **Name ID**, innerhalb eines Namensraums, der durch eine GUID bezeichnet ist. Ein Eintrag, der einen Namensraum deklariert, enthält dessen GUID und die Nummer, unter der der Speicher ihn führt, die **Namespace ID**; alle übrigen Einträge verweisen über diese Nummer auf ihren Namensraum. Benennt keine Setup-Seite die Variable, benennt ByteRipper ihre Zeile nach der Name ID, etwa `0x40`; der Namensraum steht in der Detailliste. Nach einem Gleichheitszeichen nennt die Zeile den Wert der Variablen, gelesen als Little-Endian-Zahl: `SecureBoot = Nicht angehakt (0x0)`, wenn das Setup angibt, was der Wert bedeutet, sonst `0x40 = 0x1`. Bei einem Wert, der länger als acht Byte ist, steht stattdessen seine Größe: `0x2 (16 Byte)`.
 
-Jeder Eintrag hat einen Zustand: Storing, Stored, Deleting oder Deleted. Nur ein Eintrag im Zustand Stored enthält den aktuellen Wert einer Variablen; die übrigen sind frühere Werte oder gelöschte Variablen, und der Baum nennt sie wie UEFITool Invalid. Ein Eintrag, der einen Namensraum deklariert, wird unabhängig von seinem Zustand als gültig angezeigt, weil die Deklaration weiter gilt; der Wert, den er trägt, wird wie jeder andere ersetzt. Auf einem der untersuchten Dumps folgen zwei Speicher aufeinander.
+Jeder Eintrag hat einen Zustand: Storing, Stored, Deleting oder Deleted. Nur ein Eintrag im Zustand Stored enthält den aktuellen Wert einer Variablen; die übrigen sind frühere Werte oder gelöschte Variablen, und der Baum nennt sie wie UEFITool Invalid. Ein Eintrag, der einen Namensraum deklariert, wird unabhängig von seinem Zustand als gültig angezeigt, weil die Deklaration weiter gilt; der Wert, den er enthält, wird wie jeder andere ersetzt. Auf einem der untersuchten Dumps folgen zwei Speicher aufeinander.
 
-Wofür eine Name ID steht, veröffentlicht Dell nicht; die Setup-Seiten der Firmware selbst geben es jedoch an. Der Setup-Treiber verknüpft jede Frage, deren Wert in DVAR gespeichert wird, mit dem Namensraum und der Name ID, und ByteRipper liest diese Seiten aus dem Dump. Die Zeile trägt dann das Schlüsselwort der Frage, etwa `AllowBiosDowngrade` — unter diesem Namen führen die Konfigurationswerkzeuge von Dell die Option. Die Detailliste nennt die Option so, wie die Seite sie formuliert (**Setup-Option**), die Seite selbst (**Setup-Seite**), die Bedeutung des gespeicherten Werts (**Wert im Setup**: angehakt oder nicht oder der gewählte Listeneintrag) und den Hilfetext der Seite (**Setup-Hilfe**). Da die Seiten in einem komprimierten Volume liegen, erscheinen die Namen einige Sekunden nach dem Öffnen des Dumps. Variablen, nach denen keine Seite fragt — Zähler, Zeitstempel, Protokolle —, behalten Namensraum und Nummer. Lassen sich die komprimierten Volumes eines Dumps nicht entpacken, gibt es ebenfalls keine Namen. Die Texte sind das Englisch der Firmware in der kompilierten Form; eine Zeile, die die Firmware erst zur Laufzeit füllt, erscheint als der im Treiber hinterlegte Platzhalter.
+Wofür eine Name ID steht, veröffentlicht Dell nicht; die Setup-Seiten der Firmware selbst geben es jedoch an. Der Setup-Treiber verknüpft jede Frage, deren Wert in DVAR gespeichert wird, mit dem Namensraum und der Name ID, und ByteRipper liest diese Seiten aus dem Dump. Die Zeile zeigt dann das Schlüsselwort der Frage, etwa `AllowBiosDowngrade` — unter diesem Namen führen die Konfigurationswerkzeuge von Dell die Option. Die Detailliste nennt die Option so, wie die Seite sie formuliert (**Setup-Option**), die Seite selbst (**Setup-Seite**), die Bedeutung des gespeicherten Werts (**Wert im Setup**: angehakt oder nicht oder der gewählte Listeneintrag) und den Hilfetext der Seite (**Setup-Hilfe**). Da die Seiten in einem komprimierten Volume liegen, erscheinen die Namen einige Sekunden nach dem Öffnen des Dumps. Variablen, nach denen keine Seite fragt — Zähler, Zeitstempel, Protokolle —, behalten Namensraum und Nummer. Lassen sich die komprimierten Volumes eines Dumps nicht entpacken, gibt es ebenfalls keine Namen. Die Texte sind das Englisch der Firmware in der kompilierten Form; eine Zeile, die die Firmware erst zur Laufzeit füllt, erscheint als der im Treiber hinterlegte Platzhalter.
 
 Wie voll ein Speicher ist und welche früheren Werte eine Variable hatte, ist unter [[term:nvram|NVRAM]] erklärt.
 
@@ -450,7 +450,7 @@ Die Detailliste nennt die Felder des Kopfes, die von der Form des Eintrags abhä
 
 Was die Felder einer großen Struktur wie `Setup` bedeuten, wird hier nicht angegeben: Das legen die Setup-Seiten der Firmware fest, und für VSS-Variablen liest ByteRipper diese Seiten nicht.
 
-Im selben Bereich finden sich verwandte Speicher: **FTW** (der Eintrag eines fehlertoleranten Schreibvorgangs — das Journal, das ein Variablen-Update einen Stromausfall überstehen lässt), **EVSA**, **FDC**, **CMDB** und herstellereigene Flash-Maps. Das sind die Antworten verschiedener Hersteller auf dieselbe Aufgabe.
+Im selben Bereich finden sich verwandte Speicher: **FTW** (der Eintrag eines fehlertoleranten Schreibvorgangs — das Journal, das ein Variablen-Update gegen einen Stromausfall absichert), **EVSA**, **FDC**, **CMDB** und herstellereigene Flash-Maps. Das sind die Lösungen verschiedener Hersteller für dieselbe Aufgabe.
 
 Insyde-Firmware legt auch ihre Standardwerte in VSS-Speichern ab, allerdings außerhalb aller Firmware-Volumes: als Folge von Speichern in dem Bereich, den die Flash Device Map als **Variable Defaults** ausweist. ByteRipper ermittelt ihre Lage anhand dieser Tabelle. Sie enthalten die Werte, die die Firmware beim Zurücksetzen der Einstellungen wiederherstellt, nicht die aktuell wirksamen Einstellungen.
 
@@ -462,17 +462,17 @@ Wie der Füllstand eines Speichers und die Zahl seiner ersetzten Einträge ermit
 @name DMI (Desktop Management Interface)
 @short Die standardisierten Angaben, die eine Maschine über sich selbst meldet — Seriennummer, UUID, Modell — und der Teil des Abbilds, in dem sie stehen.
 
-DMI ist ein DMTF-Standard, und in der Praxis meinen „DMI" und „SMBIOS" dasselbe: die Tabellen, die die Firmware veröffentlicht, damit ein Betriebssystem sagen kann, auf welcher Maschine es läuft. `dmidecode` unter Linux liest genau diese.
+DMI ist ein DMTF-Standard, und in der Praxis meinen „DMI“ und „SMBIOS“ dasselbe: die Tabellen, die die Firmware veröffentlicht, damit ein Betriebssystem feststellen kann, auf welcher Maschine es läuft. `dmidecode` unter Linux liest genau diese.
 
 Dort liegt die Identität der Platine selbst: die Seriennummern von System und Baseboard, die Maschinen-UUID, die Inventarnummer, der Modellname. All das wird im Werk geschrieben und nicht berechnet. Eine Platine mit leeren Feldern verliert Garantieabfrage, Lizenzaktivierung und Verwaltungswerkzeuge.
 
 Verlorene Felder sind nicht immer endgültig verloren. Einige Hersteller — darunter HP und Acer — liefern Service-Werkzeuge, die die Identität neu schreiben; Seriennummer und der Rest werden vom Aufkleber am Gehäuse oder auf der Platine übernommen. Wo es ein solches Werkzeug nicht gibt, bleibt die Übernahme aus dem alten Dump.
 
-Wo diese Felder im Abbild stehen, ist nicht standardisiert. Jeder Hersteller legt sie dorthin, wo er will, und die Aufteilung wandert von Generation zu Generation; im Allgemeinen läuft das Übertragen deshalb auf den Vergleich zweier Abbilder hinaus.
+Wo diese Felder im Abbild stehen, ist nicht standardisiert. Jeder Hersteller speichert sie an einer selbst gewählten Stelle, und die Aufteilung ändert sich von Generation zu Generation; im Allgemeinen läuft das Übertragen deshalb auf den Vergleich zweier Abbilder hinaus.
 
-Sieben Aufteilungen sind die Ausnahmen, die das Programm lesen kann. Die Firmware Lenovo InsydeH2O hält diese Felder in einem eigenen, kodierten Speicher, den [[term:lenv|LENV]]-Blöcken ([[topic:lenovo-dmi|Lenovo DMI]]). ASUS-Notebooks mit AMI-Firmware halten sie in einem [[term:gpnv|GPNV]]-Speicher. Acer hält sie in einem 8-KiB-Block im [[term:padding|Padding]] des BIOS-Regions, dem Bereich [[term:acer-dmi|Acer DMI]]. HP hält sie in NVRAM-Variablen des Hauptspeichers [[term:vss|VSS2]], siehe [[term:hp-dmi|HP DMI]]. Apple hält sie im SysF-Speicher des NVRAM, siehe [[term:apple-dmi|Apple DMI]]. Panasonic hält sie in einem Bereich mit einem Verzeichnis von Datensätzen im Padding des BIOS-Regions, siehe [[term:panasonic-dmi|Panasonic DMI]]. Die InsydeH2O-Firmware anderer Hersteller — darunter Huawei, Acer und Schenker — hält sie als Datensätze, die ihre SMBIOS-Tabellen überschreiben, im Speicher `$DMI`, siehe [[term:insyde-dmi|Insyde DMI]]. Jede Aufteilung wurde aus den Dumps der Maschinen erschlossen, die sie verwenden; veröffentlicht ist keine davon.
+Sieben Aufteilungen sind die Ausnahmen, die das Programm lesen kann. Die Firmware Lenovo InsydeH2O speichert diese Felder in einem eigenen, kodierten Speicher, den [[term:lenv|LENV]]-Blöcken ([[topic:lenovo-dmi|Lenovo DMI]]). ASUS-Notebooks mit AMI-Firmware speichern sie in einem [[term:gpnv|GPNV]]-Speicher. Acer speichert sie in einem 8-KiB-Block im [[term:padding|Padding]] der BIOS-Region, dem Bereich [[term:acer-dmi|Acer DMI]]. HP speichert sie in NVRAM-Variablen des Hauptspeichers [[term:vss|VSS2]], siehe [[term:hp-dmi|HP DMI]]. Apple speichert sie im SysF-Speicher des NVRAM, siehe [[term:apple-dmi|Apple DMI]]. Panasonic speichert sie in einem Bereich mit einem Verzeichnis von Datensätzen im Padding der BIOS-Region, siehe [[term:panasonic-dmi|Panasonic DMI]]. Die InsydeH2O-Firmware anderer Hersteller — darunter Huawei, Acer und Schenker — speichert sie als Datensätze, die ihre SMBIOS-Tabellen überschreiben, im Speicher `$DMI`, siehe [[term:insyde-dmi|Insyde DMI]]. Jede Aufteilung wurde aus den Dumps der Maschinen erschlossen, die sie verwenden; veröffentlicht ist keine davon.
 
-Im Baum von **Werkzeuge ▸ UEFI-Struktur** erscheint dieser Speicher als ein Knoten, **Lenovo DMI**, gleich wo er im Abbild liegt: anstelle der drei Regionen, die die Insyde-Flash-Device-Map als „Unknown" deklariert, oder innerhalb von Padding, wenn es keine Map gibt. Seine Beschreibung nennt den Block, den die Firmware liest, und führt dessen Einträge dekodiert auf, darunter Seriennummer und UUID; ein Klick auf einen Eintrag öffnet seinen Knoten. Unter dem Knoten liegen das Änderungsprotokoll und beide Blöcke, jeder Eintrag mit seinem Wert neben dem Namen.
+Im Baum von **Werkzeuge ▸ UEFI-Struktur** erscheint dieser Speicher als ein Knoten, **Lenovo DMI**, gleich wo er im Abbild liegt: anstelle der drei Regionen, die die Insyde-Flash-Device-Map als „Unknown“ deklariert, oder innerhalb von Padding, wenn es keine Map gibt. Seine Beschreibung nennt den Block, den die Firmware liest, und führt dessen Einträge dekodiert auf, darunter Seriennummer und UUID; ein Klick auf einen Eintrag öffnet seinen Knoten. Unter dem Knoten liegen das Änderungsprotokoll und beide Blöcke, jeder Eintrag mit seinem Wert neben dem Namen.
 
 @see term:serial-data
 @see term:lenv
@@ -486,13 +486,13 @@ Im Baum von **Werkzeuge ▸ UEFI-Struktur** erscheint dieser Speicher als ein Kn
 
 @term acer-dmi
 @name Acer DMI
-@short Der Block, in dem die Acer-Firmware die im Werk geschriebenen Angaben zur Maschine hält: System-Seriennummer, Platine-Seriennummer, UUID, Modell — im Padding des BIOS-Regions.
+@short Der Block, in dem die Acer-Firmware die im Werk geschriebenen Angaben zur Maschine speichert: System-Seriennummer, Platine-Seriennummer, UUID, Modell — im Padding der BIOS-Region.
 
-Die Acer-Firmware hält die Identität der Maschine in einem 8-KiB-Block im [[term:padding|Padding]] des BIOS-Regions: die System-Seriennummer, die Platine-Seriennummer, die Maschinen-UUID, das Modell und den Produktnamen. Eine feste Adresse gibt es nicht: der Block liegt nicht im PDR, ist nirgends deklariert, und auf den vorliegenden Notebooks steht er bei jedem Modell an anderer Stelle.
+Die Acer-Firmware speichert die Identität der Maschine in einem 8-KiB-Block im [[term:padding|Padding]] der BIOS-Region: die System-Seriennummer, die Platine-Seriennummer, die Maschinen-UUID, das Modell und den Produktnamen. Eine feste Adresse gibt es nicht: der Block liegt nicht im PDR, ist nirgends deklariert, und auf den vorliegenden Notebooks steht er bei jedem Modell an anderer Stelle.
 
 Das [[topic:tool-uefi|UEFI-Werkzeug]] findet ihn am Inhalt: die Signatur `06 FF FF FF 41 63 65 72` an einem festen Offset im Block — die Konstante `06`, drei gelöschte Bytes, `Acer` — und die Form des Blocks: eine 22-stellige Seriennummer, die mit `N` beginnt, eine 22-stellige Platine-Seriennummer, die mit `NB` beginnt, und im Rest des Blocks nur gelöschte Bytes. Wo dies alles stimmt, zeigt der Baum den Block als Zeile **Acer DMI** mit der Seriennummer neben dem Namen und darunter eine Zeile je Feld des Blocks, den Wert neben dem Namen des Feldes; ein Klick auf die Zeile eines Feldes umrandet seine Bytes im Dump; wo der Block gelöscht ist, gibt es nichts mehr zu finden, und die Zeile erscheint nicht.
 
-Die Details führen die Identitätsfelder unter **Einträge** in der Reihenfolge auf, in der sie im Block stehen, jedes als Verweis auf seine Zeile: die System-Seriennummer, die Platine-Seriennummer, die UUID, das Modell und, wo geschrieben, die Inventarnummer, der Produktname und der Fertigungscode. Über der Tabelle steht, was die Integritätsprüfungen in den Feldern gefunden haben: Seriennummer und Platine-Seriennummer, die das Werksmuster nicht mehr halten — die Werksnummern des Systems lesen `00` an Offset 7 und `3400` am Ende, die der Platinen `1100` an Offset 5 —, eine UUID, die keine Version 1 ist oder deren Varianten-Bit nicht gesetzt ist. Der Block hält auch eine Kopie der letzten sechs Bytes der UUID; wo die Kopie nicht mehr wie die UUID liest, ist sie veraltet — die UUID wurde nach der Kopie geschrieben. Der Block hält keine Prüfsummen, deshalb lässt eine Änderung keine fehlerhafte Prüfsumme zurück, die auf den Block wies; was die Prüfungen melden, ist alles, was das Abbild von der Änderung sagt.
+Die Details führen die Identitätsfelder unter **Einträge** in der Reihenfolge auf, in der sie im Block stehen, jedes als Verweis auf seine Zeile: die System-Seriennummer, die Platine-Seriennummer, die UUID, das Modell und, wo geschrieben, die Inventarnummer, der Produktname und der Fertigungscode. Über der Tabelle steht, was die Integritätsprüfungen in den Feldern gefunden haben: Seriennummer und Platine-Seriennummer, die dem Werksmuster nicht mehr entsprechen — die Werksnummern des Systems haben `00` an Offset 7 und `3400` am Ende, die der Platinen `1100` an Offset 5 —, eine UUID, die keine Version 1 ist oder deren Varianten-Bit nicht gesetzt ist. Der Block enthält auch eine Kopie der letzten sechs Bytes der UUID; wo die Kopie nicht mehr mit der UUID übereinstimmt, ist sie veraltet — die UUID wurde nach der Kopie geschrieben. Der Block enthält keine Prüfsummen, deshalb lässt eine Änderung keine fehlerhafte Prüfsumme zurück, die auf den Block wies; was die Prüfungen melden, ist alles, was sich dem Abbild über die Änderung entnehmen lässt.
 
 Acer hat den Aufbau nicht veröffentlicht; er wurde aus den Dumps der vorliegenden Acer-Notebooks erschlossen. Es ist eine Methode der Acer-Firmware, nicht von DMI: andere Hersteller legen dieselben Felder anderswo ab, und was das Programm davon liest, steht unter [[term:dmi|DMI]]. Um den Bereich in einen anderen Dump zu übernehmen, kopiert man den ganzen Block an dieselbe Adresse.
 
@@ -501,9 +501,9 @@ Acer hat den Aufbau nicht veröffentlicht; er wurde aus den Dumps der vorliegend
 
 @term panasonic-dmi
 @name Panasonic DMI
-@short Der Bereich, in dem die Firmware eines Panasonic Toughbook oder Let's note die im Werk geschriebenen Angaben zur Maschine hält — Inventarnummer, eine Seriennummer, den Windows-Produktschlüssel — im Padding des BIOS-Regions.
+@short Der Bereich, in dem die Firmware eines Panasonic Toughbook oder Let's note die im Werk geschriebenen Angaben zur Maschine speichert — Inventarnummer, eine Seriennummer, den Windows-Produktschlüssel — im Padding der BIOS-Region.
 
-Die Firmware eines Panasonic Toughbook hält die Identität der Maschine in einem eigenen Bereich im [[term:padding|Padding]] des BIOS-Regions. Für UEFITool und jeden anderen UEFI-Parser ist er nicht leeres Padding: der Bereich ist nirgends deklariert, und keine UEFI-Struktur verweist auf ihn.
+Die Firmware eines Panasonic Toughbook speichert die Identität der Maschine in einem eigenen Bereich im [[term:padding|Padding]] der BIOS-Region. Für UEFITool und jeden anderen UEFI-Parser ist er nicht leeres Padding: der Bereich ist nirgends deklariert, und keine UEFI-Struktur verweist auf ihn.
 
 Der Bereich beginnt mit einem Kopf: `MEI_` und das Modell, zum Beispiel `MEI_FZ55-2` (MEI steht für Matsushita Electric Industrial), ein Modellcode wie `FZ55FZ-52M4` und eine zweite Signatur, `MEI___CF`. Ab `+0x80` folgt ein Verzeichnis: seine Länge in 8-Byte-Einheiten, seine Prüfsumme und dann für jeden Datensatz seine ID und seine Adresse. Die Adresse ist so angegeben, wie der Prozessor den Flash-Speicher sieht — bei einem 32-MB-Chip der Offset in der Datei plus `0xFE000000`, bei einem 8-MB-Chip plus `0xFF800000`. Jeder Datensatz beginnt mit seiner Länge einschließlich Kopf und einem Prüfsummenbyte: in einigen Datensätzen mit einer 16-Bit-Länge, in den übrigen mit einer 32-Bit-Länge, nach dem Prüfsummenbyte gefolgt von drei Bytes unbekannter Bedeutung. Die Datensätze liegen an den Adressen, die das Verzeichnis angibt, lückenlos hintereinander oder mit Abstand.
 
@@ -511,7 +511,7 @@ Alle Teile des Bereichs sind durch dieselbe 8-Bit-Prüfsumme geschützt: die ers
 
 Das [[topic:tool-uefi|UEFI-Werkzeug]] findet den Bereich am Inhalt: `MEI_` an einer 4-KB-Grenze und ein Verzeichnis, dessen Datensätze an den angegebenen Adressen liegen und jeweils spätestens dort enden, wo der nächste beginnt. Eine falsche Prüfsumme verbirgt den Bereich nicht. Wo er gefunden wird, zeigt der Baum ihn als Zeile **Panasonic DMI** mit Modell und Seriennummer neben dem Namen; darunter das Modell, den Modellcode und eine Zeile je Datensatz, unter einem Datensatz bekannten Inhalts eine Zeile für seinen Wert. Die Details nennen die Prüfsumme des Verzeichnisses und jeden Teil mit falscher Summe, führen die Werte unter **Einträge** und die Datensätze unter **Verzeichnis** auf, jeden mit ID, Adresse, Länge, Prüfsumme und, wo bekannt, seinem Inhalt; ein Klick auf eine Zeile einer der beiden Tabellen öffnet den zugehörigen Knoten im Baum. Die Details eines Datensatzes nennen seine Prüfsumme und, wo sie nicht stimmt, den Wert des Bytes, mit dem sie stimmen würde.
 
-Drei Datensätze sind verstanden: `0x02` hält die Inventarnummer, `0x03` eine Seriennummer — ob die der Platine oder die der Maschine, ist nicht bekannt — und `0x16` den Windows-Produktschlüssel, auf den Modellen, die einen haben. Was die übrigen Datensätze halten, ist nicht bekannt, und die Details nennen sie unbekannt. Eine Kopie der ersten `0x80` Bytes des Kopfes hält die Firmware außerdem in der NVRAM-Variable `MiscTableBackup`.
+Drei Datensätze sind verstanden: `0x02` enthält die Inventarnummer, `0x03` eine Seriennummer — ob die der Platine oder die der Maschine, ist nicht bekannt — und `0x16` den Windows-Produktschlüssel, auf den Modellen, die einen haben. Was die übrigen Datensätze enthalten, ist nicht bekannt, und die Details bezeichnen sie als unbekannt. Eine Kopie der ersten `0x80` Bytes des Kopfes speichert die Firmware außerdem in der NVRAM-Variable `MiscTableBackup`.
 
 Panasonic hat den Aufbau nicht veröffentlicht, und eine öffentliche Beschreibung wurde nicht gefunden. Er wurde aus den Dumps von vier Maschinen erschlossen: Toughbook FZ-55 mk2, CF-53 mk1, FZ-G1 mk3 und Let's note CF-AX2. Andere Modelle und Generationen können abweichen. Der Bereich gehört zur jeweiligen Maschine: wird ein sauberes BIOS oder das einer anderen Maschine auf den Chip geschrieben, ist der Bereich aus dem alten Dump zu übernehmen — vollständig und an dieselbe Adresse —, sonst gehen Seriennummer und Windows-Lizenz verloren.
 
@@ -520,9 +520,9 @@ Panasonic hat den Aufbau nicht veröffentlicht, und eine öffentliche Beschreibu
 
 @term insyde-dmi
 @name Insyde DMI
-@short Der Speicher, in dem eine InsydeH2O-Firmware die Werte hält, die ihre eigenen SMBIOS-Tabellen überschreiben — Seriennummern, UUID, Modell —, in dem Bereich, den die Flash Device Map SMBIOS Update nennt.
+@short Der Speicher, in dem eine InsydeH2O-Firmware die Werte speichert, die ihre eigenen SMBIOS-Tabellen überschreiben — Seriennummern, UUID, Modell —, in dem Bereich, den die Flash Device Map SMBIOS Update nennt.
 
-Eine InsydeH2O-Firmware baut ihre [[term:dmi|SMBIOS]]-Tabellen aus Werten, die im BIOS selbst hinterlegt sind, und aus einem Speicher von Werten, die diese überschreiben: dem Speicher `$DMI`. Ein DMI-Werkzeug schreibt die Seriennummern, die UUID und das Modell der Maschine im Werk dorthin und nach einem Platinentausch erneut. Der Speicher liegt im [[term:padding|Padding]] des BIOS-Regions, in dem Bereich, den die [[term:flash-device-map|Flash Device Map]] von Insyde **SMBIOS Update** nennt.
+Eine InsydeH2O-Firmware baut ihre [[term:dmi|SMBIOS]]-Tabellen aus Werten, die im BIOS selbst hinterlegt sind, und aus einem Speicher von Werten, die diese überschreiben: dem Speicher `$DMI`. Ein DMI-Werkzeug schreibt die Seriennummern, die UUID und das Modell der Maschine im Werk dorthin und nach einem Platinentausch erneut. Der Speicher liegt im [[term:padding|Padding]] der BIOS-Region, in dem Bereich, den die [[term:flash-device-map|Flash Device Map]] von Insyde **SMBIOS Update** nennt.
 
 Der Speicher beginnt mit der Signatur `$DMI`. Darauf folgen lückenlos Datensätze aus einem Kopf von fünf Bytes und einem Wert. Der Kopf enthält den Typ der SMBIOS-Struktur (1 das System, 2 die Hauptplatine, 3 das Gehäuse, 11 die OEM-Zeichenketten), den Offset des Feldes in dieser Struktur, ein Statusbyte und die Länge des Datensatzes einschließlich Kopf. Der Wert ist eine Zeichenkette ohne abschließende Null, bei der UUID deren 16 Bytes in SMBIOS-Reihenfolge. Nach dem letzten Datensatz ist der Speicher mit `FF` gefüllt. Eine Prüfsumme hat er nicht.
 
@@ -530,7 +530,7 @@ Der Speicher ist ein Protokoll. Im Flash-Speicher lässt sich ein Bit ohne Lösc
 
 Das [[topic:tool-uefi|UEFI-Werkzeug]] findet den Speicher an seinem Inhalt: `$DMI` an einer 4-KB-Grenze, aufeinanderfolgende Datensätze und `FF` bis 4 KB hinter der Signatur. Der Baum zeigt ihn als Zeile **Insyde DMI** mit dem Produktnamen und der Seriennummer des Systems neben dem Namen; darunter eine Zeile je Datensatz mit dem Feld und seinem Wert, etwa `Platinenversion = M1050`; ist das Feld nicht bekannt, nennt die Zeile stattdessen Strukturtyp und Offset. Die Details eines Datensatzes geben Strukturtyp, Offset in der Struktur, Statusbyte, ob der Datensatz gültig oder ersetzt ist, Länge und Wert an. Die Details des Speichers listen den gültigen Wert jedes Feldes unter **Einträge** und alle Datensätze unter **Datensätze**: Typ, Offset in der Struktur, Status, Feld und Wert. Ein Klick auf eine Zeile einer der beiden Tabellen öffnet die zugehörige Zeile im Baum.
 
-Viele Platinen halten den Speicher leer: die Signatur, danach `FF`. Dann wird nichts über die eingebauten Tabellen geschrieben, und die Zeile lautet **Insyde DMI · leer**. Lenovo hält die Angaben der Maschine in den [[term:lenv|LENV]]-Blöcken; der leere Speicher `$DMI` wird dort ebenfalls gezeigt, **DMI-Bereich zeigen** führt aber zum LENV-Speicher.
+Auf vielen Platinen ist der Speicher leer: die Signatur, danach `FF`. Dann wird nichts über die eingebauten Tabellen geschrieben, und die Zeile lautet **Insyde DMI · leer**. Lenovo speichert die Angaben der Maschine in den [[term:lenv|LENV]]-Blöcken; der leere Speicher `$DMI` wird dort ebenfalls gezeigt, **DMI-Bereich zeigen** führt aber zum LENV-Speicher.
 
 Insyde hat den Aufbau nicht veröffentlicht. Er wurde aus Dumps zweier Huawei-Platinen, eines Acer Swift SF314-57 und eines Schenker Slim15 erschlossen, und die Hersteller schreiben unterschiedliche Felder: die Huawei-Platinen die Seriennummern, die UUID, die SKU und eine OEM-Zeichenkette, das Schenker nur den Hersteller, den Produktnamen und die UUID. Wird ein sauberes BIOS oder das einer anderen Maschine auf den Chip geschrieben, ist der Speicher aus dem alten Dump zu übernehmen — vollständig und an dieselbe Adresse —, sonst verliert die Maschine ihre Seriennummern und die UUID.
 
@@ -540,7 +540,7 @@ Insyde hat den Aufbau nicht veröffentlicht. Er wurde aus Dumps zweier Huawei-Pl
 
 @term hp-dmi
 @name HP DMI
-@short Die NVRAM-Variablen, in denen die HP-Firmware die im Werk geschriebenen Angaben zur Maschine hält — Seriennummer, SKU, Modell, UUID, Build ID, Feature Byte. Genau diese Werte zeigt und schreibt das HP BIOS Configuration Utility (BCU).
+@short Die NVRAM-Variablen, in denen die HP-Firmware die im Werk geschriebenen Angaben zur Maschine speichert — Seriennummer, SKU, Modell, UUID, Build ID, Feature Byte. Genau diese Werte zeigt und schreibt das HP BIOS Configuration Utility (BCU).
 
 Einen eigenen Block für die Identität der Maschine hat HP nicht: Sie liegt in Variablen des Hauptspeichers [[term:vss|VSS2]] im [[term:nvram|NVRAM]]. Es sind dieselben Werte, die das HP BIOS Configuration Utility (BCU) und das BIOS-Setup anzeigen:
 
@@ -553,7 +553,7 @@ Unter derselben GUID liegt außerdem `FactoryConfigFlags`; ihre Bedeutung ist un
 
 Das [[topic:tool-uefi|UEFI-Werkzeug]] zeigt den Eintrag `HP_MUD` als Knoten **HP_MUD** mit der Seriennummer neben dem Namen, und das Abzeichen **DMI** führt zu ihm. Unter dem Knoten zeigt der Baum eine Zeile je Feld, den Wert neben dem Namen. Die Beschreibung führt die Felder unter **Einträge** in der Reihenfolge des BCU auf, danach die Werte der drei Variablen daneben; ein Klick auf einen Wert öffnet die Zeile des Feldes oder den Eintrag der Variablen und umrandet seine Bytes im Dump. Weicht die Inventarnummer von der Seriennummer ab, vermerkt die Beschreibung das: HP trägt dort standardmäßig die Seriennummer ein, ein anderer Wert wurde also vom Besitzer gesetzt oder kam mit dem Speicher von einem anderen Gerät.
 
-Auf den meisten untersuchten HP-Platinen markiert der Speicher alle Kopien von `HP_MUD`, `BuildId` und `FactoryConfig` als gelöscht und hält keine gültige, obwohl die Kopien selbst vollständig sind. UEFITool zeigt einen solchen Eintrag als Invalid; ByteRipper liest ihn trotzdem, zeigt ihn als **HP_MUD** und vermerkt in der Beschreibung, dass die Kopie als gelöscht markiert ist. Woher die Firmware einer solchen Platine die Identität im Betrieb nimmt, zeigt der Dump nicht: Ob sie die markierte Kopie liest oder eine andere außerhalb des BIOS-Chips hält, ist unbekannt.
+Auf den meisten untersuchten HP-Platinen markiert der Speicher alle Kopien von `HP_MUD`, `BuildId` und `FactoryConfig` als gelöscht und enthält keine gültige, obwohl die Kopien selbst vollständig sind. UEFITool zeigt einen solchen Eintrag als Invalid; ByteRipper liest ihn trotzdem, zeigt ihn als **HP_MUD** und vermerkt in der Beschreibung, dass die Kopie als gelöscht markiert ist. Woher die Firmware einer solchen Platine die Identität im Betrieb nimmt, zeigt der Dump nicht: Ob sie die markierte Kopie liest oder eine andere außerhalb des BIOS-Chips verwendet, ist unbekannt.
 
 HP hat die Aufteilung nicht veröffentlicht; sie wurde aus Dumps von HP EliteBooks der Jahre 2023–2025 mit AMD- und Intel-Prozessoren erschlossen. Ein `HP_MUD` anderer Größe ist eine noch nicht untersuchte Aufteilung, und das Programm liest es nicht. Um einer Platine ihre Identität zurückzugeben, schreiben die Service-Werkzeuge von HP diese Werte neu vom Aufkleber am Gehäuse.
 
@@ -562,17 +562,17 @@ HP hat die Aufteilung nicht veröffentlicht; sie wurde aus Dumps von HP EliteBoo
 
 @term apple-dmi
 @name Apple DMI
-@short Die Seriennummer, der Konfigurationscode und die Bestellnummer des Mac, die die Firmware von Apple im SysF-Speicher des NVRAM hält, und daneben die Seriennummer der Platine selbst.
+@short Die Seriennummer, der Konfigurationscode und die Bestellnummer des Mac, die die Firmware von Apple im SysF-Speicher des NVRAM speichert, und daneben die Seriennummer der Platine selbst.
 
-Die Firmware von Apple hält die Identität der Maschine nicht in einem eigenen Block, sondern im SysF-Speicher, dem `Fsys`-Speicher des [[term:nvram|NVRAM]]. Seine Variablen sind:
+Die Firmware von Apple speichert die Identität der Maschine nicht in einem eigenen Block, sondern im SysF-Speicher, dem `Fsys`-Speicher des [[term:nvram|NVRAM]]. Seine Variablen sind:
 
 - `ssn`: die Seriennummer des Systems, 12 Zeichen (beim untersuchten MacBook Pro von 2010 11), dieselbe, die auf dem Gehäuse steht, zum Beispiel `C02QMDJVG940`.
 - `hwc`: der Konfigurationscode, das Ende der Seriennummer — vier Zeichen, bei der 11-stelligen drei —, zum Beispiel `G940`. Mit ihm bestimmen Prüfdienste das Modell.
-- `son`: die Bestellnummer (Sales Order Number); in den untersuchten Dumps stand dort die Bestellnummer des Modells, zum Beispiel `MJVE2D/`. Was Apple genau darunter versteht, ist nicht veröffentlicht; das Programm zeigt den Wert so, wie der Speicher ihn hält.
+- `son`: die Bestellnummer (Sales Order Number); in den untersuchten Dumps stand dort die Bestellnummer des Modells, zum Beispiel `MJVE2D/`. Was Apple genau darunter versteht, ist nicht veröffentlicht; das Programm zeigt den Wert so, wie der Speicher ihn enthält.
 
-Die Seriennummer der Platine selbst, die MLB, ist keine Variable dieses Speichers. Sie steckt in den Namen der Kalibrierungsvariablen neben den dreien: Jede heißt nach der MLB und einem Suffix, zum Beispiel `C02542600KXG91TANMAC-1`, und das Programm liest die MLB aus den 17 Zeichen, die mindestens zwei solcher Namen gemeinsam haben. Gegen die MLB prüfen die Aktivierung der Maschine und die Prüfdienste von Apple.
+Die Seriennummer der Platine selbst, die MLB, ist keine Variable dieses Speichers. Sie ist Teil der Namen der Kalibrierungsvariablen neben den dreien: Jede heißt nach der MLB und einem Suffix, zum Beispiel `C02542600KXG91TANMAC-1`, und das Programm liest die MLB aus den 17 Zeichen, die mindestens zwei solcher Namen gemeinsam haben. Gegen die MLB prüfen die Aktivierung der Maschine und die Prüfdienste von Apple.
 
-Das [[topic:tool-uefi|UEFI-Werkzeug]] zeigt den Speicher als Zeile **Apple SysF store**, die Seriennummer steht neben dem Namen; die Schaltfläche **DMI** führt dorthin. Die Details des Knotens führen die vier Werte unter **Einträge** auf, jeden als Verweis auf die Variable, aus der er gelesen ist — `ssn`, `hwc`, `son` und für die MLB die erste nach ihr benannte Kalibrierungsvariable —; die Zeilen von `ssn`, `hwc` und `son` zeigen den Wert neben dem Namen. Über der Tabelle steht, was ein Techniker wissen sollte, ehe er den Werten traut: Der Konfigurationscode bildet nicht das Ende der Seriennummer, wie es bei einem original Mac der Fall ist — so sieht eine Platzhalter-Seriennummer wie `123456789012` aus; die Seriennummer und die der Platine beginnen verschieden, obwohl beide mit dem Code des Werks beginnen; oder der Speicher markiert die Seriennummer als ungültig und hält keine gültige Kopie.
+Das [[topic:tool-uefi|UEFI-Werkzeug]] zeigt den Speicher als Zeile **Apple SysF store**, die Seriennummer steht neben dem Namen; die Schaltfläche **DMI** führt dorthin. Die Details des Knotens führen die vier Werte unter **Einträge** auf, jeden als Verweis auf die Variable, aus der er gelesen ist — `ssn`, `hwc`, `son` und für die MLB die erste nach ihr benannte Kalibrierungsvariable —; die Zeilen von `ssn`, `hwc` und `son` zeigen den Wert neben dem Namen. Über der Tabelle steht, was ein Techniker wissen sollte, ehe er sich auf die Werte verlässt: Der Konfigurationscode bildet nicht das Ende der Seriennummer, wie es bei einem original Mac der Fall ist — so sieht eine Platzhalter-Seriennummer wie `123456789012` aus; die Seriennummer und die der Platine beginnen verschieden, obwohl beide mit dem Code des Werks beginnen; oder der Speicher markiert die Seriennummer als ungültig und enthält keine gültige Kopie.
 
 In den untersuchten MacBook Pro von 2010 und 2011 enthält der Speicher die Seriennummer, den Code und die Bestellnummer (`MC371D/A`), aber keine Kalibrierungsvariablen; die Details zeigen dort deshalb keine MLB.
 
@@ -587,7 +587,7 @@ Apple hat die Aufteilung nicht veröffentlicht; sie wurde aus vier Mac-Dumps ers
 
 Die Firmware Lenovo InsydeH2O legt die [[term:dmi|DMI]]-Daten eines Geräts in zwei Blöcken zu 4 KiB mit der Signatur `LENV` ab. Jeder Block beginnt mit einem unkodierten Kopf von 16 Bytes: Signatur, **Generation**, Zahl der Einträge, Zugriffsflag, **XOR-Schlüssel** und **Prüfsumme**. Alle Bytes nach dem Kopf sind mit dem Schlüssel per XOR verknüpft; eine Suche nach der Seriennummer im Dump bleibt deshalb ergebnislos.
 
-Auf den Kopf folgen lückenlos die Einträge. Jeder gehört zu einem Namensraum von 14 Bytes, hat einen Typ von 2 Bytes und trägt eine Größe, Merkmale und den Wert. Alle SMBIOS-Felder teilen sich einen Namensraum.
+Auf den Kopf folgen lückenlos die Einträge. Jeder gehört zu einem Namensraum von 14 Bytes, hat einen Typ von 2 Bytes und enthält eine Größe, Merkmale und den Wert. Alle SMBIOS-Felder teilen sich einen Namensraum.
 
 Die Prüfsumme ist die Summe der Bytes nach dem Kopf in ihrer gespeicherten, also kodierten Form, auf 16 Bit gekürzt. Die Firmware liest den Block mit der höheren Generation; einen Block mit Generation 0 übergeht sie. Haben beide Blöcke Generation 0 und steht nach dem Kopf nichts, ist der Speicher gelöscht.
 
@@ -619,7 +619,7 @@ Eine ACPI-Tabelle, die die Firmware veröffentlicht, damit ein vorinstalliertes 
 @name Capsule
 @short Eine Update-Datei in einer Hülle, kein rohes Chip-Abbild.
 
-Ein beim Hersteller geladenes Firmware-Update ist oft eine Capsule: das Image plus ein Header, der sagt, was womit aktualisiert wird. ByteRipper liest durch die Hülle hindurch und zeigt, was darin steckt.
+Ein beim Hersteller geladenes Firmware-Update ist oft eine Capsule: das Image plus ein Header, der angibt, was womit aktualisiert wird. ByteRipper liest durch die Hülle hindurch und zeigt, was darin enthalten ist.
 
 Öffnet sich eine Datei als Capsule, denken Sie daran: das ist ein **Update**, kein Dump, und es muss nicht jede Region enthalten, die der Chip hat.
 
@@ -629,7 +629,7 @@ Ein beim Hersteller geladenes Firmware-Update ist oft eine Capsule: das Image pl
 
 Intel legt Microcode-Updates in das Firmware-Image. Der Prozessor lädt sehr früh im Start das zu seiner Signatur passende — über die [[term:fit|FIT]].
 
-Jedes Update trägt in seinem Header die CPU-Signatur, eine Revisionsnummer und ein Datum; danach benennt ByteRipper sie.
+Jedes Update enthält in seinem Header die CPU-Signatur, eine Revisionsnummer und ein Datum; danach benennt ByteRipper sie.
 
 Auch AMD legt Microcode im Firmware-Image ab, jedoch ohne FIT: Auf den vorliegenden AMD-Platinen liegt jedes Update in dem Bereich, dessen Aufbau nur die Verzeichnisse des PSP beschreiben und der sich als [[term:padding|Padding]] liest. Das Werkzeug liest diese Verzeichnisse ([[term:amd-psp|AMD-PSP-Verzeichnisse]]): Jedes Update, das sie aufführen, ist eine Zeile `MICROCODE_PATCH`, ab Zen 4 mit einem eigenen Header von 0x100 Bytes vor dem Update. Der Header eines AMD-Updates hat keine Signatur; das Werkzeug erkennt ihn daher wie UEFITool daran, dass jedes Feld einen Wert enthält, den AMD schreibt — ein Datum, eine Loader-Version, die Hersteller-ID von AMD oder keine —, und zeigt das Update als Zeile innerhalb des Paddings, benannt nach CPUID und Revision, etwa `AMD microcode A50F00, revision A50000F`. Die Länge des Updates nennt der Header nicht; sie ergibt sich aus der Prozessorfamilie, und ein Update einer Familie, die das Werkzeug nicht kennt, wird nicht erkannt.
 
@@ -658,7 +658,7 @@ Voraussetzung ist, dass das Abbild mit seinem Volume Top File endet. Ein Dump, a
 
 Das obere Ende der Adresskarte liegt am Firmware-Chip, also kommt der allererste Befehl, den die CPU je ausführt, aus dem Flash — sechzehn Bytes vor dem Ende des Abbilds, und darin ein Sprung in die [[term:sec-phase|Security-Phase]]. Der Zeiger auf die [[term:fit|FIT]] liegt knapp darunter, bei `0xFFFFFFC0`.
 
-Auf einem heutigen Board ist das nicht mehr der Anfang der Geschichte. Die [[term:me|Management Engine]] läuft zuerst an und nimmt die CPU erst danach aus dem Reset; der [[term:microcode|Mikrocode]], den die FIT nennt, wird vor dem Reset-Vektor angewendet; und auf einer [[term:boot-guard|Boot-Guard]]-Plattform hat längst ein [[term:acm|ACM]] den Code geprüft, zu dem der Reset-Vektor gehört. Der Reset-Vektor ist früh, aber nicht der Erste.
+Auf einem heutigen Board beginnt der Start früher. Die [[term:me|Management Engine]] läuft zuerst an und nimmt die CPU erst danach aus dem Reset; der [[term:microcode|Mikrocode]], den die FIT nennt, wird vor dem Reset-Vektor angewendet; und auf einer [[term:boot-guard|Boot-Guard]]-Plattform hat längst ein [[term:acm|ACM]] den Code geprüft, zu dem der Reset-Vektor gehört. Der Reset-Vektor ist früh, aber nicht der Erste.
 
 @see term:fit
 @see term:sec-phase
@@ -667,14 +667,14 @@ Auf einem heutigen Board ist das nicht mehr der Anfang der Geschichte. Die [[ter
 @name SEC (Security-Phase)
 @short Die erste UEFI-Phase: eine Maschine, in der noch kein Speicher arbeitet.
 
-In SEC ist das System vollständig unkonfiguriert — die CPU ist noch im 16-Bit-Modus, DRAM läuft nicht. Die ganze Aufgabe der Phase ist, bis zur nächsten zu kommen: in den 32-Bit-Modus wechseln, einen vorläufigen Speicher einrichten (meist den CPU-Cache als RAM), den Flash in den Adressraum einblenden, [[term:pei-phase|PEI]] prüfen und übergeben.
+In SEC ist das System vollständig unkonfiguriert — die CPU ist noch im 16-Bit-Modus, DRAM läuft nicht. Die einzige Aufgabe der Phase ist, die nächste vorzubereiten: in den 32-Bit-Modus wechseln, einen vorläufigen Speicher einrichten (meist den CPU-Cache als RAM), den Flash in den Adressraum einblenden, [[term:pei-phase|PEI]] prüfen und übergeben.
 
 @see term:reset-vector
 @see term:ibb
 
 @term pei-phase
 @name PEI (Pre-EFI Initialization)
-@short Die Phase, die den Speicher hochbringt, Modul für Modul.
+@short Die Phase, die den Speicher initialisiert, Modul für Modul.
 
 Die PEI-Module — PEIMs — laufen in der Reihenfolge ihrer Abhängigkeiten: Cache und Takt der CPU, der Speichercontroller, der I/O-Hub und schließlich das DRAM selbst. PEI endet mit der Prüfung des Bootmodus: Eine Rückkehr aus S3 geht ins Boot-Script, alles andere übergibt an [[term:dxe-phase|DXE]].
 
@@ -687,7 +687,7 @@ Jedes PEIM liegt als eigene [[term:ffs-file|FFS-Datei]] eines eigenen Typs im Ab
 @name DXE / BDS
 @short Die Phase, in der die eigentlichen Treiber laufen, und die, die auswählt, wovon gebootet wird.
 
-Der größte Teil eines Firmware-Abbilds sind DXE-Treiber: Laufwerke, Netzwerk, Grafik, die Setup-Bildschirme, die Zutaten des Herstellers. Sie werden in den [[term:volume|Volumes]] gefunden, auf ihre Bedingungen geprüft und ausgeführt, bis keiner mehr übrig ist. Danach entscheidet der Treiber Boot Device Select (BDS), wovon gebootet wird, und tut es.
+Der größte Teil eines Firmware-Abbilds sind DXE-Treiber: Laufwerke, Netzwerk, Grafik, die Setup-Bildschirme, die Ergänzungen des Herstellers. Sie werden in den [[term:volume|Volumes]] gefunden, auf ihre Bedingungen geprüft und ausgeführt, bis keiner mehr übrig ist. Danach entscheidet der Treiber Boot Device Select (BDS), wovon gebootet wird, und tut es.
 
 DXE ist der Teil, den [[term:boot-guard|Boot Guard]] nicht selbst prüft — siehe [[term:ibb|IBB / OBB]]. Deshalb kann eine Änderung hier auf einem Board durchgehen, auf dem eine Änderung am Bootblock nie durchginge.
 
@@ -700,19 +700,19 @@ DXE ist der Teil, den [[term:boot-guard|Boot Guard]] nicht selbst prüft — sie
 
 Boot Guard macht das Silizium und nicht die Firmware zu dem, was entscheidet, ob die Firmware laufen darf. Was bei einer fehlgeschlagenen Prüfung geschieht, steht am Ende der Fertigung in den [[term:otp|Fuses]] des Chipsatzes fest, und nichts, was in den Flash geschrieben wird, ändert daran etwas.
 
-Wie ein Board mit Boot Guard hochkommt:
+Wie ein Board mit Boot Guard startet:
 
 1. Die [[term:me|Management Engine]] startet aus ihrem eigenen ROM auf dem Die, prüft ihre eigene Firmware und nimmt erst danach die Haupt-CPU aus dem Reset.
 2. Die CPU findet die [[term:fit|FIT]] und wendet den [[term:microcode|Mikrocode]] an, den die Tabelle nennt.
 3. Die CPU lädt das Startup-[[term:acm|ACM]], das die FIT nennt, und führt es aus dem Cache aus. Der Mikrocode prüft das ACM gegen einen Schlüssel, den Intel in den Prozessor gebrannt hat — die Kette beginnt also bei etwas, dem das Silizium ohnehin vertraut.
 4. Das ACM liest den Schlüssel-Hash des Herstellers und das [[term:boot-guard-profile|Profil]] aus den Fuses des Chipsatzes.
 5. Das ACM prüft das [[term:key-manifest|Key Manifest]] im Abbild gegen diesen gebrannten Hash. Das ist das Glied, das *diesen* Flash an *diesen* Chipsatz bindet.
-6. Das Key Manifest bürgt für den Schlüssel, der die [[term:boot-policy|Boot Policy]] signiert; die Boot Policy nennt die Bereiche des [[term:ibb|IBB]] und ihre Hashes; das ACM prüft sie.
+6. Das Key Manifest beglaubigt den Schlüssel, der die [[term:boot-policy|Boot Policy]] signiert; die Boot Policy nennt die Bereiche des [[term:ibb|IBB]] und ihre Hashes; das ACM prüft sie.
 7. Erst dann läuft der [[term:reset-vector|Reset-Vektor]] — innerhalb von Code, der bereits geprüft ist.
 
 Welche Bereiche abgedeckt sind, erklärt das Abbild selbst. Das [[topic:tool-uefi|UEFI-Werkzeug]] zählt diese **geschützten Bereiche** in seiner Zusammenfassungszeile.
 
-! Bytes innerhalb eines geschützten Bereichs lassen sich nicht ändern. Die Signatur passt dann nicht mehr, und ohne den privaten Schlüssel des Herstellers ist sie nicht neu zu berechnen. Kein Werkzeug repariert das; genau darin besteht der Sinn der Sache.
+! Bytes innerhalb eines geschützten Bereichs lassen sich nicht ändern. Die Signatur passt dann nicht mehr, und ohne den privaten Schlüssel des Herstellers ist sie nicht neu zu berechnen. Kein Werkzeug repariert das; genau darin besteht der Sinn des Mechanismus.
 
 @see term:boot-guard-profile
 @see topic:bench-safety
@@ -721,7 +721,7 @@ Welche Bereiche abgedeckt sind, erklärt das Abbild selbst. Das [[topic:tool-uef
 @name ACM (Authenticated Code Module)
 @short Ein kleines signiertes Modul, das die CPU aus ihrem eigenen Cache ausführt, bevor es brauchbaren Speicher gibt.
 
-Ein ACM ist von Intel signiert und wird vom Mikrocode der CPU gegen einen im Die gebrannten Schlüssel geprüft. Nur das macht es zum ersten Glied einer Vertrauenskette: Im Flash bürgt nichts für es.
+Ein ACM ist von Intel signiert und wird vom Mikrocode der CPU gegen einen im Die gebrannten Schlüssel geprüft. Nur das macht es zum ersten Glied einer Vertrauenskette: Im Flash gibt es nichts, was es prüft.
 
 Das **Startup-ACM** ist dasjenige, das [[term:boot-guard|Boot Guard]] benutzt. Ein Eintrag in der [[term:fit|FIT]] benennt es, und es hat die strengste Platzierungsregel der ganzen Tabelle: In dem Bereich, aus dem es läuft, darf nichts außer ihm selbst stehen.
 
@@ -734,7 +734,7 @@ Das **Startup-ACM** ist dasjenige, das [[term:boot-guard|Boot Guard]] benutzt. E
 
 Das Key Manifest enthält den öffentlichen Schlüssel des Boardherstellers und den Hash des Schlüssels, der die [[term:boot-policy|Boot Policy]] signiert. Das Startup-[[term:acm|ACM]] hasht den Herstellerschlüssel darin und vergleicht das Ergebnis mit dem Wert, der in die [[term:otp|Fuses]] des Chipsatzes gebrannt ist.
 
-Dieser gebrannte Hash ist alles, was das Silizium über den Hersteller weiß: ein Wert, einmal gesetzt, nie neu geschrieben. Er ist es, der ein signiertes Abbild zu einer Boardfamilie gehören lässt statt zu Firmware im Allgemeinen.
+Dieser gebrannte Hash ist alles, was im Silizium über den Hersteller gespeichert ist: ein Wert, einmal gesetzt, nie neu geschrieben. Er ist es, der ein signiertes Abbild zu einer Boardfamilie gehören lässt statt zu Firmware im Allgemeinen.
 
 ! Das Key Manifest durch ein selbst signiertes zu ersetzen funktioniert nicht: Ihr Schlüssel hasht zu etwas anderem, und der gebrannte Wert lässt sich nicht daran anpassen. Nur die zurückgeschriebenen Originalbytes des Herstellers stellen diesen Zustand wieder her.
 
@@ -745,7 +745,7 @@ Dieser gebrannte Hash ist alles, was das Silizium über den Hersteller weiß: ei
 @name Boot Policy Manifest (BPM)
 @short Was genau geschützt ist: die Bereiche des Bootblocks und ihre Hashes.
 
-Die Boot Policy nennt die Bereiche, aus denen der [[term:ibb|Initial Boot Block]] besteht, und hält für jeden einen Hash fest, damit das [[term:acm|ACM]] genau diese Bytes prüfen kann. Signiert ist sie mit einem Schlüssel, für den das [[term:key-manifest|Key Manifest]] bürgt — so erbt sie das Vertrauen, das die Fuses begonnen haben.
+Die Boot Policy nennt die Bereiche, aus denen der [[term:ibb|Initial Boot Block]] besteht, und hält für jeden einen Hash fest, damit das [[term:acm|ACM]] genau diese Bytes prüfen kann. Signiert ist sie mit einem Schlüssel, den das [[term:key-manifest|Key Manifest]] beglaubigt — so erstreckt sich die Vertrauenskette, die in den Fuses beginnt, auch auf sie.
 
 Die geschützten Bereiche, die das [[topic:tool-uefi|UEFI-Werkzeug]] zählt, sind die, die hier deklariert werden.
 
@@ -784,11 +784,11 @@ Die Profile in ihrer üblichen Schreibweise:
 - `FVE` — Verified Boot, sofortiges Abschalten.
 - `FVME` — Verified und Measured, sofortiges Abschalten.
 
-Den *gebrannten* Wert bekommt kein Werkzeug aus dem Die eines [[term:pch|Chipsatzes]] heraus, der bereits auf einem Board verbaut ist, ByteRipper eingeschlossen: Er liegt in den [[term:otp|Fuses]], und nichts im Abbild sagt, womit ein bestimmtes Exemplar gebrannt wurde.
+Den *gebrannten* Wert kann kein Werkzeug aus dem Die eines [[term:pch|Chipsatzes]] auslesen, der bereits auf einem Board verbaut ist, ByteRipper eingeschlossen: Er liegt in den [[term:otp|Fuses]], und nichts im Abbild gibt an, womit ein bestimmtes Exemplar gebrannt wurde.
 
-Wohl aber kann ein Abbild sagen, womit es einen neuen [[term:pch|Chipsatz]] brennen wird, der noch nie auf einem Board verbaut war. Genau das ist der Fall nach einem Tausch des [[term:pch|Hubs]]: Das Profil und der Schlüssel-Hash des Herstellers liegen als Konfiguration in der [[term:me-region|ME-Region]], von Intels Image-Werkzeug dort hineingeschrieben, und daneben steht die Einstellung, ob sie beim ersten Einschalten des Boards übernommen werden. Beide Felder — das Profil und der Schlüssel-Hash — liest ByteRipper aus dem Abbild, im ME Analyzer, neben den [[term:boot-policy|geschützten Bereichen]], die das Abbild deklariert.
+Wohl aber kann ein Abbild zeigen, womit es einen neuen [[term:pch|Chipsatz]] brennen wird, der noch nie auf einem Board verbaut war. Genau das ist der Fall nach einem Tausch des [[term:pch|Hubs]]: Das Profil und der Schlüssel-Hash des Herstellers liegen als Konfiguration in der [[term:me-region|ME-Region]], von Intels Image-Werkzeug dort hineingeschrieben, und daneben steht die Einstellung, ob sie beim ersten Einschalten des Boards übernommen werden. Beide Felder — das Profil und der Schlüssel-Hash — liest ByteRipper aus dem Abbild, im ME Analyzer, neben den [[term:boot-policy|geschützten Bereichen]], die das Abbild deklariert.
 
-! Ein Board mit dem Profil `VM` bootet auch mit verändertem Bootblock. Genau deshalb macht eine Änderung, die auf einer Maschine „funktioniert hat“, die nächste zum Briefbeschwerer: Das Profil ist eine Eigenschaft des Boards, nicht des Abbilds.
+! Ein Board mit dem Profil `VM` bootet auch mit verändertem Bootblock. Genau deshalb kann eine Änderung, die auf einer Maschine funktioniert hat, dazu führen, dass die nächste nicht mehr startet: Das Profil ist eine Eigenschaft des Boards, nicht des Abbilds.
 
 @see term:boot-guard
 @see term:otp
@@ -805,7 +805,7 @@ Secure Boot gehört zur UEFI-Spezifikation und liegt im [[term:nvram|NVRAM]] als
 
 Darüber stehen die Key Exchange Keys (**KEK**), die diese Datenbanken aktualisieren dürfen, und der Platform Key (**PK**), dem die KEKs gehören und der den Eigentümer des Boards vertritt.
 
-! Nicht mit [[term:boot-guard|Boot Guard]] verwechseln. Secure Boot schaut nach außen, auf das, was die Firmware zu booten im Begriff ist, und lässt sich im Setup abschalten. Boot Guard schaut nach innen, auf die Firmware selbst, und lässt sich gar nicht abschalten. Wer NVRAM von einem Spender übernimmt, ersetzt damit die Secure-Boot-Schlüssel dieser Maschine durch die des Spenders — ein häufiger Grund dafür, dass eine reparierte Maschine ein Betriebssystem nicht mehr bootet, mit dem vorher alles in Ordnung war.
+! Nicht mit [[term:boot-guard|Boot Guard]] verwechseln. Secure Boot prüft, was die Firmware als Nächstes startet, und lässt sich im Setup abschalten. Boot Guard prüft die Firmware selbst und lässt sich gar nicht abschalten. Wer NVRAM von einem Spender übernimmt, ersetzt damit die Secure-Boot-Schlüssel dieser Maschine durch die des Spenders — ein häufiger Grund dafür, dass eine reparierte Maschine ein Betriebssystem nicht mehr bootet, mit dem vorher alles in Ordnung war.
 
 @see term:nvram
 @see term:boot-guard
@@ -814,7 +814,7 @@ Darüber stehen die Key Exchange Keys (**KEK**), die diese Datenbanken aktualisi
 @name Top Swap
 @short Eine Chipsatz-Funktion, die eine zweite Kopie des Boot-Blocks einblendet, wenn die erste versagt.
 
-Die Platine hält zwei Boot-Blöcke, und ein Chipsatz-Bit entscheidet, welchen der Prozessor sieht. Das ist ein Wiederherstellungsmechanismus: ein missglücktes Beschreiben der einen Kopie kann überlebbar sein.
+Die Platine enthält zwei Boot-Blöcke, und ein Chipsatz-Bit entscheidet, welchen der Prozessor sieht. Das ist ein Wiederherstellungsmechanismus: Schlägt das Beschreiben der einen Kopie fehl, kann die Platine unter Umständen mit der anderen starten.
 
 Daraus folgt, dass ein Image berechtigterweise zwei fast gleiche Boot-Blöcke enthalten kann, und ein Vergleich zeigt beide.
 
@@ -826,7 +826,7 @@ Die Boot-Guard-Bereiche beziehen sich auf den obersten Block. Bei gesetztem Top 
 
 @term vscc
 @name VSCC-Tabelle
-@short Die Liste der Flash-Chips, die der Descriptor anzusteuern weiß.
+@short Die Liste der Flash-Chips, die der Descriptor ansteuern kann.
 
 „Vendor Specific Component Capabilities“: je unterstütztem Chip die Befehle und Zeiten, die der Chipsatz mit ihm verwenden soll. Wurde eine Platine mit einem Flash-Chip repariert, dessen ID nicht in dieser Tabelle steht, funktioniert das Beschreiben „von innen“ womöglich nicht — ein externer Programmer schon.
 
@@ -877,7 +877,7 @@ Ein PPI wird mit `InstallPpi` installiert und mit `LocatePpi` gefunden; ein PEIM
 @name DEPEX
 @short Abhängigkeitsausdruck: der Bytecode, der die PPIs oder Protokolle nennt, die ein Modul zum Ausführen braucht.
 
-Der Rumpf ist ein Postfix-Ausdruck: `PUSH` einer GUID, dann verbinden `AND`, `OR` und `NOT` die Werte, `END` schließt ab; `TRUE` und `FALSE` sind Literale. Ein DXE-Ausdruck darf mit `BEFORE`, `AFTER` oder `SOR` beginnen; sie sagen, wann der Treiber ausgeführt wird. Der Section-Typ ist `0x1B` für PEI, `0x13` für DXE und `0x1C` für MM. Der Ausdruck nennt eine Schnittstelle: Das Modul, das die GUID installiert, steht nicht im Image, und es können mehrere sein. [[topic:pei-dxe]] erklärt, wie man einen Installierer sucht.
+Der Rumpf ist ein Postfix-Ausdruck: `PUSH` einer GUID, dann verbinden `AND`, `OR` und `NOT` die Werte, `END` schließt ab; `TRUE` und `FALSE` sind Literale. Ein DXE-Ausdruck darf mit `BEFORE`, `AFTER` oder `SOR` beginnen; sie legen fest, wann der Treiber ausgeführt wird. Der Section-Typ ist `0x1B` für PEI, `0x13` für DXE und `0x1C` für MM. Der Ausdruck nennt eine Schnittstelle: Das Modul, das die GUID installiert, steht nicht im Image, und es können mehrere sein. [[topic:pei-dxe]] erklärt, wie man einen Installierer sucht.
 
 @see term:pei
 @see term:dxe

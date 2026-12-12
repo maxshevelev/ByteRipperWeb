@@ -773,6 +773,15 @@ app.whenReady().then(() => {
     event.returnValue = !app.isPackaged;
   });
 
+  // Whether a thing done once a launch — the usage statistics' settings — is still to be done: the
+  // first window to ask does it, and every later one is told it is done.
+  const doneThisLaunch = new Set();
+  ipcMain.on("app:firstOfLaunch", (event, key) => {
+    const first = typeof key === "string" && !doneThisLaunch.has(key);
+    if (first) doneThisLaunch.add(key);
+    event.returnValue = first;
+  });
+
   // The app's menu bar (`appMenu.cjs`): the app's menus, the shell's, with each page's word on how
   // its items stand. A page's command runs in that page as a user gesture: Chromium shows a file
   // picker — Open…, Save As… — only to code handling one, and a message over IPC carries none.

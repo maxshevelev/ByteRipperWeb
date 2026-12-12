@@ -3,7 +3,7 @@
 
 > Nichts wird am Stück in den Speicher geladen, deshalb öffnet sich ein großes Image so schnell wie ein kleines.
 
-ByteRipper liest eine Datei blockweise und hält nur, was es gerade zeigt, plus einen begrenzten Cache. Ein Browser reicht einer Seite eine Datei genau als etwas, aus dem man stückweise liest — und das ist hier das Richtige. Ein 32-MB-SPI-Dump und ein 2-GB-Image öffnen sich gleich: sofort, mit den ersten Zeilen auf dem Bildschirm, bevor der Rest der Datei überhaupt angefasst wurde.
+ByteRipper liest eine Datei blockweise und hält nur im Speicher, was es gerade zeigt, plus einen begrenzten Cache. Ein Browser reicht einer Seite eine Datei genau als etwas, aus dem man stückweise liest — und das ist hier das Richtige. Ein 32-MB-SPI-Dump und ein 2-GB-Image öffnen sich gleich: sofort, mit den ersten Zeilen auf dem Bildschirm, bevor der Rest der Datei überhaupt gelesen wurde.
 
 Daraus folgt:
 

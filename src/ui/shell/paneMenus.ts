@@ -26,6 +26,7 @@ import { segmentSource } from "@/state/segmentSources";
 import { segmentsFor } from "@/state/segmentsStore";
 import { dumpActionsAt } from "@/state/toolDumpActions";
 import { UEFIPartCodec } from "@/state/uefiPartCodec";
+import { recordUsage } from "@/state/usageStatistics";
 import {
   canRevertToOriginal,
   isSlot,
@@ -838,7 +839,10 @@ export function addNoteToSelection(pane: PaneId, start: number, end: number): vo
     done: (title, note) =>
       void agentService.annotationTools.addNote(title, note, pane, start, end).then(
         (made) => {
-          if (made) showNotesLeaving(pane);
+          if (!made) return;
+          // @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.addNoteToSelection
+          recordUsage({ kind: "noteAction", action: "add" });
+          showNotesLeaving(pane);
         },
         () => undefined
       ),

@@ -1,9 +1,9 @@
 @source-sha 813491aede3957bc7235957b76199f7793f636dc4963185d73aa8fc27a2be7c3
 # Prüfsummen
 
-> Welche Strukturen eines Firmware-Images eine Prüfsumme tragen, welche davon das Programm prüft und welche es schreiben kann.
+> Welche Strukturen eines Firmware-Images eine Prüfsumme enthalten, welche davon das Programm prüft und welche es schreiben kann.
 
-Viele Firmware-Strukturen tragen eine [[term:checksum|Prüfsumme]] über ihren Header oder ihren Rumpf. Wird ein Byte in einer solchen Struktur geändert und der alte Prüfsummenwert stehen gelassen, stimmt die Struktur nicht mehr mit ihrer eigenen Prüfsumme überein, und wer sie liest — die Firmware, ein Schreibwerkzeug, ein Parser — hält sie für beschädigt.
+Viele Firmware-Strukturen enthalten eine [[term:checksum|Prüfsumme]] über ihren Header oder ihren Rumpf. Wird ein Byte in einer solchen Struktur geändert und der alte Prüfsummenwert stehen gelassen, stimmt die Struktur nicht mehr mit ihrer eigenen Prüfsumme überein, und wer sie liest — die Firmware, ein Schreibwerkzeug, ein Parser — hält sie für beschädigt.
 
 ## Was das UEFI-Werkzeug prüft
 
@@ -19,11 +19,11 @@ Der Befehl greift bei drei Arten von Knoten:
 - **Eine FFS-Datei** — die Prüfsumme des Headers und die des Rumpfes. Ist das Prüfsummen-Attributbit der Datei nicht gesetzt, muss im Rumpffeld der feste Wert stehen, den die Revision des umgebenden Volumes vorgibt; genau den schreibt der Befehl.
 - **Ein Microcode-Bauteil** — die Prüfsumme in seinem Header.
 
-Bei einem Knoten innerhalb einer komprimierten Sektion greift der Befehl nicht: Die Datei hält diese Bytes komprimiert, und das Werkzeug komprimiert sie nicht erneut. Es meldet das und schreibt nichts.
+Bei einem Knoten innerhalb einer komprimierten Sektion greift der Befehl nicht: Die Datei enthält diese Bytes komprimiert, und das Werkzeug komprimiert sie nicht erneut. Es meldet das und schreibt nichts.
 
 ## Was das FIT-Werkzeug prüft
 
-Das Werkzeug [[topic:tool-fit|FIT-Tabelle]] prüft die Prüfsumme der Tabelle selbst und meldet eine Abweichung in seiner Liste der Verstöße, mit dem gespeicherten und dem richtigen Wert. **Prüfsumme korrigieren** im Kontextmenü der Header-Zeile schreibt ihn. Führt das Image eine übereinstimmende [[term:top-swap|Top-Swap]]-Sicherungskopie des Blocks, wird der Wert in beide Kopien geschrieben, und das Werkzeug sagt es.
+Das Werkzeug [[topic:tool-fit|FIT-Tabelle]] prüft die Prüfsumme der Tabelle selbst und meldet eine Abweichung in seiner Liste der Verstöße, mit dem gespeicherten und dem richtigen Wert. **Prüfsumme korrigieren** im Kontextmenü der Header-Zeile schreibt ihn. Führt das Image eine übereinstimmende [[term:top-swap|Top-Swap]]-Sicherungskopie des Blocks, wird der Wert in beide Kopien geschrieben, und das Werkzeug weist darauf hin.
 
 Eine Microcode-Datei, die **Microcode hinzufügen…** angeboten wird, wird vor dem Schreiben geprüft: Ihre Prüfsumme muss aufgehen. Siehe [[topic:recipe-microcode|Microcode und die FIT-Tabelle]].
 
@@ -33,7 +33,7 @@ Eine nicht aufgehende Prüfsumme ist eine Tatsache über die Bytes. Sie lässt m
 
 - die Struktur wurde geändert und die Prüfsumme nicht neu berechnet;
 - die Bytes der Struktur weichen von den geschriebenen ab, was bei einem von einem Baustein gelesenen Dump ebenso den Lesevorgang wie den Baustein betrifft;
-- die Struktur ist nicht das, wofür der Parser sie gehalten hat — dann betrifft die Abweichung die Deutung und nicht die Bytes. Wo die Werkzeuge unsicher sind, sagen sie es; siehe [[topic:provenance|Woher dieses Wissen stammt]].
+- die Struktur ist nicht das, wofür der Parser sie gehalten hat — dann betrifft die Abweichung die Deutung und nicht die Bytes. Wo die Werkzeuge unsicher sind, weisen sie darauf hin; siehe [[topic:provenance|Woher dieses Wissen stammt]].
 
 ## Was „Prüfsumme korrigieren“ nicht leistet
 

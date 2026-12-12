@@ -46,6 +46,7 @@ import {
 } from "@/state/agent/annotationWindows";
 import { commandForShortcut, shortcutPlatform } from "@/state/keyboardShortcuts";
 import { askNote } from "@/state/noteFormStore";
+import { recordUsage } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
 import { workspaceStore } from "@/state/workspaceStore";
 import { DockPanelHeader } from "@/ui/fragments/DockPanelHeader";
@@ -246,8 +247,17 @@ export function NotesPanel() {
       selectAnnotations([...chosen, id], id);
     }
   };
-  const show = (id: string) => showAnnotation(id);
-  const remove = (doomed: ReadonlySet<string>) => removeFromPanel(doomed);
+  // What is done here by hand is counted; what an agent does is in its tools' summary.
+  // @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.show
+  const show = (id: string) => {
+    recordUsage({ kind: "noteAction", action: "reveal" });
+    showAnnotation(id);
+  };
+  // @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.wireCards
+  const remove = (doomed: ReadonlySet<string>) => {
+    recordUsage({ kind: "noteAction", action: "delete" });
+    removeFromPanel(doomed);
+  };
   // help: window.notes.edit
   const edit = (annotation: AgentAnnotation) =>
     askNote({
@@ -394,6 +404,7 @@ export function NotesPanel() {
       setCarry(undefined);
       return;
     }
+    recordUsage({ kind: "noteAction", action: "move" });
     arrangeAnnotations(order);
     setCarry({ ...held, landing: true });
     const box = place.getBoundingClientRect();

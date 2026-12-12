@@ -29,7 +29,7 @@ Der Befehl lehnt ab und schreibt nichts, wenn die Auswahl über das Ende der and
 Drei Vorgänge ändern sie doch, und jeder fragt vor der Ausführung nach:
 
 - **Bearbeiten ▸ Bytes löschen…** — wirklich löschen und alles dahinter verschieben.
-- **Einfügemodus** — ein Tippmodus, in dem Tasten einfügen und löschen statt zu überschreiben, und [[key:paste]] in die Datei einfügt statt darüber. Die Anzeige **OVR** / **INS** rechts in der Statuszeile des Bereichs schaltet ihn ein und aus, ebenso die **Einfg**-Taste; einen Menüpunkt wie die macOS-Ausgabe gibt es hier nicht, weil die Statuszeile den Modus ohnehin zeigt ([[topic:hex-view|Die Hex-Ansicht lesen]]). Er fragt einmal je Datei statt bei jedem Anschlag, sagt es in der Statuszeile und ändert die Form der Einfügemarke.
+- **Einfügemodus** — ein Tippmodus, in dem Tasten einfügen und löschen statt zu überschreiben, und [[key:paste]] in die Datei einfügt statt darüber. Die Anzeige **OVR** / **INS** rechts in der Statuszeile des Bereichs schaltet ihn ein und aus, ebenso die **Einfg**-Taste; einen Menüpunkt wie die macOS-Ausgabe gibt es hier nicht, weil die Statuszeile den Modus ohnehin zeigt ([[topic:hex-view|Die Hex-Ansicht lesen]]). Er fragt einmal je Datei statt bei jedem Anschlag, zeigt den Modus in der Statuszeile an und ändert die Form der Einfügemarke.
 
 Die Rückfragen lassen sich in den [[topic:settings|Einstellungen ▸ Allgemein]] abschalten oder über das Kästchen „Nicht mehr fragen“ im Dialog selbst. Sie sind voreingestellt, weil diese Vorgänge jede Adresse hinter der Stelle ändern, an der sie wirken.
 

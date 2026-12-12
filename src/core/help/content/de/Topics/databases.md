@@ -1,11 +1,11 @@
-@source-sha c07655d1376f626e1430e67ac7e88335bbb54089529210b003fb80f8e095c458
+@source-sha f98bf396ed43fb95d0fefa40880f2e4ac7418efb716caee561b568ecb8bddb91
 # Die Online-Kataloge
 
 > Vier öffentliche Kataloge, die Kennungen aus einem Dump mit Namen versehen. Ohne Zugriff auf sie ist das Programm voll funktionsfähig, zeigt die zusätzlichen Angaben aber nicht an.
 
-Ein Teil dessen, was die Werkzeugbereiche zeigen, steht gar nicht in der Datei — es ist ein Name, den die Gemeinschaft einer Kennung gegeben hat, die die Datei trägt. Dafür lädt ByteRipper über HTTPS von GitHub vier öffentliche Kataloge und prüft jeden höchstens einmal täglich auf eine neuere Fassung:
+Ein Teil dessen, was die Werkzeugbereiche zeigen, steht gar nicht in der Datei — es ist ein Name, den die Gemeinschaft einer Kennung gegeben hat, die die Datei enthält. Dafür lädt ByteRipper über HTTPS von GitHub vier öffentliche Kataloge und prüft jeden höchstens einmal täglich auf eine neuere Fassung:
 
-- **UEFI-GUID-Namen** — aus dem UEFITool-Projekt. Sie sind es, die das [[topic:tool-uefi|UEFI-Werkzeug]] statt einer nackten [[term:guid|GUID]] „AmiBoardInfo“ oder „DxeCore“ anzeigen lassen.
+- **UEFI-GUID-Namen** — aus dem UEFITool-Projekt. Sie sind es, die das [[topic:tool-uefi|UEFI-Werkzeug]] statt einer bloßen [[term:guid|GUID]] „AmiBoardInfo“ oder „DxeCore“ anzeigen lassen.
 - **CPU-Microcode** — aus der Sammlung CPUMicrocodes. Danach werden die Microcode-Updates benannt, die das [[topic:tool-fit|FIT-Werkzeug]] auflistet: nach CPU-Signatur, Revision und Datum. Aus ihr stammt auch die Liste, die **Microcode hinzufügen…** anbietet.
 - **ME-Firmware-Datenbank** — aus dem Projekt ME Analyzer. Mit ihr kann das [[topic:tool-me|ME-Werkzeug]] angeben, welchem bekannten Firmware-Release ein Image entspricht.
 - **Intel-Prozessoren nach CPUID** — aus dem Repository IntelCPUID. Danach benennt das [[topic:tool-fit|FIT-Werkzeug]] die Prozessoren hinter jeder CPUID eines Microcodes, und diese Tabelle durchsucht die [[topic:cpuid-lookup|Intel-CPUID-Suche]]. Die letzte vollständig gelesene Kopie wird aufbewahrt und ohne Netzwerk verwendet; solange noch keine gelesen wurde, sind keine Prozessoren bekannt.
@@ -17,7 +17,7 @@ Die Werkzeuge halten die beiden Dinge auseinander:
 - **Die Bytes gehören der Datei.** Eine Adresse, eine Größe, ein Versionsfeld, eine Prüfsumme werden alle aus dem Image selbst gelesen.
 - **Der Name gehört dem Katalog.** Er ist eine Zuordnung der Gemeinschaft, er kann fehlen, und er kann falsch sein.
 
-Eine Zeile „AmiBoardInfo · 0x7A0000 · 0x12C0“ heißt also: *die Datei hat an dieser Adresse tatsächlich ein Modul dieser Größe, und der Katalog sagt, dass diese GUID üblicherweise AmiBoardInfo heißt*.
+Eine Zeile „AmiBoardInfo · 0x7A0000 · 0x12C0“ heißt also: *die Datei hat an dieser Adresse tatsächlich ein Modul dieser Größe, und der Katalog gibt an, dass diese GUID üblicherweise AmiBoardInfo heißt*.
 
 ## Wie alt die Kopie ist
 
@@ -25,7 +25,7 @@ Ein Katalog liegt im eigenen Cache des Browsers, sodass ein Arbeitsplatz ohne Ne
 
 - Jünger als einen Tag, und es wird verwendet, ohne das Netz überhaupt zu fragen.
 - Älter, und es wird **sofort** verwendet, während die Prüfung dahinter läuft — ein Arbeitsplatz wartet nicht auf einen Namen.
-- Eine Prüfung, die nicht gelingt, behält das Vorliegende und sagt, wie alt es ist.
+- Eine Prüfung, die nicht gelingt, behält die vorhandenen Daten und gibt an, wie alt sie sind.
 
 ## Ohne Netz
 

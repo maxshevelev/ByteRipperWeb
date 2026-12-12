@@ -1,4 +1,4 @@
-@source-sha 4236a0e3a9223e5f2eaf7f17e26bd8108d5ec5fa45cb2ef4c4b77d2bde96159b
+@source-sha 08dd8b4553b54abb4f558e14da706c3af7e446072365a8d7cb5198a14bcfec2f
 # PEIMs und DXE-Treiber
 
 > PEIMs, DXE-Treiber, die Schnittstellen, die sie veröffentlichen und erwarten, und wie der Dispatcher entscheidet, wann ein Modul läuft.
@@ -25,7 +25,7 @@ Der PEI Core geht die Dateien eines Firmware-Volumes in ihrer physischen Reihenf
 
 Der DXE-Dispatcher macht dasselbe mit Protokollen: er geht das DXE-Volume durch, wertet den Abhängigkeitsausdruck jedes Treibers aus und ruft den Treiber auf, wenn die genannten Protokolle vorhanden sind.
 
-Ein Ausdruck steht in Postfix-Form: `PUSH` einer GUID, dann verbinden `AND`, `OR` und `NOT` die Werte, `END` schließt ab; `TRUE` und `FALSE` sind Literale. Ein DXE-Ausdruck darf außerdem mit `BEFORE`, `AFTER` oder `SOR` beginnen; sie sagen, wann der Treiber ausgeführt wird, nicht ob.
+Ein Ausdruck steht in Postfix-Form: `PUSH` einer GUID, dann verbinden `AND`, `OR` und `NOT` die Werte, `END` schließt ab; `TRUE` und `FALSE` sind Literale. Ein DXE-Ausdruck darf außerdem mit `BEFORE`, `AFTER` oder `SOR` beginnen; sie legen fest, wann der Treiber ausgeführt wird, nicht ob.
 
 Daraus folgt etwas Wichtiges: Ein Ausdruck nennt eine **Schnittstelle**, kein Modul. Jedes Modul kann ein PPI oder Protokoll installieren, mehrere können dasselbe installieren, und manche installiert der PEI Core selbst. Das Image speichert nicht „Modul A hängt von Modul B ab“.
 
@@ -35,6 +35,6 @@ Die Abhängigkeitssektionen, die eine GUID nennen, sind ihre Verbraucher. Ein Mo
 
 Der Ausdruck zeigt die Schnittstelle, die ein Modul anfordert, nicht das Modul, das sie bereitstellt.
 
-## Was das nicht sagen kann
+## Was der Bereich nicht angeben kann
 
-Eine Installation kann bedingt sein — vom Boot-Modus, einem Strap, einem Wert aus einem HOB — und mehrere Module können dieselbe GUID installieren. Die Anzeige liest das Image so, wie es im Chip liegt, nicht so, wie die Platine läuft: Sie kann sagen, was ein Modul anfordert und welche Module in Frage kommen, aber nicht, welches bei einem bestimmten Boot geantwortet hat.
+Eine Installation kann bedingt sein — vom Boot-Modus, einem Strap, einem Wert aus einem HOB — und mehrere Module können dieselbe GUID installieren. Die Anzeige liest das Image so, wie es im Chip liegt, nicht so, wie die Platine läuft: Sie kann angeben, was ein Modul anfordert und welche Module in Frage kommen, aber nicht, welches bei einem bestimmten Boot geantwortet hat.

@@ -50,6 +50,7 @@ import {
 import { frontSession, menuState, panesSwapped, toolController } from "@/state/toolController";
 import { nextRedo, nextUndo, redoLast, undoLast } from "@/state/undoRouter";
 import { checkForUpdate, updatesOffered } from "@/state/updateStore";
+import { recordUsage } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
 import { clearRecentProjects, projectsStore } from "@/state/workspace/projectRecords";
 import {
@@ -96,6 +97,7 @@ import {
 import {
   encodeMenu,
   type RunToolbar,
+  recordToolbarCommand,
   TOOLBAR_COMMANDS,
   type ToolbarCommand,
   type ToolbarState,
@@ -1079,7 +1081,11 @@ export function Toolbar({
             {
               label: L("Annotations"),
               ...bound(MenuCommandID.notes),
-              onSelect: openNotesPanel,
+              onSelect: () => {
+                // @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.showNotesWindow
+                recordUsage({ kind: "noteAction", action: "window_opened" });
+                openNotesPanel();
+              },
             },
           ]),
       // help: menu.window.agent
@@ -1165,6 +1171,7 @@ export function Toolbar({
     minimap: minimap.visible,
   };
   const run: RunToolbar = (command, arg) => {
+    recordToolbarCommand(command);
     switch (command) {
       case "goTo":
         return onGoTo();
@@ -1375,7 +1382,10 @@ export function AppTabToolbar({
       {
         label: L("Annotations"),
         command: MenuCommandID.notes,
-        onSelect: () => ownWindows?.open("notes"),
+        onSelect: () => {
+          recordUsage({ kind: "noteAction", action: "window_opened" });
+          ownWindows?.open("notes");
+        },
       },
       ...(agentService.isAvailable
         ? ([
@@ -1418,6 +1428,7 @@ export function AppTabToolbar({
     minimap: false,
   };
   const run: RunToolbar = (command, arg) => {
+    recordToolbarCommand(command);
     if (command === "agent") agentService.toggleWindow();
     else if (command === "notes") desktopOwnWindows()?.open("notes");
     else if (command === "back" && notes) notesNavigateBack();

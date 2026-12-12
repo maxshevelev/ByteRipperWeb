@@ -6,6 +6,7 @@ import type { SessionView } from "@/core/session/sessionView";
 import { formatHex } from "@/core/text/hexText";
 import { hideSearchResults, type SearchStatus, selectMatch } from "@/state/searchStore";
 import { createTimeSlicer } from "@/state/timeSlice";
+import { recordUsage } from "@/state/usageStatistics";
 import { activeDecoder, type PaneId } from "@/state/workspaceStore";
 import {
   searchResultsContent,
@@ -315,6 +316,8 @@ export function SearchResults({
                   onClick={() => {
                     // The row becomes the current match, then the panes go to
                     // it: clicking a result is choosing one, not only looking.
+                    // @upstream ByteRipperApp/Search/SearchResultsViewController.swift#SearchResultsViewController.rowClicked
+                    recordUsage({ kind: "searchResults", action: "row_clicked" });
                     selectMatch(pane, row.start);
                     onGo(row.start);
                   }}

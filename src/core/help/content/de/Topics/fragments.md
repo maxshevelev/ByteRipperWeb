@@ -3,9 +3,9 @@
 
 > Einen Teil eines Images entnehmen, als eigene Datei bearbeiten und zurückschreiben.
 
-Ein Teil eines Images, den ein [[topic:tools-overview|Werkzeugbereich]] bereitstellt — eine Region, ein Volume, ein Modul, der entpackte Rumpf einer Sektion —, öffnet sich als **Fragment-Bereich**: ein Bereich, der von unten über den Dump fährt, aus dem der Teil stammt.
+Ein Teil eines Images, den ein [[topic:tools-overview|Werkzeugbereich]] bereitstellt — eine Region, ein Volume, ein Modul, der entpackte Rumpf einer Sektion —, öffnet sich als **Fragment-Bereich**: ein Bereich, der sich von unten über den Dump schiebt, aus dem der Teil stammt.
 
-Die Quelle bleibt darüber sichtbar. Eingeklappt wird das Fragment zu einer Pille im Dock am unteren Rand des Arbeitsbereichs. Ein Dock dient dem ganzen Arbeitsbereich: Es fasst die Teile, die aus beiden geöffneten Images entnommen wurden[[edition:, und die Hilfe selbst, die dasselbe Dock benutzt.||. Die Hilfe, die Anmerkungen und das Agent-Fenster gehören nicht dazu: In der Windows-Anwendung hat jedes von ihnen ein eigenes Fenster.]]
+Die Quelle bleibt darüber sichtbar. Eingeklappt wird das Fragment zu einer Pille im Dock am unteren Rand des Arbeitsbereichs. Ein Dock dient dem ganzen Arbeitsbereich: Es enthält die Teile, die aus beiden geöffneten Images entnommen wurden[[edition:, und die Hilfe selbst, die dasselbe Dock benutzt.||. Die Hilfe, die Anmerkungen und das Agent-Fenster gehören nicht dazu: In der Windows-Anwendung hat jedes von ihnen ein eigenes Fenster.]]
 
 Ein Fragment trägt den Namen dessen, was geöffnet wurde – des Knotens oder der Zone –, und sonst nichts: Weder der Name des Dumps noch die Art, wie die Bytes umgewandelt wurden, wird angehängt. Der Rumpf eines Knotens mit Kopf heißt wie der Knoten, gefolgt von *body* – in jeder Sprache englisch, wie im Namen einer gespeicherten Datei. Eine Sektion der Datei eines Moduls heißt zuerst nach dem Modul, denn der eigene Name einer Sektion – *Raw*, *PE32 image* – ist in jedem Modul derselbe: Ihr Rumpf heißt `SecCore ▸ Raw`, der Rumpf einer Image-Sektion nach dem Format des Images, `SecCore ▸ PE32`, und die ganze Sektion mit ihrem Kopf `SecCore ▸ Raw with header`. Beim ersten Sichern wird ein Fragment unter seinem Namen mit der Endung *.bin* angeboten. Haben die Bytes einen Codec durchlaufen, zeigt die Pille hinter dem Namen des Fragments den Namen dieses Codecs – **LZMA**, **XOR** mit Schlüssel, **bzip2** –; unter dem Mauszeiger erscheint dieselbe Erläuterung wie beim Abzeichen in der Kopfzeile des Bereichs (siehe unten). Ein Fragment, das aus einem solchen Fragment geöffnet wird – etwa ein Knoten einer entpackten Sektion –, trägt denselben Codec-Namen, denn seine Bytes sind ebenso wenig die der Datei selbst wie die des Fragments, aus dem es stammt. Eine Pille ohne dieses Abzeichen enthält die Bytes der Datei selbst.
 
@@ -22,7 +22,7 @@ Es ist immer nur ein Panel oben. Ein anderes hochzuholen klappt das bisherige ei
 
 ## Eigene Minimap, eigener Werkzeugbereich, eigene Suchleiste
 
-Ein Fragment-Bereich ist eine eigenständige Lesefläche und nicht eine zweite Ansicht der Quelle; er trägt dieselben drei Instrumente wie der Arbeitsbereich:
+Ein Fragment-Bereich ist eine eigenständige Lesefläche und nicht eine zweite Ansicht der Quelle; er hat dieselben drei Instrumente wie der Arbeitsbereich:
 
 - **Eine eigene Minimap.** **Darstellung ▸ Minimap einblenden** ([[key:minimap]]) und die Taste ganz rechts in der Symbolleiste wirken auf den jeweils vordersten Bereich, sodass die Spalte neben einem Fragment das Fragment selbst abbildet: dessen Lesezeichen, dessen Segmentstreifen und die Zonen, die ein Werkzeug darin veröffentlicht hat. Ein Bereich öffnet sich mit ausgeblendeter Minimap, unabhängig davon, was der Arbeitsbereich zeigt; die Taste in der Symbolleiste zeigt an, ob die Minimap des vordersten Bereichs eingeblendet ist.
 - **Ein eigener Werkzeugbereich.** Das Menü **Werkzeuge** und die Werkzeugtaste der Symbolleiste wirken ebenso auf den vordersten Bereich, und das dort geöffnete Werkzeug liest die Bytes des Fragments. Es ist an dieses eine Fragment gebunden: Wo sich ein Werkzeug im Arbeitsbereich auf jede der geöffneten Dateien richten lässt, hat eines im Bereich eine einzige und bietet keinen Wechsel an.
@@ -32,7 +32,7 @@ Ein Fragment-Bereich ist eine eigenständige Lesefläche und nicht eine zweite A
 
 Vor dem Schreiben werden die folgenden Bedingungen geprüft, und das Programm nennt die, an der es scheitert:
 
-- **Die Quelle ist geschlossen**, oder jener Bereich hält jetzt eine andere Datei. Die Verbindung führt zum geöffneten Dokument und nicht zu einem Pfad — einer Seite wird ein Pfad gar nicht erst genannt, also lässt er sich nicht festschreiben und später wiederfinden.
+- **Die Quelle ist geschlossen**, oder jener Bereich enthält jetzt eine andere Datei. Die Verbindung führt zum geöffneten Dokument und nicht zu einem Pfad — einer Seite wird ein Pfad gar nicht erst genannt, also lässt er sich nicht festschreiben und später wiederfinden.
 - **Die Quelle ist schreibgeschützt.**
 - **Die Länge hat sich geändert.** Ein kopierter Teil wird genau in seiner eigenen Länge zurückgeschrieben; die Bytes dahinter zu verschieben steht dem Fragment nicht zu. Eine Änderung, welche die Länge verändert hat, wird deshalb abgelehnt.
 - **Die Quelle hat sich geändert**, nachdem das Fragment geöffnet wurde. Das ist keine Ablehnung, sondern eine Rückfrage: Das Programm fragt, bevor es überschreibt.
@@ -43,7 +43,7 @@ Vor dem Schreiben werden die folgenden Bedingungen geprüft, und das Programm ne
 Eine komprimierte UEFI-Sektion lässt sich **entpackt** öffnen. Angezeigt werden dann nicht die in der Datei gehaltenen Bytes, sondern das, wozu sie sich entfalten. Nach dem Bearbeiten und Zurückschreiben wird die Sektion neu komprimiert und das Image um die entstandene Größe herum neu gelegt. Das Ergebnis gleicht dem Original des Herstellers auch dann nicht Byte für Byte, wenn nichts geändert wurde, da ein anderer Kompressor aus derselben Eingabe eine andere Ausgabe erzeugt.
 ## Was das Abzeichen in der Kopfzeile besagt
 
-Ein Fragment enthält nicht immer die Bytes der Datei so, wie sie dort liegen. Eine entpackte Sektion enthält das, wozu sich die Sektion entfaltet; ein dekodiert geöffneter Lenovo-[[term:lenv|LENV]]-Block zeigt seine Einträge im Klartext. Ein solches Fragment trägt neben seinem Namen ein Abzeichen, das angibt, wie seine Bytes zur Datei stehen; unter dem Mauszeiger erscheint die vollständige Erläuterung.
+Ein Fragment enthält nicht immer die Bytes der Datei so, wie sie dort liegen. Eine entpackte Sektion enthält das, wozu sich die Sektion entfaltet; ein dekodiert geöffneter Lenovo-[[term:lenv|LENV]]-Block zeigt seine Einträge im Klartext. Ein solches Fragment hat neben seinem Namen ein Abzeichen, das angibt, wie seine Bytes zur Datei stehen; unter dem Mauszeiger erscheint die vollständige Erläuterung.
 
 - **LZMA**, **Tiano**, **EFI 1.1** und die übrigen Kompressionsverfahren: Die Bytes wurden entpackt, und **In der Quelle aktualisieren** packt sie mit demselben Verfahren wieder.
 - **Struktur**: ein Volume, eine Datei oder eine Sektion des Images. Beim Aktualisieren wird das Image um diesen Teil herum neu angeordnet, seine Länge kann sich also ändern.
