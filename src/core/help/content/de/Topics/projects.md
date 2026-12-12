@@ -1,4 +1,4 @@
-@source-sha c0cc5c1f082ba0c137983110e7efa8de70dfaa1cca1c830ed85ec1f7d2f94e0e
+@source-sha df4c36ce9b322cafa8f8afa135c4a2215b67ebd414693a0d5d2e672fa35f96b7
 # Projekte
 
 > Ein Projekt ist ein Arbeitsbereich in einem eigenen Ordner: alles, was für einen Auftrag geöffnet ist, wird als Ganzes wieder geöffnet, und zwischen Projekten lässt sich wechseln.
@@ -16,7 +16,7 @@ Ein Projekt enthält dasselbe wie der [[topic:workspace|Arbeitsbereich]] — all
 
 **Ablage ▸ Als Projekt sichern…** fragt, wo und unter welchem Namen das Projekt aufbewahrt werden soll, und schreibt alle geöffneten Fenster hinein. Ein neuer Name wird zum Ordner des Projekts. Ein bereits vorhandener Ordner wird unverändert verwendet, wenn er leer ist, wenn sein Name auf `.brw` endet oder wenn er bereits ein Projekt enthält, das dann ersetzt wird. In jedem anderen Ordner — etwa dem Ordner eines Auftrags mit seinen Dumps — wird für das Projekt ein neuer Ordner `Project.brw` angelegt. Danach ist das Projekt das geöffnete und wird fortlaufend geschrieben, alle paar Sekunden und bei jedem Wechsel; einen eigenen Befehl zum Sichern gibt es nicht. Der Name des Projekts steht hinter dem Titel des Fensters.
 
-Projekte dieser Anwendung und von ByteRipper für macOS sind nicht kompatibel: Keine der beiden Anwendungen öffnet die Projekte der anderen. Die macOS-Anwendung speichert in einem Projekt Fenster mit Tabs, diese Anwendung Fenster ohne Tabs. Der Projektordner trägt hier deshalb die Endung `.brw`, nicht `.brp`.
+Projekte dieser Anwendung und von ByteRipper für macOS sind nicht kompatibel: Keine der beiden Anwendungen öffnet die Projekte der anderen. Jede der beiden speichert ein Projekt in einem eigenen Format. Der Projektordner trägt hier deshalb die Endung `.brw`, nicht `.brp`.
 
 Die Dateien selbst bleiben, wo sie sind; das Projekt verweist auf sie. Es merkt sich den vollständigen Pfad jeder Datei und öffnet die Dateien darüber wieder.
 

@@ -15,7 +15,7 @@ A project holds what the [[topic:workspace|workspace]] holds — every window, a
 
 **File ▸ Save as Project…** asks where to keep the project and under what name, and writes every open window into it. A new name becomes the project's folder. A folder chosen that exists is used as it is when it is empty, when its name ends in `.brw`, or when it already holds a project, which is then replaced. Any other folder — the folder of a job, with its dumps — receives a new folder `Project.brw` for the project. The project is then the open one, and from then on it is written continuously, every few seconds and on every switch: there is no separate command to save it. The name of the project follows the window's title.
 
-Projects of this application and of ByteRipper for macOS are not compatible: neither application opens the other's. The macOS application keeps windows with tabs in a project; this one keeps windows without tabs. A project's folder is therefore named `.brw` here, not `.brp`.
+Projects of this application and of ByteRipper for macOS are not compatible: neither application opens the other's. The two record a project in formats of their own. A project's folder is therefore named `.brw` here, not `.brp`.
 
 The files themselves stay where they are; the project refers to them. It keeps the full path of each file, and the files are opened again by it.
 

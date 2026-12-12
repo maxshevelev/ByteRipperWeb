@@ -19,7 +19,7 @@ Die beiden Tasten in der Registerkartenzeile kopieren die Registerkarte als Text
 
 Die Einstellungen der Konfigurationsdateien, die das Image enthält, für CSME 11 bis 18 nach den Strukturbeschreibungen gelesen, mit denen das Intel Flash Image Tool arbeitet. Jede Datei bildet einen eigenen Block; seine Überschrift nennt den Namen der Datei im Flash Image Tool, ihren Ort und ihre Länge. Jede Einstellung ist eine Zeile mit ihrem Namen im Flash Image Tool und ihrem Wert. Ein Image kann eine Datei in zwei Exemplaren führen — dem beim Build geschriebenen (**FITC**) und dem im [[term:mfs|ME-Dateisystem]] (**MFS**); sind beide vorhanden, stehen die Werte nebeneinander, und ein Wert, der vom anderen Exemplar abweicht, ist fett gesetzt. **auto** kennzeichnet eine Einstellung, die das Werkzeug selbst ausfüllt. Hängt die Lage einer Einstellung vom Wert einer anderen ab, wird dieser Wert genannt, und als angenommen gekennzeichnet, wenn das Image ihn nicht enthält. Eine Einstellung, die das Werkzeug bei einem bestimmten Wert einer anderen außer Kraft setzt, erscheint grau, und dieser Wert wird genannt.
 
-Die Taste **?** neben einer Einstellung zeigt, wie das Flash Image Tool sie beschreibt. Gehört die Generation nicht zu diesem Bereich oder enthält das Image keine der Dateien, meldet die Registerkarte, dass keine Konfiguration gelesen wurde.
+Die Schaltfläche **?** neben einer Einstellung zeigt, wie das Flash Image Tool sie beschreibt. Gehört die Generation nicht zu diesem Bereich oder enthält das Image keine der Dateien, meldet die Registerkarte, dass keine Konfiguration gelesen wurde.
 
 ## Vollständige Angaben
 

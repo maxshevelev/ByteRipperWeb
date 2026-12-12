@@ -89,13 +89,13 @@ A panel opened from the tree, by the menu or by a double click, opens with **UEF
 
 **Compare with PFAT Update File…** in the context menu of the [[term:bios-region|BIOS region]] row compares that region with a manufacturer's update file and, where the two differ, writes the manufacturer's bytes into the dump. The file has to be an AMI BIOS Guard update (AMI's own name for the format is PFAT): on ASUS notebooks, the file named after the model and the BIOS version, such as `X1704VAPF.306`.
 
-Such a file holds the BIOS region as signed blocks, preceded by a table that divides the region into named parts — `FV_MAIN_WRAPPER`, `NVRAM`, `OA_TABLE` and others. The [[edition:dialog||sheet]] lists these parts with their address in the dump, their size and their state:
+Such a file holds the BIOS region as signed blocks, preceded by a table that divides the region into named parts — `FV_MAIN_WRAPPER`, `NVRAM`, `OA_TABLE` and others. The dialog lists these parts with their address in the dump, their size and their state:
 
 - **Identical** — the dump holds the part exactly as the update does.
 - **… bytes differ** — the dump holds the part differently: a different BIOS version, a modification, or damage.
 - **Board data** — a part that the flasher's switch (`/N`, `/NB`, `/OA`) or the manufacturer's name (`AsusNVRAM`, `PEGA_GPNV`) identifies as NVRAM, the OA key area or the manufacturer's per-board store. The update holds the factory state of these parts, not this board's: the serial numbers, the UUID and the setup variables of this board are in the dump only; see [[topic:recipe-board-data|Data Unique to a Board]]. **Board data; empty in the update** means the update holds nothing in that part at all.
 
-A part that differs has a box in the **Write** column. When the [[edition:dialog||sheet]] opens, the parts that differ are ticked and board data is not. **Write** writes the ticked parts as one undo step, and only the bytes that differ, so the dump marks as modified exactly what changed. Selecting a row outlines the part in the dump and brings its first difference into view.
+A part that differs has a box in the **Write** column. When the dialog opens, the parts that differ are ticked and board data is not. **Write** writes the ticked parts as one undo step, and only the bytes that differ, so the dump marks as modified exactly what changed. Selecting a row outlines the part in the dump and brings its first difference into view.
 
 The comparison is refused, with the reason, when the file is not such an update, and when the BIOS region the update carries differs in size from the BIOS region of the dump: such a file is not an update for this board.
 
@@ -109,7 +109,7 @@ A [[term:picture|picture]] the tool recognises — a JPEG, PNG, GIF or BMP, in p
 
 ## Sounds
 
-A [[term:sound|sound]] the tool recognises — a WAV file kept where a file's sections would be — is a row of its own, and selecting it puts a player under its details. **Play** starts the sound and becomes **Pause** while it plays; **Stop** ends it and goes back to the start. The bar under **Playback position** moves as the sound plays, and dragging it moves to another place in the sound; the time played and the length of the whole are given beside it. The sound is played from the bytes in the dump as they were when the row was selected, by [[edition:the browser||macOS]] rather than by the board, and it stops when another row is selected or the panel is closed.
+A [[term:sound|sound]] the tool recognises — a WAV file kept where a file's sections would be — is a row of its own, and selecting it puts a player under its details. **Play** starts the sound and becomes **Pause** while it plays; **Stop** ends it and goes back to the start. The bar under **Playback position** moves as the sound plays, and dragging it moves to another place in the sound; the time played and the length of the whole are given beside it. The sound is played from the bytes in the dump as they were when the row was selected, by [[edition:the browser||the system]] rather than by the board, and it stops when another row is selected or the panel is closed.
 
 ## Padding
 

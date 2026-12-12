@@ -67,6 +67,6 @@ Das Ergebnis hängt nicht davon ab, wo die Suche begonnen wurde: **Nächstes suc
 
 **[[key:find]] mit ausgewählten Bytes** übernimmt die Auswahl als Suchmuster; so wird eine in einem Dump ausgewählte Folge im anderen gesucht. Die macOS-Ausgabe hat dafür eine eigene Taste (⌘E); hier trägt [[key:find]] beide Bedeutungen, denn mit einer Auswahl kann „Suchen“ nur eines sinnvoll heißen.
 
-Muster lassen sich benennen und in einer Musterbibliothek speichern (**Einstellungen ▸ Suchmuster**) — etwa regelmäßig gebrauchte Signaturen wie `_FVH`, `$FPT` oder `24 00 00 00`. Die Bibliothek lebt in diesem Browser; sie lässt sich überall exportieren und importieren, und in einem Chromium-Browser über einen Ordner abgleichen, sodass mehrere Installationen dieselbe verwenden — auch die macOS-Ausgabe, deren Dateiformat sie benutzt.
+Muster lassen sich benennen und in einer Musterbibliothek speichern (**Einstellungen ▸ Suchmuster**) — etwa regelmäßig gebrauchte Signaturen wie `_FVH`, `$FPT` oder `24 00 00 00`. Die Bibliothek wird in diesem Browser gespeichert; sie lässt sich überall exportieren und importieren, und in einem Chromium-Browser über einen Ordner abgleichen, sodass mehrere Installationen dieselbe verwenden — auch die macOS-Ausgabe, deren Dateiformat sie benutzt.
 
 Siehe auch: [[topic:bookmarks|Lesezeichen]], um eine gefundene Adresse zu markieren.

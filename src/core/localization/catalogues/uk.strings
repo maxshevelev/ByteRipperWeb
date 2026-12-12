@@ -53,8 +53,8 @@
 "%1$@ matches — too many to list. Refine the pattern." = "Збігів: %1$@ — забагато для списку. Уточніть шаблон.";
 "%1$@ modules" = "модулів: %1$@";
 "%1$@ moves the caret in the dump and cannot be given to a command." = "%1$@ переміщує курсор у дампі, тому призначити це сполучення команді не можна.";
-"%1$@ needs Ctrl: without it the key is typed into the dump or a text field." = "Для %1$@ потрібна клавіша Ctrl: без неї клавіша вводиться в дамп або в текстове поле.";
-"%1$@ needs Ctrl or Alt: without them the key is typed into the dump or a text field." = "Для %1$@ потрібна клавіша Ctrl або Alt: без них клавіша вводиться в дамп або в текстове поле.";
+"%1$@ needs Ctrl: without it the key is typed into the dump or a text field." = "Для %1$@ потрібна клавіша Ctrl: без неї натискання вводить символ у дамп або в текстове поле.";
+"%1$@ needs Ctrl or Alt: without them the key is typed into the dump or a text field." = "Для %1$@ потрібна клавіша Ctrl або Alt: без неї натискання вводить символ у дамп або в текстове поле.";
 "%1$@ needs ⌘ or ⌃: without them the key is typed into the dump or a text field." = "Для %1$@ потрібна клавіша ⌘ або ⌃: без неї символ уводиться в дамп або текстове поле.";
 "%1$@ not computed" = "%1$@ не обчислюється";
 "%1$@ of %2$@" = "%1$@ з %2$@";
@@ -243,7 +243,7 @@
 "Value" = "Значення";
 "Value in Setup" = "Значення в Setup";
 "Setup help" = "Довідка Setup";
-"This window does not let the file picker read files. Choose Open… again: a plainer picker is used from now on." = "Це вікно не дозволяє вікну вибору файлів читати файли. Виберіть «Відкрити…» ще раз: відтепер використовується спрощене вікно вибору.";
+"This window does not let the file picker read files. Choose Open… again: a plainer picker is used from now on." = "Прочитати файли, вибрані у звичайному вікні вибору, тут не вдається. Виберіть «Відкрити…» ще раз: відтепер використовується спрощене вікно вибору.";
 "Picture size" = "Розмір зображення";
 "Project" = "Проєкт";
 "%1$@, instance %2$@" = "%1$@, екземпляр %2$@";
@@ -682,7 +682,7 @@
 "Keeping “%1$@” — %2$@." = "Зберігається «%1$@» — %2$@.";
 "Kind" = "Вид";
 "Language:" = "Мова:";
-"Larger" = "Більше";
+"Larger" = "Збільшити";
 "Later" = "Пізніше";
 "Layout Direction:" = "Розташування панелей:";
 "Left / Right" = "Ліворуч / праворуч";
@@ -723,7 +723,7 @@
 "Move Here" = "Перемістити сюди";
 "Move…" = "Перемістити…";
 "Name" = "Ім’я";
-"Name the piece that starts there" = "Назва сегмента, що починається там";
+"Name the piece that starts there" = "Ім’я сегмента, що починається там";
 "Name:" = "Ім’я:";
 "New File" = "Новий файл";
 "Move Tab to New Window" = "Перемістити вкладку в нове вікно";
@@ -953,7 +953,7 @@
 "Show the whole table in the dump" = "Показати всю таблицю в дампі";
 "Side-by-Side Panes" = "Панелі поруч";
 "Size" = "Розмір";
-"Smaller" = "Менше";
+"Smaller" = "Зменшити";
 "Smart Search" = "Розумний пошук";
 "Smart Search — off, searching the chosen encoding only" = "Розумний пошук — вимкнено, пошук лише у вибраному кодуванні";
 "Smart Search — the encoding is whichever one finds a match" = "Розумний пошук — використовується кодування, у якому знайдено збіг";
@@ -998,7 +998,7 @@
 "The header is not an entry." = "Заголовок не є записом.";
 "The header says the table has no entries" = "Згідно із заголовком, у таблиці немає записів";
 "The help is not available." = "Довідка недоступна.";
-"The hex dump's font and row pitch. A smaller Row Height packs more rows onto the screen. Theme applies to the whole app." = "Шрифт і крок рядків hex-дампу. Що менша висота рядка, то більше рядків уміщується на екрані. Тема діє для всієї програми.";
+"The hex dump's font and row pitch. A smaller Row Height packs more rows onto the screen. Theme applies to the whole app." = "Шрифт і крок рядків hex-дампу. Що менша висота рядка, то більше рядків уміщується на екрані. Тема застосовується до всієї програми.";
 "The image is too small to hold a FIT pointer" = "Образ замалий, щоб містити вказівник FIT";
 "The length changed" = "Довжина змінилася";
 "The line below says what went wrong." = "Причину помилки вказано в рядку нижче.";
@@ -1007,7 +1007,7 @@
 "The microcode run needs 0x%1$@ more bytes than are free after it, in %2$@." = "У %2$@ після послідовності мікрокодів бракує вільного місця: потрібно ще 0x%1$@ Б.";
 "The newest revision the catalogue lists for this processor and platform" = "Найновіша ревізія, яку каталог наводить для цього процесора й платформи";
 "The parent is closed" = "Вихідний файл закрито";
-"The piece before the cut keeps its own name." = "Сегмент до розрізу зберігає свою назву.";
+"The piece before the cut keeps its own name." = "Сегмент до розрізу зберігає своє ім’я.";
 "The reserved byte is %1$@, and should be zero" = "Зарезервований байт дорівнює %1$@, а має бути нульовим";
 "the rest of the file" = "решта файлу";
 "The section does not decompress." = "Секцію не вдається розпакувати.";
@@ -1020,7 +1020,7 @@
 "The Top Swap backup at %1$@ holds the same FIT, but other bytes of the block differ, so microcode changes are refused until the copies agree" = "Резервна копія Top Swap за адресою %1$@ містить таку саму FIT, але інші байти блока відрізняються. Змінювати мікрокод заборонено, доки копії не збігатимуться";
 "The Top Swap backup at 0x%1$@ got the same change." = "Таку саму зміну внесено в резервну копію Top Swap за адресою 0x%1$@.";
 "The Top Swap backup's FIT at %1$@ is not the same as this one" = "FIT резервної копії Top Swap за адресою %1$@ не збігається із цією";
-"The words change at once — there is no relaunch, because reloading the page would ask you to open every dump again. The help is translated with the rest, and a page that has not been translated yet is shown in English rather than left blank." = "Мова змінюється одразу, без перезапуску: перезавантаження сторінки змусило б відкривати кожен дамп заново. Довідку перекладено разом з рештою інтерфейсу, а ще не перекладену сторінку показано англійською, а не порожньою.";
+"The words change at once — there is no relaunch, because reloading the page would ask you to open every dump again. The help is translated with the rest, and a page that has not been translated yet is shown in English rather than left blank." = "Мова змінюється одразу, без перезапуску: перезавантаження сторінки змусило б відкривати кожен дамп заново. Довідку перекладено разом з рештою інтерфейсу, а сторінки, яких ще не перекладено, показано англійською.";
 "Their version" = "Версію з бібліотеки";
 "Theme:" = "Тема:";
 "There is already a cut there." = "Там уже є розріз.";
@@ -1398,7 +1398,7 @@
 "Remove this browser's file from the old folder?" = "Видалити файл цього браузера з попередньої папки?";
 "Reopen the workspace" = "Відновлювати робочу сесію";
 "Reorder" = "Змінити порядок";
-"Stop publishing to the folder and keep the pattern library in this browser — your other machines stop seeing your changes" = "Припинити публікацію в папку та зберігати бібліотеку шаблонів у цьому браузері — ваші зміни більше не будуть видні на інших комп’ютерах";
+"Stop publishing to the folder and keep the pattern library in this browser — your other machines stop seeing your changes" = "Припинити публікацію в папку та зберігати бібліотеку шаблонів у цьому браузері — інші комп’ютери більше не отримуватимуть ваших змін";
 "Take the patterns other machines keep in a library folder, without writing to it" = "Узяти шаблони, які інші комп’ютери зберігають у папці бібліотеки, нічого туди не записуючи";
 "The browser did not let the app write to “%1$@”." = "Браузер не дозволив програмі записувати в «%1$@».";
 "The file could not be read: %1$@" = "Не вдалося прочитати файл: %1$@";
@@ -1409,14 +1409,14 @@
 "The library is read-only until its conflicting changes are answered — Resolve… first." = "Бібліотека доступна лише для читання, доки не розв’язано конфлікти, — спершу «Розв’язати конфлікти…».";
 "The pattern library already in “%1$@” cannot be read yet — if it is still downloading, wait for it and try again." = "Бібліотеку шаблонів, що вже є в «%1$@», поки не вдається прочитати — якщо вона ще завантажується, дочекайтеся завершення й повторіть спробу.";
 "The pattern library could not be exported: %1$@" = "Не вдалося експортувати бібліотеку шаблонів: %1$@";
-"This Was Me" = "Це був я";
+"This Was Me" = "Це був цей браузер";
 "This browser can read a folder but not keep one. Get Patterns from a Folder… takes the patterns your other machines keep in their library folder; Export… saves this browser's list as a file you can put in that folder by hand." = "Цей браузер може прочитати папку, але не може зберігати в ній бібліотеку. «Узяти шаблони з папки…» бере шаблони, які інші комп’ютери зберігають у своїй папці бібліотеки; «Експортувати…» зберігає список цього браузера у файл, який можна вручну покласти в ту папку.";
 "This browser carries on writing “%1$@”." = "Цей браузер продовжує записувати «%1$@».";
 "This browser's file in “%1$@” could not be removed: %2$@" = "Не вдалося видалити файл цього браузера з «%1$@»: %2$@";
 "This browser's file was removed from “%1$@”." = "Файл цього браузера видалено з «%1$@».";
-"Those questions were answered on another machine, so they are settled here too." = "На ці запитання вже дано відповіді на іншому комп’ютері, тому тут вони також закриті.";
-"Took what “%1$@” holds from %2$@ machines." = "Узято те, що зберігають у «%1$@» інші комп’ютери (%2$@).";
-"Took what “%1$@” holds from one machine." = "Узято те, що зберігає в «%1$@» один комп’ютер.";
+"Those questions were answered on another machine, so they are settled here too." = "Ці конфлікти вже розв’язано на іншому комп’ютері, тому відповідати на них тут не потрібно.";
+"Took what “%1$@” holds from %2$@ machines." = "Узято шаблони з «%1$@». Комп’ютерів, які їх зберігають: %2$@.";
+"Took what “%1$@” holds from one machine." = "Узято шаблони з «%1$@», які зберігає один комп’ютер.";
 "Until then, Get Patterns from a Folder… takes the patterns your other machines keep in their library folder, and Export… saves this browser's list as a file you can put in that folder by hand." = "А поки «Узяти шаблони з папки…» бере шаблони, які інші комп’ютери зберігають у своїй папці бібліотеки, а «Експортувати…» зберігає список цього браузера у файл, який можна вручну покласти в ту папку.";
 "When this page is opened again, the files in the panes come back as they were left: the address on screen, the cursor and selection, the bookmarks, the segments, the fragment panels and the tool panels. Documents never saved, and unsaved changes to files, come back too." = "Коли сторінку відкривають знову, файли на панелях відновлюються в тому стані, у якому їх залишили: адреса на екрані, курсор і виділення, закладки, сегменти, панелі фрагментів та інструментальні панелі. Відновлюються також документи, які ще жодного разу не зберігали, і незбережені зміни у файлах.";
 "“%1$@” could not be taken back: %2$@" = "Не вдалося повернути «%1$@»: %2$@";
@@ -1444,7 +1444,7 @@
 "That search could not be run." = "Цей пошук не вдалося виконати.";
 "That text cannot be written in this encoding." = "Цей текст не можна записати в цьому кодуванні.";
 "The encoding the search settled on. Picking one starts the next pass from it." = "Кодування, на якому зупинився пошук. Якщо вибрати інше, наступний прохід почнеться з нього.";
-"There is no way to write that as bytes." = "Це неможливо записати байтами.";
+"There is no way to write that as bytes." = "Це неможливо подати у вигляді байтів.";
 "This Browser" = "Цей браузер";
 "This browser and the imported file hold the same patterns and say different things about them. Choose which to keep." = "У цьому браузері та в імпортованому файлі ті самі шаблони описано по-різному. Виберіть, що залишити.";
 "This browser and the shared library were both changed before either saw the other. Choose which to keep." = "У цьому браузері та в спільній бібліотеці незалежно внесено різні зміни. Виберіть, що залишити.";
@@ -1469,13 +1469,13 @@
 "Link to file panel" = "Прив’язати до файлової панелі";
 "Minimap of %1$@, detail" = "Мінікарта %1$@, фрагмент";
 "Minimap of %1$@, overview" = "Мінікарта %1$@, огляд";
-"Name bookmark" = "Назвати закладку";
+"Name bookmark" = "Дати закладці ім’я";
 "Name for %1$@" = "Ім’я для %1$@";
 "No bookmarks yet. Ctrl+D marks the row your caret is on, so you can come back to it." = "Закладок поки немає. Ctrl+D ставить закладку на рядок із курсором, щоб до нього можна було повернутися.";
 "Nothing was joined." = "Нічого не приєднано.";
 "One cell per byte, around where the panes are" = "Одна клітинка на байт, навколо місця, яке показують панелі";
-"Repeated across %1$@ bytes." = "Повторюється на байтах: %1$@.";
-"Repeated across 1 byte." = "Повторюється на одному байті.";
+"Repeated across %1$@ bytes." = "Заповнюється байтів: %1$@.";
+"Repeated across 1 byte." = "Заповнюється один байт.";
 "Replace %1$@" = "Замінити %1$@";
 "Resize the %1$@ column" = "Змінити ширину стовпця «%1$@»";
 "Resize the minimap" = "Змінити ширину мінікарти";
@@ -1503,7 +1503,7 @@
 "The selection is too large to put on the clipboard: at most 256 MB is copied at once." = "Виділення завелике для буфера обміну: за один раз копіюється не більше 256 МБ.";
 "This browser would not let the page write to the clipboard." = "Цей браузер не дозволив сторінці записати в буфер обміну.";
 "This file could not be opened." = "Не вдалося відкрити цей файл.";
-"This file ends at 0x%1$@." = "Цей файл закінчується на 0x%1$@.";
+"This file ends at 0x%1$@." = "Цей файл закінчується за адресою 0x%1$@.";
 "This file is small enough that the overview would magnify it rather than compress it." = "Файл настільки малий, що огляд збільшив би його, а не стиснув.";
 "Those segments could not be written." = "Не вдалося записати ці сегменти.";
 "Unmodified file" = "Незмінений файл";
@@ -1531,8 +1531,8 @@
 "The part could not be read" = "Не вдалося прочитати фрагмент";
 "The server answered %1$@." = "Сервер відповів: %1$@.";
 "This browser cannot make a copy: it has no private storage to put one in." = "Цей браузер не може створити копію: у нього немає власного сховища для неї.";
-"This browser did not give the header a 2D context." = "Браузер не надав заголовку 2D-контекст.";
-"This browser did not give the minimap a 2D context." = "Браузер не надав мінікарті 2D-контекст.";
+"This browser did not give the header a 2D context." = "Браузер не надав 2D-контекст для заголовка.";
+"This browser did not give the minimap a 2D context." = "Браузер не надав 2D-контекст для мінікарти.";
 "This browser needs permission to write to that file, and it was not granted." = "Цьому браузеру потрібен дозвіл на запис у цей файл, але його не надано.";
 "This file has been shortened since it was opened, so what is on screen no longer matches it. Open it again before saving, or the bytes that went missing would be written back as zeros." = "Файл став коротшим після відкриття, тому вміст на екрані йому більше не відповідає. Відкрийте файл заново перед збереженням, інакше відсутні байти буде записано нулями.";
 "This page was opened at an address the browser does not treat as secure, so it hides the folder picker. Open the app over https, or at http://localhost, to keep the library in a folder." = "Сторінку відкрито за адресою, яку браузер не вважає захищеною, тому він приховує вибір папки. Щоб зберігати бібліотеку в папці, відкрийте програму через https або за адресою http://localhost.";
@@ -1546,7 +1546,7 @@
 "the listing could not be read" = "не вдалося прочитати список";
 "the request did not complete" = "запит не завершився";
 "“%1$@” is %2$@ bytes in %3$@, and this part is %4$@. A part goes back only at its own length: the bytes after it in the file are not this part's to move." = "«%1$@» займає %2$@ Б у %3$@, а цей фрагмент — %4$@. Фрагмент записується назад лише з власною довжиною: зсувати байти, що йдуть за ним у файлі, він не може.";
-"A step the user can undo has to say what it was." = "Крок, який можна скасувати, має називати, що він зробив.";
+"A step the user can undo has to say what it was." = "Для кроку, який можна скасувати, потрібен опис дії.";
 "A write at 0x%1$@ carries no bytes." = "Запис за адресою 0x%1$@ не містить байтів.";
 "Checking the microcode catalogue…" = "Перевірка каталогу мікрокодів…";
 "Collapse" = "Згорнути";
@@ -1566,7 +1566,7 @@
 "That change writes nothing." = "Ця зміна нічого не записує.";
 "The browser would not put the summary on the clipboard." = "Браузер не дозволив скопіювати зведення в буфер обміну.";
 "The browser would not take a picture, so it was saved as a file." = "Браузер не прийняв зображення, тому його збережено у файл.";
-"There was nothing to put back." = "Повертати не було чого.";
+"There was nothing to put back." = "Немає змін для повернення.";
 "Two writes cover 0x%1$@." = "Два записи перекриваються за адресою 0x%1$@.";
 "Undo in “%1$@” takes it back." = "«Скасувати» в «%1$@» повертає все назад.";
 "Undo takes it back." = "«Скасувати» повертає все назад.";
@@ -1584,7 +1584,7 @@
 "The update could not be downloaded. Check the internet connection and try again." = "Не вдалося завантажити оновлення. Перевірте підключення до інтернету й повторіть спробу.";
 "This release has no installer for Windows. Its page has the download." = "Для цього випуску немає інсталятора для Windows. Завантажити його можна на сторінці випуску.";
 "Version %1$@ Is Available" = "Доступна версія %1$@";
-"You are running %1$@. Download the new version and restart ByteRipper to install it? Unsaved changes are asked about first." = "У вас версія %1$@. Завантажити нову версію й перезапустити ByteRipper, щоб установити її? Про незбережені зміни програма запитає заздалегідь.";
+"You are running %1$@. Download the new version and restart ByteRipper to install it? Unsaved changes are asked about first." = "У вас версія %1$@. Завантажити нову версію й перезапустити ByteRipper, щоб установити її? Перед перезапуском програма запитає про незбережені зміни.";
 "You are running %1$@. Open its page on GitHub to download it?" = "У вас версія %1$@. Відкрити сторінку нової версії на GitHub, щоб завантажити її?";
 "Install and Restart" = "Установити й перезапустити";
 "Open Page" = "Відкрити сторінку";
@@ -1953,7 +1953,7 @@
 "Quit ByteRipper" = "Завершити ByteRipper";
 
 /* The desktop shell's tab menu and window menu: the system's own words for them */
-"Minimize" = "Згорнути в Dock";
+"Minimize" = "Згорнути";
 "Maximize" = "Розгорнути";
 "Close Tab" = "Закрити вкладку";
 /* Confirmations: a short title, then what is at stake (the owner's request, 2026-12-09). "Revert", "Overwrite" and "Replace unsaved changes?" copied word for word from upstream. */

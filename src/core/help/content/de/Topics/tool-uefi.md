@@ -1,4 +1,4 @@
-@source-sha eb7f80f845dff217771834fa35be3016d84e4387b6235af661321324906953f4
+@source-sha 2816cd7684c4a14f52e5615d3fa25f7e6dc58a120098e30742cdd23a763ad9ca
 # UEFI-Struktur
 
 > Die Karte eines Firmware-Images: welche Region, welches Volume, welche Datei und wo.
@@ -63,13 +63,13 @@ Ein Bereich, der aus dem Baum geöffnet wird – über das Menü oder per Doppel
 
 **Mit PFAT-Update-Datei vergleichen…** im Kontextmenü der Zeile der [[term:bios-region|BIOS-Region]] vergleicht diese Region mit einer Update-Datei des Herstellers und schreibt dort, wo beide voneinander abweichen, die Bytes des Herstellers in den Dump. Geeignet ist nur ein Update für AMI BIOS Guard (AMI selbst nennt das Format PFAT); bei ASUS-Notebooks ist das die Datei, die nach Modell und BIOS-Version benannt ist, etwa `X1704VAPF.306`.
 
-Eine solche Datei enthält die BIOS-Region als signierte Blöcke. Ihnen geht eine Tabelle voraus, die die Region in benannte Bereiche gliedert: `FV_MAIN_WRAPPER`, `NVRAM`, `OA_TABLE` und weitere. [[edition:Der Dialog||Das Blatt]] führt diese Bereiche mit ihrer Adresse im Dump, ihrer Größe und ihrem Zustand auf:
+Eine solche Datei enthält die BIOS-Region als signierte Blöcke. Ihnen geht eine Tabelle voraus, die die Region in benannte Bereiche gliedert: `FV_MAIN_WRAPPER`, `NVRAM`, `OA_TABLE` und weitere. Der Dialog führt diese Bereiche mit ihrer Adresse im Dump, ihrer Größe und ihrem Zustand auf:
 
 - **Identisch** — der Dump enthält den Bereich genau so wie das Update.
 - **… Bytes abweichend** — der Dump enthält den Bereich anders: eine andere BIOS-Version, eine Änderung oder eine Beschädigung.
 - **Platinendaten** — ein Bereich, den der Schalter des Flash-Programms (`/N`, `/NB`, `/OA`) oder der vom Hersteller vergebene Name (`AsusNVRAM`, `PEGA_GPNV`) als NVRAM, als Bereich des OA-Schlüssels oder als Speicher der einzelnen Platine ausweist. Das Update enthält den Werkszustand dieser Bereiche, nicht den dieser Platine: Seriennummern, UUID und Setup-Variablen dieser Platine stehen nur im Dump; siehe [[topic:recipe-board-data|Platinenspezifische Daten]]. **Platinendaten; im Update leer** bedeutet, dass das Update in diesem Bereich überhaupt nichts enthält.
 
-Ein abweichender Bereich hat in der Spalte **Schreiben** ein Kästchen. [[edition:Beim Öffnen des Dialogs||Beim Öffnen des Blatts]] sind die abweichenden Bereiche markiert, Platinendaten jedoch nicht. **Schreiben** schreibt die markierten Bereiche als einen Widerrufsschritt, und zwar nur die abweichenden Bytes; als geändert markiert der Dump deshalb genau das, was sich geändert hat. Die Auswahl einer Zeile umrandet den Bereich im Dump und bringt seine erste Abweichung in den sichtbaren Ausschnitt.
+Ein abweichender Bereich hat in der Spalte **Schreiben** ein Kästchen. Beim Öffnen des Dialogs sind die abweichenden Bereiche markiert, Platinendaten jedoch nicht. **Schreiben** schreibt die markierten Bereiche als einen Widerrufsschritt, und zwar nur die abweichenden Bytes; als geändert markiert der Dump deshalb genau das, was sich geändert hat. Die Auswahl einer Zeile umrandet den Bereich im Dump und bringt seine erste Abweichung in den sichtbaren Ausschnitt.
 
 Der Vergleich wird mit Angabe des Grundes abgelehnt, wenn die Datei kein solches Update ist oder wenn die BIOS-Region im Update eine andere Größe hat als die BIOS-Region des Dumps: Eine solche Datei ist kein Update für diese Platine.
 
@@ -83,7 +83,7 @@ Ein vom Werkzeug erkanntes [[term:picture|Bild]] — JPEG, PNG, GIF oder BMP, im
 
 ## Audio
 
-Eine vom Werkzeug erkannte [[term:sound|Audiodatei]] — eine WAV-Datei, die dort liegt, wo die Sections einer Datei stünden — erscheint als eigene Zeile; wird sie ausgewählt, erscheint unter den Details ein Player. **Wiedergeben** startet die Wiedergabe und wird währenddessen zu **Pause**; **Stoppen** beendet sie und kehrt an den Anfang der Aufnahme zurück. Der Balken **Wiedergabeposition** wandert mit der Wiedergabe mit, und wer ihn zieht, springt an eine andere Stelle der Aufnahme; daneben stehen die abgespielte Zeit und die Gesamtdauer. Wiedergegeben werden die Bytes des Dumps in dem Zustand, in dem sie bei der Auswahl der Zeile waren, und zwar [[edition:vom Browser||von macOS]], nicht von der Platine. Die Wiedergabe endet, sobald eine andere Zeile ausgewählt oder das Panel geschlossen wird.
+Eine vom Werkzeug erkannte [[term:sound|Audiodatei]] — eine WAV-Datei, die dort liegt, wo die Sections einer Datei stünden — erscheint als eigene Zeile; wird sie ausgewählt, erscheint unter den Details ein Player. **Wiedergeben** startet die Wiedergabe und wird währenddessen zu **Pause**; **Stoppen** beendet sie und kehrt an den Anfang der Aufnahme zurück. Der Balken **Wiedergabeposition** wandert mit der Wiedergabe mit, und wer ihn zieht, springt an eine andere Stelle der Aufnahme; daneben stehen die abgespielte Zeit und die Gesamtdauer. Wiedergegeben werden die Bytes des Dumps in dem Zustand, in dem sie bei der Auswahl der Zeile waren, und zwar [[edition:vom Browser||vom System]], nicht von der Platine. Die Wiedergabe endet, sobald eine andere Zeile ausgewählt oder das Panel geschlossen wird.
 
 ## Padding
 
