@@ -6,9 +6,9 @@ import { isNewerRelease, type Release } from "@/core/updates/releases";
  * When to ask about a newer version, and whether to offer it — the rules,
  * apart from the page and the network, so a test can state them.
  *
- * - The app asks at launch, and then once a day while it runs — but only while
- *   it is in front: a check that ends in a question must not reach a bench that
- *   is looking at something else.
+ * - The app asks at launch, and then once a day while it runs, in front or
+ *   not. What it finds is offered only while it is in front: a question must
+ *   not reach a bench that is looking at something else.
  * - A version is offered once. Whatever the answer, the same version is never
  *   offered again; the next one is.
  *

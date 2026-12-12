@@ -147,14 +147,14 @@ describe("the update offer", () => {
     expect(updates.offeredVersion?.text).toBe("1.0");
   });
 
-  // The daily check runs only when a day has passed and the window is in front.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testTheDailyCheckNeedsADayAndTheFocus
-  it("checks daily, and only in front", async () => {
+  // The daily check runs once a day has passed, whether or not the window is in front: a
+  // window left running for days is still asked. What it finds waits for the focus.
+  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testTheDailyCheckNeedsADayButNotTheFocus
+  it("checks daily, in front or not", async () => {
     const source = new Source();
     const hour = 60 * 60 * 1000;
     let clock = 0;
-    let active = true;
-    const updates = checker(source, { now: () => clock, isActive: () => active });
+    const updates = checker(source, { now: () => clock, isActive: () => false });
     await updates.check(); // launch
     expect(source.asked).toBe(1);
 
@@ -164,15 +164,9 @@ describe("the update offer", () => {
     expect(source.asked).toBe(1); // half a day: not due
 
     clock += 13 * hour;
-    active = false;
     updates.checkIfDue();
     await flush();
-    expect(source.asked).toBe(1); // due, but the window is behind another
-
-    active = true;
-    updates.checkIfDue();
-    await flush();
-    expect(source.asked).toBe(2);
+    expect(source.asked).toBe(2); // due, though the window is behind another
   });
 
   // A check that could not be made does not start the day: the next tick asks again.
@@ -365,6 +359,36 @@ describe("several windows", () => {
     await flush();
     expect(offered).toBe(1);
     expect(second.pending).toBeUndefined();
+  });
+
+  // @web-only upstream's one app comes forward as one; here the window that checked from behind
+  // may not be the one brought forward
+  it("offer what one found from behind in whichever comes forward first", async () => {
+    const source = new Source();
+    source.release = release("1.0", "One paragraph.");
+    const kept = memoryStorage();
+    const offered: string[] = [];
+    let front: "none" | "first" | "second" = "none";
+    const window = (name: "first" | "second") =>
+      checker(source, {
+        storage: () => kept,
+        isActive: () => front === name,
+        present: (found) => {
+          offered.push(`${name} ${found.version.text} ${found.body}`);
+        },
+      });
+    const first = window("first");
+    const second = window("second");
+    await first.check(); // the daily check, with every window behind another app
+    expect(offered).toEqual([]);
+    front = "second";
+    second.appBecameActive();
+    await flush();
+    expect(offered).toEqual(["second 1.0 One paragraph."]);
+    front = "first";
+    first.appBecameActive();
+    await flush();
+    expect(offered.length).toBe(1);
   });
 
   it("share one day: a window that comes forward does not ask again", async () => {

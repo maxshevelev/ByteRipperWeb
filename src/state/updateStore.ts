@@ -194,9 +194,9 @@ function until<T>(store: Store<T>, done: (state: T) => boolean): Promise<void> {
 }
 
 /**
- * Checks now — the launch — and from then on whenever the window is in front
- * and a day has passed: on coming forward, and on an hourly tick for a window
- * that stays in front. Answers the way to stop.
+ * Checks now — the launch — and from then on whenever a day has passed: on an
+ * hourly tick, in front or not, and on coming forward. What it finds is offered
+ * when a window of the app is in front with no dialog up. Answers the way to stop.
  *
  * Only where an update is offered at all (`updatesOffered`): a hosted page is
  * replaced by loading it again, so it is offered nothing.

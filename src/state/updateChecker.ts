@@ -57,6 +57,16 @@ export const LAST_CHECK_KEY = "UpdateLastCheck";
 export const CHECK_FAILED_KEY = "UpdateCheckFailedAt";
 
 /**
+ * The storage key holding a release a check found and has not offered yet: whichever window
+ * comes forward first offers it.
+ *
+ * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.pending
+ * @upstream-differs kept where every window reads it: upstream's one app comes forward as one,
+ * and here the window that checked from behind may not be the one brought forward
+ */
+export const PENDING_RELEASE_KEY = "UpdatePendingRelease";
+
+/**
  * Asks github.com whether a newer version is published and offers it, once per
  * version (`shouldOfferRelease`) — and answers **Check for Update…**, which
  * asks now and answers every way.
@@ -141,19 +151,14 @@ export class UpdateChecker {
   }
 
   /**
-   * An offer that waited, and a check, when the app is in front and the last
-   * answer is a day old.
+   * An offer that waited, and a check when the last answer is a day old — in front or not: a
+   * window left running for days is still asked, and what it finds waits for the focus.
    *
    * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.checkIfDue
    */
   checkIfDue(): void {
     void this.offerPendingIfActive();
-    if (
-      !this.options.isActive() ||
-      !isUpdateCheckDue(this.lastCheck, this.now(), this.lastFailure)
-    ) {
-      return;
-    }
+    if (!isUpdateCheckDue(this.lastCheck, this.now(), this.lastFailure)) return;
     void this.check();
   }
 
@@ -186,6 +191,7 @@ export class UpdateChecker {
         return;
       }
       this.pendingRelease = answer;
+      this.writePending(answer);
       await this.offerPendingIfActive();
     } finally {
       this.checking = false;
@@ -242,6 +248,7 @@ export class UpdateChecker {
       }
       const release = answer;
       this.pendingRelease = undefined;
+      this.writePending(undefined);
       this.recordOffered(release);
       await this.showing(() => this.options.present(release, running));
     } finally {
@@ -287,7 +294,7 @@ export class UpdateChecker {
    * one app has one checker, and here every window and tab has its own
    */
   private async offerPendingIfActive(): Promise<void> {
-    const release = this.pendingRelease;
+    const release = this.pendingRelease ?? this.readPending();
     const running = this.options.running();
     if (
       this.presentingDialog ||
@@ -299,6 +306,7 @@ export class UpdateChecker {
       return;
     }
     this.pendingRelease = undefined;
+    this.writePending(undefined);
     // Asked again of the storage every window shares: another window may have
     // offered it while this one waited behind it.
     if (!shouldOfferRelease(release, running, this.offeredVersion)) return;
@@ -310,6 +318,50 @@ export class UpdateChecker {
 
   private recordOffered(release: Release): void {
     this.write(OFFERED_VERSION_KEY, release.version.text);
+  }
+
+  /** The release found and not offered yet, as every window reads it. */
+  private readPending(): Release | undefined {
+    const text = this.read(PENDING_RELEASE_KEY);
+    if (text === undefined) return undefined;
+    try {
+      const kept = JSON.parse(text) as {
+        version?: unknown;
+        page?: unknown;
+        assets?: unknown;
+        body?: unknown;
+      };
+      const version = typeof kept.version === "string" ? parseAppVersion(kept.version) : undefined;
+      if (version === undefined || typeof kept.page !== "string" || !Array.isArray(kept.assets)) {
+        return undefined;
+      }
+      const assets = kept.assets.filter(
+        (one): one is { name: string; url: string } =>
+          typeof one?.name === "string" && typeof one?.url === "string"
+      );
+      return {
+        version,
+        page: kept.page,
+        assets,
+        ...(typeof kept.body === "string" ? { body: kept.body } : {}),
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  private writePending(release: Release | undefined): void {
+    this.write(
+      PENDING_RELEASE_KEY,
+      release === undefined
+        ? undefined
+        : JSON.stringify({
+            version: release.version.text,
+            page: release.page,
+            assets: release.assets.map(({ name, url }) => ({ name, url })),
+            body: release.body,
+          })
+    );
   }
 
   /** Only an answer starts the day, and it clears a failure. */
