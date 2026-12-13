@@ -1591,6 +1591,8 @@
 "You are running %1$@. Download the new version and restart ByteRipper to install it? Unsaved changes are asked about first." = "У вас версія %1$@. Завантажити нову версію й перезапустити ByteRipper, щоб установити її? Перед перезапуском програма запитає про незбережені зміни.";
 "You are running %1$@. Open its page on GitHub to download it?" = "У вас версія %1$@. Відкрити сторінку нової версії на GitHub, щоб завантажити її?";
 "Install and Restart" = "Установити й перезапустити";
+"Remind Me Later" = "Нагадати пізніше";
+"Skip This Version" = "Пропустити цю версію";
 "Open Page" = "Відкрити сторінку";
 "Version %1$@ is available" = "Доступна версія %1$@";
 "Update to version %1$@" = "Оновити до версії %1$@";

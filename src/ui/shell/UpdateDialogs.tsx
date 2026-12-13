@@ -1,6 +1,12 @@
 import { L } from "@/core/localization/localization";
 import { releaseSummary } from "@/core/updates/releaseNotes";
-import { acceptUpdate, cancelInstall, dismissUpdate, updateStore } from "@/state/updateStore";
+import {
+  acceptUpdate,
+  cancelInstall,
+  dismissUpdate,
+  skipUpdate,
+  updateStore,
+} from "@/state/updateStore";
 import { useStore } from "@/state/useStore";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
 import { Dialog } from "@/ui/dialogs/Dialog";
@@ -12,9 +18,9 @@ import { desktopBridge, type UpdateProgress } from "@/ui/shell/desktopMenu";
  * move to the newer build, with the opening paragraph of its notes, and —
  * while the desktop shell fetches it — how far it has got.
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.showOffer
- * @upstream-differs the desktop build installs the release from here, and the progress is
- * the web's own; the question keeps the web's wording and buttons
+ * The offer has Sparkle's three answers: install it, be reminded later, skip this version.
+ *
+ * @web-only Sparkle's own windows upstream
  */
 export function UpdateDialogs() {
   const { ask } = useStore(updateStore);
@@ -46,6 +52,11 @@ export function UpdateDialogs() {
         onConfirm={() => {
           if (release !== undefined) void acceptUpdate(release);
         }}
+        otherLabel={L("Skip This Version")}
+        onOther={() => {
+          if (release !== undefined) skipUpdate(release);
+        }}
+        cancelLabel={L("Remind Me Later")}
         onCancel={dismissUpdate}
       />
       {/* The window is held while the file comes down — and says what it is

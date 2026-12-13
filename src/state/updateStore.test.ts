@@ -22,4 +22,11 @@ describe("where a newer release is offered", () => {
     vi.stubGlobal("byteripperDesktop", {});
     expect(updatesOffered()).toBe(true);
   });
+
+  // @upstream ByteRipperApp/Updates/UpdateController.swift#UpdateController.isAvailable
+  it("is not in the shell run from the source tree", () => {
+    vi.stubGlobal("location", { protocol: "app:" });
+    vi.stubGlobal("byteripperDesktop", { development: true });
+    expect(updatesOffered()).toBe(false);
+  });
 });

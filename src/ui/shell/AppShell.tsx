@@ -119,7 +119,7 @@ import { loadRecentProjects, projectsStore } from "@/state/workspace/projectReco
 import { projectQuestionStore } from "@/state/workspace/projects";
 import { startShellWorkspace } from "@/state/workspace/shellWorkspace";
 import { startWorkspaceRecorder } from "@/state/workspace/workspaceRecorder";
-import { restoreWorkspace } from "@/state/workspace/workspaceRestorer";
+import { restoreWorkspace, whenRestored } from "@/state/workspace/workspaceRestorer";
 import {
   canRevertToOriginal,
   closePane,
@@ -480,8 +480,8 @@ export function AppShell() {
   useEffect(() => watchForUnsavedWork(), []);
   // The address names the help page that is up, and a link to one opens it (G65).
   useEffect(() => startHelpAddress(), []);
-  // A newer version is offered once, at launch or on a daily check while the window is in front.
-  useEffect(() => startUpdateChecks(), []);
+  // A newer version is offered at launch, once the session is back, and then on a daily check.
+  useEffect(() => startUpdateChecks(whenRestored()), []);
   // A crash or a killed tab leaves scratch files nothing will ever read again.
   useEffect(() => {
     void sweepOrphanedScratch();

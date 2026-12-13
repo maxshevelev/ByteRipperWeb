@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "b761b1cfc342ab1435eadb0aae94f16de8c67b23",
-  "baselineNote": "Help: the ME Summary tab is described in the words it shows (2026-12-12)"
+  "baseCommit": "a2343f3ca487cd874e9b0dc8e2d01b320d837820",
+  "baselineNote": "README: the website's languages are not listed (2026-12-13)"
 }

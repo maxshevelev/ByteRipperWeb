@@ -1592,6 +1592,8 @@
 "You are running %1$@. Download the new version and restart ByteRipper to install it? Unsaved changes are asked about first." = "Sie verwenden %1$@. Die neue Version herunterladen und ByteRipper neu starten, um sie zu installieren? Ungesicherte Änderungen werden vorher abgefragt.";
 "You are running %1$@. Open its page on GitHub to download it?" = "Sie verwenden %1$@. Ihre Seite auf GitHub öffnen, um sie herunterzuladen?";
 "Install and Restart" = "Installieren und neu starten";
+"Remind Me Later" = "Später erinnern";
+"Skip This Version" = "Diese Version überspringen";
 "Open Page" = "Seite öffnen";
 "Version %1$@ is available" = "Version %1$@ ist verfügbar";
 "Update to version %1$@" = "Auf Version %1$@ aktualisieren";

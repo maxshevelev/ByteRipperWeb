@@ -118,7 +118,6 @@ describe("the github source", () => {
 
   // The daily check is asked of github.com again, not answered by what the
   // landing screen's earlier question left held.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testTheRefreshedReleaseIsNotTheHeldOne
   it("answers a refresh with a new answer, and holds that one", async () => {
     let tag = "v0.9.1";
     const source = new HeldReleases(
@@ -236,7 +235,6 @@ describe("why a check fails", () => {
   });
 });
 
-// @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testFailureSentences
 describe("the words for it", () => {
   it("says how long to wait, rounded up", () => {
     const error = new ReleaseCheckError("rateLimit", 403, 10 * 60_000 + 1);

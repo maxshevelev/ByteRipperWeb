@@ -16,13 +16,13 @@ const release = (text: string): Release => ({
 });
 
 describe("the update offer's rules", () => {
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testPolicyOffersANewerVersionOnce
-  it("offers a newer version once", () => {
+  it("offers a newer version, unless it or a newer one was skipped", () => {
     const running = version("0.9.0");
     expect(shouldOfferRelease(release("0.9.1"), running, undefined)).toBe(true);
     expect(shouldOfferRelease(release("0.9.0"), running, undefined)).toBe(false);
     expect(shouldOfferRelease(release("0.9.1"), running, version("0.9.1"))).toBe(false);
     expect(shouldOfferRelease(release("0.9.2"), running, version("0.9.1"))).toBe(true);
+    expect(shouldOfferRelease(release("0.9.1"), running, version("0.9.2"))).toBe(false);
     // No version to compare with, no offer.
     expect(shouldOfferRelease(release("0.9.1"), undefined, undefined)).toBe(false);
   });
@@ -32,7 +32,6 @@ describe("the update offer's rules", () => {
     expect(shouldOfferRelease(release("0.10-4"), version("0.10-4-dev"), undefined)).toBe(false);
   });
 
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testPolicyIsDueOnceADay
   it("is due once a day", () => {
     const hour = 60 * 60 * 1000;
     expect(isUpdateCheckDue(undefined, 0)).toBe(true);

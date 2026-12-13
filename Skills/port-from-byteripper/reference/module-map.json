@@ -17,6 +17,18 @@
       "why": "An Escape no view takes sent on as cancelOperation: — AppKit's responder chain, changed in macOS 27 (e083bbe8). A page's Escape is its own keydown: the Find bar, a raised fragment panel and the Settings dialog close on it as they did."
     },
     {
+      "prefix": "Site/",
+      "why": "ByteRipper's website: its page, the films on it and the scripts that shoot and publish them. The web edition's own page is the app."
+    },
+    {
+      "prefix": "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift",
+      "why": "The agent's readings of the code store — the code-analysis service, which the web edition does not port for now (the owner's decision, 2026-12-10)."
+    },
+    {
+      "prefix": "Packages/AgentDocuments/Package.resolved",
+      "why": "Swift package pins; this repository's are in package-lock.json."
+    },
+    {
       "prefix": "Skills/release",
       "why": "The macOS release: a universal ad-hoc signed .dmg, its version and build number, and a GitHub release. The web edition is deployed as a static site and has no image to build or sign."
     },
@@ -3243,11 +3255,6 @@
         "ByteRipperTests/OffsetColumnAddressTests.swift": "tests/e2e",
         "ByteRipperTests/OffsetContextMenuTests.swift": "tests/e2e",
         "ByteRipperTests/OpenPlacementTests.swift": "src/state/openPlacement.test.ts",
-        "ByteRipperTests/UpdateCheckerTests.swift": [
-          "src/state/updateChecker.test.ts",
-          "src/core/updates/updateOffer.test.ts",
-          "src/platform/net/githubReleases.test.ts"
-        ],
         "ByteRipperTests/PaneDragTests.swift": "tests/e2e",
         "ByteRipperTests/FileDragZonesTests.swift": "tests/e2e",
         "ByteRipperTests/PaneHeaderIconTests.swift": "tests/e2e",
@@ -3641,8 +3648,6 @@
         "ByteRipperTests/EmptyStateBookmarksTests.swift#EmptyStateBookmarksTests.testTheHeadingLinesUpWithTheList": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/EmptyStateViewTests.swift#EmptyStateViewTests": "n/a — test scaffolding",
         "ByteRipperTests/EmptyStateViewTests.swift#EmptyStateViewTests.makeEmptyView": "n/a — test scaffolding",
-        "ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.setUp": "n/a — test scaffolding",
-        "ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.tearDown": "n/a — test scaffolding",
         "ByteRipperTests/EmptyStateViewTests.swift#EmptyStateViewTests.testOpenFileIconReplacesTitledButtonAboveTheHeadline": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.files": "n/a — test scaffolding",
         "ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.controller": "n/a — test scaffolding",
@@ -5995,11 +6000,11 @@
         "src/state/updateChecker.ts"
       ],
       "status": "ported",
-      "note": "The version line and the newer-build notice: the app's version compared part by part — with this edition's own `-n` build number after upstream's three — and the GitHub releases check that answers with a newer one, held for a day, everything that can go wrong answering nothing. The releases are this edition's own (ByteRipperWeb), not the macOS app's. The update offer (UpdateChecker): asked at launch and daily while the window is in front — the tab visible and focused — each version offered once — the version offered, the last answer and the last failure kept in localStorage, shared by every window and tab, so one offer and one daily request serve them all and a failure holds the next check back for 15 minutes (web-only) — waiting while a `<dialog>` is open, one dialog at a time and one request shared with Check for Update…. Only where an update is offered at all: the desktop build and a page kept on disk; a hosted page is replaced by loading it again. The offer is the web's own update dialog with the notes' first paragraph added, and an installed desktop build installs from it: it downloads the release's setup, checks it against SHA256SUMS and runs it after the window closes (`desktop/update.cjs`). Check for Update… sits at the end of the Help menu, where a Windows application keeps it — the shell's menu bar and the toolbar's menu alike, only where an update is offered — and a build with no version to compare is told there is no update rather than nothing.",
+      "note": "The version line and the newer-build notice: the app's version compared part by part — with this edition's own `-n` build number after upstream's three — and the GitHub releases check that answers with a newer one, held for a day, everything that can go wrong answering nothing. The releases are this edition's own (ByteRipperWeb), not the macOS app's. The update offer: upstream hands it to Sparkle (UpdateController, de8682b4), which runs on macOS only, so the web's own checker (`updateChecker.ts`, first ported from the UpdateChecker upstream has since removed) keeps Sparkle's rules: asked at every launch once the session is restored, then daily; Remind Me Later offers a version again at the next check, Skip This Version does not, and Check for Update… forgets the skip; a shell run from the source tree is offered nothing. What is found is shown while the window is in front — the tab visible and focused. The version skipped, the release waiting, the last answer and the last failure are kept in localStorage, shared by every window and tab, so one offer and one daily request serve them all and a failure holds the next check back for 15 minutes (web-only) — waiting while a `<dialog>` is open, one dialog at a time and one request shared with Check for Update…. Only where an update is offered at all: the desktop build and a page kept on disk; a hosted page is replaced by loading it again. The offer is the web's own update dialog with the notes' first paragraph added, and an installed desktop build installs from it: it downloads the release's setup, checks it against SHA256SUMS and runs it after the window closes (`desktop/update.cjs`). Check for Update… sits at the end of the Help menu, where a Windows application keeps it — the shell's menu bar and the toolbar's menu alike, only where an update is offered — and a build with no version to compare is told there is no update rather than nothing.",
       "files": {
         "ByteRipperApp/Updates/AppVersion.swift": "src/core/updates/appVersion.ts",
         "ByteRipperApp/Updates/GitHubReleases.swift": "src/core/updates/releases.ts",
-        "ByteRipperApp/Updates/UpdateChecker.swift": [
+        "ByteRipperApp/Updates/UpdateController.swift": [
           "src/core/updates/updateOffer.ts",
           "src/state/updateChecker.ts",
           "src/state/updateStore.ts"

@@ -24,8 +24,8 @@ import { type DesktopBridge, desktopBridge, type UpdateProgress } from "@/ui/she
  *
  * Three questions share one source. The landing screen asks quietly, once a
  * day at most, and says nothing when anything goes wrong — offline is the
- * normal state of a bench. The update offer asks at launch and daily while the
- * window is in front, and offers each newer version once (`updateChecker`).
+ * normal state of a bench. The update offer asks at launch and then daily, and
+ * offers a newer version until it is installed or skipped (`updateChecker`).
  * **Check for Update…** is a person asking: it asks again, and answers every
  * way it can, including "you have the newest" and "could not reach
  * github.com", because the person is waiting for one.
@@ -119,7 +119,7 @@ export const releaseAnnouncementForNotes = (): Promise<ReleaseAnnouncement | und
  * The window's update checker: the scheduled offer and **Check for Update…**,
  * one request for both.
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.shared
+ * @upstream ByteRipperApp/Updates/UpdateController.swift#UpdateController.shared
  */
 export const updateChecker = new UpdateChecker({
   source: () => source,
@@ -142,9 +142,7 @@ export const updateChecker = new UpdateChecker({
  * question when it has the same release, and are filled in when they arrive — a
  * request that stalls must not hold the offer, or the checker's dialog flag, back.
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.showOffer
- * @upstream-differs the desktop build's dialog installs the release, as Check for Update… did
- * before; elsewhere it opens its page
+ * @web-only Sparkle's own window upstream
  */
 async function presentOffer(release: Release): Promise<void> {
   updateStore.update((state) => ({ ...state, ask: { phase: "available", release } }));
@@ -170,7 +168,7 @@ async function presentOffer(release: Release): Promise<void> {
  * The answer of a check someone asked for, as the window's alert; settles when
  * the alert is dismissed.
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.showAnswer
+ * @web-only Sparkle's own window upstream
  */
 async function informOnce(title: string, text: string, outcome?: "problem"): Promise<void> {
   reportAlert(title, text, outcome);
@@ -194,20 +192,58 @@ function until<T>(store: Store<T>, done: (state: T) => boolean): Promise<void> {
 }
 
 /**
- * Checks now — the launch — and from then on whenever a day has passed: on an
- * hourly tick, in front or not, and on coming forward. What it finds is offered
- * when a window of the app is in front with no dialog up. Answers the way to stop.
+ * Whether this page is the one its launch checks from. The desktop app is launched once and has
+ * many windows, tabs and reloads: the first to get here has the check, and the rest keep to the
+ * daily one. A copy kept on disk is launched by opening it in a tab, and a reload is not a launch.
+ *
+ * @web-only upstream's app is one process with one updater (`started`)
+ */
+function isLaunch(): boolean {
+  const once = desktopBridge()?.firstOfLaunch;
+  if (once !== undefined) return once("update_check");
+  try {
+    if (window.sessionStorage.getItem(LAUNCH_CHECKED_KEY) !== null) return false;
+    window.sessionStorage.setItem(LAUNCH_CHECKED_KEY, "1");
+  } catch {
+    // A browser that keeps nothing takes every load for a launch.
+  }
+  return true;
+}
+
+const LAUNCH_CHECKED_KEY = "UpdateLaunchChecked";
+
+/**
+ * Checks once the session is back — the launch — and from then on whenever a day has passed: on
+ * an hourly tick, in front or not, and on coming forward. What it finds is offered when a window
+ * of the app is in front with no dialog up. Answers the way to stop.
+ *
+ * `restored` settles when the restore is over; the warning about what could not be restored, if
+ * there is one, is waited for too, so the offer does not come up behind it or over it.
  *
  * Only where an update is offered at all (`updatesOffered`): a hosted page is
  * replaced by loading it again, so it is offered nothing.
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.start
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.stop
+ * @upstream ByteRipperApp/Updates/UpdateController.swift#UpdateController.start
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.startUpdateChecks
  * @upstream-differs coming forward is the tab becoming visible or the window taking the focus;
  * and a hosted page runs no schedule
  */
-export function startUpdateChecks(): () => void {
+export function startUpdateChecks(restored: Promise<void>): () => void {
   if (!updatesOffered()) return () => {};
+  let stopped = false;
+  let stop = () => {};
+  void restored
+    .then(() => until(workspaceStore, (state) => state.alert === undefined))
+    .then(() => {
+      if (!stopped) stop = runUpdateChecks();
+    });
+  return () => {
+    stopped = true;
+    stop();
+  };
+}
+
+function runUpdateChecks(): () => void {
   const forward = () => updateChecker.appBecameActive();
   const onVisibility = () => {
     if (document.visibilityState === "visible") forward();
@@ -215,7 +251,8 @@ export function startUpdateChecks(): () => void {
   window.addEventListener("focus", forward);
   document.addEventListener("visibilitychange", onVisibility);
   const tick = window.setInterval(() => updateChecker.checkIfDue(), 60 * 60 * 1000);
-  void updateChecker.check();
+  if (isLaunch()) void updateChecker.check();
+  else updateChecker.checkIfDue();
   return () => {
     window.removeEventListener("focus", forward);
     document.removeEventListener("visibilitychange", onVisibility);
@@ -235,13 +272,16 @@ export const checkForUpdate = (): Promise<void> => updateChecker.checkNow();
  * installs one, and a page kept on disk is replaced by downloading the next;
  * a hosted page is replaced by loading it again — the site serves the newest
  * release — so offering it one would only send the reader to a download they
- * do not need.
+ * do not need. Nor the shell run from the source tree: a build made on a
+ * developer's machine does not offer to replace itself with a published one.
  *
- * @web-only upstream is an installed program, which always has an update to offer
+ * @upstream ByteRipperApp/Updates/UpdateController.swift#UpdateController.isAvailable
+ * @upstream-differs a hosted page has no updater either
  */
 export function updatesOffered(): boolean {
+  const bridge = desktopBridge();
   return (
-    desktopBridge() !== undefined ||
+    (bridge !== undefined && bridge.development !== true) ||
     (typeof location !== "undefined" && location.protocol === "file:")
   );
 }
@@ -256,7 +296,13 @@ export function cancelInstall(): void {
   desktopBridge()?.cancelUpdate();
 }
 
-/** The reader said no, or asked for nothing more. */
+/** **Skip This Version**: not offered again, until someone asks with Check for Update…. */
+export function skipUpdate(release: Release): void {
+  updateChecker.skip(release);
+  dismissUpdate();
+}
+
+/** **Remind Me Later**: the next check offers it again. */
 export function dismissUpdate(): void {
   updateStore.update((state) => ({ ...state, ask: undefined }));
 }

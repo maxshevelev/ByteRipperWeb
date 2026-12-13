@@ -23,7 +23,12 @@ import {
 } from "@/core/workspace/workspace";
 import { loadWorkspace } from "@/core/workspace/workspaceMigration";
 import type { UEFIRootLayout } from "@/firmware/uefi/rootLayout";
-import { desktopFiles, isMissingFile, readFileByPath } from "@/platform/desktop/desktopFiles";
+import {
+  desktopFiles,
+  inDesktopShell,
+  isMissingFile,
+  readFileByPath,
+} from "@/platform/desktop/desktopFiles";
 import { desktopOwnWindows, desktopProject, windowLaunch } from "@/platform/desktop/desktopWindows";
 import { handleAnswer, isHandleTimeout } from "@/platform/files/handleAnswer";
 import { type OpenedFile, openedFileFrom } from "@/platform/files/openedFile";
@@ -638,6 +643,25 @@ export function noteRestoredForTesting(id: string, pane: PaneId): void {
 function settleRestore(): void {
   restoreSettled = true;
   for (const heard of restoreHeard) heard();
+}
+
+/**
+ * Settles when this page's restore is over, its warning raised; at once where there is none to
+ * wait for — a browser's page restores nothing at launch.
+ *
+ * @web-only upstream awaits the one task that puts its torn-off parts back (`restoringParts`);
+ * here the parts come back with their tab
+ */
+export function whenRestored(): Promise<void> {
+  if (restoreSettled || !inDesktopShell()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const look = () => {
+      if (!restoreSettled) return;
+      restoreHeard.delete(look);
+      resolve();
+    };
+    restoreHeard.add(look);
+  });
 }
 
 /** The pane put back for `id`, once it is; nothing once the restore is over without it. */

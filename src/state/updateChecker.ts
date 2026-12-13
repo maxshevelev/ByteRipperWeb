@@ -9,9 +9,10 @@ export interface UpdateCheckerOptions {
   /** Where the question is asked — read at every check, so a test can swap it. */
   readonly source: () => ReleaseSource;
   /**
-   * Where the version offered last, and when the last check answered or
-   * failed, are kept; `undefined` keeps nothing. Shared by every window and
-   * tab of the app, so one offer and one daily request serve them all. Asked
+   * Where the version skipped, the release waiting to be offered, and when the
+   * last check answered or failed are kept; `undefined` keeps nothing. Shared by
+   * every window and tab of the app, so one daily request and one offer of what
+   * it found serve them all. Asked
    * when it is needed: a page's storage may be refused at any time.
    */
   readonly storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined;
@@ -39,19 +40,18 @@ export interface UpdateCheckerOptions {
 }
 
 /**
- * The storage key holding the last version offered.
+ * The storage key holding the version the reader skipped.
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.offeredVersionKey
+ * @web-only Sparkle's `SUSkippedVersion` upstream
  */
-export const OFFERED_VERSION_KEY = "UpdateOfferedVersion";
+export const SKIPPED_VERSION_KEY = "UpdateSkippedVersion";
 
 /**
  * The storage keys holding when a check last answered, and when one last
- * failed — milliseconds since the epoch.
+ * failed — milliseconds since the epoch. Every window, tab and reload is a
+ * checker of its own, and they share one day.
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.lastCheck
- * @upstream-differs kept in storage rather than in the one running app: every
- * window, tab and reload is a checker of its own, and they share one day
+ * @web-only Sparkle's `SULastCheckTime` upstream
  */
 export const LAST_CHECK_KEY = "UpdateLastCheck";
 export const CHECK_FAILED_KEY = "UpdateCheckFailedAt";
@@ -60,16 +60,15 @@ export const CHECK_FAILED_KEY = "UpdateCheckFailedAt";
  * The storage key holding a release a check found and has not offered yet: whichever window
  * comes forward first offers it.
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.pending
- * @upstream-differs kept where every window reads it: upstream's one app comes forward as one,
- * and here the window that checked from behind may not be the one brought forward
+ * @web-only upstream's one app comes forward as one, and here the window that checked from behind
+ * may not be the one brought forward
  */
 export const PENDING_RELEASE_KEY = "UpdatePendingRelease";
 
 /**
- * Asks github.com whether a newer version is published and offers it, once per
- * version (`shouldOfferRelease`) — and answers **Check for Update…**, which
- * asks now and answers every way.
+ * Asks github.com whether a newer version is published and offers it, unless the
+ * reader skipped it (`shouldOfferRelease`) — and answers **Check for Update…**,
+ * which asks now and answers every way.
  *
  * The offer is the update dialog with the version, the opening paragraph of its
  * release notes — the same paragraph the landing screen shows — and the way to
@@ -79,14 +78,13 @@ export const PENDING_RELEASE_KEY = "UpdatePendingRelease";
  * offline is the normal state of a bench.
  *
  * What the page supplies — whether it is in front, whether a dialog is up, how
- * a dialog is shown, where the offered version is kept — is handed in, so the
+ * a dialog is shown, where the skipped version is kept — is handed in, so the
  * rules can be tested without a page (`updateStore.ts` hands in the real ones).
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.init
- * @upstream-differs a dialog here does not block: `present` and `inform` answer
- * a promise that settles when the dialog is gone, where upstream's `runModal`
- * returns then
+ * @upstream ByteRipperApp/Updates/UpdateController.swift#UpdateController
+ * @upstream-differs upstream hands all of it to Sparkle, which runs on macOS only: the schedule,
+ * the skipped version and the windows are this project's own code here, to Sparkle's rules. The
+ * release notes in full are lost by it: the offer carries their opening paragraph
  */
 export class UpdateChecker {
   private readonly options: UpdateCheckerOptions;
@@ -101,7 +99,8 @@ export class UpdateChecker {
   private presentingDialog = false;
   /** The request both kinds of check share while it runs. */
   private answer: Promise<Release | undefined> | undefined;
-  private pendingRelease: Release | undefined;
+  /** What the storage would not take, so a page refused one still keeps its day and its skip. */
+  private readonly unkept = new Map<string, string>();
 
   constructor(options: UpdateCheckerOptions) {
     this.options = options;
@@ -121,8 +120,6 @@ export class UpdateChecker {
   /**
    * One of this checker's dialogs is on screen: a check finishing meanwhile
    * must not put a second one over it.
-   *
-   * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.presenting
    */
   get presenting(): boolean {
     return this.presentingDialog;
@@ -130,21 +127,25 @@ export class UpdateChecker {
 
   /**
    * A release found while the app was behind another window or busy with a
-   * dialog, offered when it comes forward or on the next tick.
-   *
-   * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.pending
+   * dialog, offered when it comes forward or on the next tick. Read from the storage
+   * every window shares: one that another window has offered since is no longer
+   * waiting here.
    */
   get pending(): Release | undefined {
-    return this.pendingRelease;
+    return this.readPending();
   }
 
-  /** @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.offeredVersion */
-  get offeredVersion(): AppVersion | undefined {
-    const text = this.read(OFFERED_VERSION_KEY);
+  /** The version the reader skipped; none once **Check for Update…** has been asked. */
+  get skippedVersion(): AppVersion | undefined {
+    const text = this.read(SKIPPED_VERSION_KEY);
     return text === undefined ? undefined : parseAppVersion(text);
   }
 
-  /** @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.appBecameActive */
+  /** **Skip This Version**: neither it nor an older one is offered by a scheduled check again. */
+  skip(release: Release): void {
+    this.write(SKIPPED_VERSION_KEY, release.version.text);
+  }
+
   appBecameActive(): void {
     void this.offerPendingIfActive();
     this.checkIfDue();
@@ -153,8 +154,6 @@ export class UpdateChecker {
   /**
    * An offer that waited, and a check when the last answer is a day old — in front or not: a
    * window left running for days is still asked, and what it finds waits for the focus.
-   *
-   * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.checkIfDue
    */
   checkIfDue(): void {
     void this.offerPendingIfActive();
@@ -162,11 +161,7 @@ export class UpdateChecker {
     void this.check();
   }
 
-  /**
-   * Asks the source and offers what it answers, if that is to be offered.
-   *
-   * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.check
-   */
+  /** Asks the source and offers what it answers, if that is to be offered. */
   async check(): Promise<void> {
     if (this.checking || this.askedByHand) return;
     this.checking = true;
@@ -186,11 +181,10 @@ export class UpdateChecker {
       if (this.askedByHand) return;
       if (
         answer === undefined ||
-        !shouldOfferRelease(answer, this.options.running(), this.offeredVersion)
+        !shouldOfferRelease(answer, this.options.running(), this.skippedVersion)
       ) {
         return;
       }
-      this.pendingRelease = answer;
       this.writePending(answer);
       await this.offerPendingIfActive();
     } finally {
@@ -200,14 +194,14 @@ export class UpdateChecker {
 
   /**
    * Check for Update…: asked now, whatever the day, and answered either way —
-   * a newer version is offered even if it was offered before, since this time
-   * someone asked.
+   * a newer version is offered even if it was skipped, and the skip is forgotten,
+   * since this time someone asked.
    *
    * With one of these dialogs already on screen, or the same question already
    * asked by hand, it does nothing: the answer is on its way or in front of the
    * reader.
    *
-   * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.checkNow
+   * @upstream ByteRipperApp/Updates/UpdateController.swift#UpdateController.checkForUpdates
    * @upstream-differs a build with no version to compare is told "no update"
    * rather than nothing: someone asked, and a command that does nothing reads
    * as broken
@@ -228,6 +222,7 @@ export class UpdateChecker {
       return;
     }
     this.askedByHand = true;
+    this.write(SKIPPED_VERSION_KEY, undefined);
     try {
       let answer: Release | undefined;
       try {
@@ -247,9 +242,7 @@ export class UpdateChecker {
         return;
       }
       const release = answer;
-      this.pendingRelease = undefined;
       this.writePending(undefined);
-      this.recordOffered(release);
       await this.showing(() => this.options.present(release, running));
     } finally {
       this.askedByHand = false;
@@ -260,8 +253,6 @@ export class UpdateChecker {
    * The newest release, asked once for any number of callers waiting at the
    * same time — asked again rather than answered by what is held, since the
    * point of the daily question is today's answer.
-   *
-   * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.latestAnswer
    */
   private latestAnswer(): Promise<Release | undefined> {
     if (this.answer !== undefined) return this.answer;
@@ -274,11 +265,7 @@ export class UpdateChecker {
     return task;
   }
 
-  /**
-   * Shows one dialog, and marks that one is on screen while it is.
-   *
-   * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.showing
-   */
+  /** Shows one dialog, and marks that one is on screen while it is. */
   private async showing(body: () => void | Promise<void>): Promise<void> {
     this.presentingDialog = true;
     try {
@@ -288,13 +275,8 @@ export class UpdateChecker {
     }
   }
 
-  /**
-   * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.offerPendingIfActive
-   * @upstream-differs asks the shared storage again before it offers: upstream's
-   * one app has one checker, and here every window and tab has its own
-   */
   private async offerPendingIfActive(): Promise<void> {
-    const release = this.pendingRelease ?? this.readPending();
+    const release = this.pending;
     const running = this.options.running();
     if (
       this.presentingDialog ||
@@ -305,19 +287,12 @@ export class UpdateChecker {
     ) {
       return;
     }
-    this.pendingRelease = undefined;
+    // Taken before the dialog, so no other window offers it as well.
     this.writePending(undefined);
-    // Asked again of the storage every window shares: another window may have
-    // offered it while this one waited behind it.
-    if (!shouldOfferRelease(release, running, this.offeredVersion)) return;
-    // Recorded before the dialog: the answer does not matter, the version has
-    // been offered.
-    this.recordOffered(release);
+    // Asked again of the storage every window shares: the version may have been
+    // skipped, or this build replaced by it, while the offer waited.
+    if (!shouldOfferRelease(release, running, this.skippedVersion)) return;
     await this.showing(() => this.options.present(release, running));
-  }
-
-  private recordOffered(release: Release): void {
-    this.write(OFFERED_VERSION_KEY, release.version.text);
   }
 
   /** The release found and not offered yet, as every window reads it. */
@@ -381,6 +356,8 @@ export class UpdateChecker {
   }
 
   private read(key: string): string | undefined {
+    const unkept = this.unkept.get(key);
+    if (unkept !== undefined) return unkept;
     try {
       return this.options.storage()?.getItem(key) ?? undefined;
     } catch {
@@ -389,12 +366,15 @@ export class UpdateChecker {
   }
 
   private write(key: string, value: string | undefined): void {
+    this.unkept.delete(key);
     try {
       const storage = this.options.storage();
-      if (value !== undefined) storage?.setItem(key, value);
-      else storage?.removeItem(key);
+      if (value === undefined) storage?.removeItem(key);
+      else if (storage === undefined) this.unkept.set(key, value);
+      else storage.setItem(key, value);
     } catch {
-      // A browser that keeps nothing asks and offers again on the next launch.
+      // Refused: kept for as long as the page is open, and asked again on the next launch.
+      if (value !== undefined) this.unkept.set(key, value);
     }
   }
 }
@@ -404,8 +384,7 @@ export class UpdateChecker {
  * that is down is theirs to look at, a limit that is spent only has to wait, and
  * an answer that is an error is GitHub's own trouble.
  *
- * @upstream ByteRipperApp/Updates/UpdateChecker.swift#UpdateChecker.failure
- * @upstream-differs says how many minutes the limit has left when GitHub said
+ * @web-only Sparkle's own error windows upstream
  */
 export function checkFailure(error: unknown, now: number = Date.now()): string {
   if (error instanceof ReleaseCheckError) {

@@ -4,10 +4,10 @@ import type { Release, ReleaseSource } from "@/core/updates/releases";
 import { UpdateChecker, type UpdateCheckerOptions } from "@/state/updateChecker";
 
 /**
- * The update offer: asked at launch and once a day while the window is in
- * front, each version offered once, and Check for Update… answering either way.
+ * The update offer: asked at launch and once a day, put off until the next check or
+ * skipped for good, and Check for Update… answering either way.
  *
- * @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests
+ * @web-only upstream's checks are Sparkle's, and tested there
  */
 
 class Offline extends Error {}
@@ -93,36 +93,71 @@ const checker = (
 };
 
 describe("the update offer", () => {
-  // The same version is offered once, across checks and across launches.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testAVersionIsOfferedOnce
-  it("offers a version once", async () => {
+  // Put off, the same version is offered at the next check: the next launch, the next day.
+  it("offers a version again after Remind Me Later", async () => {
     const source = new Source();
     source.release = release("0.9.1");
     const kept = memoryStorage();
-    const storage = () => kept;
     const offered: [string, string][] = [];
     const make = () =>
       checker(source, {
-        storage,
+        storage: () => kept,
         running: () => version("0.9.0"),
         present: (found, running) => {
           offered.push([found.version.text, running.text]);
         },
       });
-    const first = make();
-    await first.check();
-    await first.check();
+    await make().check();
     await make().check(); // the next launch
-    expect(offered.map(([found]) => found)).toEqual(["0.9.1"]);
-    expect(offered[0]?.[1]).toBe("0.9.0");
+    expect(offered).toEqual([
+      ["0.9.1", "0.9.0"],
+      ["0.9.1", "0.9.0"],
+    ]);
+  });
 
-    source.release = release("0.9.2");
-    await first.check();
-    expect(offered.map(([found]) => found)).toEqual(["0.9.1", "0.9.2"]);
+  it("offers a skipped version no more, and the next one again", async () => {
+    const source = new Source();
+    const kept = memoryStorage();
+    const offered: string[] = [];
+    const make = () => {
+      const updates: UpdateChecker = checker(source, {
+        storage: () => kept,
+        present: (found) => {
+          offered.push(found.version.text);
+          if (found.version.text === "1.0") updates.skip(found);
+        },
+      });
+      return updates;
+    };
+    source.release = release("1.0");
+    await make().check();
+    await make().check(); // the next launch
+    expect(offered).toEqual(["1.0"]);
+
+    source.release = release("1.1");
+    await make().check();
+    expect(offered).toEqual(["1.0", "1.1"]);
+  });
+
+  // Between two checks nothing is offered: one answer is enough for a day.
+  it("does not offer it again before the next check", async () => {
+    const source = new Source();
+    source.release = release("1.0");
+    let offered = 0;
+    const updates = checker(source, {
+      now: () => 0,
+      present: () => {
+        offered += 1;
+      },
+    });
+    await updates.check();
+    updates.appBecameActive();
+    updates.checkIfDue();
+    await flush();
+    expect(offered).toBe(1);
   });
 
   // Found while the window was behind another, the offer waits for it to come forward.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testTheOfferWaitsForTheAppToBeActive
   it("waits for the window to come forward", async () => {
     const source = new Source();
     source.release = release("1.0");
@@ -137,19 +172,16 @@ describe("the update offer", () => {
     await updates.check();
     expect(offered).toBe(0);
     expect(updates.pending).toBeDefined();
-    // Not offered yet, so not recorded.
-    expect(updates.offeredVersion).toBeUndefined();
 
     active = true;
     updates.appBecameActive();
     await flush();
     expect(offered).toBe(1);
-    expect(updates.offeredVersion?.text).toBe("1.0");
+    expect(updates.pending).toBeUndefined();
   });
 
   // The daily check runs once a day has passed, whether or not the window is in front: a
   // window left running for days is still asked. What it finds waits for the focus.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testTheDailyCheckNeedsADayButNotTheFocus
   it("checks daily, in front or not", async () => {
     const source = new Source();
     const hour = 60 * 60 * 1000;
@@ -170,7 +202,6 @@ describe("the update offer", () => {
   });
 
   // A check that could not be made does not start the day: the next tick asks again.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testAFailedCheckIsRetriedOnTheNextTick
   it("retries a failed check on the next tick", async () => {
     const source = new Source();
     source.offline = true;
@@ -187,7 +218,6 @@ describe("the update offer", () => {
   });
 
   // The offer is not stacked over an open dialog; it waits for the next tick.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testTheOfferWaitsWhileSomethingModalIsUp
   it("waits while a dialog is up", async () => {
     const source = new Source();
     source.release = release("1.0");
@@ -212,8 +242,7 @@ describe("the update offer", () => {
 });
 
 describe("Check for Update…", () => {
-  // Answers either way, and offers a version again even if it was offered before.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testCheckNowAnswersEitherWay
+  // Answers either way, and offers a version even if it was skipped.
   it("answers either way", async () => {
     const source = new Source();
     const offered: string[] = [];
@@ -231,10 +260,13 @@ describe("Check for Update…", () => {
     expect(told).toEqual(["No Update Available"]);
 
     source.release = release("1.0");
+    updates.skip(source.release);
     await updates.check();
+    expect(offered).toEqual([]);
     await updates.checkNow();
-    // Asked for, it is offered again.
-    expect(offered).toEqual(["1.0", "1.0"]);
+    // Asked for, it is offered, and the skip is forgotten.
+    expect(offered).toEqual(["1.0"]);
+    expect(updates.skippedVersion).toBeUndefined();
 
     source.offline = true;
     await updates.checkNow();
@@ -242,7 +274,6 @@ describe("Check for Update…", () => {
   });
 
   // A scheduled check and Check for Update… waiting on the same answer show it once.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testAScheduledCheckAndCheckNowShowOneDialog
   it("shares one request with a scheduled check, and shows one dialog", async () => {
     const source = new Source();
     source.release = release("1.0");
@@ -275,7 +306,6 @@ describe("Check for Update…", () => {
 
   // While a dialog is up the checker says so — what keeps the offer and Check for Update… from
   // putting a second one over it.
-  // @upstream ByteRipperTests/UpdateCheckerTests.swift#UpdateCheckerTests.testTheCheckerKnowsADialogIsUp
   it("knows a dialog is up", async () => {
     const source = new Source();
     source.release = release("1.0");
@@ -333,7 +363,7 @@ describe("Check for Update…", () => {
 
 describe("several windows", () => {
   // Each window and tab has its own checker, and they share one storage.
-  it("offer a version once between them", async () => {
+  it("offer what one check found once between them", async () => {
     const source = new Source();
     source.release = release("1.0");
     const kept = memoryStorage();
@@ -399,6 +429,29 @@ describe("several windows", () => {
     window().checkIfDue();
     await flush();
     expect(source.asked).toBe(1);
+  });
+});
+
+describe("a storage that keeps nothing", () => {
+  it("still offers what was found from behind", async () => {
+    const source = new Source();
+    source.release = release("1.0");
+    let active = false;
+    let offered = 0;
+    const updates = checker(source, {
+      storage: () => undefined,
+      isActive: () => active,
+      present: () => {
+        offered += 1;
+      },
+    });
+    await updates.check();
+    expect(updates.pending).toBeDefined();
+    active = true;
+    updates.appBecameActive();
+    await flush();
+    expect(offered).toBe(1);
+    expect(updates.pending).toBeUndefined();
   });
 });
 

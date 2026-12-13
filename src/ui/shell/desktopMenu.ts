@@ -120,9 +120,11 @@ export interface DesktopBridge {
   }): void;
   /**
    * The shell runs from the source tree (`npm start`), not from an installed build: it sends
-   * no usage statistics. Absent from a shell built before, which is taken as an installed one.
+   * no usage statistics and is offered no update. Absent from a shell built before, which is taken as an installed one.
    */
   readonly development?: boolean;
+  /** Whether a thing done once a launch is still to be done; asking marks it done. */
+  firstOfLaunch?(key: string): boolean;
   /** The window's page zoom, one step in or out, or back to 100 % for 0. */
   zoom(step: -1 | 0 | 1): void;
   /**

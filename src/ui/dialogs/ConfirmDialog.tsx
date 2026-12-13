@@ -35,6 +35,8 @@ export interface ConfirmDialogProps {
    */
   readonly otherLabel?: string | undefined;
   readonly onOther?: (() => void) | undefined;
+  /** What declining is called, where it is an answer of its own rather than Cancel. */
+  readonly cancelLabel?: string | undefined;
   /** How serious the question is: a caution unless said, as a question whose yes costs something. */
   readonly severity?: MessageSeverity | undefined;
   readonly onConfirm: (remember: boolean) => void;
@@ -65,6 +67,7 @@ export function ConfirmDialog({
   rememberLabel,
   otherLabel,
   onOther,
+  cancelLabel,
   severity = "caution",
   onConfirm,
   onCancel,
@@ -95,7 +98,7 @@ export function ConfirmDialog({
         )}
         <div className="dialog-actions">
           <button type="button" className="toolbar-button" onClick={() => onCancel(remember)}>
-            {L("Cancel")}
+            {cancelLabel ?? L("Cancel")}
           </button>
           {otherLabel === undefined || onOther === undefined ? null : (
             <button type="button" className="toolbar-button" onClick={onOther}>
