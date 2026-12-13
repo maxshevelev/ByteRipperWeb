@@ -1007,7 +1007,7 @@
 "The line below says what went wrong." = "Причину помилки вказано в рядку нижче.";
 "The manifest's RSA signature does not check out" = "RSA-підпис маніфесту недійсний";
 "The microcode image cannot be read whole, so its checksum is not checked" = "Образ мікрокоду не вдається прочитати повністю, тому його контрольну суму не перевірено";
-"The microcode run needs 0x%1$@ more bytes than are free after it, in %2$@." = "У %2$@ після послідовності мікрокодів бракує вільного місця: потрібно ще 0x%1$@ Б.";
+"There is not enough room after the last microcode: 0x%1$@ more bytes are needed. Area: %2$@." = "Після останнього мікрокоду недостатньо місця: потрібно ще 0x%1$@ Б. Область: %2$@.";
 "The newest revision the catalogue lists for this processor and platform" = "Найновіша ревізія, яку каталог наводить для цього процесора й платформи";
 "The parent is closed" = "Вихідний файл закрито";
 "The piece before the cut keeps its own name." = "Сегмент до розрізу зберігає своє ім’я.";
@@ -1018,6 +1018,7 @@
 "The shared library changed while you were answering — %1$@ to look at again" = "Спільна бібліотека змінилася, поки ви відповідали, — %1$@ потрібно переглянути ще раз";
 "The table checksum is %1$@, and should be %2$@" = "Контрольна сума таблиці — %1$@, а має бути %2$@";
 "The table has no empty slot, and the sixteen bytes after it are not free — they are %1$@." = "У таблиці немає порожнього слота, а шістнадцять байтів після неї зайняті: %1$@.";
+"The table has no empty slot, and the image ends right after it." = "У таблиці немає порожнього слота, а образ закінчується одразу після неї.";
 "The tool-module this tab is working with" = "Вибір інструментальної панелі для цієї вкладки";
 "The Top Swap backup at %1$@ has no FIT where its pointer leads" = "У резервній копії Top Swap за адресою %1$@ вказівник не веде до таблиці FIT";
 "The Top Swap backup at %1$@ holds the same FIT, but other bytes of the block differ, so microcode changes are refused until the copies agree" = "Резервна копія Top Swap за адресою %1$@ містить таку саму FIT, але інші байти блока відрізняються. Змінювати мікрокод заборонено, доки копії не збігатимуться";

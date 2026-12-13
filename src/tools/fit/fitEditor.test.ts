@@ -44,6 +44,7 @@ function image(
   options: {
     readonly rows?: readonly TestRow[];
     readonly contents?: ReadonlyMap<number, Uint8Array>;
+    readonly tableOffset?: number;
   } = {}
 ): Uint8Array {
   const contents = new Map<number, Uint8Array>([[MICROCODE, fitMicrocode({ totalSize: 0x100 })]]);
@@ -51,6 +52,7 @@ function image(
   return fitImage({
     rows: options.rows ?? [{ type: FIT.microcodeType, target: MICROCODE }],
     contents,
+    ...(options.tableOffset === undefined ? {} : { tableOffset: options.tableOffset }),
   });
 }
 
@@ -278,6 +280,63 @@ describe("where a new component goes", () => {
 
     expect(problem.kind).toBe("theRunCannotGrow");
     expect(problem.kind === "theRunCannotGrow" ? problem.needed : 0).toBe(0x100);
+  });
+
+  // @upstream Modules/FITTool/Tests/FITToolTests/FITEditorTests.swift#FITEditorTests.testWhatStandsBehindTheTableIsNamedWithoutEnglishWords
+  it("names what stands behind the table without an English word", () => {
+    // By its bytes, or by the element that holds them, and where it is: the
+    // words go into a translated sentence.
+    const bytes = image({ contents: new Map([[0x1020, Uint8Array.of(0x4d, 0x5a, 0x90, 0x00)]]) });
+    expect(problemOf(add(newMicrocode(), bytes))).toEqual({
+      kind: "theTableCannotGrow",
+      after: "4D 5A 90 00…, 0x1020",
+    });
+
+    const node = (kind: "padding" | "volume", name: string, start: number, end: number) =>
+      makeNode({ kind, name, header: { start, end: start }, body: { start, end } });
+    const parsed = new UEFIImage({
+      size: bytes.length,
+      roots: [
+        node("padding", "Padding", 0x1000, 0x1020),
+        node("volume", "FvMain", 0x1020, 0x1800),
+        node("padding", "Padding", 0x1800, 0x4000),
+      ],
+      addressDiff: 0xffff_0000,
+    });
+    expect(problemOf(add(newMicrocode(), bytes, parsed))).toEqual({
+      kind: "theTableCannotGrow",
+      after: "FvMain, 0x1020",
+    });
+  });
+
+  // @upstream Modules/FITTool/Tests/FITToolTests/FITEditorTests.swift#FITEditorTests.testATableAtTheImagesEndSaysSo
+  it("says so when the table ends with the image", () => {
+    expect(problemOf(add(newMicrocode(), image({ tableOffset: 0xffe0 })))).toEqual({
+      kind: "theTableEndsTheImage",
+    });
+  });
+
+  // @upstream Modules/FITTool/Tests/FITToolTests/FITEditorTests.swift#FITEditorTests.testTheRefusalAsksOnlyForWhatIsShort
+  it("asks only for what is short", () => {
+    // Half the room is free: the refusal asks for the other half.
+    const bytes = image({ contents: new Map([[0x2180, Uint8Array.of(0x11, 0x22, 0x33, 0x44)]]) });
+    const padding = makeNode({
+      kind: "padding",
+      name: "Raw",
+      header: { start: 0x1800, end: 0x1800 },
+      body: { start: 0x1800, end: 0x2400 },
+    });
+    const parsed = new UEFIImage({
+      size: bytes.length,
+      roots: [padding],
+      addressDiff: 0xffff_0000,
+    });
+
+    expect(problemOf(add(newMicrocode(), bytes, parsed))).toEqual({
+      kind: "theRunCannotGrow",
+      needed: 0x80,
+      inside: "Raw, 0x1800–0x23FF",
+    });
   });
 
   // @upstream Modules/FITTool/Tests/FITToolTests/FITEditorTests.swift#FITEditorTests.testTheRunCannotGrowPastItsElement

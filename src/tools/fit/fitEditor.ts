@@ -71,6 +71,13 @@ export type FITEditProblem =
    */
   | { readonly kind: "theTableCannotGrow"; readonly after: string }
   /**
+   * The table has no empty slot and the image ends where the next one would be:
+   * there are no bytes there to be free or taken.
+   *
+   * @upstream Modules/FITTool/Sources/FITTool/FITEditor.swift#FITEditProblem.theTableEndsTheImage
+   */
+  | { readonly kind: "theTableEndsTheImage" }
+  /**
    * The run would have to grow further than there is room for. Carries how much
    * more it needs and what it would have to grow through — a refusal that says
    * neither leaves the user with nowhere to go.
@@ -145,9 +152,11 @@ export function fitEditProblemMessage(problem: FITEditProblem): string {
         "The table has no empty slot, and the sixteen bytes after it are not free — they are %1$@.",
         problem.after
       );
+    case "theTableEndsTheImage":
+      return L("The table has no empty slot, and the image ends right after it.");
     case "theRunCannotGrow":
       return L(
-        "The microcode run needs 0x%1$@ more bytes than are free after it, in %2$@.",
+        "There is not enough room after the last microcode: 0x%1$@ more bytes are needed. Area: %2$@.",
         bareHexNumber(problem.needed),
         problem.inside
       );
@@ -917,7 +926,8 @@ function addingNewRow(
   const insertion = lastMicrocode + 1;
 
   const room = roomAfterTheTable(table, image, reader);
-  if (room.free) {
+  const problem = roomProblem(room);
+  if (problem === undefined) {
     // The table grows by a row and the header's count goes up with it, which
     // needs the sixteen bytes after the table to be free.
     rows.splice(insertion, 0, entryBytes(landed + addressDiff));
@@ -925,7 +935,7 @@ function addingNewRow(
     const slot = rows.findIndex(
       (row, index) => index >= insertion && typeOf(row) === FIT.emptyType
     );
-    if (slot < 0) return refuse({ kind: "theTableCannotGrow", after: room.what });
+    if (slot < 0) return refuse(problem);
     // Nowhere to grow into, so an empty slot is eaten instead. The table keeps
     // its length and the count stays as it was — the fallback rather than the
     // first choice, because a slot in the middle of the run is not where a
@@ -957,6 +967,29 @@ function addingNewRow(
   };
 }
 
+/** @upstream Modules/FITTool/Sources/FITTool/FITEditor.swift#FITEditor.RoomAfterTheTable */
+type RoomAfterTheTable =
+  | { readonly kind: "free" }
+  /** Somebody's, and what: the bytes there or the element that holds them, and where. */
+  | { readonly kind: "taken"; readonly what: string }
+  | { readonly kind: "pastTheEnd" };
+
+/**
+ * Why the table cannot grow, where nothing else helps either.
+ *
+ * @upstream Modules/FITTool/Sources/FITTool/FITEditor.swift#FITEditor.RoomAfterTheTable.problem
+ */
+function roomProblem(room: RoomAfterTheTable): FITEditProblem | undefined {
+  switch (room.kind) {
+    case "free":
+      return undefined;
+    case "taken":
+      return { kind: "theTableCannotGrow", after: room.what };
+    case "pastTheEnd":
+      return { kind: "theTableEndsTheImage" };
+  }
+}
+
 /**
  * Whether the sixteen bytes behind the table are anybody's.
  *
@@ -969,17 +1002,17 @@ function roomAfterTheTable(
   table: FITTable,
   image: UEFIImage | undefined,
   reader: ImageReader
-): { readonly free: true } | { readonly free: false; readonly what: string } {
+): RoomAfterTheTable {
   const end = table.range.end;
   const needed: ImageRange = { start: end, end: end + FIT_ENTRY_SIZE };
   const bytes = reader.has(needed) ? reader.bytes(needed) : undefined;
-  if (bytes === undefined) return { free: false, what: "past the end of the image" };
+  if (bytes === undefined) return { kind: "pastTheEnd" };
 
-  const whatIsThere = () => ({
-    free: false as const,
+  const whatIsThere = (): RoomAfterTheTable => ({
+    kind: "taken",
     what: `${[...bytes.subarray(0, 4)]
       .map((byte) => bareHexNumber(byte, { digits: 2 }))
-      .join(" ")}… at ${hexNumber(end)}`,
+      .join(" ")}…, ${hexNumber(end)}`,
   });
 
   // Whose are they? Bytes in the same element as the table are nobody else's —
@@ -987,23 +1020,23 @@ function roomAfterTheTable(
   // right with everything else. Free space and padding belong to nobody at all.
   // Anything else is another structure.
   if (image === undefined) {
-    return reader.isFilled(needed, 0xff) ? { free: true } : whatIsThere();
+    return reader.isFilled(needed, 0xff) ? { kind: "free" } : whatIsThere();
   }
   const mine = image.innermostNodeContaining(table.range.start);
   const theirs = image.innermostNodeContaining(end);
   if (theirs === undefined) {
-    return reader.isFilled(needed, 0xff) ? { free: true } : whatIsThere();
+    return reader.isFilled(needed, 0xff) ? { kind: "free" } : whatIsThere();
   }
   const sameElement = mine !== undefined && mine.id.join(".") === theirs.id.join(".");
   if (!SPARE_KINDS.has(theirs.kind) && !sameElement) {
     return {
-      free: false,
-      what: `inside ${theirs.name} at ${hexNumber(nodeRange(theirs).start)}`,
+      kind: "taken",
+      what: `${theirs.name}, ${hexNumber(nodeRange(theirs).start)}`,
     };
   }
   // Filler to the end of whatever holds it, whatever byte the tool that built
   // the image chose.
-  return isFree(needed, nodeRange(theirs).end, reader) ? { free: true } : whatIsThere();
+  return isFree(needed, nodeRange(theirs).end, reader) ? { kind: "free" } : whatIsThere();
 }
 
 // MARK: - The run
@@ -1117,11 +1150,18 @@ function relayRun(
 
   let growth: Relayout["growth"];
   if (next > oldEnd) {
-    const where = `${area.name} at ${hexExtent(area.range.start, area.range.end)}`;
+    const where = `${area.name}, ${hexExtent(area.range.start, area.range.end)}`;
     if (next > reader.count || !isFree({ start: oldEnd, end: next }, area.range.end, reader)) {
+      // What is short, not the whole growth: some of it may fit.
+      const free = freeBytes(
+        oldEnd,
+        Math.min(next, area.range.end, reader.count),
+        area.range.end,
+        reader
+      );
       return {
         ok: false,
-        problem: { kind: "theRunCannotGrow", needed: next - oldEnd, inside: where },
+        problem: { kind: "theRunCannotGrow", needed: next - oldEnd - free, inside: where },
       };
     }
     if (next > area.range.end) {
@@ -1363,6 +1403,21 @@ export function isFree(range: ImageRange, end: number, reader: ImageReader): boo
   const byte = reader.uint8(range.start);
   if (byte === undefined) return false;
   return reader.isFilled({ start: range.start, end }, byte);
+}
+
+/**
+ * How many bytes from `start` are free by the same rule, up to `end`: the erased
+ * ones, or all of them where a fill runs on to `fillTo`.
+ *
+ * @upstream Modules/FITTool/Sources/FITTool/FITEditor.swift#FITEditor.freeBytes
+ */
+function freeBytes(start: number, end: number, fillTo: number, reader: ImageReader): number {
+  if (start >= end) return 0;
+  const bytes = reader.bytes({ start, end });
+  if (bytes === undefined) return 0;
+  if (isFree({ start, end }, fillTo, reader)) return end - start;
+  const content = bytes.findIndex((byte) => byte !== 0xff);
+  return content < 0 ? bytes.length : content;
 }
 
 /**
