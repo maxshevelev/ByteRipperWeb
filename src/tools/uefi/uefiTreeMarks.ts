@@ -294,8 +294,7 @@ function decompressionFailure(
     return (
       one.inside !== undefined &&
       one.inside.offset === node.header[0] &&
-      one.inside.space.length === node.space.length &&
-      one.inside.space.every((offset, index) => offset === node.space[index])
+      sameSpace(one.inside.space, node.space)
     );
   })?.message;
 }
@@ -304,10 +303,13 @@ function decompressionFailure(
  * The checksum diagnostics about this node, since "invalid" alone leaves the
  * reader to open the detail to find out which sum and what it should read.
  *
- * Located by offset, because that is how a diagnostic locates itself and the
- * node's own range is the only thing that says it is about this one. A file's
- * sum is reported at its own header, so the header's start is inside the range;
- * a volume body's is reported where the volume begins.
+ * Located by offset, because that is how a diagnostic locates itself — in the
+ * space the node's own offsets are in. A node inside a compressed section counts
+ * from the start of the buffer, so its range set against an offset of the file
+ * finds another structure's sum whenever the two numbers coincide.
+ *
+ * The sum belongs to the innermost node around it: a volume is not wrong because
+ * a file in it is, as upstream's, kept by node, is not either.
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.checksumText
  * @upstream-differs the diagnostic's own sentence, naming both values, rather
@@ -315,13 +317,30 @@ function decompressionFailure(
  * has no `UEFIChecksumField` to name
  */
 export function checksumProblems(node: WireNode, diagnostics: readonly WireDiagnostic[]): string[] {
-  const end = Math.max(node.header[1], node.body[1]);
   return diagnostics
-    .filter(
-      (one) => one.message.includes("checksum") && one.offset >= node.header[0] && one.offset < end
-    )
+    .filter((one) => {
+      if (!one.message.includes("checksum")) return false;
+      const space = one.inside?.space ?? [];
+      const offset = one.inside?.offset ?? one.offset;
+      return (
+        holdsOffset(node, space, offset) &&
+        !node.children.some((child) => holdsOffset(child, space, offset))
+      );
+    })
     .map((one) => one.message);
 }
+
+/** Whether `offset`, counted in `space`, is one of the node's own bytes. */
+function holdsOffset(node: WireNode, space: readonly number[], offset: number): boolean {
+  return (
+    sameSpace(node.space, space) &&
+    offset >= node.header[0] &&
+    offset < Math.max(node.header[1], node.body[1], node.tail[1])
+  );
+}
+
+const sameSpace = (one: readonly number[], other: readonly number[]): boolean =>
+  one.length === other.length && one.every((offset, index) => offset === other[index]);
 
 /**
  * The words on the badge of a node that holds a list of protected ranges —

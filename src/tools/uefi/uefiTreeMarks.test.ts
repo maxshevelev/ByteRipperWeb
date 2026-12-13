@@ -226,6 +226,42 @@ describe("the checksums a node is reported for", () => {
     ]);
   });
 
+  // @web-only upstream keeps the wrong sums by node; here they are found by offset
+  it("does not take a sum of the file for one of a decompressed node at the same offset", () => {
+    const bytes = { header: [0x100, 0x118], body: [0x118, 0x140] } as const;
+    const inFile = wire(bytes);
+    const inBuffer = wire({ ...bytes, space: [0x60] });
+    const ofFile = diagnostic("File header checksum", 0x110);
+    const ofBuffer: WireDiagnostic = {
+      ...diagnostic("File body checksum", 0x60),
+      inside: { space: [0x60], offset: 0x111 },
+    };
+
+    expect(checksumProblems(inFile, [ofFile, ofBuffer])).toEqual(["File header checksum"]);
+    expect(checksumProblems(inBuffer, [ofFile, ofBuffer])).toEqual(["File body checksum"]);
+    // Nor is the section the buffer came out of wrong for what is inside it.
+    expect(checksumProblems(section({ children: [inBuffer] }), [ofBuffer])).toEqual([]);
+  });
+
+  // @web-only the same
+  it("gives a file's sum to the file, not to the volume holding it", () => {
+    const file = wire({ header: [0x148, 0x160], body: [0x160, 0x180], tail: [0x180, 0x180] });
+    const volume = wire({
+      kind: "volume",
+      header: [0x100, 0x148],
+      body: [0x148, 0x200],
+      tail: [0x200, 0x200],
+      children: [file],
+    });
+    const problems = [
+      diagnostic("Volume header checksum", 0x132),
+      diagnostic("File header checksum", 0x158),
+    ];
+
+    expect(checksumProblems(volume, problems)).toEqual(["Volume header checksum"]);
+    expect(checksumProblems(file, problems)).toEqual(["File header checksum"]);
+  });
+
   it("ignores a diagnostic that is not about a checksum", () => {
     const node = wire({ header: [0, 0x18], body: [0x18, 0x40] });
 
