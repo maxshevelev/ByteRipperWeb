@@ -1,6 +1,6 @@
 # ByteRipperWeb
 
-**[Windows](#download)** · **[In the browser](https://maxshevelev.github.io/ByteRipperWeb/)** · **[macOS](https://github.com/maxshevelev/ByteRipper#download)**
+**[Website](https://maxshevelev.github.io/ByteRipper/)** · **[Windows](#download)** · **[In the browser](https://maxshevelev.github.io/ByteRipperWeb/)** · **[macOS](https://github.com/maxshevelev/ByteRipper#download)**
 
 A hex editor and binary-file comparator for firmware dumps, for Windows and in
 the browser.
@@ -11,6 +11,10 @@ built around one question a repair bench asks constantly: *is this chip's
 content the same as the one that works?* Two dumps, compared byte by byte at
 absolute offsets, with the structure over those bytes — the UEFI tree, the FIT
 table, the Intel ME region — readable beside them.
+
+**[The website](https://maxshevelev.github.io/ByteRipper/)** shows it at work
+in short videos: comparing two dumps, updating microcode, a BIOS split across
+two chips. In English and Russian.
 
 ## Download
 
