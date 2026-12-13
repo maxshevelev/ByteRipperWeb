@@ -83,11 +83,38 @@ For each module the report names:
    - *Platform* — sandbox, entitlements, signing, file-type registration, tabs
      and window management. Not applicable; if the path is not already covered
      by `notApplicable` in the map, add it there with a reason.
-3. **Port it**, in this repository's own idiom. TypeScript that reads like the
-   TypeScript around it, not Swift transliterated.
+3. **Port it, with upstream's logic exactly** (below). The idiom is this
+   repository's — TypeScript that reads like the TypeScript around it, not Swift
+   transliterated — and the mechanism is upstream's.
 4. **Port the tests with it.** Upstream's unit tests are the cheapest possible
    verification that a port is faithful; a ported parser with upstream's test
    cases behind it is a ported parser you can trust.
+
+### The logic is upstream's, exactly
+
+A port repeats upstream's logic in full: the same data, kept under the same
+keys, worked out by the same steps, under the same conditions, in one place
+where upstream has one place. Getting the same answer another way, out of
+something the web already has, is not a port — it agrees on the cases somebody
+thought of and fails on the rest.
+
+- **Read the whole mechanism first**: where the data is made, what it is keyed
+  by, when it is dropped, and everything that reads it — not only the function
+  the diff touched.
+- **Port what it stands on.** When the web lacks the structure upstream's code
+  uses, port that structure first rather than working around its absence.
+- **`@upstream-differs` is for what the platform forces** — a worker where
+  upstream has an actor, an asynchronous read, a browser without the API — or
+  for a decision of the owner's. It says what is lost by differing, not only
+  what is different. It is not a licence for a shortcut.
+- **A slip upstream is reported upstream**, not quietly corrected or quietly
+  copied: say so to the user, and mark what the web does meanwhile.
+
+The case this rule comes from: upstream keeps wrong checksums by node id. The
+web looked them up by offset in the parse's diagnostics, and marked it
+`@upstream-differs`. Offsets inside a compressed section count from the start of
+its buffer, so one wrong checksum in the file put an error on unrelated drivers
+in an LZMA volume (fixed in `8d8fef55`).
 
 Handle the two lists at the end of the report:
 
@@ -144,7 +171,8 @@ and the anchors are how the check knows which is which.
   `ToolPanelView`, `ToolSessionTests.testNoneEndsTheSession`. Overloads share
   one name. One web declaration may carry several anchors.
 - **`@upstream-differs <why>`** — on the line after an anchor, when the port
-  deliberately does not do what upstream does. The why is the decision.
+  deliberately does not do what upstream does. The why is the decision: what
+  forces it, and what is lost by it ("The logic is upstream's, exactly").
 - **`@web-only <why>`** — on code with no upstream counterpart at all.
 - **`unported`** in a module of `reference/module-map.json` —
   `"<path>#<pattern>": "<why>"` for upstream declarations left out on purpose.
