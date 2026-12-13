@@ -14,7 +14,7 @@ import { readAppleROMInformation, searchLimit } from "@/firmware/uefi/appleRomIn
 import { biosGuardLayout, regionSize } from "@/firmware/uefi/biosGuardUpdate";
 import { readBIOSIdentifier } from "@/firmware/uefi/biosIdentifier";
 import { outermostSection } from "@/firmware/uefi/byteSpace";
-import { type ChecksumRepair, volumeErasePolarityOf } from "@/firmware/uefi/checksumRepair";
+import type { ChecksumRepair } from "@/firmware/uefi/checksumRepair";
 import { checksumText, crc32, sum8, sum8Of } from "@/firmware/uefi/checksums";
 import type { DellSetupSetting } from "@/firmware/uefi/dellSetupForms";
 import {
@@ -148,6 +148,7 @@ import {
 } from "@/tools/uefi/nvramValueText";
 import { acerDMIDetail, readsAcerDMI } from "@/tools/uefi/uefiAcerDMIDetail";
 import { appleDMIDetail } from "@/tools/uefi/uefiAppleDMIDetail";
+import { volumeErasePolarityOf } from "@/tools/uefi/uefiChecksumCheck";
 import { type DMIEntryRow, dmiEntriesTable } from "@/tools/uefi/uefiDMIEntries";
 import { ecRuntimeTablesFor } from "@/tools/uefi/uefiECRuntimeTables";
 import { hpDMIDetail } from "@/tools/uefi/uefiHPDMIDetail";

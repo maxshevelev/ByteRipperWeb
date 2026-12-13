@@ -1,5 +1,6 @@
 import { hexNumber } from "@/core/hexText/hexText";
 import { L } from "@/core/localization/localization";
+import { sameSpace } from "@/firmware/uefi/byteSpace";
 import { guidEquals, guidFromText } from "@/firmware/uefi/efiGuid";
 import { AMI_HASH_FILE, PHOENIX_HASH_FILE } from "@/firmware/uefi/knownGuids";
 import {
@@ -9,6 +10,7 @@ import {
   type ToolRowMarks,
   worstProblem,
 } from "@/tools/toolRowMarks";
+import { type ChecksumField, checksumFieldLabel } from "@/tools/uefi/uefiChecksumCheck";
 import { isECImageNode } from "@/tools/uefi/uefiECFacts";
 import type { WireDiagnostic, WireNode, WireProtectedRange } from "@/workers/protocol";
 
@@ -52,18 +54,14 @@ export const UEFI_TREE_MARKS = {
 /**
  * What one row wears.
  *
- * The checksums are passed in rather than asked for, because the parse reports
- * them as diagnostics and the panel already holds the list — reading them twice
- * would be two places that can disagree about a bad sum.
- *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.marks
- * @upstream-differs `badChecksums`, a set of fields, becomes the parse's own
- * diagnostics, which carry the stored and computed values as well as the
- * structure — the port has no `UEFIChecksumField` (see `checksumProblems`)
  */
 export function uefiTreeMarks(options: {
   readonly node: WireNode;
+  /** What the parse said, for the words on a section that did not decompress. */
   readonly diagnostics: readonly WireDiagnostic[];
+  /** The node's checksum fields the last pass found wrong. */
+  readonly badChecksums?: readonly ChecksumField[] | undefined;
   /** The tree, for the name of the section a node inside was decompressed from. */
   readonly roots?: readonly WireNode[] | undefined;
   /**
@@ -75,8 +73,11 @@ export function uefiTreeMarks(options: {
   readonly protectedRanges?: readonly WireProtectedRange[] | undefined;
 }): ToolRowMarks {
   const { node, diagnostics } = options;
-  const errors = checksumProblems(node, diagnostics);
+  const errors: string[] = [];
   const cautions: string[] = [];
+  if (options.badChecksums !== undefined && options.badChecksums.length > 0) {
+    errors.push(checksumText(options.badChecksums));
+  }
   const roles: RowRole[] = [];
   let opens = false;
 
@@ -300,47 +301,17 @@ function decompressionFailure(
 }
 
 /**
- * The checksum diagnostics about this node, since "invalid" alone leaves the
- * reader to open the detail to find out which sum and what it should read.
- *
- * Located by offset, because that is how a diagnostic locates itself — in the
- * space the node's own offsets are in. A node inside a compressed section counts
- * from the start of the buffer, so its range set against an offset of the file
- * finds another structure's sum whenever the two numbers coincide.
- *
- * The sum belongs to the innermost node around it: a volume is not wrong because
- * a file in it is, as upstream's, kept by node, is not either.
+ * Which of a node's checksums is wrong, since "invalid" alone leaves the reader
+ * to open the detail to find out.
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.checksumText
- * @upstream-differs the diagnostic's own sentence, naming both values, rather
- * than a list of field labels — this port reports checksums as diagnostics and
- * has no `UEFIChecksumField` to name
  */
-export function checksumProblems(node: WireNode, diagnostics: readonly WireDiagnostic[]): string[] {
-  return diagnostics
-    .filter((one) => {
-      if (!one.message.includes("checksum")) return false;
-      const space = one.inside?.space ?? [];
-      const offset = one.inside?.offset ?? one.offset;
-      return (
-        holdsOffset(node, space, offset) &&
-        !node.children.some((child) => holdsOffset(child, space, offset))
-      );
-    })
-    .map((one) => one.message);
+export function checksumText(fields: readonly ChecksumField[]): string {
+  const names = fields.map(checksumFieldLabel).sort();
+  return names.length === 1
+    ? L("Invalid %1$@ checksum", names[0] ?? "")
+    : L("Invalid checksums: %1$@", names.join(", "));
 }
-
-/** Whether `offset`, counted in `space`, is one of the node's own bytes. */
-function holdsOffset(node: WireNode, space: readonly number[], offset: number): boolean {
-  return (
-    sameSpace(node.space, space) &&
-    offset >= node.header[0] &&
-    offset < Math.max(node.header[1], node.body[1], node.tail[1])
-  );
-}
-
-const sameSpace = (one: readonly number[], other: readonly number[]): boolean =>
-  one.length === other.length && one.every((offset, index) => offset === other[index]);
 
 /**
  * The words on the badge of a node that holds a list of protected ranges —

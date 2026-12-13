@@ -1438,10 +1438,7 @@
           "src/tools/uefi/uefiNodeDetail.test.ts"
         ],
         "Modules/UEFITool/Tests/UEFIToolTests/DescriptorDetailTests.swift": "src/tools/uefi/uefiNodeDetail.test.ts",
-        "UEFIChecksumCheck.swift": [
-          "src/tools/uefi/uefiStructureTool.tsx",
-          "src/workers/firmware.worker.ts"
-        ],
+        "UEFIChecksumCheck.swift": "src/tools/uefi/uefiChecksumCheck.ts",
         "UEFITreeMarks.swift": "src/tools/uefi/uefiTreeMarks.ts",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift": "src/tools/uefi/uefiTreeMarks.test.ts",
         "GuidsSource.swift": [
@@ -1472,7 +1469,7 @@
         "Modules/UEFITool/Tests/UEFIToolTests/GPNVDisplayTests.swift": "src/tools/uefi/uefiNodeDetail.test.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFIAMDFirmwareDetail.swift": "src/tools/uefi/amdFirmwareDetail.ts",
         "Modules/UEFITool/Tests/UEFIToolTests/AMDFirmwareDisplayTests.swift": "src/tools/uefi/amdFirmwareDisplay.test.ts",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFIChecksumCheckTests.swift": "src/firmware/uefi/checksumCheck.test.ts",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFIChecksumCheckTests.swift": "src/tools/uefi/uefiChecksumCheck.test.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFILenovoDMIDetail.swift": "src/tools/uefi/uefiLenovoDMIDetail.ts",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFILenovoDMIDetailTests.swift": "src/tools/uefi/uefiLenovoDMIDetail.test.ts",
         "Modules/UEFITool/Sources/UEFITool/UEFIAcerDMIDetail.swift": "src/tools/uefi/uefiAcerDMIDetail.ts",
@@ -1610,7 +1607,6 @@
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentVariables.swift#UEFIAgentVariables.queries": "n/a — the module's list is `uefiAgentQueries`",
         "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFINodeDetail.init": "n/a — an object literal",
         "Modules/UEFITool/Sources/UEFITool/UEFITreeDisplay.swift#UEFITreeDisplay.PresentedImage.init": "n/a — an object literal",
-        "Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumField*": "n/a — a checksum problem is a sentence on the row, not a field set",
         "Modules/UEFITool/Sources/UEFIToolUI/GuidsSource.swift#LongSoftGuidsRepository.init": "n/a — the source is a module constant",
         "Modules/UEFITool/Sources/UEFIToolUI/GuidsSource.swift#LongSoftGuidsRepository.settle": "n/a — a test seam for the actor's refresh",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.preferredPanelWidth": "n/a — one panel width for every tool (toolController.ts)",
@@ -1634,8 +1630,6 @@
         "Modules/UEFITool/Tests/UEFIToolTests/TestUEFI.swift#*": "n/a — the web UEFI tool tests build their images with src/firmware/testing",
         "Packages/UEFIImage/Sources/UEFIImage/AcerDMIStore.swift#AcerDMIArea.init": "n/a — Swift's memberwise initialiser; the TypeScript object literal is the same",
         "Packages/UEFIImage/Sources/UEFIImage/LazyUEFITree.swift#LazyUEFITree.lenovoDMIReadersSearched": "later — the worker's wait for the Lenovo readers is the response's `needs` field, not a flag the tree keeps",
-        "Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.badFields": "n/a — as above: the panel reads the problem off the row",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.checksumProblems": "n/a — the problems reach the panel as the rows' own sentences (src/tools/uefi/uefiStructureTool.tsx), not as a list the session keeps",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.dataSource": "n/a — upstream's seam for installing a fake ME data source in a test; here the reads cross a worker and a test installs a fake worker instead",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#MEOutlineRow.init": "n/a — an ME row is a field of the row record, not an object of its own",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenMERegion": "n/a — the callbacks between upstream's controller and its session; the panel is both here, so the open and its ending are one effect",

@@ -1,9 +1,7 @@
 import type { ImageReader } from "@/firmware/imageReader";
 import { DirectoryKind, fletcher32 } from "@/firmware/uefi/amdFirmware";
 import { checksum16, sum8, sum8Of, sum32Of } from "@/firmware/uefi/checksums";
-import { FFS, marksHeaderInvalid, volumeErasePolarity } from "@/firmware/uefi/fileParser";
-import { enclosingVolume } from "@/firmware/uefi/rootLayout";
-import type { UEFIImage } from "@/firmware/uefi/uefiImage";
+import { FFS, marksHeaderInvalid } from "@/firmware/uefi/fileParser";
 import { nodeRange, type UEFINode } from "@/firmware/uefi/uefiNode";
 import { FV } from "@/firmware/uefi/volumeFormat";
 
@@ -162,48 +160,4 @@ export function repairsForAMDDirectory(directory: UEFINode, reader: ImageReader)
       bytes: Uint8Array.from([0, 1, 2, 3], (index) => (computed >>> (8 * index)) & 0xff),
     },
   ];
-}
-
-/**
- * The erase polarity of the volume a node lives in, which is what a file's state
- * byte is read under (`marksHeaderInvalid`).
- *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.volumeErasePolarity
- * @upstream-differs the volume is the node's enclosing one by tree path, in the node's own
- * space, where upstream looks for the innermost volume whose range holds the node's header
- */
-export function volumeErasePolarityOf(
-  node: UEFINode,
-  image: UEFIImage,
-  reader: ImageReader
-): boolean | undefined {
-  const volume = enclosingVolume(node, image);
-  return volume === undefined ? undefined : volumeErasePolarity(volume, reader);
-}
-
-/**
- * The innermost volume on the way down to the node at `path`, and the revision a
- * file there is checked against: the volume's own, read from its subtype, and 2
- * where there is no volume above the node to say.
- *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.volumeRevision
- * @upstream-differs found by the node's path in the tree, where upstream looks for the innermost volume whose range holds the node's header; and a volume-less node answers revision 2 rather than nothing, which is the revision its fixed body sum is then checked against
- */
-export function volumeAlongPath(
-  roots: readonly UEFINode[],
-  path: readonly number[]
-): { readonly volume: UEFINode | undefined; readonly revision: number } {
-  let nodes = roots;
-  let revision = 2;
-  let volume: UEFINode | undefined;
-  for (const index of path) {
-    const next = nodes[index];
-    if (next === undefined) break;
-    if (next.kind === "volume") {
-      volume = next;
-      if (next.subtype !== undefined) revision = next.subtype;
-    }
-    nodes = next.children;
-  }
-  return { volume, revision };
 }

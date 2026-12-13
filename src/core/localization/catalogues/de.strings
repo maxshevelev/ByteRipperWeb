@@ -662,6 +662,8 @@
 "Invalid" = "Ungültig";
 "Invalid $CPD %1$@ checksum" = "Ungültige $CPD-Prüfsumme: %1$@";
 "Invalid %1$@ CRC-32" = "Ungültiger CRC-32: %1$@";
+"Invalid %1$@ checksum" = "Ungültige Prüfsumme: %1$@";
+"Invalid checksums: %1$@" = "Ungültige Prüfsummen: %1$@";
 "Invalid end offset." = "Ungültige Endadresse.";
 "Invalid GUID — write it as CDEA2BD3-FC25-4C1C-B97C-B31186064990." = "Ungültige GUID — schreiben Sie sie in der Form CDEA2BD3-FC25-4C1C-B97C-B31186064990.";
 "Invalid length." = "Ungültige Länge.";
@@ -749,6 +751,7 @@
 "Next Difference" = "Nächster Unterschied";
 "Next Same Block" = "Nächster gleicher Block";
 "No" = "Nein";
+"microcode" = "Microcode";
 "no access to the library folder" = "kein Zugriff auf den Bibliotheksordner";
 "No bookmarks yet. ⌘D marks the row your caret is on, so you can come back to it." = "Noch keine Lesezeichen. ⌘D setzt eines auf der Zeile, auf der die Einfügemarke steht, damit Sie dorthin zurückkehren können.";
 "No file" = "Keine Datei";

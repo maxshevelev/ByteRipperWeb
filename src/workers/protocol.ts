@@ -34,6 +34,7 @@ import type { MFSFileNames } from "@/tools/mfsFileNames";
 import type { NodeDetail } from "@/tools/toolDetail";
 import type { RowRole } from "@/tools/toolRowMarks";
 import type { VariableRow } from "@/tools/uefi/agent/uefiAgentVariables";
+import type { ChecksumField } from "@/tools/uefi/uefiChecksumCheck";
 
 /** A job number. Monotonic per worker client; never reused. */
 export type JobId = number;
@@ -306,8 +307,18 @@ export interface FirmwareRepairRequest {
   readonly kind: "firmwareRepair";
   readonly id: JobId;
   readonly node: readonly number[];
-  /** The revision of the volume the node sits in, which the fixed sum follows. */
-  readonly volumeRevision: number;
+}
+
+/**
+ * Reads the checksums of every node that has appeared in the tree since the last
+ * time, and of no others: a pass reads whole file bodies, so each branch is read
+ * once, when it appears.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.verifyNewChecksums
+ */
+export interface FirmwareChecksumsRequest {
+  readonly kind: "firmwareChecksums";
+  readonly id: JobId;
 }
 
 /**
@@ -735,6 +746,7 @@ export type FirmwareWorkerRequest =
   | FirmwareInvalidateRequest
   | FirmwareAddressesRequest
   | FirmwareRepairRequest
+  | FirmwareChecksumsRequest
   | FirmwareRebuildRequest
   | FitReadRequest
   | FitEditRequest
@@ -1004,6 +1016,18 @@ export interface FirmwareFailed {
   readonly problem: string;
 }
 
+/**
+ * What one pass found wrong: which checksums, by the node's path joined with
+ * dots. Of the nodes that pass covered only, so it adds to what is known.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#ChecksumPass.badChecksums
+ */
+export interface FirmwareChecksumsResponse {
+  readonly kind: "firmwareChecksums";
+  readonly id: JobId;
+  readonly badChecksums: ReadonlyMap<string, readonly ChecksumField[]>;
+}
+
 export interface FirmwareRepairResponse {
   readonly kind: "firmwareRepair";
   readonly id: JobId;
@@ -1227,6 +1251,7 @@ export type FirmwareWorkerResponse =
   | FirmwareReachResponse
   | FirmwareContentSearchResponse
   | FirmwareRepairResponse
+  | FirmwareChecksumsResponse
   | FirmwareRebuildProgress
   | FirmwareRebuildResponse
   | FirmwareProgress

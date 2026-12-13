@@ -1,16 +1,7 @@
 import { AgentToolError } from "@/core/agent/agentTool";
 import { sourceOver } from "@/firmware/byteSource";
 import { ImageReader } from "@/firmware/imageReader";
-import {
-  type ChecksumRepair,
-  repairsForAMDDirectory,
-  repairsForFile,
-  repairsForMicrocode,
-  repairsForVolume,
-  volumeAlongPath,
-} from "@/firmware/uefi/checksumRepair";
 import { DecompressedBuffers } from "@/firmware/uefi/decompressedBuffers";
-import { volumeErasePolarity } from "@/firmware/uefi/fileParser";
 import { DEFAULT_LIMITS } from "@/firmware/uefi/parserState";
 import { SpaceReaders } from "@/firmware/uefi/spaceReaders";
 import { childrenOf, rootsOf, stampIds } from "@/firmware/uefi/treeMaterialization";
@@ -23,6 +14,7 @@ import {
   type UEFINode,
 } from "@/firmware/uefi/uefiNode";
 import type { NodeDetail } from "@/tools/toolDetail";
+import { type RepairsByNode, repairsInImage } from "@/tools/uefi/uefiChecksumCheck";
 import { buildNodeDetail } from "@/tools/uefi/uefiNodeDetail";
 
 /**
@@ -53,11 +45,11 @@ export interface AgentTree {
   /** The image as the tree stands: its nodes and what is known of it. */
   image(): UEFIImage;
   /**
-   * The writes that would put a node's checksums right, which is what the panel's red flag and its
-   * "should be" are made of. Read from the node's own space, or — for a node of the file — from
-   * `file`, a copy of the file with fixes in it.
+   * The writes that would put the checksums of the nodes in `only` right, by node id, which is what
+   * the panel's red flag and its "should be" are made of (`repairsInImage`). Read from each node's
+   * own space, or — for nodes of the file — from `file`, a copy of the file with fixes in it.
    */
-  repairs(node: UEFINode, path: NodeID, file?: ImageReader): ChecksumRepair[];
+  repairs(only: ReadonlySet<string>, file?: ImageReader): RepairsByNode;
 }
 
 /** The tree over bytes, with nothing else about it — what a test, or a document no panel has read, uses. */
@@ -85,10 +77,12 @@ export function agentTreeOver(bytes: Uint8Array): AgentTree {
       );
     },
     image: () => new UEFIImage({ size: reader.count, roots }),
-    repairs(node, path, file) {
-      const own = file ?? spaceReaders.readerFor(node.space);
-      return own === undefined ? [] : repairsOver(roots, node, path, own);
-    },
+    repairs: (only, file) =>
+      repairsInImage(
+        new UEFIImage({ size: reader.count, roots }),
+        file === undefined ? spaceReaders : new SpaceReaders(file),
+        only
+      ),
   };
 }
 
@@ -185,36 +179,3 @@ export const unknownNode = (id: NodeID): AgentToolError =>
 
 /** The file range of a node: nothing inside a compressed section. */
 export const fileRangeOf = (node: UEFINode) => nodeFileRange(node);
-
-/**
- * The writes that would put a node's checksums right, read from `reader`: the node's own space,
- * or — to check a copy of the file with fixes in it — the file's.
- *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.repairs
- */
-export function repairsOver(
-  roots: readonly UEFINode[],
-  node: UEFINode,
-  path: NodeID,
-  reader: ImageReader
-): ChecksumRepair[] {
-  switch (node.kind) {
-    case "volume":
-      return repairsForVolume(node, reader);
-    case "microcode":
-      return repairsForMicrocode(node, reader);
-    case "amdDirectory":
-      return repairsForAMDDirectory(node, reader);
-    case "file": {
-      const { volume, revision } = volumeAlongPath(roots, path);
-      return repairsForFile(
-        node,
-        revision,
-        reader,
-        volume === undefined ? undefined : volumeErasePolarity(volume, reader)
-      );
-    }
-    default:
-      return [];
-  }
-}

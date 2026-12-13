@@ -31,6 +31,7 @@ import {
   pathKey,
   reachFirmwarePaths,
   readSpaceBytes,
+  verifyFirmwareChecksums,
 } from "@/state/firmwareStore";
 import { cancelGuidCatalogue, catalogueStore, loadGuidCatalogue } from "@/state/guidCatalogue";
 import { useLargeDetailOf, useLargeDetailReturningTo } from "@/state/largeDetailStore";
@@ -595,6 +596,12 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
 
   const roots = state?.roots;
   const status = state?.status;
+
+  // A branch that has just appeared has checksums nobody has read yet.
+  // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.treeChanged
+  useEffect(() => {
+    if (status === "ready" && roots !== undefined) verifyFirmwareChecksums(context.pane);
+  }, [status, roots, context.pane]);
 
   // A part taken out of another file's tree opens with its first level open: that is what
   // the reader opened it to see. Once, and only where nothing was open already.
@@ -2141,8 +2148,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
 
   /**
    * What a row wears besides its name, decided in the pure marks of the tree
-   * (`Design/ROW_MARKS.md` §5.1) — read off the node and the parse's
-   * diagnostics, which is where this port keeps the checksums.
+   * (`Design/ROW_MARKS.md` §5.1).
    *
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.marks
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.marks(for:)
@@ -2153,31 +2159,12 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       uefiTreeMarks({
         node,
         diagnostics: state?.diagnostics ?? [],
+        badChecksums: state?.checksumProblems.get(pathKey(node.id)),
         roots: roots ?? [],
         isOpen: open.has(pathKey(node.id)),
         protectedRanges: state?.protectedRanges?.ranges,
       }),
-    [state?.diagnostics, state?.protectedRanges, roots, open]
-  );
-
-  /**
-   * The revision of the volume a node sits in, which a file's fixed sum follows.
-   *
-   * @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.volumeRevision
-   */
-  const volumeRevisionFor = useCallback(
-    (path: readonly number[]) => {
-      let nodes = roots ?? [];
-      let revision = 2;
-      for (const index of path) {
-        const next = nodes[index];
-        if (next === undefined) break;
-        if (next.kind === "volume" && next.subtype !== undefined) revision = next.subtype;
-        nodes = next.children;
-      }
-      return revision;
-    },
-    [roots]
+    [state?.diagnostics, state?.checksumProblems, state?.protectedRanges, roots, open]
   );
 
   /** The keyboard, for the tree as a whole: a row is not a tab stop of its own. */
@@ -2780,17 +2767,13 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                       item === undefined || item === doubleClick ? undefined : item;
                     openContextMenu(event, [
                       doubleClick,
-                      marksOf(node).problem === undefined || node.space.length !== 0
+                      !state?.checksumProblems.has(pathKey(node.id)) || node.space.length !== 0
                         ? undefined
                         : {
                             // help: panel.uefi.fix-checksum
                             label: L("Fix Checksum"),
                             onSelect: () => {
-                              void fixFirmwareChecksum(
-                                context.pane,
-                                node.id,
-                                volumeRevisionFor(node.id)
-                              ).then((count) => {
+                              void fixFirmwareChecksum(context.pane, node.id).then((count) => {
                                 if (count === 0)
                                   context.report(L("There was nothing to put back."));
                               });

@@ -11,21 +11,13 @@ import { type FITReport, readFitTable, targetOffset } from "@/firmware/fit/fitTa
 import type { ImageRange } from "@/firmware/imageReader";
 import { ImageReader } from "@/firmware/imageReader";
 import { APPLE_IDENTITY_NAMES, appleEntryText } from "@/firmware/uefi/appleDmiArea";
-import {
-  type ChecksumRepair,
-  repairsForAMDDirectory,
-  repairsForFile,
-  repairsForMicrocode,
-  repairsForVolume,
-  volumeAlongPath,
-} from "@/firmware/uefi/checksumRepair";
+import type { ChecksumRepair } from "@/firmware/uefi/checksumRepair";
 import { DecompressedBuffers } from "@/firmware/uefi/decompressedBuffers";
 import { DellSetupCatalogue } from "@/firmware/uefi/dellSetupForms";
 import { diagnosticMessage, severityOf, type UEFIDiagnostic } from "@/firmware/uefi/diagnostic";
 import { dmiFieldTextOf } from "@/firmware/uefi/dmiField";
 import { allDMIStores, type DMIStore } from "@/firmware/uefi/dmiStore";
 import { guidText } from "@/firmware/uefi/efiGuid";
-import { volumeErasePolarity } from "@/firmware/uefi/fileParser";
 import { gpnvRowText } from "@/firmware/uefi/gpnvStore";
 import { type HPDMIArea, readHPDMIArea } from "@/firmware/uefi/hpDmiArea";
 import { LenovoDMIFirmwareReaders } from "@/firmware/uefi/lenovoDmiFirmwareReaders";
@@ -95,11 +87,20 @@ import { nodePattern, uefiNodeData } from "@/tools/uefi/agent/uefiAgentNodeData"
 import { runUefiAgentQuery, uefiNodeReadsLenovoDMI } from "@/tools/uefi/agent/uefiAgentQueries";
 import { refs } from "@/tools/uefi/agent/uefiAgentRefs";
 import { regionScan } from "@/tools/uefi/agent/uefiAgentRegions";
-import { type AgentTree, reachable, repairsOver } from "@/tools/uefi/agent/uefiAgentTree";
+import { type AgentTree, reachable } from "@/tools/uefi/agent/uefiAgentTree";
 import { variableRows } from "@/tools/uefi/agent/uefiAgentVariables";
 import { variableRowOf as valueRowOf } from "@/tools/uefi/nvramValueText";
 import { acerDMIRowText } from "@/tools/uefi/uefiAcerDMIDetail";
 import { appleDMIRowText } from "@/tools/uefi/uefiAppleDMIDetail";
+import {
+  type ChecksumField,
+  carriesChecksum,
+  fieldsInImage,
+  repairsForNode,
+  repairsInImage,
+  volumeErasePolarityOf,
+  volumeRevisionOf,
+} from "@/tools/uefi/uefiChecksumCheck";
 import { type ContentSearchResult, runContentSearch } from "@/tools/uefi/uefiContentSearch";
 import { hpDMIRowText } from "@/tools/uefi/uefiHPDMIDetail";
 import {
@@ -528,8 +529,15 @@ function agentTreeHere(here: ImageReader, diagnostics: UEFIDiagnostic[]): AgentT
     open: (node) => open(node, diagnostics),
     detail: (node, path) => detailOf(node, path),
     image: () => new UEFIImage({ size: here.count, roots, addressDiff: addressing().addressDiff }),
-    repairs: (node, path, file) =>
-      file === undefined ? repairsFor(node, path) : repairsOver(roots, node, path, file),
+    repairs: (only, file) =>
+      repairsInImage(
+        new UEFIImage({ size: here.count, roots }),
+        new SpaceReaders(file ?? here, {
+          limits: DEFAULT_LIMITS,
+          ...(file === undefined ? { buffers } : {}),
+        }),
+        only
+      ),
   };
 }
 
@@ -832,57 +840,65 @@ function detailOf(node: UEFINode, path: readonly number[]): NodeDetail {
     node,
     image,
     readerFor(node) ?? new ImageReader(sourceOver(new Uint8Array(0))),
-    repairsFor(node, path),
+    repairsFor(path, here),
     lenovoReaders
   );
 }
 
+/** The nodes whose checksums have been read, by id, so each branch is read once as it appears. */
+let checkedIds = new Set<string>();
+
 /**
- * The volume a file sits in, found on the way down: its revision, which the fixed
- * body sum follows, and its erase polarity, which the file's state byte is read
- * under (`marksHeaderInvalid`).
+ * Reads the checksums of every node that has appeared since the last time, and of
+ * no others, and posts what is wrong by node id.
  *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.volumeErasePolarity
+ * In turns of the worker's loop, so that a branch with megabytes of files in it
+ * holds up no other question; a tree replaced meanwhile drops the pass.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.verifyNewChecksums
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.checksums
+ * @upstream-differs AMD directories are candidates too: upstream's pass leaves them out, though its
+ * check, its label and its agent's description all cover them
  */
-function volumeOfPath(path: readonly number[]): {
-  readonly revision: number;
-  readonly polarity: boolean | undefined;
-} {
-  const { volume, revision } = volumeAlongPath(roots, path);
-  const volumeReader = volume === undefined ? undefined : readerFor(volume);
-  return {
-    revision,
-    polarity:
-      volume === undefined || volumeReader === undefined
-        ? undefined
-        : volumeErasePolarity(volume, volumeReader),
-  };
+async function verifyNewChecksums(job: number): Promise<void> {
+  if (reader === undefined) return;
+  const image = new UEFIImage({ size: reader.count, roots });
+  const fresh = image.allNodes
+    .filter(carriesChecksum)
+    .map((node) => nodeIdText(node.id))
+    .filter((id) => !checkedIds.has(id));
+  if (fresh.length === 0) return;
+  for (const id of fresh) checkedIds.add(id);
+
+  const readers = new SpaceReaders(reader, { limits: DEFAULT_LIMITS, buffers });
+  const generation = treeGeneration;
+  const badChecksums = new Map<string, readonly ChecksumField[]>();
+  for (let index = 0; index < fresh.length; index += CHECKSUMS_A_TURN) {
+    if (index > 0) await pause();
+    if (treeGeneration !== generation) return;
+    const only = new Set(fresh.slice(index, index + CHECKSUMS_A_TURN));
+    const repairs = repairsInImage(image, readers, only);
+    for (const [id, fields] of fieldsInImage(repairs, image)) badChecksums.set(id, fields);
+  }
+  post({ kind: "firmwareChecksums", id: job, badChecksums });
 }
+
+/** How many nodes one turn of a pass reads. */
+const CHECKSUMS_A_TURN = 64;
 
 /**
  * The writes that would put a node's checksums right, which is what lets the
- * detail say a checksum is wrong and what it should read. A file's fixed body
- * sum follows the revision of the volume it sits in, found on the way down.
+ * detail say a checksum is wrong and what it should read.
  *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.repairs
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.nodeRepairs
+ * @upstream-differs worked out when a detail is asked for, by the same check the pass runs, rather
+ * than kept from the pass: the detail is built here and may be asked for before the pass gets there
  */
-function repairsFor(node: UEFINode, path: readonly number[]): ChecksumRepair[] {
-  const spaceReader = readerFor(node);
-  if (spaceReader === undefined) return [];
-  switch (node.kind) {
-    case "volume":
-      return repairsForVolume(node, spaceReader);
-    case "microcode":
-      return repairsForMicrocode(node, spaceReader);
-    case "amdDirectory":
-      return repairsForAMDDirectory(node, spaceReader);
-    case "file": {
-      const { revision, polarity } = volumeOfPath(path);
-      return repairsForFile(node, revision, spaceReader, polarity);
-    }
-    default:
-      return [];
-  }
+function repairsFor(path: readonly number[], here: ImageReader): readonly ChecksumRepair[] {
+  const id = nodeIdText(path);
+  const image = new UEFIImage({ size: here.count, roots });
+  const readers = new SpaceReaders(here, { limits: DEFAULT_LIMITS, buffers });
+  return repairsInImage(image, readers, new Set([id])).get(id) ?? [];
 }
 
 scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
@@ -898,6 +914,7 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
       case "openFirmware": {
         reader = new ImageReader(new BlobByteSource(request.content));
         treeGeneration += 1;
+        checkedIds = new Set();
         buffers = new DecompressedBuffers();
         protectedRanges = undefined;
         dvarSettings = undefined;
@@ -931,6 +948,7 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         // is the whole of what a live byte source buys upstream.
         reader = new ImageReader(new BlobByteSource(request.content));
         treeGeneration += 1;
+        checkedIds = new Set();
         // A buffer whose section the edit touched is stale with the nodes that
         // came out of it: an overwrite drops what it overlaps, and an insert or
         // a delete drops everything at or past it, the offsets behind it having
@@ -1087,31 +1105,29 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         return;
       }
 
+      case "firmwareChecksums":
+        void verifyNewChecksums(request.id);
+        return;
+
       case "firmwareRepair": {
         const node = nodeAt(request.node);
         if (reader === undefined || node === undefined) {
           post({ kind: "firmwareRepair", id: request.id, node: request.node, writes: [] });
           return;
         }
-        // A node inside a compressed section is checked in its buffer and
-        // never repaired: a write there is a write into bytes that are not the
-        // file's, so the panel does not offer the fix and this answers nothing.
-        const spaceReader = isNodeCompressed(node) ? undefined : readerFor(node);
-        const repairs =
-          spaceReader === undefined
-            ? []
-            : node.kind === "volume"
-              ? repairsForVolume(node, spaceReader)
-              : node.kind === "microcode"
-                ? repairsForMicrocode(node, spaceReader)
-                : node.kind === "amdDirectory"
-                  ? repairsForAMDDirectory(node, spaceReader)
-                  : repairsForFile(
-                      node,
-                      request.volumeRevision,
-                      spaceReader,
-                      volumeOfPath(request.node).polarity
-                    );
+        // The file holds a compressed node's bytes compressed: its repair is an
+        // offset into a buffer, and there is nothing to write it to.
+        const image = new UEFIImage({ size: reader.count, roots });
+        const repairs = isNodeCompressed(node)
+          ? []
+          : repairsForNode(
+              node,
+              {
+                revision: volumeRevisionOf(node, image),
+                erasePolarity: volumeErasePolarityOf(node, image, reader),
+              },
+              reader
+            );
         post({
           kind: "firmwareRepair",
           id: request.id,

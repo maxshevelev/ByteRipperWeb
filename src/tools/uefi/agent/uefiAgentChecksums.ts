@@ -7,7 +7,6 @@ import type { Json } from "@/core/agent/json";
 import { hexNumber } from "@/core/hexText/hexText";
 import { sourceOver } from "@/firmware/byteSource";
 import { ImageReader } from "@/firmware/imageReader";
-import type { ChecksumRepair } from "@/firmware/uefi/checksumRepair";
 import { type NodeID, nodeFileRange, nodeIdText, type UEFINode } from "@/firmware/uefi/uefiNode";
 import { nodeSummary, pathNames, type UefiAgentContext } from "@/tools/uefi/agent/uefiAgentQueries";
 import {
@@ -19,11 +18,16 @@ import {
   reachable,
   unknownNode,
 } from "@/tools/uefi/agent/uefiAgentTree";
+import {
+  type ChecksumField,
+  carriesChecksum,
+  checksumFieldOf,
+} from "@/tools/uefi/uefiChecksumCheck";
 import { ownName } from "@/tools/uefi/uefiTreeDisplay";
 
 /**
  * Every checksum of an image checked at once, for an agent: what the panel's red flags say,
- * without opening each branch to see them. The check is the panel's own (`repairsFor`), so a node
+ * without opening each branch to see them. The check is the panel's own (`repairsInImage`), so a node
  * is wrong here exactly when its row is flagged there.
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentChecksums.swift#UEFIAgentChecksums
@@ -53,45 +57,13 @@ export const UEFI_CHECKSUMS = {
   },
 } as const;
 
-/**
- * A checksum a node of a known kind carries, so a caller can say which one of them is wrong
- * without looking at byte offsets.
- *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumField
- */
-export type ChecksumField = "volume" | "fileHeader" | "fileBody" | "microcode" | "pspDirectory";
-
-/**
- * The checksum field one repair of `node` stands for: a volume's and a microcode image's every
- * repair is their one checksum; a file's two checksum bytes sit at fixed offsets, so which byte
- * was written tells header from body apart.
- *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.fields
- */
-export function checksumFieldOf(node: UEFINode, repair: ChecksumRepair): ChecksumField {
-  switch (node.kind) {
-    case "microcode":
-      return "microcode";
-    case "amdDirectory":
-      return "pspDirectory";
-    case "file":
-      return repair.offset === node.header.start + 0x11 ? "fileBody" : "fileHeader";
-    default:
-      return "volume";
-  }
-}
-
-/** Whether the node is of a kind that carries a checksum. @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentChecksums.swift#UEFIAgentChecksums.carriesChecksum */
-export const carriesChecksum = (node: UEFINode): boolean =>
-  node.kind === "volume" ||
-  node.kind === "file" ||
-  node.kind === "microcode" ||
-  node.kind === "amdDirectory";
-
 /** @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentChecksums.swift#UEFIAgentChecksums.isUnder */
 export const isUnder = (id: NodeID, under: NodeID): boolean =>
   under.length === 0 ||
   (id.length >= under.length && under.every((part, index) => id[index] === part));
+
+const idsOf = (nodes: readonly UEFINode[]): Set<string> =>
+  new Set(nodes.map((node) => nodeIdText(node.id)));
 
 /**
  * One wrong checksum: which, where — a file address, or an offset in the decompressed buffer for a
@@ -141,12 +113,13 @@ export function scan(tree: AgentTree, under: NodeID): Scan {
   openEverything(tree);
   const nodes = allNodes(tree).filter((node) => carriesChecksum(node) && isUnder(node.id, under));
   const result: Scan = { checked: nodes.length, wrong: [] };
+  const repairsByNode = tree.repairs(idsOf(nodes));
   for (const node of nodes) {
+    const repairs = repairsByNode.get(nodeIdText(node.id));
+    if (repairs === undefined) continue;
     const reader = tree.spaceReaders.readerFor(node.space);
     // A section on the way in that no longer decodes has nothing to read.
     if (reader === undefined) continue;
-    const repairs = tree.repairs(node, node.id);
-    if (repairs.length === 0) continue;
     result.wrong.push({
       node,
       fields: repairs.map((repair) => ({
@@ -184,13 +157,10 @@ export function fixAll(
   if (whole !== undefined) {
     const copy = Uint8Array.from(whole);
     for (let round = 0; round < 8; round++) {
-      const reader = new ImageReader(sourceOver(copy));
-      let any = false;
-      for (const node of nodes) {
-        const repairs = tree.repairs(node, node.id, reader);
-        if (repairs.length === 0) continue;
-        any = true;
-        fixed.add(nodeIdText(node.id));
+      const found = tree.repairs(idsOf(nodes), new ImageReader(sourceOver(copy)));
+      if (found.size === 0) break;
+      for (const [id, repairs] of found) {
+        fixed.add(id);
         for (const repair of repairs) {
           repair.bytes.forEach((byte, index) => {
             copy[repair.offset + index] = byte;
@@ -198,7 +168,6 @@ export function fixAll(
           });
         }
       }
-      if (!any) break;
     }
   }
   // Runs of neighbouring bytes, one write each.
@@ -304,7 +273,7 @@ export function fixChecksumAnswer(tree: AgentTree, args: AgentArguments): Json {
         "its checksum cannot be written in place."
     );
   }
-  const repairs = tree.repairs(target, id);
+  const repairs = tree.repairs(new Set([nodeIdText(id)])).get(nodeIdText(id)) ?? [];
   if (repairs.length === 0) {
     throw new AgentToolError(
       `The checksums of ${nodeIdText(id)} already check out; nothing to write.`
@@ -326,17 +295,14 @@ export function fixChecksumAnswer(tree: AgentTree, args: AgentArguments): Json {
   );
   const whole = outer.length === 0 ? undefined : tree.reader.bytes(tree.reader.all);
   if (whole !== undefined) {
-    const before = new Set(
-      outer
-        .filter((node) => tree.repairs(node, node.id, tree.reader).length > 0)
-        .map((node) => nodeIdText(node.id))
-    );
+    const before = tree.repairs(idsOf(outer), tree.reader);
     const copy = Uint8Array.from(whole);
     for (const repair of repairs) copy.set(repair.bytes, repair.offset);
-    const after = new ImageReader(sourceOver(copy));
-    const broken = outer.filter(
-      (node) => !before.has(nodeIdText(node.id)) && tree.repairs(node, node.id, after).length > 0
-    );
+    const after = tree.repairs(idsOf(outer), new ImageReader(sourceOver(copy)));
+    const broken = outer.filter((node) => {
+      const outerId = nodeIdText(node.id);
+      return !before.has(outerId) && after.has(outerId);
+    });
     if (broken.length > 0) {
       answer.outer_now_wrong = broken.map((node) => ({
         id: nodeIdText(node.id),

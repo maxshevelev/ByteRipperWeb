@@ -3,7 +3,7 @@ import { guidText } from "@/firmware/uefi/efiGuid";
 import { AMI_HASH_FILE, PHOENIX_HASH_FILE } from "@/firmware/uefi/knownGuids";
 import { rowMarkChannel, type ToolRowMarks } from "@/tools/toolRowMarks";
 import {
-  checksumProblems,
+  checksumText,
   holdsChecks,
   UEFI_TREE_MARKS,
   uefiTreeMarks,
@@ -93,21 +93,15 @@ describe("what a row wears", () => {
   });
 
   // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAWrongChecksumIsAnError
-  it("makes a wrong checksum an error, saying what the sum is", () => {
-    const node = wire({ header: [0, 0x18], body: [0x18, 0x40] });
+  it("makes a wrong checksum an error, saying which one is wrong", () => {
     const marks = uefiTreeMarks({
-      node,
-      diagnostics: [
-        diagnostic("Invalid file header checksum: 0x12345678, should be 0x9ABCDEF0", 0x04),
-        diagnostic("Invalid file body checksum: 0x11111111, should be 0x22222222", 0x20),
-      ],
+      node: wire(),
+      diagnostics: [],
+      badChecksums: ["fileHeader", "fileBody"],
     });
 
     expect(marks.problem?.isError).toBe(true);
-    expect(marks.problem?.lines).toEqual([
-      "Invalid file header checksum: 0x12345678, should be 0x9ABCDEF0",
-      "Invalid file body checksum: 0x11111111, should be 0x22222222",
-    ]);
+    expect(marks.problem?.lines).toEqual(["Invalid checksums: file body, file header"]);
   });
 
   // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAnOpenedOrOpenableSectionWearsTheCompressedBadge
@@ -206,68 +200,16 @@ describe("what a row wears", () => {
 
 describe("the checksums a node is reported for", () => {
   // @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.checksumText
-  it("takes only the sums reported inside the node's own range", () => {
-    const node = wire({ header: [0x100, 0x118], body: [0x118, 0x140] });
-
-    expect(
-      checksumProblems(node, [
-        diagnostic("Invalid file header checksum", 0x100),
-        diagnostic("Invalid file body checksum", 0x118),
-        diagnostic("Invalid file body checksum", 0x13f),
-        // The node before it ends where this one begins.
-        diagnostic("Invalid file body checksum", 0xff),
-        // And the next one's header starts where this one's range does not reach.
-        diagnostic("Invalid file body checksum", 0x140),
-      ])
-    ).toEqual([
-      "Invalid file header checksum",
-      "Invalid file body checksum",
-      "Invalid file body checksum",
-    ]);
+  it("names the one that is wrong", () => {
+    expect(checksumText(["fileBody"])).toBe("Invalid file body checksum");
   });
 
-  // @web-only upstream keeps the wrong sums by node; here they are found by offset
-  it("does not take a sum of the file for one of a decompressed node at the same offset", () => {
-    const bytes = { header: [0x100, 0x118], body: [0x118, 0x140] } as const;
-    const inFile = wire(bytes);
-    const inBuffer = wire({ ...bytes, space: [0x60] });
-    const ofFile = diagnostic("File header checksum", 0x110);
-    const ofBuffer: WireDiagnostic = {
-      ...diagnostic("File body checksum", 0x60),
-      inside: { space: [0x60], offset: 0x111 },
-    };
+  // @web-only the row once looked the sum up by offset, and found another node's
+  it("takes nothing from what the parse said at the same offset", () => {
+    const node = wire({ header: [0x100, 0x118], body: [0x118, 0x140], space: [0x60] });
+    const said = diagnostic("file body checksum is 0xC9, computed 0xD", 0x111);
 
-    expect(checksumProblems(inFile, [ofFile, ofBuffer])).toEqual(["File header checksum"]);
-    expect(checksumProblems(inBuffer, [ofFile, ofBuffer])).toEqual(["File body checksum"]);
-    // Nor is the section the buffer came out of wrong for what is inside it.
-    expect(checksumProblems(section({ children: [inBuffer] }), [ofBuffer])).toEqual([]);
-  });
-
-  // @web-only the same
-  it("gives a file's sum to the file, not to the volume holding it", () => {
-    const file = wire({ header: [0x148, 0x160], body: [0x160, 0x180], tail: [0x180, 0x180] });
-    const volume = wire({
-      kind: "volume",
-      header: [0x100, 0x148],
-      body: [0x148, 0x200],
-      tail: [0x200, 0x200],
-      children: [file],
-    });
-    const problems = [
-      diagnostic("Volume header checksum", 0x132),
-      diagnostic("File header checksum", 0x158),
-    ];
-
-    expect(checksumProblems(volume, problems)).toEqual(["Volume header checksum"]);
-    expect(checksumProblems(file, problems)).toEqual(["File header checksum"]);
-  });
-
-  it("ignores a diagnostic that is not about a checksum", () => {
-    const node = wire({ header: [0, 0x18], body: [0x18, 0x40] });
-
-    expect(
-      checksumProblems(node, [diagnostic("The volume's block map is not in ascending order", 0x20)])
-    ).toEqual([]);
+    expect(uefiTreeMarks({ node, diagnostics: [said] }).problem).toBeUndefined();
   });
 });
 

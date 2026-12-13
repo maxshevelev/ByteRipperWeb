@@ -193,7 +193,7 @@ test("hands a held edit over before a change to the FIT is planned", async () =>
 test("hands a held edit over before a checksum is worked out", async () => {
   noteFirmwareOperations("a", [overwrite(0x40)]);
 
-  void fixFirmwareChecksum("a", [0], 2);
+  void fixFirmwareChecksum("a", [0]);
   await vi.waitFor(() => expect(posted.some((one) => one.kind === "firmwareRepair")).toBe(true));
 
   expect(posted.map((one) => one.kind)).toEqual(["firmwareInvalidate", "firmwareRepair"]);

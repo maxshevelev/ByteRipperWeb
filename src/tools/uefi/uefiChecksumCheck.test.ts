@@ -7,12 +7,12 @@ import {
   repairsForFile,
   repairsForMicrocode,
   repairsForVolume,
-  volumeAlongPath,
 } from "@/firmware/uefi/checksumRepair";
 import { sum32Of } from "@/firmware/uefi/checksums";
 import { FFS } from "@/firmware/uefi/fileParser";
-import { parseUefiImage } from "@/firmware/uefi/uefiImage";
+import { parseUefiImage, UEFIImage } from "@/firmware/uefi/uefiImage";
 import type { UEFINode } from "@/firmware/uefi/uefiNode";
+import { badFields, repairsForNode, volumeRevisionOf } from "@/tools/uefi/uefiChecksumCheck";
 
 const parse = (image: Uint8Array) => parseUefiImage(sourceOver(image));
 const reader = (image: Uint8Array) => new ImageReader(sourceOver(image));
@@ -29,6 +29,9 @@ const volumeIn = (image: Uint8Array) => parse(image).roots[0] as UEFINode;
 /** The first file of its only volume. */
 const fileIn = (image: Uint8Array) => volumeIn(image).children[0] as UEFINode;
 
+/** The fields found wrong, by node id, as the panel asks. */
+const bad = (image: Uint8Array) => Object.fromEntries(badFields(parse(image), reader(image)));
+
 /** Where in its header a file's checksum write lands: 0x10 is the header's, 0x11 the body's. */
 const fieldsOf = (file: UEFINode, repairs: readonly ChecksumRepair[]) =>
   repairs.map((repair) => repair.offset - file.header.start);
@@ -42,7 +45,6 @@ const BODY = 0x11;
  * non-empty is both the flag and the fix.
  *
  * @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFIChecksumCheckTests.swift#UEFIChecksumCheckTests
- * @upstream-differs a field is told by where its repair lands, not by a field set: the port's row says what is wrong in a sentence (`UEFIChecksumField` is n/a)
  */
 describe("which checksum is wrong", () => {
   describe("a volume", () => {
@@ -55,6 +57,7 @@ describe("which checksum is wrong", () => {
 
       const repairs = repairsForVolume(volumeIn(image), reader(image));
       expect(repairs.map((one) => one.offset)).toEqual([0x32]);
+      expect(bad(image)).toEqual({ "0": ["volume"] });
 
       // Writing back the repair clears the flag.
       const fixed = applying(repairs, image);
@@ -65,6 +68,7 @@ describe("which checksum is wrong", () => {
     it("does not flag a valid one", () => {
       const image = Test.volume({ length: 0x400 });
       expect(repairsForVolume(volumeIn(image), reader(image))).toEqual([]);
+      expect(bad(image)).toEqual({});
     });
   });
 
@@ -85,12 +89,15 @@ describe("which checksum is wrong", () => {
       expect(fieldsOf(file, repairsForFile(fileIn(bodyCorrupt), 2, reader(bodyCorrupt)))).toEqual([
         BODY,
       ]);
+      // The file's, and not the volume's that holds it.
+      expect(bad(bodyCorrupt)).toEqual({ "0.0": ["fileBody"] });
 
       const headerCorrupt = Uint8Array.from(valid);
       headerCorrupt[file.header.start] = (headerCorrupt[file.header.start] ?? 0) ^ 0xff; // a GUID byte
       expect(
         fieldsOf(file, repairsForFile(fileIn(headerCorrupt), 2, reader(headerCorrupt)))
       ).toEqual([HEADER]);
+      expect(bad(headerCorrupt)).toEqual({ "0.0": ["fileHeader"] });
     });
 
     // With the checksum attribute bit unset a file's body must hold the fixed
@@ -124,12 +131,30 @@ describe("which checksum is wrong", () => {
       const held = parse(
         Test.volume({ revision: 1, files: [Test.file({ body: new Uint8Array([1, 2, 3, 4]) })] })
       );
-      const found = volumeAlongPath(held.roots, [0, 0]);
-      expect(found.volume?.kind).toBe("volume");
-      expect(found.revision).toBe(1);
+      const file = held.roots[0]?.children[0] as UEFINode;
+      expect(volumeRevisionOf(file, held)).toBe(1);
 
-      // Nothing above the node: no volume to read a revision from.
-      expect(volumeAlongPath([], [0]).volume).toBeUndefined();
+      // Nothing around the node: no volume to read a revision from.
+      const alone = new UEFIImage({ size: held.size, roots: [structuredClone(file)] });
+      expect(volumeRevisionOf(alone.roots[0] as UEFINode, alone)).toBeUndefined();
+    });
+
+    // A file with no volume around it validates its header only: which fixed value its body owes
+    // is the volume's to say.
+    // @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.fileHeaderRepairs
+    it("checks only the header of a file with no volume", () => {
+      const image = Test.volume({
+        files: [Test.file({ attributes: 0x04, body: new Uint8Array([1, 2]), bodyChecksum: 0x5a })],
+      });
+      const file = fileIn(image);
+      expect(fieldsOf(file, repairsForNode(file, { revision: 2 }, reader(image)))).toEqual([BODY]);
+      expect(repairsForNode(file, { revision: undefined }, reader(image))).toEqual([]);
+
+      const corrupt = Uint8Array.from(image);
+      corrupt[file.header.start] = (corrupt[file.header.start] ?? 0) ^ 0xff;
+      expect(
+        fieldsOf(file, repairsForNode(file, { revision: undefined }, reader(corrupt)))
+      ).toEqual([HEADER]);
     });
   });
 
@@ -145,6 +170,7 @@ describe("which checksum is wrong", () => {
       const repairs = repairsForMicrocode(node, reader(corrupt));
       expect(repairs.length).toBe(1);
       expect(repairs[0]?.offset).toBe(0x10);
+      expect(bad(corrupt)).toEqual({ "0": ["microcode"] });
 
       const fixed = applying(repairs, corrupt);
       expect(repairsForMicrocode(parse(fixed).roots[0] as UEFINode, reader(fixed))).toEqual([]);

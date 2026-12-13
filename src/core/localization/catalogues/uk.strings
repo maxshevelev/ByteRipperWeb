@@ -662,6 +662,8 @@
 "Invalid" = "Неправильно";
 "Invalid $CPD %1$@ checksum" = "Контрольна сума $CPD не сходиться: %1$@";
 "Invalid %1$@ CRC-32" = "CRC-32 не сходиться: %1$@";
+"Invalid %1$@ checksum" = "Контрольна сума не сходиться: %1$@";
+"Invalid checksums: %1$@" = "Контрольні суми не сходяться: %1$@";
 "Invalid end offset." = "Неправильна кінцева адреса.";
 "Invalid GUID — write it as CDEA2BD3-FC25-4C1C-B97C-B31186064990." = "Неправильний GUID — запишіть його у вигляді CDEA2BD3-FC25-4C1C-B97C-B31186064990.";
 "Invalid length." = "Неправильна довжина.";
@@ -749,6 +751,7 @@
 "Next Difference" = "Наступна відмінність";
 "Next Same Block" = "Наступний однаковий блок";
 "No" = "Ні";
+"microcode" = "мікрокод";
 "no access to the library folder" = "немає доступу до папки бібліотеки";
 "No bookmarks yet. ⌘D marks the row your caret is on, so you can come back to it." = "Закладок поки немає. ⌘D ставить закладку на рядок із курсором, щоб до нього можна було повернутися.";
 "No file" = "Файл не відкрито";

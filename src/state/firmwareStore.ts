@@ -17,6 +17,7 @@ import { changeOfOperations, mergedWith, type ToolContentChange } from "@/tools/
 import { EFSFileNames } from "@/tools/efsFileNames";
 import { type MeData, type MeReading, readMe, textsFor } from "@/tools/meReads";
 import { MFSFileNames } from "@/tools/mfsFileNames";
+import type { ChecksumField } from "@/tools/uefi/uefiChecksumCheck";
 import { dvarSettingsFromWire } from "@/workers/dvarWire";
 import type {
   AgentUefiRequest,
@@ -64,6 +65,14 @@ export interface PaneFirmware {
   readonly size: number;
   readonly roots: readonly WireNode[];
   readonly diagnostics: readonly WireDiagnostic[];
+  /**
+   * Which nodes' checksums were found wrong, by `pathKey` of the node — what the
+   * row's red flag and Fix Checksum key on. Never looked up by offset: a node of
+   * a decompressed buffer and one of the file can share the number.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.checksumProblems
+   */
+  readonly checksumProblems: ReadonlyMap<string, readonly ChecksumField[]>;
   /** `address = offset + addressDiff`, once something has asked for it. */
   readonly addressDiff: number | undefined;
   readonly fraction: number;
@@ -124,6 +133,7 @@ const empty: PaneFirmware = {
   size: 0,
   roots: [],
   diagnostics: [],
+  checksumProblems: new Map(),
   addressDiff: undefined,
   fraction: 0,
   problem: undefined,
@@ -350,6 +360,7 @@ function ensureWorker(pane: PaneId): PaneWorker {
           size: response.size,
           roots: response.roots,
           diagnostics: [],
+          checksumProblems: new Map(),
           addressDiff: undefined,
           expanding: new Set(),
           detail: undefined,
@@ -459,6 +470,14 @@ function ensureWorker(pane: PaneId): PaneWorker {
         update(pane, {
           protectedRanges: response,
           diagnostics: [...(firmwareFor(pane)?.diagnostics ?? []), ...response.diagnostics],
+        });
+        return;
+      case "firmwareChecksums":
+        update(pane, {
+          checksumProblems: new Map([
+            ...(firmwareFor(pane)?.checksumProblems ?? []),
+            ...response.badChecksums,
+          ]),
         });
         return;
       case "firmwareRepair": {
@@ -576,6 +595,7 @@ export function openFirmware(pane: PaneId, content: Blob, layout?: UEFIRootLayou
     fraction: 0,
     roots: [],
     diagnostics: [],
+    checksumProblems: new Map(),
     addressDiff: undefined,
     expanding: new Set(),
     detail: undefined,
@@ -1114,6 +1134,17 @@ export function askFirmwareDetail(pane: PaneId, path: readonly number[]): void {
 }
 
 /**
+ * Reads the checksums of every node that has appeared since the last time; what
+ * is wrong joins `checksumProblems`. Asked by the panel whenever the tree grows.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.verifyNewChecksums
+ */
+export function verifyFirmwareChecksums(pane: PaneId): void {
+  if (firmwareFor(pane)?.status !== "ready") return;
+  send(pane, { kind: "firmwareChecksums", id: workers[pane]?.tree ?? 0 });
+}
+
+/**
  * Puts one node's checksums back, as one undoable edit.
  *
  * The worker computes what to write because it has the image; the document
@@ -1124,11 +1155,7 @@ export function askFirmwareDetail(pane: PaneId, path: readonly number[]): void {
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.fixChecksum
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onFixChecksum
  */
-export async function fixFirmwareChecksum(
-  pane: PaneId,
-  path: readonly number[],
-  volumeRevision: number
-): Promise<number> {
+export async function fixFirmwareChecksum(pane: PaneId, path: readonly number[]): Promise<number> {
   const slot = paneState(pane);
   if (slot === undefined) return 0;
 
@@ -1145,7 +1172,6 @@ export async function fixFirmwareChecksum(
       kind: "firmwareRepair",
       id: workers[pane]?.tree ?? 0,
       node: path,
-      volumeRevision,
     });
   });
   if (writes.length === 0) return 0;
