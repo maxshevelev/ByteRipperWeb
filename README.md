@@ -1,13 +1,31 @@
 # ByteRipperWeb
 
-A hex editor and binary-file comparator for firmware dumps, in the browser.
+**[Windows](#download)** · **[In the browser](https://maxshevelev.github.io/ByteRipperWeb/)** · **[macOS](https://github.com/maxshevelev/ByteRipper#download)**
 
-ByteRipperWeb is the web edition of
+A hex editor and binary-file comparator for firmware dumps, for Windows and in
+the browser.
+
+ByteRipperWeb is the Windows and web edition of
 **[ByteRipper](https://github.com/maxshevelev/ByteRipper)** — a macOS tool
 built around one question a repair bench asks constantly: *is this chip's
 content the same as the one that works?* Two dumps, compared byte by byte at
 absolute offsets, with the structure over those bytes — the UEFI tree, the FIT
 table, the Intel ME region — readable beside them.
+
+## Download
+
+- **Windows** — [the latest release](https://github.com/maxshevelev/ByteRipperWeb/releases/latest),
+  x64: `-setup.exe` installs it, `-portable.exe` and the `.zip` need no
+  installation. The build is not code-signed, so SmartScreen warns on the first
+  launch: choose **More info ▸ Run anyway**.
+- **In the browser** — [open ByteRipperWeb](https://maxshevelev.github.io/ByteRipperWeb/),
+  on any system; nothing to install.
+- **macOS** — [ByteRipper](https://github.com/maxshevelev/ByteRipper/releases/latest),
+  the native app and the original this edition is ported from: macOS 14 or
+  later, Apple silicon and Intel, signed and notarized. New features appear
+  there first.
+
+## Why a web edition
 
 The point of the web edition is reach. A URL instead of an installer, Windows
 and Linux benches as well as Macs, and every machine in a shop running the same
