@@ -8,6 +8,8 @@ It grew out of bench work, so the comparison stays deliberately simple: the byte
 
 **[The website](https://maxshevelev.github.io/ByteRipper/)** shows it at work in short videos: comparing two dumps, updating microcode, a BIOS split across two chips.
 
+![Two dumps side by side: the differing bytes in orange, the whole chip in the minimap on the right](Design/readme/compare.png)
+
 ## Download
 
 **Windows** — [the latest release](https://github.com/maxshevelev/ByteRipperWeb/releases/latest), x64. `-setup.exe` installs it and updates it later; `-portable.exe` and the `.zip` need no installation. The build is not code-signed, so SmartScreen warns on the first launch: choose **More info ▸ Run anyway**.
@@ -28,13 +30,19 @@ Differing bytes are orange, and one key walks from one difference to the next. T
 
 The serial number, the UUID, the model and the Windows key sit in a different place on every brand. ByteRipper knows the layouts of Lenovo, ASUS, Acer, HP, Panasonic, Apple and Insyde, and reads the values out decoded. It is all part of the **UEFI Structure** panel: the image as a tree, down to the files inside compressed sections, with checksums checked and corrected at your command.
 
+![The UEFI structure of a Lenovo dump, with the board's serial number, UUID and Windows key read out](Design/readme/board-data.png)
+
 ### Updates the microcode
 
 The **FIT Table** panel lists the microcodes in the image, the processors each one serves and whether a newer one exists. Pick a replacement from the catalogue by CPUID, processor model or S-SPEC: ByteRipper puts it in place and brings the table and the checksums in line.
 
+![Choosing an Intel microcode from the catalogue](Design/readme/microcode.png)
+
 ### Checks the ME region
 
 **ME Analyzer** reads the Intel ME firmware: its version and SKU, whether the region is clean or already initialized, the Boot Guard profile, the manufacturing lock — what you need to know before an image goes to another board.
+
+![ME Analyzer on a CSME 15 image](Design/readme/me-analyzer.png)
 
 ### And the rest of the job
 
