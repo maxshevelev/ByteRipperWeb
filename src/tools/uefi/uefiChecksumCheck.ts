@@ -129,7 +129,12 @@ export function repairsForNode(
   }
 }
 
-/** Whether the node is of a kind that carries a checksum. @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentChecksums.swift#UEFIAgentChecksums.carriesChecksum */
+/**
+ * Whether a node is of a kind `repairsForNode` checks: the one list of them, for
+ * the panel's pass and the agent's.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIChecksumCheck.swift#UEFIChecksumCheck.carriesChecksum
+ */
 export const carriesChecksum = (node: UEFINode): boolean =>
   node.kind === "volume" ||
   node.kind === "file" ||

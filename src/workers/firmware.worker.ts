@@ -857,8 +857,6 @@ let checkedIds = new Set<string>();
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.verifyNewChecksums
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.checksums
- * @upstream-differs AMD directories are candidates too: upstream's pass leaves them out, though its
- * check, its label and its agent's description all cover them
  */
 async function verifyNewChecksums(job: number): Promise<void> {
   if (reader === undefined) return;

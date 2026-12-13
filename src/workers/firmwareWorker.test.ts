@@ -12,6 +12,7 @@ import { fitImage, fitMicrocode } from "@/firmware/testing/testFit";
 import { HP_SERIAL, hpImage, hpVariables } from "@/firmware/testing/testHPDMI";
 import * as Test from "@/firmware/testing/testImage";
 import { MTM, SERIAL, STANDARD_LOG, testBlock, testLog } from "@/firmware/testing/testLenovoDMI";
+import { EFS_SIGNATURE, fletcher32 } from "@/firmware/uefi/amdFirmware";
 import type { FlashRegionType } from "@/firmware/uefi/descriptorParser";
 import { allDMIStores } from "@/firmware/uefi/dmiStore";
 import { guidText } from "@/firmware/uefi/efiGuid";
@@ -653,5 +654,70 @@ describe("an EC chip read's run-time data in the detail", () => {
       "Run-time data",
       "Event log · 0x2B800",
     ]);
+  });
+});
+
+describe("the checksum pass", () => {
+  const verify = () => ask({ kind: "firmwareChecksums", id: ++job }, "firmwareChecksums");
+
+  /**
+   * An 8 MiB AMD flash: the EFS at `0x20000` names the `$PSP` directory at `0x31000`, which
+   * lists one blob at `0x32000`.
+   *
+   * @upstream ByteRipperTests/UEFIChecksumFlowTests.swift#UEFIChecksumFlowTests.amdFlash
+   */
+  function amdFlash(): Uint8Array {
+    const mapped = 0xff80_0000;
+    const bytes = new Uint8Array(0x80_0000).fill(0xff);
+    const view = new DataView(bytes.buffer);
+    const put32 = (value: number, at: number) => view.setUint32(at, value >>> 0, true);
+    put32(EFS_SIGNATURE, 0x2_0000);
+    for (let field = 4; field < 0x50; field += 4) put32(0, 0x2_0000 + field);
+    put32(mapped + 0x3_1000, 0x2_0014);
+    bytes.set([0x24, 0x50, 0x53, 0x50], 0x3_1000); // "$PSP"
+    for (const [offset, value] of [
+      [8, 1],
+      [12, 0],
+      [16, 1],
+      [20, 0x100],
+      [24, mapped + 0x3_2000],
+      [28, 0],
+    ] as const) {
+      put32(value, 0x3_1000 + offset);
+    }
+    put32(fletcher32(bytes.subarray(0x3_1008, 0x3_1020)), 0x3_1004);
+    bytes.fill(0x11, 0x3_2000, 0x3_2100);
+    return bytes;
+  }
+
+  // An AMD PSP directory with a wrong Fletcher-32 is flagged by the panel's own pass, and Fix
+  // Checksum writes the right value.
+  // @upstream ByteRipperTests/UEFIChecksumFlowTests.swift#UEFIChecksumFlowTests.testAWrongPSPDirectoryChecksumIsFlaggedAndFixed
+  it("flags a wrong PSP directory checksum, and the fix writes the right one", () => {
+    const pristine = amdFlash();
+    const corrupt = Uint8Array.from(pristine);
+    corrupt[0x3_1004] = (corrupt[0x3_1004] ?? 0) ^ 0xff;
+    open(corrupt);
+    const directory = all(chain(0x3_1000).roots).find((node) => node.kind === "amdDirectory");
+    expect(directory).toBeDefined();
+    const node = directory?.id ?? [];
+
+    expect([...verify().badChecksums]).toEqual([[node.join("."), ["pspDirectory"]]]);
+    const { writes } = ask({ kind: "firmwareRepair", id: ++job, node }, "firmwareRepair");
+    expect(writes).toEqual([{ offset: 0x3_1004, bytes: pristine.slice(0x3_1004, 0x3_1008) }]);
+  });
+
+  // Each branch is read once, as it appears: a second ask with nothing new has nothing to say.
+  // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.checkedIDs
+  it("reads only the nodes that have appeared since the last pass", () => {
+    const corrupt = Uint8Array.from(volumeA);
+    const at = parseUefiImage(sourceOver(volumeA)).roots[0]?.children[0]?.header.start ?? 0;
+    corrupt[at] = (corrupt[at] ?? 0) ^ 0xff; // a byte of the file's GUID
+    open(corrupt);
+
+    expect([...verify().badChecksums]).toEqual([]); // the volume, still shut
+    expand([0]);
+    expect([...verify().badChecksums]).toEqual([["0.0", ["fileHeader"]]]);
+    expect(() => verify()).toThrow("no firmwareChecksums came back");
   });
 });
