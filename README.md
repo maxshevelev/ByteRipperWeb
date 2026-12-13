@@ -14,7 +14,7 @@ table, the Intel ME region — readable beside them.
 
 **[The website](https://maxshevelev.github.io/ByteRipper/)** shows it at work
 in short videos: comparing two dumps, updating microcode, a BIOS split across
-two chips. In English and Russian.
+two chips.
 
 ## Download
 
