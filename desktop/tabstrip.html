@@ -344,7 +344,11 @@
       .shut::after {
         transform: translate(-50%, -50%) rotate(-45deg);
       }
-      /* A dialog is up in the tab: the strip lies under its shade, and takes nothing. */
+      /* A dialog is up in the tab: the strip lies under its shade, and takes nothing. The shade is
+         the page's backdrop's; the system's window buttons are given it too (`tellOverlay`). */
+      body.modal {
+        --shade: rgb(0 0 0 / 0.35);
+      }
       body.modal #strip {
         pointer-events: none;
       }
@@ -352,7 +356,7 @@
         content: "";
         position: fixed;
         inset: 0;
-        background: rgb(0 0 0 / 0.35);
+        background: var(--shade);
       }
       .new.following {
         transition: none;
@@ -1111,10 +1115,13 @@
       const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
       // Drawn and read back as a pixel: a colour mixed in CSS computes to `color(srgb …)`, which
       // the system's window buttons do not take.
-      const hex = (color) => {
+      // Each colour is laid over the one before it.
+      const hex = (...colors) => {
         canvas.clearRect(0, 0, 1, 1);
-        canvas.fillStyle = color;
-        canvas.fillRect(0, 0, 1, 1);
+        for (const color of colors) {
+          canvas.fillStyle = color;
+          canvas.fillRect(0, 0, 1, 1);
+        }
         const [r, g, b] = canvas.getImageData(0, 0, 1, 1).data;
         return `#${[r, g, b].map((one) => one.toString(16).padStart(2, "0")).join("")}`;
       };
@@ -1122,7 +1129,14 @@
       const tellOverlay = () => {
         if (!document.documentElement.classList.contains("titled")) return;
         const style = getComputedStyle(titlebar);
-        const colors = { color: hex(style.backgroundColor), symbol: hex(style.color) };
+        // The buttons are the system's, over the page: a dialog's shade does not reach them, so
+        // their colours are sent already under it.
+        const shade = getComputedStyle(document.body).getPropertyValue("--shade").trim();
+        const under = shade === "" ? [] : [shade];
+        const colors = {
+          color: hex(style.backgroundColor, ...under),
+          symbol: hex(style.color, ...under),
+        };
         const key = `${colors.color} ${colors.symbol}`;
         if (key === toldOverlay) return;
         toldOverlay = key;
