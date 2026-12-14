@@ -18,3 +18,21 @@ test("every module the shell requires is packed", () => {
   const missing = [...required].filter((one) => !packed.has(one));
   assert.deepEqual(missing, []);
 });
+
+// The MIT licence and the notices of the work inside must accompany the built program: they are
+// put beside the executable, where Electron's own licence files are.
+test("the licence texts are put beside the program", () => {
+  const { extraFiles } = require("../package.json").build;
+  assert.deepEqual(
+    extraFiles.map((one) => one.to),
+    ["LICENSE.txt", "THIRD_PARTY_NOTICES.txt"]
+  );
+  for (const { from } of extraFiles) assert.ok(fs.existsSync(path.join(root, from)), from);
+});
+
+test("the notices name every package the app is built from", () => {
+  const notices = fs.readFileSync(path.join(root, "..", "THIRD_PARTY_NOTICES.md"), "utf8");
+  const { dependencies } = require("../../package.json");
+  const missing = Object.keys(dependencies).filter((one) => !notices.includes(one));
+  assert.deepEqual(missing, []);
+});

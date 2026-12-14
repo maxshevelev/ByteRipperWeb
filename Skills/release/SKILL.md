@@ -103,7 +103,8 @@ out when they have just run), then:
 
 - `npm run dist:win` in `desktop/` — x64 setup, portable `.exe` and `.zip`, with
   upstream's icon (`desktop/make-icon.py`); the script checks the icon is in
-  the executable. It is cross-built on the Mac and not signed.
+  the executable, and `LICENSE.txt` and `THIRD_PARTY_NOTICES.txt` beside it. A
+  dependency that ends up in a build gets its entry in `THIRD_PARTY_NOTICES.md`. It is cross-built on the Mac and not signed.
   The installer and the portable `.exe` are made with electron-builder's NSIS
   3.12 toolset (`toolsets.nsis` in `desktop/package.json`): its default, NSIS
   3.0.4, has an Intel-only `makensis`, which a Mac without Rosetta cannot run

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import appIcon from "@/assets/appIcon.png";
 import { L } from "@/core/localization/localization";
 import { aboutStore, hideAbout } from "@/state/aboutStore";
@@ -58,9 +59,43 @@ function Out({ href, children }: { readonly href: string; readonly children: Rea
 }
 
 /**
+ * One licence text, folded until it is asked for and fetched then. Nothing is shown in place of a
+ * text that could not be fetched but the folded line, which asks again when it is opened again.
+ *
+ * @web-only upstream's About panel names no licence
+ */
+function LicenceText({
+  title,
+  of,
+}: {
+  readonly title: string;
+  readonly of: "licence" | "notices";
+}) {
+  const [text, setText] = useState<string | undefined>(undefined);
+  const fetchText = () => {
+    if (text !== undefined) return;
+    void import("@/ui/shell/licenceTexts").then(
+      (texts) => setText(texts[of]),
+      () => {}
+    );
+  };
+  return (
+    <details
+      className="about-licence"
+      onToggle={(event) => {
+        if (event.currentTarget.open) fetchText();
+      }}
+    >
+      <summary>{title}</summary>
+      {text === undefined ? null : <pre>{text}</pre>}
+    </details>
+  );
+}
+
+/**
  * Help ▸ About ByteRipper: the app's icon, its name and version, where the
  * names it shows come from — which open-source projects contributed data, and
- * who makes them — and the copyright line. What upstream's standard About panel
+ * who makes them — the licences, and the copyright line. What upstream's standard About panel
  * says, in the same order.
  *
  * The version is this build's own: upstream's release plus this edition's build
@@ -102,6 +137,8 @@ export function AboutDialog() {
             </div>
           ))}
         </div>
+        <LicenceText title={L("License")} of="licence" />
+        <LicenceText title={L("Third-party notices")} of="notices" />
         <p className="about-copyright">Copyright © 2026</p>
       </div>
     </Dialog>

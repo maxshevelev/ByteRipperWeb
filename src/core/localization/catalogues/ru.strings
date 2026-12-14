@@ -1605,6 +1605,8 @@
 "About ByteRipper" = "О программе ByteRipper";
 "Version %1$@" = "Версия %1$@";
 "Data sources" = "Источники данных";
+"License" = "Лицензия";
+"Third-party notices" = "Лицензии сторонних компонентов";
 "credits|by" = "от";
 "The UEFI Structure tool's item types, NVRAM GUID constants and GUID-name catalogue (common/guids.csv)." = "Типы элементов инструмента «Структура UEFI», константы GUID для NVRAM и каталог соответствий GUID и имён (common/guids.csv).";
 "The ME Analyzer tool's reading of Intel ME/CSME firmware, and the databases it checks a dump against (MEA.dat, Huffman.dat), fetched as the project publishes them." = "Разбор прошивок Intel ME/CSME инструментом ME Analyzer и базы данных, по которым сверяется дамп (MEA.dat, Huffman.dat), загружаемые по мере их публикации проектом.";

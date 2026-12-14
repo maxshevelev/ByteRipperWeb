@@ -47,6 +47,16 @@
       "relayStandIn.cjs",
       "web/**/*"
     ],
+    "extraFiles": [
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "../THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.txt"
+      }
+    ],
     "win": {
       "target": [
         {

@@ -179,6 +179,10 @@ def check_windows(exe: Path) -> None:
     icon = upstream_repo() / ICON
     if icon.exists() and icon.read_bytes() not in exe.read_bytes():
         fail(f"{exe.name} does not carry upstream's icon")
+    for source, name in (("LICENSE", "LICENSE.txt"), ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.txt")):
+        beside = exe.parent / name
+        if not beside.exists() or beside.read_bytes() != (ROOT / source).read_bytes():
+            fail(f"{name} is not beside {exe.name}")
 
 
 def sha256(path: Path) -> str:
