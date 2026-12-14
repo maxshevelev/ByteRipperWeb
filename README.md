@@ -2,7 +2,7 @@
 
 **[Website](https://maxshevelev.github.io/ByteRipper/)** · **[Windows](#download)** · **[In the browser](https://maxshevelev.github.io/ByteRipperWeb/)** · **[macOS](https://github.com/maxshevelev/ByteRipper#download)**
 
-A hex editor for the repair bench, for Windows and in the browser. ByteRipper compares two BIOS or EC dumps byte by byte, shows what the firmware is made of, and lets you change it: the board's serial number, a microcode, a region taken from a working board. It is free, and its source code is public.
+A hex editor for the repair bench, for Windows and in the browser. ByteRipper compares two BIOS or EC dumps byte by byte, shows what the firmware is made of, and lets you change it: the board's serial number, a microcode, a region taken from a working board. It is free and open source.
 
 It grew out of bench work, so the comparison stays deliberately simple: the byte at offset N against the byte at offset N, nothing more. That is exactly the question a bench asks — *is this chip's content the same as the one that works?*
 
@@ -71,3 +71,7 @@ These projects are why a repair shop can work on modern firmware at all. Our dee
 ## Contributing
 
 The app is written in TypeScript and React. [CONTRIBUTING.md](CONTRIBUTING.md) describes the build, the checks and where the design is written down.
+
+## License
+
+[MIT](LICENSE). The work of others it contains is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
