@@ -370,6 +370,37 @@ textarea,
   font-weight: 600;
 }
 
+/* The browser edition's way to the installed one: the screen's one filled control. */
+.empty-state-download {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 11px 22px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.empty-state-download svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.empty-state-download:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.empty-state-download:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
 /* The newer build's line, under the version, in the hint's own size. */
 /* A workspace waiting for a click to reach its files, under the headline. */
 .empty-state-workspace {

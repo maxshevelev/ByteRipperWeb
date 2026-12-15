@@ -13,6 +13,7 @@ import {
 import { useStore } from "@/state/useStore";
 import { reopenWaitingWorkspace, workspaceRestoreStore } from "@/state/workspace/workspaceRestorer";
 import { appNameAndVersion } from "@/ui/shell/appVersion";
+import { desktopBridge } from "@/ui/shell/desktopMenu";
 import { bookmarkHeading, bookmarkRows, leftSection } from "@/ui/shell/emptyWindow";
 
 /**
@@ -78,6 +79,7 @@ export function EmptyState({
           @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.setUp
           @upstream ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.versionGap */}
       <p className="empty-state-version">{appNameAndVersion()}</p>
+      <DesktopDownload />
       {/* A hosted page is the newest release on its next load: nothing to offer. */}
       {updatesOffered() ? <NewerRelease /> : null}
       {/* The bottom: the marks and the release's own words. While there are
@@ -93,6 +95,43 @@ export function EmptyState({
         <ReleaseNotes />
       </div>
     </div>
+  );
+}
+
+/** The project's site: it opens in the visitor's language and has the downloads. */
+const PROJECT_SITE = "https://maxshevelev.github.io/ByteRipper/";
+
+/**
+ * The way from the browser's edition to the installed one: a link to the project's front page,
+ * where the downloads for both systems are. The browser restores no session, so every visit
+ * begins on this screen and passes it.
+ *
+ * @web-only the installed program has nothing to offer here
+ */
+export function DesktopDownload() {
+  if (desktopBridge() !== undefined) return null;
+  return (
+    <a
+      className="empty-state-download"
+      href={PROJECT_SITE}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={L("Open the ByteRipper website, where the downloads are")}
+    >
+      {/* help: shell.empty-state */}
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M8 2v8M4.5 6.8 8 10.3l3.5-3.5M2.5 13.5h11" />
+      </svg>
+      {L("Download for Windows and macOS")}
+    </a>
   );
 }
 
