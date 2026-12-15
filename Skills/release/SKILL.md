@@ -64,6 +64,26 @@ python3 Skills/release/scripts/release.py version --check  # or only check them
 python3 Skills/release/scripts/release.py build            # release/<version>/: the setup, the .exe, the .zip, SHA256SUMS(.sig)
 ```
 
+## The browser's edition alone
+
+When the owner wants the hosted page updated and no Windows build, the version
+is tagged and no GitHub release is made: the page is built from the newest
+`v*` tag, while the installed builds and the website's download buttons ask
+for the latest GitHub *release*, and so stay where they are.
+
+1. Steps 1 and 2 below, then `npm run check` and the help checks; no `build`,
+   no notes.
+2. The tag goes on a commit Pages has not deployed yet (see the end of step 6),
+   and is pushed together with it, so that the first run already sees it:
+   `git push --atomic origin main v<version>`.
+3. No `gh release create`. Check that the *Deploy to Pages* run has finished,
+   that the hosted page says "ByteRipper <version>", and that
+   `gh release list` still has the earlier release as the latest.
+
+The number is spent: the next release, Windows included, takes the next build
+number, and its notes cover everything since the last GitHub *release*, not
+since the last tag.
+
 ## Steps
 
 ### 1. Before anything
