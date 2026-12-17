@@ -101,6 +101,7 @@ M0 Scaffolding & benchmarks
                                                                  └─▶ M11 Settings & pattern library
                                                                        └─▶ M12 Hardening
                                                                              └─▶ M13 Help & languages
+                                                                                   └─▶ M14 Code-analysis client (shell)
 ```
 
 M5, M6 and M7 are independent of each other and can be reordered freely. M9 and
@@ -458,7 +459,31 @@ land with the first worker-built string that needs it (`LOCALIZATION.md`).
 
 ---
 
-## 18. Build and run
+## 18. Milestone 14 — The code-analysis client and the Code panel (desktop shell)
+
+The owner's decision of 2026-12-17: the desktop shell reads upstream's analysis
+server (`byteripper-server`, `/cas/v1`) and shows a module's code beside its
+bytes in a Code panel; the server stays upstream and the browser edition has
+none of it. The app never writes the store itself — a project keeps no
+analyses (upstream `934236ca`), and a review the agent publishes is the server
+writing on its behalf.
+
+The stages and their definitions of done are in
+`Design/CODE_ANALYSIS_CLIENT.md`, one gap each in `Design/GAPS.md` §1.11
+(G135–G144): the read model (pure, `src/core/codeAnalysis/`); the client and
+its read-only mirror in the shell's main process, reached by IPC; Settings ▸
+Code Analysis; the code badge; **Open with Code** and the panel's frame; the
+code pane; the rest of the reader; annotations on code; the agent's `code_*`
+and `ghidra_*` tools. Before the first page about the client, the help book
+learns to leave a page out of the browser's edition.
+
+M14 needs M8's tree, the fragment panels, the shell's agent service and M13's
+help and languages, which every stage writes its pages in; it needs nothing of
+M12.
+
+---
+
+## 19. Build and run
 
 ```bash
 npm install
@@ -473,7 +498,7 @@ Benchmark fixtures are real firmware dumps and are gitignored. Put at least one
 
 ---
 
-## 19. Staying level with ByteRipper
+## 20. Staying level with ByteRipper
 
 The macOS app keeps moving. Before starting a milestone that ports a module,
 and after finishing one:
@@ -489,7 +514,7 @@ in `Skills/port-from-byteripper/SKILL.md`.
 
 ---
 
-## 20. Open questions
+## 21. Open questions
 
 - **Session restore.** Handles kept in IndexedDB would let a reload offer
   yesterday's pair back with one permission click. Wanted, not before M4.

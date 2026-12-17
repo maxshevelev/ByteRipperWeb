@@ -34,6 +34,7 @@ cannot engineer around.
 | Offline | **Plain web page, no service worker for now** | The shop has network. A PWA is a later decision, and the one feature it would unlock (file-type association) is noted where it belongs. |
 | Workspace | **One workspace per browser tab. No in-app tabs, no window management.** | The desktop app's tabs and multi-window handling are its single most expensive UI subsystem. The browser already has tabs; a second comparison is a second browser tab. Dragging a pane by its header is ported, but only within the workspace the tab holds. A pane or a fragment panel can be sent to a new tab, by **Open in New Tab** in its menu, where the tabs share the session host (2026-10-23, `Design/FILE_SESSIONS.md`): the document goes on there, the tab it left keeps the rest. |
 | MVP scope | **Core plus all three firmware tools** | Parity with the desktop, including UEFI, FIT and ME Analyzer. Longest path, chosen deliberately. |
+| Code analysis | **A client of upstream's analysis server, and the Code panel — in the desktop shell only** (the owner's decision, 2026-12-17) | The server, its store and its Ghidra host stay upstream; the shell's main process reads the server and keeps a mirror, the page shows the code. A browser would need the server to answer CORS preflights over HTTPS and would hold the token in a page, so the browser edition has none of it. `Design/CODE_ANALYSIS_CLIENT.md`. |
 
 ## Feature inventory
 
@@ -148,7 +149,7 @@ How every part of the desktop app lands here. Four verdicts:
 | A row picked in a tool takes the dump to those bytes and draws the extent in the minimap | Same | |
 | Everything a tool writes goes through the editor's undo stack | Same | |
 | **UEFI Structure**: descriptor, regions, volumes, FFS files, sections, NVRAM, microcode, padding | Same | Port of `UEFIImage` (10.4k lines). |
-| An ITE EC image's parts, and a chip read's run-time data on the boards whose layout is known | Same | Port of `ECImage` and `ECRuntimeData` (upstream `03870f1b`). What of `ECImage` only the analysis server reads — the vectors' and the interrupt dispatch's layout for Ghidra (`ECLayout`), the flash references past the image — is dropped: the web edition has no analysis server, and the app never shows it. |
+| An ITE EC image's parts, and a chip read's run-time data on the boards whose layout is known | Same | Port of `ECImage` and `ECRuntimeData` (upstream `03870f1b`). What of `ECImage` only the analysis server reads — the vectors' and the interrupt dispatch's layout for Ghidra (`ECLayout`), the flash references past the image — is dropped: it is read on the server, for a review in Ghidra, and the app never shows it. |
 | Lazy tree reading, one tree shared by all three tools | Same | The reason a 32 MB image opens instantly; ports directly. |
 | Checksum verification during the build, Fix Checksum as an undoable edit | Same | |
 | CPU-visible addresses anchored at the reset vector | Same | |
@@ -162,6 +163,7 @@ How every part of the desktop app lands here. Four verdicts:
 | Copy summary as rich text | Adapted | Clipboard API writes `text/html` plus `text/plain`. The `text/plain` spelling cannot carry a weight at all, and the `text/html` one is a bare table with no styling of its own, so a status-toned value's bold does not travel with the copy as upstream's RTF carries it — the panel and its picture have it, the clipboard does not. |
 | Screenshot the summary as a picture | Same | Rendered to a canvas and downloaded, which is what a forum post needs anyway. |
 | `MEA.dat` / `Huffman.dat` databases, live-fetched as upstream publishes | Same | Same policy as the desktop: lazy, single-flight, no cache. See [Third-party data](#third-party-data). |
+| **Code panel**: a module's code beside its bytes, read from upstream's analysis server — the code badge on a TE/PE32 image, **Open with Code**, functions, listing, C, the agent's `code_*` and `ghidra_*` tools | Dropped in a browser; **the desktop shell will have it** | In stages (`Design/CODE_ANALYSIS_CLIENT.md`, `GAPS.md` G135–G144). The app never writes the store itself: a project keeps no analyses (upstream `934236ca`), and a review the agent publishes is the server writing on its behalf. The browser edition offers **Open Body** for an image, as today. |
 | The Agent window's tables drawn as the tool panels' (`AgentTableStyle`) | Adapted | Their font, row height and widths are the panels' at the default size — 13 px, upstream's 11-point widths scaled once — rather than following the zoom: the web's zoom is the browser's, and the hex font size, which a tool panel's text does follow, would push the window's fixed-width columns out of step. |
 
 ### Files, settings, system integration

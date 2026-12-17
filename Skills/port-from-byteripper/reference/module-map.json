@@ -21,10 +21,6 @@
       "why": "ByteRipper's website: its page, the films on it and the scripts that shoot and publish them. The web edition's own page is the app."
     },
     {
-      "prefix": "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift",
-      "why": "The agent's readings of the code store — the code-analysis service, which the web edition does not port for now (the owner's decision, 2026-12-10)."
-    },
-    {
       "prefix": "Packages/AgentDocuments/Package.resolved",
       "why": "Swift package pins; this repository's are in package-lock.json."
     },
@@ -250,87 +246,31 @@
     },
     {
       "prefix": "Packages/ByteRipperServer",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+      "why": "The analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md): the desktop shell is a client of it, and nothing of it runs here."
     },
     {
       "prefix": "Packages/CASService",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+      "why": "The analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md): the desktop shell is a client of it, and nothing of it runs here."
     },
     {
       "prefix": "Packages/HTTPService",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "Packages/CodeAnalysis",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "Packages/CodeView",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "Packages/GhidraHost",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "Packages/AnalysisProfiles",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "ByteRipperApp/Pane/CodeAnalysisStore",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "ByteRipperApp/Pane/CodeAnalysisLocation",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "ByteRipperApp/Pane/CodeBadge",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "ByteRipperApp/Pane/CodeServerIndicator",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "ByteRipperApp/Fragments/CodeScreenWiring",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "ByteRipperApp/Fragments/FragmentPanels+ChipRead",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables. The run-time data this file feeds to the Code panel's Data tab is shown in the web's UEFI tool panel instead (src/tools/uefi/uefiECRuntimeTables.ts)."
-    },
-    {
-      "prefix": "ByteRipperApp/Agent/AgentCodeTools",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "ByteRipperApp/Agent/AgentGhidraTools",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+      "why": "The analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md): the desktop shell is a client of it, and nothing of it runs here."
     },
     {
       "prefix": "Skills/ghidra-ec",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+      "why": "A Ghidra review skill: it drives the analysis server's Ghidra host, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17). The desktop shell only reads what a review publishes."
     },
     {
       "prefix": "Skills/ghidra-uefi",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+      "why": "A Ghidra review skill: it drives the analysis server's Ghidra host, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17). The desktop shell only reads what a review publishes."
     },
     {
       "prefix": "Skills/review-roles",
-      "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-    },
-    {
-      "prefix": "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeDetail",
-      "why": "The run-time data decoded through a module's published review (ECFlashDataDecoder); the web reads it with the built-in parser alone (uefiECRuntimeTables.ts). Read only with the code-analysis service, which the web does not port for now (the owner's decision, 2026-12-10)."
-    },
-    {
-      "prefix": "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests",
-      "why": "Tests of UEFIECRuntimeDetail. Read only with the code-analysis service, which the web does not port for now (the owner's decision, 2026-12-10)."
+      "why": "A Ghidra review skill: it drives the analysis server's Ghidra host, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17). The desktop shell only reads what a review publishes."
     },
     {
       "prefix": "INSTALL.md",
-      "why": "The first-install guide of upstream's analysis server (the code-analysis service, not ported: the owner's decision, 2026-12-10)."
+      "why": "The first-install guide of upstream's analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17)."
     },
     {
       "prefix": ".gitignore",
@@ -343,6 +283,10 @@
     {
       "prefix": "ByteRipperTests/HostedWindowHider",
       "why": "Keeps the hosted app test suite's windows off screen (bded5a74); the web's suites draw nothing on screen."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/byteripper-cas",
+      "why": "The store's command-line tool, run on the server's own directory. The analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md): the desktop shell is a client of it, and nothing of it runs here."
     }
   ],
   "modules": [
@@ -536,9 +480,9 @@
         "Packages/Find/Tests/FindTests/FindIndexerTests.swift#TextContent.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
         "Packages/Find/Tests/FindTests/FindIndexerTests.swift#Gate.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
         "Packages/Find/Tests/FindTests/FindIndexerTests.swift#Activity.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
-        "Packages/Find/Sources/Find/TextFindContent.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/Find/Sources/Find/TextCorpusSearch.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/Find/Tests/FindTests/TextFindContentTests.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "Packages/Find/Sources/Find/TextFindContent.swift#*": "later — the code-analysis client, desktop shell only (G141)",
+        "Packages/Find/Sources/Find/TextCorpusSearch.swift#*": "later — the code-analysis client, desktop shell only (G141)",
+        "Packages/Find/Tests/FindTests/TextFindContentTests.swift#*": "later — the code-analysis client, desktop shell only (G141)"
       }
     },
     {
@@ -747,8 +691,8 @@
         ]
       },
       "unported": {
-        "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingANodePathOpensOnlyItsAncestors": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the overload that opens a node's path serves only the code badge",
-        "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingAnImpossiblePathAnswersNil": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the overload that opens a node's path serves only the code badge",
+        "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingANodePathOpensOnlyItsAncestors": "later — the code-analysis client, desktop shell only (G135–G144): the overload that opens a node's path serves only the code badge",
+        "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingAnImpossiblePathAnswersNil": "later — the code-analysis client, desktop shell only (G135–G144): the overload that opens a node's path serves only the code badge",
         "Packages/UEFIImage/Sources/UEFIImage/UEFINode.swift#NodeID.init": "n/a — an object literal; there is nothing to construct",
         "Packages/UEFIImage/Tests/UEFIImageTests/AcerDMIStoreTests.swift#AcerDMIStoreTests.testTheTreeFindsTheStoreWhereverItLies": "later — a LazyUEFITree over the real tree: the worker's DMI-store resolution is covered for no vendor yet",
         "Packages/UEFIImage/Tests/UEFIImageTests/AcerDMIStoreTests.swift#AcerDMIStoreTests.size": "n/a — test scaffolding",
@@ -926,7 +870,7 @@
         "src/firmware/testing/ecImages.ts"
       ],
       "status": "ported",
-      "note": "An embedded controller's firmware image as bytes (upstream 03870f1b): the ITE NDS32 family's profile, the image recognised by its signature in either form, its extent read off the reset code's .data copy (or the last written byte), its identity hash with the byte the EC rewrites normalised, whether the slice is a chip read, and the parts the UEFI tree shows under it. NDS32Decode is the few instructions those walks need. The SHA-256 is the ME port's synchronous one (src/firmware/me/crypto/digest.ts). Swift's throwing init is a union here (readECFirmware), with ecFirmwareOf for upstream's `try?`. Left out: what only the analysis server reads — ECLayout and the flash references past the extent. Upstream's tests run over real images an environment variable names (GHIDRA_EC_MODULE, EC_D711_SPI, EC_D711_CHIP) and skip without them, as they do there. Must stay level with upstream (the owner's decision, 2026-12-10): it is the deterministic parser, not the analysis service; what moved from it to CodeAnalysis (77624836, the IT83xx register and interrupt lists) goes with the service. ITE's 8051 family (9fdc5a88: ITE_8051, the code banking, architecture and resetOpcode) ported 2026-12-10 (G131).",
+      "note": "An embedded controller's firmware image as bytes (upstream 03870f1b): the ITE NDS32 family's profile, the image recognised by its signature in either form, its extent read off the reset code's .data copy (or the last written byte), its identity hash with the byte the EC rewrites normalised, whether the slice is a chip read, and the parts the UEFI tree shows under it. NDS32Decode is the few instructions those walks need. The SHA-256 is the ME port's synchronous one (src/firmware/me/crypto/digest.ts). Swift's throwing init is a union here (readECFirmware), with ecFirmwareOf for upstream's `try?`. Left out: what only the analysis server reads — ECLayout and the flash references past the extent. Upstream's tests run over real images an environment variable names (GHIDRA_EC_MODULE, EC_D711_SPI, EC_D711_CHIP) and skip without them, as they do there. Must stay level with upstream (the owner's decision, 2026-12-10): it is the deterministic parser, not the analysis service; what moved from it to CodeAnalysis (77624836, the IT83xx register and interrupt lists) goes with the code-analysis client (G141). ITE's 8051 family (9fdc5a88: ITE_8051, the code banking, architecture and resetOpcode) ported 2026-12-10 (G131).",
       "files": {
         "Packages/ECImage/Sources/ECImage/ECChipFamily.swift": "src/firmware/ecImage/ecChipFamily.ts",
         "Packages/ECImage/Sources/ECImage/ECFirmware.swift": "src/firmware/ecImage/ecFirmware.ts",
@@ -1349,7 +1293,7 @@
         "Packages/PartCodec/Tests/PartCodecTests/PartCodecTests.swift": "src/core/parts/partCodec.test.ts"
       },
       "unported": {
-        "Packages/PartCodec/Sources/PartCodec/PartCodec.swift#PartBadge.symbolName": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "Packages/PartCodec/Sources/PartCodec/PartCodec.swift#PartBadge.symbolName": "later — the code-analysis client, desktop shell only (G139)"
       }
     },
     {
@@ -1520,53 +1464,53 @@
         "Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift": "src/tools/uefi/uefiECFacts.test.ts"
       },
       "unported": {
-        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.OpenChoice": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.openChoice": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.offersBodyOpen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.codePartName": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.codeModule": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.ModuleFileMarks": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.ModuleFileMarks.codeModule": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.ModuleFileMarks.origin": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.ModuleFileMarks.summaryImage": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.moduleFileMarks": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.moduleFile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.origin": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.summaryImage": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.help": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the (i) and its links on a field are the EC run-time data's review words",
-        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.links": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the (i) and its links on a field are the EC run-time data's review words",
-        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.Link": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the (i) and its links on a field are the EC run-time data's review words",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.codeAnalysisRoot": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.makeTitleStatus": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.useDefaultCodeAnalysisStore": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeAnalysisNodes": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecRuntimeStates": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the run-time data read through the image's review",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.moduleSummaryPopover": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.openCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.showModuleSummary": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.moduleSummaryPopover": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onModuleInfo": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCodeAt": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.showModuleSummary": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.titleStatus": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the analysis server's cloud after the image's name",
+        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.OpenChoice": "later — the code-analysis client, desktop shell only (G139)",
+        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.openChoice": "later — the code-analysis client, desktop shell only (G139)",
+        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.offersBodyOpen": "later — the code-analysis client, desktop shell only (G139)",
+        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.codePartName": "later — the code-analysis client, desktop shell only (G139)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.codeModule": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.ModuleFileMarks": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.ModuleFileMarks.codeModule": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.ModuleFileMarks.origin": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.ModuleFileMarks.summaryImage": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.moduleFileMarks": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.moduleFile": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.origin": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.summaryImage": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.help": "later — the code-analysis client, desktop shell only (G135–G144): the (i) and its links on a field are the EC run-time data's review words",
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.links": "later — the code-analysis client, desktop shell only (G135–G144): the (i) and its links on a field are the EC run-time data's review words",
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.Link": "later — the code-analysis client, desktop shell only (G135–G144): the (i) and its links on a field are the EC run-time data's review words",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.codeAnalysisRoot": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.makeTitleStatus": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.useDefaultCodeAnalysisStore": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeAnalysisNodes": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecRuntimeStates": "later — the code-analysis client, desktop shell only (G135–G144): the run-time data read through the image's review",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.moduleSummaryPopover": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.openCode": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.showModuleSummary": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.moduleSummaryPopover": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onModuleInfo": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCode": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCodeAt": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.showModuleSummary": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.titleStatus": "later — the code-analysis client, desktop shell only (G135–G144): the analysis server's cloud after the image's name",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.redrawRows": "n/a — AppKit outline mechanics: a zoom step here re-renders the rows React holds, and the open rows are state that a zoom does not touch",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.rowNameForTesting": "n/a — test scaffolding",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.treeMenuForTesting": "n/a — test scaffolding",
-        "Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAnAnalyzedImageOpensWithCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAContainerKeepsItsOwnOpenChoice": "code-analysis service, not ported (the owner's decision, 2026-12-10) — what the test guards is the open choice beside Open with Code",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAContainerOfModulesWearsNoCircle": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testModuleFileMarksForTheWholeTreeAgreeWithEachRow": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAModuleFileKeepsItsBadgeOpenOrShut": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAModuleFileShowsItsLeastReviewedImage": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testASectionInAModuleFileWearsNothing": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAVolumeWearsNoBadgeForWhatItHolds": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAnAnalyzedImageWearsTheCodeBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAnImageWithoutAnAnalysisWearsNoCodeBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheBadgeIsFilledAsFarAsTheReviewHasGot": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheImageItselfKeepsItsOwnBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheModuleFileOfADescribedModuleWearsTheInfoButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheOriginStandsOnlyOnTheModuleFile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAnAnalyzedImageOpensWithCode": "later — the code-analysis client, desktop shell only (G139)",
+        "Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAContainerKeepsItsOwnOpenChoice": "later — the code-analysis client, desktop shell only (G139): what the test guards is the open choice beside Open with Code",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAContainerOfModulesWearsNoCircle": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testModuleFileMarksForTheWholeTreeAgreeWithEachRow": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAModuleFileKeepsItsBadgeOpenOrShut": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAModuleFileShowsItsLeastReviewedImage": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testASectionInAModuleFileWearsNothing": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAVolumeWearsNoBadgeForWhatItHolds": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAnAnalyzedImageWearsTheCodeBadge": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAnImageWithoutAnAnalysisWearsNoCodeBadge": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheBadgeIsFilledAsFarAsTheReviewHasGot": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheImageItselfKeepsItsOwnBadge": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheModuleFileOfADescribedModuleWearsTheInfoButton": "later — the code-analysis client, desktop shell only (G138)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheOriginStandsOnlyOnTheModuleFile": "later — the code-analysis client, desktop shell only (G138)",
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentNodeData.swift#UEFIAgentNodeData.Bytes*": "n/a — a plain record here (`NodeBytes`)",
         "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.first": "n/a — test scaffolding",
         "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.second": "n/a — test scaffolding",
@@ -1595,7 +1539,7 @@
         "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.end": "n/a — test scaffolding",
         "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.bytes": "n/a — test scaffolding",
         "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.pushed": "n/a — test scaffolding",
-        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.testTheCodePanelOutlineIsTheImagesFileExpression": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.testTheCodePanelOutlineIsTheImagesFileExpression": "later — the code-analysis client, desktop shell only (G143)",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift#UEFIHPDMIDetailTests.serial": "n/a — test scaffolding",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift#UEFIHPDMIDetailTests.utf16": "n/a — test scaffolding",
         "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift#UEFIHPDMIDetailTests.mud": "n/a — test scaffolding",
@@ -1688,13 +1632,13 @@
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place.address": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place.followHint": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
-        "Modules/UEFITool/Sources/UEFITool/UEFICodeCandidates.swift#UEFICodeCandidates.*": "n/a — which nodes are code-analysis modules and their identity: the code-analysis service, which the web does not port (the owner's decision, 2026-12-10). Only `isECImage` is ported, for the EC image row's (i) (uefiECFacts.ts)",
-        "Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests.*": "n/a — the scan for analysed modules: the code-analysis service, which the web does not port. Only `testAnECImageRowWearsItsInfoAndFacts` is ported (uefiECFacts.test.ts)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.offersCode": "n/a — whether **Open with Code** is offered: the web has no code-analysis service, so it never is",
+        "Modules/UEFITool/Sources/UEFITool/UEFICodeCandidates.swift#UEFICodeCandidates.*": "later — the code-analysis client, desktop shell only (G138): which nodes are code-analysis modules and their identity. Only `isECImage` is ported, for the EC image row's (i) (uefiECFacts.ts)",
+        "Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests.*": "later — the code-analysis client, desktop shell only (G138): the scan for analysed modules. Only `testAnECImageRowWearsItsInfoAndFacts` is ported (uefiECFacts.test.ts)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.offersCode": "later — the code-analysis client, desktop shell only (G139): whether **Open with Code** is offered",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.isShown": "n/a — a test seam; the popover is rendered while its owner's state holds it",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.popoverDidClose": "n/a — AppKit lets go of the content when the popover closes; React drops the component",
         "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.followHint": "n/a — the link's words are chosen by the table that draws it (`ToolDetail.tsx`), from the target's kind",
-        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.code": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.code": "later — the code-analysis client, desktop shell only (G135–G144)"
       }
     },
     {
@@ -2198,41 +2142,41 @@
         "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.park": "n/a — React renders a surface's bar where the surface is, while it is open; there is no view to keep in the hierarchy between shows",
         "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.findAgain": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
         "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.returnsFocusTo": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
-        "ByteRipperApp/Search/FindBarView.swift#FindBarView.profile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/FindBarView.swift#FindBarView.wholeWordRule": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/FindBarView.swift#FindBarView.wordButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.profile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.recordFoundCodeSearch": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.storedWholeWord": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.syncWordButtonAppearance": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wholeWordKey": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wholeWordRule": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wordButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.setUpWordButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wordToggled": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.applyProfile": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.recentsOnlyMenu": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeMenuHeader": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeRecentPicked": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.clearCodeRecents": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeSearchToRecord": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.Request.text": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.contentChanged": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.navigatorQuery": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchedCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showSearchInFunctions": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.stageCodeSelection": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.place": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.shownIn": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.runCodeSearch": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.navigatorQueryRow": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchTabPane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.attachCodeSearch": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showInSearchTabField": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchAllFunctions": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/FindBarProfile.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/WholeWordGlyph.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Search/CodeFindHistoryStore.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Search/FindBarView.swift#FindBarView.profile": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/FindBarView.swift#FindBarView.wholeWordRule": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/FindBarView.swift#FindBarView.wordButton": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.profile": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.recordFoundCodeSearch": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.storedWholeWord": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.syncWordButtonAppearance": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wholeWordKey": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wholeWordRule": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wordButton": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.setUpWordButton": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wordToggled": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.applyProfile": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.recentsOnlyMenu": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeMenuHeader": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeRecentPicked": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.clearCodeRecents": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeSearchToRecord": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.Request.text": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.contentChanged": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.navigatorQuery": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchedCode": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showSearchInFunctions": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.stageCodeSelection": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.place": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.shownIn": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.runCodeSearch": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.navigatorQueryRow": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchTabPane": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.attachCodeSearch": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showInSearchTabField": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchAllFunctions": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/FindBarProfile.swift#*": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/WholeWordGlyph.swift#*": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Search/CodeFindHistoryStore.swift#*": "later — the code-analysis client, desktop shell only (G141)",
         "ByteRipperApp/Search/FindBarView.swift#FindBarView.findAllButtonForTests": "n/a — a test accessor",
         "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.findPasteboardWatch": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
         "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.findPasteboardChanged": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history"
@@ -2596,21 +2540,21 @@
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.annotationsChanged": "n/a — the pane subscribes to the annotation store",
         "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerHeight": "n/a — the stylesheet's height of the pane header; nothing here zooms a window to fit its content",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.font": "n/a — the stylesheet's font on .part-badge, one size wherever the badge stands",
-        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.hidesCloseButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.restoreHeader": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.setHeaderAccessory": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessory": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessoryGap": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.columnHeaderAtTop": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeWidth": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeEdge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.clearCodeRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.focusCodeRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.onSelectionObserved": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.panelBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.point": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pointedRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.codeRangeZoneID": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.hidesCloseButton": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.restoreHeader": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.setHeaderAccessory": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessory": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessoryGap": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.columnHeaderAtTop": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeWidth": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeEdge": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.clearCodeRange": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.focusCodeRange": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.onSelectionObserved": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.panelBadge": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.point": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pointedRange": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.codeRangeZoneID": "later — the code-analysis client, desktop shell only (G135–G144)"
       }
     },
     {
@@ -2729,9 +2673,9 @@
         "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.view": "n/a — AppKit host of the controls; a tool renders `ToolPatternQueryControls` and asks `toolPatternAttempts`",
         "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
-        "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isPart": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.openCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Tools/ToolController.swift#ToolController.allowsSelection": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isPart": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.openCode": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Tools/ToolController.swift#ToolController.allowsSelection": "later — the code-analysis client, desktop shell only (G135–G144)"
       }
     },
     {
@@ -2914,25 +2858,25 @@
         "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.shownCommands": "n/a — a hook for upstream's AppKit UI tests",
         "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.shownShortcut": "n/a — a hook for upstream's AppKit UI tests",
         "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift#ShortcutsSettingsViewController.statusText": "n/a — a hook for upstream's AppKit UI tests",
-        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.allFontFamilies": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.codeLineSpacing": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.codeLineSpacingRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentFontFamily": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffset": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffsetRange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSizeOffset": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSpacing": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingSlider": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontPopup": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeStepper": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeValueLabel": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingValueLabel": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingChanged": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontChanged": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeChanged": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisController": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisItemID": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.allFontFamilies": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.codeLineSpacing": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.codeLineSpacingRange": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentFontFamily": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffset": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffsetRange": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSizeOffset": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSpacing": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingSlider": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontPopup": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeStepper": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeValueLabel": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingValueLabel": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingChanged": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontChanged": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeChanged": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisController": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisItemID": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#*": "later — the code-analysis client, desktop shell only (G137)",
         "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.layout": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
         "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.updateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
         "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.wantsUpdateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
@@ -3325,7 +3269,7 @@
       "unported": {
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFITestImage.nested": "n/a — test scaffolding",
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testAZoomStepKeepsTheOpenRowsAndRedrawsThemAtTheNewSize": "n/a — AppKit outline mechanics: a zoom step re-renders the rows React holds, and the open rows are state a zoom does not touch",
-        "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testCopyNameCopiesTheRowsNameAndTheTitleWearsTheServerSign": "later — an app flow test; the port has no component or end-to-end test for it yet; the server sign half is the code-analysis service's, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testCopyNameCopiesTheRowsNameAndTheTitleWearsTheServerSign": "later — an app flow test; the port has no component or end-to-end test for it yet; the server sign half waits on the code-analysis client (G137)",
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testTheDetailIsFoldedUntilARowIsSelected": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests": "n/a — test scaffolding",
         "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testTheCreditsNameEveryProjectAndItsAuthor": "n/a — the About panel; the credits are in the README",
@@ -5525,28 +5469,28 @@
         "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testDefaultKeepsTheKeysTheMenuAlwaysHad": "n/a — upstream's menu bar read back; the web's table is the catalogue, tested in keyBindings.test.ts",
         "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testEveryCommandOfTheBarHasAnIdentifier": "later — G24: the command menu is built by a component, with no test that renders it",
         "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testThePaneHeaderMenuShowsTheProfilesKeys": "later — G24: the command menu is built by a component, with no test that renders it",
-        "ByteRipperTests/PaneViewModelTests.swift#PaneViewModelTests.testACodeFunctionIsAFocusedZoneNotASelection": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAFunctionMarkedNewShowsTheComparisonItStandsFor": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAPlateSaysWhyAFunctionIsNewWhenTheCodeDidNotChange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabFollowsARepublishedReading": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelComesBackAtTheLatestReading": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testNewMarksComeBackAfterARestart": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAWorkspaceKeepsWhereEachFunctionWasLeft": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelInTheDockOffersTheComparisonsATabDoes": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testCodePanelComesBackAsCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabComesBackAsCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabsSearchesComeBack": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testACodePartOpensReadOnlyWithItsPane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testBackFromAUseInAnotherFunctionReturns": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnotherRecipeRedrawsTheSamePanel": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAgentReadsTheCodeArtifact": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectCarriesItsCodeAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectKeepsWhereEachFunctionWasLeft": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/ProjectTests.swift#ProjectTests.testARepublishedReadingIsBundledAgain": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/PaneHeaderIconTests.swift#PaneHeaderIconTests.testTheAccessoryStandsBeforeThePanelsButtons": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperTests/WorkspaceSearchPlacesTests.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperTests/PaneViewModelTests.swift#PaneViewModelTests.testACodeFunctionIsAFocusedZoneNotASelection": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAFunctionMarkedNewShowsTheComparisonItStandsFor": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAPlateSaysWhyAFunctionIsNewWhenTheCodeDidNotChange": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabFollowsARepublishedReading": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelComesBackAtTheLatestReading": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testNewMarksComeBackAfterARestart": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAWorkspaceKeepsWhereEachFunctionWasLeft": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelInTheDockOffersTheComparisonsATabDoes": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testCodePanelComesBackAsCode": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabComesBackAsCode": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabsSearchesComeBack": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testACodePartOpensReadOnlyWithItsPane": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testBackFromAUseInAnotherFunctionReturns": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnotherRecipeRedrawsTheSamePanel": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAgentReadsTheCodeArtifact": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectCarriesItsCodeAnalyses": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectKeepsWhereEachFunctionWasLeft": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperTests/ProjectTests.swift#ProjectTests.testARepublishedReadingIsBundledAgain": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperTests/PaneHeaderIconTests.swift#PaneHeaderIconTests.testTheAccessoryStandsBeforeThePanelsButtons": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperTests/WorkspaceSearchPlacesTests.swift#*": "later — the code-analysis client, desktop shell only (G141)",
         "ByteRipperTests/FileChangeWatcherTests.swift#FileChangeWatcherTests.testAWatcherLetGoClosesItsFile": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperTests/FileChangeWatcherTests.swift#FileChangeWatcherTests.testRebindClosesTheOldFileAndKeepsTheNew": "n/a — a browser cannot watch a file on disk for changes",
         "ByteRipperTests/DropFocusTests.swift#DropFocusTests.testADragInsideTheAppChangesNothing": "n/a — a page hears a drag of its own as one of its own kinds (`dragCarried`), never as files, so there is no source to tell apart; `takeDropFocus` is called on file drops only",
@@ -5964,22 +5908,22 @@
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.contentSplit": "n/a — AppKit split furniture: the web lays the surface out in CSS",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.paneHost": "n/a — AppKit split furniture: the web lays the surface out in CSS",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.panesPaneIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeFitHeight": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeScreen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeScreenView": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreRootObserver": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreWatcher": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.findInFunctions": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.hasCodeScreen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.heldCodeScreens": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapAllowed": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapVisibleBeforeCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevision": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevisionChange": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.toolSelectionAllowed": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptPanel": "n/a — a panel's screen (`PanelContent`) differs from its pane only for a code screen, which is not ported (the owner's decision, 2026-12-10); a panel's pane arrives through `adoptPane` and a copy through `openDuplicate`, as before",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy": "n/a — a panel's screen (`PanelContent`) differs from its pane only for a code screen, which is not ported (the owner's decision, 2026-12-10); a panel's pane arrives through `adoptPane` and a copy through `openDuplicate`, as before"
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeFitHeight": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeScreen": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeScreenView": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreRootObserver": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreWatcher": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.findInFunctions": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.hasCodeScreen": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.heldCodeScreens": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapAllowed": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapVisibleBeforeCode": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevision": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevisionChange": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.toolSelectionAllowed": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#*": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptPanel": "later — the code-analysis client, desktop shell only (G139): a panel's screen (`PanelContent`) differs from its pane only for a code screen; a panel's pane arrives through `adoptPane` and a copy through `openDuplicate`, as before",
+        "ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy": "later — the code-analysis client, desktop shell only (G139): a panel's screen (`PanelContent`) differs from its pane only for a code screen; a panel's pane arrives through `adoptPane` and a copy through `openDuplicate`, as before"
       },
       "files": {
         "ByteRipperApp/Window/MainViewController.swift": "src/ui/shell/AppShell.tsx",
@@ -6262,43 +6206,43 @@
         "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#*": "n/a — AppKit view mechanics: one view per row, measured and drawn by hand, with its own selection and its own accessibility. The browser lays out, draws and selects the text of a table itself; what is left of it — a link only from its cell, the folded rows built when opened, and the copy with a tab between cells — is in `ToolDetail.tsx` and `detailCopy.ts`",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.init": "n/a — an object literal",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Link*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo.links": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTableTarget*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Link*": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo.links": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTableTarget*": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableBlock.swift#*": "n/a — AppKit view mechanics: a table's heading and the note under it are the table's own markup in `ToolDetail.tsx`",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.links": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.onLink": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.footer": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.linkClicked": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.action": "n/a — its one user is Go to Function or Open with Code, the code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.links": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.onLink": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.footer": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.linkClicked": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.action": "later — the code-analysis client, desktop shell only (G135–G144): its one user is Go to Function or Open with Code",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.FlippedClip*": "n/a — AppKit: a clip view that starts at the top; a browser's box scrolls from its top",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoResponder*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.init": "code-analysis service, not ported (the owner's decision, 2026-12-10): the module summary's (i); the web's row wears the EC image's alone (`ECImageInfoMark`)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoResponder*": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.init": "later — the code-analysis client, desktop shell only (G135–G144): the module summary's (i); the web's row wears the EC image's alone (`ECImageInfoMark`)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.tag": "n/a — AppKit: a tag that finds the button in a recycled cell; the web's (i) is a component of its row",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummary*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelOriginBadge.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummary*": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelOriginBadge.swift#*": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelToolTips.swift#*": "n/a — AppKit shows a covered view's tooltip as if nothing lay over it; a browser's `title` shows only for the element the pointer is on",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/CodeReadinessDisplay.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.CodeReadiness*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.codeBadgeSymbol": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.codeReadiness": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.isCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.CodeReadiness*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.origin": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#CodePartOpening*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAFailedLoadSaysWhyAndCannotOpen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testALongSummaryKeepsThePopoversMargins": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/CodeReadinessDisplay.swift#*": "later — the code-analysis client, desktop shell only (G141)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.CodeReadiness*": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.codeBadgeSymbol": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.codeReadiness": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.isCode": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.CodeReadiness*": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.origin": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#CodePartOpening*": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAFailedLoadSaysWhyAndCannotOpen": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testALongSummaryKeepsThePopoversMargins": "later — the code-analysis client, desktop shell only (G138)",
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testARowCoveredByAPanelSaysNothing": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testEachCategoryHasItsWord": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheBadgeOnAModuleFileSaysItIsTheModule": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheCodeBadgeStandsAfterTheName": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonComesAfterTheOriginAndAsksTheResponderChain": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testEachCategoryHasItsWord": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheBadgeOnAModuleFileSaysItIsTheModule": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheCodeBadgeStandsAfterTheName": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonComesAfterTheOriginAndAsksTheResponderChain": "later — the code-analysis client, desktop shell only (G138)",
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonKeepsItsImageWhenTheStyleIsHandedAgain": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheOriginIsAFramedWordAfterTheCodeBadge": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testThePopoversActionIsTheDefaultButton": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheReadinessCircleFollowsTheSetting": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheSummaryPopoverShowsProgressUntilItsPartsAreLoaded": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.symbolName": "code-analysis service, not ported (the owner's decision, 2026-12-10): the code glyph on a Code badge"
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheOriginIsAFramedWordAfterTheCodeBadge": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testThePopoversActionIsTheDefaultButton": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheReadinessCircleFollowsTheSetting": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheSummaryPopoverShowsProgressUntilItsPartsAreLoaded": "later — the code-analysis client, desktop shell only (G138)",
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.symbolName": "later — the code-analysis client, desktop shell only (G139): the code glyph on a Code badge"
       },
       "files": {
         "Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift": "src/tools/zone.ts",
@@ -6432,27 +6376,27 @@
         "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentPillView.layout": "n/a — AppKit layer drawing: the dock's and the pills' shadows, places and theme colours are the stylesheet's (.fragment-dock, .fragment-pill, --pill-folded), which a theme switch cannot zero",
         "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentPillView.viewDidChangeEffectiveAppearance": "n/a — AppKit layer drawing: the dock's and the pills' shadows, places and theme colours are the stylesheet's (.fragment-dock, .fragment-pill, --pill-folded), which a theme switch cannot zero",
         "ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelView.shadowOpacity": "n/a — the stylesheet's box-shadow on .fragment-panel",
-        "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformIsTransform": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformSymbol": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeManifests": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanel": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanes": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeScreen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.content": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontCodePane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontIsCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.reopenAsCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.codePane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/PanelContent.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels+ChipRead.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformIsTransform": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformSymbol": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeManifests": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePane": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanel": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanes": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeScreen": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.content": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontCodePane": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontIsCode": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.reopenAsCode": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.codePane": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/PanelContent.swift#*": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels+ChipRead.swift#*": "later — the code-analysis client, desktop shell only (G141)",
+        "ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#*": "later — the code-analysis client, desktop shell only (G141)",
         "ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelHost.coverToolTips": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
         "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
         "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip.*": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel"
@@ -6483,8 +6427,8 @@
         "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*PaneIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS",
         "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.host": "n/a — a surface is an id the stores are keyed by, not an object with an owner",
         "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*": "n/a — AppKit split furniture and the accessors over it: the web lays the surface out in CSS and keys its stores by SurfaceId",
-        "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.shownCodePane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.findMade": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.shownCodePane": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.findMade": "later — the code-analysis client, desktop shell only (G135–G144)"
       }
     },
     {
@@ -6588,8 +6532,8 @@
         "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.id": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
         "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.summary": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
         "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.title": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
-        "Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.codeAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.codePanel": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.codeAnalyses": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.codePanel": "later — the code-analysis client, desktop shell only (G135–G144)"
       }
     },
     {
@@ -6654,10 +6598,10 @@
         "Packages/HelpUI/Sources/HelpUI/HelpPopoverController.swift#HelpPopoverController.isShown": "n/a — whether the NSPopover is on screen; the web's popover is on screen exactly while its owner renders it",
         "Packages/HelpUI/Sources/HelpUI/HelpPopoverController.swift#HelpPopoverController.followsZoom": "n/a — whether the Zoom observer is held, for upstream's tests; there is no observer here (`textSizeDidChange`)",
         "Packages/HelpUI/Tests/HelpUITests/HelpUITests.swift#HelpBodyViewTests.testTheContentHeightFollowsTheText": "n/a — tests `HelpBodyView.contentHeight` and `textInset`, which the browser's layout stands for (above)",
-        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol*": "code-analysis service, not ported (the owner's decision, 2026-12-10): the Code panel's title-bar help and close buttons",
-        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.greyCircle": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol.*": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol*": "later — the code-analysis client, desktop shell only (G135–G144): the Code panel's title-bar help and close buttons",
+        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.greyCircle": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol.*": "later — the code-analysis client, desktop shell only (G135–G144)"
       }
     },
     {
@@ -6742,14 +6686,14 @@
       "unported": {
         "Packages/AgentKit/Sources/AgentKit/UnixSocket.swift#*": "n/a — the socket is the shell's: Node's net module, a named pipe on Windows (desktop/main.cjs)",
         "Packages/AgentKit/Tests/AgentKitTests/UnixSocketTests.swift#*": "n/a — tests UnixSocket",
-        "Packages/AgentKit/Sources/AgentKit/AgentContent.swift#*": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentServer.content": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.pending": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.startContent": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.answer": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.finishContent": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testALegacyClientIsToldOfPromptsAndResourcesAndReadsThem": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAModernClientDiscoversPromptsAndResourcesAndMayKeepTheLists": "n/a — prompts and resources, which only the review kit fills: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "Packages/AgentKit/Sources/AgentKit/AgentContent.swift#*": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+        "Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentServer.content": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.pending": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.startContent": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.answer": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+        "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.finishContent": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+        "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testALegacyClientIsToldOfPromptsAndResourcesAndReadsThem": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+        "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAModernClientDiscoversPromptsAndResourcesAndMayKeepTheLists": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
         "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAServerWithoutContentHasNoPromptsAndNoResources": "n/a — a server without content is the only kind here, and a prompts or resources request is an unknown method to it, as to any",
         "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#Kit*": "n/a — the prompts-and-resources fixture",
         "Packages/AgentKit/Sources/AgentKit/RelayStandIn.swift#RelayStandIn.Lists*": "n/a — the app offers the tools list alone, so the stand-in has one list and no set of them",
@@ -6888,17 +6832,17 @@
         "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.keyTab": "n/a — one workspace per browser tab (D11): there is no controller of a tab to name",
         "ByteRipperApp/Agent/AgentService.swift#AgentService.socketPath": "n/a — the endpoint is the shell's (desktop/agent-endpoint.cjs)",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentTableStyle.cell": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
-        "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code*": "n/a — an annotation on a module's code: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.code": "n/a — an annotation on a module's code: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.refreshCodeNames": "n/a — the names of a code annotation: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.readHost": "n/a — `AgentDocument`'s, of the AgentDocuments package the code tools share with the analysis server: code-analysis service, not ported (the owner's decision, 2026-12-10); a place's host is `AgentModuleTools.hostFor`",
-        "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.documents": "n/a — `AgentDocumentSet`'s, of the AgentDocuments package: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.resolve": "n/a — `AgentDocumentSet`'s, of the AgentDocuments package: code-analysis service, not ported (the owner's decision, 2026-12-10); the web's tools name a document through `AgentDesk.placeNamed`",
+        "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code*": "later — the code-analysis client, desktop shell only (G142): an annotation on a module's code",
+        "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.code": "later — the code-analysis client, desktop shell only (G142): an annotation on a module's code",
+        "ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.refreshCodeNames": "later — the code-analysis client, desktop shell only (G142): the names of a code annotation",
+        "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.readHost": "later — the code-analysis client, desktop shell only (G143): `AgentDocument`'s, of the AgentDocuments package the code tools share with the analysis server; until then a place's host is `AgentModuleTools.hostFor`",
+        "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.documents": "later — the code-analysis client, desktop shell only (G143): `AgentDocumentSet`'s, of the AgentDocuments package",
+        "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.resolve": "later — the code-analysis client, desktop shell only (G143): `AgentDocumentSet`'s, of the AgentDocuments package; until then the web's tools name a document through `AgentDesk.placeNamed`",
         "ByteRipperApp/Agent/AgentDiffTools.swift#AgentDiffTools.locators": "n/a — handed to `UEFIAgentFind.run`, which the web does not share with a server: `find_bytes` places a match through `AgentDiffTools.locate`",
-        "ByteRipperApp/Agent/AgentService.swift#AgentService.codeTools": "n/a — code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Agent/AgentService.swift#AgentService.ghidraTools": "n/a — code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Agent/AgentService.swift#AgentService.macName": "n/a — names this Mac in the review kit's prompts: code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Agent/AgentService.swift#AgentService.reviewKit": "n/a — the review kit offered as prompts and resources: code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Agent/AgentService.swift#AgentService.codeTools": "later — the code-analysis client, desktop shell only (G143)",
+        "ByteRipperApp/Agent/AgentService.swift#AgentService.ghidraTools": "later — the code-analysis client, desktop shell only (G143)",
+        "ByteRipperApp/Agent/AgentService.swift#AgentService.macName": "later — the code-analysis client, desktop shell only (G143): names this machine in the review kit's prompts",
+        "ByteRipperApp/Agent/AgentService.swift#AgentService.reviewKit": "later — the code-analysis client, desktop shell only (G143): the review kit the server hands out, offered as prompts and resources",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.headerFramesForTesting": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
         "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testTheAppFindsItsTranslations": "n/a — finds the SwiftPM resource bundle in the built app (3ae78ece); the web's catalogues are bundled modules (`bundledCatalogues.ts`)",
         "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.detailsPane": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
@@ -7117,7 +7061,7 @@
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.isOpen": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.toolbar*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.window*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
-        "ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.annotateCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+        "ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.annotateCode": "later — the code-analysis client, desktop shell only (G142)",
         "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
       }
     },
@@ -7148,13 +7092,13 @@
       "unported": {
         "Packages/Workspace/Sources/Workspace/Workspace.swift#PaneState.uefiOpenRows": "n/a — the UEFI panel's open rows are its parked state here (UEFIParkedState keeps them), so they travel in ToolState.state with the panel",
         "Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testAMigratedWorkspaceIsWrittenInThisVersion": "n/a — a snapshot is gathered from the live panes and stamped with this build's version; nothing writes a record back as it was read",
-        "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.code": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/Workspace/Sources/Workspace/Workspace.swift#FragmentState.code": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/Workspace/Sources/Workspace/PaneRestore.swift#RestoreIssue.codeNotRestored": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenPlaceIsAnAddedOptionalField": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenSearchIsAnAddedOptionalField": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState": "later — the code-analysis client, desktop shell only (G139)",
+        "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.*": "later — the code-analysis client, desktop shell only (G139)",
+        "Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.code": "later — the code-analysis client, desktop shell only (G139)",
+        "Packages/Workspace/Sources/Workspace/Workspace.swift#FragmentState.code": "later — the code-analysis client, desktop shell only (G139)",
+        "Packages/Workspace/Sources/Workspace/PaneRestore.swift#RestoreIssue.codeNotRestored": "later — the code-analysis client, desktop shell only (G139)",
+        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenPlaceIsAnAddedOptionalField": "later — the code-analysis client, desktop shell only (G139)",
+        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenSearchIsAnAddedOptionalField": "later — the code-analysis client, desktop shell only (G139)"
       }
     },
     {
@@ -7173,9 +7117,9 @@
       "status": "ported",
       "note": "Recording and restoring the tab's workspace (G29), phase by phase as Design/WORKSPACE.md lists them: W2 files, active pane and each pane's position; W3 segments, minimap and find bar; W4 documents never saved and files' unsaved changes; W5 the fragment panels — a part extracted from its file again, with its unsaved bytes laid over, an orphan or an untitled fragment from kept bytes; W6 the tool panel on the pane it read, with what it had chosen (a tool-module's encodedState/restoredState), and the Annotations panel up or folded with its chosen cards; W7 projects — a folder picked with showDirectoryPicker (Chromium and the shell) holding Project.json, Untitled/ and Edits/, recorded into whatever the switch says, switched between by reloading the tab with a hand-off in sessionStorage, the folder's and files' handles kept in IndexedDB, one tab per project (Web Locks); a fresh tab takes up the workspace left most recently that no tab holds (Web Locks). A click may be needed to reach a file through its handle, which the empty window asks for.",
       "unported": {
-        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundledAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundleAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.codeManifests": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundledAnalyses": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundleAnalyses": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.codeManifests": "later — the code-analysis client, desktop shell only (G139)"
       }
     },
     {
@@ -7296,7 +7240,107 @@
         "src/tools/uefi/uefiECRuntimeTables.ts"
       ],
       "status": "ported",
-      "note": "An EC chip read's run-time data as a detail list shows it. Upstream moved it here from UEFITool's UEFIECRuntimeTables (2e33f020) so the UEFI tree and the Code panel's Data tab draw the same tables; the web has the UEFI tree's use only, the Code panel being the analysis service's, and no `links` (a review's code). Part of the deterministic EC parser the web must carry (the owner's decision, 2026-12-10)."
+      "note": "An EC chip read's run-time data as a detail list shows it. Upstream moved it here from UEFITool's UEFIECRuntimeTables (2e33f020) so the UEFI tree and the Code panel's Data tab draw the same tables; the web has the UEFI tree's use only until the shell's Code panel (G141), and no `links` (a review's code) until then. Part of the deterministic EC parser the web must carry (the owner's decision, 2026-12-10)."
+    },
+    {
+      "swift": "Packages/CodeAnalysis",
+      "web": [
+        "src/core/codeAnalysis",
+        "desktop/codeAnalysis.cjs"
+      ],
+      "status": "planned",
+      "note": "The code-analysis read model (G135) and the client of a served store with the read-only mirror it keeps (G136). byteripper-cas, the store's command-line tool, is the server's and listed in notApplicable. Upstream's client and server code share this package file by file — the mirror the client keeps is itself a ContentStore, and the panel reads through the store's own reads — so its server-only files and tests are told apart, and listed in notApplicable, at the stage that ports it, from what the client's files import; until then the whole package is planned. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "Packages/AnalysisProfiles",
+      "web": [
+        "src/core/codeAnalysis"
+      ],
+      "status": "planned",
+      "note": "The analysis profiles a module is read through (G135). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "Packages/CodeView",
+      "web": [
+        "src/ui/code"
+      ],
+      "status": "planned",
+      "note": "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "Packages/AgentDocuments",
+      "web": [
+        "src/core/agent"
+      ],
+      "status": "planned",
+      "note": "The agent's documents as both hosts serve them: the document rule and a tool-module's query (AgentDocumentSet, ToolQueryTools), the readings of the code store — code_query, code_modules — and opening a node in Ghidra (G143). The web's agent names its documents its own way (AgentDesk.placeNamed); which of the shared rule it takes is decided at stage 10. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "Packages/GhidraHost",
+      "web": [
+        "src/core/agent",
+        "desktop/codeAnalysis.cjs"
+      ],
+      "status": "planned",
+      "note": "The agent's ghidra_* tool definitions (GhidraTools*), the remote backend that relays them to /ghidra/v1 (GhidraRemote), the request types they send, and the review kit the server hands out, offered to the agent as prompts and resources (G143). The host's own work — owners, projects, leases, publishing — runs on the server. Upstream's client and server code share this package file by file — the agent's tools and GhidraRemote are built on the host's request types and helpers — so its server-only files and tests are told apart, and listed in notApplicable, at the stage that ports it, from what the client's files import; until then the whole package is planned. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "ByteRipperApp/Pane/Code",
+      "web": [
+        "desktop/codeAnalysis.cjs",
+        "src/state"
+      ],
+      "status": "planned",
+      "note": "Where the analyses are read from and the connection's state (CodeAnalysisLocation, CodeAnalysisStore: G136), the code badge (CodeBadge: G138), the server indicator (CodeServerIndicator: G137). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "ByteRipperApp/Fragments/CodeScreenWiring",
+      "web": [
+        "src/ui/code"
+      ],
+      "status": "planned",
+      "note": "The Code screen in a fragment panel (G139). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "ByteRipperApp/Fragments/FragmentPanels+ChipRead",
+      "web": [
+        "src/ui/code"
+      ],
+      "status": "planned",
+      "note": "A chip read's run-time data in the Code panel's Data tab (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "ByteRipperApp/Agent/AgentCodeTools",
+      "web": [
+        "src/core/agent"
+      ],
+      "status": "planned",
+      "note": "code_query, code_modules, open_code (G143). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "ByteRipperApp/Agent/AgentGhidraTools",
+      "web": [
+        "src/core/agent",
+        "desktop/codeAnalysis.cjs"
+      ],
+      "status": "planned",
+      "note": "The ghidra_* tools relayed to the server (G143). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeDetail",
+      "web": [
+        "src/tools/uefi"
+      ],
+      "status": "planned",
+      "note": "The run-time data decoded through a module's published review (ECFlashDataDecoder, G141); until then the web reads it with the built-in parser alone (uefiECRuntimeTables.ts). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    },
+    {
+      "swift": "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests",
+      "web": [
+        "src/tools/uefi"
+      ],
+      "status": "planned",
+      "note": "Tests of UEFIECRuntimeDetail (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
     }
   ]
 }

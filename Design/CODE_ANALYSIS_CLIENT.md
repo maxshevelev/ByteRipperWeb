@@ -1,0 +1,93 @@
+# The code-analysis client and the Code panel — desktop shell only
+
+> The client of upstream's analysis server (`byteripper-server`) and the Code
+> panel that reads what it serves, ported into the desktop shell. **Desktop
+> shell only.** The browser edition has none of it. The server stays
+> upstream. Gaps G135–G144 (`Design/GAPS.md` §1.11).
+
+## The owner's decisions (2026-12-17)
+
+- **The client and the Code panel are ported; the server is not.** This
+  replaces, for the client and the panel, the decision of 2026-12-10 that left
+  the whole code-analysis service out. What stays upstream:
+  - `Packages/ByteRipperServer`, `Packages/CASService`, `Packages/HTTPService`;
+  - the store's only writer: the server's own `ContentStore` and
+    `byteripper-cas`;
+  - the Ghidra host's work: owners, projects, leases, publishing, and writing
+    the review kit the server hands out;
+  - the Ghidra skills (`Skills/ghidra-uefi`, `Skills/ghidra-ec`,
+    `Skills/review-roles`).
+- **Electron only.** The browser edition does not connect to an analysis
+  server, shows no code badge, no **Open with Code** and no Settings ▸ Code
+  Analysis. A browser would need the server to answer CORS preflights, to be
+  reached over HTTPS from a page on HTTPS, and to pass Chrome's Private Network
+  Access, and it would keep the token in a page. The shell's main process has
+  none of those problems and already hosts the agent service.
+- **A project keeps no code analyses** (upstream `934236ca`, the owner's
+  decision). No `Analyses.bundle` beside `Project.json`, no store reference.
+  A project's Code screens read the store as the session's do.
+
+## What the client is
+
+Upstream's app reaches a served store under `/cas/v1` (`SERVER_PLAN.md` §4
+upstream) and keeps a mirror of it on the machine (§5). With projects keeping
+no analyses, **the app never writes the store itself**: for stages 1–9 a
+token with `cas.read` is enough. The agent's `ghidra_*` tools (stage 10) reach
+the Ghidra role under `/ghidra/v1` and need `ghidra.use`; a review they publish
+is the server writing its own store on their behalf, and needs `cas.write` on
+the token as well (`SERVER_HEADLESS_PLAN.md` decision 4 upstream).
+
+| Upstream | Here |
+|---|---|
+| `RemoteStore` (`URLSession`) | the main process, on Node's `fetch`: `hello`, objects checked against their SHA-256, a cut artifact's root and index, `objects/parts` gunzipped, the `changes` long poll, the `heartbeat` stream |
+| `StoreMirror`, a `ContentStore` in `Analysis Mirrors/<store id>/` | a read-only mirror on disk under the shell's `userData`: objects by digest, fetched when first read and kept (they never change); manifests and review histories; the GUID registry, the EC register files, the library's index and history. A module the change feed names is copied again, and everything when the store id or the epoch changes |
+| `CodeAnalysisLocation` (UserDefaults, a token file) | the main process: the address in the shell's settings, the token through `safeStorage`; the connection's states, the heartbeat's verdict (alive, doubtful, lost) and the network coming and going |
+| `CodeStoreWatcher` (FSEvents on the store's directory, the mirror's included) | the change feed, relayed to the pages over IPC: the mirror is written by the main process alone, so nothing needs to watch its directory |
+| the analyses kept "on this Mac" or "on a server" | off or a server: the shell has no store of its own |
+
+- **The page never holds the token or a path.** It reaches the client through
+  a narrow IPC bridge in `preload.cjs`: the connection's state, the manifests,
+  an object by digest, a subscription to the changes. This is upstream's own
+  policy for a shell (`CAS_SERVICE_PLAN.md` §5.2).
+- **One client for the whole app.** All windows and tabs share one connection
+  and one mirror, which outlive any window. This matches the agent service
+  (`desktop/agent.cjs` over `src/core/agent/agentHost.ts`).
+- **Offline, the mirror is read as it is.** A lost connection costs the new
+  analyses, never the ones already fetched.
+- **Long work stays cancellable and shows progress.** That covers a full sync
+  and hashing the candidates in a dump.
+- **The module map splits each package where it is ported.** Upstream's client
+  and server share `Packages/CodeAnalysis` and `Packages/GhidraHost` file by
+  file: the mirror is a `ContentStore`, and the agent's tools are built on the
+  host's request types. The server-only files and tests are listed in
+  `notApplicable` at the stage that ports the package, from what the client's
+  files import (stage 1 for `CodeAnalysis`, stage 10 for `GhidraHost`).
+
+## The stages
+
+Each stage builds, tests and is committable on its own. From stage 3 on, each
+one carries its own help and localization (en, ru, de, uk) in the same change,
+and every stage keeps the module map and `GAPS.md` current.
+
+| # | Gap | Stage | Done when |
+|---|---|---|---|
+| 0 | — | **The decision on record.** This document, `ANALYSIS.md`, `IMPLEMENTATION_PLAN.md` (M14), `GAPS.md` §1.11 and §2.1, and the module map: the client's packages move from `notApplicable` to planned modules, the server's packages stay there, and the `unported` entries are re-labelled `later —`, each with its gap where the stage is clear. | the check is clean |
+| 1 | G135 | **The read model**, pure, in `src/core/codeAnalysis/`: the manifest model and `ServedStoreProtocol`, `CodeArtifact`, `CodeModel`, `ModuleLayout`, `CodeSyntax`, the code's nodes and usages, explanations, records, interfaces, the module summary, `AnalysisProfiles`. The artifact is untrusted input: a known `script_version` is read, an unknown one refused, the C drawn as text. `CodeAnalysis`'s server-only files are listed in `notApplicable`. | upstream's tests over the CpuPei fixture (13 functions, 508 instructions, the status candidate at `0x535`) and over malformed artifacts pass here |
+| 2 | G136 | **The client and the mirror** in the main process, with the IPC bridge. | unit tests on a stand-in transport — an epoch change, a 403 naming rights, a doubtful and a lost heartbeat, the network lost and regained, a corrupt object — and one run against a real `byteripper-server` |
+| 3 | G144 | **Help pages for the shell alone.** The book learns to leave a whole page out of the browser's edition, and `help_editions` checks it, before the first page about the client is written. | a shell-only page is absent from the browser's book, its contents and its search; the checker fails on a link to it from a page both editions read, unless the link is inside the shell's half of an edition phrase |
+| 4 | G137 | **Settings ▸ Code Analysis** and the server indicator: address, token, the states (connecting, connected, doubtful, refused with the rights lacking, unreachable). | every state shown and localized; the help names it |
+| 5 | G138 | **Which nodes have code**: which nodes are modules (`UEFICodeScan`), the index over the mirror with the size prefilter, hashing in a worker, refreshed on edits and on the change feed; the badge in the tree and its legend; the module file's code marks. | an empty mirror hashes nothing; a changed byte takes the badge away; a compressed module is badged once its branch is read |
+| 6 | G139 | **Open with Code**: one opening for the menu, the double click, the EC image row's (i), `open_code` and an annotation (`UEFICodeOpening.prepare`); a fragment-dock panel with the Code badge, its bytes read-only through the existing part view; carried between tabs and windows as Code. The workspace's code state is optional fields of a panel and of a tab, so `WORKSPACE_VERSION` does not change. | opened, carried, restored by a relaunch; a workspace written before the stage still reads, and one with a Code panel reads in the browser as the part's bytes; a missing artifact opens the part as its bytes |
+| 7 | G140 | **The code pane**: the function list, the listing (offset in the module, bytes, mnemonic), the C, ASM/C, selection kept with the bytes, links to callees, jumps, globals and GUIDs, Back and Forward, the stale banner, the dump bar that folds the bytes. Every outline that opens and shuts goes through `useTreeMotion`. | upstream's reader-state and navigation-rule tests pass; the page stays responsive on a large module |
+| 8 | G141 | **The rest of the reader**, each part shippable alone: the navigator's other lists (strings, POST writes, status codes, interfaces with the module's dependency expression, records, the chip read's run-time data); the recipes; find in the code, a name's occurrences, the word under a right click; the function and explanation popovers, the description, the library; revisions, new marks, the code diff, the review readiness bar. | each part's upstream tests |
+| 9 | G142 | **Annotations on code**: an annotation on a function or an instruction, its card with the Code badge, a double click opening the panel there, the panel's own marks. The code place is an optional field of an annotation, so `WORKSPACE_VERSION` does not change. | an annotation on code is kept and restored; a workspace and a project written before the stage still read |
+| 10 | G143 | **The agent's tools**: `code_query`, `code_modules`, `open_code` (`AgentDocuments` `CodeReadings`, `AgentCodeTools`); `ghidra_*` relayed to `/ghidra/v1` from the main process (`GhidraRemote`), with upstream's definitions, schemas and texts (`GhidraTools*`), the host's work staying on the server; the review kit offered as prompts and resources; `find_used`'s `code` kind and `open_panel`'s `code`. `GhidraHost`'s server-only files are listed in `notApplicable`. | the Electron + relay end-to-end run against a real server |
+
+## What the browser edition does instead
+
+- A workspace the shell wrote can be opened in the browser (a session or a
+  project read there). A Code panel in it opens as its part's bytes, as a panel
+  whose artifact is gone does in the shell.
+- A UEFI image node offers **Open Body**, as it does today.
+- `GAPS.md` §2.1 records the code-analysis client as dropped in the browser;
+  the shell's stages are §1.11.
