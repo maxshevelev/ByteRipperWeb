@@ -287,6 +287,118 @@
     {
       "prefix": "Packages/CodeAnalysis/Sources/byteripper-cas",
       "why": "The store's command-line tool, run on the server's own directory. The analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md): the desktop shell is a client of it, and nothing of it runs here."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/BundleArchive",
+      "why": "Bundles, imported and exported by the server. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ActivityLog",
+      "why": "The server's activity log. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/SiblingTransfer",
+      "why": "A review carried between builds by the Ghidra host. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/SimilarMatch",
+      "why": "Matching two firmwares for the Ghidra host. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/EDK2Evidence",
+      "why": "Checking a library plate when the host publishes. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryIdentity",
+      "why": "The library registry's identity checks on a publish. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRefusal",
+      "why": "The library registry's refusals on a publish. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryShortShape",
+      "why": "The library registry's short shapes on a publish. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/GuidSeed",
+      "why": "Seeding the GUID registry. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ECRegisterSeed",
+      "why": "Seeding the EC register files. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/StoreOperations",
+      "why": "The store's operations. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/CASCommand",
+      "why": "Byteripper-cas's command set. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ModuleFormat.swift",
+      "why": "The store's write path for a module. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Draft",
+      "why": "A review's draft in the store. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Journal",
+      "why": "The store's publish journal. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Relink",
+      "why": "Relinking library holdings in the store. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+EarlierProjects",
+      "why": "Dropping earlier projects' analyses. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+LibrarySources",
+      "why": "The registry's sources renumbered on a publish. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Types",
+      "why": "The shared review-types archive. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/BundleArchiveTests.swift",
+      "why": "Tests of BundleArchive, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ActivityLogTests.swift",
+      "why": "Tests of ActivityLog, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/SiblingTransferTests.swift",
+      "why": "Tests of SiblingTransfer, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/SimilarMatchTests.swift",
+      "why": "Tests of SimilarMatch, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/EDK2EvidenceTests.swift",
+      "why": "Tests of EDK2Evidence, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryIdentityTests.swift",
+      "why": "Tests of LibraryIdentity, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ECRegisterSeedTests.swift",
+      "why": "Tests of ECRegisterSeed, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CASCommandTests.swift",
+      "why": "Tests of CASCommand, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+    },
+    {
+      "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/StoreDraftTests.swift",
+      "why": "Tests of ContentStore+Draft, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
     }
   ],
   "modules": [
@@ -2880,7 +2992,8 @@
         "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.layout": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
         "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.updateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
         "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.wantsUpdateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
-        "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.copyForTesting": "n/a — a test accessor"
+        "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.copyForTesting": "n/a — a test accessor",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.showCodeAnalysis": "later — the code-analysis client, desktop shell only (G137): Settings ▸ Code Analysis opened from the analysis server's cloud (f834d4f2)"
       },
       "files": {
         "ByteRipperApp/Settings/AppearanceSettings.swift": "",
@@ -3091,7 +3204,8 @@
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.windowsFrontToBack": "n/a — a test seam over AppKit's window order (beddef98); the desktop shell's windows keep their own order (`order` in desktop/windows.cjs), which its tests set directly",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.openAppTabWindows": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
-        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs"
+        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
+        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.showCodeAnalysisSettings": "later — the code-analysis client, desktop shell only (G137): Settings ▸ Code Analysis opened from the analysis server's cloud (f834d4f2)"
       }
     },
     {
@@ -7248,16 +7362,66 @@
         "src/core/codeAnalysis",
         "desktop/codeAnalysis.cjs"
       ],
-      "status": "planned",
-      "note": "The code-analysis read model (G135) and the client of a served store with the read-only mirror it keeps (G136). byteripper-cas, the store's command-line tool, is the server's and listed in notApplicable. Upstream's client and server code share this package file by file — the mirror the client keeps is itself a ContentStore, and the panel reads through the store's own reads — so its server-only files and tests are told apart, and listed in notApplicable, at the stage that ports it, from what the client's files import; until then the whole package is planned. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+      "status": "in-progress",
+      "note": "The code-analysis read model (G135) and the client of a served store with the read-only mirror it keeps (G136). byteripper-cas, the store's command-line tool, is the server's and listed in notApplicable. Upstream's client and server code share this package file by file. Its server-only files and their tests — those no code of the client (CodeView, the app, AgentDocuments, the agent's tools, the mirror) uses — are listed in notApplicable since stage 1; the store's other files (ContentStore and its remaining extensions) are what the mirror reads, and wait for G136. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported as of stage 1 (G135): the pure read model — the manifests' types (Models), the errors, the served store's wire types (ServedStoreProtocol, with ServedModule from ContentStore+Served), the typed artifact with its one-function read and its type uses, the module's layout, the interfaces record, and a profile derived from a module — each with its upstream tests. Codable is explicit decode/encode functions over parsed JSON (json.ts), keys, defaults and refusals as upstream's; an address is a bigint, PE32+ bases being 64-bit. Taken in part, anchored but not claimed: LibraryGlobal (LibraryRegistry), LibraryView.hex, the placeholder-return rule (LibraryEntryReview). Ported as of stage 1c: CodeModel, CodeSyntax, CodeLocation, FieldDisplay and ModuleSummary, with their tests; CodeModel is a class whose load changes it in place, and its overloads take names of their own (functionAt, functionNamed, linesOfFunction, moduleRangeOfLine…). CodeModelLoadingTests runs over an index made in the shape the store's skeleton(of:) gives (the store comes with G136). FieldDisplay's one test lives in ECFlashDataDecoderTests and is ported beside ModuleSummary's. ModuleFormat.swift is the store's write path (stored, teachings, relink over LibraryIndex and ContentStore) and is not claimed: only its reader test testALinkDecodesWithNoDescription is ported, in codeArtifact.test.ts. The schema refusal is the store's (ContentStore's bundle import), not the models', and comes with it. Ported as of stage 1d: the code's nodes and usages (CodeNodes, CodeUsages), the query over them (CodeIndexQuery), explanations (CodeExplanation, functions over a CodeModel as cTokens is), the records with their row values and revisions compared (ModuleRecords; its ContentStore extension is the store's and comes with G136), and ECFlashDataDecoder, whose struct and enum readers CodeNodes writes a table's values with — each with its upstream tests; ContentStoreCodeIndexTests.testAPartComesBackAsItWent is ported beside CodeUsages' without a store. CodeUsages is a class whose add changes it in place; a subject, a place and a range are plain values ({start, end} in UTF-16 units for NSRange), and Swift's overloads take names of their own (usagesOfAll, partOfFunction, addPart, addNodesPart…). Values a field holds are bigint. Taken from ContentStore+CodeIndex as value types only, anchored but not claimed: CodeIndexRecord (currentVersion, which every usages part carries, and currentNodesText) and CodeIndexNodes, with their Codable shapes; making, keeping and reading the index is the store's (G136).",
+      "files": {
+        "Models.swift": "src/core/codeAnalysis/models.ts",
+        "Errors.swift": "src/core/codeAnalysis/errors.ts",
+        "ServedStoreProtocol.swift": "src/core/codeAnalysis/servedStoreProtocol.ts",
+        "AnalysisProfile+Module.swift": "src/core/codeAnalysis/analysisProfileModule.ts",
+        "CodeArtifact.swift": "src/core/codeAnalysis/codeArtifact.ts",
+        "CodeArtifact+OneFunction.swift": "src/core/codeAnalysis/codeArtifactOneFunction.ts",
+        "CodeArtifact+TypeUses.swift": "src/core/codeAnalysis/codeArtifactTypeUses.ts",
+        "ModuleLayout.swift": "src/core/codeAnalysis/moduleLayout.ts",
+        "ModuleInterfaces.swift": "src/core/codeAnalysis/moduleInterfaces.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/AnalysisProfileModuleTests.swift": "src/core/codeAnalysis/models.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeArtifactTests.swift": "src/core/codeAnalysis/codeArtifact.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleLayoutTests.swift": "src/core/codeAnalysis/moduleLayout.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ReviewProgressTests.swift": "src/core/codeAnalysis/models.test.ts",
+        "CodeModel.swift": "src/core/codeAnalysis/codeModel.ts",
+        "CodeSyntax.swift": "src/core/codeAnalysis/codeSyntax.ts",
+        "CodeLocation.swift": "src/core/codeAnalysis/codeLocation.ts",
+        "FieldDisplay.swift": "src/core/codeAnalysis/fieldDisplay.ts",
+        "ModuleSummary.swift": "src/core/codeAnalysis/moduleSummary.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeModelTests.swift": "src/core/codeAnalysis/codeModel.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeModelLoadingTests.swift": "src/core/codeAnalysis/codeModel.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeSyntaxTests.swift": "src/core/codeAnalysis/codeSyntax.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleSummaryTests.swift": "src/core/codeAnalysis/moduleSummary.test.ts",
+        "CodeNodes.swift": "src/core/codeAnalysis/codeNodes.ts",
+        "CodeUsages.swift": "src/core/codeAnalysis/codeUsages.ts",
+        "CodeExplanation.swift": "src/core/codeAnalysis/codeExplanation.ts",
+        "CodeIndexQuery.swift": "src/core/codeAnalysis/codeIndexQuery.ts",
+        "ModuleRecords.swift": "src/core/codeAnalysis/moduleRecords.ts",
+        "ECFlashDataDecoder.swift": "src/core/codeAnalysis/ecFlashDataDecoder.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift": "src/core/codeAnalysis/codeNodes.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeUsagesTests.swift": "src/core/codeAnalysis/codeUsages.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeExplanationTests.swift": "src/core/codeAnalysis/codeExplanation.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeBitFieldExplanationTests.swift": "src/core/codeAnalysis/codeExplanation.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleRecordsTests.swift": "src/core/codeAnalysis/moduleRecords.test.ts",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ECFlashDataDecoderTests.swift": "src/core/codeAnalysis/ecFlashDataDecoder.test.ts"
+      },
+      "unported": {
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/AnalysisProfileModuleTests.swift#AnalysisProfileModuleTests.testARecordedRevisionKeepsTheReadingsProfile": "later — records a revision through ContentStore, which comes with the mirror (G136)",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ReviewProgressTests.swift#ReviewProgressTests.testTheArtifactsLevelsAreCountedWithALinkAsLibrary": "later — ArtifactStats is ContentStore's, which comes with the mirror (G136)",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ReviewProgressTests.swift#ReviewProgressTests.testAnArtifactWithoutLevelsLeavesTheFieldOut": "later — ArtifactStats is ContentStore's, which comes with the mirror (G136)",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ReviewProgressTests.swift#ReviewProgressTests.testAnOldStoreIsRecountedOnceAndOnlyTheCountsMove": "later — recounts a ContentStore on disk, which comes with the mirror (G136)",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeModelLoadingTests.swift#CodeModelLoadingRealStoreTests*": "later — reads a store directory on disk (PARTS_MIGRATED) through ContentStore, which comes with the mirror (G136)",
+        "Packages/CodeAnalysis/Sources/CodeAnalysis/ModuleRecords.swift#ContentStore*": "later — reads the review document a manifest names out of the store (moduleRecords, reviewDisplays, reviewTypes), which comes with the mirror (G136)",
+        "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ECFlashDataDecoderTests.swift#ECFlashDataDecoderTests.testARealChipRead": "later — reads a store directory on disk (EC_STORE_ROOT) through ContentStore, which comes with the mirror (G136)",
+        "Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.TableContext.parsed": "n/a — a cache upstream declares and never reads or fills: nothing to port"
+      }
     },
     {
       "swift": "Packages/AnalysisProfiles",
       "web": [
         "src/core/codeAnalysis"
       ],
-      "status": "planned",
-      "note": "The analysis profiles a module is read through (G135). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+      "status": "ported",
+      "note": "The analysis profiles a module is read through (G135). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). AnalysisProfile.swift is ported whole with its tests and goldens (src/core/codeAnalysis/fixtures); the encoder reproduces upstream's sorted-key JSON byte for byte, `\\/` included. ProfileEncoding.omitsPanel is an argument to the encoder rather than an encoder's userInfo. In progress only because the package's other users — the Code panel's records — are not ported yet.",
+      "files": {
+        "AnalysisProfile.swift": "src/core/codeAnalysis/analysisProfile.ts",
+        "Packages/AnalysisProfiles/Tests/AnalysisProfilesTests/AnalysisProfileTests.swift": "src/core/codeAnalysis/analysisProfile.test.ts"
+      }
     },
     {
       "swift": "Packages/CodeView",
@@ -7332,7 +7496,7 @@
         "src/tools/uefi"
       ],
       "status": "planned",
-      "note": "The run-time data decoded through a module's published review (ECFlashDataDecoder, G141); until then the web reads it with the built-in parser alone (uefiECRuntimeTables.ts). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+      "note": "The run-time data decoded through a module's published review (G141; the decoder itself, ECFlashDataDecoder, is ported in src/core/codeAnalysis with the read model); until then the web reads it with the built-in parser alone (uefiECRuntimeTables.ts). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
     },
     {
       "swift": "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests",
