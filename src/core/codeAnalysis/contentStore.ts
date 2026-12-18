@@ -1295,6 +1295,42 @@ export class ContentStore {
     entries: ReadonlySet<bigint> | undefined,
     digest: SHA256Digest
   ): Promise<CodeFunction[]> {
+    return (await this.functionTexts(entries, digest)).map((text) =>
+      CodeFunction.decode(readJSON(text), "$")
+    );
+  }
+
+  /**
+   * The text of each function `functions` reads, as published: what crosses from the desktop
+   * shell's main process to a Code panel, which decodes it as `functions` does.
+   *
+   * @web-only the functions cross an IPC bridge as text; upstream's panel reads the store itself
+   */
+  async functionsData(
+    entries: ReadonlySet<bigint> | undefined,
+    digest: SHA256Digest
+  ): Promise<Uint8Array> {
+    const texts = await this.functionTexts(entries, digest);
+    const comma = encodeUtf8(",");
+    const parts: Uint8Array[] = [encodeUtf8("[")];
+    texts.forEach((text, at) => {
+      if (at > 0) parts.push(comma);
+      parts.push(text);
+    });
+    parts.push(encodeUtf8("]"));
+    const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      whole.set(part, at);
+      at += part.length;
+    }
+    return whole;
+  }
+
+  private async functionTexts(
+    entries: ReadonlySet<bigint> | undefined,
+    digest: SHA256Digest
+  ): Promise<Uint8Array[]> {
     const indexed = await this.indexedRoot(digest);
     if (indexed === undefined) {
       throw new CodeAnalysisError({ kind: "objectMissing", text: digest.hex });
@@ -1312,14 +1348,14 @@ export class ContentStore {
     const lacking: SHA256Digest[] = [];
     for (const name of names.values()) if (!(await this.hasObject(name))) lacking.push(name);
     await this.fetchParts(lacking);
-    const read: CodeFunction[] = [];
+    const read: Uint8Array[] = [];
     for (const fn of wanted) {
       const name = SHA256Digest.fromHex(fn.part);
       const file = name === undefined ? undefined : await this.partFile(name);
       if (name === undefined || file === undefined) {
         throw new CodeAnalysisError({ kind: "objectMissing", text: fn.part });
       }
-      read.push(CodeFunction.decode(readJSON(PartedObject.inflated(file, name)), "$"));
+      read.push(PartedObject.inflated(file, name));
     }
     return read;
   }

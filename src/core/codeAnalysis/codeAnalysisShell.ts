@@ -7,7 +7,7 @@ import {
   type CodeAnalysisState,
   type CodeAnalysisTokenStore,
 } from "@/core/codeAnalysis/codeAnalysisLocation";
-import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
@@ -161,6 +161,11 @@ export type CodeAnalysisRequest =
   | { readonly op: "index" }
   /** An object's bytes by its digest, fetched from the server when the mirror lacks it. */
   | { readonly op: "object"; readonly digest: string }
+  /**
+   * Functions of a cut artifact, whole, by their entries (hex), or every one when left out: a JSON
+   * array of the functions as published, fetched from the server where the mirror lacks them.
+   */
+  | { readonly op: "functions"; readonly digest: string; readonly entries?: readonly string[] }
   /**
    * The language the page draws in (`AppLanguage`): the reasons the client gives are said in it
    * from now on, and the state is told again in it.
@@ -493,6 +498,23 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         const mirror = await store();
         if (mirror === undefined) throw noCopy();
         return mirror.artifactDataToShow(digest);
+      }
+      case "functions": {
+        // A Code panel reads a function's code when it is first shown (G140).
+        const digest = digestOf(given.digest);
+        let entries: Set<bigint> | undefined;
+        if (given.entries !== undefined) {
+          if (!Array.isArray(given.entries)) throw new RequestRefused("Not a list of entries.");
+          entries = new Set();
+          for (const each of given.entries) {
+            const address = typeof each === "string" ? CodeAddress.fromHex(each) : undefined;
+            if (address === undefined) throw new RequestRefused("Not an address.");
+            entries.add(address.value);
+          }
+        }
+        const mirror = await store();
+        if (mirror === undefined) throw noCopy();
+        return mirror.functionsData(entries, digest);
       }
       case "restoreCode": {
         // A saved Code panel read again from the store as it is now (G139).

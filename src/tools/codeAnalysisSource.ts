@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
-import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import type { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 
 /**
@@ -32,6 +32,19 @@ export interface CodeAnalyses {
    */
   readonly artifact: (manifest: AnalysisManifest) => Promise<CodeArtifact>;
   /**
+   * Functions of the cut artifact `artifact`, whole, by their entries, or every one for
+   * undefined: what a Code panel reads a function's code with when it is first shown. Rejects
+   * when they are not to be had.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.functions
+   * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.functions
+   * @upstream-differs asked of the app, which reads them from the shell's mirror over IPC
+   */
+  readonly functions: (
+    entries: ReadonlySet<bigint> | undefined,
+    artifact: SHA256Digest
+  ) => Promise<CodeFunction[]>;
+  /**
    * A saved Code panel's analysis as the store holds it now: the one under `saved`'s module and
    * recipe, else `saved`, followed to a later reading under another recipe — read where the store
    * is, so that it does not wait on this page's index. Rejects with the reason in words.
@@ -49,6 +62,7 @@ const NONE: CodeAnalyses = {
   index: CodeAnalysisIndex.empty,
   object: () => Promise.reject(new Error("No code analyses are read here.")),
   artifact: () => Promise.reject(new Error("No code analyses are read here.")),
+  functions: () => Promise.reject(new Error("No code analyses are read here.")),
   restore: () => Promise.reject(new Error("No code analyses are read here.")),
 };
 

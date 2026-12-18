@@ -33,6 +33,12 @@ export interface CodeAnalysisBridge {
     readonly module: string;
   }): Promise<Uint8Array | undefined>;
   request(request: { readonly op: "object"; readonly digest: string }): Promise<Uint8Array>;
+  /** Functions of a cut artifact by their entries (hex), or all: a JSON array of them. */
+  request(request: {
+    readonly op: "functions";
+    readonly digest: string;
+    readonly entries?: readonly string[];
+  }): Promise<Uint8Array>;
   /** The text of the artifact a Code panel opens on: a cut artifact's skeleton, or the whole. */
   request(request: { readonly op: "artifact"; readonly digest: string }): Promise<Uint8Array>;
   /**

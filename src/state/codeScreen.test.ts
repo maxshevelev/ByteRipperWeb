@@ -82,6 +82,7 @@ function shell(
     index: new CodeAnalysisIndex(options.indexed ?? stored),
     object: () => Promise.reject(new Error("not asked")),
     artifact,
+    functions: () => Promise.reject(new Error("not asked")),
     // The main process's answer, from the store itself: the analysis under the saved key now.
     restore: async (saved) => {
       const manifest =

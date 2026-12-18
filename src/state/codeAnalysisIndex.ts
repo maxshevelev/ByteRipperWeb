@@ -1,6 +1,6 @@
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
-import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
-import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
+import { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import { readArray, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { AnalysisManifest, type SHA256Digest } from "@/core/codeAnalysis/models";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
@@ -43,6 +43,21 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     CodeArtifact.fromData(
       await bridge.request({ op: "artifact", digest: manifest.artifact.sha256.hex })
     );
+  const functions = async (
+    entries: ReadonlySet<bigint> | undefined,
+    digest: SHA256Digest
+  ): Promise<CodeFunction[]> => {
+    const told = await bridge.request(
+      entries === undefined
+        ? { op: "functions", digest: digest.hex }
+        : {
+            op: "functions",
+            digest: digest.hex,
+            entries: [...entries].map((entry) => new CodeAddress(entry).encode()),
+          }
+    );
+    return readArray(CodeFunction.decode)(readJSON(told), "$");
+  };
   // Asked of the main process, which reads the store itself: a restore at launch has no index
   // answered yet to read it from.
   const restore = async (saved: AnalysisManifest) => {
@@ -58,7 +73,7 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   const install = (index: CodeAnalysisIndex): void => {
     if (!life.alive) return;
     held = index;
-    installCodeAnalyses({ available: true, index, object, artifact, restore });
+    installCodeAnalyses({ available: true, index, object, artifact, functions, restore });
   };
   install(CodeAnalysisIndex.empty);
 

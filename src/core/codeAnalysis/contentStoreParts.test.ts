@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import { decodingOneFunction } from "@/core/codeAnalysis/codeArtifactOneFunction";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
-import { readJSON } from "@/core/codeAnalysis/json";
+import { readArray, readJSON } from "@/core/codeAnalysis/json";
 import { type AnalysisRecipe, type ModuleIdentity, SHA256Digest } from "@/core/codeAnalysis/models";
 import { Gzip, PartedObject } from "@/core/codeAnalysis/partedObject";
 import { MemoryStoreFiles } from "@/core/codeAnalysis/storeFiles";
@@ -263,6 +263,9 @@ describe("ContentStore+Parts", () => {
     const read = await store.functions(new Set([entry.value]), digest);
     expect(read).toEqual([whole.functions[1]]);
     expect(await store.functions(undefined, digest)).toEqual(whole.functions);
+    // The same functions as the text that crosses to a Code panel, which decodes it so.
+    const crossed = readJSON(await store.functionsData(new Set([entry.value]), digest));
+    expect(readArray(CodeFunction.decode)(crossed, "$")).toEqual([whole.functions[1]]);
     const plain = await store.putObject(bytes("not an artifact"));
     expect(await store.skeleton(plain)).toBeUndefined();
     await expect(store.functions(undefined, plain)).rejects.toThrow(CodeAnalysisError);
