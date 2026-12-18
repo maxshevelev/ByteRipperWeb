@@ -10,9 +10,12 @@ import {
 } from "@/core/codeAnalysis/models";
 import { ReadOnlyPartCodec } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
+import { guid, guidBytes, guidText } from "@/firmware/uefi/efiGuid";
+import { DependencyOutline } from "@/tools/dependencyOutline";
 import {
   type CodeOpeningNode,
   codeOpeningCodec,
+  dependencyOutline,
   ecPartName,
   prepareCodeOpening,
   summaryCode,
@@ -174,5 +177,58 @@ describe("the module summary's Open with Code", () => {
       () => undefined
     );
     expect(changed).toEqual({ kind: "failed", message: "The module changed after this analysis." });
+  });
+});
+
+// @upstream Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.testTheCodePanelOutlineIsTheImagesFileExpression
+describe("the Code panel's dependency expression", () => {
+  const first = guid("11111111-1111-1111-1111-111111111111");
+  const second = guid("22222222-2222-2222-2222-222222222222");
+  const depex = Uint8Array.from([
+    0x02,
+    ...guidBytes(first),
+    0x02,
+    ...guidBytes(second),
+    0x03,
+    0x08,
+  ]);
+  // A PEIM with an expression and an image, and a driver with an image alone.
+  const roots = [
+    {
+      kind: "volume",
+      body: [0, 0x1000] as const,
+      children: [
+        {
+          kind: "file",
+          subtype: 0x06,
+          body: [0x100, 0x200] as const,
+          children: [
+            { kind: "section", subtype: 0x1b, body: [0x100, 0x100 + depex.length] as const },
+            { kind: "section", subtype: 0x10, body: [0x140, 0x148] as const },
+          ],
+        },
+        {
+          kind: "file",
+          subtype: 0x07,
+          body: [0x200, 0x300] as const,
+          children: [{ kind: "section", subtype: 0x10, body: [0x200, 0x208] as const }],
+        },
+      ],
+    },
+  ];
+  const read = async (_space: readonly number[], range: readonly [number, number]) =>
+    range[0] === 0x100 ? depex : undefined;
+  const names = (one: Parameters<typeof guidText>[0]) =>
+    guidText(one) === guidText(first) ? "First PPI" : undefined;
+
+  it("is the image's file's conditions, named where the catalogue can", async () => {
+    const outline = await dependencyOutline([0, 0, 1], roots, read, names);
+    expect(outline?.conditions).toEqual([
+      { kind: "interface", guid: guidText(first), name: "First PPI" },
+      { kind: "interface", guid: guidText(second), name: undefined },
+    ]);
+    expect(await dependencyOutline([0, 1, 0], roots, read, names)).toEqual(DependencyOutline.none);
+    // An image in no file has no expression to show.
+    expect(await dependencyOutline([0], roots, read, names)).toBeUndefined();
   });
 });

@@ -19,6 +19,7 @@ import { shortcutLabel } from "@/state/keyboardShortcuts";
 import type { SurfaceId } from "@/state/workspaceStore";
 import { CodeExplanationPopover } from "@/ui/code/CodeExplanationPopover";
 import { CodeFunctionPopover } from "@/ui/code/CodeFunctionPopover";
+import { CodeInterfacesPanel } from "@/ui/code/CodeInterfacesPanel";
 import { Segments } from "@/ui/code/CodeSegments";
 import {
   emptyListText,
@@ -641,7 +642,9 @@ function CodeNavigator({
       style={{ "--code-address-width": `${addressWidth}ch` } as React.CSSProperties}
     >
       <NavigatorSwitch controller={controller} />
-      {state.list !== "functions" ? (
+      {controller.showsInterfacesTab ? (
+        <CodeInterfacesPanel controller={controller} version={version} />
+      ) : state.list !== "functions" ? (
         <CodeListTable controller={controller} version={version} />
       ) : (
         // help: panel.code.lists
@@ -675,7 +678,11 @@ function CodeNavigator({
           </div>
         </div>
       )}
-      <div className="code-navigator-foot">
+      {/* The filter bar goes while a tab stands over the lists. */}
+      <div
+        className="code-navigator-foot"
+        style={controller.showsInterfacesTab ? { display: "none" } : undefined}
+      >
         <input
           type="search"
           className="code-navigator-filter"
@@ -739,7 +746,26 @@ function NavigatorSwitch({ controller }: { readonly controller: CodePaneControll
   return (
     <div className="code-lists" role="tablist">
       {tabs.map((tab) => {
-        const chosen = controller.state.list === tab.list;
+        if (tab.kind === "interfaces") {
+          const chosen = controller.showsInterfacesTab;
+          return (
+            // help: panel.code.interfaces
+            <button
+              key="interfaces"
+              type="button"
+              role="tab"
+              className="code-lists-glyph"
+              aria-selected={chosen}
+              aria-label={L("Interfaces")}
+              title={L("Interfaces: what the module installs, looks up and is notified of")}
+              data-chosen={chosen ? "" : undefined}
+              onClick={() => controller.showInterfacesTab(true)}
+            >
+              <InterfacesGlyph />
+            </button>
+          );
+        }
+        const chosen = !controller.showsInterfacesTab && controller.state.list === tab.list;
         return (
           <button
             key={tab.list}
@@ -747,13 +773,25 @@ function NavigatorSwitch({ controller }: { readonly controller: CodePaneControll
             role="tab"
             aria-selected={chosen}
             data-chosen={chosen ? "" : undefined}
-            onClick={() => controller.selectList(tab.list)}
+            onClick={() => {
+              controller.showInterfacesTab(false);
+              controller.selectList(tab.list);
+            }}
           >
             {segmentLabel(tab.list)}
           </button>
         );
       })}
     </div>
+  );
+}
+
+/** The Interfaces tab's glyph: an arrow up and an arrow down, what goes out and what comes in. */
+function InterfacesGlyph() {
+  return (
+    <svg className="code-lists-svg" viewBox="0 0 14 12" aria-hidden="true">
+      <path d="M4 10.5V1.5M1.5 4 4 1.5 6.5 4M10 1.5v9M7.5 8 10 10.5 12.5 8" />
+    </svg>
   );
 }
 

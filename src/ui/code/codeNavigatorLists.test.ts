@@ -116,20 +116,23 @@ describe("the navigator's switch", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testAUEFIModuleKeepsTodaysTabs
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testAModuleWithNoProfileKeepsTodaysTabs
   it("keeps the four lists for a UEFI module and for one with no profile", () => {
-    const today = ["functions", "strings", "postCodes", "statusCodes"];
-    expect(navigatorTabs(AnalysisProfile.derive("TE", undefined)).map((tab) => tab.list)).toEqual(
-      today
-    );
-    expect(navigatorTabs(undefined).map((tab) => tab.list)).toEqual(today);
+    const today = ["functions", "strings", "postCodes", "statusCodes", "interfaces"];
+    const words = (tabs: ReturnType<typeof navigatorTabs>) =>
+      tabs.map((tab) => (tab.kind === "list" ? tab.list : tab.kind));
+    expect(words(navigatorTabs(AnalysisProfile.derive("TE", undefined)))).toEqual(today);
+    expect(words(navigatorTabs(undefined))).toEqual(today);
     expect(AnalysisProfile.derive(undefined, undefined)).toBeUndefined();
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testAnITEECImageHasItsRecordSectionsInPlaceOfInterfacesAndPOST
   it("leaves out the lists an ITE EC image's profile hides", () => {
-    const tabs = navigatorTabs(AnalysisProfile.derive("EC", "ite-nds32")).map((tab) => tab.list);
+    const tabs = navigatorTabs(AnalysisProfile.derive("EC", "ite-nds32")).map((tab) =>
+      tab.kind === "list" ? tab.list : tab.kind
+    );
     expect(tabs[0]).toBe("functions");
     expect(tabs).not.toContain("strings");
     expect(tabs).not.toContain("statusCodes");
+    expect(tabs).not.toContain("interfaces");
   });
 });
 

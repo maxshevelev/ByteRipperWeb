@@ -2242,3 +2242,37 @@
 "Nothing matches the search." = "Die Suche hat nichts gefunden.";
 "No ReportStatusCode calls found. The analysis looks for them in 32-bit PEI modules, which call it through the PEI services table." = "Keine Aufrufe von ReportStatusCode gefunden. Die Analyse sucht sie nur in 32-Bit-PEI-Modulen: Dort wird ReportStatusCode über die Tabelle der PEI-Dienste aufgerufen.";
 "The analysis found none in this module." = "Die Analyse hat in diesem Modul keinen Eintrag gefunden.";
+
+/* The navigator's Interfaces tab and the module's dependency expression (CodeInterfacesOutline, CodeInterfacesPanel, M14 stage 8e2, G141), copied word for word from upstream. */
+"%1$@ interfaces" = "%1$@ Interfaces";
+"1 interface" = "1 Interface";
+"All of" = "Alle von";
+"At:" = "Stelle:";
+"Callback:" = "Rückruf:";
+"Declared in:" = "Deklariert in:";
+"Dependency expression" = "Abhängigkeitsausdruck";
+"FALSE: the module is never started" = "FALSE: Das Modul wird nie gestartet";
+"Installs" = "Installiert";
+"Installs:" = "Installiert:";
+"Interfaces" = "Interfaces";
+"Interfaces: what the module installs, looks up and is notified of" = "Interfaces: was das Modul installiert, sucht und erwartet";
+"Locates" = "Sucht";
+"Locates:" = "Sucht:";
+"Named by a module review" = "Name aus der Analyse eines Moduls";
+"Not recorded yet" = "Noch nicht erfasst";
+"Notified of" = "Benachrichtigt über";
+"Notified of:" = "Benachrichtigung:";
+"One of" = "Eines von";
+"Protocol" = "Protokoll";
+"TRUE: the module waits for nothing" = "TRUE: Das Modul wartet auf nichts";
+"The expression in the file cannot be read." = "Der Ausdruck in der Datei kann nicht gelesen werden.";
+"The module uses no PPI or protocol" = "Das Modul verwendet weder PPIs noch Protokolle";
+"The module's code does not use it: only the dispatcher checks it." = "Der Code des Moduls verwendet es nicht; nur der Dispatcher prüft es.";
+"The review has not recorded them all yet" = "Die Analyse hat noch nicht alle Listen erfasst";
+"The review has not recorded whether the module's code uses it." = "Die Analyse hat noch nicht erfasst, ob der Code des Moduls es verwendet.";
+"When:" = "Wann:";
+"always" = "immer";
+"handed over" = "an den Kern übergeben";
+"optional" = "optional";
+"reinstalls" = "installiert neu";
+"required" = "erforderlich";

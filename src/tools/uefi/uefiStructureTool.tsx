@@ -1586,8 +1586,9 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         index: codeIndex,
         artifact: codeAnalyses.artifact,
         preferred: codeView.manifests.get(pathKey(node.id)),
+        names: (guid) => catalogue.catalogue.nameOf(guid),
       }),
-    [roots, context.pane, codeIndex, codeAnalyses, codeView]
+    [roots, context.pane, codeIndex, codeAnalyses, codeView, catalogue]
   );
 
   /**
@@ -1607,6 +1608,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         manifest: opening.manifest,
         artifact: opening.artifact,
         codec: codeOpeningCodec(opening),
+        dependencies: opening.dependencies,
       });
     },
     [context]

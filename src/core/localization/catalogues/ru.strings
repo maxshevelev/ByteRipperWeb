@@ -2241,3 +2241,37 @@
 "Nothing matches the search." = "Поиск ничего не нашёл.";
 "No ReportStatusCode calls found. The analysis looks for them in 32-bit PEI modules, which call it through the PEI services table." = "Вызовы ReportStatusCode не найдены. Анализ ищет их только в 32-битных модулях PEI: там ReportStatusCode вызывается через таблицу сервисов PEI.";
 "The analysis found none in this module." = "Анализ не нашёл в этом модуле ни одной записи.";
+
+/* The navigator's Interfaces tab and the module's dependency expression (CodeInterfacesOutline, CodeInterfacesPanel, M14 stage 8e2, G141), copied word for word from upstream. */
+"%1$@ interfaces" = "Интерфейсов: %1$@";
+"1 interface" = "1 интерфейс";
+"All of" = "Все из";
+"At:" = "Где:";
+"Callback:" = "Обработчик:";
+"Declared in:" = "Объявлен в:";
+"Dependency expression" = "Выражение зависимостей";
+"FALSE: the module is never started" = "FALSE: модуль никогда не запускается";
+"Installs" = "Устанавливает";
+"Installs:" = "Устанавливает:";
+"Interfaces" = "Интерфейсы";
+"Interfaces: what the module installs, looks up and is notified of" = "Интерфейсы: что модуль устанавливает, ищет и чего ожидает";
+"Locates" = "Ищет";
+"Locates:" = "Ищет:";
+"Named by a module review" = "Имя дано при разборе модуля";
+"Not recorded yet" = "Ещё не записано";
+"Notified of" = "Получает уведомления о";
+"Notified of:" = "Уведомление:";
+"One of" = "Одно из";
+"Protocol" = "Протокол";
+"TRUE: the module waits for nothing" = "TRUE: модуль ничего не ожидает";
+"The expression in the file cannot be read." = "Выражение в файле не читается.";
+"The module uses no PPI or protocol" = "Модуль не использует ни PPI, ни протоколов";
+"The module's code does not use it: only the dispatcher checks it." = "Код модуля его не использует: его проверяет только диспетчер.";
+"The review has not recorded them all yet" = "Разбор записал ещё не все списки";
+"The review has not recorded whether the module's code uses it." = "Разбор ещё не записал, использует ли его код модуля.";
+"When:" = "Когда:";
+"always" = "всегда";
+"handed over" = "передаётся ядру";
+"optional" = "необязательно";
+"reinstalls" = "переустанавливает";
+"required" = "обязательно";

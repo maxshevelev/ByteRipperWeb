@@ -39,6 +39,8 @@ export interface CodeAnalysisBridge {
     readonly digest: string;
     readonly entries?: readonly string[];
   }): Promise<Uint8Array>;
+  /** The mirror's GUID registry, as the store writes it. */
+  request(request: { readonly op: "guidRegistry" }): Promise<Uint8Array>;
   /** The text of the artifact a Code panel opens on: a cut artifact's skeleton, or the whole. */
   request(request: { readonly op: "artifact"; readonly digest: string }): Promise<Uint8Array>;
   /**

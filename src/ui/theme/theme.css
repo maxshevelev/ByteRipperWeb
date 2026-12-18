@@ -131,6 +131,13 @@
   /* The code badge's ink (RowMarks.codeReviewed): a teal no state of the dump
      uses, and the origin word's frame for each code base (RowMarks.origin*). */
   --row-mark-code: rgb(50 109 116);
+  /* The Interfaces tab's marks (CodeNavigatorIcon): the system's green, blue, orange, purple and
+     indigo, a sign in white on each. */
+  --nav-mark-green: #34c759;
+  --nav-mark-blue: #007aff;
+  --nav-mark-orange: #ff9500;
+  --nav-mark-purple: #af52de;
+  --nav-mark-indigo: #5856d6;
   /* The code's colours, Xcode's Default (Light) source colours (CodeColors). */
   --code-keyword: #9b2393;
   --code-type: #3900a0;
@@ -249,6 +256,11 @@
     --row-mark-firmware: rgb(100 210 255 / 0.2);
     --row-mark-decompressed: rgb(125 122 255);
     --row-mark-code: rgb(103 183 164);
+    --nav-mark-green: #30d158;
+    --nav-mark-blue: #0a84ff;
+    --nav-mark-orange: #ff9f0a;
+    --nav-mark-purple: #bf5af2;
+    --nav-mark-indigo: #5e5ce6;
     /* Xcode's Default (Dark) source colours. */
     --code-keyword: #fc5fa3;
     --code-type: #d0a8ff;
@@ -357,6 +369,11 @@
   --row-mark-firmware: rgb(100 210 255 / 0.2);
   --row-mark-decompressed: rgb(125 122 255);
   --row-mark-code: rgb(103 183 164);
+  --nav-mark-green: #30d158;
+  --nav-mark-blue: #0a84ff;
+  --nav-mark-orange: #ff9f0a;
+  --nav-mark-purple: #bf5af2;
+  --nav-mark-indigo: #5e5ce6;
   --code-keyword: #fc5fa3;
   --code-type: #d0a8ff;
   --code-global: #41a1c0;

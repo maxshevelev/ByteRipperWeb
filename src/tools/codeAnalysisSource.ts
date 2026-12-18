@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import type { CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import type { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 
 /**
@@ -55,6 +56,12 @@ export interface CodeAnalyses {
   readonly restore: (
     saved: AnalysisManifest
   ) => Promise<{ readonly manifest: AnalysisManifest; readonly artifact: CodeArtifact }>;
+  /**
+   * The GUID registry of the store the code comes from: the names every review gives a GUID.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.guidRegistry
+   */
+  readonly guidRegistry: () => Promise<GuidRegistry>;
 }
 
 const NONE: CodeAnalyses = {
@@ -64,6 +71,7 @@ const NONE: CodeAnalyses = {
   artifact: () => Promise.reject(new Error("No code analyses are read here.")),
   functions: () => Promise.reject(new Error("No code analyses are read here.")),
   restore: () => Promise.reject(new Error("No code analyses are read here.")),
+  guidRegistry: () => Promise.resolve(GuidRegistry.make()),
 };
 
 let current: CodeAnalyses = NONE;

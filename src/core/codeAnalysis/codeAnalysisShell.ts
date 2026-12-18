@@ -10,6 +10,7 @@ import {
 import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
+import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 import { RemoteStoreFailure, type StoreTransport } from "@/core/codeAnalysis/remoteStore";
@@ -166,6 +167,11 @@ export type CodeAnalysisRequest =
    * array of the functions as published, fetched from the server where the mirror lacks them.
    */
   | { readonly op: "functions"; readonly digest: string; readonly entries?: readonly string[] }
+  /**
+   * The GUID registry the mirror holds, as the store writes it: the names every review gives a
+   * GUID, for a Code panel's Interfaces tab. An empty registry while there is no mirror.
+   */
+  | { readonly op: "guidRegistry" }
   /**
    * The language the page draws in (`AppLanguage`): the reasons the client gives are said in it
    * from now on, and the state is told again in it.
@@ -515,6 +521,12 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         const mirror = await store();
         if (mirror === undefined) throw noCopy();
         return mirror.functionsData(entries, digest);
+      }
+      case "guidRegistry": {
+        // The names every review gives a GUID, for the Interfaces tab (G141).
+        const mirror = await store();
+        const registry = mirror === undefined ? GuidRegistry.make() : await mirror.guidRegistry();
+        return encodeUtf8(swiftJSONString(GuidRegistry.encode(registry)));
       }
       case "restoreCode": {
         // A saved Code panel read again from the store as it is now (G139).

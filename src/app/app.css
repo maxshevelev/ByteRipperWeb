@@ -8433,6 +8433,179 @@ body[data-pulling-panel] * {
   color: var(--accent-ink);
 }
 
+/* The Interfaces tab's glyph segment: as narrow as its glyph, the lists keeping their room. */
+.code-lists .code-lists-glyph {
+  flex: none;
+  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.code-lists-svg {
+  width: 13px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The Interfaces tab: the line saying how far the record goes, a hairline, and the tree. */
+.code-interfaces {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.code-interfaces-summary {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-interfaces-scroll {
+  overflow: auto;
+  min-height: 0;
+  padding-top: 4px;
+}
+
+.code-interfaces-tree {
+  position: relative;
+  isolation: isolate;
+}
+
+.code-interfaces-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 22px;
+  padding: 0 8px 0 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: default;
+  background: var(--surface);
+  outline: none;
+}
+
+.code-interfaces-row[data-motion="under"] {
+  z-index: -1;
+}
+
+/* A detail, or a condition that is a sentence, wraps to the lines it needs. */
+.code-interfaces-row[data-wraps] {
+  align-items: flex-start;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  white-space: normal;
+}
+
+.code-interfaces-row[data-wraps] .code-navigator-name {
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.code-interfaces-room {
+  flex: none;
+  width: 14px;
+}
+
+.code-interfaces-row[data-selected] {
+  background: var(--selection-strong);
+  color: var(--selection-strong-text);
+}
+
+/* A heading: one weight up, in grey. */
+.code-interfaces-heading {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Grey after an interface's name: reinstalls, handed over, required, optional. */
+.code-interfaces-marks,
+.code-styled [data-tone="quiet"] {
+  color: var(--text-muted);
+}
+
+.code-styled [data-tone="mono"] {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.code-styled [data-tone="link"] {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* On the selection's fill a link's blue and a grey cannot be seen: they take the selection's
+   colour, and a place keeps an underline to say it is a link. */
+.code-interfaces-row[data-selected] :is(.code-interfaces-heading, .code-interfaces-marks),
+.code-interfaces-row[data-selected] .code-styled [data-tone] {
+  color: inherit;
+}
+
+.code-interfaces-row[data-selected] .code-styled [data-tone="link"] {
+  text-decoration: underline;
+}
+
+.code-interfaces-row[data-selected] .help-button {
+  color: inherit;
+}
+
+/* A mark of the navigator: a sign in white on a small coloured square with rounded corners. */
+.code-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  margin-right: 3px;
+}
+
+.code-interfaces-row .code-mark > svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.code-mark-letter {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.code-mark[data-mark="ppi"] {
+  background: var(--row-mark-code);
+}
+.code-mark[data-mark="protocol"] {
+  background: var(--nav-mark-indigo);
+}
+.code-mark[data-mark="guid"],
+.code-mark[data-mark="flowchart"] {
+  background: var(--nav-mark-purple);
+}
+.code-mark[data-mark="installs"] {
+  background: var(--nav-mark-green);
+}
+.code-mark[data-mark="locates"] {
+  background: var(--nav-mark-blue);
+}
+.code-mark[data-mark="notifies"] {
+  background: var(--nav-mark-orange);
+}
+
 /* Strings and POST are tables: aligned columns under a header drawn as part of the panel — its
    background, the titles in the panel's grey, a hairline under them, a short rule at each
    column's edge. POST scrolls sideways where it is wider than the pane. */

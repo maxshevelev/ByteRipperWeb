@@ -42,7 +42,6 @@
     "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhenTheReviewAgentsShow": "later — the Settings ▸ Code Analysis tab's review commands (G143)",
     "ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.analysisLocation": "n/a — the toolbars read the page's one view of the shell's client (`codeAnalysisStore`), which a test fills itself",
     "ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.localRoot": "n/a — the shell keeps no store of its own: without a token it reads the copy of the store last read from a server, or nothing (Design/CODE_ANALYSIS_CLIENT.md)",
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.guidRegistry": "later — the Code pane's reads of the store, through the IPC bridge (G141)\n(in ByteRipperApp/Pane/Code)",
     "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.analysisCode": "later — the Code pane's reads of the store, through the IPC bridge (G141)\n(in ByteRipperApp/Pane/Code)"
   }
 }

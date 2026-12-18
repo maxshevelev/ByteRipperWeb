@@ -4,7 +4,12 @@ import { L } from "@/core/localization/localization";
 import { CopyPartCodec, type PartCodec, PartRefusal } from "@/core/parts/partCodec";
 import { IMAGE_LAYOUT, type UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import { agentShell } from "@/state/agent/agentShell";
-import { codeModuleOf, openedCodeScreen, showsCode } from "@/state/codeScreen";
+import {
+  codeModuleOf,
+  giveCodeScreenDependencies,
+  openedCodeScreen,
+  showsCode,
+} from "@/state/codeScreen";
 import { DocumentOrigin } from "@/state/documentOrigin";
 import { documentPartReader } from "@/state/documentPartReader";
 import { wishFocusItemAt, wishShowItemAt, wishTopLevelRowsOpen } from "@/state/opensTopLevelRows";
@@ -19,6 +24,7 @@ import {
   setPaneCode,
   workspaceStore,
 } from "@/state/workspaceStore";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 
 /**
  * Opens a part of `parent`'s file as a panel over it — the one way a part opens,
@@ -190,6 +196,7 @@ export async function openCodePart(options: {
   readonly manifest: AnalysisManifest;
   readonly artifact: CodeArtifact;
   readonly codec: PartCodec;
+  readonly dependencies?: DependencyOutline | undefined;
 }): Promise<PartId | undefined> {
   const { parent, manifest } = options;
   const module = manifest.module.sha256.hex;
@@ -208,8 +215,15 @@ export async function openCodePart(options: {
     if (open !== undefined) {
       const part = open[0] as PartId;
       // One that came back as its bytes, its analysis not read then, is the code screen now.
-      if (!showsCode(open[1]?.code)) {
-        setPaneCode(part, { kind: "screen", screen: openedCodeScreen(manifest, options.artifact) });
+      const code = open[1]?.code;
+      if (!showsCode(code)) {
+        setPaneCode(part, {
+          kind: "screen",
+          screen: openedCodeScreen(manifest, options.artifact, options.dependencies),
+        });
+      } else if (options.dependencies !== undefined && code?.kind === "screen") {
+        // The open panel takes the expression this opening read.
+        giveCodeScreenDependencies(code.screen, options.dependencies);
       }
       raisePart(part);
       return part;
@@ -222,7 +236,10 @@ export async function openCodePart(options: {
       layout: IMAGE_LAYOUT,
     });
     if (part === undefined) return undefined;
-    setPaneCode(part, { kind: "screen", screen: openedCodeScreen(manifest, options.artifact) });
+    setPaneCode(part, {
+      kind: "screen",
+      screen: openedCodeScreen(manifest, options.artifact, options.dependencies),
+    });
     return part;
   })();
   openingCode.set(key, opening);

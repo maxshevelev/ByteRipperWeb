@@ -1,4 +1,4 @@
-@source-sha d72016ebbd9901822685ff896db461178b430ab7e95f0a0f385a925a48556db6
+@source-sha 3fe9606dc00d2af9dd59c7a96656868459644bd7ef52e35f151c37c5a95819d4
 @term flash-descriptor
 @name Flash Descriptor
 @short Die ersten `0x1000` Bytes eines Intel-Flash-Images: die Karte des Chips.
@@ -877,12 +877,48 @@ Ein PPI wird mit `InstallPpi` installiert und mit `LocatePpi` gefunden; ein PEIM
 @name DEPEX
 @short Abhängigkeitsausdruck: der Bytecode, der die PPIs oder Protokolle nennt, die ein Modul zum Ausführen braucht.
 
-Der Rumpf ist ein Postfix-Ausdruck: `PUSH` einer GUID, dann verbinden `AND`, `OR` und `NOT` die Werte, `END` schließt ab; `TRUE` und `FALSE` sind Literale. Ein DXE-Ausdruck darf mit `BEFORE`, `AFTER` oder `SOR` beginnen; sie legen fest, wann der Treiber ausgeführt wird. Der Section-Typ ist `0x1B` für PEI, `0x13` für DXE und `0x1C` für MM. Der Ausdruck nennt eine Schnittstelle: Das Modul, das die GUID installiert, steht nicht im Image, und es können mehrere sein. [[topic:pei-dxe]] erklärt, wie man einen Installierer sucht.
+Der Rumpf ist ein Postfix-Ausdruck: `PUSH` einer GUID, dann verbinden `AND`, `OR` und `NOT` die Werte, `END` schließt ab; `TRUE` und `FALSE` sind Literale. Ein DXE-Ausdruck darf mit `BEFORE`, `AFTER` oder `SOR` beginnen; sie legen fest, wann der Treiber ausgeführt wird. Der Section-Typ ist `0x1B` für PEI, `0x13` für DXE und `0x1C` für MM.[[edition:|| Der Tab „Interfaces“ des [[topic:code-panel|Code-Bereichs]] zeigt ihn unter **Abhängigkeitsausdruck**.]] Der Ausdruck nennt eine Schnittstelle: Das Modul, das die GUID installiert, steht nicht im Image, und es können mehrere sein. [[topic:pei-dxe]] erklärt, wie man einen Installierer sucht.
 
 @see term:pei
 @see term:dxe
 @see term:ppi
 @see topic:pei-dxe
+
+@term module-installs
+@name Installiert
+@short Die PPIs oder Protokolle, die ein Modul installiert, wie die Analyse sie aus dem Code gelesen hat.
+
+Ein Modul installiert ein [[term:ppi|PPI]] mit `InstallPpi` und ersetzt ein früher installiertes mit `ReInstallPpi`; in DXE installiert es ein [[term:protocol|Protokoll]] mit `InstallProtocolInterface` oder `InstallMultipleProtocolInterfaces`. Ein installiertes Interface kann den [[term:depex|Abhängigkeitsausdruck]] der Module erfüllen, die darauf warten. Diese Liste zeigt daher, welchen Modulen dieses Modul den Start ermöglicht.
+
+Die Analyse erfasst zu jedem Interface die Bedingung, unter der es installiert wird: **immer** oder ein besonderer Fall wie die Rückkehr aus S3 oder die Wiederherstellung. **installiert neu** kennzeichnet den Ersatz eines früher installierten Interfaces, **an den Kern übergeben** eine Liste, die dem Kern beim Start übergeben und nicht per Aufruf installiert wird. Startet ein Modul nicht, das starten sollte, ist zu prüfen, ob das Modul gelaufen ist, das das erwartete Interface installiert, und ob dessen Bedingung erfüllt war.
+
+@see term:module-locates
+@see term:module-notified-of
+@see term:depex
+
+@term module-locates
+@name Sucht
+@short Die PPIs oder Protokolle, die ein Modul zur Laufzeit über seinen Abhängigkeitsausdruck hinaus sucht.
+
+Ein Modul fordert ein Interface mit `LocatePpi` an, in DXE mit `LocateProtocol` oder `HandleProtocol`. Ein Interface, das der [[term:depex|Abhängigkeitsausdruck]] verlangt, ist vor dem Start des Moduls installiert; ein Interface, das das Modul nur sucht, kann fehlen, und das Modul entscheidet dann selbst, wie es weitergeht.
+
+Die Analyse kennzeichnet eine Suche als **erforderlich**, wenn das Modul ohne das Interface anhält oder mit einem Fehler endet, und als **optional**, wenn es ohne das Interface weiterarbeitet. Eine fehlgeschlagene erforderliche Suche ist ein häufiger Grund dafür, dass ein Modul startet, aber kein sichtbares Ergebnis liefert.
+
+@see term:module-installs
+@see term:module-notified-of
+@see term:depex
+
+@term module-notified-of
+@name Benachrichtigt über
+@short Die PPIs oder Protokolle, über deren Erscheinen ein Modul benachrichtigt werden will.
+
+Ein Modul registriert eine Rückruffunktion mit `NotifyPpi`, in DXE mit `RegisterProtocolNotify` oder einem Benachrichtigungsereignis, und der Kern ruft sie auf, sobald ein anderes Modul dieses Interface installiert. Ein Teil der Arbeit des Moduls geschieht daher nicht beim Start, sondern in dem Augenblick, in dem das Interface erscheint: nach dem Erkennen des Speichers, am Ende von PEI, wenn die Konsole bereit ist.
+
+Die Analyse erfasst zu jedem Interface die Bedingung, unter der sich das Modul dafür registriert. Wird das Interface nie installiert, unterbleibt dieser Teil der Arbeit des Moduls.
+
+@see term:module-installs
+@see term:module-locates
+@see term:ppi
 
 @term dxe
 @name DXE

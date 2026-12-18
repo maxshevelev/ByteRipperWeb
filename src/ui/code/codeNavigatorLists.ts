@@ -14,12 +14,15 @@ import type { CodeList } from "@/ui/code/codeReaderState";
  */
 
 /**
- * A tab of the navigator's switch: one of the reader's lists.
+ * A tab of the navigator's switch: one of the reader's lists, or what the module installs, looks
+ * up and is notified of.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTabs.swift#CodeNavigatorTab
- * @upstream-differs the Interfaces and Search tabs come in 8e2 and 8e3, the record sections in 8f
+ * @upstream-differs the Search tab comes in 8e3, the record sections in 8f
  */
-export type CodeNavigatorTab = { readonly kind: "list"; readonly list: CodeList };
+export type CodeNavigatorTab =
+  | { readonly kind: "list"; readonly list: CodeList }
+  | { readonly kind: "interfaces" };
 
 /**
  * The built-in section of the profile a list is.
@@ -42,9 +45,14 @@ const builtInOf: Record<CodeList, BuiltInSection> = {
  */
 export function navigatorTabs(profile: AnalysisProfile | undefined): CodeNavigatorTab[] {
   const lists: CodeList[] = ["functions", "strings", "postCodes", "statusCodes"];
-  return lists
-    .filter((list) => profile === undefined || AnalysisProfile.shows(profile, builtInOf[list]))
-    .map((list) => ({ kind: "list", list }));
+  const shows = (section: BuiltInSection) =>
+    profile === undefined || AnalysisProfile.shows(profile, section);
+  return [
+    ...lists
+      .filter((list) => shows(builtInOf[list]))
+      .map((list): CodeNavigatorTab => ({ kind: "list", list })),
+    ...(shows("interfaces") ? [{ kind: "interfaces" } as const] : []),
+  ];
 }
 
 /**

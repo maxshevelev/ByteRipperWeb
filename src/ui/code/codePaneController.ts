@@ -22,11 +22,14 @@ import {
   cTokens,
   listingRow,
 } from "@/core/codeAnalysis/codeSyntax";
+import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import type { FindRange, SearchDirection } from "@/core/find/findContent";
 import { TextFindContent, textFindIndexer } from "@/core/find/textFindContent";
 import { L } from "@/core/localization/localization";
 import type { CodeScreenState } from "@/core/workspace/workspace";
+import { DependencyOutline } from "@/tools/dependencyOutline";
+import { CodeInterfacesOutline, type InterfacesGroup } from "@/ui/code/codeInterfacesOutline";
 import {
   CodeNavigationHistory,
   type CodeSymbol,
@@ -424,6 +427,7 @@ export class CodePaneController {
     this.leavingCMark = undefined;
     this.cSelection = undefined;
     this.lastFlash = undefined;
+    this.readingForInterfaces = false;
     // What is open over the old code is about the old code.
     this.popover = undefined;
     this.explainedInC = undefined;
@@ -553,6 +557,278 @@ export class CodePaneController {
         return;
       }
     }
+  }
+
+  // MARK: - Interfaces
+
+  /**
+   * Whether the Interfaces tab stands over the lists.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showsInterfacesTab
+   */
+  showsInterfacesTab = false;
+
+  /**
+   * Puts the Interfaces tab in front of the lists, or the lists back.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showInterfacesTab
+   * @upstream-differs the tree is drawn from `interfaceGroups` as the tab draws, not handed to it
+   */
+  showInterfacesTab(shows: boolean): void {
+    if (this.showsInterfacesTab === shows) return;
+    this.showsInterfacesTab = shows;
+    this.changed();
+  }
+
+  private dependenciesShown: DependencyOutline | undefined;
+
+  /**
+   * The module's dependency expression, from its firmware file in the dump, the GUIDs named:
+   * `none` when the file has none, nothing when the panel was not opened from a firmware tree. The
+   * tab shows it before the review's lists.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.dependencies
+   */
+  get dependencies(): DependencyOutline | undefined {
+    return this.dependenciesShown;
+  }
+
+  set dependencies(outline: DependencyOutline | undefined) {
+    if (outline === this.dependenciesShown) return;
+    this.dependenciesShown = outline;
+    this.changed();
+  }
+
+  private registry: GuidRegistry = GuidRegistry.make();
+
+  /**
+   * The GUID registry of the store the code comes from: the tab names every GUID as it does, over
+   * what a review wrote and over the catalogue's name in the dependency expression.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.guidRegistry
+   */
+  get guidRegistry(): GuidRegistry {
+    return this.registry;
+  }
+
+  set guidRegistry(registry: GuidRegistry) {
+    if (registry === this.registry) return;
+    this.registry = registry;
+    this.changed();
+  }
+
+  /**
+   * The record of the module's review as the tab draws it: every GUID under the registry's name,
+   * each place named by the function it is in and the offset into it. A descriptor's use may lie
+   * in code not read yet: it is read, quietly, and the places drawn again.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawInterfaces
+   */
+  interfaceGroups(): InterfacesGroup[] {
+    const registry = this.registry;
+    const named = (guid: string) => GuidRegistry.name(registry, guid);
+    const record = this.manifest.reading?.interfaces;
+    let unplaced = false;
+    const groups = CodeInterfacesOutline.groups(
+      record === undefined ? undefined : interfacesNamed(record, registry),
+      (recorded) => {
+        const address = this.interfaceInstruction(recorded);
+        const place = this.model.indices({ address });
+        const at = place.function ?? this.model.functionAt(address);
+        if (place.function === undefined && this.model.functionAt(address) === undefined) {
+          unplaced = true;
+        }
+        if (at === undefined) return undefined;
+        const fn = this.model.functions[at];
+        if (fn === undefined) return undefined;
+        const name = this.navigatorName(at);
+        return address.equals(fn.entry)
+          ? name
+          : `${name} + 0x${(address.value - fn.entry.value).toString(16).toUpperCase()}`;
+      },
+      this.dependenciesShown === undefined
+        ? undefined
+        : DependencyOutline.named(this.dependenciesShown, named),
+      registry
+    );
+    if (unplaced && this.model.pendingFunctions.size > 0 && !this.readingForInterfaces) {
+      this.readingForInterfaces = true;
+      void this.whenRead(undefined, true, undefined, () => {
+        this.readingForInterfaces = false;
+        this.changed();
+      });
+    }
+    return groups;
+  }
+
+  /** Whether the code is being read for the places of the tab. */
+  private readingForInterfaces = false;
+
+  /**
+   * A function's name as the navigator writes it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorName
+   */
+  navigatorName(index: number): string {
+    const fn = this.model.functions[index];
+    if (fn === undefined) return "";
+    return fn.name === "" ? this.model.displayAddress(fn.entry) : fn.name;
+  }
+
+  /**
+   * Where an interface's recorded place is in the code. An instruction or a function's entry is
+   * itself; an address in the module's data — the descriptor an install passes, which a review may
+   * record in place of the call — is the instruction that hands it over, its first use.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.interfaceInstruction
+   */
+  interfaceInstruction(address: CodeAddress): CodeAddress {
+    if (
+      this.model.functionAt(address) !== undefined ||
+      this.model.lineAt(address) !== undefined ||
+      this.model.pendingFunction(address) !== undefined
+    ) {
+      return address;
+    }
+    const use = this.model.uses(address)[0];
+    const from = use === undefined ? undefined : this.model.lines[use.line]?.instruction.address;
+    return from ?? address;
+  }
+
+  /**
+   * An interface's place, opened from the tab. A function's entry — a notification's callback —
+   * opens the function, as a link does. Any other place is where the module supplies the GUID: the
+   * call is selected in the C, as a POST code's call is, the C shown for it; a descriptor no
+   * instruction holds selects its bytes.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.openInterfaceAddress
+   * @upstream-differs no revision comparison to select the statement in: the diff comes with 8h
+   */
+  openInterfaceAddress(recorded: CodeAddress): void {
+    const address = this.interfaceInstruction(recorded);
+    if (this.model.functionAt(address) !== undefined) {
+      this.goTo({ function: address });
+      return;
+    }
+    if (this.model.lineAt(address) === undefined) {
+      const pending = this.model.pendingFunction(address);
+      if (pending !== undefined) {
+        void this.whenRead(new Set([pending]), false, undefined, () =>
+          this.openInterfaceAddress(address)
+        );
+        return;
+      }
+    }
+    const line = this.model.lineAt(address);
+    if (line === undefined) {
+      this.showSite(address);
+      return;
+    }
+    if (!this.showsC) this.showDecompiledC(true);
+    this.jump(false, () => {
+      const moved = this.model.lines[line]?.function !== this.state.function;
+      this.state.selectLine(line);
+      if (moved) this.cSelection = undefined;
+      this.readSelectedFunction();
+    });
+    // The arrival's flash marks the statement too, not the function's name, which it marks for an
+    // instruction the C does not place.
+    const range = this.statementInC(address);
+    let statement: CRange | undefined;
+    const shown = this.cText();
+    if (
+      range !== undefined &&
+      shown.kind === "code" &&
+      range.start + range.length <= shown.text.length
+    ) {
+      this.cSelection = range;
+      statement = range;
+    }
+    this.notifyInstruction();
+    this.flashArrival(statement);
+    this.changed();
+  }
+
+  /**
+   * Where in its function's C the module supplies an interface, as a range of the function's `c`:
+   * the whole statement that makes the call. The review may record the call itself, or the
+   * instruction that hands it the GUID or the descriptor — a `PUSH` of the argument, an `LEA` into
+   * a register. The call is found by its place in the C (`c_sites`); an argument by the name the C
+   * gives what it points at (`c_spans`), which stands inside the call even when the call goes
+   * through a services table and has no place of its own; failing both, the first call after the
+   * argument that the C places. Nothing where none.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.statementInC
+   */
+  statementInC(address: CodeAddress): CRange | undefined {
+    const line = this.model.lineAt(address);
+    if (line === undefined) return undefined;
+    const held = this.model.lines[line];
+    const fn = held === undefined ? undefined : this.model.functions[held.function];
+    const c = fn?.c;
+    if (fn === undefined || c === undefined) return undefined;
+    const index = fn.instructions.findIndex((each) => each.address.equals(address));
+    if (index < 0) return undefined;
+    // A name in the signature is not the call: only the body's.
+    const brace = c.indexOf("{");
+    const body = brace < 0 ? 0 : brace;
+    const anchor = ((): number | undefined => {
+      const site = fn.cSites.find((each) => each.address.equals(address));
+      if (site !== undefined) return site.start;
+      const targets = new Set(fn.instructions[index]?.references.map((each) => each.to.value));
+      const span = fn.cSpans.find(
+        (each) => each.start > body && each.target !== undefined && targets.has(each.target.value)
+      );
+      if (span !== undefined) return span.start;
+      const sites = new Map<bigint, number>();
+      for (const each of fn.cSites) {
+        if (!sites.has(each.address.value)) sites.set(each.address.value, each.start);
+      }
+      for (const each of fn.instructions.slice(index)) {
+        const start = sites.get(each.address.value);
+        if (start !== undefined) return start;
+      }
+      return undefined;
+    })();
+    if (anchor === undefined || anchor >= c.length) return undefined;
+    // The statement: back from the anchor to the end of the one before it — a `;`, `{` or `}` —
+    // past the blanks and comments after that, and on to its own `;`. A call the decompiler breaks
+    // over two lines is taken whole. A `;` or a brace inside a comment ends no statement: the walk
+    // back steps over a comment whole.
+    const comments = commentRanges(c);
+    let start = anchor;
+    while (start > 0) {
+      const comment = comments.findLast(
+        (each) => each.start < start && start <= each.start + each.length
+      );
+      if (comment !== undefined) {
+        start = comment.start;
+        continue;
+      }
+      if (";{}".includes(c[start - 1] ?? "")) break;
+      start -= 1;
+    }
+    while (start < anchor) {
+      if (/\s/u.test(c[start] ?? "")) {
+        start += 1;
+      } else if (c.startsWith("/*", start)) {
+        const close = c.indexOf("*/", start);
+        if (close < 0 || close + 2 > anchor) break;
+        start = close + 2;
+      } else if (c.startsWith("//", start)) {
+        const newline = c.indexOf("\n", start);
+        if (newline < 0 || newline >= anchor) break;
+        start = newline + 1;
+      } else {
+        break;
+      }
+    }
+    const semicolon = c.indexOf(";", anchor);
+    const lineStart = c.lastIndexOf("\n", anchor - 1) + 1;
+    const newline = c.indexOf("\n", lineStart);
+    const lineEnd = newline < 0 ? c.length : newline;
+    const end = semicolon >= 0 && semicolon - anchor < 600 ? semicolon + 1 : lineEnd;
+    return { start, length: Math.max(0, end - start) };
   }
 
   /**
@@ -2132,3 +2408,39 @@ export class CodePaneController {
 /** Whether two ranges of the C are the same stretch; either may be missing. */
 const sameCRange = (a: CRange | undefined, b: CRange | undefined): boolean =>
   a !== undefined && b !== undefined && a.start === b.start && a.length === b.length;
+
+/**
+ * Where the C's comments are, a block comment and `//` to the line's end, in order. A string or a
+ * character literal holds no comment.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.commentRanges
+ */
+export function commentRanges(c: string): CRange[] {
+  const ranges: CRange[] = [];
+  let index = 0;
+  const length = c.length;
+  while (index < length) {
+    const unit = c[index];
+    const next = c[index + 1];
+    if (unit === "/" && next === "*") {
+      const close = c.indexOf("*/", index + 2);
+      const end = close < 0 ? length : close + 2;
+      ranges.push({ start: index, length: end - index });
+      index = end;
+    } else if (unit === "/" && next === "/") {
+      let end = index + 2;
+      while (end < length && c[end] !== "\n") end += 1;
+      ranges.push({ start: index, length: end - index });
+      index = end;
+    } else if (unit === '"' || unit === "'") {
+      let end = index + 1;
+      while (end < length && c[end] !== unit && c[end] !== "\n") {
+        end += c[end] === "\\" ? 2 : 1;
+      }
+      index = Math.min(length, end + 1);
+    } else {
+      index += 1;
+    }
+  }
+  return ranges;
+}

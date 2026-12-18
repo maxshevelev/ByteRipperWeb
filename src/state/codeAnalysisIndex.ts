@@ -1,5 +1,6 @@
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { readArray, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { AnalysisManifest, type SHA256Digest } from "@/core/codeAnalysis/models";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
@@ -70,10 +71,20 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       artifact: CodeArtifact.fromData(told.artifact),
     };
   };
+  const guidRegistry = async (): Promise<GuidRegistry> =>
+    GuidRegistry.decode(readJSON(await bridge.request({ op: "guidRegistry" })), "$");
   const install = (index: CodeAnalysisIndex): void => {
     if (!life.alive) return;
     held = index;
-    installCodeAnalyses({ available: true, index, object, artifact, functions, restore });
+    installCodeAnalyses({
+      available: true,
+      index,
+      object,
+      artifact,
+      functions,
+      restore,
+      guidRegistry,
+    });
   };
   install(CodeAnalysisIndex.empty);
 

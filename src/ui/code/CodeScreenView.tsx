@@ -1,6 +1,11 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
-import { type CodeScreen, readCodeScreenFrom } from "@/state/codeScreen";
+import {
+  type CodeScreen,
+  codeScreenDependencies,
+  onCodeScreenDependencies,
+  readCodeScreenFrom,
+} from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
 import { showWrapNotice } from "@/state/noticeStore";
 import { setSearchedCode } from "@/state/searchStore";
@@ -64,6 +69,23 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
   pane.onWrapOccurrences = (forward) => showWrapNotice(forward ? "forward" : "backward");
   pane.present(screen.kept);
+  // The module's dependency expression, for the Interfaces tab: the one the screen opened with,
+  // or one an opening from the tree gives it later.
+  // @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.dependencies
+  pane.dependencies = codeScreenDependencies(screen);
+  onCodeScreenDependencies(screen, (outline) => {
+    pane.dependencies = outline;
+  });
+  // The names every review gives a GUID, for the Interfaces tab.
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  void codeAnalyses()
+    .guidRegistry()
+    .then(
+      (registry) => {
+        pane.guidRegistry = registry;
+      },
+      () => undefined
+    );
   readCodeScreenFrom(screen, () => pane.record());
   panes.set(screen, pane);
   return pane;

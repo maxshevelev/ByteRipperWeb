@@ -3,6 +3,14 @@ import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { LocalizedText } from "@/core/localization/localization";
 import { ReadOnlyPartCodec } from "@/core/parts/partCodec";
+import {
+  type DependencyCondition,
+  DependencyExpression,
+  dependencyKind,
+  operationName,
+} from "@/firmware/uefi/dependencyExpression";
+import { type EFIGUID, guidText } from "@/firmware/uefi/efiGuid";
+import { DependencyOutline, type DependencyOutlineCondition } from "@/tools/dependencyOutline";
 import { type CandidateNode, UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
 import {
   codePartName,
@@ -27,8 +35,7 @@ import {
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.bytes
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.manifest
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.artifact
- * @upstream-differs no `dependencies`: the dependency expression is the Code panel's Interfaces
- * tab, which comes with the reader's other lists (G141)
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.dependencies
  */
 export interface UEFICodeOpening {
   readonly partName: string;
@@ -38,6 +45,12 @@ export interface UEFICodeOpening {
   readonly bytes: Uint8Array;
   readonly manifest: AnalysisManifest;
   readonly artifact: CodeArtifact;
+  /**
+   * The dependency expression of the FFS file holding the image, for the panel's Interfaces tab:
+   * every route to a Code panel shows it, not only the tree's. Nothing where the image sits in no
+   * file.
+   */
+  readonly dependencies?: DependencyOutline | undefined;
 }
 
 /**
@@ -124,6 +137,8 @@ export async function prepareCodeOpening(options: {
   readonly index: CodeAnalysisIndex;
   readonly artifact: (manifest: AnalysisManifest) => Promise<CodeArtifact>;
   readonly preferred?: AnalysisManifest | undefined;
+  /** The GUID catalogue's name of a GUID, for the dependency expression. */
+  readonly names?: ((guid: EFIGUID) => string | undefined) | undefined;
 }): Promise<UEFICodeOpening> {
   const { node, roots, preferred, index } = options;
   // A node with no header of its own — the padding or map region an EC image is — has no body
@@ -177,7 +192,93 @@ export async function prepareCodeOpening(options: {
     bytes,
     manifest,
     artifact,
+    dependencies: await dependencyOutline(node.id, roots, options.read, options.names),
   };
+}
+
+/** A node of the tree as the dependency expression is looked for in it. */
+interface DependencyNode {
+  readonly kind?: string | undefined;
+  readonly subtype?: number | undefined;
+  readonly body: readonly [number, number];
+  readonly space?: readonly number[] | undefined;
+  readonly children?: readonly DependencyNode[] | undefined;
+}
+
+/**
+ * The dependency expression of the FFS file holding image `image`, with the GUIDs named; `none`
+ * where the file has none, nothing where the image sits in no file.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.dependencyOutline
+ * @upstream-differs the section's bytes are read through `read`, as the module's are: the firmware
+ * worker holds the tree
+ */
+export async function dependencyOutline(
+  image: readonly number[],
+  roots: readonly DependencyNode[],
+  read: (
+    space: readonly number[],
+    range: readonly [number, number]
+  ) => Promise<Uint8Array | undefined>,
+  names: (guid: EFIGUID) => string | undefined = () => undefined
+): Promise<DependencyOutline | undefined> {
+  // The module's file: the nearest file above the image (`UEFITreeMarks.moduleFile`).
+  const chain: DependencyNode[] = [];
+  let nodes: readonly DependencyNode[] | undefined = roots;
+  for (const index of image) {
+    const found: DependencyNode | undefined = nodes?.[index];
+    if (found === undefined) return undefined;
+    chain.push(found);
+    nodes = found.children;
+  }
+  chain.pop();
+  const file = [...chain].reverse().find((each) => each.kind === "file");
+  if (file === undefined) return undefined;
+  // The section that carries the expression (`UEFIAgentQueries.dependencySection`).
+  const section = file.children?.find(
+    (one) =>
+      one.kind === "section" &&
+      one.subtype !== undefined &&
+      dependencyKind(one.subtype) !== undefined
+  );
+  const kind = section?.subtype === undefined ? undefined : dependencyKind(section.subtype);
+  if (section === undefined || kind === undefined) return DependencyOutline.none;
+  const bytes = await read(section.space ?? [], section.body);
+  if (bytes === undefined) return DependencyOutline.none;
+  return outline(new DependencyExpression(kind, bytes), names);
+}
+
+/**
+ * The expression for the code panel: each GUID with its name, a choice as a group of its own.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.outline
+ */
+export function outline(
+  expression: DependencyExpression,
+  names: (guid: EFIGUID) => string | undefined
+): DependencyOutline {
+  const convert = (condition: DependencyCondition): DependencyOutlineCondition => {
+    switch (condition.kind) {
+      case "guid":
+        return { kind: "interface", guid: guidText(condition.guid), name: names(condition.guid) };
+      case "not":
+        return { kind: "not", operand: convert(condition.operand) };
+      case "allOf":
+      case "anyOf":
+        return { kind: condition.kind, list: condition.list.map(convert) };
+      case "always":
+        return { kind: "always" };
+      case "never":
+        return { kind: "never" };
+    }
+  };
+  const conditions = expression.conditions;
+  const prefix = expression.dispatchPrefix;
+  const prefixName = prefix === undefined ? undefined : operationName(prefix);
+  if (conditions === undefined || expression.isMalformed) {
+    return { conditions: [], prefix: prefixName, unreadable: true };
+  }
+  return { conditions: conditions.map(convert), prefix: prefixName };
 }
 
 /**

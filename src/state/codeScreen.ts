@@ -6,6 +6,7 @@ import type { PartBadge } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
 import type { CodeScreenState } from "@/core/workspace/workspace";
 import { type CodeAnalyses, codeAnalyses } from "@/tools/codeAnalysisSource";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 
 /**
  * What a Code panel is beyond its pane: the analysis and the bytes it was opened on, and what the
@@ -29,6 +30,14 @@ export interface CodeScreen {
   readonly artifact: CodeArtifact;
   /** What the reader had chosen, as the workspace writes it; the manifest aside. */
   readonly kept: Omit<CodeScreenState, "manifest">;
+  /**
+   * The module's dependency expression, read from its firmware file when the panel was opened
+   * from the UEFI tree; nothing when it was not. Not written to a workspace: a panel restored
+   * without it shows no DEPEX.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.dependencies
+   */
+  readonly dependencies?: DependencyOutline | undefined;
 }
 
 /**
@@ -129,13 +138,52 @@ export function codeScreenRecord(code: PanelCode | undefined): CodeScreenState |
   };
 }
 
+/** The expression a screen was given after it opened: an opening from the tree of a panel open. */
+const givenDependencies = new WeakMap<CodeScreen, DependencyOutline>();
+/** The pane drawing a screen, told of an expression given it. */
+const dependencyListeners = new WeakMap<CodeScreen, (outline: DependencyOutline) => void>();
+
+/**
+ * The module's dependency expression the screen shows: the one it opened with, or one given it
+ * since.
+ *
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.dependencies
+ */
+export function codeScreenDependencies(screen: CodeScreen): DependencyOutline | undefined {
+  return givenDependencies.get(screen) ?? screen.dependencies;
+}
+
+/**
+ * Gives an open screen the expression an opening read from the tree, and the pane drawing it.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+ * @upstream-differs the screen is a value the workspace holds: the expression given later is kept
+ * beside it, and the pane told
+ */
+export function giveCodeScreenDependencies(screen: CodeScreen, outline: DependencyOutline): void {
+  givenDependencies.set(screen, outline);
+  dependencyListeners.get(screen)?.(outline);
+}
+
+/** Tells `listener` of an expression given `screen` from now on. */
+export function onCodeScreenDependencies(
+  screen: CodeScreen,
+  listener: (outline: DependencyOutline) => void
+): void {
+  dependencyListeners.set(screen, listener);
+}
+
 /**
  * A screen just opened from the tree: on its C, nothing chosen yet.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
  */
-export function openedCodeScreen(manifest: AnalysisManifest, artifact: CodeArtifact): CodeScreen {
-  return { manifest, artifact, kept: { showsC: true } };
+export function openedCodeScreen(
+  manifest: AnalysisManifest,
+  artifact: CodeArtifact,
+  dependencies?: DependencyOutline
+): CodeScreen {
+  return { manifest, artifact, kept: { showsC: true }, dependencies };
 }
 
 /**

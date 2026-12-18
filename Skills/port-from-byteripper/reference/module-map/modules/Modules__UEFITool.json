@@ -164,7 +164,6 @@
     "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.end": "n/a — test scaffolding",
     "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.bytes": "n/a — test scaffolding",
     "Packages/UEFIImage/Tests/UEFIImageTests/DependencyExpressionTests.swift#DependencyExpressionTests.pushed": "n/a — test scaffolding",
-    "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.testTheCodePanelOutlineIsTheImagesFileExpression": "later — the code-analysis client, desktop shell only (G143)",
     "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift#UEFIHPDMIDetailTests.serial": "n/a — test scaffolding",
     "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift#UEFIHPDMIDetailTests.utf16": "n/a — test scaffolding",
     "Modules/UEFITool/Tests/UEFIToolTests/UEFIHPDMIDetailTests.swift#UEFIHPDMIDetailTests.mud": "n/a — test scaffolding",
@@ -261,9 +260,6 @@
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.popoverDidClose": "n/a — AppKit lets go of the content when the popover closes; React drops the component",
     "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.followHint": "n/a — the link's words are chosen by the table that draws it (`ToolDetail.tsx`), from the target's kind",
     "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.code": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.dependencies": "later — the module's dependency outline, with the Interfaces list (G141)",
-    "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.dependencyOutline": "later — the module's dependency outline, with the Interfaces list (G141)",
-    "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.outline": "later — the module's dependency outline, with the Interfaces list (G141)",
-    "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.imageNode": "later — the image node a Code panel that did not come from the tree finds its file by: its one user is the dependency outline (G141)"
+    "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.imageNode": "later — a Code panel that did not come from the UEFI tree (one brought back with the workspace) reading its module's dependency expression from the parent dump's tree; one opened from the tree has it (G141)"
   }
 }

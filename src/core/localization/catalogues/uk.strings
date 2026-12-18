@@ -2241,3 +2241,37 @@
 "Nothing matches the search." = "За запитом нічого не знайдено.";
 "No ReportStatusCode calls found. The analysis looks for them in 32-bit PEI modules, which call it through the PEI services table." = "Викликів ReportStatusCode не знайдено. Аналіз шукає їх у 32-бітних модулях PEI, де ReportStatusCode викликають через таблицю служб PEI.";
 "The analysis found none in this module." = "Аналіз не знайшов у цьому модулі жодного запису.";
+
+/* The navigator's Interfaces tab and the module's dependency expression (CodeInterfacesOutline, CodeInterfacesPanel, M14 stage 8e2, G141), copied word for word from upstream. */
+"%1$@ interfaces" = "Інтерфейсів: %1$@";
+"1 interface" = "1 інтерфейс";
+"All of" = "Усе з";
+"At:" = "Де:";
+"Callback:" = "Функція зворотного виклику:";
+"Declared in:" = "Оголошено в:";
+"Dependency expression" = "Вираз залежностей";
+"FALSE: the module is never started" = "FALSE: модуль ніколи не запускається";
+"Installs" = "Встановлює";
+"Installs:" = "Встановлює:";
+"Interfaces" = "Інтерфейси";
+"Interfaces: what the module installs, looks up and is notified of" = "Інтерфейси: що модуль встановлює, шукає і про що отримує сповіщення";
+"Locates" = "Шукає";
+"Locates:" = "Шукає:";
+"Named by a module review" = "Ім’я надано під час розбору модуля";
+"Not recorded yet" = "Ще не записано";
+"Notified of" = "Отримує сповіщення про";
+"Notified of:" = "Сповіщення:";
+"One of" = "Одне з";
+"Protocol" = "Протокол";
+"TRUE: the module waits for nothing" = "TRUE: модуль нічого не очікує";
+"The expression in the file cannot be read." = "Вираз у файлі не вдається прочитати.";
+"The module uses no PPI or protocol" = "Модуль не використовує ні PPI, ні протоколів";
+"The module's code does not use it: only the dispatcher checks it." = "Код модуля його не використовує: його перевіряє лише диспетчер.";
+"The review has not recorded them all yet" = "Під час розбору записано ще не всі списки";
+"The review has not recorded whether the module's code uses it." = "Під час розбору ще не записано, чи використовує його код модуля.";
+"When:" = "Коли:";
+"always" = "завжди";
+"handed over" = "передається ядру";
+"optional" = "необов’язково";
+"reinstalls" = "перевстановлює";
+"required" = "обов’язково";

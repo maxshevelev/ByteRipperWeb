@@ -9,6 +9,7 @@ import type { NoticeGlyph } from "@/state/noticeStore";
 import type { ToolSessionState } from "@/state/parkedToolState";
 import type { ToolPatternAttempt } from "@/state/searchStore";
 import type { PaneId } from "@/state/workspaceStore";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 import type { ToolAgentSurface } from "@/tools/toolAgent";
 
 /**
@@ -237,8 +238,8 @@ export interface ToolContext {
    *
    * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift#CodePartOpening
    * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift#CodePartOpening.openCode
-   * @upstream-differs no dependency expression and no place to open at: the code pane that shows
-   * them comes with G140 and G141
+   * @upstream-differs no place to open at: the code pane's place comes with the agent's
+   * `open_code` (G143)
    */
   readonly openCode?:
     | ((opening: {
@@ -247,6 +248,7 @@ export interface ToolContext {
         readonly manifest: AnalysisManifest;
         readonly artifact: CodeArtifact;
         readonly codec: PartCodec;
+        readonly dependencies?: DependencyOutline | undefined;
       }) => void)
     | undefined;
 }
