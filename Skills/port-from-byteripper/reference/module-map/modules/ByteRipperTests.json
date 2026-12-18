@@ -10,7 +10,7 @@
     "App flow tests. Each is anchored to the web test that checks the same behaviour, or listed in unported with its file's reason; a test upstream adds is a gap."
   ],
   "files": {
-    "ByteRipperTests/AboutCreditsTests.swift": "tests/e2e",
+    "ByteRipperTests/AboutCreditsTests.swift": "src/ui/shell/aboutDialog.test.tsx",
     "ByteRipperTests/ActivePaneTests.swift": "tests/e2e",
     "ByteRipperTests/AppIconTests.swift": "tests/e2e",
     "ByteRipperTests/AppThemeTests.swift": "tests/e2e",
@@ -153,10 +153,6 @@
     "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testCopyNameCopiesTheRowsNameAndTheTitleWearsTheServerSign": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testTheDetailIsFoldedUntilARowIsSelected": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests": "n/a — test scaffolding",
-    "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testTheCreditsNameEveryProjectAndItsAuthor": "n/a — the About panel; the credits are in the README",
-    "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testEachProjectSaysWhatWasTakenFromIt": "n/a — the About panel; the credits are in the README",
-    "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testEachProjectAndAuthorCarriesItsLink": "n/a — the About panel; the credits are in the README",
-    "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testEveryRunUsesASemanticColour": "n/a — the About panel; the credits are in the README",
     "ByteRipperTests/ActivePaneTests.swift#ActivePaneTests.makeComparisonView": "n/a — test scaffolding",
     "ByteRipperTests/ActivePaneTests.swift#ActivePaneTests.header": "n/a — test scaffolding",
     "ByteRipperTests/ActivePaneTests.swift#ActivePaneTests.hexView": "n/a — test scaffolding",
@@ -2380,6 +2376,7 @@
     "ByteRipperTests/AgentUITests.swift#AgentUITests.testTheTitleIsInTheToolbarWhileTheTabBarIsHidden": "n/a — an app tab's window behaviour, the desktop shell's main process (desktop/windows.cjs, tabs.cjs), covered by desktop/test/windows.test.cjs and tabs.test.cjs, which the anchor check does not read",
     "ByteRipperTests/AgentUITests.swift#AgentUITests.testTheWindowIsATabBesideTheDumps": "n/a — an app tab's window behaviour, the desktop shell's main process (desktop/windows.cjs, tabs.cjs), covered by desktop/test/windows.test.cjs and tabs.test.cjs, which the anchor check does not read",
     "ByteRipperTests/CPUIDLookupWindowTests.swift#CPUIDLookupWindowTests.testTakenOutTheTabTakesTheWindowsOwnSize": "n/a — ported as desktop/test/tabs.test.cjs (anchored there), which the anchor check does not read",
-    "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testTheWindowsToolbarIsTheDumpsWithBackForwardHelpAndTheAgentButton": "n/a — an AppKit toolbar test; the shell's Annotations tab draws its toolbar from src/ui/shell/toolbarModel.ts"
+    "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testTheWindowsToolbarIsTheDumpsWithBackForwardHelpAndTheAgentButton": "n/a — an AppKit toolbar test; the shell's Annotations tab draws its toolbar from src/ui/shell/toolbarModel.ts",
+    "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testEveryRunUsesASemanticColour": "n/a — AppKit's semantic colours; the dialog takes its colours from the theme's CSS variables"
   }
 }

@@ -1606,11 +1606,12 @@
 "Version %1$@" = "Версія %1$@";
 "Data sources" = "Джерела даних";
 "License" = "Ліцензія";
-"Third-party notices" = "Ліцензії сторонніх компонентів";
+"Third-party components" = "Сторонні компоненти";
 "credits|by" = "від";
 "The UEFI Structure tool's item types, NVRAM GUID constants and GUID-name catalogue (common/guids.csv)." = "Типи елементів інструмента «Структура UEFI», константи GUID для NVRAM і каталог відповідності GUID та імен (common/guids.csv).";
 "The ME Analyzer tool's reading of Intel ME/CSME firmware, and the databases it checks a dump against (MEA.dat, Huffman.dat), fetched as the project publishes them." = "Розбір прошивок Intel ME/CSME за зразком інструмента ME Analyzer і бази даних, з якими звіряється дамп (MEA.dat, Huffman.dat). Бази завантажуються в тому вигляді, у якому їх публікує проєкт.";
 "The catalogue of CPU microcodes the FIT tool's picker offers." = "Каталог мікрокодів процесорів, з якого вибирають мікрокод в інструменті FIT.";
+"The format of the Lenovo DMI store — the LENV blocks, their encoding and checksum, and the LDBG change log — which the UEFI Structure tool reads." = "Формат сховища Lenovo DMI, яке читає інструмент «Структура UEFI»: блоки LENV, їх кодування й контрольна сума, а також журнал змін LDBG.";
 "GitHub is limiting requests from this network for now. Try again in about an hour." = "GitHub тимчасово обмежує запити з цієї мережі. Повторіть спробу приблизно через годину.";
 "GitHub is limiting requests from this network for now. Try again in %1$@ minutes." = "GitHub зараз обмежує запити з цієї мережі. Повторіть спробу через %1$@ хв.";
 "github.com answered %1$@. Try again in a few minutes." = "Відповідь github.com: %1$@. Повторіть спробу через кілька хвилин.";

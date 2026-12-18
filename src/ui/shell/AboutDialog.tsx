@@ -21,7 +21,7 @@ interface Project {
 }
 
 /** @upstream ByteRipperApp/App/AboutCredits.swift#AboutCredits.projects */
-const projects = (): readonly Project[] => [
+export const projects = (): readonly Project[] => [
   {
     name: "UEFITool",
     author: "LongSoft",
@@ -47,6 +47,29 @@ const projects = (): readonly Project[] => [
     profile: "https://github.com/platomav",
     taken: L("The catalogue of CPU microcodes the FIT tool's picker offers."),
   },
+  {
+    name: "LenovoDMIDecryptor",
+    author: "Shmurkio",
+    repository: "https://github.com/Shmurkio/LenovoDMIDecryptor",
+    profile: "https://github.com/Shmurkio",
+    taken: L(
+      "The format of the Lenovo DMI store — the LENV blocks, their encoding and checksum, and the LDBG change log — which the UEFI Structure tool reads."
+    ),
+  },
+];
+
+/**
+ * The app's licence and the notices of the work it contains, as the repository's root keeps them.
+ *
+ * @upstream ByteRipperApp/App/AboutCredits.swift#AboutCredits.licenceTexts
+ * @upstream-differs each text unfolds in the dialog, in every edition, where upstream's link opens the app's copy of the file in a text editor
+ */
+export const licenceTexts = (): readonly {
+  readonly title: string;
+  readonly of: "licence" | "notices";
+}[] => [
+  { title: L("License"), of: "licence" },
+  { title: L("Third-party components"), of: "notices" },
 ];
 
 /** A link out of the app: the desktop build opens it in the system's browser. */
@@ -61,8 +84,6 @@ function Out({ href, children }: { readonly href: string; readonly children: Rea
 /**
  * One licence text, folded until it is asked for and fetched then. Nothing is shown in place of a
  * text that could not be fetched but the folded line, which asks again when it is opened again.
- *
- * @web-only upstream's About panel names no licence
  */
 function LicenceText({
   title,
@@ -137,8 +158,9 @@ export function AboutDialog() {
             </div>
           ))}
         </div>
-        <LicenceText title={L("License")} of="licence" />
-        <LicenceText title={L("Third-party notices")} of="notices" />
+        {licenceTexts().map((text) => (
+          <LicenceText key={text.of} title={text.title} of={text.of} />
+        ))}
         <p className="about-copyright">Copyright © 2026</p>
       </div>
     </Dialog>
