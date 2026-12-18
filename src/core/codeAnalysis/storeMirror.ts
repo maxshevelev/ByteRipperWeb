@@ -197,6 +197,49 @@ export class StoreMirror {
   }
 
   /**
+   * The copy of the store `id` already here, to be read with no server to ask; undefined when
+   * there is no copy. What it lacks is missing once `readAsCopy` has registered it.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.copy
+   * @upstream-differs asynchronous, the disk being reached through `files`, and registers nothing:
+   * the caller registers the copy (`readAsCopy`) once it knows no later choice has registered the
+   * root as a mirror meanwhile. Also refuses a name Windows will not make a folder of, as
+   * `register` does
+   */
+  static async copy(
+    id: string,
+    mirrorsRoot: string,
+    files: StoreFiles
+  ): Promise<string | undefined> {
+    if (!SafeName.isSafe(id) || !StoreMirror.isPortableFolderName(id)) return undefined;
+    const root = StoreMirror.root(id, mirrorsRoot);
+    return (await files.kind(root)) === "directory" ? root : undefined;
+  }
+
+  /**
+   * Makes the copy at `root` read as a copy by whoever opens it: what it lacks is missing, and is
+   * not made here as a store of this machine's own would, nor asked of a server.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.copy
+   * @upstream-differs the registration half of `copy`, synchronous, so that it follows the check of
+   * a later choice with no wait between them
+   */
+  static readAsCopy(root: string): void {
+    const missing = (digest: SHA256Digest): never => {
+      throw new CodeAnalysisError({ kind: "objectMissing", text: digest.hex });
+    };
+    ContentStore.registerObjectSource(async (digest) => missing(digest), root);
+    ContentStore.registerPartSource(
+      {
+        root: async () => undefined,
+        files: async () => new Map(),
+        index: async (digest) => missing(digest),
+      },
+      root
+    );
+  }
+
+  /**
    * Whether Windows makes a folder of this name as it is: not a device's name (CON, PRN, AUX, NUL,
    * COM1–COM9, LPT1–LPT9, in any case, with an extension or without), and not ending in a dot or
    * a space, which Windows drops. The store's identity comes from the server, and becomes the

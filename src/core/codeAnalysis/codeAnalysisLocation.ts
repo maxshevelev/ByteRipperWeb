@@ -12,23 +12,16 @@ import { StoreMirror } from "@/core/codeAnalysis/storeMirror";
 import { L } from "@/core/localization/localization";
 
 /**
- * Where the analyses are kept: nowhere, or on a server.
- *
- * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.Mode
- * @upstream-differs "off" where upstream has `thisMac`: the shell keeps no store of its own, so
- * without a server there are no analyses (Design/CODE_ANALYSIS_CLIENT.md, "off or a server")
- */
-export type CodeAnalysisMode = "off" | "server";
-
-/**
  * The connection's state.
  *
  * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.State
- * @upstream-differs "off" where upstream has `local`: no server is chosen, and nothing is read
  */
 export type CodeAnalysisState =
-  /** No server is chosen: there are no analyses to read. */
-  | { readonly kind: "off" }
+  /**
+   * No token: the copy on this machine, and no server asked. The shell keeps no store of its own,
+   * so on a machine that never had a server there is nothing to read.
+   */
+  | { readonly kind: "local" }
   /** Reaching the server; the mirror it last copied, if any, is read. */
   | { readonly kind: "connecting" }
   /** The mirror follows the server. */
@@ -42,21 +35,18 @@ export type CodeAnalysisState =
   | { readonly kind: "unreachable"; readonly reason: string };
 
 /**
- * The choice of where the analyses are kept, as the shell keeps it in its settings.
+ * The server's address and the store last copied, as the shell keeps them in its settings.
  *
- * @web-only upstream reads and writes `AppDefaults` under the keys `CodeAnalysisLocation`,
- * `CodeAnalysisServer` and `CodeAnalysisServerStore`; the shell's settings are its own, so they are
- * injected
+ * @web-only upstream reads and writes `AppDefaults` under the keys `CodeAnalysisServer` and
+ * `CodeAnalysisServerStore`; the shell's settings are its own, so they are injected
  */
 export interface CodeAnalysisSettings {
-  /** The stored mode; "off" when nothing is stored. */
-  mode(): CodeAnalysisMode;
   /** The server, `http://host:port`, as the person typed it; empty when none. */
   serverAddress(): string;
   /** The served store this machine last copied; undefined before the first connection. */
   storeID(): string | undefined;
-  /** Keeps a choice. */
-  setChoice(mode: CodeAnalysisMode, serverAddress: string): void;
+  /** Keeps the server's address. */
+  setServerAddress(serverAddress: string): void;
   /** Keeps the served store just connected to. */
   setStoreID(storeID: string): void;
 }
@@ -73,6 +63,8 @@ export interface CodeAnalysisTokenStore {
   read(): Promise<string | undefined>;
   /** Keeps `token`, replacing the one kept. */
   write(token: string): Promise<void>;
+  /** Deletes the token kept; nothing kept is no error. */
+  remove(): Promise<void>;
 }
 
 /**
@@ -242,8 +234,9 @@ const errorText = (error: unknown): string =>
 const FEED_WAIT = 25;
 
 /**
- * Where the app reads its code analyses from: a `byteripper-server` in the person's network, read
- * through a mirror on this machine, or nowhere.
+ * Where the app reads its code analyses: a `byteripper-server`, through a mirror on this machine.
+ * There is no mode to choose: with the server's address and a token the app is connected; without
+ * a token it shows the copy this machine has. Both are the Code Analysis tab's.
  *
  * Everything that reads the store reads `root`; this points it at the mirror and keeps the mirror
  * current by following the server's change feed. The mirror is readable while the server is out
@@ -252,8 +245,9 @@ const FEED_WAIT = 25;
  *
  * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation
  * @upstream-differs runs in the shell's main process, one for the whole app, with the platform
- * injected; there is no store of this machine's own, so the mode "this Mac" is "off". `apply` and
- * `choose` are asynchronous, the token being read through a promise
+ * injected; there is no store of this machine's own, so without a token and without a copy there
+ * is nothing to read. `apply`, `connect`, `removeToken`, `server` and `hasToken` are asynchronous,
+ * the token being read through a promise
  */
 export class CodeAnalysisLocation {
   private readonly settings: CodeAnalysisSettings;
@@ -267,7 +261,7 @@ export class CodeAnalysisLocation {
   private readonly log: ((text: string) => void) | undefined;
 
   private readonly listeners = new Set<CodeAnalysisLocationListener>();
-  private currentState: CodeAnalysisState = { kind: "off" };
+  private currentState: CodeAnalysisState = { kind: "local" };
   /** Says the current state's reason again, in the language now in force. */
   private reasonOf: (() => string) | undefined;
   private currentRoot: string | undefined;
@@ -345,8 +339,8 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * The root of the store everything reads: the mirror of the served store; undefined while no
-   * server is chosen, or before a mirror is known.
+   * The root of the store everything reads: the mirror of the served store, or without a token the
+   * copy of the one last read; undefined before a mirror is known.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.root
    * @upstream-differs undefined rather than this machine's own store, which the shell has not
@@ -365,9 +359,17 @@ export class CodeAnalysisLocation {
     this.tell((listener) => listener.storeChanged?.(modules));
   }
 
-  /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.mode */
-  get mode(): CodeAnalysisMode {
-    return this.settings.mode() === "server" ? "server" : "off";
+  /**
+   * The server this machine connects to and its token; undefined without either.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.server
+   * @upstream-differs asynchronous, the token being read through a promise
+   */
+  async server(): Promise<{ readonly url: string; readonly token: string } | undefined> {
+    const url = CodeAnalysisLocation.serverURL(this.serverAddress);
+    if (url === undefined) return undefined;
+    const token = await this.readToken().catch(() => undefined);
+    return token === undefined || token === "" ? undefined : { url, token };
   }
 
   /**
@@ -419,11 +421,11 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * Applies the stored choice; at launch, and after the settings change it.
+   * Connects, or reads the copy; at launch, and after the tab changes the address or the token.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.apply
-   * @upstream-differs the shell runs on Windows and Linux too; upstream's words name the Mac (the
-   * owner's decision, 2026-12-18)
+   * @upstream-differs without a token and without a copy, no root: the shell keeps no store of its
+   * own to fall back on
    */
   async apply(): Promise<void> {
     this.generation += 1;
@@ -433,15 +435,22 @@ export class CodeAnalysisLocation {
     this.stopWatchingTheConnection();
     this.currentRemote = undefined;
     this.currentMirror = undefined;
-    const base = CodeAnalysisLocation.serverURL(this.serverAddress);
-    if (this.mode !== "server" || base === undefined) {
-      this.setState({ kind: "off" });
-      this.setRoot(undefined);
+    const lastStore = this.settings.storeID();
+    const server = await this.server();
+    if (generation !== this.generation) return;
+    if (server === undefined) {
+      const copy =
+        lastStore === undefined
+          ? undefined
+          : await StoreMirror.copy(lastStore, this.mirrorsRoot, this.files).catch(() => undefined);
+      // Registered only now: a later choice may have made the same root a mirror meanwhile.
+      if (generation !== this.generation) return;
+      if (copy !== undefined) StoreMirror.readAsCopy(copy);
+      this.setRoot(copy);
+      this.setState({ kind: "local" });
       return;
     }
-    const token = await this.readToken().catch(() => undefined);
-    if (generation !== this.generation) return;
-    const remote = new RemoteStore(base, token, this.transport);
+    const remote = new RemoteStore(server.url, server.token, this.transport);
     const mirror = new StoreMirror(remote, this.files, this.mirrorsRoot);
     this.currentRemote = remote;
     this.currentMirror = mirror;
@@ -449,23 +458,12 @@ export class CodeAnalysisLocation {
     // The mirror of the store this machine last copied is read at once, so the badges do not wait
     // on the network — or on a server that is off. It is registered first: a panel restored at
     // launch reads it before the connection, and must find a mirror.
-    const storeID = this.settings.storeID();
-    if (storeID !== undefined) {
+    if (lastStore !== undefined) {
       try {
-        this.setRoot(mirror.register(storeID));
+        this.setRoot(mirror.register(lastStore));
       } catch {
         // A stored name that is not a store's: nothing to read until the server names one.
       }
-    }
-    // Every address asks for a token, loopback included: without one there is nothing to try,
-    // and "the server does not accept the token" would send the reader looking for a wrong one.
-    if (token === undefined || token === "") {
-      this.setReasoned("refused", () =>
-        L(
-          "This PC keeps no token for the server: enter the one made on the server by byteripper-server token add."
-        )
-      );
-      return;
     }
     this.startFollowing(mirror);
     this.watchTheConnection(remote);
@@ -629,21 +627,22 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * Choose where the analyses are kept, and keep the choice.
+   * Connects to `server` with `token`, or with the one already kept.
    *
-   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.choose
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.connect
    */
-  async choose(mode: CodeAnalysisMode, server: string, token?: string): Promise<void> {
-    if (mode === "server") {
-      if (CodeAnalysisLocation.serverURL(server) === undefined) {
-        throw new RemoteStoreFailure({
-          kind: "unexpected",
-          text: L("The server's address is not of the form http://host:port."),
-        });
-      }
-      if (token !== undefined && token !== "") await this.writeToken(token);
+  async connect(server: string, token?: string): Promise<void> {
+    if (CodeAnalysisLocation.serverURL(server) === undefined) {
+      throw new RemoteStoreFailure({
+        kind: "unexpected",
+        text: L("The server's address is not of the form http://host:port."),
+      });
     }
-    this.settings.setChoice(mode, trimWhitespace(server));
+    if (token !== undefined && token.trim() !== "") await this.writeToken(token);
+    if (!(await this.hasToken())) {
+      throw new RemoteStoreFailure({ kind: "unexpected", text: L("Enter the server's token.") });
+    }
+    this.settings.setServerAddress(trimWhitespace(server));
     await this.apply();
   }
 
@@ -714,44 +713,53 @@ export class CodeAnalysisLocation {
   /**
    * What the dump bar says about a revision that was asked for and did not come. Undefined for a
    * connection that failed: the server indicator shows that, and no answer came to report.
+   * `onServer` is whether a server is connected (`remote` is set); without a token the copy on
+   * this machine is read, and its words say so.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.revisionProblem
-   * @upstream-differs no `onServer`: the shell keeps no analysis store of its own — a server, or no
-   * analyses at all (the owner's decision, 2026-12-18) — so the code always comes from a server,
-   * and the words for a store on this machine are not here
+   * @upstream-differs "this PC" for "this Mac" (the owner's decision, 2026-12-18): the store on
+   * this machine is the copy of a server's, the shell keeping none of its own
    */
-  static revisionProblem(revision: number, error: unknown): string | undefined {
+  static revisionProblem(revision: number, error: unknown, onServer: boolean): string | undefined {
     const name = String(revision);
     const remote = error instanceof RemoteStoreFailure ? error.reason : undefined;
     const missing = error instanceof CodeAnalysisError && error.reason.kind === "objectMissing";
     if (remote?.kind === "unreachable") return undefined;
-    if ((remote?.kind === "refused" && remote.status === 404) || missing) {
+    if ((remote?.kind === "refused" && remote.status === 404) || (missing && onServer)) {
       return L("The server does not hold the code of revision r%1$@.", name);
     }
     if (remote?.kind === "refused") {
       return L("The server refused the code of revision r%1$@: %2$@", name, remote.message);
     }
-    return L("The code of revision r%1$@ on the server is damaged.", name);
+    if (missing) {
+      return L("The analysis store on this PC does not hold the code of revision r%1$@.", name);
+    }
+    return onServer
+      ? L("The code of revision r%1$@ on the server is damaged.", name)
+      : L("The code of revision r%1$@ in the analysis store on this PC is damaged.", name);
   }
 
   /**
    * The same about an analysis chosen in the panel's header.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.analysisProblem
-   * @upstream-differs no `onServer`, as `revisionProblem` has none: the shell keeps no analysis
-   * store of its own (the owner's decision, 2026-12-18)
+   * @upstream-differs "this PC" for "this Mac" (the owner's decision, 2026-12-18), as
+   * `revisionProblem` says it
    */
-  static analysisProblem(error: unknown): string | undefined {
+  static analysisProblem(error: unknown, onServer: boolean): string | undefined {
     const remote = error instanceof RemoteStoreFailure ? error.reason : undefined;
     const missing = error instanceof CodeAnalysisError && error.reason.kind === "objectMissing";
     if (remote?.kind === "unreachable") return undefined;
-    if ((remote?.kind === "refused" && remote.status === 404) || missing) {
+    if ((remote?.kind === "refused" && remote.status === 404) || (missing && onServer)) {
       return L("The server does not hold the code of this analysis.");
     }
     if (remote?.kind === "refused") {
       return L("The server refused the code of this analysis: %1$@", remote.message);
     }
-    return L("The code of this analysis on the server is damaged.");
+    if (missing) return L("The analysis store on this PC does not hold the code of this analysis.");
+    return onServer
+      ? L("The code of this analysis on the server is damaged.")
+      : L("The code of this analysis in the analysis store on this PC is damaged.");
   }
 
   /**
@@ -821,6 +829,29 @@ export class CodeAnalysisLocation {
       ? authority.slice(1, Math.max(authority.indexOf("]"), 1))
       : authority.replace(/:[^:]*$/u, "");
     return host === "" ? undefined : trimmed;
+  }
+
+  /**
+   * Whether this machine keeps a token.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.hasToken
+   * @upstream-differs asynchronous, the token being read through a promise
+   */
+  async hasToken(): Promise<boolean> {
+    const token = await this.readToken().catch(() => undefined);
+    return token !== undefined && token !== "";
+  }
+
+  /**
+   * Deletes the token and leaves the server: what was read from it stays, and so does its address.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.removeToken
+   * @upstream-differs through the injected store, which deletes the sealed file, where upstream
+   * removes its token file
+   */
+  async removeToken(): Promise<void> {
+    await this.token.remove();
+    await this.apply();
   }
 
   /**

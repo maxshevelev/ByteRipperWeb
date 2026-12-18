@@ -1,6 +1,5 @@
-import type { CodeAnalysisMode } from "@/core/codeAnalysis/codeAnalysisLocation";
 import type {
-  CodeAnalysisChoiceAnswer,
+  CodeAnalysisSettingsAnswer,
   CodeAnalysisShownSettings,
   CodeAnalysisStatus,
 } from "@/core/codeAnalysis/codeAnalysisShell";
@@ -17,12 +16,14 @@ import type { AppLanguage } from "@/core/localization/appLanguage";
 export interface CodeAnalysisBridge {
   request(request: { readonly op: "status" }): Promise<CodeAnalysisStatus>;
   request(request: { readonly op: "settings" }): Promise<CodeAnalysisShownSettings>;
+  /** Connects with the token given, or, left out, the one kept. */
   request(request: {
-    readonly op: "choose";
-    readonly mode: CodeAnalysisMode;
+    readonly op: "connect";
     readonly serverAddress: string;
     readonly token?: string;
-  }): Promise<CodeAnalysisChoiceAnswer>;
+  }): Promise<CodeAnalysisSettingsAnswer>;
+  /** Deletes the token kept and disconnects. */
+  request(request: { readonly op: "removeToken" }): Promise<CodeAnalysisSettingsAnswer>;
   request(request: { readonly op: "modules" }): Promise<readonly string[]>;
   /** The mirror's usable manifests, as a JSON array; an empty one while there is no mirror. */
   request(request: { readonly op: "index" }): Promise<Uint8Array>;

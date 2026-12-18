@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   type CodeAnalysisClock,
   CodeAnalysisLocation,
-  type CodeAnalysisMode,
   type CodeAnalysisNetwork,
   type CodeAnalysisSettings,
   type CodeAnalysisState,
@@ -26,10 +25,11 @@ import { L } from "@/core/localization/localization";
 import { encodeUtf8 } from "@/core/text/utf";
 
 /**
- * The shell reading its code analyses from a served store: the choice points the root at a mirror,
- * the mirror follows the server, the heartbeat and the network say when the connection is gone,
- * and choosing "off" reads nothing. On a stand-in server, a clock the test holds and a disk in
- * memory: nothing reaches the network, nothing waits for real.
+ * The shell reading its code analyses from a served store: a token connects and points the root at
+ * a mirror, the mirror follows the server, the heartbeat and the network say when the connection is
+ * gone, and without a token the copy already made is read and no server is asked. On a stand-in
+ * server, a clock the test holds and a disk in memory: nothing reaches the network, nothing waits
+ * for real.
  */
 
 const ADDRESS = "http://stub.invalid:8080";
@@ -105,20 +105,15 @@ class FakeClock implements CodeAnalysisClock {
 }
 
 class MemorySettings implements CodeAnalysisSettings {
-  storedMode: CodeAnalysisMode | undefined;
   server = "";
   store: string | undefined;
-  mode(): CodeAnalysisMode {
-    return this.storedMode ?? "off";
-  }
   serverAddress(): string {
     return this.server;
   }
   storeID(): string | undefined {
     return this.store;
   }
-  setChoice(mode: CodeAnalysisMode, serverAddress: string): void {
-    this.storedMode = mode;
+  setServerAddress(serverAddress: string): void {
     this.server = serverAddress;
   }
   setStoreID(storeID: string): void {
@@ -133,6 +128,9 @@ class MemoryToken implements CodeAnalysisTokenStore {
   }
   async write(token: string): Promise<void> {
     this.kept = token;
+  }
+  async remove(): Promise<void> {
+    this.kept = undefined;
   }
 }
 
@@ -256,7 +254,24 @@ async function until(what: string, condition: () => boolean): Promise<void> {
   throw new Error(`timed out waiting for ${what}`);
 }
 
-async function setUp(options: { heartbeat?: boolean } = {}) {
+/** A disk whose `kind` waits, while `held`, until the test lets it go. */
+class HeldFiles extends MemoryStoreFiles {
+  held = false;
+  private waiting: (() => void)[] = [];
+  get waits(): number {
+    return this.waiting.length;
+  }
+  override async kind(path: string): Promise<"file" | "directory" | undefined> {
+    if (this.held) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    return super.kind(path);
+  }
+  release(): void {
+    this.held = false;
+    for (const resume of this.waiting.splice(0)) resume();
+  }
+}
+
+async function setUp(options: { heartbeat?: boolean; files?: MemoryStoreFiles } = {}) {
   const server = await StandInServer.make();
   server.token = "secret";
   const feed = new Feed();
@@ -290,7 +305,7 @@ async function setUp(options: { heartbeat?: boolean } = {}) {
     if (path === "heartbeat" && options.heartbeat !== false) return heart.answer(request.signal);
     return undefined;
   };
-  const files = new MemoryStoreFiles();
+  const files = options.files ?? new MemoryStoreFiles();
   const settings = new MemorySettings();
   const token = new MemoryToken();
   const clock = new FakeClock();
@@ -343,7 +358,7 @@ describe("CodeAnalysisLocation", () => {
     const { server, feed, files, token, location, roots, changes } = await setUp();
     await writeAnalysis(server.store, module("first"), recipe, artifact(1));
 
-    await location.choose("server", ADDRESS, "secret");
+    await location.connect(ADDRESS, "secret");
     await until("the connection", connected(location));
     expect(location.state).toEqual({ kind: "connected", store: server.storeID });
     const mirrorRoot = StoreMirror.root(server.storeID, "/mirrors");
@@ -376,11 +391,23 @@ describe("CodeAnalysisLocation", () => {
     expect(changes[1]).toEqual([module("second").sha256.hex]);
     expect(await store.analysis(module("second").sha256, recipe.id)).toBeDefined();
 
-    await location.choose("off", ADDRESS);
-    expect(location.state).toEqual({ kind: "off" });
-    expect(location.root).toBeUndefined();
-    expect(roots).toEqual([mirrorRoot, undefined]);
+    await location.removeToken();
+    expect(location.state).toEqual({ kind: "local" });
+    expect(await location.hasToken()).toBe(false);
+    expect(await location.server()).toBeUndefined();
+    expect(location.serverAddress).toBe(ADDRESS); // the address stays, to connect again
+    expect(location.root).toBe(mirrorRoot); // what was read stays readable
+    expect(roots).toEqual([mirrorRoot]);
     expect(feed.polls).toBe(0); // the long poll was withdrawn
+    const copied = await ContentStore.open(files, mirrorRoot, { create: false });
+    expect(copied.partSource).toBeDefined(); // a copy makes nothing of its own
+    expect(await copied.analysis(module("second").sha256, recipe.id)).toBeDefined();
+    // What the copy lacks stays missing: no server is asked.
+    const asked = server.requests.length;
+    await expect(copied.object(SHA256Digest.of(encodeUtf8("never fetched")))).rejects.toThrow(
+      CodeAnalysisError
+    );
+    expect(server.requests.length).toBe(asked);
   });
 
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheMirrorIsAMirrorBeforeTheServerIsConnected
@@ -395,7 +422,7 @@ describe("CodeAnalysisLocation", () => {
         yield await untilAborted(request.signal);
       },
     });
-    await location.choose("server", ADDRESS, "secret");
+    await location.connect(ADDRESS, "secret");
     expect(location.state).toEqual({ kind: "connecting" });
     const root = StoreMirror.root(server.storeID, "/mirrors");
     expect(location.root).toBe(root);
@@ -409,7 +436,7 @@ describe("CodeAnalysisLocation", () => {
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAWrongTokenStrikesTheCloudThrough
   it("says a wrong token is refused, and keeps trying", async () => {
     const { server, clock, location } = await setUp();
-    await location.choose("server", ADDRESS, "wrong");
+    await location.connect(ADDRESS, "wrong");
     await until("the refusal", () => location.state.kind === "refused");
     expect(location.state).toEqual({
       kind: "refused",
@@ -422,39 +449,79 @@ describe("CodeAnalysisLocation", () => {
     await until("asking again", () => hellos() === 2);
     expect(location.state.kind).toBe("refused");
 
-    await expect(location.choose("server", "not an address")).rejects.toBeInstanceOf(
-      RemoteStoreFailure
-    );
-    await expect(location.choose("server", "not an address")).rejects.toThrow(
+    await expect(location.connect("not an address")).rejects.toBeInstanceOf(RemoteStoreFailure);
+    await expect(location.connect("not an address")).rejects.toThrow(
       L("The server's address is not of the form http://host:port.")
     );
     location.close();
   });
 
-  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testOnLoopbackTheAppSendsItsTokenAndSaysWhenItHasNone
-  it("sends its token to any address, and says when it keeps none", async () => {
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWithoutATokenNoServerIsAsked
+  // @upstream-differs a machine that never had a server reads nothing, the shell keeping no store
+  // of its own; the token connecting is seen on the wire, to a loopback address as to any other
+  it("asks no server without a token, and uses the token kept", async () => {
     const { server, location } = await setUp();
-    await location.choose("server", "http://127.0.0.1:8080");
-    expect(location.state).toEqual({
-      kind: "refused",
-      reason: L(
-        "This PC keeps no token for the server: enter the one made on the server by byteripper-server token add."
-      ),
-    });
+    await location.apply();
+    expect(location.state).toEqual({ kind: "local" });
+    expect(location.root).toBeUndefined();
+    await expect(location.connect("http://127.0.0.1:8080", "")).rejects.toThrow(
+      L("Enter the server's token.")
+    );
+    await expect(location.connect("http://127.0.0.1:8080", " \n")).rejects.toThrow(
+      L("Enter the server's token.")
+    );
+    expect(location.state).toEqual({ kind: "local" });
     expect(server.requests).toHaveLength(0);
 
-    await location.choose("server", "http://127.0.0.1:8080", "secret");
+    await location.connect("http://127.0.0.1:8080", "secret");
     await until("the connection", connected(location));
     expect(server.requests[0]?.headers.Authorization).toBe("Bearer secret");
+    await location.connect("http://127.0.0.1:8080", "");
+    expect((await location.server())?.token).toBe("secret"); // the kept token is used
+    location.close();
+  });
+
+  // @web-only `apply` awaits the disk where upstream's does not: a choice made meanwhile wins
+  it("lets a later connection keep its mirror when an earlier apply without a token resumes", async () => {
+    const files = new HeldFiles();
+    const { server, settings, token, location } = await setUp({ files });
+    await writeAnalysis(server.store, module("first"), recipe, artifact(1));
+    const root = StoreMirror.root(server.storeID, "/mirrors");
+    await files.makeDirectory(root);
+    settings.store = server.storeID;
+    settings.server = ADDRESS;
+
+    // Without a token: the apply waits on the disk, looking for the copy.
+    files.held = true;
+    const stale = location.apply();
+    await until("the look for the copy", () => files.waits === 1);
+    // A token arrives meanwhile: the mirror is registered at the same root.
+    token.kept = "secret";
+    files.held = false;
+    const fresh = location.apply();
+    await until("the mirror's root", () => location.root === root);
+    files.release();
+    await stale;
+    await fresh;
+
+    // The stale apply registered nothing: what the mirror lacks is still asked of the server.
+    const store = await ContentStore.open(files, root, { create: false });
+    const asked = server.requests.length;
+    const manifest = await server.store.analysis(module("first").sha256, recipe.id);
+    expect(manifest).toBeDefined();
+    if (manifest === undefined) return;
+    expect(await store.object(manifest.artifact.sha256)).toBeInstanceOf(Uint8Array);
+    expect(server.requests.length).toBeGreaterThan(asked);
+    expect(location.state.kind).not.toBe("local");
     location.close();
   });
 
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudFollowsTheServer
   it("follows the server going", async () => {
     const { feed, goDown, location, states } = await setUp();
-    expect(location.state).toEqual({ kind: "off" }); // no server to speak of
+    expect(location.state).toEqual({ kind: "local" }); // no server to speak of
 
-    await location.choose("server", ADDRESS, "secret");
+    await location.connect(ADDRESS, "secret");
     expect(states[0]).toEqual({ kind: "connecting" });
     await until("the connection", connected(location));
     await until("the feed's long poll", () => feed.polls === 1);
@@ -467,14 +534,14 @@ describe("CodeAnalysisLocation", () => {
       reason: L("The server does not answer: %1$@", `${ADDRESS}: The network connection was lost.`),
     });
 
-    await location.choose("off", "");
-    expect(location.state).toEqual({ kind: "off" });
+    await location.removeToken();
+    expect(location.state).toEqual({ kind: "local" });
   });
 
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testALateHeartbeatIsADoubtThenALostConnection
   it("takes a late heartbeat for a doubt, then for a lost connection", async () => {
     const { heart, clock, location, states } = await setUp();
-    await location.choose("server", ADDRESS, "secret");
+    await location.connect(ADDRESS, "secret");
     await until("the connection", connected(location));
     await until("the heartbeat", () => heart.listeners === 1);
     heart.beat();
@@ -502,7 +569,7 @@ describe("CodeAnalysisLocation", () => {
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheMacsNetworkGoingIsALostConnection
   it("takes the machine's network going for a lost connection, and reconnects when it returns", async () => {
     const { network, goDown, comeBack, server, location } = await setUp();
-    await location.choose("server", ADDRESS, "secret");
+    await location.connect(ADDRESS, "secret");
     await until("the connection", connected(location));
 
     goDown();
@@ -531,7 +598,7 @@ describe("CodeAnalysisLocation", () => {
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAServerWithNoHeartbeatKeepsTheCloudBrown
   it("keeps a server with no heartbeat doubtful, and never calls it lost for that", async () => {
     const { server, clock, location } = await setUp({ heartbeat: false });
-    await location.choose("server", ADDRESS, "secret");
+    await location.connect(ADDRESS, "secret");
     await until("the connection", connected(location));
     await until("the refusal of the heartbeat", () => location.serverHasNoHeartbeat);
     clock.advance(1);
@@ -556,7 +623,7 @@ describe("CodeAnalysisLocation", () => {
   it("waits longer after each failure, up to a minute", async () => {
     const { server, goDown, clock, location } = await setUp();
     goDown();
-    await location.choose("server", ADDRESS, "secret");
+    await location.connect(ADDRESS, "secret");
     const hellos = (): number =>
       server.requests.filter((request) => pathOf(request) === "hello").length;
     await until("the first attempt", () => location.state.kind === "unreachable");
@@ -584,7 +651,7 @@ describe("CodeAnalysisLocation", () => {
     const stray = await (await ContentStore.open(files, mirrorRoot)).putObject(
       encodeUtf8("named by nothing")
     );
-    await location.choose("server", ADDRESS, "secret");
+    await location.connect(ADDRESS, "secret");
     await until("the connection", connected(location));
     const reader = await ContentStore.open(files, mirrorRoot, { create: false });
     await until("the collection", () => true);
@@ -598,7 +665,7 @@ describe("CodeAnalysisLocation", () => {
   // @web-only a feed that starts over copies everything, and tells the readers that anything may have changed
   it("says anything may have changed when the feed starts over", async () => {
     const { server, feed, location, changes } = await setUp();
-    await location.choose("server", ADDRESS, "secret");
+    await location.connect(ADDRESS, "secret");
     await until("the connection", connected(location));
     await until("the feed's long poll", () => feed.polls === 1);
     await writeAnalysis(server.store, module("new"), recipe, artifact(1));
@@ -623,8 +690,7 @@ describe("CodeAnalysisLocation", () => {
   });
 
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhatTheDumpBarSaysOfCodeThatDidNotCome
-  // @upstream-differs without the cases of a store on this machine, which the shell does not keep
-  // (the owner's decision, 2026-12-18)
+  // @upstream-differs "this PC" for "this Mac" (the owner's decision, 2026-12-18)
   it("says what the dump bar says of code that did not come", () => {
     const gone = new RemoteStoreFailure({ kind: "unreachable", text: "gone" });
     const refused = new RemoteStoreFailure({
@@ -641,7 +707,8 @@ describe("CodeAnalysisLocation", () => {
     });
     const corrupt = new CodeAnalysisError({ kind: "objectCorrupt", text: "ab" });
     const missing = new CodeAnalysisError({ kind: "objectMissing", text: "ab" });
-    const revision = (error: unknown) => CodeAnalysisLocation.revisionProblem(54, error);
+    const revision = (error: unknown, onServer = true) =>
+      CodeAnalysisLocation.revisionProblem(54, error, onServer);
     expect(revision(gone)).toBeUndefined();
     expect(revision(corrupt)).toBe(L("The code of revision r%1$@ on the server is damaged.", "54"));
     expect(revision(absent)).toBe(L("The server does not hold the code of revision r%1$@.", "54"));
@@ -649,13 +716,26 @@ describe("CodeAnalysisLocation", () => {
     expect(revision(refused)).toBe(
       L("The server refused the code of revision r%1$@: %2$@", "54", "no")
     );
+    expect(revision(corrupt, false)).toBe(
+      L("The code of revision r%1$@ in the analysis store on this PC is damaged.", "54")
+    );
+    expect(revision(missing, false)).toBe(
+      L("The analysis store on this PC does not hold the code of revision r%1$@.", "54")
+    );
 
-    const analysis = (error: unknown) => CodeAnalysisLocation.analysisProblem(error);
+    const analysis = (error: unknown, onServer = true) =>
+      CodeAnalysisLocation.analysisProblem(error, onServer);
     expect(analysis(gone)).toBeUndefined();
     expect(analysis(corrupt)).toBe(L("The code of this analysis on the server is damaged."));
     expect(analysis(absent)).toBe(L("The server does not hold the code of this analysis."));
     expect(analysis(refused)).toBe(L("The server refused the code of this analysis: %1$@", "no"));
     expect(analysis(missing)).toBe(L("The server does not hold the code of this analysis."));
+    expect(analysis(corrupt, false)).toBe(
+      L("The code of this analysis in the analysis store on this PC is damaged.")
+    );
+    expect(analysis(missing, false)).toBe(
+      L("The analysis store on this PC does not hold the code of this analysis.")
+    );
   });
 
   // @web-only the disk's failures are told in general words, the store's other refusals as they are

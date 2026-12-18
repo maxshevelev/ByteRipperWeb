@@ -9,8 +9,9 @@ import { installCodeAnalyses } from "@/tools/codeAnalysisSource";
 /**
  * The index of the stored code analyses as the page holds it, handed to the tools
  * (`installCodeAnalyses`): loaded from the shell's client in one answer, and loaded again whenever
- * the mirror changes or a mirror comes or goes. With no mirror — no server connected — it is
- * empty, and nothing is hashed or badged; in a browser nothing is installed at all.
+ * the mirror changes or a mirror comes or goes. Without a token the copy already made is read as
+ * a mirror is; with none — no server read yet — it is empty, and nothing is hashed or badged; in a
+ * browser nothing is installed at all.
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeAnalysisIndex
  * @upstream-differs one index for the page, read over IPC from the main process's mirror, where

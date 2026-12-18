@@ -415,20 +415,37 @@ test("the token is kept sealed, never in clear, and only where the system can se
   const fixedKey = safeTokenStore(file, fakeSafeStorage({ backend: "basic_text" }));
   assert.equal(fixedKey.canKeep(), false, "Linux's fallback key is no encryption");
   await assert.rejects(fixedKey.write(SECRET));
+
+  // Remove Token… deletes the sealed file; nothing kept is no error.
+  await store.remove();
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(await store.read(), undefined);
+  await store.remove();
 });
 
 test("the settings are kept between launches", () => {
   const file = path.join(temporary(), "code-analysis.json");
   const first = fileSettings(file);
-  assert.equal(first.mode(), "off");
   assert.equal(first.serverAddress(), "");
   assert.equal(first.storeID(), undefined);
-  first.setChoice("server", "http://bench:8080");
+  first.setServerAddress("http://bench:8080");
   first.setStoreID("store-one");
   const next = fileSettings(file);
-  assert.equal(next.mode(), "server");
   assert.equal(next.serverAddress(), "http://bench:8080");
   assert.equal(next.storeID(), "store-one");
+});
+
+test("an earlier build's mode is read past, and goes with the next address", () => {
+  const file = path.join(temporary(), "code-analysis.json");
+  fs.writeFileSync(file, JSON.stringify({ mode: "off", server: "http://bench:8080", store: "s" }));
+  const settings = fileSettings(file);
+  assert.equal(settings.serverAddress(), "http://bench:8080");
+  assert.equal(settings.storeID(), "s");
+  settings.setServerAddress("http://bench:9090");
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), {
+    server: "http://bench:9090",
+    store: "s",
+  });
 });
 
 // MARK: - The IPC surface
@@ -480,13 +497,13 @@ function harness({
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
-test("a page asks, chooses, and is told the changes; the token never reaches it", async () => {
+test("a page asks, connects, and is told the changes; the token never reaches it", async () => {
   const { app, sent, userData, page, ask } = harness();
   const one = page("one");
   const other = page("other");
   try {
     assert.deepEqual(await ask(one, { op: "status" }), {
-      state: { kind: "off" },
+      state: { kind: "local" },
       doubtful: false,
       serverHasNoHeartbeat: false,
       hasMirror: false,
@@ -494,8 +511,7 @@ test("a page asks, chooses, and is told the changes; the token never reaches it"
     await ask(other, { op: "settings" });
     assert.deepEqual(
       await ask(one, {
-        op: "choose",
-        mode: "server",
+        op: "connect",
         serverAddress: "http://127.0.0.1:9",
         token: SECRET,
       }),
@@ -508,7 +524,6 @@ test("a page asks, chooses, and is told the changes; the token never reaches it"
         (one) => one.page === name && one.channel === "codeAnalysis:settings"
       );
       assert.deepEqual(settings.at(-1)?.value, {
-        mode: "server",
         serverAddress: "http://127.0.0.1:9",
         tokenKept: true,
         tokenCanBeKept: true,
@@ -529,12 +544,27 @@ test("a page asks, chooses, and is told the changes; the token never reaches it"
     ]);
     assert.ok(!everything.includes(SECRET));
     assert.ok(!everything.includes(userData));
-    // The token is sealed on disk, the choice kept beside it.
-    const sealed = fs.readFileSync(path.join(userData, "Analysis Server", "token.sealed"));
-    assert.ok(!sealed.includes(Buffer.from(SECRET)));
+    // The token is sealed on disk, the address kept beside it.
+    const tokenFile = path.join(userData, "Analysis Server", "token.sealed");
+    assert.ok(!fs.readFileSync(tokenFile).includes(Buffer.from(SECRET)));
     const kept = JSON.parse(fs.readFileSync(path.join(userData, "code-analysis.json"), "utf8"));
-    assert.deepEqual(kept, { mode: "server", server: "http://127.0.0.1:9" });
+    assert.deepEqual(kept, { server: "http://127.0.0.1:9" });
     await assert.rejects(ask(one, { op: "token" }), /Not a request/);
+
+    // Remove Token… deletes the sealed file and disconnects; the address stays.
+    assert.deepEqual(await ask(one, { op: "removeToken" }), { ok: true });
+    await settle();
+    assert.equal(fs.existsSync(tokenFile), false);
+    assert.deepEqual(await ask(other, { op: "settings" }), {
+      serverAddress: "http://127.0.0.1:9",
+      tokenKept: false,
+      tokenCanBeKept: true,
+    });
+    assert.equal((await ask(other, { op: "status" })).state.kind, "local");
+    const told = sent.filter(
+      (one) => one.page === "other" && one.channel === "codeAnalysis:settings"
+    );
+    assert.equal(told.at(-1)?.value.tokenKept, false, "every page hears the token go");
   } finally {
     app.emit("will-quit");
   }
@@ -544,8 +574,7 @@ test("without the system's encryption the token is refused, and the page is told
   const { app, userData, page, ask } = harness({ storage: fakeSafeStorage({ available: false }) });
   try {
     const answer = await ask(page("one"), {
-      op: "choose",
-      mode: "server",
+      op: "connect",
       serverAddress: "http://127.0.0.1:9",
       token: SECRET,
     });
@@ -553,7 +582,6 @@ test("without the system's encryption the token is refused, and the page is told
     assert.equal(answer.refusal, "tokenNotKept");
     assert.equal(answer.message, "The system offers no encryption to keep the token with.");
     assert.deepEqual(await ask(page("one"), { op: "settings" }), {
-      mode: "off",
       serverAddress: "",
       tokenKept: false,
       tokenCanBeKept: false,
@@ -568,10 +596,7 @@ test("a page that is not the app's is refused before anything is read", async ()
   const { app, sent, page, ask } = harness({ fromApp: () => false });
   try {
     await assert.rejects(ask(page("stranger"), { op: "status" }), /Not the app's page/);
-    await assert.rejects(
-      ask(page("stranger"), { op: "choose", mode: "off", serverAddress: "" }),
-      /Not the app's page/
-    );
+    await assert.rejects(ask(page("stranger"), { op: "removeToken" }), /Not the app's page/);
     assert.deepEqual(sent, []);
   } finally {
     app.emit("will-quit");
@@ -599,11 +624,10 @@ test("no failure a page is told names a folder of the disk", async () => {
   const { app, userData, page, ask } = harness({ host, log: (line) => logged.push(line) });
   userDataSeen = userData;
   try {
-    // The token's folder cannot be made: the choice is refused without its path.
+    // The token's folder cannot be made: the token is refused without its path.
     fs.writeFileSync(path.join(userData, "Analysis Server"), "a file where the folder goes");
     const answer = await ask(page("one"), {
-      op: "choose",
-      mode: "server",
+      op: "connect",
       serverAddress: "http://127.0.0.1:9",
       token: SECRET,
     });
@@ -622,14 +646,22 @@ test("no failure a page is told names a folder of the disk", async () => {
   }
 });
 
-test("the stored choice is applied at once, whatever the sweep of half-written files takes", async () => {
+test("the kept address and token are applied at once, whatever the sweep of half-written files takes", async () => {
   let swept = false;
+  const storage = fakeSafeStorage();
   const { app, shell } = harness({
-    before: (userData) =>
+    storage,
+    before: (userData) => {
       fs.writeFileSync(
         path.join(userData, "code-analysis.json"),
-        JSON.stringify({ mode: "server", server: "http://127.0.0.1:9" })
-      ),
+        JSON.stringify({ server: "http://127.0.0.1:9" })
+      );
+      fs.mkdirSync(path.join(userData, "Analysis Server"));
+      fs.writeFileSync(
+        path.join(userData, "Analysis Server", "token.sealed"),
+        storage.encryptString(SECRET)
+      );
+    },
     // A sweep that never ends: a mirror of very many folders.
     sweep: () =>
       new Promise(() => {
@@ -639,7 +671,7 @@ test("the stored choice is applied at once, whatever the sweep of half-written f
   try {
     await settle();
     assert.equal(swept, true);
-    assert.notEqual(shell.status().state.kind, "off", "the choice was applied");
+    assert.notEqual(shell.status().state.kind, "local", "the server was connected to");
   } finally {
     app.emit("will-quit");
   }

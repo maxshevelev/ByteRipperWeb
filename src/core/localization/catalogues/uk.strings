@@ -2035,8 +2035,8 @@
 "Download for Windows and macOS" = "Завантажити для Windows і macOS";
 "Open the ByteRipper website, where the downloads are" = "Відкрити сайт ByteRipper, де можна завантажити програму";
 
-/* The code-analysis client's connection to a server (CodeAnalysisLocation), copied word for word from upstream, except "this PC" for upstream's "this Mac": the shell runs on Windows and Linux too (the owner's decision, 2026-12-18). The words for an analysis store on this machine are left out: the shell keeps none. */
-"This PC keeps no token for the server: enter the one made on the server by byteripper-server token add." = "На цьому ПК немає токена для сервера: введіть токен, створений на сервері командою byteripper-server token add.";
+/* The code-analysis client's connection to a server (CodeAnalysisLocation), copied word for word from upstream, except "this PC" for upstream's "this Mac": the shell runs on Windows and Linux too (the owner's decision, 2026-12-18). The words for the analysis store on this machine name the copy of a server's, read without a token. */
+"Enter the server's token." = "Введіть токен сервера.";
 "The server's heartbeat has stopped." = "Сигнал сервера припинився.";
 "This PC has no network connection." = "Цей ПК не підключено до мережі.";
 "The server's address is not of the form http://host:port." = "Адреса сервера повинна мати вигляд http://host:port.";
@@ -2051,22 +2051,35 @@
 "The server does not hold the code of this analysis." = "На сервері немає коду цього розбору.";
 "The server refused the code of this analysis: %1$@" = "Сервер відмовив у видачі коду цього розбору: %1$@";
 "The code of this analysis on the server is damaged." = "Код цього розбору на сервері пошкоджено.";
+"The analysis store on this PC does not hold the code of revision r%1$@." = "У сховищі розборів на цьому ПК немає коду ревізії r%1$@.";
+"The code of revision r%1$@ in the analysis store on this PC is damaged." = "Код ревізії r%1$@ у сховищі розборів на цьому ПК пошкоджено.";
+"The analysis store on this PC does not hold the code of this analysis." = "У сховищі розборів на цьому ПК немає коду цього розбору.";
+"The code of this analysis in the analysis store on this PC is damaged." = "Код цього розбору в сховищі розборів на цьому ПК пошкоджено.";
 
-/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt. */
+/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt, or the disk would not keep or remove; a read refused while no analyses have been copied yet. */
 "The copy of the analyses on this PC could not be read or written." = "Не вдалося прочитати або записати копію розборів на цьому ПК.";
 "The analyses could not be copied: %1$@" = "Не вдалося скопіювати розбори: %1$@";
 "The system offers no encryption to keep the token with." = "Система не надає шифрування для зберігання токена.";
+"No analyses have been copied to this PC yet." = "На цей ПК ще не скопійовано жодного розбору.";
+"The token could not be removed from this PC." = "Не вдалося видалити токен із цього ПК.";
+"The token could not be kept on this PC." = "Не вдалося зберегти токен на цьому ПК.";
 
-/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). Its mode choice is left out (the shell has none), and the switches of its Display group and the review agents' block until what they change is ported. */
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out, and the switches of its Display group and the review agents' block until what they change is ported. */
 "Code Analysis" = "Розбір коду";
 "Server:" = "Сервер:";
 "Token:" = "Токен:";
 "Connect" = "Підключити";
 "The analysis server's address, as http://host:port" = "Адреса сервера розборів у вигляді http://host:port";
-"The token made on the server by byteripper-server token add" = "Токен, створений на сервері командою byteripper-server token add";
-"Keep the analyses on this server and read them from it" = "Зберігати розбори на цьому сервері та читати їх із нього";
-"An empty token field keeps the token already stored." = "Якщо поле токена порожнє, залишається раніше збережений токен.";
 "Kept on this PC" = "Збережено на цьому ПК";
+"Analysis server" = "Сервер розборів";
+"The token made for this PC in the server's console" = "Токен, створений для цього ПК у консолі сервера";
+"Remove Token…" = "Видалити токен…";
+"Delete the token from this PC and disconnect from the server" = "Видалити токен із цього ПК і від’єднатися від сервера";
+"Read the analyses from this server" = "Читати розбори з цього сервера";
+"No token: only the analyses copied to this PC are shown." = "Токена немає: показано лише розбори, скопійовані на цей ПК.";
+"Remove the token from this PC?" = "Видалити токен із цього ПК?";
+"ByteRipper disconnects from the server and shows only the analyses copied to this PC. To connect again, a token has to be entered." = "ByteRipper від’єднається від сервера й показуватиме лише розбори, скопійовані на цей ПК. Щоб підключитися знову, токен потрібно буде ввести.";
+"Remove Token" = "Видалити токен";
 "Connecting to the analysis server…" = "Підключення до сервера розборів…";
 "Connected. Analyses are read from the server and follow it." = "Підключено. Розбори читаються із сервера й оновлюються разом із ним.";
 "%1$@ What this PC has read is shown." = "%1$@ Показано дані, які цей ПК уже прочитав.";
@@ -2076,13 +2089,10 @@
 "The analysis server is available: %1$@" = "Сервер розборів доступний: %1$@";
 "The analysis server is not available. %1$@" = "Сервер розборів недоступний. %1$@";
 
-/* Settings ▸ Code Analysis, the web's own words (web-only): Disconnect, where upstream's radio button keeps the analyses on this Mac, and the line for no server connected — the shell has no local store and no mode choice (the owner's decision, 2026-12-18). And the cloud's tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
+/* The analysis server's cloud in the toolbar, the web's own words (web-only): its tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
 "This analysis server sends no heartbeat, so a lost connection shows late." = "Цей сервер розборів не надсилає сигналу, тому втрата з’єднання виявляється із затримкою.";
 "The analysis server's heartbeat is late." = "Сигнал сервера розборів запізнюється.";
 "The analysis server is available." = "Сервер розборів доступний.";
-"Disconnect" = "Відключити";
-"Stop reading the analyses from this server" = "Припинити читання розборів із цього сервера";
-"No analysis server is connected." = "Сервер розборів не підключено.";
 
 /* The UEFI tree's code badge, its origin word and a module's summary, and the Display group's readiness switch in Settings ▸ Code Analysis (ToolRowMarks, ToolPanelOriginBadge, ToolPanelModuleSummaryPopover, CodeAnalysisSettings), copied word for word from upstream. */
 "Ghidra's analysis only: the module is not reviewed" = "Лише автоматичний аналіз Ghidra: модуль не розібрано";

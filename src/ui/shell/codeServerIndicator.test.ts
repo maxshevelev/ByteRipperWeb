@@ -11,7 +11,6 @@ function cloud(state: CodeAnalysisState, status: Partial<CodeAnalysisStatus> = {
     available: true,
     status: { state, doubtful: false, serverHasNoHeartbeat: false, hasMirror: true, ...status },
     settings: {
-      mode: state.kind === "off" ? "off" : "server",
       serverAddress: ADDRESS,
       tokenKept: true,
       tokenCanBeKept: true,
@@ -26,7 +25,7 @@ function cloud(state: CodeAnalysisState, status: Partial<CodeAnalysisStatus> = {
 describe("the analysis server's cloud", () => {
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudFollowsTheServer
   it("follows the server: none with no server, pulsing while connecting, grey once connected", () => {
-    expect(cloud({ kind: "off" })).toBeUndefined();
+    expect(cloud({ kind: "local" })).toBeUndefined();
     expect(cloud({ kind: "connecting" })).toEqual({
       symbol: "icloud",
       tone: "quiet",

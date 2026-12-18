@@ -1,6 +1,5 @@
-import type { CodeAnalysisMode } from "@/core/codeAnalysis/codeAnalysisLocation";
 import type {
-  CodeAnalysisChoiceAnswer,
+  CodeAnalysisSettingsAnswer,
   CodeAnalysisShownSettings,
   CodeAnalysisStatus,
 } from "@/core/codeAnalysis/codeAnalysisShell";
@@ -96,23 +95,31 @@ export function stopFollowingCodeAnalysis(): void {
   codeAnalysisStore.update(() => EMPTY);
 }
 
+/** The answer where there is no shell to ask. */
+const NO_CLIENT: CodeAnalysisSettingsAnswer = {
+  ok: false,
+  refusal: "other",
+  message: "No code-analysis client in a browser.",
+};
+
 /**
- * Chooses where the analyses are read from — off, or a server with its address and, when given, a
- * new token — and keeps the choice in the shell. The token goes to the shell and is never read
- * back.
+ * Connects to the server at `serverAddress` with `token`, kept by the shell from then on, or,
+ * left out, with the token already kept. The token goes to the shell and is never read back.
  */
-export async function chooseCodeAnalysis(
-  mode: CodeAnalysisMode,
+export async function connectCodeAnalysis(
   serverAddress: string,
   token?: string
-): Promise<CodeAnalysisChoiceAnswer> {
+): Promise<CodeAnalysisSettingsAnswer> {
   const bridge = followed ?? codeAnalysisBridge();
-  if (bridge === undefined) {
-    return { ok: false, refusal: "other", message: "No code-analysis client in a browser." };
-  }
+  if (bridge === undefined) return NO_CLIENT;
   return bridge.request(
-    token === undefined
-      ? { op: "choose", mode, serverAddress }
-      : { op: "choose", mode, serverAddress, token }
+    token === undefined ? { op: "connect", serverAddress } : { op: "connect", serverAddress, token }
   );
+}
+
+/** Deletes the token the shell keeps, which disconnects; the address and the copy stay. */
+export async function removeCodeAnalysisToken(): Promise<CodeAnalysisSettingsAnswer> {
+  const bridge = followed ?? codeAnalysisBridge();
+  if (bridge === undefined) return NO_CLIENT;
+  return bridge.request({ op: "removeToken" });
 }

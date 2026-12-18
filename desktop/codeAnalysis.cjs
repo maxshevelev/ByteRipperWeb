@@ -321,7 +321,7 @@ function safeTokenStore(file, safeStorage, TokenNotKept = Error) {
     async write(token) {
       if (!canKeep()) throw new TokenNotKept();
       if (token === "") {
-        await fs.promises.rm(file, { force: true });
+        await this.remove();
         return;
       }
       const sealed = safeStorage.encryptString(token);
@@ -330,15 +330,19 @@ function safeTokenStore(file, safeStorage, TokenNotKept = Error) {
       await fs.promises.writeFile(temporary, sealed, { mode: 0o600 });
       await renameOver(temporary, file);
     },
+    /** Deletes the sealed file: **Remove Token…**. Nothing kept is no error. */
+    async remove() {
+      await fs.promises.rm(file, { force: true });
+    },
   };
 }
 
 /**
- * The choice of where the analyses are read from, in a JSON file of the shell's own: the mode, the
- * address as typed, and the store last copied. Read once; written whole on every change.
+ * The server's address as typed and the store last copied, in a JSON file of the shell's own.
+ * Read once; written whole on every change. A `mode` an earlier build kept is read past: the token
+ * decides now whether the server is connected.
  *
- * @web-only upstream's `AppDefaults` keys `CodeAnalysisLocation`, `CodeAnalysisServer` and
- * `CodeAnalysisServerStore`
+ * @web-only upstream's `AppDefaults` keys `CodeAnalysisServer` and `CodeAnalysisServerStore`
  */
 function fileSettings(file) {
   let kept = {};
@@ -346,7 +350,7 @@ function fileSettings(file) {
     const read = JSON.parse(fs.readFileSync(file, "utf8"));
     if (read !== null && typeof read === "object") kept = read;
   } catch {
-    // Nothing kept yet, or unreadable: off.
+    // Nothing kept yet, or unreadable: no address.
   }
   const save = () => {
     try {
@@ -359,11 +363,11 @@ function fileSettings(file) {
     }
   };
   return {
-    mode: () => (kept.mode === "server" ? "server" : "off"),
     serverAddress: () => (typeof kept.server === "string" ? kept.server : ""),
     storeID: () => (typeof kept.store === "string" ? kept.store : undefined),
-    setChoice(mode, serverAddress) {
-      kept = { ...kept, mode, server: serverAddress };
+    setServerAddress(serverAddress) {
+      const { mode: _earlier, ...rest } = kept;
+      kept = { ...rest, server: serverAddress };
       save();
     },
     setStoreID(storeID) {
@@ -497,7 +501,7 @@ function register(ipcMain, fromApp, app, options = {}) {
     }
   });
 
-  // The stored choice is applied at once. What a crash left half-written in the mirrors goes
+  // The kept address and token are applied at once. What a crash left half-written in the mirrors goes
   // meanwhile, behind it: only files older than any write under way are taken, so the two do not
   // meet, and a mirror of thousands of folders does not hold up the connection.
   void shell.start().catch((error) => log(`the client did not start: ${error?.stack ?? error}`));

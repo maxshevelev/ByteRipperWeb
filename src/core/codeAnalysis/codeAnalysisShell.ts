@@ -2,7 +2,6 @@ import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
   type CodeAnalysisClock,
   CodeAnalysisLocation,
-  type CodeAnalysisMode,
   type CodeAnalysisNetwork,
   type CodeAnalysisSettings,
   type CodeAnalysisState,
@@ -58,6 +57,40 @@ export class TokenNotKept extends Error {
   }
 }
 
+/**
+ * A failure of the disk the token is kept on, told in words of its own: the error's own words name
+ * the token's folder, which no page is told, and the words for the mirror would send the reader
+ * to the wrong place.
+ *
+ * @web-only upstream shows the error's own description; here those name a path
+ */
+export class TokenFileFailure extends Error {
+  readonly removing: boolean;
+  constructor(removing: boolean, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = "TokenFileFailure";
+    this.removing = removing;
+  }
+}
+
+/** The token store, its failures of the disk made `TokenFileFailure`s. */
+function guardedToken(token: CodeAnalysisShellTokenStore): CodeAnalysisShellTokenStore {
+  const guard = async <T>(removing: boolean, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof TokenNotKept) throw error;
+      throw new TokenFileFailure(removing, error);
+    }
+  };
+  return {
+    canKeep: () => token.canKeep(),
+    read: () => guard(false, () => token.read()),
+    write: (kept) => guard(false, () => token.write(kept)),
+    remove: () => guard(true, () => token.remove()),
+  };
+}
+
 /** What the shell hands the client. @web-only */
 export interface CodeAnalysisShellOptions {
   readonly settings: CodeAnalysisSettings;
@@ -97,8 +130,8 @@ export interface CodeAnalysisStatus {
  * @web-only the Settings ▸ Code Analysis tab's fields, as the main process lets a page see them
  */
 export interface CodeAnalysisShownSettings {
-  readonly mode: CodeAnalysisMode;
   readonly serverAddress: string;
+  /** Whether a token is kept: the tab shows it as kept, and offers to remove it. */
   readonly tokenKept: boolean;
   /** False where the system cannot encrypt a token: none is kept, and none can be. */
   readonly tokenCanBeKept: boolean;
@@ -108,13 +141,14 @@ export interface CodeAnalysisShownSettings {
 export type CodeAnalysisRequest =
   | { readonly op: "status" }
   | { readonly op: "settings" }
+  /** Connects to the server at the address, with a new token to keep or, left out, the one kept. */
   | {
-      readonly op: "choose";
-      readonly mode: CodeAnalysisMode;
+      readonly op: "connect";
       readonly serverAddress: string;
-      /** A new token to keep; left out, the one kept stays. */
       readonly token?: string;
     }
+  /** Deletes the token kept and disconnects; the address and the copy stay. */
+  | { readonly op: "removeToken" }
   /** The modules the mirror holds analyses or a history of, as hex digests. */
   | { readonly op: "modules" }
   /** A module as the mirror holds it: `ServedModule`'s JSON, as the server writes it. */
@@ -133,19 +167,22 @@ export type CodeAnalysisRequest =
    */
   | { readonly op: "language"; readonly language: string };
 
-/** Why a choice was not taken. @web-only */
-export type CodeAnalysisChoiceRefusal =
+/** Why a change of the settings was not taken. @web-only */
+export type CodeAnalysisSettingsRefusal =
   /** The address is not of the form `http://host:port`. */
   | "address"
+  /** No token was entered, and none is kept. */
+  | "token"
   /** The system cannot encrypt the token, so it is not kept. */
   | "tokenNotKept"
   | "other";
 
-export type CodeAnalysisChoiceAnswer =
+/** How `connect` and `removeToken` were answered. @web-only */
+export type CodeAnalysisSettingsAnswer =
   | { readonly ok: true }
   | {
       readonly ok: false;
-      readonly refusal: CodeAnalysisChoiceRefusal;
+      readonly refusal: CodeAnalysisSettingsRefusal;
       readonly message: string;
     };
 
@@ -160,7 +197,7 @@ export interface CodeAnalysisShellListener {
 /** The client as the shell holds it. @web-only */
 export interface CodeAnalysisShell {
   readonly location: CodeAnalysisLocation;
-  /** Applies the stored choice: at launch. */
+  /** Connects, or reads the copy: at launch. */
   start(): Promise<void>;
   status(): CodeAnalysisStatus;
   settings(): Promise<CodeAnalysisShownSettings>;
@@ -173,7 +210,7 @@ export interface CodeAnalysisShell {
 /**
  * Where the shell keeps the client's files, under its `userData` (`/`-separated): the mirrors, one
  * folder per served store, as upstream's `CodeAnalysisPaths.mirrorsRoot` names them; the token,
- * encrypted; the choice.
+ * encrypted; the server's address and the store last copied.
  *
  * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.defaultTokenFile
  * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisPaths.mirrorsRoot
@@ -192,8 +229,6 @@ export function codeAnalysisPaths(userData: string): {
     settingsFile: joinPath(userData, "code-analysis.json"),
   };
 }
-
-const MODES: ReadonlySet<string> = new Set(["off", "server"]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -268,6 +303,13 @@ class RequestRefused extends Error {
   }
 }
 
+/**
+ * The refusal of a read while there is no copy of the analyses on this machine: no server has been
+ * read yet. A page shows it — a Code panel restored at launch says it in its warning.
+ */
+const noCopy = (): RequestRefused =>
+  new RequestRefused(L("No analyses have been copied to this PC yet."));
+
 /** The store's refusals whose words name a digest or a version, never a file. */
 const PLAIN_KINDS: ReadonlySet<string> = new Set([
   "invalidDigest",
@@ -288,6 +330,11 @@ export function codeAnalysisPublicError(error: unknown): string {
   if (error instanceof TokenNotKept) {
     return L("The system offers no encryption to keep the token with.");
   }
+  if (error instanceof TokenFileFailure) {
+    return error.removing
+      ? L("The token could not be removed from this PC.")
+      : L("The token could not be kept on this PC.");
+  }
   if (error instanceof RemoteStoreFailure || error instanceof RequestRefused) return error.message;
   if (error instanceof CodeAnalysisError && PLAIN_KINDS.has(error.reason.kind)) {
     return error.message;
@@ -304,7 +351,7 @@ export function codeAnalysisPublicError(error: unknown): string {
  */
 export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalysisShell {
   if (options.codec !== undefined) installStoreCodec(options.codec);
-  const location = new CodeAnalysisLocation(options);
+  const location = new CodeAnalysisLocation({ ...options, token: guardedToken(options.token) });
   const log = (text: string): void => options.log?.(text);
   const listeners = new Set<CodeAnalysisShellListener>();
   const tell = (call: (listener: CodeAnalysisShellListener) => void): void => {
@@ -318,15 +365,11 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     hasMirror: location.root !== undefined,
   });
 
-  const settings = async (): Promise<CodeAnalysisShownSettings> => {
-    const token = await location.readToken().catch(() => undefined);
-    return {
-      mode: location.mode,
-      serverAddress: location.serverAddress,
-      tokenKept: token !== undefined && token !== "",
-      tokenCanBeKept: options.token.canKeep(),
-    };
-  };
+  const settings = async (): Promise<CodeAnalysisShownSettings> => ({
+    serverAddress: location.serverAddress,
+    tokenKept: await location.hasToken(),
+    tokenCanBeKept: options.token.canKeep(),
+  });
 
   location.subscribe({
     stateChanged: () => tell((listener) => listener.status?.(status())),
@@ -348,35 +391,52 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     return ContentStore.open(options.files, root, { create: false });
   };
 
-  const choose = async (given: Record<string, unknown>): Promise<CodeAnalysisChoiceAnswer> => {
-    const mode = given.mode;
+  /** The settings as they are now, told to every page. */
+  const settingsChanged = async (): Promise<void> => {
+    const shown = await settings();
+    tell((listener) => listener.settings?.(shown));
+  };
+
+  /** A change refused, in words a page may see: one of the location's own, or the shell's. */
+  const refused = (error: unknown, serverAddress: string): CodeAnalysisSettingsAnswer => {
+    if (error instanceof TokenNotKept) {
+      return { ok: false, refusal: "tokenNotKept", message: codeAnalysisPublicError(error) };
+    }
+    if (error instanceof RemoteStoreFailure && error.reason.kind === "unexpected") {
+      // Refused here, never sent to a server: the location's words, as upstream's tab says them.
+      const refusal =
+        CodeAnalysisLocation.serverURL(serverAddress) === undefined ? "address" : "token";
+      return { ok: false, refusal, message: error.reason.text };
+    }
+    log(`the settings were not changed: ${errorText(error)}`);
+    return { ok: false, refusal: "other", message: codeAnalysisPublicError(error) };
+  };
+
+  const connect = async (given: Record<string, unknown>): Promise<CodeAnalysisSettingsAnswer> => {
     const serverAddress = given.serverAddress;
     const token = given.token;
-    if (typeof mode !== "string" || !MODES.has(mode) || typeof serverAddress !== "string") {
-      return { ok: false, refusal: "other", message: "Not a choice." };
+    if (typeof serverAddress !== "string") {
+      return { ok: false, refusal: "other", message: "Not an address." };
     }
     if (token !== undefined && typeof token !== "string") {
       return { ok: false, refusal: "other", message: "Not a token." };
     }
     try {
-      await location.choose(mode as CodeAnalysisMode, serverAddress, token);
+      await location.connect(serverAddress, token);
     } catch (error) {
-      const refusal: CodeAnalysisChoiceRefusal =
-        error instanceof TokenNotKept
-          ? "tokenNotKept"
-          : error instanceof RemoteStoreFailure
-            ? "address"
-            : "other";
-      if (refusal === "other") log(`a choice was not kept: ${errorText(error)}`);
-      // An address refused here was never sent to a server: said in words of its own.
-      const message =
-        refusal === "address"
-          ? L("The server's address is not of the form http://host:port.")
-          : codeAnalysisPublicError(error);
-      return { ok: false, refusal, message };
+      return refused(error, serverAddress);
     }
-    const shown = await settings();
-    tell((listener) => listener.settings?.(shown));
+    await settingsChanged();
+    return { ok: true };
+  };
+
+  const removeToken = async (): Promise<CodeAnalysisSettingsAnswer> => {
+    try {
+      await location.removeToken();
+    } catch (error) {
+      return refused(error, location.serverAddress);
+    }
+    await settingsChanged();
     return { ok: true };
   };
 
@@ -396,8 +456,10 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         return status();
       case "settings":
         return settings();
-      case "choose":
-        return choose(given);
+      case "connect":
+        return connect(given);
+      case "removeToken":
+        return removeToken();
       case "modules": {
         const mirror = await store();
         if (mirror === undefined) return [];
@@ -421,7 +483,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       case "object": {
         const digest = digestOf(given.digest);
         const mirror = await store();
-        if (mirror === undefined) throw new RequestRefused("No mirror to read.");
+        if (mirror === undefined) throw noCopy();
         return mirror.object(digest);
       }
       case "artifact": {
@@ -429,7 +491,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         // it as the store would.
         const digest = digestOf(given.digest);
         const mirror = await store();
-        if (mirror === undefined) throw new RequestRefused("No mirror to read.");
+        if (mirror === undefined) throw noCopy();
         return mirror.artifactDataToShow(digest);
       }
       case "restoreCode": {
@@ -442,7 +504,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
           throw new RequestRefused("Not a manifest.");
         }
         const mirror = await store();
-        if (mirror === undefined) throw new RequestRefused("No mirror to read.");
+        if (mirror === undefined) throw noCopy();
         const { manifest, artifact } = await restoredAnalysis(mirror, saved);
         return {
           manifest: encodeUtf8(swiftJSONString(AnalysisManifest.encode(manifest))),

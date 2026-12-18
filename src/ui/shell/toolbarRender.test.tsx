@@ -74,7 +74,6 @@ describe("the analysis server's cloud", () => {
           hasMirror: true,
         },
         settings: {
-          mode: "server",
           serverAddress: "http://127.0.0.1:8765",
           tokenKept: true,
           tokenCanBeKept: true,
@@ -92,7 +91,7 @@ describe("the analysis server's cloud", () => {
 
       codeAnalysisStore.update((now) => ({
         ...now,
-        status: { ...(now.status as NonNullable<typeof now.status>), state: { kind: "off" } },
+        status: { ...(now.status as NonNullable<typeof now.status>), state: { kind: "local" } },
       }));
       expect(cloudButton()).toBeUndefined();
     } finally {

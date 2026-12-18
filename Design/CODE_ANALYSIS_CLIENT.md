@@ -27,6 +27,22 @@
   decision). No `Analyses.bundle` beside `Project.json`, no store reference.
   A project's Code screens read the store as the session's do.
 
+## The owner's decisions (2026-12-18)
+
+- **The shell has no analysis store of its own.** Upstream's local store
+  (`~/Library/Application Support/ByteRipper/Analysis`) has nothing to stand
+  for: the analyses come from a server, through its mirror.
+- **"PC" for upstream's "Mac".** The shell runs on Windows and Linux too, so
+  upstream's words that name "this Mac" say "this PC", in every language.
+- **The token decides, as upstream's `e995d6b1` has it.** There is no mode to
+  choose, and the web's own **Disconnect** button is gone. With a kept token the shell connects; the tab shows **Kept on this PC**
+  in the token field's place, never the token. **Remove Token…**, asked first,
+  deletes the token (the sealed file) and disconnects; the address and the
+  copy already made stay. A token is replaced by removing it and entering the
+  new one. Without a token the shell reads the copy it already has of the
+  store it last read (`StoreMirror.copy`), with no server asked: what the copy
+  lacks stays missing. A machine that never had a server reads nothing.
+
 ## What the client is
 
 Upstream's app reaches a served store under `/cas/v1` (`SERVER_PLAN.md` §4
@@ -43,7 +59,7 @@ the token as well (`SERVER_HEADLESS_PLAN.md` decision 4 upstream).
 | `StoreMirror`, a `ContentStore` in `Analysis Mirrors/<store id>/` | a read-only mirror on disk under the shell's `userData`: objects by digest, fetched when first read and kept (they never change); manifests and review histories; the GUID registry, the EC register files, the library's index and history. A module the change feed names is copied again, and everything when the store id or the epoch changes |
 | `CodeAnalysisLocation` (UserDefaults, a token file) | the main process: the address in the shell's settings, the token through `safeStorage`; the connection's states, the heartbeat's verdict (alive, doubtful, lost) and the network coming and going |
 | `CodeStoreWatcher` (FSEvents on the store's directory, the mirror's included) | the change feed, relayed to the pages over IPC: the mirror is written by the main process alone, so nothing needs to watch its directory |
-| the analyses kept "on this Mac" or "on a server" | off or a server: the shell has no store of its own |
+| the server chosen by its token: connected with one; without one, the copy this Mac has — the mirror, or the local store an earlier build kept | connected with a token; without one, the copy of the store last read, or nothing: the shell has no store of its own |
 
 - **The page never holds the token or a path.** It reaches the client through
   a narrow IPC bridge in `preload.cjs`: the connection's state, the manifests,

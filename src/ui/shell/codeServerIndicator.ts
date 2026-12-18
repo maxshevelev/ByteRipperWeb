@@ -5,7 +5,7 @@ import type { ToolbarState } from "@/ui/shell/toolbarState";
 /**
  * What the toolbar's analysis-server item shows: a cloud while the server answers, a brown one
  * with an exclamation mark while its heartbeat is late, a red one with a cross when the connection
- * is lost or the server refuses the token — and nothing at all while no server is chosen, or in a
+ * is lost or the server refuses the token — and nothing at all without a token, or in a
  * browser, which has no client. A click opens Settings ▸ Code Analysis, where the server is chosen.
  *
  * @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#CodeServerIndicator
@@ -27,7 +27,7 @@ export function codeServerToolbarState(
   const address = snapshot.settings?.serverAddress ?? "";
   const state = status.state;
   switch (state.kind) {
-    case "off":
+    case "local":
       return undefined;
     case "connecting":
       // Not yet known either way, and under way: the cloud pulses.

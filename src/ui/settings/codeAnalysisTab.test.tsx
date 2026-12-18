@@ -13,16 +13,22 @@ import {
   plainInvokeError,
   withPlainErrors,
 } from "@/platform/desktop/codeAnalysisBridge";
-import { codeAnalysisStore, stopFollowingCodeAnalysis } from "@/state/codeAnalysisStore";
+import {
+  codeAnalysisStore,
+  connectCodeAnalysis,
+  stopFollowingCodeAnalysis,
+} from "@/state/codeAnalysisStore";
+import { confirmStore } from "@/state/confirmStore";
 import { CodeReadinessDisplay } from "@/tools/codeReadinessDisplay";
 import {
+  askToRemoveToken,
   CodeAnalysisTab,
   codeAnalysisConnection,
+  codeAnalysisShowsKeptToken,
   codeAnalysisStatusText,
   codeAnalysisTabDraft,
-  connectCodeAnalysis,
   connectFromTab,
-  disconnectFromTab,
+  removeTokenFromTab,
   resetCodeAnalysisTabDraft,
 } from "@/ui/settings/CodeAnalysisTab";
 import { SettingsDialog } from "@/ui/settings/SettingsDialog";
@@ -40,7 +46,6 @@ function shellSays(
     available: true,
     status: { state, doubtful: false, serverHasNoHeartbeat: false, hasMirror: true, ...status },
     settings: {
-      mode: state.kind === "off" ? "off" : "server",
       serverAddress: ADDRESS,
       tokenKept: true,
       tokenCanBeKept: true,
@@ -90,8 +95,11 @@ function standIn(...answers: unknown[]): { readonly asked: unknown[] } {
   return { asked };
 }
 
-/** Whether the tab offers Disconnect. */
-const offersDisconnect = (html: string): boolean => />Disconnect<\/button>/.test(html);
+/** Whether the tab shows the token as kept, with Remove Token…, in the token field's place. */
+const showsKeptToken = (html: string): boolean =>
+  html.includes("Kept on this PC") &&
+  /<button[^>]*>Remove Token…<\/button>/.test(html) &&
+  !html.includes('id="settings-code-analysis-token"');
 
 describe("Settings ▸ Code Analysis", () => {
   // Every state of the connection, in the line under the fields: a refusal and an unreachable
@@ -101,7 +109,7 @@ describe("Settings ▸ Code Analysis", () => {
   // to markup cannot measure
   it("says every state of the connection", () => {
     const cases: readonly [CodeAnalysisState, string, boolean][] = [
-      [{ kind: "off" }, "No analysis server is connected.", false],
+      [{ kind: "local" }, "No token: only the analyses copied to this PC are shown.", false],
       [{ kind: "connecting" }, "Connecting to the analysis server…", false],
       [
         { kind: "connected", store: "s1" },
@@ -127,48 +135,73 @@ describe("Settings ▸ Code Analysis", () => {
     }
   });
 
-  it("shows the kept address, and whether a token is kept, never the token", () => {
-    shellSays({ kind: "connected", store: "s1" });
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabShowsTheKeptTokenAndRemovesIt
+  // @upstream-differs the tab's half, read off the markup: what it shows of a kept token, and that
+  // Remove Token… is asked first and then sends the removal; the shell's half — the token deleted,
+  // the copy read — is in codeAnalysisShell.test.ts and desktop/test/codeAnalysis.test.cjs
+  it("shows the kept token as kept, never its text, and removes it when asked", async () => {
+    shellSays({ kind: "local" }, { tokenKept: false });
     let html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(attribute(html, "settings-code-analysis-address", "value")).toBe(ADDRESS);
-    expect(attribute(html, "settings-code-analysis-token", "placeholder")).toBe("Kept on this PC");
+    expect(codeAnalysisShowsKeptToken(codeAnalysisStore.getSnapshot().settings)).toBe(false);
+    expect(showsKeptToken(html)).toBe(false);
     expect(attribute(html, "settings-code-analysis-token", "value")).toBe("");
-    expect(html).toContain("An empty token field keeps the token already stored.");
-
-    shellSays({ kind: "connected", store: "s1" }, { tokenKept: false });
-    html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(attribute(html, "settings-code-analysis-token", "placeholder")).toBe("None");
-  });
-
-  // The fields are always there to type in; Disconnect only while a server is connected. The
-  // shell has no mode choice: a server is connected or there is none (the owner's decision).
-  it("offers the fields always, and Disconnect while a server is connected", () => {
-    shellSays({ kind: "off" });
-    let html = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(attribute(html, "settings-code-analysis-token", "title")).toBe(
+      "The token made for this PC in the server&#x27;s console"
+    );
+    expect(html).toMatch(/<button[^>]*>Connect<\/button>/);
     expect(html).not.toContain('type="radio"');
     expect(html).not.toContain('disabled=""');
-    expect(html).toMatch(/<button[^>]*>Connect<\/button>/);
-    expect(offersDisconnect(html)).toBe(false);
 
-    shellSays({ kind: "connecting" });
+    shellSays({ kind: "connected", store: "s1" });
     html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(html).not.toContain('disabled=""');
-    expect(offersDisconnect(html)).toBe(true);
+    expect(codeAnalysisShowsKeptToken(codeAnalysisStore.getSnapshot().settings)).toBe(true);
+    expect(showsKeptToken(html)).toBe(true);
+    expect(attribute(html, "settings-code-analysis-address", "value")).toBe(ADDRESS);
+    expect(html).not.toContain("secret");
+
+    // Asked first: Cancel sends nothing, Remove Token sends the removal.
+    const { asked } = standIn();
+    const question = () => confirmStore.getSnapshot().asked[0];
+    const cancelled = askToRemoveToken();
+    expect(question()).toMatchObject({
+      title: "Remove the token from this PC?",
+      message:
+        "ByteRipper disconnects from the server and shows only the analyses copied to this PC. To connect again, a token has to be entered.",
+      confirmLabel: "Remove Token",
+      destructive: true,
+    });
+    question()?.answer(false);
+    await cancelled;
+    expect(asked).toEqual([]);
+    const confirmed = askToRemoveToken();
+    question()?.answer(true);
+    await confirmed;
+    expect(asked).toEqual([{ op: "removeToken" }]);
+
+    // The shell says the token is gone: the field again, the address still in its own.
+    shellSays({ kind: "local" }, { tokenKept: false });
+    html = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(showsKeptToken(html)).toBe(false);
+    expect(attribute(html, "settings-code-analysis-address", "value")).toBe(ADDRESS);
+    expect(statusLine(html)?.text).toBe("No token: only the analyses copied to this PC are shown.");
   });
 
   it("says so where the system cannot keep a token", () => {
-    shellSays({ kind: "off" }, { tokenKept: false, tokenCanBeKept: false });
-    const html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(html).toContain("The system offers no encryption to keep the token with.");
-    expect(html).not.toContain("An empty token field keeps the token already stored.");
+    shellSays({ kind: "local" }, { tokenKept: false, tokenCanBeKept: false });
+    expect(renderToStaticMarkup(<CodeAnalysisTab />)).toContain(
+      "The system offers no encryption to keep the token with."
+    );
+    shellSays({ kind: "local" }, { tokenKept: false });
+    expect(renderToStaticMarkup(<CodeAnalysisTab />)).not.toContain(
+      "The system offers no encryption to keep the token with."
+    );
   });
 
-  // Connect chooses the server at the address typed; an empty token field keeps the token kept,
+  // Connect connects to the server at the address typed; an empty token field uses the token kept,
   // and no token goes to the shell at all.
-  it("connects with the token typed, and keeps the kept one for an empty field", async () => {
-    expect(codeAnalysisConnection(ADDRESS, "")).toEqual({ mode: "server", serverAddress: ADDRESS });
+  it("connects with the token typed, and with the kept one for an empty field", async () => {
+    expect(codeAnalysisConnection(ADDRESS, "")).toEqual({ serverAddress: ADDRESS });
     expect(codeAnalysisConnection(ADDRESS, "secret")).toEqual({
-      mode: "server",
       serverAddress: ADDRESS,
       token: "secret",
     });
@@ -193,15 +226,15 @@ describe("Settings ▸ Code Analysis", () => {
     } as unknown as CodeAnalysisBridge;
     installCodeAnalysisBridgeForTesting(bridge);
 
-    expect(await connectCodeAnalysis(ADDRESS, "")).toEqual({ ok: true });
+    expect(await connectFromTab(ADDRESS, "")).toEqual({ ok: true });
     expect(await connectCodeAnalysis("host", "secret")).toEqual({
       ok: false,
       refusal: "address",
       message: "The server's address is not of the form http://host:port.",
     });
     expect(asked).toEqual([
-      { op: "choose", mode: "server", serverAddress: ADDRESS },
-      { op: "choose", mode: "server", serverAddress: "host", token: "secret" },
+      { op: "connect", serverAddress: ADDRESS },
+      { op: "connect", serverAddress: "host", token: "secret" },
     ]);
     expect(Object.hasOwn(asked[0] as object, "token")).toBe(false);
   });
@@ -229,38 +262,36 @@ describe("Settings ▸ Code Analysis", () => {
     expect(html).toContain("settings-code-analysis");
   });
 
-  // Disconnect forgets the server at once, keeping the address in the field.
-  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudFollowsTheServer
-  // @upstream-differs the tab's half: the choice Disconnect sends, where upstream's is the "On this
-  // Mac" radio button
-  it("disconnects at once", async () => {
-    const { asked } = standIn();
+  // Remove Token…, confirmed, goes to the shell at once, and a refusal of it is said.
+  it("removes the token at once, and says a refusal", async () => {
+    const message = "The token could not be removed from this PC.";
+    const { asked } = standIn({ ok: false, refusal: "other", message });
     shellSays({ kind: "connected", store: "s1" });
-    await disconnectFromTab(ADDRESS);
-    expect(asked).toEqual([{ op: "choose", mode: "off", serverAddress: ADDRESS }]);
-    shellSays({ kind: "off" });
-    const html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(offersDisconnect(html)).toBe(false);
-    expect(attribute(html, "settings-code-analysis-address", "value")).toBe(ADDRESS);
+    expect(await removeTokenFromTab()).toEqual({ ok: false, refusal: "other", message });
+    expect(asked).toEqual([{ op: "removeToken" }]);
+    expect(statusLine(renderToStaticMarkup(<CodeAnalysisTab />))).toEqual({
+      bad: true,
+      text: message,
+    });
   });
 
-  // A refused choice is said in red until the connection says something new, or the person acts
+  // A refused change is said in red until the connection says something new, or the person acts
   // again — not cleared by the same state told once more.
-  it("says a refused choice until the state changes or the person acts", async () => {
+  it("says a refused change until the state changes or the person acts", async () => {
     const message = "The server's address is not of the form http://host:port.";
     standIn({ ok: false, refusal: "address", message });
-    shellSays({ kind: "off" });
+    shellSays({ kind: "local" });
     await connectFromTab("host", "");
     const line = () => statusLine(renderToStaticMarkup(<CodeAnalysisTab />));
     expect(line()).toEqual({ bad: true, text: message.replaceAll("'", "&#x27;") });
 
-    shellSays({ kind: "off" });
+    shellSays({ kind: "local" });
     expect(line()?.text).toBe(message.replaceAll("'", "&#x27;"));
 
     shellSays({ kind: "connecting" });
     expect(line()?.text).toBe("Connecting to the analysis server…");
 
-    shellSays({ kind: "off" });
+    shellSays({ kind: "local" });
     standIn({ ok: false, refusal: "address", message });
     await connectFromTab("host", "");
     expect(line()?.bad).toBe(true);
@@ -268,14 +299,14 @@ describe("Settings ▸ Code Analysis", () => {
     void connectFromTab(ADDRESS, "");
     expect(line()).toEqual({
       bad: false,
-      text: "No analysis server is connected.",
+      text: "No token: only the analyses copied to this PC are shown.",
     });
   });
 
   // The address typed outlasts the tab, as upstream's field does while Settings is closed and
   // opened again.
   it("keeps a typed address when Settings is opened again", () => {
-    shellSays({ kind: "off" });
+    shellSays({ kind: "local" });
     codeAnalysisTabDraft.update((now) => ({ ...now, address: "http://10.0.0.2:8765" }));
     // Each render is a tab made anew, as the dialog makes it each time it is opened.
     const html = renderToStaticMarkup(<CodeAnalysisTab />);
@@ -301,7 +332,7 @@ describe("Settings ▸ Code Analysis", () => {
       onChanged: () => () => undefined,
     } as unknown as CodeAnalysisBridge);
     installCodeAnalysisBridgeForTesting(throwing);
-    shellSays({ kind: "off" });
+    shellSays({ kind: "local" });
     expect(await connectFromTab(ADDRESS, "")).toEqual({
       ok: false,
       refusal: "other",
@@ -320,10 +351,11 @@ describe("Settings ▸ Code Analysis", () => {
       text: "В токене нет права cas.read. Показано то, что этот ПК уже прочитал.",
     });
     expect(html).toContain("Подключить");
-    expect(html).toContain("Отключить");
-    shellSays({ kind: "off" });
+    expect(html).toContain("Удалить токен…");
+    expect(html).toContain("Сохранён на этом ПК");
+    shellSays({ kind: "local" });
     expect(statusLine(renderToStaticMarkup(<CodeAnalysisTab />))?.text).toBe(
-      "Сервер разборов не подключён."
+      "Токена нет: показаны только разборы, скопированные на этот ПК."
     );
     expect(
       codeServerToolbarState({
@@ -334,7 +366,7 @@ describe("Settings ▸ Code Analysis", () => {
           serverHasNoHeartbeat: false,
           hasMirror: true,
         },
-        settings: { mode: "server", serverAddress: ADDRESS, tokenKept: true, tokenCanBeKept: true },
+        settings: { serverAddress: ADDRESS, tokenKept: true, tokenCanBeKept: true },
       })?.title
     ).toBe(`Сигнал сервера разборов запаздывает: ${ADDRESS}`);
   });

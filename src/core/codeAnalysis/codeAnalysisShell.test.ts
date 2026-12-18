@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type {
   CodeAnalysisClock,
-  CodeAnalysisMode,
   CodeAnalysisSettings,
 } from "@/core/codeAnalysis/codeAnalysisLocation";
 import {
@@ -77,14 +76,11 @@ const stillClock: CodeAnalysisClock = {
 };
 
 class MemorySettings implements CodeAnalysisSettings {
-  stored: CodeAnalysisMode = "off";
   server = "";
   store: string | undefined;
-  mode = (): CodeAnalysisMode => this.stored;
   serverAddress = (): string => this.server;
   storeID = (): string | undefined => this.store;
-  setChoice(mode: CodeAnalysisMode, serverAddress: string): void {
-    this.stored = mode;
+  setServerAddress(serverAddress: string): void {
     this.server = serverAddress;
   }
   setStoreID(storeID: string): void {
@@ -102,6 +98,9 @@ class MemoryToken implements CodeAnalysisShellTokenStore {
   async write(token: string): Promise<void> {
     if (!this.encryption) throw new TokenNotKept();
     this.kept = token;
+  }
+  async remove(): Promise<void> {
+    this.kept = undefined;
   }
 }
 
@@ -189,17 +188,16 @@ describe("the code-analysis client in the shell", () => {
     installStoreCodec();
   });
 
-  it("is off until a server is chosen", async () => {
-    const { shell } = await setUp();
+  it("reads nothing and asks no server until a token is entered", async () => {
+    const { server, shell } = await setUp();
     await shell.start();
     expect(await shell.request({ op: "status" })).toEqual({
-      state: { kind: "off" },
+      state: { kind: "local" },
       doubtful: false,
       serverHasNoHeartbeat: false,
       hasMirror: false,
     });
     expect(await shell.request({ op: "settings" })).toEqual({
-      mode: "off",
       serverAddress: "",
       tokenKept: false,
       tokenCanBeKept: true,
@@ -208,6 +206,22 @@ describe("the code-analysis client in the shell", () => {
     expect(await shell.request({ op: "module", module: moduleOf("x").sha256.hex })).toBe(undefined);
     // No server, no mirror: an index with nothing in it, which hashes nothing.
     expect(readJSON((await shell.request({ op: "index" })) as Uint8Array)).toEqual([]);
+    // A read of the copy says there is none, in words a page shows: a Code panel restored at
+    // launch puts them in its warning.
+    const manifest = await writeAnalysis(server.store, moduleOf("x"), recipe, artifact());
+    const none = "No analyses have been copied to this PC yet.";
+    const digest = manifest.artifact.sha256.hex;
+    await expect(shell.request({ op: "object", digest })).rejects.toThrow(none);
+    await expect(shell.request({ op: "artifact", digest })).rejects.toThrow(none);
+    const restore = {
+      op: "restoreCode",
+      manifest: swiftJSONString(AnalysisManifest.encode(manifest)),
+    };
+    await expect(shell.request(restore)).rejects.toThrow(none);
+    await shell.request({ op: "language", language: "ru" });
+    await expect(shell.request(restore)).rejects.toThrow(
+      "На этот ПК ещё не скопировано ни одного разбора."
+    );
   });
 
   it("connects, serves the mirror's modules and objects, and never tells the token", async () => {
@@ -215,9 +229,9 @@ describe("the code-analysis client in the shell", () => {
     const first = moduleOf("first");
     const manifest = await writeAnalysis(server.store, first, recipe, artifact());
 
-    expect(
-      await shell.request({ op: "choose", mode: "server", serverAddress: ADDRESS, token: SECRET })
-    ).toEqual({ ok: true });
+    expect(await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET })).toEqual({
+      ok: true,
+    });
     expect(token.kept).toBe(SECRET);
     await until("the connection", () => shell.status().state.kind === "connected");
     expect(shell.status()).toMatchObject({
@@ -225,7 +239,6 @@ describe("the code-analysis client in the shell", () => {
       hasMirror: true,
     });
     expect(told.settings.at(-1)).toEqual({
-      mode: "server",
       serverAddress: ADDRESS,
       tokenKept: true,
       tokenCanBeKept: true,
@@ -283,11 +296,42 @@ describe("the code-analysis client in the shell", () => {
     shell.close();
   });
 
-  it("refuses an address that is not one, and a token the system cannot encrypt", async () => {
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabShowsTheKeptTokenAndRemovesIt
+  // @upstream-differs the shell's half: the token deleted, every page told it is gone, and the copy
+  // read with no server asked; the tab's half is in codeAnalysisTab.test.tsx
+  it("removes the token, disconnects, and reads the copy it has", async () => {
+    const { server, token, shell, told } = await setUp();
+    const first = moduleOf("first");
+    const manifest = await writeAnalysis(server.store, first, recipe, artifact());
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => shell.status().state.kind === "connected");
+    const bytes = await shell.request({ op: "object", digest: manifest.artifact.sha256.hex });
+
+    expect(await shell.request({ op: "removeToken" })).toEqual({ ok: true });
+    expect(token.kept).toBeUndefined();
+    expect(told.settings.at(-1)).toEqual({
+      serverAddress: ADDRESS,
+      tokenKept: false,
+      tokenCanBeKept: true,
+    });
+    expect(shell.status()).toMatchObject({ state: { kind: "local" }, hasMirror: true });
+    const asked = server.requests.length;
+    expect(await shell.request({ op: "modules" })).toEqual([first.sha256.hex]);
+    expect(await shell.request({ op: "object", digest: manifest.artifact.sha256.hex })).toEqual(
+      bytes
+    );
+    await expect(
+      shell.request({ op: "object", digest: manifest.module.sha256.hex })
+    ).rejects.toThrow();
+    expect(server.requests.length).toBe(asked); // no server is asked
+    // Removing it again is no error.
+    expect(await shell.request({ op: "removeToken" })).toEqual({ ok: true });
+  });
+
+  it("refuses an address that is not one, no token, and a token the system cannot encrypt", async () => {
     const { token, settings, shell } = await setUp();
     const address = await shell.request({
-      op: "choose",
-      mode: "server",
+      op: "connect",
       serverAddress: "not an address",
       token: SECRET,
     });
@@ -298,10 +342,20 @@ describe("the code-analysis client in the shell", () => {
     });
     expect(token.kept).toBeUndefined();
 
+    // No token entered and none kept: Connect asks for one instead of trying without.
+    expect(await shell.request({ op: "connect", serverAddress: ADDRESS, token: "" })).toEqual({
+      ok: false,
+      refusal: "token",
+      message: "Enter the server's token.",
+    });
+    expect(await shell.request({ op: "connect", serverAddress: ADDRESS })).toMatchObject({
+      refusal: "token",
+    });
+    expect(shell.status().state).toEqual({ kind: "local" });
+
     token.encryption = false;
     const refused = await shell.request({
-      op: "choose",
-      mode: "server",
+      op: "connect",
       serverAddress: ADDRESS,
       token: SECRET,
     });
@@ -311,7 +365,7 @@ describe("the code-analysis client in the shell", () => {
       message: "The system offers no encryption to keep the token with.",
     });
     expect(token.kept).toBeUndefined();
-    expect(settings.stored).toBe("off");
+    expect(settings.server).toBe("");
     expect(await shell.request({ op: "settings" })).toMatchObject({
       tokenKept: false,
       tokenCanBeKept: false,
@@ -325,9 +379,16 @@ describe("the code-analysis client in the shell", () => {
     await expect(shell.request({ op: "object", digest: "../../etc" })).rejects.toThrow(
       "Not a SHA-256 digest."
     );
+    expect(await shell.request({ op: "connect", serverAddress: 7 })).toMatchObject({
+      ok: false,
+      refusal: "other",
+    });
     expect(
-      await shell.request({ op: "choose", mode: "thisMac", serverAddress: ADDRESS })
+      await shell.request({ op: "connect", serverAddress: ADDRESS, token: ["a"] })
     ).toMatchObject({ ok: false, refusal: "other" });
+    await expect(shell.request({ op: "choose", serverAddress: ADDRESS })).rejects.toThrow(
+      "Not a request."
+    );
   });
 
   it("keeps its files under the shell's own folder", () => {
@@ -350,7 +411,7 @@ describe("the code-analysis client in the shell", () => {
     const manifest = await writeAnalysis(server.store, first, recipe, artifact());
 
     files.failWrites = true;
-    await shell.request({ op: "choose", mode: "server", serverAddress: ADDRESS, token: SECRET });
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
     await until("the failure", () => shell.status().state.kind === "unreachable");
     expect(shell.status().state).toEqual({
       kind: "unreachable",
@@ -376,14 +437,27 @@ describe("the code-analysis client in the shell", () => {
       throw new Error("ENOTDIR: not a directory, mkdir '/userData/Analysis Server'");
     };
     const choice = await shell.request({
-      op: "choose",
-      mode: "server",
+      op: "connect",
       serverAddress: ADDRESS,
       token: "another",
     });
-    expect(choice).toMatchObject({ ok: false, refusal: "other" });
+    expect(choice).toEqual({
+      ok: false,
+      refusal: "other",
+      message: "The token could not be kept on this PC.",
+    });
+    // Nor removed: its own words, not the mirror's.
+    token.remove = async () => {
+      throw new Error("EACCES: permission denied, unlink '/userData/Analysis Server/token.sealed'");
+    };
+    const removal = await shell.request({ op: "removeToken" });
+    expect(removal).toEqual({
+      ok: false,
+      refusal: "other",
+      message: "The token could not be removed from this PC.",
+    });
 
-    const everything = JSON.stringify([told, choice, String(refused), shell.status()]);
+    const everything = JSON.stringify([told, choice, removal, String(refused), shell.status()]);
     expect(everything).not.toContain("/mirrors");
     expect(everything).not.toContain("/userData");
     expect(logged.join("\n")).toContain("/userData/Analysis Server");
@@ -393,19 +467,18 @@ describe("the code-analysis client in the shell", () => {
   // @web-only the reasons are said in the page's language, and the state is told again in it
   it("says its reasons in the language the page tells it", async () => {
     const { shell, told } = await setUp();
-    await shell.request({ op: "choose", mode: "server", serverAddress: ADDRESS });
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: "wrong" });
+    await until("the refusal", () => shell.status().state.kind === "refused");
     expect(shell.status().state).toEqual({
       kind: "refused",
-      reason:
-        "This PC keeps no token for the server: enter the one made on the server by byteripper-server token add.",
+      reason: "The server does not accept the token.",
     });
     await shell.request({ op: "language", language: "ru" });
-    const russian =
-      "На этом ПК нет токена для сервера: введите токен, созданный на сервере командой byteripper-server token add.";
+    const russian = "Сервер не принимает токен.";
     expect(shell.status().state).toEqual({ kind: "refused", reason: russian });
     expect(told.status.at(-1)?.state).toEqual({ kind: "refused", reason: russian });
     await shell.request({ op: "language", language: "en" });
-    expect(shell.status().state).toMatchObject({ reason: expect.stringMatching(/^This PC/u) });
+    expect(shell.status().state).toMatchObject({ reason: "The server does not accept the token." });
     await expect(shell.request({ op: "language", language: "fr" })).rejects.toThrow(
       "Not a language."
     );
@@ -439,7 +512,7 @@ describe("the code-analysis client in the shell", () => {
       },
     });
     const manifest = await writeAnalysis(server.store, moduleOf("first"), recipe, artifact());
-    await shell.request({ op: "choose", mode: "server", serverAddress: ADDRESS, token: SECRET });
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
     await until("the connection", () => shell.status().state.kind === "connected");
     const before = { ...used };
     const bytes = await shell.request({ op: "object", digest: manifest.artifact.sha256.hex });

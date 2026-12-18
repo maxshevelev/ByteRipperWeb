@@ -1,4 +1,4 @@
-@source-sha 524710705f24716f8dcd8f8afaf6928c988fced427516d79b568e4050c211b1c
+@source-sha 8e4c1905b8f2ba520a5dcbb0dede35567bee793ebb53246d1d3998f886249fbd
 # Codeanalysen und der Analyseserver
 
 > Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines Embedded Controllers (EC) gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
@@ -31,7 +31,10 @@ Der Bereich zeigt die Bytes des Moduls; Kopfzeile und Reiter im Dock tragen die 
 
 ## Wo die Analysen liegen
 
-Die Analysen liegen auf einem Analyseserver, dem Programm `byteripper-server` auf einem Rechner im Netzwerk. Der Server wird unter **Einstellungen ▸ Codeanalyse** verbunden, wie unten beschrieben; ist kein Server verbunden, gibt es keine Analysen zu lesen. **Trennen** auf demselben Reiter beendet die Verbindung: Die Adresse bleibt im Feld und das Token gespeichert, sodass **Verbinden** sie wiederherstellt.
+Die Analysen entstehen und liegen auf einem Analyseserver: `byteripper-server`, einem Programm auf einem Rechner im Netzwerk. Alle PCs, die mit demselben Server verbunden sind, lesen dieselben Analysen; ein einmal durchgesehenes Modul steht damit allen zur Verfügung. Die Adresse des Servers und das Token dieses PCs werden unter **Einstellungen ▸ Codeanalyse** eingegeben, wie unten beschrieben.
+
+- **Mit Token** — ByteRipper verbindet sich mit dem Server und zeigt dessen Analysen.
+- **Ohne Token** — gezeigt werden nur die bereits vom Server gelesenen und auf diesen PC kopierten Analysen. Ein PC, der noch nie mit einem Server verbunden war, hat keine.
 
 ## Analysestand
 
@@ -51,11 +54,13 @@ Jede Adresse, auf der der Server lauscht, verlangt ein Token, die Loopback-Adres
 
 Auf jedem PC unter **Einstellungen ▸ Codeanalyse**:
 
-1. Die Adresse in der Form `http://host:port` und das Token eingeben, das der Server für diesen PC ausgegeben hat.
+1. Die Adresse in der Form `http://host:port` und das für diesen PC erstellte Token eingeben.
 2. Auf **Verbinden** klicken.
 
-Die Zeile unter den Feldern zeigt, ob der Server erreichbar ist. Weist der Server das Token zurück oder ist auf diesem PC kein Token gespeichert, meldet die Zeile genau das und nicht, der Server sei nicht erreichbar; bei einer Zurückweisung nennt sie die Rechte, die dem Token fehlen. Das Token wird auf diesem PC vom Betriebssystem verschlüsselt gespeichert, ist nur für den angemeldeten Benutzer lesbar und wird nicht wieder angezeigt. Bietet das System keine Verschlüsselung, lässt sich kein Token speichern; der Reiter weist darauf hin. Bleibt das Tokenfeld leer, wird das bereits gespeicherte Token verwendet. Ist der Server nicht erreichbar, meldet die Zeile dies, und die Verbindung wird selbsttätig erneut aufgebaut.
+Solange ein Token gespeichert ist, steht anstelle des Tokenfelds **Auf diesem PC gespeichert**. **Token entfernen …** löscht das Token und trennt die Verbindung zum Server; die Adresse und die bereits auf diesen PC kopierten Analysen bleiben erhalten. Um ein Token zu ersetzen, wird es entfernt und das neue eingegeben.
+
+Die Zeile unter den Feldern zeigt, ob der Server erreichbar ist. Weist der Server das Token zurück, meldet die Zeile genau das und nicht, der Server sei nicht erreichbar; dabei nennt sie die Rechte, die dem Token fehlen. Das Token wird auf diesem PC vom Betriebssystem verschlüsselt gespeichert, ist nur für den angemeldeten Benutzer lesbar und wird nicht wieder angezeigt. Bietet das System keine Verschlüsselung, lässt sich kein Token speichern; der Reiter weist darauf hin. Ist der Server nicht erreichbar, meldet die Zeile dies, und die Verbindung wird selbsttätig erneut aufgebaut.
 
 ## Der Zustand des Servers in der Symbolleiste
 
-Solange ein Server verbunden ist, zeigt die Symbolleiste nach **?** den Zustand des Servers. Der Server sendet alle 5 Sekunden ein kurzes Signal, und die App überwacht dessen Eingang. Eine graue Wolke bedeutet, dass das Signal eintrifft. Eine bernsteinfarbene Wolke mit Ausrufezeichen in kräftigen Linien bedeutet, dass sich das Signal um etwa 8 Sekunden verspätet; ein Fehler liegt noch nicht vor. Eine rote Wolke mit Kreuz bedeutet, dass die Verbindung verloren ist: etwa 20 Sekunden kein Signal, kein Netzwerk auf diesem PC oder ein Server, der nicht antwortet oder das Token dieses PCs ablehnt; den Grund nennt der Hinweis unter dem Mauszeiger. Während der Verbindungsaufnahme pulsiert die Wolke. Ein Server einer früheren Version sendet kein Signal: Solange er antwortet, bleibt die Wolke bernsteinfarben, und vom Verbindungsverlust erfährt die App erst beim Fehlschlagen einer Anfrage, was bis zu einer Minute dauern kann. Ist kein Server verbunden, erscheint kein Symbol. Ein Klick auf die Wolke öffnet **Einstellungen ▸ Codeanalyse**, wo Server und Token festgelegt werden.
+Solange ein Server verbunden ist, zeigt die Symbolleiste nach **?** den Zustand des Servers. Der Server sendet alle 5 Sekunden ein kurzes Signal, und die App überwacht dessen Eingang. Eine graue Wolke bedeutet, dass das Signal eintrifft. Eine bernsteinfarbene Wolke mit Ausrufezeichen in kräftigen Linien bedeutet, dass sich das Signal um etwa 8 Sekunden verspätet; ein Fehler liegt noch nicht vor. Eine rote Wolke mit Kreuz bedeutet, dass die Verbindung verloren ist: etwa 20 Sekunden kein Signal, kein Netzwerk auf diesem PC oder ein Server, der nicht antwortet oder das Token dieses PCs ablehnt; den Grund nennt der Hinweis unter dem Mauszeiger. Während der Verbindungsaufnahme pulsiert die Wolke. Ein Server einer früheren Version sendet kein Signal: Solange er antwortet, bleibt die Wolke bernsteinfarben, und vom Verbindungsverlust erfährt die App erst beim Fehlschlagen einer Anfrage, was bis zu einer Minute dauern kann. Ohne Token erscheint kein Symbol. Ein Klick auf die Wolke öffnet **Einstellungen ▸ Codeanalyse**, wo Server und Token festgelegt werden.

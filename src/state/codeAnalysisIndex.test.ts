@@ -51,7 +51,7 @@ function says(hasMirror: boolean, changes = 0): void {
   codeAnalysisStore.update(() => ({
     available: true,
     status: {
-      state: hasMirror ? { kind: "connected", store: "s1" } : { kind: "off" },
+      state: hasMirror ? { kind: "connected", store: "s1" } : { kind: "local" },
       doubtful: false,
       serverHasNoHeartbeat: false,
       hasMirror,
