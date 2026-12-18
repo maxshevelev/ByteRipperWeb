@@ -2034,3 +2034,25 @@
 "OEM string" = "Рядок OEM";
 "Download for Windows and macOS" = "Завантажити для Windows і macOS";
 "Open the ByteRipper website, where the downloads are" = "Відкрити сайт ByteRipper, де можна завантажити програму";
+
+/* The code-analysis client's connection to a server (CodeAnalysisLocation), copied word for word from upstream, except "this PC" for upstream's "this Mac": the shell runs on Windows and Linux too (the owner's decision, 2026-12-18). The words for an analysis store on this machine are left out: the shell keeps none. */
+"This PC keeps no token for the server: enter the one made on the server by byteripper-server token add." = "На цьому ПК немає токена для сервера: введіть токен, створений на сервері командою byteripper-server token add.";
+"The server's heartbeat has stopped." = "Сигнал сервера припинився.";
+"This PC has no network connection." = "Цей ПК не підключено до мережі.";
+"The server's address is not of the form http://host:port." = "Адреса сервера повинна мати вигляд http://host:port.";
+"The server does not accept the token." = "Сервер не приймає токен.";
+"The token lacks the %1$@ right." = "Токен не надає права %1$@.";
+"The token lacks the rights %1$@." = "Токен не надає прав %1$@.";
+"The server does not answer: %1$@" = "Сервер не відповідає: %1$@";
+"The server is not an analysis server of this version." = "Сервер не є сервером розборів цієї версії.";
+"The server does not hold the code of revision r%1$@." = "На сервері немає коду ревізії r%1$@.";
+"The server refused the code of revision r%1$@: %2$@" = "Сервер відмовив у видачі коду ревізії r%1$@: %2$@";
+"The code of revision r%1$@ on the server is damaged." = "Код ревізії r%1$@ на сервері пошкоджено.";
+"The server does not hold the code of this analysis." = "На сервері немає коду цього розбору.";
+"The server refused the code of this analysis: %1$@" = "Сервер відмовив у видачі коду цього розбору: %1$@";
+"The code of this analysis on the server is damaged." = "Код цього розбору на сервері пошкоджено.";
+
+/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt. */
+"The copy of the analyses on this PC could not be read or written." = "Не вдалося прочитати або записати копію розборів на цьому ПК.";
+"The analyses could not be copied: %1$@" = "Не вдалося скопіювати розбори: %1$@";
+"The system offers no encryption to keep the token with." = "Система не надає шифрування для зберігання токена.";

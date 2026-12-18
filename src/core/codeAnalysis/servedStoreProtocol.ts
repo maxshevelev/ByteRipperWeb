@@ -53,6 +53,19 @@ export const ServedModule = {
       history: c.decodeIfPresent("history", ReviewHistory.decode),
     };
   }) as Read<ServedModule>,
+  /**
+   * The module as the server writes it: what the shell's main process hands a page, which decodes
+   * it as the client decodes the server's answer.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Served.swift#ServedModule
+   */
+  encode(module: ServedModule): Encoded {
+    return {
+      module: module.module.encode(),
+      manifests: module.manifests.map((manifest) => AnalysisManifest.encode(manifest)),
+      history: module.history === undefined ? undefined : ReviewHistory.encode(module.history),
+    };
+  },
 };
 
 /**

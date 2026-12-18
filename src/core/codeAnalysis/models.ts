@@ -14,7 +14,7 @@ import {
 } from "@/core/codeAnalysis/json";
 import { ModuleInterfaces } from "@/core/codeAnalysis/moduleInterfaces";
 import { analysisProfileOf, RecordsGate } from "@/core/codeAnalysis/moduleRecords";
-import { sha256 } from "@/core/crypto/sha256";
+import { storeCodec } from "@/core/codeAnalysis/storeCodec";
 import { encodeUtf8 } from "@/core/text/utf";
 
 /**
@@ -69,9 +69,12 @@ export class SHA256Digest {
    * The digest of `data`.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#SHA256Digest.init
+   * @upstream-differs hashed by the codec in force (`storeCodec.ts`): pure TypeScript, or Node's
+   * in the shell's main process
    */
   static of(data: Uint8Array | string): SHA256Digest {
-    return new SHA256Digest(hexOf(sha256(typeof data === "string" ? encodeUtf8(data) : data)));
+    const bytes = typeof data === "string" ? encodeUtf8(data) : data;
+    return new SHA256Digest(hexOf(storeCodec().sha256(bytes)));
   }
 
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#SHA256Digest.init */

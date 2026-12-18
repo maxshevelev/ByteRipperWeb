@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { ECFlashDataDecoder } from "@/core/codeAnalysis/ecFlashDataDecoder";
+import { SHA256Digest } from "@/core/codeAnalysis/models";
 import { ModuleRecords, moduleRecord, RecordValue } from "@/core/codeAnalysis/moduleRecords";
+import { diskStoreFiles, environment, print, slashedPath } from "@/core/codeAnalysis/storeTesting";
+import { fixtureBytes } from "@/core/testing/fixtureFile";
 
 /** The flash data area read through a review's rows and types. */
 
@@ -106,5 +110,47 @@ describe("an EC chip read's flash data", () => {
     expect(parsed?.fields.map((field) => field.offset)).toEqual([0, 0]);
     expect(parsed?.fields.map((field) => field.bits)).toEqual([1, 7]);
     expect(parsed?.fields[0]?.comment).toBe("Start on AC.");
+  });
+});
+
+// The published review of NM-D562 over a real chip read, when the environment names them
+// (`EC_STORE_ROOT`, `EC_CHIP`).
+describe("a real EC chip read", () => {
+  const root = environment("EC_STORE_ROOT");
+  const chip = environment("EC_CHIP");
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ECFlashDataDecoderTests.swift#ECFlashDataDecoderTests.testARealChipRead
+  it.skipIf(root === undefined || chip === undefined)("reads its areas", async () => {
+    const store = await ContentStore.open(await diskStoreFiles(), slashedPath(root ?? ""), {
+      create: false,
+    });
+    const module = SHA256Digest.fromHex(
+      "889159a794a3015e5547312b224db1f43c76daeddb90069ee856e32b6eac2b39"
+    );
+    if (module === undefined) throw new Error("not a digest");
+    const manifest = await store.newestAnalysis(module);
+    if (manifest === undefined) throw new Error("no analysis of the module");
+    const records = await store.moduleRecords(manifest);
+    const types = new Map(Object.entries((await store.reviewTypes(manifest)) ?? {}));
+    const displays = new Map(
+      Object.entries((await store.reviewDisplays(manifest)) ?? {}).map(([name, fields]) => [
+        name,
+        new Map(Object.entries(fields)),
+      ])
+    );
+    const areas = ECFlashDataDecoder.decode(records, types, fixtureBytes(chip ?? ""), displays);
+    for (const area of areas) {
+      print("AREA", area.address.toString(16), area.format, area.problem?.kind ?? "", area.erased);
+      for (const element of area.elements.slice(0, 40)) {
+        if (element.free) continue;
+        const raw = [...element.raw]
+          .map((byte) => byte.toString(16).toUpperCase().padStart(2, "0"))
+          .join(" ");
+        const fields = element.fields
+          .map((field) => `${field.name}=${field.value.toString(16)} ${field.member ?? "-"}`)
+          .join(" | ");
+        print("  ", element.index ?? -1, raw, fields);
+      }
+    }
+    expect(areas.length).toBeGreaterThan(0);
   });
 });

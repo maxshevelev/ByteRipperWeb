@@ -1,0 +1,644 @@
+// The code-analysis client in the main process (`codeAnalysis.cjs`): the disk a mirror lies on,
+// the way to the server over `fetch` against a server on 127.0.0.1 — local, not the network —, the
+// token sealed by the system and never handed to a page, and a page that is not the app's refused.
+// The client's own behaviour is the app's TypeScript, tested by vitest; here it is the build of it
+// (`agent/code-analysis-host.cjs`, `npm run build:agent`).
+const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const zlib = require("node:zlib");
+const {
+  register,
+  nodeStoreFiles,
+  fetchTransport,
+  safeTokenStore,
+  fileSettings,
+  removeStaleTemporaries,
+  nodeStoreCodec,
+  TEMPORARY,
+} = require("../codeAnalysis.cjs");
+
+const temporary = () => fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-code-analysis-"));
+const text = (bytes) => Buffer.from(bytes).toString("utf8");
+const SECRET = "the-secret-token-1234";
+
+/** A `safeStorage` that seals by a reversible scramble, and says whether it can. */
+function fakeSafeStorage({ available = true, backend = "keychain" } = {}) {
+  return {
+    available,
+    isEncryptionAvailable() {
+      return this.available;
+    },
+    getSelectedStorageBackend: () => backend,
+    encryptString: (plain) =>
+      Buffer.concat([Buffer.from("SEALED:"), Buffer.from(plain, "utf8").reverse()]),
+    decryptString(sealed) {
+      const body = Buffer.from(sealed);
+      if (!body.subarray(0, 7).equals(Buffer.from("SEALED:"))) throw new Error("not sealed");
+      return Buffer.from(body.subarray(7)).reverse().toString("utf8");
+    },
+  };
+}
+
+/** A server on 127.0.0.1 answering each request with `handler`, closed by the returned function. */
+async function localServer(handler) {
+  const sockets = new Set();
+  const server = http.createServer(handler);
+  server.on("connection", (socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () =>
+      new Promise((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        server.close(resolve);
+      }),
+  };
+}
+
+// MARK: - The disk
+
+test("a write lands whole, makes its folders and leaves nothing beside it", async () => {
+  const root = temporary();
+  const files = nodeStoreFiles();
+  const file = `${root}/store/analyses/ab/manifest.json`;
+  await files.write(file, new TextEncoder().encode("first"));
+  await files.write(file, new TextEncoder().encode("second, longer"));
+  assert.equal(text(await files.read(file)), "second, longer");
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ["manifest.json"]);
+  assert.equal(await files.kind(file), "file");
+  assert.equal(await files.kind(`${root}/store/analyses`), "directory");
+  assert.equal(await files.kind(`${root}/nothing`), undefined);
+  assert.equal(await files.read(`${root}/nothing`), undefined);
+  assert.equal(await files.read(`${root}/store`), undefined, "a folder is no file");
+  assert.deepEqual(await files.list(`${root}/nothing`), []);
+  assert.deepEqual(await files.list(file), [], "a file is no folder");
+});
+
+test("a write in progress is never listed, and many at once each land whole", async () => {
+  const root = temporary();
+  const files = nodeStoreFiles();
+  const folder = `${root}/objects/ab`;
+  // A file being written is what a crash would leave: never one of the store's names.
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, ".byteripper-write-1-abc"), "half");
+  const big = new Uint8Array(1 << 20).fill(7);
+  await Promise.all(
+    Array.from({ length: 8 }, (_, index) =>
+      files.write(
+        `${folder}/same`,
+        big.map(() => index)
+      )
+    )
+  );
+  const read = await files.read(`${folder}/same`);
+  assert.equal(read.length, big.length);
+  assert.ok(
+    read.every((byte) => byte === read[0]),
+    "one write's bytes, not a mixture"
+  );
+  assert.deepEqual(await files.list(folder), ["same"]);
+});
+
+test("a write is on the disk before its name is", async () => {
+  const root = temporary();
+  const files = nodeStoreFiles();
+  const events = [];
+  const open = fs.promises.open;
+  const rename = fs.promises.rename;
+  fs.promises.open = async (...args) => {
+    const handle = await open(...args);
+    const sync = handle.sync.bind(handle);
+    handle.sync = async () => {
+      events.push("sync");
+      return sync();
+    };
+    return handle;
+  };
+  fs.promises.rename = async (...args) => {
+    events.push("rename");
+    return rename(...args);
+  };
+  try {
+    await files.write(`${root}/objects/ab`, new TextEncoder().encode("whole"));
+  } finally {
+    fs.promises.open = open;
+    fs.promises.rename = rename;
+  }
+  assert.deepEqual(events, ["sync", "rename"]);
+  assert.equal(text(await files.read(`${root}/objects/ab`)), "whole");
+});
+
+test("what a crash left half-written is removed at launch, a write under way is not", async () => {
+  const root = temporary();
+  const deep = path.join(root, "store-one", "analyses", "ab", "code-v4");
+  fs.mkdirSync(deep, { recursive: true });
+  const old = path.join(deep, `${TEMPORARY}1-aaaa`);
+  const young = path.join(root, "store-one", `${TEMPORARY}2-bbbb`);
+  const kept = path.join(deep, "manifest.json");
+  for (const file of [old, young, kept]) fs.writeFileSync(file, "x");
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  fs.utimesSync(old, hourAgo, hourAgo);
+  fs.utimesSync(kept, hourAgo, hourAgo);
+  await removeStaleTemporaries(root);
+  assert.equal(fs.existsSync(old), false);
+  assert.equal(fs.existsSync(young), true, "a write under way stays");
+  assert.equal(fs.existsSync(kept), true, "a store's own file stays");
+  await removeStaleTemporaries(path.join(root, "nothing"));
+});
+
+test("Node's codec deflates, inflates under a limit, and hashes as the store's own", () => {
+  const codec = nodeStoreCodec();
+  const data = new TextEncoder().encode("the same bytes, ".repeat(100));
+  const deflated = codec.deflateRaw(data);
+  assert.ok(deflated instanceof Uint8Array);
+  assert.deepEqual(Buffer.from(codec.inflateRaw(deflated, data.length)), Buffer.from(data));
+  assert.throws(() => codec.inflateRaw(deflated, data.length - 1));
+  // A stream deflated another way — the store's own codec writes raw DEFLATE too — reads the same.
+  const other = new Uint8Array(
+    zlib.deflateRawSync(data, { level: 1, strategy: zlib.constants.Z_FIXED })
+  );
+  assert.deepEqual(Buffer.from(codec.inflateRaw(other, 1 << 20)), Buffer.from(data));
+  assert.equal(
+    Buffer.from(codec.sha256(new TextEncoder().encode("abc"))).toString("hex"),
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  );
+  if (codec.crc32 !== undefined) {
+    assert.equal(codec.crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
+  }
+});
+
+test("a removal takes a folder and all it holds; nothing there is no error", async () => {
+  const root = temporary();
+  const files = nodeStoreFiles();
+  await files.write(`${root}/a/b/c`, new Uint8Array([1]));
+  await files.makeDirectory(`${root}/a/d/e`);
+  await files.makeDirectory(`${root}/a/d/e`);
+  assert.deepEqual((await files.list(`${root}/a`)).sort(), ["b", "d"]);
+  await files.remove(`${root}/a`);
+  assert.equal(await files.kind(`${root}/a`), undefined);
+  await files.remove(`${root}/a`);
+});
+
+// MARK: - The way to the server
+
+test("a request carries its method, headers and body, and any answer resolves", async () => {
+  let seen;
+  const server = await localServer((request, response) => {
+    const body = [];
+    request.on("data", (chunk) => body.push(chunk));
+    request.on("end", () => {
+      seen = {
+        method: request.method,
+        url: request.url,
+        authorization: request.headers.authorization,
+        body: Buffer.concat(body).toString(),
+      };
+      response.writeHead(request.url.includes("missing") ? 404 : 200);
+      response.end(request.url.includes("missing") ? '{"error":"no such thing"}' : "answer");
+    });
+  });
+  try {
+    const transport = fetchTransport();
+    const answer = await transport({
+      method: "POST",
+      url: `${server.url}/cas/v1/objects/parts`,
+      headers: { Authorization: "Bearer abc" },
+      body: new TextEncoder().encode("asked"),
+      timeout: 5,
+    });
+    assert.equal(answer.status, 200);
+    assert.equal(text(await answer.bytes()), "answer");
+    assert.deepEqual(seen, {
+      method: "POST",
+      url: "/cas/v1/objects/parts",
+      authorization: "Bearer abc",
+      body: "asked",
+    });
+    const refused = await transport({
+      method: "GET",
+      url: `${server.url}/cas/v1/missing`,
+      headers: {},
+      timeout: 5,
+    });
+    assert.equal(refused.status, 404);
+    assert.equal(text(await refused.bytes()), '{"error":"no such thing"}');
+  } finally {
+    await server.close();
+  }
+});
+
+test("a stream lives as long as it keeps sending, longer than the idle time", async () => {
+  const server = await localServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "text/event-stream" });
+    let sent = 0;
+    const beat = setInterval(() => {
+      response.write(`data: beat ${sent}\n\n`);
+      sent += 1;
+      if (sent === 6) {
+        clearInterval(beat);
+        response.end();
+      }
+    }, 150);
+  });
+  try {
+    const answer = await fetchTransport()({
+      method: "GET",
+      url: `${server.url}/cas/v1/heartbeat`,
+      headers: {},
+      timeout: 0.4,
+    });
+    const beats = [];
+    for await (const chunk of answer.chunks()) beats.push(text(chunk));
+    assert.equal(beats.join(""), [0, 1, 2, 3, 4, 5].map((n) => `data: beat ${n}\n\n`).join(""));
+  } finally {
+    await server.close();
+  }
+});
+
+test("silence longer than the idle time gives up, before the head and after it", async () => {
+  const server = await localServer((request, response) => {
+    if (request.url.endsWith("stalls")) {
+      response.writeHead(200);
+      response.write("first");
+      return; // and nothing more
+    }
+    // No head at all.
+  });
+  try {
+    const transport = fetchTransport();
+    await assert.rejects(
+      transport({ method: "GET", url: `${server.url}/silent`, headers: {}, timeout: 0.3 }),
+      { name: "TimeoutError" }
+    );
+    const answer = await transport({
+      method: "GET",
+      url: `${server.url}/stalls`,
+      headers: {},
+      timeout: 0.3,
+    });
+    const chunks = [];
+    await assert.rejects(
+      (async () => {
+        for await (const chunk of answer.chunks()) chunks.push(text(chunk));
+      })(),
+      { name: "TimeoutError" }
+    );
+    assert.deepEqual(chunks, ["first"]);
+  } finally {
+    await server.close();
+  }
+});
+
+test("the caller's signal cancels a call, waiting or streaming", async () => {
+  const server = await localServer((request, response) => {
+    if (request.url.endsWith("stream")) {
+      response.writeHead(200);
+      response.write("first");
+    }
+  });
+  try {
+    const transport = fetchTransport();
+    const early = new AbortController();
+    early.abort(new Error("withdrawn early"));
+    await assert.rejects(
+      transport({ method: "GET", url: server.url, headers: {}, timeout: 5, signal: early.signal }),
+      /withdrawn early/
+    );
+
+    const waiting = new AbortController();
+    const asked = transport({
+      method: "GET",
+      url: `${server.url}/waits`,
+      headers: {},
+      timeout: 5,
+      signal: waiting.signal,
+    });
+    setTimeout(() => waiting.abort(new Error("withdrawn")), 50);
+    await assert.rejects(asked, /withdrawn/);
+
+    const streaming = new AbortController();
+    const answer = await transport({
+      method: "GET",
+      url: `${server.url}/stream`,
+      headers: {},
+      timeout: 5,
+      signal: streaming.signal,
+    });
+    await assert.rejects(
+      (async () => {
+        for await (const _chunk of answer.chunks()) streaming.abort(new Error("stopped"));
+      })(),
+      /stopped/
+    );
+  } finally {
+    await server.close();
+  }
+});
+
+test("an answer larger than the client takes fails, and is not read on", async () => {
+  let written = 0;
+  const server = await localServer((_request, response) => {
+    response.writeHead(200);
+    const chunk = Buffer.alloc(1024, 0x61);
+    written = 0;
+    const send = () => {
+      while (written < 64 * 1024) {
+        written += chunk.length;
+        if (!response.write(chunk)) {
+          response.once("drain", send);
+          return;
+        }
+      }
+      response.end();
+    };
+    send();
+  });
+  try {
+    const transport = fetchTransport(globalThis.fetch, { maxBytes: 4096 });
+    const answer = await transport({
+      method: "GET",
+      url: `${server.url}/big`,
+      headers: {},
+      timeout: 5,
+    });
+    await assert.rejects(answer.bytes(), {
+      name: "AnswerTooLarge",
+      message: /larger than 4096 bytes/,
+    });
+    const small = await fetchTransport(globalThis.fetch, { maxBytes: 64 * 1024 })({
+      method: "GET",
+      url: `${server.url}/big`,
+      headers: {},
+      timeout: 5,
+    });
+    assert.equal((await small.bytes()).length, 64 * 1024, "up to the limit, the answer is whole");
+  } finally {
+    await server.close();
+  }
+});
+
+test("nothing answering throws", async () => {
+  const server = await localServer(() => undefined);
+  const { url } = server;
+  await server.close();
+  await assert.rejects(fetchTransport()({ method: "GET", url, headers: {}, timeout: 2 }));
+});
+
+// MARK: - The token and the settings
+
+test("the token is kept sealed, never in clear, and only where the system can seal it", async () => {
+  const folder = temporary();
+  const file = path.join(folder, "Analysis Server", "token.sealed");
+  const storage = fakeSafeStorage();
+  const store = safeTokenStore(file, storage);
+  assert.equal(await store.read(), undefined);
+  await store.write(SECRET);
+  assert.equal(await store.read(), SECRET);
+  assert.ok(!fs.readFileSync(file).includes(Buffer.from(SECRET)), "not in clear");
+
+  storage.available = false;
+  assert.equal(store.canKeep(), false);
+  assert.equal(await store.read(), undefined);
+  await assert.rejects(store.write("another"));
+  storage.available = true;
+  assert.equal(await store.read(), SECRET, "a refused write leaves the kept token");
+
+  const fixedKey = safeTokenStore(file, fakeSafeStorage({ backend: "basic_text" }));
+  assert.equal(fixedKey.canKeep(), false, "Linux's fallback key is no encryption");
+  await assert.rejects(fixedKey.write(SECRET));
+});
+
+test("the settings are kept between launches", () => {
+  const file = path.join(temporary(), "code-analysis.json");
+  const first = fileSettings(file);
+  assert.equal(first.mode(), "off");
+  assert.equal(first.serverAddress(), "");
+  assert.equal(first.storeID(), undefined);
+  first.setChoice("server", "http://bench:8080");
+  first.setStoreID("store-one");
+  const next = fileSettings(file);
+  assert.equal(next.mode(), "server");
+  assert.equal(next.serverAddress(), "http://bench:8080");
+  assert.equal(next.storeID(), "store-one");
+});
+
+// MARK: - The IPC surface
+
+/** An `ipcMain` with `handle`, an app whose `userData` is a temporary folder, and pages. */
+function harness({
+  fromApp = () => true,
+  storage = fakeSafeStorage(),
+  transport,
+  host,
+  log = () => undefined,
+  sweep,
+  before,
+} = {}) {
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  const userData = temporary();
+  before?.(userData);
+  const app = Object.assign(new EventEmitter(), { getPath: () => userData });
+  const sent = [];
+  const page = (name) =>
+    Object.assign(new EventEmitter(), {
+      name,
+      isDestroyed: () => false,
+      send: (channel, value) => sent.push({ page: name, channel, value }),
+    });
+  const shell = register(ipc, fromApp, app, {
+    safeStorage: storage,
+    network: null,
+    host,
+    log,
+    sweep,
+    transport:
+      transport ??
+      (async () => {
+        throw new Error("Could not connect to the server.");
+      }),
+  });
+  return {
+    app,
+    shell,
+    sent,
+    userData,
+    page,
+    ask: (sender, request) => handlers.get("codeAnalysis:request")({ sender }, request),
+  };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+test("a page asks, chooses, and is told the changes; the token never reaches it", async () => {
+  const { app, sent, userData, page, ask } = harness();
+  const one = page("one");
+  const other = page("other");
+  try {
+    assert.deepEqual(await ask(one, { op: "status" }), {
+      state: { kind: "off" },
+      doubtful: false,
+      serverHasNoHeartbeat: false,
+      hasMirror: false,
+    });
+    await ask(other, { op: "settings" });
+    assert.deepEqual(
+      await ask(one, {
+        op: "choose",
+        mode: "server",
+        serverAddress: "http://127.0.0.1:9",
+        token: SECRET,
+      }),
+      { ok: true }
+    );
+    await settle();
+    // Both pages hear the new settings and the connection's state.
+    for (const name of ["one", "other"]) {
+      const settings = sent.filter(
+        (one) => one.page === name && one.channel === "codeAnalysis:settings"
+      );
+      assert.deepEqual(settings.at(-1)?.value, {
+        mode: "server",
+        serverAddress: "http://127.0.0.1:9",
+        tokenKept: true,
+        tokenCanBeKept: true,
+      });
+      const states = sent.filter(
+        (one) => one.page === name && one.channel === "codeAnalysis:status"
+      );
+      assert.equal(states.at(-1)?.value.state.kind, "unreachable");
+    }
+    assert.deepEqual(await ask(one, { op: "modules" }), []);
+    // Nothing sent or answered holds the token, nor where the shell keeps its files.
+    const everything = JSON.stringify([
+      sent,
+      await ask(one, { op: "settings" }),
+      await ask(one, { op: "status" }),
+    ]);
+    assert.ok(!everything.includes(SECRET));
+    assert.ok(!everything.includes(userData));
+    // The token is sealed on disk, the choice kept beside it.
+    const sealed = fs.readFileSync(path.join(userData, "Analysis Server", "token.sealed"));
+    assert.ok(!sealed.includes(Buffer.from(SECRET)));
+    const kept = JSON.parse(fs.readFileSync(path.join(userData, "code-analysis.json"), "utf8"));
+    assert.deepEqual(kept, { mode: "server", server: "http://127.0.0.1:9" });
+    await assert.rejects(ask(one, { op: "token" }), /Not a request/);
+  } finally {
+    app.emit("will-quit");
+  }
+});
+
+test("without the system's encryption the token is refused, and the page is told why", async () => {
+  const { app, userData, page, ask } = harness({ storage: fakeSafeStorage({ available: false }) });
+  try {
+    const answer = await ask(page("one"), {
+      op: "choose",
+      mode: "server",
+      serverAddress: "http://127.0.0.1:9",
+      token: SECRET,
+    });
+    assert.equal(answer.ok, false);
+    assert.equal(answer.refusal, "tokenNotKept");
+    assert.equal(answer.message, "The system offers no encryption to keep the token with.");
+    assert.deepEqual(await ask(page("one"), { op: "settings" }), {
+      mode: "off",
+      serverAddress: "",
+      tokenKept: false,
+      tokenCanBeKept: false,
+    });
+    assert.equal(fs.existsSync(path.join(userData, "Analysis Server")), false);
+  } finally {
+    app.emit("will-quit");
+  }
+});
+
+test("a page that is not the app's is refused before anything is read", async () => {
+  const { app, sent, page, ask } = harness({ fromApp: () => false });
+  try {
+    await assert.rejects(ask(page("stranger"), { op: "status" }), /Not the app's page/);
+    await assert.rejects(
+      ask(page("stranger"), { op: "choose", mode: "off", serverAddress: "" }),
+      /Not the app's page/
+    );
+    assert.deepEqual(sent, []);
+  } finally {
+    app.emit("will-quit");
+  }
+});
+
+test("no failure a page is told names a folder of the disk", async () => {
+  const logged = [];
+  const built = require("../agent/code-analysis-host.cjs");
+  let failing = false;
+  let userDataSeen;
+  const host = {
+    ...built,
+    codeAnalysisShell: (options) => {
+      const shell = built.codeAnalysisShell(options);
+      return {
+        ...shell,
+        request: async (request) => {
+          if (failing) throw new Error(`EACCES: permission denied, open '${userDataSeen}/x'`);
+          return shell.request(request);
+        },
+      };
+    },
+  };
+  const { app, userData, page, ask } = harness({ host, log: (line) => logged.push(line) });
+  userDataSeen = userData;
+  try {
+    // The token's folder cannot be made: the choice is refused without its path.
+    fs.writeFileSync(path.join(userData, "Analysis Server"), "a file where the folder goes");
+    const answer = await ask(page("one"), {
+      op: "choose",
+      mode: "server",
+      serverAddress: "http://127.0.0.1:9",
+      token: SECRET,
+    });
+    assert.equal(answer.ok, false);
+    assert.ok(!answer.message.includes(userData), answer.message);
+    // A question that fails for a reason of the disk is refused in general words.
+    failing = true;
+    const refused = await ask(page("one"), { op: "status" }).catch((error) => error);
+    assert.ok(refused instanceof Error);
+    assert.ok(!refused.message.includes(userData), refused.message);
+    assert.match(refused.message, /could not be read or written/);
+    // The whole text is in the log.
+    assert.ok(logged.some((line) => line.includes(userData)));
+  } finally {
+    app.emit("will-quit");
+  }
+});
+
+test("the stored choice is applied at once, whatever the sweep of half-written files takes", async () => {
+  let swept = false;
+  const { app, shell } = harness({
+    before: (userData) =>
+      fs.writeFileSync(
+        path.join(userData, "code-analysis.json"),
+        JSON.stringify({ mode: "server", server: "http://127.0.0.1:9" })
+      ),
+    // A sweep that never ends: a mirror of very many folders.
+    sweep: () =>
+      new Promise(() => {
+        swept = true;
+      }),
+  });
+  try {
+    await settle();
+    assert.equal(swept, true);
+    assert.notEqual(shell.status().state.kind, "off", "the choice was applied");
+  } finally {
+    app.emit("will-quit");
+  }
+});

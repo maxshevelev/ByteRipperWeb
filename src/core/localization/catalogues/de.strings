@@ -2035,3 +2035,25 @@
 "OEM string" = "OEM-Zeichenkette";
 "Download for Windows and macOS" = "Für Windows und macOS herunterladen";
 "Open the ByteRipper website, where the downloads are" = "Die Website von ByteRipper mit den Downloads öffnen";
+
+/* The code-analysis client's connection to a server (CodeAnalysisLocation), copied word for word from upstream, except "this PC" for upstream's "this Mac": the shell runs on Windows and Linux too (the owner's decision, 2026-12-18). The words for an analysis store on this machine are left out: the shell keeps none. */
+"This PC keeps no token for the server: enter the one made on the server by byteripper-server token add." = "Auf diesem PC ist kein Token für den Server gespeichert: Geben Sie das Token ein, das byteripper-server token add auf dem Server erzeugt hat.";
+"The server's heartbeat has stopped." = "Das Signal des Servers ist ausgeblieben.";
+"This PC has no network connection." = "Dieser PC hat keine Netzwerkverbindung.";
+"The server's address is not of the form http://host:port." = "Die Adresse des Servers hat nicht die Form http://host:port.";
+"The server does not accept the token." = "Der Server nimmt das Token nicht an.";
+"The token lacks the %1$@ right." = "Dem Token fehlt das Recht %1$@.";
+"The token lacks the rights %1$@." = "Dem Token fehlen die Rechte %1$@.";
+"The server does not answer: %1$@" = "Der Server antwortet nicht: %1$@";
+"The server is not an analysis server of this version." = "Der Server ist kein Analyseserver dieser Version.";
+"The server does not hold the code of revision r%1$@." = "Der Server enthält den Code der Revision r%1$@ nicht.";
+"The server refused the code of revision r%1$@: %2$@" = "Der Server hat den Code der Revision r%1$@ verweigert: %2$@";
+"The code of revision r%1$@ on the server is damaged." = "Der Code der Revision r%1$@ auf dem Server ist beschädigt.";
+"The server does not hold the code of this analysis." = "Der Server enthält den Code dieser Analyse nicht.";
+"The server refused the code of this analysis: %1$@" = "Der Server hat den Code dieser Analyse verweigert: %1$@";
+"The code of this analysis on the server is damaged." = "Der Code dieser Analyse auf dem Server ist beschädigt.";
+
+/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt. */
+"The copy of the analyses on this PC could not be read or written." = "Die Kopie der Analysen auf diesem PC konnte nicht gelesen oder geschrieben werden.";
+"The analyses could not be copied: %1$@" = "Die Analysen konnten nicht kopiert werden: %1$@";
+"The system offers no encryption to keep the token with." = "Das System bietet keine Verschlüsselung, mit der das Token gespeichert werden kann.";

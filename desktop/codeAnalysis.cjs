@@ -1,0 +1,522 @@
+// The code-analysis client, the app's (Design/CODE_ANALYSIS_CLIENT.md): one connection to an
+// analysis server and one mirror of its store, here in the main process, apart from every window
+// and tab, whatever is open. A page asks it a few questions over IPC and is told when the
+// connection or the mirror changes; it never holds the token or a path.
+//
+// The client's code is the app's own TypeScript (`src/core/codeAnalysis/codeAnalysisShell.ts`),
+// built for this process into `agent/code-analysis-host.cjs` (`vite.codeAnalysis.config.ts`). What
+// is here is the platform it runs on: the disk, `fetch`, the token's encryption, the settings
+// file, the network's comings and goings and the clock.
+//
+// Electron is reached only inside `register` and the token store, so a test — the app's vitest
+// suite reading a real store through `nodeStoreFiles` among them — requires this file in plain Node.
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const zlib = require("node:zlib");
+
+/** The prefix of a file being written: never listed, and never a store's own name. */
+const TEMPORARY = ".byteripper-write-";
+
+/**
+ * How old a file being written must be before it is taken for one a crash left behind: no write
+ * of a mirror takes minutes, so one this old is no write under way.
+ */
+const STALE_TEMPORARY_MS = 10 * 60 * 1000;
+
+/**
+ * The largest answer the client takes from the server. The largest it asks for is an object that
+ * is not cut — a module's bytes, or an artifact the server keeps whole —, which the store refuses
+ * past a gigabyte inflated, and a real one is tens of megabytes at most. Half a gigabyte is far
+ * above any of them and still keeps one answer from running the main process, which every window
+ * shares, out of memory.
+ */
+const MAX_ANSWER_BYTES = 512 * 1024 * 1024;
+
+/** A path the core's `/`-separated way, whatever the system's separator. */
+const slashed = (given) => String(given).split(path.sep).join("/");
+
+const missing = (error) =>
+  error !== null &&
+  typeof error === "object" &&
+  (error.code === "ENOENT" || error.code === "ENOTDIR" || error.code === "EISDIR");
+
+/** Windows refuses a rename over a file another process holds open for a moment; asked again. */
+async function renameOver(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.promises.rename(from, to);
+      return;
+    } catch (error) {
+      const busy = error?.code === "EPERM" || error?.code === "EACCES" || error?.code === "EBUSY";
+      if (!busy || attempt >= 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 20 * (attempt + 1)));
+    }
+  }
+}
+
+/**
+ * The disk a mirror lies on (`StoreFiles`): a write goes to a file beside its target and is
+ * renamed over it, so a reader sees the old file or the new one, never part of either.
+ *
+ * @web-only upstream's `Data.write(to:options: .atomic)` behind the core's `StoreFiles`: a
+ * temporary file in the same folder and a rename
+ */
+function nodeStoreFiles() {
+  return {
+    async read(file) {
+      try {
+        return new Uint8Array(await fs.promises.readFile(file));
+      } catch (error) {
+        if (missing(error)) return undefined;
+        throw error;
+      }
+    },
+    async write(file, data) {
+      const folder = path.dirname(file);
+      await fs.promises.mkdir(folder, { recursive: true });
+      const temporary = path.join(
+        folder,
+        `${TEMPORARY}${process.pid}-${crypto.randomBytes(6).toString("hex")}`
+      );
+      try {
+        // On the disk before the rename: a power loss after it leaves the new file whole, never a
+        // name over a file that was not yet written.
+        const handle = await fs.promises.open(temporary, "w");
+        try {
+          await handle.writeFile(data);
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
+        await renameOver(temporary, file);
+      } catch (error) {
+        await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
+        throw error;
+      }
+    },
+    async list(folder) {
+      try {
+        const names = await fs.promises.readdir(folder);
+        return names.filter((name) => !name.startsWith(TEMPORARY));
+      } catch (error) {
+        if (missing(error)) return [];
+        throw error;
+      }
+    },
+    async kind(file) {
+      try {
+        const stat = await fs.promises.stat(file);
+        return stat.isFile() ? "file" : stat.isDirectory() ? "directory" : undefined;
+      } catch (error) {
+        if (missing(error)) return undefined;
+        throw error;
+      }
+    },
+    async remove(file) {
+      await fs.promises.rm(file, { recursive: true, force: true });
+    },
+    async makeDirectory(folder) {
+      await fs.promises.mkdir(folder, { recursive: true });
+    },
+  };
+}
+
+/**
+ * Removes the files being written that a crash left under `root`, at any depth: those older than
+ * `olderThan` milliseconds. A write under way is younger, and stays. Nothing there is no error, nor
+ * is a file that cannot be removed.
+ *
+ * @web-only upstream's atomic write leaves its temporary files where the system collects them
+ */
+async function removeStaleTemporaries(root, olderThan = STALE_TEMPORARY_MS, now = Date.now()) {
+  let entries;
+  try {
+    entries = await fs.promises.readdir(root, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const full = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      await removeStaleTemporaries(full, olderThan, now);
+    } else if (entry.name.startsWith(TEMPORARY)) {
+      try {
+        const stat = await fs.promises.stat(full);
+        if (now - stat.mtimeMs >= olderThan) await fs.promises.rm(full, { force: true });
+      } catch {
+        // Gone meanwhile, or held: the next launch tries again.
+      }
+    }
+  }
+}
+
+/**
+ * Node's DEFLATE, CRC-32 and SHA-256 for the store (`StoreCodec`): native, where the core's own
+ * are pure TypeScript run on the main process every window shares.
+ *
+ * @web-only upstream calls the platform's zlib and CryptoKit
+ */
+function nodeStoreCodec() {
+  const view = (buffer) => new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.length);
+  const codec = {
+    inflateRaw: (data, limit) =>
+      view(zlib.inflateRawSync(data, { maxOutputLength: Math.max(1, limit) })),
+    deflateRaw: (data) => view(zlib.deflateRawSync(data)),
+    sha256: (data) => new Uint8Array(crypto.createHash("sha256").update(data).digest()),
+  };
+  if (typeof zlib.crc32 === "function") codec.crc32 = (data) => zlib.crc32(data) >>> 0;
+  return codec;
+}
+
+/** Thrown when nothing answered in `seconds` (`URLRequest.timeoutInterval`'s idle time). */
+function timedOut(seconds) {
+  const error = new Error(`The request timed out after ${seconds} s without an answer.`);
+  error.name = "TimeoutError";
+  return error;
+}
+
+/**
+ * The client's way to the server (`StoreTransport`) over `fetch`: `request.signal` aborts it, and
+ * it gives up when no bytes come for `request.timeout` seconds — an idle time, reset by every
+ * chunk, so the heartbeat's stream lives as long as it beats. Any HTTP answer resolves; nothing
+ * answering throws.
+ *
+ * A body is taken whole only up to `maxBytes`: past it the call fails, and nothing more is read.
+ *
+ * @web-only upstream's `URLSession`
+ * @param fetchImpl the `fetch` to use; the global one by default
+ * @param options.maxBytes the largest body `bytes()` takes; `MAX_ANSWER_BYTES` by default
+ */
+function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BYTES } = {}) {
+  return async (request) => {
+    const controller = new AbortController();
+    const outer = request.signal;
+    const seconds = Number(request.timeout) > 0 ? Number(request.timeout) : 60;
+    let timer;
+    let expired = false;
+    const cancel = () => controller.abort(outer?.reason);
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        expired = true;
+        controller.abort(timedOut(seconds));
+      }, seconds * 1000);
+    };
+    const done = () => {
+      clearTimeout(timer);
+      outer?.removeEventListener("abort", cancel);
+    };
+    if (outer?.aborted) throw outer.reason ?? new Error("The call was cancelled.");
+    outer?.addEventListener("abort", cancel, { once: true });
+    arm();
+    let response;
+    try {
+      response = await fetchImpl(request.url, {
+        method: request.method,
+        headers: request.headers,
+        body: request.body,
+        signal: controller.signal,
+        cache: "no-store",
+      });
+    } catch (error) {
+      done();
+      throw expired ? timedOut(seconds) : error;
+    }
+    arm();
+    let taken = false;
+    async function* chunks() {
+      if (taken) throw new Error("The body was read already.");
+      taken = true;
+      if (response.body === null) {
+        done();
+        return;
+      }
+      const reader = response.body.getReader();
+      try {
+        for (;;) {
+          let next;
+          try {
+            next = await reader.read();
+          } catch (error) {
+            throw expired ? timedOut(seconds) : error;
+          }
+          if (next.done) return;
+          arm();
+          yield next.value;
+        }
+      } finally {
+        done();
+        reader.cancel().catch(() => undefined);
+      }
+    }
+    return {
+      status: response.status,
+      async bytes() {
+        const parts = [];
+        let length = 0;
+        for await (const chunk of chunks()) {
+          length += chunk.length;
+          if (length > maxBytes) {
+            const error = new Error(
+              `the answer is larger than ${maxBytes} bytes, the most this client takes`
+            );
+            // `ANSWER_TOO_LARGE` in remoteStore.ts: the client reads it as an unexpected answer.
+            error.name = "AnswerTooLarge";
+            throw error;
+          }
+          parts.push(chunk);
+        }
+        const whole = new Uint8Array(length);
+        let at = 0;
+        for (const part of parts) {
+          whole.set(part, at);
+          at += part.length;
+        }
+        return whole;
+      },
+      chunks,
+    };
+  };
+}
+
+/**
+ * The token, encrypted by the system (`safeStorage`) in a file of the shell's own. Where the
+ * system has no encryption to offer — Linux with no keyring, whose fallback is a fixed key — none
+ * is kept: the token is refused rather than written in clear.
+ *
+ * @web-only upstream keeps it in a file of mode 0600 that its command-line tools read too
+ *
+ * @param file where the encrypted token is kept
+ * @param safeStorage Electron's, or a test's
+ */
+function safeTokenStore(file, safeStorage, TokenNotKept = Error) {
+  const canKeep = () => {
+    try {
+      if (!safeStorage.isEncryptionAvailable()) return false;
+      // Electron's fallback on Linux encrypts with a key every copy of it knows.
+      return safeStorage.getSelectedStorageBackend?.() !== "basic_text";
+    } catch {
+      return false;
+    }
+  };
+  return {
+    canKeep,
+    async read() {
+      if (!canKeep()) return undefined;
+      let sealed;
+      try {
+        sealed = await fs.promises.readFile(file);
+      } catch (error) {
+        if (missing(error)) return undefined;
+        throw error;
+      }
+      try {
+        return safeStorage.decryptString(sealed);
+      } catch {
+        // Sealed by another account or machine: as good as none.
+        return undefined;
+      }
+    },
+    async write(token) {
+      if (!canKeep()) throw new TokenNotKept();
+      if (token === "") {
+        await fs.promises.rm(file, { force: true });
+        return;
+      }
+      const sealed = safeStorage.encryptString(token);
+      await fs.promises.mkdir(path.dirname(file), { recursive: true });
+      const temporary = `${file}.${process.pid}.tmp`;
+      await fs.promises.writeFile(temporary, sealed, { mode: 0o600 });
+      await renameOver(temporary, file);
+    },
+  };
+}
+
+/**
+ * The choice of where the analyses are read from, in a JSON file of the shell's own: the mode, the
+ * address as typed, and the store last copied. Read once; written whole on every change.
+ *
+ * @web-only upstream's `AppDefaults` keys `CodeAnalysisLocation`, `CodeAnalysisServer` and
+ * `CodeAnalysisServerStore`
+ */
+function fileSettings(file) {
+  let kept = {};
+  try {
+    const read = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (read !== null && typeof read === "object") kept = read;
+  } catch {
+    // Nothing kept yet, or unreadable: off.
+  }
+  const save = () => {
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const temporary = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(temporary, JSON.stringify(kept));
+      fs.renameSync(temporary, file);
+    } catch {
+      // Not kept: the next launch starts from what was.
+    }
+  };
+  return {
+    mode: () => (kept.mode === "server" ? "server" : "off"),
+    serverAddress: () => (typeof kept.server === "string" ? kept.server : ""),
+    storeID: () => (typeof kept.store === "string" ? kept.store : undefined),
+    setChoice(mode, serverAddress) {
+      kept = { ...kept, mode, server: serverAddress };
+      save();
+    },
+    setStoreID(storeID) {
+      if (kept.store === storeID) return;
+      kept = { ...kept, store: storeID };
+      save();
+    },
+  };
+}
+
+/** The time and a timer, real. */
+const realClock = {
+  now: () => new Date(),
+  after(seconds, fire) {
+    const timer = setTimeout(fire, seconds * 1000);
+    return () => clearTimeout(timer);
+  },
+};
+
+/**
+ * The machine's network (`CodeAnalysisNetwork`): `net.isOnline()` asked every few seconds, gone as
+ * the machine sleeps and asked again as it wakes, the connections of before the sleep being dead.
+ *
+ * @web-only upstream's `NWPathMonitor`, which the system tells; Electron has no event for it
+ */
+function electronNetwork(net, powerMonitor, every = 5000) {
+  return {
+    watch(changed) {
+      let online = net.isOnline();
+      changed(online);
+      const check = () => {
+        const now = net.isOnline();
+        if (now === online) return;
+        online = now;
+        changed(now);
+      };
+      const timer = setInterval(check, every);
+      const asleep = () => {
+        online = false;
+        changed(false);
+      };
+      powerMonitor?.on("suspend", asleep);
+      powerMonitor?.on("resume", check);
+      return () => {
+        clearInterval(timer);
+        powerMonitor?.off("suspend", asleep);
+        powerMonitor?.off("resume", check);
+      };
+    },
+  };
+}
+
+/** The client's code, built from the app's TypeScript; a test hands its own. */
+function builtShell() {
+  return require("./agent/code-analysis-host.cjs");
+}
+
+/**
+ * @param ipcMain Electron's
+ * @param fromApp whether an IPC message came from the app's own page
+ * @param app Electron's: `getPath("userData")`, and `will-quit`
+ * @param options.safeStorage, options.net, options.powerMonitor Electron's by default
+ * @param options.transport the way to the server; `fetch` by default
+ * @param options.host the built client's module (`codeAnalysisShell`, `TokenNotKept`)
+ * @param options.clock the time and a timer; real by default
+ * @param options.sweep removes what a crash left half-written under the mirrors;
+ *   `removeStaleTemporaries` by default
+ * @param options.log where a failure's whole text goes that a page is told in general words;
+ *   the console by default
+ */
+function register(ipcMain, fromApp, app, options = {}) {
+  const electron = () => require("electron");
+  const host = options.host ?? builtShell();
+  const log = options.log ?? ((text) => console.error(`code analysis: ${text}`));
+  const paths = host.codeAnalysisPaths(slashed(app.getPath("userData")));
+  const network =
+    options.network === null
+      ? undefined
+      : (options.network ??
+        electronNetwork(
+          options.net ?? electron().net,
+          options.powerMonitor ?? electron().powerMonitor
+        ));
+  const shell = host.codeAnalysisShell({
+    settings: fileSettings(paths.settingsFile),
+    token: safeTokenStore(
+      paths.tokenFile,
+      options.safeStorage ?? electron().safeStorage,
+      host.TokenNotKept
+    ),
+    files: nodeStoreFiles(),
+    mirrorsRoot: paths.mirrorsRoot,
+    transport: options.transport ?? fetchTransport(),
+    clock: options.clock ?? realClock,
+    network,
+    codec: nodeStoreCodec(),
+    log,
+  });
+
+  /** The pages told what the client is doing. */
+  const watchers = new Set();
+  const watch = (page) => {
+    if (watchers.has(page)) return;
+    watchers.add(page);
+    page.once("destroyed", () => watchers.delete(page));
+  };
+  const broadcast = (channel, value) => {
+    for (const page of watchers) {
+      if (!page.isDestroyed()) page.send(channel, value);
+    }
+  };
+  shell.subscribe({
+    status: (status) => broadcast("codeAnalysis:status", status),
+    settings: (settings) => broadcast("codeAnalysis:settings", settings),
+    changed: (modules) => broadcast("codeAnalysis:changed", modules ?? null),
+  });
+
+  // Every question goes through one handler, the client's own whitelist; a page that is not the
+  // app's is refused before anything is read. The page that asks hears the changes from then on.
+  ipcMain.handle("codeAnalysis:request", async (event, request) => {
+    if (!fromApp(event)) throw new Error("Not the app's page.");
+    watch(event.sender);
+    try {
+      return await shell.request(request);
+    } catch (error) {
+      // The client answers in words a page may see; anything else is told in general words, its
+      // whole text kept in the log, since it can name a folder of the disk.
+      const told = host.codeAnalysisPublicError(error);
+      if (told !== error?.message) log(`a page's question failed: ${error?.stack ?? error}`);
+      throw new Error(told);
+    }
+  });
+
+  // The stored choice is applied at once. What a crash left half-written in the mirrors goes
+  // meanwhile, behind it: only files older than any write under way are taken, so the two do not
+  // meet, and a mirror of thousands of folders does not hold up the connection.
+  void shell.start().catch((error) => log(`the client did not start: ${error?.stack ?? error}`));
+  void (options.sweep ?? removeStaleTemporaries)(path.normalize(paths.mirrorsRoot)).catch((error) =>
+    log(`the half-written files were not removed: ${error?.stack ?? error}`)
+  );
+  app.on("will-quit", () => shell.close());
+  return shell;
+}
+
+module.exports = {
+  register,
+  nodeStoreFiles,
+  fetchTransport,
+  safeTokenStore,
+  fileSettings,
+  electronNetwork,
+  realClock,
+  removeStaleTemporaries,
+  nodeStoreCodec,
+  TEMPORARY,
+};

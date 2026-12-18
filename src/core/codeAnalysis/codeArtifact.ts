@@ -1087,6 +1087,13 @@ function fingerprint(name: string, signature: string | undefined, c: string | un
 /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.Function */
 export const CodeFunction = {
   /**
+   * One function as the artifact's JSON holds it: what a part of a cut artifact is.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.Function
+   */
+  decode: readFunction,
+
+  /**
    * Whether this holds only what the index says of the function.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.Function.codeIsPending

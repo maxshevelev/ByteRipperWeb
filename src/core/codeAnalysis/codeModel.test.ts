@@ -13,6 +13,14 @@ import {
   placeText,
 } from "@/core/codeAnalysis/codeLocation";
 import { CodeModel, isWideString } from "@/core/codeAnalysis/codeModel";
+import { ContentStore } from "@/core/codeAnalysis/contentStore";
+import {
+  diskStoreFiles,
+  environment,
+  milliseconds,
+  print,
+  slashedPath,
+} from "@/core/codeAnalysis/storeTesting";
 
 /**
  * The artifact's indices: what the Code panel and an agent look up on every click must agree with
@@ -290,4 +298,61 @@ describe("a model read function by function", () => {
     const { whole } = stored();
     expect(CodeModel.withModuleBytes(whole, new Uint8Array()).pendingFunctions.size).toBe(0);
   });
+});
+
+// A real store's artifacts, cut into parts: each opens from its index and ends as the whole. Set
+// `PARTS_MIGRATED` to a store's folder to run it.
+// @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeModelLoadingTests.swift#CodeModelLoadingRealStoreTests
+describe("a real store's artifacts read function by function", () => {
+  const path = environment("PARTS_MIGRATED");
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeModelLoadingTests.swift#CodeModelLoadingRealStoreTests.testRealArtifactsOpenFastAndEndAsTheWhole
+  it.skipIf(path === undefined)(
+    "open fast and end as the whole",
+    async () => {
+      const store = await ContentStore.open(await diskStoreFiles(), slashedPath(path ?? ""), {
+        create: false,
+      });
+      let checked = 0;
+      let functions = 0;
+      let slowestOpen = 0;
+      let slowestWhole = 0;
+      for (const manifest of await store.analyses()) {
+        const digest = manifest.artifact.sha256;
+        const begun = milliseconds();
+        const skeleton = await store.skeleton(digest);
+        if (skeleton === undefined) continue;
+        const model = CodeModel.withModuleBytes(skeleton, new Uint8Array());
+        slowestOpen = Math.max(slowestOpen, milliseconds() - begun);
+        const begunWhole = milliseconds();
+        const whole = await store.artifact(manifest);
+        const reference = CodeModel.withModuleBytes(whole, new Uint8Array());
+        slowestWhole = Math.max(slowestWhole, milliseconds() - begunWhole);
+        expect(skeleton.functions.map(CodeFunction.readingFingerprint), digest.hex).toEqual(
+          whole.functions.map(CodeFunction.readingFingerprint)
+        );
+        const middle = Math.floor(skeleton.functions.length / 2);
+        const entry = skeleton.functions[middle]?.entry;
+        if (entry !== undefined) {
+          model.load(await store.functions(new Set([entry.value]), digest));
+          expect(model.functions[middle]?.c, digest.hex).toBe(whole.functions[middle]?.c);
+        }
+        model.load(await store.functions(undefined, digest));
+        expect(model.pendingFunctions.size, digest.hex).toBe(0);
+        expect(
+          model.functions.map((each) => each.c),
+          digest.hex
+        ).toEqual(whole.functions.map((each) => each.c));
+        const addresses = (m: CodeModel) =>
+          new Set(m.lines.map((line) => line.instruction.address.value));
+        expect(addresses(model), digest.hex).toEqual(addresses(reference));
+        checked += 1;
+        functions += whole.functions.length;
+      }
+      print(
+        `real store: ${checked} artifacts, ${functions} functions; slowest index open ${slowestOpen / 1000} s, slowest whole ${slowestWhole / 1000} s`
+      );
+      expect(checked).toBeGreaterThan(0);
+    },
+    600_000
+  );
 });

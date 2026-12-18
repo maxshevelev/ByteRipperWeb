@@ -1,0 +1,689 @@
+import type { CodeIndexRecord as CodeIndexRecordValue } from "@/core/codeAnalysis/codeIndexRecord";
+import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
+import { ECRegisterChipSummary, ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRegistry";
+import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
+import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
+import { type Read, readArray, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
+import { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
+import {
+  AnalysisManifest,
+  AnalysisRef,
+  ReviewHistory,
+  type SHA256Digest,
+  SHA256Digest as SHA256Digests,
+} from "@/core/codeAnalysis/models";
+import { Gzip, PART_INFLATED_LIMIT } from "@/core/codeAnalysis/partedObject";
+import {
+  type Changes,
+  type Hello,
+  ServedModule,
+  ServedStoreProtocol,
+} from "@/core/codeAnalysis/servedStoreProtocol";
+import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
+
+/**
+ * What a call is cancelled through: an `AbortSignal` is one. A structural type of its own, since
+ * `AbortSignal` is a DOM global that `src/core` may not name (D1); the transport links it to
+ * whatever it cancels.
+ *
+ * @web-only upstream cancels through Swift's task cancellation
+ */
+export interface StoreSignal {
+  readonly aborted: boolean;
+  readonly reason?: unknown;
+  addEventListener(type: "abort", listener: () => void, options?: { once?: boolean }): void;
+  removeEventListener(type: "abort", listener: () => void): void;
+}
+
+/**
+ * One request to a served store, as the transport sends it.
+ *
+ * @web-only upstream builds a `URLRequest`
+ */
+export interface StoreRequest {
+  readonly method: string;
+  /** The whole address, the store's prefix and the query already in it. */
+  readonly url: string;
+  /** `Authorization: Bearer …` when the client holds a token; nothing else. */
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body?: Uint8Array | undefined;
+  /**
+   * Seconds the transport waits for the next bytes before it gives up and throws — the
+   * semantics of `URLRequest.timeoutInterval`, an idle time, not a total: a heartbeat stream
+   * lives as long as it keeps beating.
+   */
+  readonly timeout: number;
+  readonly signal?: StoreSignal | undefined;
+}
+
+/**
+ * The server's answer, its head already read.
+ *
+ * @web-only upstream reads an `HTTPURLResponse` and its data
+ */
+export interface StoreResponse {
+  readonly status: number;
+  /**
+   * The whole body. A body larger than the transport takes throws an error named
+   * `ANSWER_TOO_LARGE`.
+   */
+  bytes(): Promise<Uint8Array>;
+  /** The body as it arrives: for the heartbeat, which never ends while the server lives. */
+  chunks(): AsyncIterable<Uint8Array>;
+}
+
+/**
+ * The name of the error a transport's `bytes()` throws for a body larger than it takes: the server
+ * answered, so the call fails as `unexpected`, not as a server out of reach.
+ *
+ * @web-only upstream's `URLSession` takes any body
+ */
+export const ANSWER_TOO_LARGE = "AnswerTooLarge";
+
+/**
+ * How the client reaches the network: `fetch` in the shell's main process, a stand-in in tests.
+ * It throws when nothing answers — refused, unresolved, timed out, cancelled — and resolves with
+ * any answer, a refusal included.
+ *
+ * @web-only upstream's `URLSession`; injected so that `src/core` reaches no network itself
+ */
+export type StoreTransport = (request: StoreRequest) => Promise<StoreResponse>;
+
+/**
+ * Why a call to the served store failed.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.Failure
+ */
+export type RemoteStoreFailureCase =
+  /** The server could not be reached, or did not answer in time: its address and the system's words for why. */
+  | { readonly kind: "unreachable"; readonly text: string }
+  /** The server answered with a refusal. `rights` are the rights a 403 names as lacking; empty when it names none. */
+  | {
+      readonly kind: "refused";
+      readonly status: number;
+      readonly message: string;
+      readonly rights: readonly string[];
+    }
+  /** The answer is not what this protocol version expects. */
+  | { readonly kind: "unexpected"; readonly text: string };
+
+/** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.Failure */
+export class RemoteStoreFailure extends Error {
+  readonly reason: RemoteStoreFailureCase;
+
+  constructor(reason: RemoteStoreFailureCase) {
+    super(RemoteStoreFailure.description(reason));
+    this.reason = reason;
+    this.name = "RemoteStoreFailure";
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.Failure.description */
+  static description(reason: RemoteStoreFailureCase): string {
+    switch (reason.kind) {
+      case "unreachable":
+        return `no byteripper-server answers at ${reason.text} — is it running, and listening on that address?`;
+      case "refused":
+        return reason.message;
+      case "unexpected":
+        return `the analysis server answered unexpectedly: ${reason.text}`;
+    }
+  }
+
+  /** Whether `error` is a refusal with this status. */
+  static isRefused(error: unknown, status: number): boolean {
+    return (
+      error instanceof RemoteStoreFailure &&
+      error.reason.kind === "refused" &&
+      error.reason.status === status
+    );
+  }
+}
+
+/** Whether the call was withdrawn; a function, so that a check does not narrow the next. */
+const aborted = (signal: StoreSignal | undefined): signal is StoreSignal =>
+  signal?.aborted === true;
+
+/** Thrown by a call whose signal was aborted: the signal's reason when it has one. */
+function cancellation(signal: StoreSignal): unknown {
+  if (signal.reason !== undefined) return signal.reason;
+  const error = new Error("The call was cancelled.");
+  error.name = "AbortError";
+  return error;
+}
+
+/**
+ * `HTTPURLResponse.localizedString(forStatusCode:)`: what a refusal without a body of its own says.
+ *
+ * @upstream-differs swift-corelibs-foundation's table, copied: the platform's, which upstream
+ * calls, is localised by the system and says the same in English
+ */
+function statusText(status: number): string {
+  const known: Record<number, string> = {
+    400: "bad request",
+    401: "unauthorized",
+    402: "payment required",
+    403: "forbidden",
+    404: "not found",
+    405: "method not allowed",
+    406: "unacceptable",
+    407: "proxy authentication required",
+    408: "request timed out",
+    409: "conflict",
+    410: "no longer exists",
+    411: "length required",
+    412: "precondition failed",
+    413: "request too large",
+    414: "requested URL too long",
+    415: "unsupported media type",
+    416: "requested range not satisfiable",
+    417: "expectation failed",
+    422: "unprocessable entity",
+    424: "failed dependency",
+    500: "internal server error",
+    501: "unimplemented",
+    502: "bad gateway",
+    503: "service unavailable",
+    504: "gateway timed out",
+    505: "unsupported version",
+  };
+  const text = known[status];
+  if (text !== undefined) return text;
+  if (status >= 100 && status < 200) return "informational";
+  if (status >= 200 && status < 300) return "success";
+  if (status >= 300 && status < 400) return "redirected";
+  if (status >= 400 && status < 500) return "client error";
+  return "server error";
+}
+
+/** A path as `URLComponents.path` keeps it: what a path may not hold, escaped. */
+function escapedPath(path: string): string {
+  return encodeURI(path).replaceAll("?", "%3F").replaceAll("#", "%23");
+}
+
+const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * The longest line the heartbeat's stream may send. A beat is `data: <a date>`; a line that runs
+ * on without an end is not a heartbeat, and holding it would grow without bound.
+ *
+ * @web-only upstream reads the stream's lines through `URLSession.AsyncBytes.lines`, unbounded;
+ * here they are held in the shell's main process, which every window shares
+ */
+export const HEARTBEAT_LINE_LIMIT = 64 * 1024;
+
+/** A body as upstream's encoder writes it: `JSONEncoder` with `.sortedKeys`. */
+const sortedBody = (value: Parameters<typeof swiftJSONString>[0]): Uint8Array =>
+  encodeUtf8(swiftJSONString(value, { sortedKeys: true }));
+
+/**
+ * The client of a served store (`byteripper-server --cas`, `/cas/v1`).
+ *
+ * It asks the store's questions, never reads its files: the server runs `ContentStore` on its own
+ * directory and is its only writer, so a refusal — an older revision, another project's
+ * reading — is the server's `ContentStore` refusing, in the words `byteripper-cas` would use.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore
+ * @upstream-differs reads only: the app never writes a store (Design/CODE_ANALYSIS_CLIENT.md), so
+ * the write calls are not here. Every call is asynchronous and takes a signal, so the blocking
+ * twins upstream keeps for its synchronous store are the same calls
+ */
+export class RemoteStore {
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.base */
+  readonly base: string;
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.token */
+  private readonly token: string | undefined;
+  /**
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.session
+   * @upstream-differs an injected transport, not a `URLSession`
+   */
+  private readonly transport: StoreTransport;
+
+  /**
+   * @param base the server, `http://host:port`; the store's prefix is added here.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.init
+   */
+  constructor(base: string, token: string | undefined, transport: StoreTransport) {
+    this.base = base;
+    this.token = token === "" ? undefined : token;
+    this.transport = transport;
+  }
+
+  // MARK: - Calls
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.hello */
+  async hello(signal?: StoreSignal): Promise<Hello> {
+    const hello = await this.json("GET", "hello", ServedStoreProtocol.hello.decode, { signal });
+    if (hello.protocolVersion !== ServedStoreProtocol.version) {
+      throw new RemoteStoreFailure({
+        kind: "unexpected",
+        text: `protocol ${hello.protocolVersion}, not ${ServedStoreProtocol.version}`,
+      });
+    }
+    return hello;
+  }
+
+  /**
+   * An object's bytes, checked against its name.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.object
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.objectBlocking
+   * @upstream-differs one asynchronous call for both: the store's sources are asynchronous here
+   */
+  async object(digest: SHA256Digest, signal?: StoreSignal): Promise<Uint8Array> {
+    const data = await this.call("GET", `objects/${digest.hex}`, { signal });
+    if (!SHA256Digests.of(data).equals(digest)) {
+      throw new CodeAnalysisError({ kind: "objectCorrupt", text: digest.hex });
+    }
+    return data;
+  }
+
+  /**
+   * A cut object's root (`ContentStore.objectRoot`); undefined when the object is not cut, is not
+   * there, or the server is older than the call: all three are read whole, or found missing, by
+   * `object`.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.objectRoot
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.objectRootBlocking
+   * @upstream-differs one asynchronous call for both
+   */
+  async objectRoot(digest: SHA256Digest, signal?: StoreSignal): Promise<Uint8Array | undefined> {
+    try {
+      return await this.call("GET", `objects/${digest.hex}/root`, { signal });
+    } catch (error) {
+      if (RemoteStoreFailure.isRefused(error, 404)) return undefined;
+      throw error;
+    }
+  }
+
+  /**
+   * Objects as gzip files, each checked against its name, keyed by its hex: as many requests as
+   * it takes, and no entry for an object the server does not have. A server older than the call
+   * refuses it with 404.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.gzippedObjects
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.gzippedObjectsBlocking
+   * @upstream-differs one asynchronous call for both; the files come as a `Map` keyed by hex, as
+   * `PartSource.files` takes them
+   */
+  async gzippedObjects(
+    digests: readonly SHA256Digest[],
+    signal?: StoreSignal
+  ): Promise<Map<string, Uint8Array>> {
+    const files = new Map<string, Uint8Array>();
+    let start = 0;
+    while (start < digests.length) {
+      const names = digests.slice(start, start + ServedStoreProtocol.partsLimit);
+      start += names.length;
+      const answer = await this.call("POST", "objects/parts", {
+        body: sortedBody(ServedStoreProtocol.parts.encode({ sha256: names })),
+        timeout: 300,
+        signal,
+      });
+      RemoteStore.readFrames(answer, names, files);
+    }
+    return files;
+  }
+
+  /**
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.read
+   * @upstream-differs a frame that inflates past `PART_INFLATED_LIMIT` is corrupt: the frames are
+   * parts, and the main process that inflates them serves every window
+   */
+  private static readFrames(
+    answer: Uint8Array,
+    names: readonly SHA256Digest[],
+    files: Map<string, Uint8Array>
+  ): void {
+    let at = 0;
+    for (const name of names) {
+      if (answer.length - at < 72 || decodeUtf8(answer.subarray(at, at + 64)) !== name.hex) {
+        throw new RemoteStoreFailure({
+          kind: "unexpected",
+          text: `the answer does not name ${name.hex} where it should`,
+        });
+      }
+      let length = 0n;
+      for (let index = at + 64; index < at + 72; index++) {
+        length = (length << 8n) | BigInt(answer[index] ?? 0);
+      }
+      at += 72;
+      if (length > BigInt(answer.length - at)) {
+        throw new RemoteStoreFailure({
+          kind: "unexpected",
+          text: `the answer ends inside ${name.hex}`,
+        });
+      }
+      const end = at + Number(length);
+      if (length > 0n) {
+        const file = answer.slice(at, end);
+        const bytes = Gzip.decompress(file, PART_INFLATED_LIMIT);
+        if (bytes === undefined || !SHA256Digests.of(bytes).equals(name)) {
+          throw new CodeAnalysisError({ kind: "objectCorrupt", text: name.hex });
+        }
+        files.set(name.hex, file);
+      }
+      at = end;
+    }
+    if (at !== answer.length) {
+      throw new RemoteStoreFailure({
+        kind: "unexpected",
+        text: "the answer holds more than was asked",
+      });
+    }
+  }
+
+  /**
+   * An artifact's code index record (`ContentStore.codeIndex`), made by the server when it has
+   * none; undefined from a server older than the call.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.codeIndexData
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.codeIndexBlocking
+   * @upstream-differs one asynchronous call for both
+   */
+  async codeIndexData(
+    artifact: SHA256Digest,
+    module: SHA256Digest,
+    signal?: StoreSignal
+  ): Promise<Uint8Array | undefined> {
+    try {
+      return await this.call("GET", `objects/${artifact.hex}/index`, {
+        query: { module: module.hex },
+        timeout: 300,
+        signal,
+      });
+    } catch (error) {
+      if (RemoteStoreFailure.isRefused(error, 404)) return undefined;
+      throw error;
+    }
+  }
+
+  /**
+   * The same, decoded.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.codeIndex
+   */
+  async codeIndex(
+    artifact: SHA256Digest,
+    module: SHA256Digest,
+    signal?: StoreSignal
+  ): Promise<CodeIndexRecordValue | undefined> {
+    const data = await this.codeIndexData(artifact, module, signal);
+    if (data === undefined) return undefined;
+    return CodeIndexRecord.decode(readJSON(data), "$");
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.hasObject */
+  async hasObject(digest: SHA256Digest, signal?: StoreSignal): Promise<boolean> {
+    try {
+      await this.call("HEAD", `objects/${digest.hex}`, { signal });
+      return true;
+    } catch (error) {
+      if (RemoteStoreFailure.isRefused(error, 404)) return false;
+      throw error;
+    }
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.modules */
+  async modules(signal?: StoreSignal): Promise<readonly ServedModule[]> {
+    const answer = await this.json("GET", "analyses", ServedStoreProtocol.modules.decode, {
+      signal,
+    });
+    return answer.modules;
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.module */
+  async module(module: SHA256Digest, signal?: StoreSignal): Promise<ServedModule> {
+    return this.json("GET", `analyses/${module.hex}`, ServedModule.decode, { signal });
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.reviewHistory */
+  async reviewHistory(
+    module: SHA256Digest,
+    signal?: StoreSignal
+  ): Promise<ReviewHistory | undefined> {
+    try {
+      return await this.json("GET", `reviews/${module.hex}`, ReviewHistory.decode, { signal });
+    } catch (error) {
+      if (RemoteStoreFailure.isRefused(error, 404)) return undefined;
+      throw error;
+    }
+  }
+
+  /**
+   * The GUID registry on the server.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.guidRegistry
+   */
+  async guidRegistry(signal?: StoreSignal): Promise<GuidRegistry> {
+    return this.json("GET", "guids", GuidRegistry.decode, { signal });
+  }
+
+  /**
+   * The chips whose register registry the server holds, with versions and counts.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.registerChips
+   */
+  async registerChips(signal?: StoreSignal): Promise<ECRegisterChipSummary[]> {
+    return this.json("GET", "registers", readArray(ECRegisterChipSummary.decode), { signal });
+  }
+
+  /**
+   * One chip's register registry on the server.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.registerFile
+   */
+  async registerFile(chip: string, signal?: StoreSignal): Promise<ECRegisterFile> {
+    return this.json("GET", `registers/${chip}`, ECRegisterFile.decode, { signal });
+  }
+
+  /**
+   * The library registry's index on the server.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.libraryIndex
+   */
+  async libraryIndex(signal?: StoreSignal): Promise<LibraryIndex> {
+    return this.json("GET", "library", LibraryIndex.decode, { signal });
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.libraryHistory */
+  async libraryHistory(id: string, signal?: StoreSignal): Promise<LibraryHistory | undefined> {
+    try {
+      return await this.json("GET", `library/history/${id}`, LibraryHistory.decode, { signal });
+    } catch (error) {
+      if (RemoteStoreFailure.isRefused(error, 404)) return undefined;
+      throw error;
+    }
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.conflicts */
+  async conflicts(signal?: StoreSignal): Promise<AnalysisManifest[]> {
+    return this.json("GET", "conflicts", readArray(AnalysisManifest.decode), { signal });
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.refs */
+  async refs(signal?: StoreSignal): Promise<AnalysisRef[]> {
+    return this.json("GET", "refs", readArray(AnalysisRef.decode), { signal });
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.verify */
+  async verify(signal?: StoreSignal): Promise<readonly string[]> {
+    // The server unpacks and hashes every object before it answers.
+    const answer = await this.json("GET", "verify", ServedStoreProtocol.problems.decode, {
+      timeout: 3600,
+      signal,
+    });
+    return answer.problems;
+  }
+
+  /**
+   * Waits up to `wait` seconds for a change after `since` in `epoch`.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.changes
+   */
+  async changes(
+    since: number,
+    epoch: string,
+    wait: number,
+    signal?: StoreSignal
+  ): Promise<Changes> {
+    return this.json("GET", "changes", ServedStoreProtocol.changes.decode, {
+      query: { since: String(since), epoch, wait: String(wait) },
+      timeout: wait + 30,
+      signal,
+    });
+  }
+
+  /**
+   * Listens to the server's heartbeat, calling `beat` at each `data:` line, until the connection
+   * ends. Throws `refused` with 404 for a server from before it.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.listenToHeartbeat
+   * @upstream-differs a line longer than `HEARTBEAT_LINE_LIMIT` ends the stream as `unexpected`
+   */
+  async listenToHeartbeat(beat: () => void | Promise<void>, signal?: StoreSignal): Promise<void> {
+    const request = this.request("GET", "heartbeat", {}, undefined, 60, signal);
+    try {
+      const response = await this.transport(request);
+      if (response.status < 200 || response.status >= 300) {
+        this.checked(await response.bytes(), response.status);
+        return;
+      }
+      let pending: number[] = [];
+      const line = async (bytes: number[]): Promise<void> => {
+        let text = decodeUtf8(Uint8Array.from(bytes));
+        if (text.endsWith("\r")) text = text.slice(0, -1);
+        if (text.startsWith("data:")) await beat();
+      };
+      for await (const chunk of response.chunks()) {
+        if (aborted(signal)) throw cancellation(signal);
+        for (const byte of chunk) {
+          if (byte === 0x0a) {
+            await line(pending);
+            pending = [];
+          } else if (pending.length >= HEARTBEAT_LINE_LIMIT) {
+            throw new RemoteStoreFailure({
+              kind: "unexpected",
+              text: `a heartbeat line longer than ${HEARTBEAT_LINE_LIMIT} bytes`,
+            });
+          } else pending.push(byte);
+        }
+      }
+      if (pending.length > 0) await line(pending);
+    } catch (error) {
+      if (aborted(signal)) throw cancellation(signal);
+      if (error instanceof RemoteStoreFailure) throw error;
+      throw this.unreachable(error);
+    }
+  }
+
+  // MARK: - Transport
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.json */
+  private async json<T>(
+    method: string,
+    path: string,
+    read: Read<T>,
+    options: CallOptions = {}
+  ): Promise<T> {
+    const data = await this.call(method, path, options);
+    try {
+      return read(readJSON(data), "$");
+    } catch (error) {
+      throw new RemoteStoreFailure({
+        kind: "unexpected",
+        text: `${method} ${path}: ${errorText(error)}`,
+      });
+    }
+  }
+
+  /**
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.call
+   * @upstream-differs a body larger than the transport takes is `unexpected`
+   */
+  private async call(method: string, path: string, options: CallOptions = {}): Promise<Uint8Array> {
+    const signal = options.signal;
+    if (aborted(signal)) throw cancellation(signal);
+    const request = this.request(
+      method,
+      path,
+      options.query ?? {},
+      options.body,
+      options.timeout ?? 20,
+      signal
+    );
+    let status: number;
+    let data: Uint8Array;
+    try {
+      const response = await this.transport(request);
+      status = response.status;
+      data = await response.bytes();
+    } catch (error) {
+      if (aborted(signal)) throw cancellation(signal);
+      // The server answered, with more than the client takes: not a server out of reach.
+      if (error instanceof Error && error.name === ANSWER_TOO_LARGE) {
+        throw new RemoteStoreFailure({
+          kind: "unexpected",
+          text: `${method} ${path}: ${error.message}`,
+        });
+      }
+      throw this.unreachable(error);
+    }
+    return this.checked(data, status);
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.request */
+  private request(
+    method: string,
+    path: string,
+    query: Readonly<Record<string, string>>,
+    body: Uint8Array | undefined,
+    timeout: number,
+    signal: StoreSignal | undefined
+  ): StoreRequest {
+    const cut = this.base.search(/[?#]/u);
+    let base = cut < 0 ? this.base : this.base.slice(0, cut);
+    if (base.endsWith("/")) base = base.slice(0, -1);
+    let url = `${base}${escapedPath(`${ServedStoreProtocol.prefix}/${path}`)}`;
+    const names = Object.keys(query).sort();
+    if (names.length > 0) {
+      url += `?${names.map((name) => `${encodeURIComponent(name)}=${encodeURIComponent(query[name] ?? "")}`).join("&")}`;
+    }
+    const headers: Record<string, string> = {};
+    if (this.token !== undefined) headers.Authorization = `Bearer ${this.token}`;
+    return { method, url, headers, body, timeout, signal };
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.unreachable */
+  private unreachable(error: unknown): RemoteStoreFailure {
+    return new RemoteStoreFailure({
+      kind: "unreachable",
+      text: `${this.base}: ${errorText(error)}`,
+    });
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.checked */
+  private checked(data: Uint8Array, status: number): Uint8Array {
+    if (status >= 200 && status < 300) return data;
+    let failure: { error: string; rights?: readonly string[] | undefined } | undefined;
+    try {
+      failure = ServedStoreProtocol.failure.decode(readJSON(data), "$");
+    } catch {
+      failure = undefined;
+    }
+    throw new RemoteStoreFailure({
+      kind: "refused",
+      status,
+      message: failure?.error ?? statusText(status),
+      rights: failure?.rights ?? [],
+    });
+  }
+}
+
+interface CallOptions {
+  readonly query?: Readonly<Record<string, string>>;
+  readonly body?: Uint8Array;
+  readonly timeout?: number;
+  readonly signal?: StoreSignal | undefined;
+}

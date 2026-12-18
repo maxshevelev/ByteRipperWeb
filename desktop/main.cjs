@@ -25,6 +25,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const agent = require("./agent.cjs");
+const codeAnalysis = require("./codeAnalysis.cjs");
 const updates = require("./update.cjs");
 const appWindows = require("./windows.cjs");
 const projects = require("./projects.cjs");
@@ -1085,6 +1086,10 @@ app.whenReady().then(() => {
       write: (value) => fs.writeFileSync(agentCatalogueFile(), JSON.stringify(value)),
     },
   });
+
+  // The code-analysis client is the app's too (Design/CODE_ANALYSIS_CLIENT.md): one connection
+  // and one mirror for every window, the token kept here, never in a page.
+  codeAnalysis.register(ipcMain, fromApp, app);
 
   // Files handed to the app (`handedFiles.cjs`): what came before the windows were up, and
   // what this launch's own command line names, open once the launch has made its windows.

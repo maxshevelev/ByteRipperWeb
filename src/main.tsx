@@ -13,6 +13,7 @@ import { publishFieldMenu, publishTabColors, publishTabWords } from "@/ui/shell/
 import { installShortcutKeys } from "@/ui/shell/shortcutKeys";
 import "@/ui/theme/theme.css";
 import "@/app/app.css";
+import { followCodeAnalysis } from "@/state/codeAnalysisStore";
 import { startUsageStatistics } from "@/state/usageStatistics";
 
 const found = document.getElementById("root");
@@ -66,6 +67,8 @@ function startPage() {
     // shell the help's own window, which counts the pages it shows, and the Agent, Annotations
     // and CPUID Lookup tabs, whose ? buttons, menu and keys are counted where they are used.
     void startUsageStatistics();
+    // The shell's code-analysis client, heard by a workspace's page; a browser has none.
+    if (own === undefined) followCodeAnalysis();
     // In the language the settings chose, which is the one the page draws in.
     publishFieldMenu();
     publishTabColors();

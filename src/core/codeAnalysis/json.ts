@@ -387,11 +387,20 @@ export type Encoded =
 /**
  * `value` as `JSONEncoder` writes it: compact, `/` escaped as `\/` (Foundation's default, which
  * the goldens hold), the members in the order the encoder put them or, with `sortedKeys`, in
- * the order of their UTF-16 code units — `outputFormatting = [.sortedKeys]`.
+ * the order of their UTF-16 code units — `outputFormatting = [.sortedKeys]`. With `pretty`,
+ * `.prettyPrinted` as swift-foundation's writer lays it out: two spaces a level, `"key" : value`,
+ * and an empty array or object opened and closed on lines of their own (`[\n\n]`).
  */
-export function swiftJSONString(value: Encoded, options: { sortedKeys?: boolean } = {}): string {
+export function swiftJSONString(
+  value: Encoded,
+  options: { sortedKeys?: boolean; pretty?: boolean } = {}
+): string {
   const out: string[] = [];
-  const write = (item: Encoded): void => {
+  const pretty = options.pretty === true;
+  const indent = (depth: number): void => {
+    if (pretty) out.push("  ".repeat(depth));
+  };
+  const write = (item: Encoded, depth: number): void => {
     if (item === null) out.push("null");
     else if (typeof item === "string") out.push(JSON.stringify(item).replaceAll("/", "\\/"));
     else if (typeof item === "number") {
@@ -399,26 +408,32 @@ export function swiftJSONString(value: Encoded, options: { sortedKeys?: boolean 
       out.push(String(item));
     } else if (typeof item === "boolean") out.push(item ? "true" : "false");
     else if (Array.isArray(item)) {
-      out.push("[");
+      out.push(pretty ? "[\n" : "[");
       item.forEach((element: Encoded, index: number) => {
-        if (index > 0) out.push(",");
-        write(element);
+        if (index > 0) out.push(pretty ? ",\n" : ",");
+        indent(depth + 1);
+        write(element, depth + 1);
       });
+      if (pretty) out.push("\n");
+      indent(depth);
       out.push("]");
     } else {
       const members = Object.entries(item as { [key: string]: Encoded | undefined }).filter(
         (entry): entry is [string, Encoded] => entry[1] !== undefined
       );
       if (options.sortedKeys) members.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-      out.push("{");
+      out.push(pretty ? "{\n" : "{");
       members.forEach(([key, member], index) => {
-        if (index > 0) out.push(",");
-        out.push(JSON.stringify(key).replaceAll("/", "\\/"), ":");
-        write(member);
+        if (index > 0) out.push(pretty ? ",\n" : ",");
+        indent(depth + 1);
+        out.push(JSON.stringify(key).replaceAll("/", "\\/"), pretty ? " : " : ":");
+        write(member, depth + 1);
       });
+      if (pretty) out.push("\n");
+      indent(depth);
       out.push("}");
     }
   };
-  write(value);
+  write(value, 0);
   return out.join("");
 }

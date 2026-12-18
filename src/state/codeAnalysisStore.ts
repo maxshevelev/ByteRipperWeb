@@ -1,0 +1,118 @@
+import type { CodeAnalysisMode } from "@/core/codeAnalysis/codeAnalysisLocation";
+import type {
+  CodeAnalysisChoiceAnswer,
+  CodeAnalysisShownSettings,
+  CodeAnalysisStatus,
+} from "@/core/codeAnalysis/codeAnalysisShell";
+import { appLanguage } from "@/core/localization/localization";
+import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
+import { languageStore } from "@/state/settingsStore";
+import { createStore } from "@/state/store";
+
+/**
+ * What the page knows of the code-analysis client, which runs in the desktop shell's main process
+ * (`desktop/codeAnalysis.cjs`): the connection's state, the settings as a page is shown them, and
+ * a count that goes up each time the mirror changes, with the modules it named. In a browser the
+ * client does not exist, and this stays empty: `available` false, nothing asked.
+ *
+ * Settings ▸ Code Analysis (G137) and the code badge (G138) read it.
+ *
+ * @web-only the page's view of the shell's one client; upstream's views read
+ * `CodeAnalysisLocation.shared` and hear its `didChange`
+ */
+export interface CodeAnalysisSnapshot {
+  /** Whether the page runs in the shell, which has a client. */
+  readonly available: boolean;
+  readonly status: CodeAnalysisStatus | undefined;
+  readonly settings: CodeAnalysisShownSettings | undefined;
+  /** Goes up on every change of the mirror: what a reader of it re-reads on. */
+  readonly changes: number;
+  /** The modules the last change named (hex), or undefined when it may be any of them. */
+  readonly changedModules: readonly string[] | undefined;
+}
+
+const EMPTY: CodeAnalysisSnapshot = {
+  available: false,
+  status: undefined,
+  settings: undefined,
+  changes: 0,
+  changedModules: undefined,
+};
+
+export const codeAnalysisStore = createStore<CodeAnalysisSnapshot>(EMPTY);
+
+let following: (() => void) | undefined;
+let followed: CodeAnalysisBridge | undefined;
+
+/**
+ * Starts hearing the shell's client: tells it the page's language, now and whenever it changes,
+ * so that the reasons it gives are in it; asks its state and settings once, and follows them from
+ * then on. Nothing in a browser. Called again, it does nothing.
+ */
+export function followCodeAnalysis(bridge = codeAnalysisBridge()): void {
+  if (bridge === undefined || followed === bridge) return;
+  following?.();
+  followed = bridge;
+  codeAnalysisStore.update(() => ({ ...EMPTY, available: true }));
+  const stops = [
+    bridge.onStatus((status) => codeAnalysisStore.update((now) => ({ ...now, status }))),
+    bridge.onSettings((settings) => codeAnalysisStore.update((now) => ({ ...now, settings }))),
+    bridge.onChanged((modules) =>
+      codeAnalysisStore.update((now) => ({
+        ...now,
+        changes: now.changes + 1,
+        changedModules: modules ?? undefined,
+      }))
+    ),
+  ];
+  const tellLanguage = (): void => {
+    void bridge.request({ op: "language", language: appLanguage() }).catch(() => undefined);
+  };
+  stops.push(languageStore.subscribe(tellLanguage));
+  following = () => {
+    for (const stop of stops) stop();
+  };
+  // Told before the state is asked: the state comes back in the page's words.
+  tellLanguage();
+  // Asking is what makes the shell tell this page its changes; the answers are only taken while
+  // nothing newer has been heard.
+  void bridge.request({ op: "status" }).then(
+    (status) =>
+      codeAnalysisStore.update((now) => (now.status === undefined ? { ...now, status } : now)),
+    () => undefined
+  );
+  void bridge.request({ op: "settings" }).then(
+    (settings) =>
+      codeAnalysisStore.update((now) => (now.settings === undefined ? { ...now, settings } : now)),
+    () => undefined
+  );
+}
+
+/** Stops hearing the shell's client, and forgets what it said: a test's clean slate. */
+export function stopFollowingCodeAnalysis(): void {
+  following?.();
+  following = undefined;
+  followed = undefined;
+  codeAnalysisStore.update(() => EMPTY);
+}
+
+/**
+ * Chooses where the analyses are read from — off, or a server with its address and, when given, a
+ * new token — and keeps the choice in the shell. The token goes to the shell and is never read
+ * back.
+ */
+export async function chooseCodeAnalysis(
+  mode: CodeAnalysisMode,
+  serverAddress: string,
+  token?: string
+): Promise<CodeAnalysisChoiceAnswer> {
+  const bridge = followed ?? codeAnalysisBridge();
+  if (bridge === undefined) {
+    return { ok: false, refusal: "other", message: "No code-analysis client in a browser." };
+  }
+  return bridge.request(
+    token === undefined
+      ? { op: "choose", mode, serverAddress }
+      : { op: "choose", mode, serverAddress, token }
+  );
+}

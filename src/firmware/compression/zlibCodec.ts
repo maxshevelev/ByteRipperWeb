@@ -144,30 +144,15 @@ class BitReader {
 }
 
 /**
- * A zlib stream with its two-byte header, as AMD's Zlib section holds it after its own
- * 0x100-byte header — `inflateInit2(15)`, as the reference decodes it. Same contract as
- * the other decoders: the whole buffer or the reason there is none, under the caller's
- * limit.
- *
- * A stream that stops before its end mark is truncated, not short: a section read from
- * half a volume reports damage that is not there. What follows the end mark is not
- * looked at, as the reference does not.
- *
- * @upstream Packages/FirmwareCompression/Sources/FirmwareCompression/Zlib.swift#FirmwareDecompression.zlib
+ * The DEFLATE blocks (RFC 1951) `reader` stands at, to the last one: the bytes, and how many of
+ * the buffer are output. What a zlib stream and a gzip file both wrap.
  */
-export function zlibDecode(data: Uint8Array, limit: number): Uint8Array {
-  if (data.length === 0) throw new DecompressionError({ kind: "truncated" });
-  const reader = new BitReader(data);
-  const cmf = reader.bits(8);
-  const flg = reader.bits(8);
-  if (cmf === undefined || flg === undefined) throw new DecompressionError({ kind: "truncated" });
-  // Method 8 (deflate), a window up to 32 KiB, a header that checks, and no preset
-  // dictionary.
-  if ((cmf & 0x0f) !== 8 || cmf >> 4 > 7 || (cmf * 256 + flg) % 31 !== 0 || (flg & 0x20) !== 0) {
-    throw new DecompressionError({ kind: "corrupt" });
-  }
-
-  let output = new Uint8Array(Math.min(Math.max(data.length * 4, 1024), limit + 1));
+function inflateBlocks(
+  reader: BitReader,
+  inputLength: number,
+  limit: number
+): { output: Uint8Array; length: number } {
+  let output = new Uint8Array(Math.min(Math.max(inputLength * 4, 1024), limit + 1));
   let length = 0;
   const truncated = () => new DecompressionError({ kind: "truncated" });
   const corrupt = () => new DecompressionError({ kind: "corrupt" });
@@ -298,17 +283,75 @@ export function zlibDecode(data: Uint8Array, limit: number): Uint8Array {
     }
   }
 
+  return { output, length };
+}
+
+/**
+ * A zlib stream with its two-byte header, as AMD's Zlib section holds it after its own
+ * 0x100-byte header — `inflateInit2(15)`, as the reference decodes it. Same contract as
+ * the other decoders: the whole buffer or the reason there is none, under the caller's
+ * limit.
+ *
+ * A stream that stops before its end mark is truncated, not short: a section read from
+ * half a volume reports damage that is not there. What follows the end mark is not
+ * looked at, as the reference does not.
+ *
+ * @upstream Packages/FirmwareCompression/Sources/FirmwareCompression/Zlib.swift#FirmwareDecompression.zlib
+ */
+export function zlibDecode(data: Uint8Array, limit: number): Uint8Array {
+  if (data.length === 0) throw new DecompressionError({ kind: "truncated" });
+  const reader = new BitReader(data);
+  const cmf = reader.bits(8);
+  const flg = reader.bits(8);
+  if (cmf === undefined || flg === undefined) throw new DecompressionError({ kind: "truncated" });
+  // Method 8 (deflate), a window up to 32 KiB, a header that checks, and no preset
+  // dictionary.
+  if ((cmf & 0x0f) !== 8 || cmf >> 4 > 7 || (cmf * 256 + flg) % 31 !== 0 || (flg & 0x20) !== 0) {
+    throw new DecompressionError({ kind: "corrupt" });
+  }
+
+  const { output, length } = inflateBlocks(reader, data.length, limit);
+
   // The end mark is the checksum after the last block: a stream without it stopped
   // early, and one that disagrees with it is damaged.
   reader.align();
   let adler = 0;
   for (let index = 0; index < 4; index++) {
     const byte = reader.byte();
-    if (byte === undefined) throw truncated();
+    if (byte === undefined) throw new DecompressionError({ kind: "truncated" });
     adler = ((adler << 8) | byte) >>> 0;
   }
-  if (adler !== adler32(output.subarray(0, length))) throw corrupt();
+  if (adler !== adler32(output.subarray(0, length))) {
+    throw new DecompressionError({ kind: "corrupt" });
+  }
   return output.slice(0, length);
+}
+
+/**
+ * A bare DEFLATE stream (RFC 1951), as a gzip file holds it between its header and its trailer:
+ * the whole buffer or the reason there is none, under the caller's limit. What follows the last
+ * block is not looked at.
+ *
+ * @web-only the code-analysis store's gzip files (`Gzip` in `partedObject.ts`), which upstream
+ * inflates with the platform's raw DEFLATE
+ */
+export function deflateRawDecode(data: Uint8Array, limit: number): Uint8Array {
+  if (data.length === 0) throw new DecompressionError({ kind: "truncated" });
+  const { output, length } = inflateBlocks(new BitReader(data), data.length, limit);
+  return output.slice(0, length);
+}
+
+/**
+ * `bytes` as a bare DEFLATE stream: `zlibEncode`'s one block, without the zlib header before it
+ * or the Adler-32 after it — the block starts on the third byte and ends byte-aligned before the
+ * checksum.
+ *
+ * @web-only the code-analysis store's gzip files, which upstream deflates with the platform's
+ * raw DEFLATE
+ */
+export function deflateRawEncode(bytes: Uint8Array): Uint8Array {
+  const stream = zlibEncode(bytes);
+  return stream.slice(2, stream.length - 4);
 }
 
 /** Adler-32 (RFC 1950): two sums modulo 65521. */

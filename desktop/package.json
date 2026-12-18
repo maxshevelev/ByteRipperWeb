@@ -31,6 +31,8 @@
       "release-key.cjs",
       "agent.cjs",
       "agent/agent-host.cjs",
+      "codeAnalysis.cjs",
+      "agent/code-analysis-host.cjs",
       "windows.cjs",
       "tabs.cjs",
       "appMenu.cjs",

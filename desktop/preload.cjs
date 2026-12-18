@@ -45,6 +45,15 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
         ipcRenderer.send("agent:progress", id, progress, total, message),
     },
   },
+  // The code-analysis client, the app's, in the main process (Design/CODE_ANALYSIS_CLIENT.md): its
+  // few questions — the connection, the settings shown (whether a token is kept, never the token),
+  // a choice, the mirror's modules, a module, an object — and what it says as they change.
+  codeAnalysis: {
+    request: (request) => ipcRenderer.invoke("codeAnalysis:request", request),
+    onStatus: (callback) => listen("codeAnalysis:status", callback),
+    onSettings: (callback) => listen("codeAnalysis:settings", callback),
+    onChanged: (callback) => listen("codeAnalysis:changed", callback),
+  },
   // The full path of a file the person opened — through the picker, the file input or a drop —
   // which a page is never told; and that file read again by it.
   files: {

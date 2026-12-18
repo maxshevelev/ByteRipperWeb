@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AnalysisProfile } from "@/core/codeAnalysis/analysisProfile";
 import { deriveProfile, libraryKindValues } from "@/core/codeAnalysis/analysisProfileModule";
+import { ArtifactStats } from "@/core/codeAnalysis/contentStore";
 import { swiftJSONString } from "@/core/codeAnalysis/json";
 import {
   AnalysisManifest,
@@ -269,6 +270,32 @@ describe("how far a module's review has got", () => {
     };
     const encoded = swiftJSONString(AnalysisReading.encode(placed));
     expect(AnalysisReading.decode(json(encoded), "$")).toEqual(placed);
+  });
+
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ReviewProgressTests.swift#ReviewProgressTests.testTheArtifactsLevelsAreCountedWithALinkAsLibrary
+  it("counts the artifact's levels, a link as library", () => {
+    const artifact = encodeUtf8(
+      JSON.stringify({
+        functions: [
+          { entry: "0x10", review_level: "full" },
+          { entry: "0x20", review_level: "full" },
+          { entry: "0x30", review_level: "partial" },
+          { entry: "0x40", registry: { id: "x", version: 1 } },
+          { entry: "0x50" },
+        ],
+      })
+    );
+    expect(ArtifactStats.count(artifact).reviewLevels).toEqual({ full: 2, partial: 1, library: 1 });
+  });
+
+  // An artifact with no levels at all leaves the field out.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ReviewProgressTests.swift#ReviewProgressTests.testAnArtifactWithoutLevelsLeavesTheFieldOut
+  it("leaves the levels out of an artifact without them", () => {
+    const artifact = encodeUtf8(JSON.stringify({ functions: [{ entry: "0x10" }] }));
+    expect(ArtifactStats.count(artifact).reviewLevels).toBeUndefined();
+    expect(swiftJSONString(AnalysisStats.encode(ArtifactStats.count(artifact)))).not.toContain(
+      "review_levels"
+    );
   });
 
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ReviewProgressTests.swift#ReviewProgressTests.testAnOlderManifestReadsWithoutTheField

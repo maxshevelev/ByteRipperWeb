@@ -1,0 +1,415 @@
+import { afterEach, describe, expect, it } from "vitest";
+import type {
+  CodeAnalysisClock,
+  CodeAnalysisMode,
+  CodeAnalysisSettings,
+} from "@/core/codeAnalysis/codeAnalysisLocation";
+import {
+  type CodeAnalysisShellListener,
+  type CodeAnalysisShellTokenStore,
+  type CodeAnalysisShownSettings,
+  type CodeAnalysisStatus,
+  codeAnalysisPaths,
+  codeAnalysisShell,
+  TokenNotKept,
+} from "@/core/codeAnalysis/codeAnalysisShell";
+import { readJSON } from "@/core/codeAnalysis/json";
+import { type AnalysisRecipe, type ModuleIdentity, SHA256Digest } from "@/core/codeAnalysis/models";
+import type { StoreResponse, StoreSignal } from "@/core/codeAnalysis/remoteStore";
+import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
+import { installStoreCodec, PURE_STORE_CODEC } from "@/core/codeAnalysis/storeCodec";
+import { MemoryStoreFiles, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
+import { StandInServer, sortedJSON, writeAnalysis } from "@/core/codeAnalysis/storeTesting";
+import { forgetCatalogues } from "@/core/localization/localization";
+import { encodeUtf8 } from "@/core/text/utf";
+
+/**
+ * The client as the shell's main process holds it: the questions a page may ask, what it is told,
+ * and the token that never reaches it. On the stand-in server and a disk in memory.
+ *
+ * @web-only the shell's IPC surface over upstream's `CodeAnalysisLocation`
+ */
+
+const ADDRESS = "http://stub.invalid:8080";
+const SECRET = "the-secret-token-1234";
+
+const recipe: AnalysisRecipe = {
+  id: "code-v4-ghidra-12.1.2",
+  exporter: 4,
+  ghidra: "12.1.2",
+  script: "ExportCode.java",
+};
+
+function moduleOf(label: string): ModuleIdentity {
+  const data = encodeUtf8(label);
+  return {
+    sha256: SHA256Digest.of(data),
+    size: data.length,
+    name: label,
+    kind: "TE",
+    language: "x86:LE:32:default",
+    imageBase: "0x0",
+  };
+}
+
+const artifact = (): Uint8Array =>
+  sortedJSON({
+    script_version: 4,
+    ghidra: "12.1.2",
+    functions: [{ entry: "0x0", name: "FUN_0", instructions: [{ address: "0x0", text: "RET" }] }],
+    strings: [],
+    post_codes: [],
+    status_code_calls: [],
+  });
+
+/** A clock whose timers never fire: the test does not wait on the location's pauses. */
+const stillClock: CodeAnalysisClock = {
+  now: () => new Date(1_800_000_000_000),
+  after: () => () => undefined,
+};
+
+class MemorySettings implements CodeAnalysisSettings {
+  stored: CodeAnalysisMode = "off";
+  server = "";
+  store: string | undefined;
+  mode = (): CodeAnalysisMode => this.stored;
+  serverAddress = (): string => this.server;
+  storeID = (): string | undefined => this.store;
+  setChoice(mode: CodeAnalysisMode, serverAddress: string): void {
+    this.stored = mode;
+    this.server = serverAddress;
+  }
+  setStoreID(storeID: string): void {
+    this.store = storeID;
+  }
+}
+
+class MemoryToken implements CodeAnalysisShellTokenStore {
+  kept: string | undefined;
+  encryption = true;
+  canKeep = (): boolean => this.encryption;
+  async read(): Promise<string | undefined> {
+    return this.encryption ? this.kept : undefined;
+  }
+  async write(token: string): Promise<void> {
+    if (!this.encryption) throw new TokenNotKept();
+    this.kept = token;
+  }
+}
+
+const cancelled = (): Error => Object.assign(new Error("cancelled"), { name: "AbortError" });
+
+/** What a long poll nobody answers does: waits until it is withdrawn. */
+const untilAborted = (signal: StoreSignal | undefined): Promise<never> =>
+  new Promise((_, reject) => signal?.addEventListener("abort", () => reject(cancelled())));
+
+async function until(what: string, condition: () => boolean): Promise<void> {
+  for (let turn = 0; turn < 20_000; turn++) {
+    if (condition()) return;
+    await Promise.resolve();
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+async function setUp(
+  options: {
+    files?: StoreFiles;
+    log?: (text: string) => void;
+    codec?: Parameters<typeof codeAnalysisShell>[0]["codec"];
+  } = {}
+) {
+  const server = await StandInServer.make();
+  server.token = SECRET;
+  server.override = (request): StoreResponse | undefined => {
+    const path = request.url.replace(/^.*\/cas\/v1\//u, "").split("?")[0];
+    if (path !== "changes" || request.headers.Authorization !== `Bearer ${SECRET}`) {
+      return undefined;
+    }
+    return {
+      status: 200,
+      bytes: () => untilAborted(request.signal),
+      chunks: async function* () {},
+    };
+  };
+  const settings = new MemorySettings();
+  const token = new MemoryToken();
+  const shell = codeAnalysisShell({
+    settings,
+    token,
+    files: options.files ?? new MemoryStoreFiles(),
+    mirrorsRoot: "/mirrors",
+    transport: server.transport,
+    clock: stillClock,
+    log: options.log,
+    codec: options.codec,
+  });
+  const told: { status: CodeAnalysisStatus[]; settings: CodeAnalysisShownSettings[] } = {
+    status: [],
+    settings: [],
+  };
+  const changed: (readonly string[] | undefined)[] = [];
+  const listener: CodeAnalysisShellListener = {
+    status: (status) => told.status.push(status),
+    settings: (shown) => told.settings.push(shown),
+    changed: (modules) => changed.push(modules),
+  };
+  shell.subscribe(listener);
+  return { server, settings, token, shell, told, changed };
+}
+
+/** A disk whose writes under the mirrors, or reads of objects, fail naming the file, as Node's do. */
+class FailingFiles extends MemoryStoreFiles {
+  failWrites = false;
+  failObjectReads = false;
+  override async write(path: string, data: Uint8Array): Promise<void> {
+    if (this.failWrites && path.startsWith("/mirrors/")) {
+      throw new Error(`EACCES: permission denied, open '${path}'`);
+    }
+    return super.write(path, data);
+  }
+  override async read(path: string): Promise<Uint8Array | undefined> {
+    if (this.failObjectReads && path.includes("/objects/")) {
+      throw new Error(`EIO: i/o error, read '${path}'`);
+    }
+    return super.read(path);
+  }
+}
+
+describe("the code-analysis client in the shell", () => {
+  afterEach(() => {
+    forgetCatalogues();
+    installStoreCodec();
+  });
+
+  it("is off until a server is chosen", async () => {
+    const { shell } = await setUp();
+    await shell.start();
+    expect(await shell.request({ op: "status" })).toEqual({
+      state: { kind: "off" },
+      doubtful: false,
+      serverHasNoHeartbeat: false,
+      hasMirror: false,
+    });
+    expect(await shell.request({ op: "settings" })).toEqual({
+      mode: "off",
+      serverAddress: "",
+      tokenKept: false,
+      tokenCanBeKept: true,
+    });
+    expect(await shell.request({ op: "modules" })).toEqual([]);
+    expect(await shell.request({ op: "module", module: moduleOf("x").sha256.hex })).toBe(undefined);
+  });
+
+  it("connects, serves the mirror's modules and objects, and never tells the token", async () => {
+    const { server, token, shell, told, changed } = await setUp();
+    const first = moduleOf("first");
+    const manifest = await writeAnalysis(server.store, first, recipe, artifact());
+
+    expect(
+      await shell.request({ op: "choose", mode: "server", serverAddress: ADDRESS, token: SECRET })
+    ).toEqual({ ok: true });
+    expect(token.kept).toBe(SECRET);
+    await until("the connection", () => shell.status().state.kind === "connected");
+    expect(shell.status()).toMatchObject({
+      state: { kind: "connected", store: server.storeID },
+      hasMirror: true,
+    });
+    expect(told.settings.at(-1)).toEqual({
+      mode: "server",
+      serverAddress: ADDRESS,
+      tokenKept: true,
+      tokenCanBeKept: true,
+    });
+    expect(told.status.at(-1)?.state.kind).toBe("connected");
+    expect(changed).toContain(undefined);
+
+    expect(await shell.request({ op: "modules" })).toEqual([first.sha256.hex]);
+    const served = await shell.request({ op: "module", module: first.sha256.hex });
+    expect(served).toBeInstanceOf(Uint8Array);
+    const decoded = ServedModule.decode(readJSON(served as Uint8Array), "$");
+    expect(decoded.module.equals(first.sha256)).toBe(true);
+    expect(decoded.manifests.map((each) => each.recipe.id)).toEqual([recipe.id]);
+
+    const bytes = await shell.request({ op: "object", digest: manifest.artifact.sha256.hex });
+    expect(SHA256Digest.of(bytes as Uint8Array).equals(manifest.artifact.sha256)).toBe(true);
+
+    // Nothing a page is told or answered holds the token, nor the mirror's path.
+    const everything = JSON.stringify([
+      told,
+      changed,
+      await shell.request({ op: "status" }),
+      await shell.request({ op: "settings" }),
+    ]);
+    expect(everything).not.toContain(SECRET);
+    expect(everything).not.toContain("/mirrors");
+    shell.close();
+  });
+
+  it("refuses an address that is not one, and a token the system cannot encrypt", async () => {
+    const { token, settings, shell } = await setUp();
+    const address = await shell.request({
+      op: "choose",
+      mode: "server",
+      serverAddress: "not an address",
+      token: SECRET,
+    });
+    expect(address).toEqual({
+      ok: false,
+      refusal: "address",
+      message: "The server's address is not of the form http://host:port.",
+    });
+    expect(token.kept).toBeUndefined();
+
+    token.encryption = false;
+    const refused = await shell.request({
+      op: "choose",
+      mode: "server",
+      serverAddress: ADDRESS,
+      token: SECRET,
+    });
+    expect(refused).toEqual({
+      ok: false,
+      refusal: "tokenNotKept",
+      message: "The system offers no encryption to keep the token with.",
+    });
+    expect(token.kept).toBeUndefined();
+    expect(settings.stored).toBe("off");
+    expect(await shell.request({ op: "settings" })).toMatchObject({
+      tokenKept: false,
+      tokenCanBeKept: false,
+    });
+  });
+
+  it("answers only the questions it knows", async () => {
+    const { shell } = await setUp();
+    await expect(shell.request({ op: "token" })).rejects.toThrow("Not a request.");
+    await expect(shell.request("status")).rejects.toThrow("Not a request.");
+    await expect(shell.request({ op: "object", digest: "../../etc" })).rejects.toThrow(
+      "Not a SHA-256 digest."
+    );
+    expect(
+      await shell.request({ op: "choose", mode: "thisMac", serverAddress: ADDRESS })
+    ).toMatchObject({ ok: false, refusal: "other" });
+  });
+
+  it("keeps its files under the shell's own folder", () => {
+    expect(codeAnalysisPaths("C:/Users/bench/AppData/Roaming/ByteRipper")).toEqual({
+      mirrorsRoot: "C:/Users/bench/AppData/Roaming/ByteRipper/Analysis Mirrors",
+      tokenFile: "C:/Users/bench/AppData/Roaming/ByteRipper/Analysis Server/token.sealed",
+      settingsFile: "C:/Users/bench/AppData/Roaming/ByteRipper/code-analysis.json",
+    });
+  });
+
+  // @web-only a failure of the disk is told to a page in general words; the path goes to the log
+  it("tells a page nothing of the mirror's path when the disk fails", async () => {
+    const files = new FailingFiles();
+    const logged: string[] = [];
+    const { server, token, shell, told } = await setUp({
+      files,
+      log: (text) => logged.push(text),
+    });
+    const first = moduleOf("first");
+    const manifest = await writeAnalysis(server.store, first, recipe, artifact());
+
+    files.failWrites = true;
+    await shell.request({ op: "choose", mode: "server", serverAddress: ADDRESS, token: SECRET });
+    await until("the failure", () => shell.status().state.kind === "unreachable");
+    expect(shell.status().state).toEqual({
+      kind: "unreachable",
+      reason: "The copy of the analyses on this PC could not be read or written.",
+    });
+    expect(logged.join("\n")).toContain("/mirrors/store-one/");
+
+    // Connected after all, an object that cannot be read is refused in the same words.
+    files.failWrites = false;
+    shell.close();
+    await shell.start();
+    await until("the connection", () => shell.status().state.kind === "connected");
+    files.failObjectReads = true;
+    const refused = await shell
+      .request({ op: "object", digest: manifest.artifact.sha256.hex })
+      .catch((error: unknown) => error);
+    expect((refused as Error).message).toBe(
+      "The copy of the analyses on this PC could not be read or written."
+    );
+
+    // A token that cannot be kept for a reason of the disk: refused without its path.
+    token.write = async () => {
+      throw new Error("ENOTDIR: not a directory, mkdir '/userData/Analysis Server'");
+    };
+    const choice = await shell.request({
+      op: "choose",
+      mode: "server",
+      serverAddress: ADDRESS,
+      token: "another",
+    });
+    expect(choice).toMatchObject({ ok: false, refusal: "other" });
+
+    const everything = JSON.stringify([told, choice, String(refused), shell.status()]);
+    expect(everything).not.toContain("/mirrors");
+    expect(everything).not.toContain("/userData");
+    expect(logged.join("\n")).toContain("/userData/Analysis Server");
+    shell.close();
+  });
+
+  // @web-only the reasons are said in the page's language, and the state is told again in it
+  it("says its reasons in the language the page tells it", async () => {
+    const { shell, told } = await setUp();
+    await shell.request({ op: "choose", mode: "server", serverAddress: ADDRESS });
+    expect(shell.status().state).toEqual({
+      kind: "refused",
+      reason:
+        "This PC keeps no token for the server: enter the one made on the server by byteripper-server token add.",
+    });
+    await shell.request({ op: "language", language: "ru" });
+    const russian =
+      "На этом ПК нет токена для сервера: введите токен, созданный на сервере командой byteripper-server token add.";
+    expect(shell.status().state).toEqual({ kind: "refused", reason: russian });
+    expect(told.status.at(-1)?.state).toEqual({ kind: "refused", reason: russian });
+    await shell.request({ op: "language", language: "en" });
+    expect(shell.status().state).toMatchObject({ reason: expect.stringMatching(/^This PC/u) });
+    await expect(shell.request({ op: "language", language: "fr" })).rejects.toThrow(
+      "Not a language."
+    );
+    await expect(shell.request({ op: "language", language: "../ru" })).rejects.toThrow(
+      "Not a language."
+    );
+    shell.close();
+  });
+
+  // @web-only the shell hands the store Node's codec, and every store of the process uses it
+  it("puts the codec the shell hands it in force", async () => {
+    const used = { inflate: 0, deflate: 0, sha256: 0, crc32: 0 };
+    const { server, shell } = await setUp({
+      codec: {
+        inflateRaw: (data, limit) => {
+          used.inflate += 1;
+          return PURE_STORE_CODEC.inflateRaw(data, limit);
+        },
+        deflateRaw: (data) => {
+          used.deflate += 1;
+          return PURE_STORE_CODEC.deflateRaw(data);
+        },
+        sha256: (data) => {
+          used.sha256 += 1;
+          return PURE_STORE_CODEC.sha256(data);
+        },
+        crc32: (data) => {
+          used.crc32 += 1;
+          return PURE_STORE_CODEC.crc32(data);
+        },
+      },
+    });
+    const manifest = await writeAnalysis(server.store, moduleOf("first"), recipe, artifact());
+    await shell.request({ op: "choose", mode: "server", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => shell.status().state.kind === "connected");
+    const before = { ...used };
+    const bytes = await shell.request({ op: "object", digest: manifest.artifact.sha256.hex });
+    expect(SHA256Digest.of(bytes as Uint8Array).equals(manifest.artifact.sha256)).toBe(true);
+    expect(used.inflate).toBeGreaterThan(before.inflate);
+    expect(used.deflate).toBeGreaterThan(before.deflate);
+    expect(used.sha256).toBeGreaterThan(before.sha256);
+    expect(used.crc32).toBeGreaterThan(before.crc32);
+    shell.close();
+  });
+});
