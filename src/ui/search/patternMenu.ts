@@ -183,3 +183,41 @@ export function favoriteNameProblem(
 export function keepingDescription(search: MenuSearch): string {
   return L("Keeping “%1$@” — %2$@.", search.pattern, searchFlags(search));
 }
+
+/**
+ * The menu of a profile without the pattern library: the code's recent queries, each with its two
+ * rules, and the command that clears them. Nothing at all while there are none: a library of
+ * byte patterns does not apply to C.
+ *
+ * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.recentsOnlyMenu
+ * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeMenuHeader
+ */
+export function codeMenuRows(
+  recents: readonly {
+    readonly pattern: string;
+    readonly caseSensitive: boolean;
+    readonly wholeWord: boolean;
+  }[]
+): PatternMenuRow[] {
+  if (recents.length === 0) return [];
+  const rows: PatternMenuRow[] = [
+    { kind: "heading", key: "recents", label: L("Recent Queries"), icon: "recent" },
+  ];
+  for (const [index, entry] of recents.entries()) {
+    const flags = [entry.caseSensitive ? L("match case") : L("ignore case")];
+    if (entry.wholeWord) flags.push(L("whole word"));
+    rows.push({
+      kind: "entry",
+      key: `recent-${index}`,
+      list: "recent",
+      index,
+      name: "",
+      pattern: entry.pattern,
+      flags: flags.join(", "),
+      usable: true,
+    });
+  }
+  rows.push({ kind: "separator", key: "after-recents" });
+  rows.push({ kind: "command", key: "clearRecents", label: L("Clear Recents"), disabled: false });
+  return rows;
+}

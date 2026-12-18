@@ -247,7 +247,6 @@
     "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.followCodeStore": "later — an open Code panel drawn again from the store as it changes, with the rest of the reader (G141)\n(in ByteRipperApp/Window/MainViewController)",
     "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged": "later — an open Code panel drawn again from the store as it changes, with the rest of the reader (G141)\n(in ByteRipperApp/Window/MainViewController)",
     "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codePaneView": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Window/MainViewController)",
-    "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.focusedCodePane": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Window/MainViewController)",
     "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Window/MainViewController)",
     "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.leaveCodeScreen": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Window/MainViewController)"
   },

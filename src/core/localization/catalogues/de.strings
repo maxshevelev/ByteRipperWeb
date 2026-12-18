@@ -2197,3 +2197,9 @@
 "Show All Paths" = "Alle Wege anzeigen";
 "Jump to Definition" = "Gehe zu Definition";
 "Show in Dump" = "Im Dump zeigen";
+
+/* The Find bar over the Code panel's code (SurfaceFindController, PatternQueryControls, M14 stage 8c, G141), copied word for word from upstream. */
+"Whole Word" = "Ganzes Wort";
+"Whole Word — a match is a whole name, not part of a longer one" = "Ganzes Wort — als Treffer gilt nur ein vollständiger Name, nicht der Teil eines längeren";
+"Whole Word — off, a match may be part of a longer name" = "Ganzes Wort — aus, ein Treffer kann Teil eines längeren Namens sein";
+"whole word" = "ganzes Wort";

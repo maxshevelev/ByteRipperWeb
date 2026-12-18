@@ -16,6 +16,7 @@ import { L } from "@/core/localization/localization";
 import { writePlainText } from "@/platform/clipboard/richClipboard";
 import { setFocusedCodePane } from "@/state/focusedCodePane";
 import { shortcutLabel } from "@/state/keyboardShortcuts";
+import type { SurfaceId } from "@/state/workspaceStore";
 import {
   clampNavigatorWidth,
   keepFunctionOrder,
@@ -23,7 +24,7 @@ import {
   keepOnlyOpenWay,
   keptNavigatorWidth,
 } from "@/ui/code/codeNavigatorSettings";
-import type { CodeFlash, CodePaneController } from "@/ui/code/codePaneController";
+import type { CodeFlash, CodePaneController, CRange } from "@/ui/code/codePaneController";
 import {
   type FunctionGroup,
   type FunctionOrder,
@@ -39,6 +40,7 @@ import {
   lineSegments,
   lineStarts,
 } from "@/ui/code/codeText";
+import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
@@ -200,9 +202,12 @@ interface ShownRow {
  */
 export function CodePane({
   controller,
+  surface,
   dump,
 }: {
   readonly controller: CodePaneController;
+  /** The surface whose Find bar stands over the code, when it is up. */
+  readonly surface?: SurfaceId | undefined;
   /** The module's bytes, drawn under the code. */
   readonly dump: ReactNode;
 }) {
@@ -255,6 +260,13 @@ export function CodePane({
         onDone={(width) => keepNavigatorWidth(width)}
       />
       <div className="code-main">
+        {/* The Find bar takes the top of the code area: over the code, never over the
+            navigator. */}
+        {controller.isFindBarShown && surface !== undefined ? (
+          <div className="code-find">
+            <FindBar surface={surface} code={controller} />
+          </div>
+        ) : null}
         <div className="code-header">
           <span
             className="code-title"
@@ -803,12 +815,44 @@ function Segments({
       data-link={segment.link === undefined ? undefined : ""}
       data-spaced-comma={segment.spacedComma ? "" : undefined}
       data-marks={segment.marks.length === 0 ? undefined : segment.marks.join(" ")}
+      data-at={segment.start}
       onClick={(event) => onPress(segment, event)}
       onContextMenu={onMenu === undefined ? undefined : (event) => onMenu(segment, event)}
     >
       {segment.text}
     </span>
   ));
+}
+
+/**
+ * Where a point of the page's selection is in the C: the run it falls in, and how far into it.
+ * Nothing for a point outside the C's runs.
+ */
+function textOffset(node: Node | null, offset: number, within: HTMLElement): number | undefined {
+  if (node === null || !within.contains(node)) return undefined;
+  const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element);
+  const run = element?.closest<HTMLElement>("[data-at]");
+  if (run === null || run === undefined) return undefined;
+  const at = Number(run.dataset.at);
+  if (!Number.isFinite(at)) return undefined;
+  return node.nodeType === Node.TEXT_NODE ? at + offset : at;
+}
+
+/**
+ * The stretch of the C the reader selected with the pointer, collapsed for a caret; nothing
+ * while the page's selection is elsewhere.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findTextView
+ * @upstream-differs the C is text the page draws, its selection the page's: read back from it
+ */
+function nativeCSelection(within: HTMLElement | null): CRange | undefined {
+  const selection = window.getSelection();
+  if (within === null || selection === null || selection.rangeCount === 0) return undefined;
+  const range = selection.getRangeAt(0);
+  const start = textOffset(range.startContainer, range.startOffset, within);
+  const end = textOffset(range.endContainer, range.endOffset, within);
+  if (start === undefined || end === undefined) return undefined;
+  return { start: Math.min(start, end), length: Math.abs(end - start) };
 }
 
 /** The flash's mark over a range of the C, named by its serial so a new one plays again. */
@@ -858,8 +902,23 @@ function CodeCText({
   if (selection !== undefined) marks.push({ name: "selected", ...selection });
   for (const range of controller.highlightedRangesInC())
     marks.push({ name: "highlight", ...range });
+  // Every match of the search under the dump's grey, the reader's under the yellow plate.
+  for (const range of controller.findMatchRangesInC()) marks.push({ name: "found", ...range });
+  const plate = controller.findPlateRange;
+  if (plate !== undefined) marks.push({ name: "plate", ...plate });
   const flashed = flashMark(flash);
   if (flashed !== undefined) marks.push(flashed);
+
+  // The stretch selected with the pointer, which a search starts from and ⌘E takes.
+  useEffect(() => {
+    controller.textView = {
+      nativeSelection: () => nativeCSelection(scroller.current),
+      focus: () => scroller.current?.focus(),
+    };
+    return () => {
+      controller.textView = undefined;
+    };
+  }, [controller]);
 
   // The line at the top of the C, which the workspace keeps for each function.
   useEffect(() => {

@@ -1,4 +1,4 @@
-@source-sha cfe84d91b2361a39dd65e80dd638022611f336408663a4bdbfc843cc29691417
+@source-sha 1515bb8e6d5b5c82861aa72111c971a2581be218ebd2e8a2970ef126c3e7cfa1
 # Code-Bereich
 
 > Ein Modul als Code gelesen: seine Funktionen, das ASM-Listing, der dekompilierte C und die Bytes, auf die eine Instruktion zeigt.
@@ -18,6 +18,10 @@ Ein Rechtsklick in den C-Code öffnet das eigene Menü des Bereichs: an einem Au
 Der Kopf über dem Code nennt die gezeigte Funktion; ihr Name lässt sich markieren und kopieren. Der eigene Name der Funktion in ihrer Signatur ist kein Link: Diese Funktion ist bereits geöffnet.
 
 Stimmen die Bytes des Moduls im Bereich nicht mehr mit den Bytes überein, aus denen die Analyse erstellt wurde, meldet eine Zeile unter dem Namen der Funktion **Das Modul hat sich nach dieser Analyse geändert.** Die Schaltfläche am rechten Ende der Leiste über den Bytes blendet die Bytes des Moduls aus und wieder ein.
+
+## Suchen im Code
+
+Über einem Code-Bereich öffnet **Bearbeiten ▸ Suchen** (**[[key:find]]**) die Suchleiste oberhalb des Codes statt oberhalb der Bytes des Moduls; gesucht wird dann im Text, und zwar im C der angezeigten Funktion. Das ASM-Listing wird nicht durchsucht: Eine Suche, die bei angezeigtem Listing beginnt, schaltet auf das C um. Eine Kodierung ist hier nicht wählbar; wie verglichen wird, bestimmen **Groß-/Kleinschreibung beachten** und **Ganzes Wort**. Mit Letzterem gilt nur ein vollständiger Name als Treffer, nicht ein Teil eines längeren Namens. Alle Treffer werden grau hinterlegt; der aktuelle wird ausgewählt, in den sichtbaren Bereich gebracht und gelb markiert. Die gelbe Markierung bleibt bestehen, bis die Auswahl verschoben wird. **Return**, **‹ ›**, **Weitersuchen** (**[[key:findNext]]**) und **Rückwärts suchen** (**[[key:findPrevious]]**) springen von Treffer zu Treffer; nach dem letzten beginnt die Suche wieder am Anfang, mit demselben Hinweis wie im Dump. Kommt das Muster nicht vor, meldet dies die Suchleiste. **Bearbeiten ▸ Suchen** mit im C ausgewähltem Text übernimmt diesen Text als Suchmuster. Im Code gefundene Muster werden in einer eigenen Liste **Zuletzt gesucht** geführt, getrennt von der des Dumps.
 
 ## Die Listen
 

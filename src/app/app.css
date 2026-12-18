@@ -8441,8 +8441,8 @@ body[data-pulling-panel] * {
 
 .code-main {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "header" "stale" "code" "bar" "dump";
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "find" "header" "stale" "code" "bar" "dump";
   min-height: 0;
   min-width: 0;
 }
@@ -8611,6 +8611,24 @@ body[data-pulling-panel] * {
   background: var(--selection);
 }
 
+/* The Find bar over the code, across the code area alone. */
+.code-find {
+  grid-area: find;
+  min-width: 0;
+}
+
+/* A found match's grey: see-through, so it lies over whatever the text is marked with and the
+   marking shows through it. On plain text it reads as the dump's grey. */
+.code-token[data-marks~="found"] {
+  background-image: linear-gradient(var(--code-find-match), var(--code-find-match));
+}
+
+/* The match the reader was put on: dark on the find yellow, until the selection leaves it. */
+.code-token[data-marks~="plate"] {
+  background: var(--find-indicator);
+  color: var(--find-indicator-ink);
+}
+
 /* The counter of a highlighted name's occurrences and its two arrows, beside ASM and C. */
 .code-occurrences {
   display: flex;
@@ -8626,10 +8644,11 @@ body[data-pulling-panel] * {
   font-variant-numeric: tabular-nums;
 }
 
-/* The place arrived at, flashed as the find indicator flashes. */
+/* The place arrived at, flashed as the find indicator flashes. The flash leaves nothing behind:
+   what the place is marked with — its selection, the find's yellow — shows once it is over. */
 .code-token[data-marks~="flash"],
 .code-listing-row[data-flash] {
-  animation: code-flash 0.9s ease-in forwards;
+  animation: code-flash 0.9s ease-in;
 }
 
 @keyframes code-flash {

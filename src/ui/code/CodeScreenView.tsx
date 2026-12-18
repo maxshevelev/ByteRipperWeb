@@ -3,7 +3,8 @@ import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
 import { type CodeScreen, readCodeScreenFrom } from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
 import { showWrapNotice } from "@/state/noticeStore";
-import type { PaneId } from "@/state/workspaceStore";
+import { setSearchedCode } from "@/state/searchStore";
+import { type PaneId, surfaceOf } from "@/state/workspaceStore";
 import { publishZones } from "@/state/zoneStore";
 import { codeAnalyses } from "@/tools/codeAnalysisSource";
 import { CodePane } from "@/ui/code/CodePane";
@@ -132,11 +133,20 @@ export function CodeScreenView({
     };
   }, [controller, origin]);
 
+  // The panel's bar searches this pane's code while it is here.
+  // @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.contentChanged
+  useEffect(() => {
+    if (controller === undefined) return;
+    const surface = surfaceOf(pane);
+    setSearchedCode(surface, controller);
+    return () => setSearchedCode(surface, undefined, controller);
+  }, [controller, pane]);
+
   const onSelection = (selection: { start: number; end: number }) =>
     controller?.selectModuleRange({ start: selection.start, end: selection.end });
   if (controller === undefined) {
     // The dump is shown while the bytes are read, and alone if they cannot be.
     return failed ? dump(() => {}) : null;
   }
-  return <CodePane controller={controller} dump={dump(onSelection)} />;
+  return <CodePane controller={controller} surface={surfaceOf(pane)} dump={dump(onSelection)} />;
 }

@@ -86,6 +86,8 @@
      edition's indicator is flat, with no shadow to lift it off the page. */
   --find-indicator-ink: #000;
   --find-indicator-border: rgb(214 190 60);
+  /* A found match in the code panel's C (upstream's `CodeFindMatch`). */
+  --code-find-match: rgb(0 0 0 / 0.14);
   /* Intel CPUID Lookup's mark on what a query found: a yellow wash with dark text, which reads on
      a plain row, a raised one and a chosen one alike (upstream's `CPUIDLookupCell.markColor`). */
   --cpuid-mark: rgb(255 230 138);
@@ -221,6 +223,7 @@
     --find-indicator: rgb(255 246 150);
     --find-indicator-ink: #000;
     --find-indicator-border: rgb(214 190 60);
+    --code-find-match: rgb(255 255 255 / 0.2);
     --cpuid-mark: rgb(240 201 74);
 
     --minimap-viewport: rgb(130 165 235 / 0.16);
@@ -328,6 +331,7 @@
   --find-indicator: rgb(255 246 150);
   --find-indicator-ink: #000;
   --find-indicator-border: rgb(214 190 60);
+  --code-find-match: rgb(255 255 255 / 0.2);
   --cpuid-mark: rgb(240 201 74);
 
   --minimap-viewport: rgb(130 165 235 / 0.16);

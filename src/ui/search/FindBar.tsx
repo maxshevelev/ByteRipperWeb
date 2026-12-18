@@ -5,9 +5,11 @@ import { showNotice } from "@/state/noticeStore";
 import {
   barFor,
   closeSearch,
+  codeFindCount,
   editQuery,
   resultsFor,
   runSearch,
+  type SearchedCode,
   type SearchState,
   searchStore,
   startSearch,
@@ -22,6 +24,7 @@ import {
 } from "@/state/workspaceStore";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { AddFavoriteDialog } from "@/ui/search/AddFavoriteDialog";
+import { offersResultsList } from "@/ui/search/findBarProfile";
 import { ChevronGlyph, ListGlyph } from "@/ui/search/findGlyphs";
 import { PatternQueryControls } from "@/ui/search/PatternQueryControls";
 import type { MenuSearch } from "@/ui/search/patternMenu";
@@ -99,15 +102,25 @@ export function focusFindInput(surface: SurfaceId): void {
  * @upstream ByteRipperApp/Search/FindBarView.swift#FindBarView.resultsShown
  * @upstream ByteRipperApp/Search/FindBarView.swift#FindBarView.verticalInset
  * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.wireBar
+ * @upstream ByteRipperApp/Search/FindBarView.swift#FindBarView.profile
  * @upstream-differs a React component over the search store, one per surface: the tab's over
  * its panes and the minimap, a fragment panel's over its dump (`surface`)
  */
 export function FindBar({
   surface,
+  code,
 }: {
   /** Whose bar this is: the tab's, or a fragment panel's. */
   readonly surface: SurfaceId;
+  /**
+   * The code pane the bar stands over, when the surface shows one: the bar then reads text — the
+   * C of the function on screen — and not the dump.
+   *
+   * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.place
+   */
+  readonly code?: SearchedCode | undefined;
 }) {
+  const profile = code === undefined ? "hexDump" : "code";
   const state = useStore(searchStore);
   const bar = barFor(state, surface);
   // The tab's bar searches the active pane; a panel's, its part.
@@ -132,10 +145,13 @@ export function FindBar({
     runSearch(inputRef.current?.value ?? bar.query, "forward", surface);
   };
 
-  const count = statusText(state, surface, pane);
+  const count = code === undefined ? statusText(state, surface, pane) : codeFindCount(code.finder);
   // No search yet is not "no matches": the stepper is a way of starting one, so
-  // it stays live until a scan has actually come back empty.
-  const navLive = results.status !== "notFound" && results.status !== "failed";
+  // it stays live until a scan has actually come back empty. Over code it is a way of starting
+  // the next search, whatever the last found.
+  const navLive =
+    code !== undefined || (results.status !== "notFound" && results.status !== "failed");
+  const negative = code === undefined ? results.status === "notFound" : count === L("Not found");
 
   /**
    * ‹ and › step through the matches a search holds, and start the search in
@@ -184,7 +200,8 @@ export function FindBar({
           className={FIND_INPUT_CLASS}
           surface={surface}
           text={bar.query}
-          placeholder={L("Find bytes or text")}
+          placeholder={code === undefined ? L("Find bytes or text") : ""}
+          profile={profile}
           onEdit={(text) => editQuery(text, surface)}
           // A row of either list was picked: it runs, and records nothing in the history — the
           // history is what was typed.
@@ -199,9 +216,9 @@ export function FindBar({
         {count === "" ? null : (
           <span
             className={`find-count${
-              results.status === "failed"
+              code === undefined && results.status === "failed"
                 ? " is-problem"
-                : results.status === "notFound"
+                : negative
                   ? " is-negative"
                   : ""
             }`}
@@ -236,18 +253,21 @@ export function FindBar({
         </fieldset>
 
         {/* A toggle, not a search: accent while the pane's list is up, the
-            bar's quiet grey otherwise — the case toggle's "on" language. */}
-        <button
-          type="button"
-          className={`find-glyph${results.resultsShown ? " is-on" : ""}`}
-          aria-label={L("Search Results")}
-          aria-pressed={results.resultsShown}
-          title={results.resultsShown ? L("Hide Search Results") : L("Show Search Results")}
-          disabled={!navLive}
-          onClick={() => toggleSearchResults(inputRef.current?.value ?? bar.query, surface)}
-        >
-          <ListGlyph />
-        </button>
+            bar's quiet grey otherwise — the case toggle's "on" language. Over code there is
+            none: the code's list of every occurrence is the navigator's. */}
+        {!offersResultsList(profile) ? null : (
+          <button
+            type="button"
+            className={`find-glyph${results.resultsShown ? " is-on" : ""}`}
+            aria-label={L("Search Results")}
+            aria-pressed={results.resultsShown}
+            title={results.resultsShown ? L("Hide Search Results") : L("Show Search Results")}
+            disabled={!navLive}
+            onClick={() => toggleSearchResults(inputRef.current?.value ?? bar.query, surface)}
+          >
+            <ListGlyph />
+          </button>
+        )}
 
         {/* The `?` before Done, opening the page about searching: hex and text,
             the encodings, and what the pattern library is for.

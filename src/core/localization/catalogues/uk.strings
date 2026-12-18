@@ -2196,3 +2196,9 @@
 "Show All Paths" = "Показати всі шляхи";
 "Jump to Definition" = "Перейти до визначення";
 "Show in Dump" = "Показати в дампі";
+
+/* The Find bar over the Code panel's code (SurfaceFindController, PatternQueryControls, M14 stage 8c, G141), copied word for word from upstream. */
+"Whole Word" = "Слово повністю";
+"Whole Word — a match is a whole name, not part of a longer one" = "Слово повністю — збігом вважається лише ім’я повністю, а не частина довшого імені";
+"Whole Word — off, a match may be part of a longer name" = "Слово повністю — вимкнено, збіг може бути частиною довшого імені";
+"whole word" = "слово повністю";

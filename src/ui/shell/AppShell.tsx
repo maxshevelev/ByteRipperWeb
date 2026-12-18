@@ -2945,9 +2945,12 @@ export function AppShell() {
           />
         )}
         {/* The panel's own find bar, over its dump and its map: it searches the part
-          alone, keeps its own pattern, and folds into the pill with the panel (§11).
+          alone, keeps its own pattern, and folds into the pill with the panel (§11). Over a
+          Code panel's code it stands in the code pane instead, and reads the C.
           @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open */}
-        {barFor(search, pane).open ? <FindBar surface={pane} /> : null}
+        {barFor(search, pane).open && search.codeSurfaces[pane] !== true ? (
+          <FindBar surface={pane} />
+        ) : null}
         {/* A Code panel's middle is the code pane, its bytes under it (G140): the same dump,
           told of each selection so the code follows it. */}
         {showsCode(part.code) ? (

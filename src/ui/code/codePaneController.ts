@@ -9,6 +9,8 @@ import type { CodeModel, ModuleRange } from "@/core/codeAnalysis/codeModel";
 import { CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import { type CodeLink, type CodeToken, cTokens, listingRow } from "@/core/codeAnalysis/codeSyntax";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
+import type { FindRange, SearchDirection } from "@/core/find/findContent";
+import { TextFindContent, textFindIndexer } from "@/core/find/textFindContent";
 import { L } from "@/core/localization/localization";
 import type { CodeScreenState } from "@/core/workspace/workspace";
 import {
@@ -108,6 +110,19 @@ export interface CodePaneSeams {
 }
 
 /**
+ * What the drawn C says of itself that the controller cannot know: the stretch the reader
+ * selected with the pointer, and the way to give it the keyboard.
+ *
+ * @web-only the C is the page's text, not a text view the pane owns
+ */
+export interface CodeTextView {
+  /** The stretch of the C selected with the pointer, collapsed for a caret; none outside it. */
+  readonly nativeSelection: () => CRange | undefined;
+  /** Gives the keyboard to the C. */
+  readonly focus: () => void;
+}
+
+/**
  * The code screen's behaviour, apart from how it is drawn: the reader's state, ASM or C, the C
  * and the listing as text, the links followed and the way back, the bytes the code points at in
  * the dump beside it, and the code of a cut artifact read as it is shown. `CodePane` draws it and
@@ -203,6 +218,8 @@ export class CodePaneController {
     this.state.showOnlyOpenWay(order?.onlyOpenWay ?? false);
     this.resetHistory();
     this.readSelectedFunction();
+    this.finder.onAppearanceChanged = () => this.changed();
+    this.finder.onFilled = () => this.changed();
   }
 
   get model(): CodeModel {
@@ -221,12 +238,14 @@ export class CodePaneController {
 
   /** The pane is gone: what its reads answer is let go. */
   dispose(): void {
+    this.finder.cancel();
     this.disposed = true;
     this.listeners.clear();
   }
 
   private changed(): void {
     this.followHighlight();
+    this.findTextMayHaveChanged();
     this.version += 1;
     for (const listener of [...this.listeners]) listener();
   }
@@ -1240,7 +1259,11 @@ export class CodePaneController {
               (least, each) => (least === undefined || each.length < least.length ? each : least),
               undefined
             );
-    if (character !== undefined) this.cCaret = character;
+    if (character !== undefined) {
+      this.cCaret = character;
+      // The caret moved: the yellow stays on a match only until the selection leaves it.
+      this.findPlate = undefined;
+    }
     const link = token?.link;
     if (token !== undefined && link !== undefined && jump) {
       const range = { start: token.start, length: token.length };
@@ -1296,6 +1319,217 @@ export class CodePaneController {
       this.changed();
     }
     return false;
+  }
+
+  // MARK: - The search (#41)
+
+  /**
+   * The search of the text on screen, held by the pane: the bar is the surface's.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.finder
+   */
+  readonly finder = textFindIndexer();
+  /** The C as the page draws it, once it is drawn. */
+  textView: CodeTextView | undefined;
+  /** Whether the Find bar is up over this pane's code. */
+  private findBarUp = false;
+  /** The text the finder holds, so another text is searched again. */
+  private findSearched: string | undefined;
+  /** The match a search put the reader on, while it is selected. */
+  private selectedFindMatch: CRange | undefined;
+  /** The match the yellow plate stands on, until the selection leaves it. */
+  private findPlate: CRange | undefined;
+
+  /**
+   * Puts the bar over the code area — over the code, never over the navigator.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.showFindBar
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.wireFinder
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodeFindBarSlot
+   */
+  showFindBar(): void {
+    if (this.findBarUp) return;
+    this.findBarUp = true;
+    this.changed();
+  }
+
+  /**
+   * Takes the bar away, and the search's showing with it; the code gets the height back.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.hideFindBar
+   */
+  hideFindBar(): void {
+    this.findBarUp = false;
+    this.findPlate = undefined;
+    this.finder.cancel();
+    this.finder.endHighlighting();
+    this.changed();
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.isFindBarShown */
+  get isFindBarShown(): boolean {
+    return this.findBarUp;
+  }
+
+  /**
+   * The side a search reads: the C of the function on screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findSide
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.FindSide
+   * @upstream-differs the module description is not in the pane yet, so the C is the only side
+   * (G141)
+   */
+  get findSide(): "c" {
+    return "c";
+  }
+
+  /**
+   * Readies a search: the listing gives way to the C, and the finder is given the text on screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.prepareForFind
+   */
+  prepareForFind(): void {
+    if (!this.showsC) this.showDecompiledC(true);
+    this.findTextMayHaveChanged();
+  }
+
+  /** The reader's selection in the C: drawn with the pointer, else the one a move put there. */
+  private cSelectedRange(): CRange {
+    const native = this.textView?.nativeSelection();
+    if (native !== undefined && native.length > 0) return native;
+    if (this.cSelection !== undefined) return this.cSelection;
+    return native ?? { start: this.cCaret, length: 0 };
+  }
+
+  /**
+   * Where a search starts: the caret, or the edge of the selection it would otherwise find again
+   * — as in the dump.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findAnchor
+   */
+  findAnchor(direction: SearchDirection): number {
+    const selection = this.cSelectedRange();
+    return Math.max(
+      0,
+      direction === "forward" ? selection.start + selection.length : selection.start
+    );
+  }
+
+  /**
+   * The selected text of the C — what ⌘E takes. Nothing with nothing selected.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findSelection
+   */
+  get findSelection(): string | undefined {
+    const range = this.cSelectedRange();
+    const text = this.cText().text;
+    if (range.length === 0 || range.start + range.length > text.length) return undefined;
+    return text.slice(range.start, range.start + range.length);
+  }
+
+  /**
+   * The selection is the match a search put the reader on, not one the reader made.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.selectionIsFindMatch
+   */
+  get selectionIsFindMatch(): boolean {
+    const match = this.selectedFindMatch;
+    return match !== undefined && sameCRange(this.cSelectedRange(), match);
+  }
+
+  /**
+   * Gives the keyboard to the text a search reads.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.focusFoundText
+   */
+  focusFoundText(): void {
+    this.textView?.focus();
+  }
+
+  /**
+   * The text on screen may no longer be what the finder holds — another function, its code read.
+   * The set goes, and a search the reader is running is indexed again over the new text, so its
+   * matches show there too.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findTextMayHaveChanged
+   */
+  private findTextMayHaveChanged(): void {
+    if (!this.findBarUp) return;
+    const text = this.cText().text;
+    if (this.findSearched === text) return;
+    const carried = this.finder.isHighlighting ? this.finder.matches?.query : undefined;
+    this.findSearched = text;
+    this.findPlate = undefined;
+    this.selectedFindMatch = undefined;
+    this.finder.invalidate();
+    this.finder.content = new TextFindContent(text);
+    if (carried !== undefined) this.finder.index(carried);
+  }
+
+  /**
+   * Puts the reader on a match: selected, scrolled to, flashed, and the yellow left on it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.showFindMatch
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.showFindPlate
+   */
+  showFindMatch(range: FindRange): void {
+    if (this.findSearched === undefined) return;
+    const match = { start: range.start, length: range.end - range.start };
+    if (match.start + match.length > this.findSearched.length) return;
+    this.cSelection = match;
+    this.selectedFindMatch = match;
+    this.findPlate = match;
+    this.lastFlash = { kind: "c", range: match, serial: ++this.flashes };
+    this.changed();
+  }
+
+  /**
+   * A search that found nothing: the match an earlier search selected is no answer to this one,
+   * so it is let go — the caret stays where it began. A selection the reader made is left alone.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.dropSelectedFindMatch
+   */
+  dropSelectedFindMatch(): void {
+    const match = this.selectedFindMatch;
+    this.selectedFindMatch = undefined;
+    this.findPlate = undefined;
+    if (match !== undefined && sameCRange(this.cSelection, match)) {
+      this.cSelection = undefined;
+      this.cCaret = match.start;
+    }
+    this.changed();
+  }
+
+  /**
+   * The match the yellow plate stands on, while the selection is still on it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findPlateRange
+   * @upstream Packages/CodeView/Sources/CodeView/FindMatchPlate.swift#FindMatchPlate
+   */
+  get findPlateRange(): CRange | undefined {
+    const plate = this.findPlate;
+    return this.findBarUp && plate !== undefined && sameCRange(this.cSelection, plate)
+      ? plate
+      : undefined;
+  }
+
+  /**
+   * The finder's matches in the C, under the dump's grey; the one under the yellow plate has no
+   * grey of its own.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findMatchRanges
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.paintFindMatches
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.paintedFindRanges
+   * @upstream-differs the Search tab's occurrences come with the tab (G141)
+   */
+  findMatchRangesInC(): CRange[] {
+    const text = this.cText().text;
+    if (!this.findBarUp || this.findSearched !== text) return [];
+    const plate = this.findPlateRange;
+    return this.finder
+      .matchRanges(0, text.length)
+      .map((range) => ({ start: range.start, length: range.end - range.start }))
+      .filter((range) => range.start + range.length <= text.length && !sameCRange(range, plate));
   }
 
   // MARK: - The context menus
@@ -1444,3 +1678,7 @@ export class CodePaneController {
     this.follow({ kind: "function", index }, false, from);
   }
 }
+
+/** Whether two ranges of the C are the same stretch; either may be missing. */
+const sameCRange = (a: CRange | undefined, b: CRange | undefined): boolean =>
+  a !== undefined && b !== undefined && a.start === b.start && a.length === b.length;

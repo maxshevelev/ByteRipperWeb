@@ -2196,3 +2196,9 @@
 "Show All Paths" = "Показать все пути";
 "Jump to Definition" = "Перейти к определению";
 "Show in Dump" = "Показать в дампе";
+
+/* The Find bar over the Code panel's code (SurfaceFindController, PatternQueryControls, M14 stage 8c, G141), copied word for word from upstream. */
+"Whole Word" = "Слово целиком";
+"Whole Word — a match is a whole name, not part of a longer one" = "Слово целиком — совпадением считается только имя целиком, а не часть более длинного имени";
+"Whole Word — off, a match may be part of a longer name" = "Слово целиком — выключено, совпадение может быть частью более длинного имени";
+"whole word" = "слово целиком";
