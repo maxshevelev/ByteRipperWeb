@@ -129,6 +129,16 @@
   /* The code badge's ink (RowMarks.codeReviewed): a teal no state of the dump
      uses, and the origin word's frame for each code base (RowMarks.origin*). */
   --row-mark-code: rgb(50 109 116);
+  /* The code's colours, Xcode's Default (Light) source colours (CodeColors). */
+  --code-keyword: #9b2393;
+  --code-type: #3900a0;
+  --code-global: #0f68a0;
+  --code-register: rgb(162 132 94);
+  --code-number: #1c00cf;
+  --code-string: #c41a16;
+  --code-comment: #5d6c79;
+  --code-current-line: #e8f2ff;
+  --code-symbol-highlight: #eef1f9;
   --origin-edk2: rgb(31 107 204);
   --origin-edk2-modified: rgb(28 138 153);
   --origin-amd: rgb(198 40 40);
@@ -236,6 +246,16 @@
     --row-mark-firmware: rgb(100 210 255 / 0.2);
     --row-mark-decompressed: rgb(125 122 255);
     --row-mark-code: rgb(103 183 164);
+    /* Xcode's Default (Dark) source colours. */
+    --code-keyword: #fc5fa3;
+    --code-type: #d0a8ff;
+    --code-global: #41a1c0;
+    --code-register: rgb(172 142 104);
+    --code-number: #d0bf69;
+    --code-string: #fc6a5d;
+    --code-comment: #6c7986;
+    --code-current-line: #23252b;
+    --code-symbol-highlight: #3a3e4a;
     --origin-edk2: rgb(102 166 255);
     --origin-edk2-modified: rgb(94 204 217);
     --origin-amd: rgb(255 120 113);
@@ -333,6 +353,15 @@
   --row-mark-firmware: rgb(100 210 255 / 0.2);
   --row-mark-decompressed: rgb(125 122 255);
   --row-mark-code: rgb(103 183 164);
+  --code-keyword: #fc5fa3;
+  --code-type: #d0a8ff;
+  --code-global: #41a1c0;
+  --code-register: rgb(172 142 104);
+  --code-number: #d0bf69;
+  --code-string: #fc6a5d;
+  --code-comment: #6c7986;
+  --code-current-line: #23252b;
+  --code-symbol-highlight: #3a3e4a;
   --origin-edk2: rgb(102 166 255);
   --origin-edk2-modified: rgb(94 204 217);
   --origin-amd: rgb(255 120 113);

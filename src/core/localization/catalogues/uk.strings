@@ -2139,3 +2139,48 @@
 "This module has a stored code analysis, not reviewed; Open with Code on its image opens it" = "Для модуля збережено автоматичний аналіз Ghidra, сам модуль ще не розібрано. Аналіз відкриває команда «Відкрити з кодом» на образі модуля.";
 "This module's code analysis is fully reviewed; Open with Code on its image opens it" = "Модуль розібрано повністю. Розбір відкриває команда «Відкрити з кодом» на образі модуля.";
 "This panel reads the module's stored code analysis. Its bytes are a read-only snapshot." = "Панель показує збережений розбір коду модуля. Її байти — знімок, доступний лише для читання.";
+
+/* The Code panel's pane: the Functions list, the code and the dump's bar (CodePaneView, M14 stage 7d, G140), copied word for word from upstream. */
+"AMD AGESA" = "AMD AGESA";
+"By address" = "За адресою";
+"By group" = "За групами";
+"Call tree" = "Дерево викликів";
+"Compiler runtime" = "Середовище виконання компілятора";
+"Constants" = "Константи";
+"Decompiler only" = "Лише декомпілятор";
+"EDK2" = "EDK2";
+"Fully reviewed" = "Розібрано повністю";
+"Gather the module's code into the groups the review made" = "Зібрати код модуля в групи, задані під час розбору";
+"Hide calls" = "Згорнути виклики";
+"Hide functions" = "Згорнути функції";
+"Hide hex dump" = "Сховати дамп";
+"Hide items" = "Сховати елементи";
+"ITE EC library" = "Бібліотека ITE для EC";
+"Intel FSP/RC" = "Intel FSP/RC";
+"Kind not recorded" = "Категорію не записано";
+"Library functions" = "Бібліотечні функції";
+"List the functions in the order they lie in the module" = "Показати функції в порядку їх розташування в модулі";
+"No body" = "Без тіла";
+"No decompiled C for this function." = "Для цієї функції немає декомпільованого C.";
+"Partly reviewed" = "Розібрано частково";
+"Peripherals" = "Периферія";
+"Reading the function…" = "Читання функції…";
+"Recursive call: this function is already on the way here" = "Рекурсивний виклик: ця функція вже є на шляху до цього місця";
+"Review level not recorded" = "Рівень розбору не записано";
+"Show calls" = "Показати виклики";
+"Show every way down to the selected function and what it calls. Press again for the open way alone" = "Показати всі шляхи до вибраної функції та її виклики. Повторне натискання залишає лише відкритий шлях";
+"Show functions" = "Показати функції";
+"Show hex dump" = "Показати дамп";
+"Show items" = "Показати елементи";
+"Show the way down to the open function alone and what it calls. Press again for every way" = "Показати лише шлях до відкритої функції та її виклики. Повторне натискання показує всі шляхи";
+"Stubs" = "Заглушки";
+"The analysis holds no functions." = "У розборі немає функцій.";
+"The code of this function has not been read, and the analysis store cannot give it now." = "Код цієї функції ще не прочитано, а сховище розборів зараз не може його надати.";
+"Too many ways lead here: the list stops at this point" = "Забагато шляхів: список обривається тут";
+"Types" = "Типи";
+"Variables" = "Змінні";
+"What no group of the review holds." = "Усе, що не увійшло до жодної групи розбору.";
+
+/* The Code panel's pane, the web's own words (web-only): the names a screen reader gives the Functions list and the listing, which upstream's tables take from AppKit. */
+"Functions" = "Функції";
+"Instructions" = "Інструкції";

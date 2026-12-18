@@ -1,0 +1,967 @@
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeNodeKind } from "@/core/codeAnalysis/codeNodes";
+import type { CodeLink, CodeToken } from "@/core/codeAnalysis/codeSyntax";
+import { L } from "@/core/localization/localization";
+import {
+  clampNavigatorWidth,
+  keepFunctionOrder,
+  keepNavigatorWidth,
+  keepOnlyOpenWay,
+  keptNavigatorWidth,
+} from "@/ui/code/codeNavigatorSettings";
+import type { CodeFlash, CodePaneController, CRange } from "@/ui/code/codePaneController";
+import {
+  type FunctionGroup,
+  type FunctionOrder,
+  type FunctionRow,
+  type LibrarySection,
+  rowKey,
+} from "@/ui/code/codeReaderState";
+import {
+  type CodeMark,
+  type CodeSegment,
+  isBold,
+  lineOf,
+  lineSegments,
+  lineStarts,
+} from "@/ui/code/codeText";
+import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
+import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
+
+/** A row of the Functions list. */
+const NAVIGATOR_ROW = 22;
+/** A line of the C, and a row of the listing. */
+const CODE_LINE = 17;
+/** Rows drawn beyond the edges of what is on screen, so a scroll does not show a gap. */
+const OVERSCAN = 12;
+/**
+ * The bytes' height under the code.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.hexDumpHeight
+ */
+const DUMP_HEIGHT = 220;
+
+/**
+ * The indent of a level of the call tree, and the deepest level indented.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorIndent
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorLevels
+ */
+const NAVIGATOR_INDENT = 14;
+const NAVIGATOR_LEVELS = 10;
+/**
+ * A group's member stands under the group's name, past its chevron.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.groupMemberIndent
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.disclosureRoom
+ */
+const GROUP_MEMBER_INDENT = 13;
+const DISCLOSURE_ROOM = 17;
+
+/** Whether a click is the one that follows a link: ⌘ on a Mac, Ctrl elsewhere. */
+const isJump = (event: React.MouseEvent): boolean => event.metaKey || event.ctrlKey;
+
+/**
+ * A group's heading.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.title
+ */
+export function groupTitle(group: FunctionGroup): string {
+  switch (group) {
+    case "full":
+      return L("Fully reviewed");
+    case "partial":
+      return L("Partly reviewed");
+    case "decompiled":
+      return L("Decompiler only");
+    case "library":
+      return L("Library functions");
+    case "noBody":
+      return L("No body");
+    case "stub":
+      return L("Stubs");
+    case "unknown":
+      return L("Review level not recorded");
+  }
+}
+
+/** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.title */
+export function sectionTitle(section: LibrarySection): string {
+  switch (section) {
+    case "edk2":
+      return L("EDK2");
+    case "amd":
+      return L("AMD AGESA");
+    case "intel":
+      return L("Intel FSP/RC");
+    case "ite":
+      return L("ITE EC library");
+    case "toolchain":
+      return L("Compiler runtime");
+    case "unrecorded":
+      return L("Kind not recorded");
+  }
+}
+
+/** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.title */
+export function kindTitle(kind: CodeNodeKind): string {
+  switch (kind) {
+    case "type":
+      return L("Types");
+    case "peripheral":
+      return L("Peripherals");
+    case "variable":
+      return L("Variables");
+    case "constant":
+      return L("Constants");
+  }
+}
+
+/**
+ * The order's button: its name and what it does.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.orderChosen
+ */
+function orderButton(
+  order: FunctionOrder,
+  onlyOpenWay: boolean
+): { name: string; tooltip: string } {
+  switch (order) {
+    case "address":
+      return {
+        name: L("By address"),
+        tooltip: L("List the functions in the order they lie in the module"),
+      };
+    case "calls":
+      return {
+        name: L("Call tree"),
+        tooltip: onlyOpenWay
+          ? L(
+              "Show the way down to the open function alone and what it calls. Press again for every way"
+            )
+          : L(
+              "Show every way down to the selected function and what it calls. Press again for the open way alone"
+            ),
+      };
+    case "groups":
+      return {
+        name: L("By group"),
+        tooltip: L("Gather the module's code into the groups the review made"),
+      };
+  }
+}
+
+/** The order's symbol, drawn as the list it lays out. */
+function OrderGlyph({ order, onlyOpenWay }: { order: FunctionOrder; onlyOpenWay: boolean }) {
+  const path =
+    order === "address"
+      ? "M3 4h10M3 8h10M3 12h10"
+      : order === "groups"
+        ? "M2 4h4M8 4h6M4 8h10M4 12h10M2 4v8"
+        : onlyOpenWay
+          ? "M3 3v4h4M7 7v4h4M11 11h2"
+          : "M3 3v10M3 7h5M3 12h5M8 7v4h5";
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** A row of the Functions list as drawn: the row, its key, and its place in the call tree. */
+interface ShownRow {
+  readonly row: FunctionRow;
+  readonly key: string;
+}
+
+/**
+ * The Code panel's pane: the Functions list at the left, the code of the function chosen — the
+ * listing or the C — with its header and the stale banner over it, and the module's bytes under
+ * the dump bar, which folds them away.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView
+ * @upstream-differs the revisions, the marks, the description, the search, the other lists, the
+ * popovers and the bar's comparisons are G141's
+ */
+export function CodePane({
+  controller,
+  dump,
+}: {
+  readonly controller: CodePaneController;
+  /** The module's bytes, drawn under the code. */
+  readonly dump: ReactNode;
+}) {
+  const subscribe = useCallback(
+    (listener: () => void) => controller.subscribe(listener),
+    [controller]
+  );
+  const version = useSyncExternalStore(
+    subscribe,
+    () => controller.version,
+    () => controller.version
+  );
+  const pane = useRef<HTMLDivElement>(null);
+  const [navigatorWidth, setNavigatorWidth] = useState(keptNavigatorWidth);
+  const [showsDump, setShowsDump] = useState(true);
+  const fn = controller.selectedFunction;
+
+  // Back and Forward from the keyboard, while the pane has it.
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+    if (event.key === "[") controller.goBack();
+    else if (event.key === "]") controller.goForward();
+    else return;
+    event.preventDefault();
+  };
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: ⌘[ and ⌘] from whatever in the pane has the keyboard
+    <div
+      ref={pane}
+      className="code-pane"
+      style={{ "--code-navigator-width": `${navigatorWidth}px` } as React.CSSProperties}
+      onKeyDown={onKeyDown}
+    >
+      <CodeNavigator controller={controller} version={version} />
+      <NavigatorDivider
+        width={navigatorWidth}
+        pane={pane}
+        onResize={setNavigatorWidth}
+        onDone={(width) => keepNavigatorWidth(width)}
+      />
+      <div className="code-main">
+        {controller.staleText === undefined ? null : (
+          <div className="code-stale" role="status">
+            {controller.staleText}
+          </div>
+        )}
+        <div className="code-header">
+          <div className="code-history">
+            <button
+              type="button"
+              className="code-history-button"
+              disabled={!controller.canGoBack}
+              title={L("Back")}
+              aria-label={L("Back")}
+              onClick={() => controller.goBack()}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="code-history-button"
+              disabled={!controller.canGoForward}
+              title={L("Forward")}
+              aria-label={L("Forward")}
+              onClick={() => controller.goForward()}
+            >
+              ›
+            </button>
+          </div>
+          <span
+            className="code-title"
+            data-placeholder={
+              fn !== undefined && CodeFunction.hasPlaceholderName(fn) ? "" : undefined
+            }
+          >
+            {fn === undefined
+              ? ""
+              : fn.name === ""
+                ? controller.model.displayAddress(fn.entry)
+                : fn.name}
+          </span>
+          <div className="code-mode">
+            {[false, true].map((showsC) => (
+              <button
+                key={showsC ? "c" : "asm"}
+                type="button"
+                aria-pressed={controller.showsC === showsC}
+                data-chosen={controller.showsC === showsC ? "" : undefined}
+                onClick={() => controller.showDecompiledC(showsC)}
+              >
+                {showsC ? "C" : "ASM"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="code-area">
+          {controller.showsC ? (
+            <CodeCText controller={controller} version={version} />
+          ) : (
+            <CodeListing controller={controller} version={version} />
+          )}
+        </div>
+        <div className="code-dump-bar">
+          <span className="code-dump-bar-work">
+            {controller.isReading ? L("Reading the function…") : ""}
+          </span>
+          <button
+            type="button"
+            className="code-dump-button"
+            aria-pressed={showsDump}
+            title={showsDump ? L("Hide hex dump") : L("Show hex dump")}
+            aria-label={showsDump ? L("Hide hex dump") : L("Show hex dump")}
+            onClick={() => setShowsDump(!showsDump)}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" />
+              <rect x="2" y="9.5" width="12" height="3.5" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+        <div
+          className="code-dump"
+          style={{ height: showsDump ? DUMP_HEIGHT : 0 }}
+          aria-hidden={showsDump ? undefined : true}
+          inert={showsDump ? undefined : true}
+        >
+          {dump}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The divider between the Functions list and the code: dragged, it moves; its width is kept for
+ * the next code panel.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorWidthKey
+ */
+function NavigatorDivider({
+  width,
+  pane,
+  onResize,
+  onDone,
+}: {
+  readonly width: number;
+  readonly pane: React.RefObject<HTMLDivElement | null>;
+  readonly onResize: (width: number) => void;
+  readonly onDone: (width: number) => void;
+}) {
+  const drag = useRef<{ x: number; width: number; last: number } | undefined>(undefined);
+  return (
+    <div
+      className="code-navigator-divider"
+      aria-hidden="true"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { x: event.clientX, width, last: width };
+      }}
+      onPointerMove={(event) => {
+        const start = drag.current;
+        if (start === undefined) return;
+        const next = clampNavigatorWidth(
+          start.width + event.clientX - start.x,
+          pane.current?.clientWidth
+        );
+        start.last = next;
+        onResize(next);
+      }}
+      onPointerUp={() => {
+        const start = drag.current;
+        drag.current = undefined;
+        if (start !== undefined) onDone(start.last);
+      }}
+    />
+  );
+}
+
+/**
+ * The Functions list: by address, as the call tree around the function open, or by the review's
+ * groups; a filter and the three orders under it. A heading opens and shuts in motion.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+ */
+function CodeNavigator({
+  controller,
+  version,
+}: {
+  readonly controller: CodePaneController;
+  readonly version: number;
+}) {
+  const state = controller.state;
+  const scroller = useRef<HTMLDivElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [height, setHeight] = useState(400);
+  const [filter, setFilter] = useState(state.searchText);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
+  const rows = useMemo((): ShownRow[] => {
+    const seen = new Map<string, number>();
+    const shown: ShownRow[] = [];
+    for (let at = 0; at < state.rowCount; at++) {
+      const row = state.functionRow(at);
+      if (row === undefined) continue;
+      const path = row.kind === "function" ? state.callPath(at) : undefined;
+      const base = path === undefined ? rowKey(row) : `p:${path.join(",")}`;
+      const count = seen.get(base) ?? 0;
+      seen.set(base, count + 1);
+      shown.push({ row, key: count === 0 ? base : `${base}#${count}` });
+    }
+    return shown;
+  }, [state, version]);
+  const motion = useTreeMotion(rows, (row) => row.key, spacer, NAVIGATOR_ROW, scroller);
+  const selected = new Set(state.selectedFunctionRows);
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null) return;
+    setHeight(element.clientHeight);
+    const observer = new ResizeObserver(() => setHeight(element.clientHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // The function open is kept on screen in the list.
+  const chosen = state.selectedFunctionRows[0];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on another function, not on a scroll
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null || chosen === undefined) return;
+    const top = chosen * NAVIGATOR_ROW;
+    if (top < element.scrollTop) element.scrollTop = top;
+    else if (top + NAVIGATOR_ROW > element.scrollTop + element.clientHeight) {
+      element.scrollTop = top + NAVIGATOR_ROW - element.clientHeight;
+    }
+  }, [state.function, state.functionOrder]);
+
+  // The addresses stand in a column as wide as the widest.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the functions change with the version
+  const addressWidth = useMemo(
+    () =>
+      controller.model.functions.reduce(
+        (most, fn) => Math.max(most, controller.model.displayAddress(fn.entry).length),
+        0
+      ),
+    [controller, version]
+  );
+  const first = Math.max(0, Math.floor(scrollTop / NAVIGATOR_ROW) - OVERSCAN);
+  const last = Math.min(rows.length, Math.ceil((scrollTop + height) / NAVIGATOR_ROW) + OVERSCAN);
+  const calls = state.functionOrder === "calls" && state.searchText === "";
+
+  const draw = (shown: ShownRow, index: number, exiting: boolean) => {
+    const row = shown.row;
+    let text = "";
+    let detail: string | undefined;
+    let indent = 0;
+    let heading = false;
+    let open: boolean | undefined;
+    let toggle: (() => void) | undefined;
+    let toggleLabel = "";
+    let quiet = false;
+    let bold = false;
+    let address: string | undefined;
+    switch (row.kind) {
+      case "function": {
+        const fn = controller.model.functions[row.index];
+        if (fn === undefined) return null;
+        text = fn.name === "" ? controller.model.displayAddress(fn.entry) : fn.name;
+        quiet = CodeFunction.hasPlaceholderName(fn);
+        detail = fn.nameReason;
+        indent =
+          state.functionOrder === "groups"
+            ? DISCLOSURE_ROOM + GROUP_MEMBER_INDENT * row.level
+            : Math.min(row.level, NAVIGATOR_LEVELS) * NAVIGATOR_INDENT;
+        if (state.functionOrder === "address" && state.searchText === "") {
+          address = controller.model.displayAddress(fn.entry);
+        }
+        const path = calls ? state.callPath(index) : undefined;
+        if (path !== undefined) {
+          bold = state.isOnChosenWay(index);
+          open = state.hasCalls(path) ? state.isExpanded(path) : undefined;
+          toggle = open === undefined ? undefined : () => controller.toggleCalls(path);
+          toggleLabel = open ? L("Hide calls") : L("Show calls");
+          if (state.isRecursiveCall(path)) {
+            text += "  ↺";
+            detail = [detail, L("Recursive call: this function is already on the way here")]
+              .filter((each) => each !== undefined)
+              .join("\n");
+          }
+        }
+        break;
+      }
+      case "group":
+        heading = true;
+        text = `${groupTitle(row.group)} (${state.groupCount(index) ?? 0})`;
+        open = state.isGroupExpanded(row.group);
+        toggleLabel = open ? L("Hide functions") : L("Show functions");
+        break;
+      case "section":
+        heading = true;
+        indent = GROUP_MEMBER_INDENT;
+        text = `${sectionTitle(row.section)} (${state.groupCount(index) ?? 0})`;
+        open = state.isSectionExpanded(row.section);
+        toggleLabel = open ? L("Hide functions") : L("Show functions");
+        break;
+      case "reviewGroup":
+        heading = true;
+        text = `${state.nodes.groups[row.index]?.name ?? ""} (${state.groupCount(index) ?? 0})`;
+        open = state.isReviewGroupExpanded(row.index);
+        toggleLabel = open ? L("Hide items") : L("Show items");
+        break;
+      case "other":
+        heading = true;
+        text = `${L("Other")} (${state.groupCount(index) ?? 0})`;
+        detail = L("What no group of the review holds.");
+        open = state.isOtherExpanded;
+        toggleLabel = open ? L("Hide items") : L("Show items");
+        break;
+      case "nodeKind":
+        heading = true;
+        text = `${kindTitle(row.nodeKind)} (${state.groupCount(index) ?? 0})`;
+        open = state.isKindExpanded(row.nodeKind);
+        toggleLabel = open ? L("Hide items") : L("Show items");
+        break;
+      case "node":
+        text = state.nodes.nodes[row.index]?.name ?? "";
+        indent = DISCLOSURE_ROOM;
+        break;
+      case "callsCut":
+        text = L("Too many ways lead here: the list stops at this point");
+        quiet = true;
+        break;
+    }
+    if (heading) toggle = () => controller.chooseRow(index);
+    const shownOpen = open;
+    return (
+      // biome-ignore lint/a11y/useKeyWithClickEvents: the list is chosen from with the pointer; the keys move in the code
+      <div
+        key={exiting ? `exit:${shown.key}` : shown.key}
+        className="code-navigator-row"
+        role="treeitem"
+        tabIndex={-1}
+        aria-selected={selected.has(index)}
+        aria-expanded={shownOpen}
+        data-selected={!exiting && selected.has(index) ? "" : undefined}
+        data-heading={heading ? "" : undefined}
+        data-quiet={quiet ? "" : undefined}
+        data-bold={bold ? "" : undefined}
+        data-open-place={calls && state.isOpenPlace(index) ? "" : undefined}
+        {...(exiting
+          ? { "data-motion": "under", "data-motion-exit": "", "aria-hidden": true }
+          : { [ROW_KEY_ATTRIBUTE]: shown.key })}
+        style={{ top: index * NAVIGATOR_ROW }}
+        title={detail}
+        onClick={() => {
+          if (row.kind === "callsCut") return;
+          controller.chooseRow(index);
+        }}
+      >
+        <span className="code-navigator-indent" style={{ width: indent }} />
+        {shownOpen === undefined ? (
+          calls && row.kind === "function" ? (
+            <span className="code-navigator-twist" />
+          ) : null
+        ) : (
+          <button
+            type="button"
+            className="code-navigator-twist"
+            tabIndex={-1}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            onClick={(event) => {
+              event.stopPropagation();
+              toggle?.();
+            }}
+          >
+            <DisclosureChevron open={shownOpen} />
+          </button>
+        )}
+        {address === undefined ? null : <span className="code-navigator-address">{address}</span>}
+        <span className="code-navigator-name">{text}</span>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className="code-navigator"
+      style={{ "--code-address-width": `${addressWidth}ch` } as React.CSSProperties}
+    >
+      <div
+        ref={scroller}
+        className="code-navigator-list"
+        role="tree"
+        aria-label={L("Functions")}
+        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      >
+        <div
+          ref={spacer}
+          className="code-navigator-spacer"
+          style={{
+            height: Math.max(
+              rows.length * NAVIGATOR_ROW,
+              exitingExtent(motion.exiting, NAVIGATOR_ROW)
+            ),
+          }}
+        >
+          {motion.exiting.map((gone) => draw(gone.row, gone.index, true))}
+          {rows.slice(first, last).map((shown, offset) => draw(shown, first + offset, false))}
+        </div>
+      </div>
+      <div className="code-navigator-foot">
+        <input
+          type="search"
+          className="code-navigator-filter"
+          placeholder={L("Filter")}
+          aria-label={L("Filter")}
+          value={filter}
+          onChange={(event) => {
+            setFilter(event.target.value);
+            controller.filter(event.target.value);
+          }}
+        />
+        <div className="code-order">
+          {(["address", "calls", "groups"] as const).map((order) => {
+            const words = orderButton(order, state.showsOnlyOpenWay);
+            const chosen = state.functionOrder === order;
+            return (
+              <button
+                key={order}
+                type="button"
+                aria-pressed={chosen}
+                data-chosen={chosen ? "" : undefined}
+                aria-label={words.name}
+                title={words.tooltip === "" ? words.name : words.tooltip}
+                onClick={() => {
+                  // The call tree's button, pressed again, goes round its two forms.
+                  if (order === "calls" && chosen) {
+                    const only = !state.showsOnlyOpenWay;
+                    keepOnlyOpenWay(only);
+                    controller.setShowsOnlyOpenWay(only);
+                    return;
+                  }
+                  keepFunctionOrder(order);
+                  controller.setFunctionOrder(order);
+                }}
+              >
+                <OrderGlyph order={order} onlyOpenWay={state.showsOnlyOpenWay} />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Keeps a scroller's height in step with its box. */
+function useHeight(element: React.RefObject<HTMLElement | null>): number {
+  const [height, setHeight] = useState(400);
+  useLayoutEffect(() => {
+    const box = element.current;
+    if (box === null) return;
+    setHeight(box.clientHeight);
+    const observer = new ResizeObserver(() => setHeight(box.clientHeight));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [element]);
+  return height;
+}
+
+/** Brings line `line` into view in a scroller of lines `CODE_LINE` high. */
+function revealLine(element: HTMLElement, line: number): void {
+  const top = line * CODE_LINE;
+  if (top < element.scrollTop) element.scrollTop = Math.max(0, top - CODE_LINE * 2);
+  else if (top + CODE_LINE > element.scrollTop + element.clientHeight) {
+    element.scrollTop = top + CODE_LINE * 3 - element.clientHeight;
+  }
+}
+
+/** The runs of a line, as spans: coloured by kind, a link followed with ⌘ or Ctrl. */
+function Segments({
+  segments,
+  onFollow,
+}: {
+  readonly segments: readonly CodeSegment[];
+  readonly onFollow: (link: CodeLink, token: CRange) => void;
+}) {
+  return segments.map((segment) => (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a link in code, followed with the pointer as in an editor
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard moves through the code by line
+    <span
+      key={segment.start}
+      className="code-token"
+      data-kind={segment.kind}
+      data-bold={isBold(segment.kind) ? "" : undefined}
+      data-link={segment.link === undefined ? undefined : ""}
+      data-spaced-comma={segment.spacedComma ? "" : undefined}
+      data-marks={segment.marks.length === 0 ? undefined : segment.marks.join(" ")}
+      onClick={
+        segment.link === undefined
+          ? undefined
+          : (event) => {
+              const link = segment.link;
+              const token = segment.token;
+              if (!isJump(event) || link === undefined || token === undefined) return;
+              event.preventDefault();
+              onFollow(link, token);
+            }
+      }
+    >
+      {segment.text}
+    </span>
+  ));
+}
+
+/** The flash's mark over a range of the C, named by its serial so a new one plays again. */
+const flashMark = (flash: CodeFlash | undefined): CodeMark | undefined =>
+  flash?.kind === "c"
+    ? { name: "flash", start: flash.range.start, length: flash.range.length }
+    : undefined;
+
+/**
+ * The decompiled C of the function open: its lines drawn while on screen, its names in their
+ * colours, a call or a global followed with ⌘-click.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateC
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC
+ * @upstream-differs a click without ⌘ marks nothing yet: the highlighting of a name and its
+ * popover are G141's
+ */
+function CodeCText({
+  controller,
+  version,
+}: {
+  readonly controller: CodePaneController;
+  readonly version: number;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const height = useHeight(scroller);
+  const [scrollTop, setScrollTop] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the text changes with the version
+  const shown = useMemo(() => controller.cText(), [controller, version]);
+  const text = shown.text;
+  const tokens = useMemo(
+    () => (shown.kind === "code" ? controller.drawnCTokens(shown.tokens) : []),
+    [shown, controller]
+  );
+  const starts = useMemo(() => lineStarts(text), [text]);
+  const widest = useMemo(
+    () =>
+      starts.reduce(
+        (most, start, at) => Math.max(most, (starts[at + 1] ?? text.length + 1) - start),
+        0
+      ),
+    [starts, text]
+  );
+  const flash = controller.lastFlash?.kind === "c" ? controller.lastFlash : undefined;
+  const selection = controller.cSelection;
+  const marks: CodeMark[] = [];
+  if (selection !== undefined) marks.push({ name: "selected", ...selection });
+  const flashed = flashMark(flash);
+  if (flashed !== undefined) marks.push(flashed);
+
+  // The line at the top of the C, which the workspace keeps for each function.
+  useEffect(() => {
+    controller.readTopLine = () => {
+      const element = scroller.current;
+      return element === null ? undefined : Math.floor(element.scrollTop / CODE_LINE);
+    };
+    return () => {
+      controller.readTopLine = undefined;
+    };
+  }, [controller]);
+
+  // Another function opens where it was left; a function arrived at shows the place flashed.
+  const fn = controller.state.function;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on another function or its code read
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null) return;
+    element.scrollTop = (controller.topLineOfShownFunction ?? 0) * CODE_LINE;
+    setScrollTop(element.scrollTop);
+  }, [fn, shown.kind]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on a new flash or selection
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    const range = flash?.range ?? selection;
+    if (element === null || range === undefined) return;
+    revealLine(element, lineOf(starts, range.start));
+    setScrollTop(element.scrollTop);
+  }, [flash?.serial, selection?.start, fn]);
+
+  if (shown.kind === "message") {
+    return <div className="code-message">{text}</div>;
+  }
+  const first = Math.max(0, Math.floor(scrollTop / CODE_LINE) - OVERSCAN);
+  const last = Math.min(starts.length, Math.ceil((scrollTop + height) / CODE_LINE) + OVERSCAN);
+  const follow = (link: CodeLink, token: CRange) =>
+    // A link to data selects its bytes and moves the code nowhere: Back has no mark to return to.
+    controller.follow(link, false, link.kind === "bytes" ? undefined : token);
+  return (
+    <div
+      ref={scroller}
+      className="code-c"
+      // The C takes the keyboard, so ⌘[ and ⌘] reach the pane.
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the code is read with the keyboard
+      tabIndex={0}
+      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+    >
+      <div
+        className="code-c-spacer"
+        style={{ height: starts.length * CODE_LINE, width: `calc(${widest}ch + 24px)` }}
+      >
+        {starts.slice(first, last).map((start, offset) => {
+          const line = first + offset;
+          const end = (starts[line + 1] ?? text.length + 1) - 1;
+          const flashedHere =
+            flashed !== undefined &&
+            flashed.start < end + 1 &&
+            flashed.start + flashed.length > start;
+          return (
+            <div
+              key={flashedHere ? `${line}:${flash?.serial}` : line}
+              className="code-c-line"
+              style={{ top: line * CODE_LINE }}
+            >
+              <Segments
+                segments={lineSegments(text, start, end, tokens, marks, true)}
+                onFollow={follow}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The assembly of the function open, a row an instruction: where it is in the module, its bytes,
+ * its mnemonic and operands. A click selects the instruction and its bytes; ⌘-click on an
+ * operand follows it; the arrows move the instruction.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+ * @upstream Packages/CodeView/Sources/CodeView/CodeListingViews.swift#CodeListingTableView
+ */
+function CodeListing({
+  controller,
+  version,
+}: {
+  readonly controller: CodePaneController;
+  readonly version: number;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const height = useHeight(scroller);
+  const [scrollTop, setScrollTop] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
+  const rows = useMemo(() => controller.listing(), [controller, version]);
+  const selectedRow = controller.state.selectedRow;
+  const flash = controller.lastFlash?.kind === "row" ? controller.lastFlash : undefined;
+  const widest = useMemo(
+    () => rows.reduce((most, row) => Math.max(most, row.text.length), 0),
+    [rows]
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on another instruction or a flash
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null || selectedRow === undefined) return;
+    revealLine(element, selectedRow);
+    setScrollTop(element.scrollTop);
+  }, [selectedRow, flash?.serial, controller.state.function]);
+
+  const move = (row: number) => {
+    const line = rows[Math.min(Math.max(row, 0), rows.length - 1)];
+    if (line !== undefined) controller.selectInstruction(line.global);
+  };
+  const page = Math.max(1, Math.floor(height / CODE_LINE) - 1);
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const at = selectedRow ?? 0;
+    const to =
+      event.key === "ArrowDown"
+        ? at + 1
+        : event.key === "ArrowUp"
+          ? at - 1
+          : event.key === "PageDown"
+            ? at + page
+            : event.key === "PageUp"
+              ? at - page
+              : event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? rows.length - 1
+                  : undefined;
+    if (to === undefined) return;
+    event.preventDefault();
+    move(to);
+  };
+
+  const first = Math.max(0, Math.floor(scrollTop / CODE_LINE) - OVERSCAN);
+  const last = Math.min(rows.length, Math.ceil((scrollTop + height) / CODE_LINE) + OVERSCAN);
+  return (
+    <div
+      ref={scroller}
+      className="code-listing"
+      role="listbox"
+      aria-label={L("Instructions")}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+    >
+      <div
+        className="code-c-spacer"
+        style={{ height: rows.length * CODE_LINE, width: `calc(${widest}ch + 24px)` }}
+      >
+        {rows.slice(first, last).map((row, offset) => {
+          const index = first + offset;
+          const flashed = flash?.row === index;
+          return (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the listing takes the arrows itself
+            <div
+              key={flashed ? `${index}:${flash?.serial}` : index}
+              className="code-listing-row"
+              role="option"
+              tabIndex={-1}
+              aria-selected={selectedRow === index}
+              data-selected={selectedRow === index ? "" : undefined}
+              data-flash={flashed ? "" : undefined}
+              style={{ top: index * CODE_LINE }}
+              onClick={(event) => {
+                if (isJump(event)) return;
+                move(index);
+              }}
+            >
+              <Segments
+                segments={lineSegments(row.text, 0, row.text.length, row.tokens as CodeToken[])}
+                onFollow={(link) => controller.follow(link)}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** For a test: the runs of the C's every line, as the pane would draw them. */
+export function drawnCLines(controller: CodePaneController): CodeSegment[][] {
+  const shown = controller.cText();
+  if (shown.kind !== "code") return [];
+  const tokens = controller.drawnCTokens(shown.tokens);
+  const starts = lineStarts(shown.text);
+  return starts.map((start, line) =>
+    lineSegments(
+      shown.text,
+      start,
+      (starts[line + 1] ?? shown.text.length + 1) - 1,
+      tokens,
+      [],
+      true
+    )
+  );
+}

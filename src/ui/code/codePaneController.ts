@@ -155,6 +155,13 @@ export class CodePaneController {
   private readonly kept: Omit<CodeScreenState, "manifest">;
   private readonly listeners = new Set<() => void>();
   private disposed = false;
+  /**
+   * Reads the line at the top of the C on screen, counted from zero: the view's, once it is
+   * drawn.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.currentTopLine
+   */
+  readTopLine: (() => number | undefined) | undefined;
   /** Counts the changes, for a view that follows them. */
   version = 0;
 
@@ -169,6 +176,7 @@ export class CodePaneController {
     this.manifest = manifest;
     this.seams = seams;
     this.kept = kept;
+    this.readTopLine = seams.currentTopLine;
     this.state = new CodeReaderState(model);
     // The order the last code panel was read in, before the first list is drawn.
     if (order?.order !== undefined) this.state.showOrder(order.order);
@@ -867,7 +875,7 @@ export class CodePaneController {
     const lines = { ...this.topLines };
     const index = this.state.function;
     const fn = index === undefined ? undefined : this.model.functions[index];
-    const line = this.showsC ? this.seams.currentTopLine?.() : undefined;
+    const line = this.showsC ? this.readTopLine?.() : undefined;
     if (
       index !== undefined &&
       fn !== undefined &&
@@ -894,7 +902,7 @@ export class CodePaneController {
   private keepTopLine(previous: number | undefined, next: number): void {
     if (previous === undefined || previous === next || this.model.isPending(previous)) return;
     const fn = this.model.functions[previous];
-    const line = this.showsC ? this.seams.currentTopLine?.() : undefined;
+    const line = this.showsC ? this.readTopLine?.() : undefined;
     if (fn !== undefined && line !== undefined) this.topLines[fn.entry.description] = line;
   }
 

@@ -2139,3 +2139,48 @@
 "This module has a stored code analysis, not reviewed; Open with Code on its image opens it" = "У модуля есть сохранённый анализ Ghidra, модуль ещё не разобран; «Открыть с кодом» на его образе открывает анализ.";
 "This module's code analysis is fully reviewed; Open with Code on its image opens it" = "Модуль полностью разобран; «Открыть с кодом» на его образе открывает анализ.";
 "This panel reads the module's stored code analysis. Its bytes are a read-only snapshot." = "Панель показывает сохранённый анализ кода модуля. Её байты — снимок только для чтения.";
+
+/* The Code panel's pane: the Functions list, the code and the dump's bar (CodePaneView, M14 stage 7d, G140), copied word for word from upstream. */
+"AMD AGESA" = "AMD AGESA";
+"By address" = "По адресу";
+"By group" = "По группам";
+"Call tree" = "Дерево вызовов";
+"Compiler runtime" = "Среда выполнения компилятора";
+"Constants" = "Константы";
+"Decompiler only" = "Только декомпилятор";
+"EDK2" = "EDK2";
+"Fully reviewed" = "Разобрана полностью";
+"Gather the module's code into the groups the review made" = "Собрать код модуля в группы, заданные при разборе";
+"Hide calls" = "Свернуть вызовы";
+"Hide functions" = "Свернуть функции";
+"Hide hex dump" = "Скрыть дамп";
+"Hide items" = "Скрыть элементы";
+"ITE EC library" = "Библиотека ITE для EC";
+"Intel FSP/RC" = "Intel FSP/RC";
+"Kind not recorded" = "Категория не записана";
+"Library functions" = "Библиотечные функции";
+"List the functions in the order they lie in the module" = "Перечислить функции в порядке их расположения в модуле";
+"No body" = "Без тела";
+"No decompiled C for this function." = "Для этой функции нет декомпилированного C.";
+"Partly reviewed" = "Разобрана частично";
+"Peripherals" = "Периферия";
+"Reading the function…" = "Чтение функции…";
+"Recursive call: this function is already on the way here" = "Рекурсивный вызов: эта функция уже есть на пути сюда";
+"Review level not recorded" = "Уровень разбора не записан";
+"Show calls" = "Показать вызовы";
+"Show every way down to the selected function and what it calls. Press again for the open way alone" = "Показать все пути к выбранной функции и то, что она вызывает. Повторное нажатие оставит только открытый путь";
+"Show functions" = "Показать функции";
+"Show hex dump" = "Показать дамп";
+"Show items" = "Показать элементы";
+"Show the way down to the open function alone and what it calls. Press again for every way" = "Показать только путь к открытой функции и то, что она вызывает. Повторное нажатие покажет все пути";
+"Stubs" = "Заглушки";
+"The analysis holds no functions." = "В разборе нет функций.";
+"The code of this function has not been read, and the analysis store cannot give it now." = "Код этой функции ещё не прочитан, и хранилище анализа не может выдать его сейчас.";
+"Too many ways lead here: the list stops at this point" = "Слишком много путей: список обрывается здесь";
+"Types" = "Типы";
+"Variables" = "Переменные";
+"What no group of the review holds." = "Всё, что не вошло ни в одну группу разбора.";
+
+/* The Code panel's pane, the web's own words (web-only): the names a screen reader gives the Functions list and the listing, which upstream's tables take from AppKit. */
+"Functions" = "Функции";
+"Instructions" = "Инструкции";

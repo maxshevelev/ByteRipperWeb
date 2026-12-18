@@ -8266,3 +8266,400 @@ body[data-pulling-panel] * {
 .cpuid-lookup-source a {
   color: var(--accent);
 }
+
+/* ---------------------------------------------------------------------------
+   The Code panel's pane (CodePane, upstream CodePaneView): the Functions list
+   at the left, the code over the module's bytes at the right.
+   --------------------------------------------------------------------------- */
+
+.code-pane {
+  display: grid;
+  grid-template-columns: var(--code-navigator-width, 340px) 5px minmax(320px, 1fr);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.code-navigator {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+}
+
+.code-navigator-list {
+  overflow: auto;
+  min-height: 0;
+  outline: none;
+}
+
+.code-navigator-spacer {
+  position: relative;
+  isolation: isolate;
+}
+
+.code-navigator-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 0 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: default;
+  background: var(--surface);
+  outline: none;
+}
+
+.code-navigator-row[data-motion="under"] {
+  z-index: -1;
+}
+
+.code-navigator-row[data-selected] {
+  background: var(--selection-strong);
+  color: var(--selection-strong-text);
+}
+
+.code-navigator-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The call tree: the place being read and the way down to it read bold. */
+.code-navigator-row[data-bold] .code-navigator-name {
+  font-weight: 600;
+}
+
+/* A heading — a group, a library kind, Other — reads as a heading. */
+.code-navigator-row[data-heading] {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Ghidra's FUN_ placeholder reads quieter than a name the evidence gave. */
+.code-navigator-row[data-quiet]:not([data-selected]) {
+  color: var(--text-muted);
+}
+
+.code-navigator-indent {
+  flex: none;
+}
+
+.code-navigator-twist {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.code-navigator-address {
+  flex: none;
+  min-width: var(--code-address-width, 0);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: 8px;
+}
+
+.code-navigator-row[data-selected] .code-navigator-address {
+  color: inherit;
+}
+
+.code-navigator-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--border);
+}
+
+.code-navigator-filter {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.code-order,
+.code-mode {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.code-order button,
+.code-mode button {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.code-order button + button,
+.code-mode button + button {
+  border-left: 1px solid var(--border);
+}
+
+/* The order and the side in front wear the accent. */
+.code-order button[data-chosen],
+.code-mode button[data-chosen] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.code-navigator-divider {
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.code-main {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "stale" "header" "code" "bar" "dump";
+  min-height: 0;
+  min-width: 0;
+}
+
+/* The analysis is of other bytes than the module's now: said over the code. */
+.code-stale {
+  grid-area: stale;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: var(--semantic-caution);
+  color: #000;
+}
+
+.code-header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.code-history {
+  display: inline-flex;
+  flex: none;
+}
+
+.code-history-button {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 5px;
+}
+
+.code-history-button:disabled {
+  color: var(--text-faint);
+}
+
+.code-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 12px;
+  user-select: text;
+}
+
+.code-title[data-placeholder] {
+  color: var(--text-muted);
+}
+
+.code-area {
+  grid-area: code;
+  position: relative;
+  min-height: 0;
+  display: grid;
+}
+
+.code-c,
+.code-listing {
+  overflow: auto;
+  min-height: 0;
+  outline: none;
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.code-c-spacer {
+  position: relative;
+  min-width: 100%;
+}
+
+.code-c-line,
+.code-listing-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 17px;
+  padding-left: 8px;
+  white-space: pre;
+}
+
+.code-listing-row {
+  cursor: default;
+  outline: none;
+}
+
+/* The instruction the reader is at wears the C's current-line colour, not the
+   accent: its tokens keep their colours on it. */
+.code-listing-row[data-selected] {
+  background: var(--code-current-line);
+}
+
+.code-listing:focus .code-listing-row[data-selected] {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.code-message {
+  padding: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.code-token[data-kind="keyword"],
+.code-token[data-kind="mnemonic"] {
+  color: var(--code-keyword);
+}
+.code-token[data-kind="type"] {
+  color: var(--code-type);
+}
+.code-token[data-kind="function"],
+.code-token[data-kind="pcode"] {
+  color: var(--row-mark-code);
+}
+.code-token[data-kind="global"],
+.code-token[data-kind="label"] {
+  color: var(--code-global);
+}
+.code-token[data-kind="register"] {
+  color: var(--code-register);
+}
+.code-token[data-kind="constant"] {
+  color: var(--code-number);
+}
+.code-token[data-kind="string"] {
+  color: var(--code-string);
+}
+.code-token[data-kind="comment"] {
+  color: var(--code-comment);
+}
+.code-token[data-kind="address"] {
+  color: var(--text-muted);
+}
+.code-token[data-kind="bytes"] {
+  color: var(--text-faint);
+}
+.code-token[data-kind="note"] {
+  color: var(--zone-agent);
+}
+.code-token[data-kind="personNote"] {
+  color: var(--zone-person);
+}
+
+.code-token[data-bold] {
+  font-weight: 700;
+}
+
+/* Ghidra's printer sets a comma hard against what follows it: set apart as a
+   space would, the text keeping its offsets. */
+.code-token[data-spaced-comma] {
+  margin-right: 1ch;
+}
+
+/* A link underlines under the pointer with ⌘ or Ctrl, which is what follows it. */
+.code-token[data-link]:hover {
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.code-token[data-marks~="selected"] {
+  background: var(--selection);
+}
+
+/* The place arrived at, flashed as the find indicator flashes. */
+.code-token[data-marks~="flash"],
+.code-listing-row[data-flash] {
+  animation: code-flash 0.9s ease-in forwards;
+}
+
+@keyframes code-flash {
+  from {
+    background: var(--find-indicator);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-token[data-marks~="flash"],
+  .code-listing-row[data-flash] {
+    animation: none;
+  }
+}
+
+.code-dump-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 8px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.code-dump-bar-work {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code-dump-button {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  padding: 2px;
+  display: inline-flex;
+}
+
+.code-dump-button[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.code-dump {
+  grid-area: dump;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+}
