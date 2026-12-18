@@ -2057,3 +2057,32 @@
 "The copy of the analyses on this PC could not be read or written." = "Die Kopie der Analysen auf diesem PC konnte nicht gelesen oder geschrieben werden.";
 "The analyses could not be copied: %1$@" = "Die Analysen konnten nicht kopiert werden: %1$@";
 "The system offers no encryption to keep the token with." = "Das System bietet keine Verschlüsselung, mit der das Token gespeichert werden kann.";
+
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The switches of its Display group and the review agents' block are left out until what they change is ported. */
+"Code Analysis" = "Codeanalyse";
+"Code analyses are kept:" = "Codeanalysen liegen:";
+"On an analysis server" = "Auf einem Analyseserver";
+"A server is shared: every PC that names it reads the same analyses." = "Ein Server ist gemeinsam: Alle PCs, die ihn angeben, lesen dieselben Analysen.";
+"Server:" = "Server:";
+"Token:" = "Token:";
+"Connect" = "Verbinden";
+"The analysis server's address, as http://host:port" = "Die Adresse des Analyseservers in der Form http://host:port";
+"The token made on the server by byteripper-server token add" = "Das Token, das byteripper-server token add auf dem Server erzeugt hat";
+"Keep the analyses on this server and read them from it" = "Die Analysen auf diesem Server speichern und von dort lesen";
+"An empty token field keeps the token already stored." = "Bleibt das Token-Feld leer, gilt das bereits gespeicherte Token.";
+"Kept on this PC" = "Auf diesem PC gespeichert";
+"Connecting to the analysis server…" = "Verbindung mit dem Analyseserver …";
+"Connected. Analyses are read from the server and follow it." = "Verbunden. Die Analysen werden vom Server gelesen und folgen ihm.";
+"%1$@ What this PC has read is shown." = "%1$@ Gezeigt wird, was dieser PC bereits gelesen hat.";
+"The server cannot be reached; what this PC has read is shown. %1$@" = "Der Server ist nicht erreichbar; gezeigt wird, was dieser PC bereits gelesen hat. %1$@";
+"This analysis server sends no heartbeat, so a lost connection shows late: %1$@" = "Dieser Analyseserver sendet kein Signal, daher wird ein Verbindungsverlust erst verspätet erkannt: %1$@";
+"The analysis server's heartbeat is late: %1$@" = "Das Signal des Analyseservers verspätet sich: %1$@";
+"The analysis server is available: %1$@" = "Der Analyseserver ist erreichbar: %1$@";
+"The analysis server is not available. %1$@" = "Der Analyseserver ist nicht erreichbar. %1$@";
+
+/* Settings ▸ Code Analysis, the web's own words (web-only): the choice of no analysis server, where upstream keeps the analyses on this Mac — the shell keeps no store of its own. And the cloud's tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
+"Nowhere" = "Nirgends";
+"No analysis server is chosen: there are no code analyses to read." = "Es ist kein Analyseserver gewählt; Codeanalysen sind daher nicht verfügbar.";
+"This analysis server sends no heartbeat, so a lost connection shows late." = "Dieser Analyseserver sendet kein Signal, daher wird ein Verbindungsverlust erst verspätet erkannt.";
+"The analysis server's heartbeat is late." = "Das Signal des Analyseservers verspätet sich.";
+"The analysis server is available." = "Der Analyseserver ist erreichbar.";

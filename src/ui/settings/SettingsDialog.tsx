@@ -13,6 +13,7 @@ import { friendlySize } from "@/core/text/byteSize";
 import { inDesktopShell } from "@/platform/desktop/desktopFiles";
 import { WORD_SIZES, wordSizeTitle } from "@/render/hexGrid/hexLayout";
 import { agentService } from "@/state/agent/agentService";
+import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   APP_THEMES,
   FONT_SIZE_RANGE,
@@ -50,6 +51,7 @@ import {
 import { Dialog } from "@/ui/dialogs/Dialog";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { AgentTab } from "@/ui/settings/AgentTab";
+import { CodeAnalysisTab } from "@/ui/settings/CodeAnalysisTab";
 import { FavoritesTab } from "@/ui/settings/FavoritesTab";
 import { monospacedFontFamilies } from "@/ui/settings/fontFamilies";
 import { ShortcutsTab } from "@/ui/settings/ShortcutsTab";
@@ -61,7 +63,14 @@ import {
   snapRowHeightScale,
 } from "@/ui/settings/settingsText";
 
-export type SettingsTab = "general" | "view" | "shortcuts" | "textDecoding" | "favorites" | "agent";
+export type SettingsTab =
+  | "general"
+  | "view"
+  | "shortcuts"
+  | "textDecoding"
+  | "favorites"
+  | "agent"
+  | "codeAnalysis";
 
 /**
  * The tabs, in upstream's toolbar order, built when the dialog is drawn. File
@@ -83,6 +92,13 @@ const tabs = (): readonly { readonly id: SettingsTab; readonly label: string }[]
   { id: "favorites", label: L("Search Patterns") },
   // Only where the shell can serve one: the desktop build (Design/PORT_AGENT.md).
   ...(agentService.isAvailable ? [{ id: "agent" as const, label: L("Agent") }] : []),
+  // Only where the shell runs the code-analysis client: the desktop build
+  // (Design/CODE_ANALYSIS_CLIENT.md). A browser has no analysis server to choose.
+  // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisItemID
+  // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisController
+  ...(codeAnalysisStore.getSnapshot().available
+    ? [{ id: "codeAnalysis" as const, label: L("Code Analysis") }]
+    : []),
 ];
 
 export interface SettingsDialogProps {
@@ -127,8 +143,9 @@ export interface SettingsDialogProps {
  * @upstream-differs a <dialog> with a tab strip: Escape closes it natively, and it sizes to the tab it shows
  */
 export function SettingsDialog({ open, onClose, tab: requested }: SettingsDialogProps) {
-  // Settings opens on General, as the system's own settings windows do.
-  const [tab, setTab] = useState<SettingsTab>("general");
+  // Settings opens on General, as the system's own settings windows do — or on the tab its opener
+  // names, from the first frame.
+  const [tab, setTab] = useState<SettingsTab>(requested ?? "general");
 
   useEffect(() => {
     if (open && requested !== undefined) setTab(requested);
@@ -171,6 +188,9 @@ export function SettingsDialog({ open, onClose, tab: requested }: SettingsDialog
           {tab === "textDecoding" ? <TextDecodingTab /> : null}
           {tab === "favorites" ? <FavoritesTab /> : null}
           {tab === "agent" ? <AgentTab /> : null}
+          {tab === "codeAnalysis" && codeAnalysisStore.getSnapshot().available ? (
+            <CodeAnalysisTab />
+          ) : null}
         </div>
       ) : null}
     </Dialog>

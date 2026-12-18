@@ -17,6 +17,7 @@ import {
 import { agentService } from "@/state/agent/agentService";
 import { editBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarkAt, bookmarksStore, marksFor } from "@/state/bookmarksStore";
+import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import { showCpuidLookup } from "@/state/cpuidLookupStore";
 import { diffStore } from "@/state/diffStore";
 import { editStore, noteDocumentChanged } from "@/state/editStore";
@@ -78,6 +79,7 @@ import { TOOLS } from "@/tools/registry";
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
 import { activateTool } from "@/ui/shell/activateTool";
 import { pasteFromClipboard } from "@/ui/shell/clipboardCommands";
+import { codeServerToolbarState } from "@/ui/shell/codeServerIndicator";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
 import { desktopBridge, publishNativeMenu, publishNativeMenuState } from "@/ui/shell/desktopMenu";
 import { helpMenuEntries } from "@/ui/shell/helpMenu";
@@ -148,6 +150,7 @@ export function Toolbar({
   onToggleFind,
   onClose,
   onSettings,
+  onCodeAnalysisSettings,
   navigation,
 }: {
   readonly onOpen: (into?: SlotId, placement?: OpenPanePlacement) => void;
@@ -187,10 +190,18 @@ export function Toolbar({
   readonly onToggleFind: () => void;
   readonly onClose: () => void;
   readonly onSettings: () => void;
+  /**
+   * Settings on the Code Analysis tab: what the analysis server's cloud opens.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showCodeAnalysisSettings
+   */
+  readonly onCodeAnalysisSettings: () => void;
   /** Where difference navigation has somewhere to go from the active caret. */
   readonly navigation: ToolbarContext["navigation"];
 }) {
   const state = useStore(workspaceStore);
+  // The analysis server's cloud, while the shell's client has a server to speak of.
+  const server = codeServerToolbarState(useStore(codeAnalysisStore));
   // The toggle and its label mean the map of whatever is in front.
   const minimap = frontMap(useStore(minimapStore));
   const tools = useStore(toolController);
@@ -1140,7 +1151,8 @@ export function Toolbar({
     bothOpen,
     identical.current,
     agent.running || agent.failure !== undefined,
-    desktopOwnWindows() !== undefined
+    desktopOwnWindows() !== undefined,
+    server !== undefined
   )) {
     const count = seen.get(id) ?? 0;
     seen.set(id, count + 1);
@@ -1163,6 +1175,7 @@ export function Toolbar({
     nextDifference: toolbarItemEnabled("nextDifference", context),
     unseenNotes,
     agent: agentToolbarState(agent, agentPanelIsUp(state)),
+    server,
     layout: {
       label: layoutOffer.label,
       toolTip: layoutOffer.toolTip,
@@ -1193,6 +1206,8 @@ export function Toolbar({
         return onNavigate("difference", 1);
       case "agent":
         return agentService.toggleWindow();
+      case "codeAnalysisSettings":
+        return onCodeAnalysisSettings();
       case "paneLayout":
         return setLayout(layoutOffer.next);
       case "toggleMinimap":
@@ -1284,12 +1299,16 @@ const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
 export function AppTabToolbar({
   kind,
   onSettings,
+  onCodeAnalysisSettings,
 }: {
   readonly kind: "notes" | "agent" | "cpuid";
   /** Settings…, which the page shows. */
   readonly onSettings: () => void;
+  /** Settings on the Code Analysis tab, which the analysis server's cloud opens. */
+  readonly onCodeAnalysisSettings: () => void;
 }) {
   const agent = useStore(agentService.store);
+  const server = codeServerToolbarState(useStore(codeAnalysisStore));
   useStore(settingsStore);
   const unseenNotes = useStore(agentAnnotationStore).unseen.size;
   const typing = useStore(textFocusStore).field !== undefined;
@@ -1409,7 +1428,11 @@ export function AppTabToolbar({
     publishMenuCommands("page", rows);
   });
   const actions = new Map<string, () => void>();
-  const items = appTabToolbarItems(agent.running || agent.failure !== undefined, notes).map(
+  const items = appTabToolbarItems(
+    agent.running || agent.failure !== undefined,
+    notes,
+    server !== undefined
+  ).map(
     ({ id, enabled }, index): ToolbarStateItem => ({ id, key: `${id}${index}`, disabled: !enabled })
   );
   const toolbar: ToolbarState = {
@@ -1424,12 +1447,14 @@ export function AppTabToolbar({
     nextDifference: false,
     unseenNotes,
     agent: agentToolbarState(agent, false),
+    server,
     layout: { label: "", toolTip: "", stacked: false },
     minimap: false,
   };
   const run: RunToolbar = (command, arg) => {
     recordToolbarCommand(command);
     if (command === "agent") agentService.toggleWindow();
+    else if (command === "codeAnalysisSettings") onCodeAnalysisSettings();
     else if (command === "notes") desktopOwnWindows()?.open("notes");
     else if (command === "back" && notes) notesNavigateBack();
     else if (command === "forward" && notes) notesNavigateForward();

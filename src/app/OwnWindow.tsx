@@ -94,7 +94,11 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
       {/* A tab beside the dumps (upstream's, 2026-12-09): the window's toolbar shows the dumps'
           items while it is the tab in front, what acts on a dump disabled. */}
       {tab && kind !== "help" ? (
-        <AppTabToolbar kind={kind} onSettings={() => setSettings("general")} />
+        <AppTabToolbar
+          kind={kind}
+          onSettings={() => setSettings("general")}
+          onCodeAnalysisSettings={() => setSettings("codeAnalysis")}
+        />
       ) : null}
       {kind === "agent" ? <AgentWindow inTab onSettings={() => setSettings("agent")} /> : null}
       {kind === "cpuid" ? (

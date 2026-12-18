@@ -2056,3 +2056,32 @@
 "The copy of the analyses on this PC could not be read or written." = "Не удалось прочитать или записать копию разборов на этом ПК.";
 "The analyses could not be copied: %1$@" = "Не удалось скопировать разборы: %1$@";
 "The system offers no encryption to keep the token with." = "Система не предоставляет шифрования для хранения токена.";
+
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The switches of its Display group and the review agents' block are left out until what they change is ported. */
+"Code Analysis" = "Разбор кода";
+"Code analyses are kept:" = "Разборы кода хранятся:";
+"On an analysis server" = "На сервере разборов";
+"A server is shared: every PC that names it reads the same analyses." = "Сервер общий: все ПК, в которых он указан, читают одни и те же разборы.";
+"Server:" = "Сервер:";
+"Token:" = "Токен:";
+"Connect" = "Подключить";
+"The analysis server's address, as http://host:port" = "Адрес сервера разборов в виде http://host:port";
+"The token made on the server by byteripper-server token add" = "Токен, который на сервере создала команда byteripper-server token add";
+"Keep the analyses on this server and read them from it" = "Хранить разборы на этом сервере и читать их с него";
+"An empty token field keeps the token already stored." = "Если поле токена пустое, остаётся уже сохранённый токен.";
+"Kept on this PC" = "Сохранён на этом ПК";
+"Connecting to the analysis server…" = "Подключение к серверу разборов…";
+"Connected. Analyses are read from the server and follow it." = "Подключено. Разборы читаются с сервера и обновляются вместе с ним.";
+"%1$@ What this PC has read is shown." = "%1$@ Показано то, что этот ПК уже прочитал.";
+"The server cannot be reached; what this PC has read is shown. %1$@" = "Сервер недоступен; показано то, что этот ПК уже прочитал. %1$@";
+"This analysis server sends no heartbeat, so a lost connection shows late: %1$@" = "Этот сервер разборов не отправляет сигнал, поэтому потеря соединения обнаруживается с задержкой: %1$@";
+"The analysis server's heartbeat is late: %1$@" = "Сигнал сервера разборов запаздывает: %1$@";
+"The analysis server is available: %1$@" = "Сервер разборов доступен: %1$@";
+"The analysis server is not available. %1$@" = "Сервер разборов недоступен. %1$@";
+
+/* Settings ▸ Code Analysis, the web's own words (web-only): the choice of no analysis server, where upstream keeps the analyses on this Mac — the shell keeps no store of its own. And the cloud's tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
+"Nowhere" = "Нигде";
+"No analysis server is chosen: there are no code analyses to read." = "Сервер разборов не выбран, поэтому разборы кода недоступны.";
+"This analysis server sends no heartbeat, so a lost connection shows late." = "Этот сервер разборов не отправляет сигнал, поэтому потеря соединения обнаруживается с задержкой.";
+"The analysis server's heartbeat is late." = "Сигнал сервера разборов запаздывает.";
+"The analysis server is available." = "Сервер разборов доступен.";

@@ -67,8 +67,9 @@ function startPage() {
     // shell the help's own window, which counts the pages it shows, and the Agent, Annotations
     // and CPUID Lookup tabs, whose ? buttons, menu and keys are counted where they are used.
     void startUsageStatistics();
-    // The shell's code-analysis client, heard by a workspace's page; a browser has none.
-    if (own === undefined) followCodeAnalysis();
+    // The shell's code-analysis client, heard by a workspace's page and by the tabs of the app's
+    // own, whose toolbar carries the analysis server's cloud too; a browser has none.
+    if (own !== "help") followCodeAnalysis();
     // In the language the settings chose, which is the one the page draws in.
     publishFieldMenu();
     publishTabColors();

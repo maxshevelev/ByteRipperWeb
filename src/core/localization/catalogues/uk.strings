@@ -2056,3 +2056,32 @@
 "The copy of the analyses on this PC could not be read or written." = "Не вдалося прочитати або записати копію розборів на цьому ПК.";
 "The analyses could not be copied: %1$@" = "Не вдалося скопіювати розбори: %1$@";
 "The system offers no encryption to keep the token with." = "Система не надає шифрування для зберігання токена.";
+
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The switches of its Display group and the review agents' block are left out until what they change is ported. */
+"Code Analysis" = "Розбір коду";
+"Code analyses are kept:" = "Розбори коду зберігаються:";
+"On an analysis server" = "На сервері розборів";
+"A server is shared: every PC that names it reads the same analyses." = "Сервер спільний: усі ПК, на яких його вказано, читають ті самі розбори.";
+"Server:" = "Сервер:";
+"Token:" = "Токен:";
+"Connect" = "Підключити";
+"The analysis server's address, as http://host:port" = "Адреса сервера розборів у вигляді http://host:port";
+"The token made on the server by byteripper-server token add" = "Токен, створений на сервері командою byteripper-server token add";
+"Keep the analyses on this server and read them from it" = "Зберігати розбори на цьому сервері та читати їх із нього";
+"An empty token field keeps the token already stored." = "Якщо поле токена порожнє, залишається раніше збережений токен.";
+"Kept on this PC" = "Збережено на цьому ПК";
+"Connecting to the analysis server…" = "Підключення до сервера розборів…";
+"Connected. Analyses are read from the server and follow it." = "Підключено. Розбори читаються із сервера й оновлюються разом із ним.";
+"%1$@ What this PC has read is shown." = "%1$@ Показано дані, які цей ПК уже прочитав.";
+"The server cannot be reached; what this PC has read is shown. %1$@" = "Сервер недоступний; показано дані, які цей ПК уже прочитав. %1$@";
+"This analysis server sends no heartbeat, so a lost connection shows late: %1$@" = "Цей сервер розборів не надсилає сигналу, тому втрата з’єднання виявляється із затримкою: %1$@";
+"The analysis server's heartbeat is late: %1$@" = "Сигнал сервера розборів запізнюється: %1$@";
+"The analysis server is available: %1$@" = "Сервер розборів доступний: %1$@";
+"The analysis server is not available. %1$@" = "Сервер розборів недоступний. %1$@";
+
+/* Settings ▸ Code Analysis, the web's own words (web-only): the choice of no analysis server, where upstream keeps the analyses on this Mac — the shell keeps no store of its own. And the cloud's tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
+"Nowhere" = "Ніде";
+"No analysis server is chosen: there are no code analyses to read." = "Сервер розборів не вибрано, тому розбори коду недоступні.";
+"This analysis server sends no heartbeat, so a lost connection shows late." = "Цей сервер розборів не надсилає сигналу, тому втрата з’єднання виявляється із затримкою.";
+"The analysis server's heartbeat is late." = "Сигнал сервера розборів запізнюється.";
+"The analysis server is available." = "Сервер розборів доступний.";

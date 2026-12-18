@@ -40,12 +40,43 @@ export interface CodeAnalysisBridge {
 
 let installed: { readonly bridge: CodeAnalysisBridge | undefined } | undefined;
 
+/**
+ * The words the main process refused a question in, without what Electron puts before them when
+ * an `ipcRenderer.invoke` is rejected ("Error invoking remote method 'codeAnalysis:request':
+ * Error: …"), which names the channel rather than saying anything to the person.
+ */
+export function plainInvokeError(error: unknown): Error {
+  const text = error instanceof Error ? error.message : String(error);
+  return new Error(
+    text.replace(/^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/, "")
+  );
+}
+
+/** `bridge` with its refusals in plain words. */
+export function withPlainErrors(bridge: CodeAnalysisBridge): CodeAnalysisBridge {
+  return {
+    request: ((request: never) =>
+      (bridge.request as (given: never) => Promise<unknown>)(request).catch((error: unknown) => {
+        throw plainInvokeError(error);
+      })) as CodeAnalysisBridge["request"],
+    onStatus: (callback) => bridge.onStatus(callback),
+    onSettings: (callback) => bridge.onSettings(callback),
+    onChanged: (callback) => bridge.onChanged(callback),
+  };
+}
+
+let shells: { readonly given: CodeAnalysisBridge; readonly plain: CodeAnalysisBridge } | undefined;
+
 /** The bridge, where the page runs in the desktop shell; nothing in a browser. */
 export function codeAnalysisBridge(): CodeAnalysisBridge | undefined {
   if (installed !== undefined) return installed.bridge;
   if (typeof window === "undefined") return undefined;
-  return (window as { byteripperDesktop?: { codeAnalysis?: CodeAnalysisBridge } }).byteripperDesktop
-    ?.codeAnalysis;
+  const given = (window as { byteripperDesktop?: { codeAnalysis?: CodeAnalysisBridge } })
+    .byteripperDesktop?.codeAnalysis;
+  if (given === undefined) return undefined;
+  // One wrapper for the page, so that following the bridge twice is following one bridge.
+  if (shells?.given !== given) shells = { given, plain: withPlainErrors(given) };
+  return shells.plain;
 }
 
 /** Stands `bridge` in for the shell's; null for none, nothing to put the shell's back. */

@@ -104,6 +104,12 @@ export const TOPIC = {
   notes: topicId("notes"),
   /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.agent */
   agent: topicId("agent"),
+  /**
+   * The desktop shell's alone (`HELP_TOPIC_EDITIONS`): the browser has no code-analysis client.
+   *
+   * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.codeAnalyses
+   */
+  codeAnalyses: topicId("code-analyses"),
   databases: topicId("databases"),
   /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.cpuidLookup */
   cpuidLookup: topicId("cpuid-lookup"),

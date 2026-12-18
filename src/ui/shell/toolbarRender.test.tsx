@@ -2,7 +2,9 @@ import type React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { agentService } from "@/state/agent/agentService";
+import { codeAnalysisStore, stopFollowingCodeAnalysis } from "@/state/codeAnalysisStore";
 import { Toolbar } from "@/ui/shell/Toolbar";
+import { TOOLBAR_COMMANDS } from "@/ui/shell/toolbarState";
 
 /**
  * The bar as it is drawn, not only as its model answers: a button that the model
@@ -45,6 +47,56 @@ describe("the Agent button", () => {
       expect(agentButton()).toContain('class="agent-activity-badge"');
     } finally {
       agentService.store.update(() => before);
+    }
+  });
+});
+
+describe("the analysis server's cloud", () => {
+  /** The cloud's button, as the bar draws it. */
+  const cloudButton = () =>
+    renderToStaticMarkup(<Toolbar {...props} />).match(
+      /<button[^>]*class="toolbar-icon toolbar-server[^"]*"[^>]*>/
+    )?.[0];
+
+  // A button named by its tooltip, whose click the shell relays to the page as a command.
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudOpensTheCodeAnalysisSettings
+  // @upstream-differs a page rendered to markup is not clicked: the button, its name and the
+  // command it sends are checked, and the tab it opens is Settings' test
+  it("is a button, drawn while a server is chosen and gone in a browser", () => {
+    try {
+      expect(cloudButton()).toBeUndefined();
+      codeAnalysisStore.update(() => ({
+        available: true,
+        status: {
+          state: { kind: "connected", store: "s1" },
+          doubtful: true,
+          serverHasNoHeartbeat: false,
+          hasMirror: true,
+        },
+        settings: {
+          mode: "server",
+          serverAddress: "http://127.0.0.1:8765",
+          tokenKept: true,
+          tokenCanBeKept: true,
+        },
+        changes: 0,
+        changedModules: undefined,
+      }));
+      const button = cloudButton();
+      expect(button).toContain("is-caution");
+      expect(button).toContain('data-symbol="exclamationmark.icloud"');
+      const label = button?.match(/aria-label="([^"]*)"/)?.[1];
+      expect(label).toBe("The analysis server&#x27;s heartbeat is late: http://127.0.0.1:8765");
+      expect(button).toContain(`title="${label}"`);
+      expect(TOOLBAR_COMMANDS).toContain("codeAnalysisSettings");
+
+      codeAnalysisStore.update((now) => ({
+        ...now,
+        status: { ...(now.status as NonNullable<typeof now.status>), state: { kind: "off" } },
+      }));
+      expect(cloudButton()).toBeUndefined();
+    } finally {
+      stopFollowingCodeAnalysis();
     }
   });
 });

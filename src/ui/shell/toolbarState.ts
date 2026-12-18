@@ -37,6 +37,19 @@ export interface ToolbarState {
     readonly pressed: boolean;
     readonly title: string;
   };
+  /**
+   * The analysis server's cloud (`codeServerToolbarState`), while a server is chosen in the
+   * desktop shell; nothing otherwise, and then the bar has no such item.
+   */
+  readonly server?:
+    | {
+        readonly symbol: "icloud" | "exclamationmark.icloud" | "xmark.icloud.fill";
+        readonly tone: "quiet" | "caution" | "bad";
+        readonly pulsing: boolean;
+        /** The tooltip, which is also its name to a screen reader. */
+        readonly title: string;
+      }
+    | undefined;
   /** The pane arrangement's offer: what a click changes it to. */
   readonly layout: { readonly label: string; readonly toolTip: string; readonly stacked: boolean };
   readonly minimap: boolean;
@@ -86,6 +99,7 @@ export type ToolbarCommand =
   | "previousDifference"
   | "nextDifference"
   | "agent"
+  | "codeAnalysisSettings"
   | "paneLayout"
   | "toggleMinimap"
   | "menu";
@@ -101,6 +115,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommand[] = [
   "previousDifference",
   "nextDifference",
   "agent",
+  "codeAnalysisSettings",
   "paneLayout",
   "toggleMinimap",
   "menu",

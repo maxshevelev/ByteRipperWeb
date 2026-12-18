@@ -11,6 +11,7 @@ import {
   BackwardGlyph,
   ChevronLeftGlyph,
   ChevronRightGlyph,
+  CloudGlyph,
   FindGlyph,
   ForwardGlyph,
   GoToGlyph,
@@ -296,6 +297,35 @@ export function ToolbarView({
             pullDown
           />
         );
+      // The analysis server's state, while a server is chosen in the desktop shell. It looks like
+      // a button, so it is one: a click opens Settings ▸ Code Analysis, where the server is set.
+      // help: toolbar.server
+      // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.makeAnalysisServerItem
+      // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#CodeServerIndicator.clickAction
+      // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#CodeServerIndicator.mouseDown
+      // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#CodeServerIndicator.mouseUp
+      // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#CodeServerIndicator.accessibilityRole
+      // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#CodeServerIndicator.accessibilityPerformPress
+      // @upstream-differs a button element, its name the tooltip, as upstream's accessibility
+      // label is; the pulse is CSS, steady where the system asks for reduced motion
+      case "analysisServer": {
+        const server = state.server;
+        if (server === undefined) return null;
+        return (
+          <button
+            key={key}
+            type="button"
+            className={`toolbar-icon toolbar-server is-${server.tone}${server.pulsing ? " is-pulsing" : ""}`}
+            aria-label={server.title}
+            title={server.title}
+            data-symbol={server.symbol}
+            disabled={inert}
+            onClick={() => run("codeAnalysisSettings")}
+          >
+            <CloudGlyph symbol={server.symbol} />
+          </button>
+        );
+      }
       // The Agent window as a button, while the agent service is switched on.
       // help: toolbar.agent
       // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.agentWindowItem

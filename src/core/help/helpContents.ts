@@ -74,7 +74,7 @@ export const HELP_SECTIONS: readonly HelpSectionShape[] = [
       TOPIC.provenance,
     ],
   },
-  { id: "agent", topics: [TOPIC.agent] },
+  { id: "agent", topics: [TOPIC.agent, TOPIC.codeAnalyses] },
   {
     id: "bench",
     topics: [
@@ -103,7 +103,7 @@ export const ALL_HELP_TOPICS: readonly HelpTopicId[] = HELP_SECTIONS.flatMap(
 
 /**
  * The pages only one edition reads, and which edition that is. A page named
- * nowhere here is read in both, which is every page the book has today.
+ * nowhere here is read in both.
  *
  * Declared here, beside the contents, rather than by a marker in each page's
  * file, so every language agrees on it: a translation cannot put a page into an
@@ -116,7 +116,10 @@ export const ALL_HELP_TOPICS: readonly HelpTopicId[] = HELP_SECTIONS.flatMap(
  *
  * @web-only upstream has one edition, so every page is in it
  */
-export const HELP_TOPIC_EDITIONS: Readonly<Partial<Record<HelpTopicId, HelpEdition>>> = {};
+export const HELP_TOPIC_EDITIONS: Readonly<Partial<Record<HelpTopicId, HelpEdition>>> = {
+  // The code-analysis client is the desktop shell's alone (Design/CODE_ANALYSIS_CLIENT.md).
+  [TOPIC.codeAnalyses]: "desktop",
+};
 
 /**
  * The contents and the editions together: what a load is built from. One value

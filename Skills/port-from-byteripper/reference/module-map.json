@@ -2980,24 +2980,33 @@
         "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentFontFamily": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffset": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffsetRange": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSizeOffset": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSpacing": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingSlider": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontPopup": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeStepper": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeValueLabel": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingValueLabel": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingChanged": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontChanged": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeChanged": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisController": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.codeAnalysisItemID": "later — the code-analysis client, desktop shell only (G137)",
-        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#*": "later — the code-analysis client, desktop shell only (G137)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSizeOffset": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSpacing": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingSlider": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontPopup": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeStepper": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeValueLabel": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingValueLabel": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingChanged": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontChanged": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeChanged": "later — the code pane's fonts and line spacing in the appearance settings, with the code pane (G140)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewKit": "later — the review agents' block, from the server's review kit (G143)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgents": "later — the review agents' block, from the server's review kit (G143)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsBody": "later — the review agents' block, from the server's review kit (G143)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsExpandedKey": "later — the review agents' block, from the server's review kit (G143)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsExpanded": "later — the review agents' block, from the server's review kit (G143)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.toggleReviewAgentsForTesting": "later — the review agents' block, from the server's review kit (G143)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.startCommand": "later — the review agents' block, from the server's review kit (G143)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewCommand": "later — the review agents' block, from the server's review kit (G143)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsReviewAgents": "later — the review agents' block, from the server's review kit (G143)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsReadinessShown": "later — the readiness circle's switch, with the badge (G138)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.toggleReadinessForTesting": "later — the readiness circle's switch, with the badge (G138)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.tracksNewMarksShown": "later — the New marks' switch, with the reader's revisions (G141)",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.toggleNewMarksForTesting": "later — the New marks' switch, with the reader's revisions (G141)",
         "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.layout": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
         "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.updateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
         "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.wantsUpdateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
-        "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.copyForTesting": "n/a — a test accessor",
-        "ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.showCodeAnalysis": "later — the code-analysis client, desktop shell only (G137): Settings ▸ Code Analysis opened from the analysis server's cloud (f834d4f2)"
+        "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.copyForTesting": "n/a — a test accessor"
       },
       "files": {
         "ByteRipperApp/Settings/AppearanceSettings.swift": "",
@@ -3012,7 +3021,8 @@
         "ByteRipperApp/Settings/TextDecodingSettingsViewController.swift": "",
         "ByteRipperApp/Settings/ViewSettingsViewController.swift": "src/ui/settings/SettingsDialog.tsx",
         "ByteRipperApp/Settings/KeyboardShortcuts.swift": "src/state/keyboardShortcuts.ts",
-        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift": "src/ui/settings/ShortcutsTab.tsx"
+        "ByteRipperApp/Settings/ShortcutsSettingsViewController.swift": "src/ui/settings/ShortcutsTab.tsx",
+        "ByteRipperApp/Settings/CodeAnalysisSettings.swift": "src/ui/settings/CodeAnalysisTab.tsx"
       }
     },
     {
@@ -3188,7 +3198,6 @@
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.frameAutosaveName": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.init": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindowForTab": "n/a — the desktop shell's main process (desktop/tabs.cjs, windows.cjs `makeTab`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
-        "ByteRipperApp/App/MainWindowController.swift#MainWindowController.analysisServerItem": "later — the code-analysis client, desktop shell only (G137): the analysis server's cloud on the toolbar",
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.newWindowForTab": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.launchWidth": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.showWindow": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
@@ -3209,8 +3218,7 @@
         "ByteRipperApp/App/MainWindowController.swift#MainWindowController.windowsFrontToBack": "n/a — a test seam over AppKit's window order (beddef98); the desktop shell's windows keep their own order (`order` in desktop/windows.cjs), which its tests set directly",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.openAppTabWindows": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
         "ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
-        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
-        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.showCodeAnalysisSettings": "later — the code-analysis client, desktop shell only (G137): Settings ▸ Code Analysis opened from the analysis server's cloud (f834d4f2)"
+        "ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs"
       }
     },
     {
@@ -3388,7 +3396,7 @@
       "unported": {
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFITestImage.nested": "n/a — test scaffolding",
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testAZoomStepKeepsTheOpenRowsAndRedrawsThemAtTheNewSize": "n/a — AppKit outline mechanics: a zoom step re-renders the rows React holds, and the open rows are state a zoom does not touch",
-        "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testCopyNameCopiesTheRowsNameAndTheTitleWearsTheServerSign": "later — an app flow test; the port has no component or end-to-end test for it yet; the server sign half waits on the code-analysis client (G137)",
+        "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testCopyNameCopiesTheRowsNameAndTheTitleWearsTheServerSign": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testTheDetailIsFoldedUntilARowIsSelected": "later — an app flow test; the port has no component or end-to-end test for it yet",
         "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests": "n/a — test scaffolding",
         "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testTheCreditsNameEveryProjectAndItsAuthor": "n/a — the About panel; the credits are in the README",
@@ -6651,7 +6659,6 @@
         "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.id": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
         "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.summary": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
         "Packages/HelpBook/Sources/HelpBook/HelpTopic.swift#HelpTopic.title": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
-        "Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.codeAnalyses": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.codePanel": "later — the code-analysis client, desktop shell only (G135–G144)"
       }
     },
@@ -7644,14 +7651,16 @@
         "src/core/codeAnalysis",
         "desktop/codeAnalysis.cjs",
         "src/state",
-        "src/platform/desktop"
+        "src/platform/desktop",
+        "src/ui/shell/codeServerIndicator.ts"
       ],
       "status": "in-progress",
-      "note": "Where the analyses are read from and the connection's state (CodeAnalysisLocation, CodeAnalysisStore: G136), the code badge (CodeBadge: G138), the server indicator (CodeServerIndicator: G137). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported as of stage 2c (G136): CodeAnalysisLocation, pure, in src/core/codeAnalysis/codeAnalysisLocation.ts, for the shell's main process to run (stage 2d wired it) — the connection's states (upstream's local is off: the shell keeps no store of its own, so its modes are off and server), the follow loop (connect, the collection after connecting, the change feed, upstream's 2 s pause doubled to a minute, a network regained reconnecting at once), the heartbeat listened to and checked each second, the doubt, the refusals naming the rights a 403 lacks, the dump bar's words for code that did not come, and the address and token checks. The platform is injected: the settings (mode, address, last store), the token store (safeStorage in the shell, not a file), StoreFiles, the transport, a clock with a timer, and the network's satisfied events; apply and choose are asynchronous. Listeners hear the state, the root (CodeAnalysisStore.root, UEFIToolModule.codeAnalysisRoot's notification) and what the mirror's copy changed — the modules the feed named, or anything after a connection or a feed that started over — in place of upstream's folder watch (CodeStoreWatcher), the mirror being written by this process alone. Of CodeAnalysisStore only root is ported, as the location's root; its reads of artifacts, revisions, descriptions and records come with the Code panel (G139–G141). CodeAnalysisLocationTests' location halves are ported on StandInServer, a fake clock and MemoryStoreFiles; the Settings tab's, the cloud's and the toolbar's are G137's, and testWhatSilenceMeans is in heartbeatWatch.test.ts. Stage 2d (G136): the shell's main process makes the app's one location (codeAnalysisShell.ts, anchored to CodeAnalysisLocation.shared, built into desktop/agent/code-analysis-host.cjs by vite.codeAnalysis.config.ts) over the platform desktop/codeAnalysis.cjs gives it (web-only glue): nodeStoreFiles on fs.promises with a temporary file renamed over its target, the transport on Node's fetch with an AbortController and an idle timer reset on every chunk, the token sealed by safeStorage in userData/Analysis Server/token.sealed (codeAnalysisPaths, anchored to defaultTokenFile; refused, never written in clear, where the system offers no encryption or only Linux's basic_text), the choice in userData/code-analysis.json, the network from net.isOnline() polled and powerMonitor's suspend and resume, and a real clock. One IPC channel, codeAnalysis:request, answers a whitelist (status, settings — whether a token is kept, never the token —, choose, modules, module, object) to the app's pages only, and codeAnalysis:status, codeAnalysis:settings and codeAnalysis:changed tell every page that asked. preload.cjs bridges byteripperDesktop.codeAnalysis; src/platform/desktop/codeAnalysisBridge.ts types it and src/state/codeAnalysisStore.ts follows it in a workspace's page, doing nothing in a browser. The words of the states are the main process's, in English, until stage 4 hands it the page's language.",
+      "note": "Where the analyses are read from and the connection's state (CodeAnalysisLocation, CodeAnalysisStore: G136), the code badge (CodeBadge: G138), the server indicator (CodeServerIndicator: G137). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported as of stage 2c (G136): CodeAnalysisLocation, pure, in src/core/codeAnalysis/codeAnalysisLocation.ts, for the shell's main process to run (stage 2d wired it) — the connection's states (upstream's local is off: the shell keeps no store of its own, so its modes are off and server), the follow loop (connect, the collection after connecting, the change feed, upstream's 2 s pause doubled to a minute, a network regained reconnecting at once), the heartbeat listened to and checked each second, the doubt, the refusals naming the rights a 403 lacks, the dump bar's words for code that did not come, and the address and token checks. The platform is injected: the settings (mode, address, last store), the token store (safeStorage in the shell, not a file), StoreFiles, the transport, a clock with a timer, and the network's satisfied events; apply and choose are asynchronous. Listeners hear the state, the root (CodeAnalysisStore.root, UEFIToolModule.codeAnalysisRoot's notification) and what the mirror's copy changed — the modules the feed named, or anything after a connection or a feed that started over — in place of upstream's folder watch (CodeStoreWatcher), the mirror being written by this process alone. Of CodeAnalysisStore only root is ported, as the location's root; its reads of artifacts, revisions, descriptions and records come with the Code panel (G139–G141). CodeAnalysisLocationTests' location halves are ported on StandInServer, a fake clock and MemoryStoreFiles; the cloud's looks are codeServerIndicator.test.ts's, its place in the toolbar toolbarModel.test.ts's and toolbarRender.test.tsx's, the Settings tab's codeAnalysisTab.test.tsx's (G137), and testWhatSilenceMeans is in heartbeatWatch.test.ts. Stage 2d (G136): the shell's main process makes the app's one location (codeAnalysisShell.ts, anchored to CodeAnalysisLocation.shared, built into desktop/agent/code-analysis-host.cjs by vite.codeAnalysis.config.ts) over the platform desktop/codeAnalysis.cjs gives it (web-only glue): nodeStoreFiles on fs.promises with a temporary file renamed over its target, the transport on Node's fetch with an AbortController and an idle timer reset on every chunk, the token sealed by safeStorage in userData/Analysis Server/token.sealed (codeAnalysisPaths, anchored to defaultTokenFile; refused, never written in clear, where the system offers no encryption or only Linux's basic_text), the choice in userData/code-analysis.json, the network from net.isOnline() polled and powerMonitor's suspend and resume, and a real clock. One IPC channel, codeAnalysis:request, answers a whitelist (status, settings — whether a token is kept, never the token —, choose, modules, module, object) to the app's pages only, and codeAnalysis:status, codeAnalysis:settings and codeAnalysis:changed tell every page that asked. preload.cjs bridges byteripperDesktop.codeAnalysis; src/platform/desktop/codeAnalysisBridge.ts types it and src/state/codeAnalysisStore.ts follows it in a workspace's page, doing nothing in a browser. The words of the states are the main process's, said in the page's language, which the page tells it. Stage 4 (G137): the server indicator (CodeServerIndicator) is src/ui/shell/codeServerIndicator.ts — the cloud's look worked out as data (ToolbarState.server) from codeAnalysisStore, drawn by ToolbarView with CloudGlyph, placed after the help book by toolbarItems and appTabToolbarItems, its click the toolbar command codeAnalysisSettings, which opens Settings ▸ Code Analysis (AppDelegate.showCodeAnalysisSettings, SettingsWindowController.showCodeAnalysis); the tab itself (CodeAnalysisSettings) is src/ui/settings/CodeAnalysisTab.tsx, mapped in the Settings module. Both exist only where the shell runs the client (codeAnalysisStore.available), so a browser shows neither; the tabs of the app's own follow the client too, for their toolbar's cloud.",
       "files": {
         "ByteRipperApp/Pane/CodeAnalysisLocation.swift": "src/core/codeAnalysis/codeAnalysisLocation.ts",
         "ByteRipperApp/Pane/CodeAnalysisStore.swift": "src/core/codeAnalysis/codeAnalysisLocation.ts",
-        "ByteRipperTests/CodeAnalysisLocationTests.swift": "src/core/codeAnalysis/codeAnalysisLocation.test.ts"
+        "ByteRipperTests/CodeAnalysisLocationTests.swift": "src/core/codeAnalysis/codeAnalysisLocation.test.ts",
+        "ByteRipperApp/Pane/CodeServerIndicator.swift": "src/ui/shell/codeServerIndicator.ts"
       },
       "unported": {
         "ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.localRoot": "n/a — the shell keeps no store of its own: off or a server (Design/CODE_ANALYSIS_CLIENT.md)",
@@ -7670,15 +7679,12 @@
         "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.registerPins": "later — the reader's revisions, descriptions and records (G141)",
         "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView*": "later — the reader's revisions, descriptions and records (G141)",
         "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testARevisionChangedTheDescriptionWhenItHoldsAnotherOne": "later — tests CodeAnalysisStore.descriptionChanges, which comes with the reader's revisions (G141)",
-        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheStatusLineWrapsRatherThanCuttingOff": "later — the Settings ▸ Code Analysis tab (G137); its AppKit label wrapping has no counterpart to test here",
-        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheDisplaySwitchesWriteTheSettingsThePanelsRead": "later — the Settings ▸ Code Analysis tab's display switches, with the badge (G137, G138)",
-        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheReviewAgentsShowWhenTheServerGivesTheirRoles": "later — the Settings ▸ Code Analysis tab's review commands, from the review kit (G137, G143)",
-        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabFitsTheScreenWithTheReviewAgentsUnfolded": "later — the Settings ▸ Code Analysis tab's layout (G137, G143)",
-        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhenTheReviewAgentsShow": "later — the Settings ▸ Code Analysis tab's review commands (G137, G143)",
-        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudStandsBetweenHelpAndTheAgentButton": "later — the server indicator's place in the toolbar (G137)",
-        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudOpensTheCodeAnalysisSettings": "later — the server indicator opening the settings (G137)",
+        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheDisplaySwitchesWriteTheSettingsThePanelsRead": "later — the Settings ▸ Code Analysis tab's display switches, with the badge and the New marks (G138, G141)",
+        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheReviewAgentsShowWhenTheServerGivesTheirRoles": "later — the Settings ▸ Code Analysis tab's review commands, from the review kit (G143)",
+        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabFitsTheScreenWithTheReviewAgentsUnfolded": "later — the Settings ▸ Code Analysis tab's layout with the review agents' block (G143)",
+        "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhenTheReviewAgentsShow": "later — the Settings ▸ Code Analysis tab's review commands (G143)",
         "ByteRipperApp/Pane/CodeBadge.swift#*": "later — the code badge in the tree and its legend (G138)",
-        "ByteRipperApp/Pane/CodeServerIndicator.swift#*": "later — the server indicator in the toolbar (G137)"
+        "ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.analysisLocation": "n/a — the toolbars read the page's one view of the shell's client (`codeAnalysisStore`), which a test fills itself"
       }
     },
     {

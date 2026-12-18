@@ -701,6 +701,36 @@ textarea,
   color: var(--semantic-bad);
 }
 
+/* The analysis server's cloud: the bar's own grey while it answers, the caution colour while its
+   heartbeat is late, the colour of a problem once it is lost (CodeServerIndicator upstream). */
+.toolbar-server.is-caution {
+  color: var(--semantic-caution);
+}
+
+.toolbar-server.is-bad {
+  color: var(--semantic-bad);
+}
+
+/* Connecting: not yet known either way, and under way — the system's own pulse upstream. */
+.toolbar-server.is-pulsing {
+  animation: toolbar-server-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes toolbar-server-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar-server.is-pulsing {
+    animation: none;
+  }
+}
+
 .toolbar-icon:disabled {
   color: var(--text-faint);
   cursor: default;
@@ -5674,6 +5704,25 @@ button.uefi-title {
 .settings-problem {
   color: var(--semantic-bad);
   font-size: 11px;
+}
+
+/* Settings ▸ Code Analysis: the two choices one under the other, indented under their label, and
+   the server's fields at upstream's width (280 points). */
+.settings-code-analysis-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.settings-code-analysis-body {
+  margin-left: 18px;
+}
+
+.settings-code-analysis-field {
+  width: 280px;
+  max-width: 100%;
+  font: inherit;
 }
 
 /* The Favorites tab (§11): wider than the others, because four columns have to

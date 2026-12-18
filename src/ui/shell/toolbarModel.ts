@@ -22,6 +22,8 @@ import type { PaneLayout } from "@/state/workspaceStore";
  * @upstream ByteRipperApp/App/MainWindowController.swift#NSToolbarItem.Identifier.filesIdentical
  * @upstream ByteRipperApp/App/MainWindowController.swift#NSToolbarItem.Identifier.paneLayout
  * @upstream ByteRipperApp/App/MainWindowController.swift#NSToolbarItem.Identifier.toggleMinimap
+ * @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbarItem.Identifier
+ * @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbarItem.Identifier.analysisServer
  */
 export type ToolbarItemId =
   | "tools"
@@ -34,6 +36,7 @@ export type ToolbarItemId =
   | "diffNavigation"
   | "filesIdentical"
   | "help"
+  | "analysisServer"
   | "agentWindow"
   | "paneLayout"
   | "toggleMinimap"
@@ -91,16 +94,18 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
  */
 export function appTabToolbarItems(
   agent = false,
-  history = false
+  history = false,
+  server = false
 ): { readonly id: ToolbarItemId; readonly enabled: boolean }[] {
   const working: readonly ToolbarItemId[] = [
     "notes",
     "help",
+    "analysisServer",
     "agentWindow",
     ...(history ? (["historyNavigation"] as const) : []),
   ];
   const left: readonly ToolbarItemId[] = ["diffNavigation", "paneLayout", "toggleMinimap"];
-  const ids = toolbarItems(false, false, agent, true).filter((id) => !left.includes(id));
+  const ids = toolbarItems(false, false, agent, true, server).filter((id) => !left.includes(id));
   // A space with nothing after it, where the dropped items stood, goes with them.
   while (ids.at(-1) === "space") ids.pop();
   return ids.map((id) => ({ id, enabled: working.includes(id) }));
@@ -119,7 +124,8 @@ export function toolbarItems(
   comparison: boolean,
   identical: boolean,
   agent = false,
-  notes = false
+  notes = false,
+  server = false
 ): ToolbarItemId[] {
   return TOOLBAR_DEFAULT_ITEMS.flatMap((id): ToolbarItemId[] => {
     // The Annotations button, right after Segments, where the annotations are a window of their
@@ -131,7 +137,22 @@ export function toolbarItems(
     // service that is not there would open onto "Switched off." and nothing else.
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.syncAgentToolbarItem
     // @upstream ByteRipperApp/App/MainWindowController.swift#NSToolbarItem.Identifier.agentWindow
-    if (id === "help") return agent ? ["help", "space", "agentWindow"] : ["help"];
+    //
+    // The analysis server's cloud stands right after the help book, with a space of its own,
+    // while a server is chosen in the desktop shell; the Agent button's space then follows it.
+    // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar
+    // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.syncAnalysisServerItem
+    // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.agentItemIndex
+    // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.analysisServerItem
+    // @upstream-differs worked out with the rest of the items on each change, where upstream
+    // inserts the item into a toolbar that is there and takes it out again
+    if (id === "help") {
+      return [
+        "help",
+        ...(server ? (["space", "analysisServer"] as const) : []),
+        ...(agent ? (["space", "agentWindow"] as const) : []),
+      ];
+    }
     if (id !== "diffNavigation") return [id];
     if (!comparison) return [];
     return [identical ? "filesIdentical" : "diffNavigation"];
