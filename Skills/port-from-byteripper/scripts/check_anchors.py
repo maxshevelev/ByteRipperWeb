@@ -330,6 +330,54 @@ def exemptions(mapping: dict) -> dict[str, str]:
     return found
 
 
+WILDCARDS = "*?["
+
+
+def glob(pattern: str):
+    """`pattern` as fnmatch.fnmatchcase reads it, compiled once.
+
+    fnmatch keeps only 256 compiled patterns (Python 3.9), and the map has
+    thousands of `unported` keys: matching each symbol against all of them
+    recompiled every one, every time — about a second per symbol, minutes per
+    run. Compiled here, a match is the same regular expression fnmatchcase
+    would build, so every answer is the same.
+    """
+    compiled = _GLOBS.get(pattern)
+    if compiled is None:
+        compiled = _GLOBS[pattern] = re.compile(fnmatch.translate(pattern))
+    return compiled
+
+
+_GLOBS: dict = {}
+
+
+class ExemptIndex:
+    """The exemptions, laid out so a declaration is matched against its own
+    file's patterns only. Same answers as `fnmatchcase(f"{path}#{name}", key)`
+    over every key: a key with no wildcard is compared whole; a key whose path
+    has none can match only that path, so only its symbol pattern is tried; a
+    key with a wildcard in its path is tried whole, as before."""
+
+    def __init__(self, exempt: dict[str, str]):
+        self.literal: set[str] = set()
+        self.by_path: dict[str, list] = {}
+        self.general: list = []
+        for key in exempt:
+            path, sep, pattern = key.partition("#")
+            if not any(ch in key for ch in WILDCARDS):
+                self.literal.add(key)
+            elif sep and not any(ch in path for ch in WILDCARDS):
+                self.by_path.setdefault(path, []).append(glob(pattern))
+            else:
+                self.general.append(glob(key))
+
+    def covers(self, path: str, name: str) -> bool:
+        whole = f"{path}#{name}"
+        return (whole in self.literal
+                or any(r.match(name) for r in self.by_path.get(path, ()))
+                or any(r.match(whole) for r in self.general))
+
+
 def mapped_files(mapping: dict, repo: Path, head: str) -> dict[str, str]:
     """Upstream file → module, for every `files` key the map resolves.
 
@@ -375,6 +423,7 @@ def check(repo: Path, head: str, all_mapped: bool) -> Report:
     anchors, notes = scan_web()
     report = Report(head, base, anchors, notes)
     exempt = exemptions(mapping)
+    exempt_index = ExemptIndex(exempt)
     # The files the map claims are ported whole. Only these are checked for
     # gaps: a file the port takes three methods from — a six-thousand-line view
     # controller — would otherwise be nothing but gaps.
@@ -432,7 +481,7 @@ def check(repo: Path, head: str, all_mapped: bool) -> Report:
             and not s.name.endswith(NOT_COVERED_MEMBERS)
             and s.name not in anchored
             and not (s.kind in TYPE_KINDS and any(n.startswith(s.name + ".") for n in anchored))
-            and not any(fnmatch.fnmatchcase(f"{path}#{s.name}", key) for key in exempt)
+            and not exempt_index.covers(path, s.name)
         ]
         if missing:
             report.gaps[path] = sorted(set(missing))
@@ -443,7 +492,7 @@ def check(repo: Path, head: str, all_mapped: bool) -> Report:
         # `#*` over an existing file stands even when the file declares nothing.
         whole_file = pattern == "*" and symbols is not None
         if not whole_file and (
-            symbols is None or not any(fnmatch.fnmatchcase(s.name, pattern) for s in symbols)
+            symbols is None or not any(glob(pattern).match(s.name) for s in symbols)
         ):
             report.stale.append({"exemption": key, "why": exempt[key]})
 
@@ -465,7 +514,7 @@ def check(repo: Path, head: str, all_mapped: bool) -> Report:
         symbols = symbols_of(path)
         if symbols is None:
             continue
-        matched = [s.name for s in symbols if fnmatch.fnmatchcase(s.name, pattern)]
+        matched = [s.name for s in symbols if glob(pattern).match(s.name)]
         if matched and all(f"{path}#{name}" in anchored_at for name in matched):
             report.contradicted.append({
                 "exemption": key, "why": exempt[key],
