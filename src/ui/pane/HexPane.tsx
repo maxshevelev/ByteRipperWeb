@@ -213,7 +213,13 @@ export interface HexPaneProps {
          *
          * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.codecBadge
          */
-        readonly badge?: { readonly text: string; readonly explanation: string } | undefined;
+        readonly badge?:
+          | {
+              readonly text: string;
+              readonly explanation: string;
+              readonly symbolName?: string | undefined;
+            }
+          | undefined;
         /** Whether the codec is a conversion, which the badge marks with ⇄. */
         readonly transforms?: boolean | undefined;
       }
@@ -2114,6 +2120,7 @@ export function HexPane({
           <PartBadge
             text={link.badge.text}
             isTransform={link.transforms}
+            symbolName={link.badge.symbolName}
             title={link.badge.explanation}
           />
         )}

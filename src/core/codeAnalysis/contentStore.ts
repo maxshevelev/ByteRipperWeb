@@ -1268,6 +1268,19 @@ export class ContentStore {
   }
 
   /**
+   * The text `artifactToShow` reads its artifact from, for artifact `digest`: the skeleton of a
+   * cut artifact, or the whole object. What crosses from the desktop shell's main process to a page,
+   * which reads it as `CodeArtifact.fromData` does.
+   *
+   * @web-only the artifact crosses an IPC bridge as text; upstream's panel reads the store itself
+   */
+  async artifactDataToShow(digest: SHA256Digest): Promise<Uint8Array> {
+    const indexed = await this.indexedRoot(digest);
+    if (indexed === undefined) return this.object(digest);
+    return this.reducedData(indexed.parts, indexed.functions, new Set(), true);
+  }
+
+  /**
    * Functions of a cut artifact, whole, by their entries, or every one for undefined; a mirror
    * fetches what it lacks of them. Throws when the artifact has no index, or a part is not to be
    * had.
@@ -1355,6 +1368,16 @@ export class ContentStore {
     wanted: ReadonlySet<string>,
     marked: boolean
   ): Promise<CodeArtifact> {
+    return CodeArtifact.fromData(await this.reducedData(parts, functions, wanted, marked));
+  }
+
+  /** The text `reduced` reads its artifact from. */
+  private async reducedData(
+    parts: readonly PartedPart[],
+    functions: readonly PartedIndexEntry[],
+    wanted: ReadonlySet<string>,
+    marked: boolean
+  ): Promise<Uint8Array> {
     const others = new Map<string, Uint8Array>();
     for (const fn of functions) {
       if (!others.has(fn.part) && !wanted.has(fn.part)) {
@@ -1388,7 +1411,7 @@ export class ContentStore {
       }
       chunks.push(PartedObject.inflated(file, name));
     }
-    return CodeArtifact.fromData(concat(chunks));
+    return concat(chunks);
   }
 
   /**

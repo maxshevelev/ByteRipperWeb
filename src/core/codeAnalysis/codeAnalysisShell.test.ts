@@ -11,9 +11,12 @@ import {
   type CodeAnalysisStatus,
   codeAnalysisPaths,
   codeAnalysisShell,
+  restoredAnalysis,
   TokenNotKept,
 } from "@/core/codeAnalysis/codeAnalysisShell";
-import { readJSON } from "@/core/codeAnalysis/json";
+import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { ContentStore } from "@/core/codeAnalysis/contentStore";
+import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import {
   AnalysisManifest,
   type AnalysisRecipe,
@@ -247,6 +250,26 @@ describe("the code-analysis client in the shell", () => {
     const bytes = await shell.request({ op: "object", digest: manifest.artifact.sha256.hex });
     expect(SHA256Digest.of(bytes as Uint8Array).equals(manifest.artifact.sha256)).toBe(true);
 
+    // The artifact a Code panel opens on, as text the page reads (G139).
+    const opened = await shell.request({ op: "artifact", digest: manifest.artifact.sha256.hex });
+    expect(CodeArtifact.fromData(opened as Uint8Array).functions.map((fn) => fn.name)).toEqual([
+      "FUN_0",
+    ]);
+    await expect(shell.request({ op: "artifact", digest: "../x" })).rejects.toThrow(
+      "Not a SHA-256 digest."
+    );
+
+    // A saved Code panel read again from the mirror, its manifest and its artifact's text.
+    const restored = (await shell.request({
+      op: "restoreCode",
+      manifest: swiftJSONString(AnalysisManifest.encode(manifest)),
+    })) as { manifest: Uint8Array; artifact: Uint8Array };
+    expect(AnalysisManifest.decode(readJSON(restored.manifest), "$").recipe.id).toBe(recipe.id);
+    expect(CodeArtifact.fromData(restored.artifact).functions[0]?.name).toBe("FUN_0");
+    await expect(shell.request({ op: "restoreCode", manifest: "{" })).rejects.toThrow(
+      "Not a manifest."
+    );
+
     // Nothing a page is told or answered holds the token, nor the mirror's path.
     const everything = JSON.stringify([
       told,
@@ -421,10 +444,58 @@ describe("the code-analysis client in the shell", () => {
     const before = { ...used };
     const bytes = await shell.request({ op: "object", digest: manifest.artifact.sha256.hex });
     expect(SHA256Digest.of(bytes as Uint8Array).equals(manifest.artifact.sha256)).toBe(true);
+
+    // The artifact a Code panel opens on, as text the page reads (G139).
+    const opened = await shell.request({ op: "artifact", digest: manifest.artifact.sha256.hex });
+    expect(CodeArtifact.fromData(opened as Uint8Array).functions.map((fn) => fn.name)).toEqual([
+      "FUN_0",
+    ]);
+    await expect(shell.request({ op: "artifact", digest: "../x" })).rejects.toThrow(
+      "Not a SHA-256 digest."
+    );
     expect(used.inflate).toBeGreaterThan(before.inflate);
     expect(used.deflate).toBeGreaterThan(before.deflate);
     expect(used.sha256).toBeGreaterThan(before.sha256);
     expect(used.crc32).toBeGreaterThan(before.crc32);
     shell.close();
+  });
+});
+
+describe("a saved Code panel read again from the store", () => {
+  // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelComesBackAtTheLatestReading
+  // @upstream-differs the store's half alone, as the shell's main process answers `restoreCode`
+  it("answers the analysis as the store holds it now, else the saved one, else refuses", async () => {
+    installStoreCodec(PURE_STORE_CODEC);
+    const store = await ContentStore.open(new MemoryStoreFiles(), "/store");
+    const module = moduleOf("restored");
+    const saved = await writeAnalysis(store, module, recipe, artifact(), {
+      reading: { project: "p", rev: 24 },
+    });
+    // Published again while the app was closed, under the same recipe.
+    const later = sortedJSON({
+      script_version: 4,
+      ghidra: "12.1.2",
+      functions: [{ entry: "0x0", name: "SecStartup", instructions: [] }],
+      strings: [],
+      post_codes: [],
+      status_code_calls: [],
+    });
+    await writeAnalysis(store, module, recipe, later, { reading: { project: "p", rev: 25 } });
+    const now = await restoredAnalysis(store, saved);
+    expect(now.manifest.reading?.rev).toBe(25);
+    expect(CodeArtifact.fromData(now.artifact).functions[0]?.name).toBe("SecStartup");
+
+    // A later reading under another recipe is followed there.
+    const newer = { ...recipe, id: "code-v4-ghidra-12.2.0", ghidra: "12.2.0" };
+    await writeAnalysis(store, module, newer, artifact(), { reading: { project: "p", rev: 26 } });
+    expect((await restoredAnalysis(store, saved)).manifest.recipe.id).toBe(newer.id);
+
+    // Nothing of it in the store: neither the current nor the saved analysis reads.
+    const gone = {
+      ...saved,
+      module: moduleOf("gone"),
+      artifact: { ...saved.artifact, sha256: SHA256Digest.of(encodeUtf8("none")) },
+    };
+    await expect(restoredAnalysis(store, gone)).rejects.toThrow();
   });
 });

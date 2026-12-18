@@ -1,0 +1,194 @@
+import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
+import { AnalysisManifest } from "@/core/codeAnalysis/models";
+import { L } from "@/core/localization/localization";
+import type { PartBadge } from "@/core/parts/partCodec";
+import { encodeUtf8 } from "@/core/text/utf";
+import type { CodeScreenState } from "@/core/workspace/workspace";
+import { type CodeAnalyses, codeAnalyses } from "@/tools/codeAnalysisSource";
+
+/**
+ * What a Code panel is beyond its pane: the analysis and the bytes it was opened on, and what the
+ * reader had chosen in it (`Design/CODE_ANALYSIS_CLIENT.md`, stage 6). It belongs to the panel, not
+ * to the dock holding it: a panel that moves to another tab, or to a tab in another window, arrives
+ * as the screen it was, not as a plain dump.
+ *
+ * The code itself — the functions, the listing, the C — is drawn from it by the code pane (G140);
+ * until then the panel shows its bytes, read-only, under the `Code` badge.
+ *
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.manifest
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.artifact
+ * @upstream-differs no `bytes`: they are the part's own document and its read-only codec's; and
+ * the reader's choices — the function, the place, the ASM or C side, the lines, the search — are
+ * kept as the workspace wrote them, to be written back, until the code pane that makes them
+ * comes (G140); `dependencies`, the new marks, the comparisons and the open calls come with what
+ * shows them (G140, G141)
+ */
+export interface CodeScreen {
+  readonly manifest: AnalysisManifest;
+  readonly artifact: CodeArtifact;
+  /** What the reader had chosen, as the workspace writes it; the manifest aside. */
+  readonly kept: Omit<CodeScreenState, "manifest">;
+}
+
+/**
+ * A pane's code, as the panel holds it: the screen it shows, or — where it could not be shown, a
+ * browser or a store without the analysis — the record it came back with, written down again
+ * untouched so that a later launch can show it.
+ *
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.Screen
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.screen
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.heldCodeScreens
+ * @upstream-differs the held record is kept with the pane, where upstream keeps it beside the
+ * window by the pane's identity: a pane here is replaced, never refilled, when it takes another
+ * document, so the record goes with the document it was about
+ */
+export type PanelCode =
+  | { readonly kind: "screen"; readonly screen: CodeScreen }
+  | { readonly kind: "held"; readonly record: CodeScreenState };
+
+/**
+ * Whether `code` is a screen the panel shows — what the `Code` badge says.
+ *
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.Screen.isCode
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.code
+ */
+export const showsCode = (code: PanelCode | undefined): code is PanelCode & { kind: "screen" } =>
+  code?.kind === "screen";
+
+/**
+ * The module `code` is about, as a hex digest — a held record's too, read from the manifest it
+ * keeps — or nothing where the record does not read.
+ *
+ * @web-only what `FragmentPanels.codePanel` compares, over a held record as well as a screen
+ */
+export function codeModuleOf(code: PanelCode): string | undefined {
+  if (code.kind === "screen") return code.screen.manifest.module.sha256.hex;
+  try {
+    return AnalysisManifest.decode(readJSON(encodeUtf8(code.record.manifest)), "$").module.sha256
+      .hex;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The badge a Code panel wears: the panel is the code reader, not a part of the file that merely
+ * happens to be read-only. The codec's own `Read-only` is still what refuses Update in Parent; this
+ * one says what the reader is looking at.
+ *
+ * @upstream ByteRipperApp/Pane/CodeBadge.swift#PartBadge.code
+ */
+export function codeBadge(): PartBadge {
+  return {
+    text: L("Code"),
+    explanation: L(
+      "This panel reads the module's stored code analysis. Its bytes are a read-only snapshot."
+    ),
+    symbolName: "ellipsis.curlybraces",
+  };
+}
+
+/**
+ * The record a workspace writes of `code`, or of nothing.
+ *
+ * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.workspaceCodeScreen
+ */
+export function codeScreenRecord(code: PanelCode | undefined): CodeScreenState | undefined {
+  if (code === undefined) return undefined;
+  if (code.kind === "held") return code.record;
+  const { manifest, kept } = code.screen;
+  return {
+    ...kept,
+    manifest: swiftJSONString(AnalysisManifest.encode(manifest)),
+  };
+}
+
+/**
+ * A screen just opened from the tree: on its C, nothing chosen yet.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
+ */
+export function openedCodeScreen(manifest: AnalysisManifest, artifact: CodeArtifact): CodeScreen {
+  return { manifest, artifact, kept: { showsC: true } };
+}
+
+/**
+ * The code screen `record` stands for, read again from the store as it is now: the analysis it
+ * names, at the latest reading the store holds — a review published again while the screen was
+ * closed is what it shows — or, when that is not to be had, the analysis as written. Rejects with
+ * the reason in words when neither is.
+ *
+ * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.restoredCodeScreen
+ * @upstream-differs the store is read in the shell's main process (`CodeAnalyses.restore`), not
+ * through this page's index, which a launch may not have been answered yet; the reasons are the
+ * store's words
+ */
+export async function restoredCodeScreen(
+  record: CodeScreenState,
+  analyses: CodeAnalyses = codeAnalyses()
+): Promise<CodeScreen> {
+  let saved: AnalysisManifest;
+  try {
+    saved = AnalysisManifest.decode(readJSON(encodeUtf8(record.manifest)), "$");
+  } catch {
+    throw new CodeNotRestored(L("The saved description of the analysis could not be read."));
+  }
+  let found: { readonly manifest: AnalysisManifest; readonly artifact: CodeArtifact };
+  try {
+    found = await analyses.restore(saved);
+  } catch (error) {
+    throw new CodeNotRestored(
+      L(
+        "The analysis could not be read: %1$@",
+        error instanceof Error ? error.message : String(error)
+      )
+    );
+  }
+  const { manifest: _written, ...kept } = record;
+  return { manifest: found.manifest, artifact: found.artifact, kept };
+}
+
+/**
+ * Why a code screen did not come back, in words for the restore's warning.
+ *
+ * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#CodeRestoreFailure
+ */
+export class CodeNotRestored extends Error {
+  /** @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#CodeRestoreFailure.reason */
+  readonly reason: string;
+
+  constructor(reason: string) {
+    super(reason);
+    this.name = "CodeNotRestored";
+    this.reason = reason;
+  }
+}
+
+/**
+ * The code a pane brings back from `record`: its screen where the store gives the analysis, and
+ * otherwise the record held — silently in a browser, which reads no analyses and only keeps what
+ * the shell wrote, and with the reason where the shell could not read it.
+ *
+ * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.finishWorkspaceFragment
+ * @upstream-differs a browser keeps the record without a word: it shows no code anywhere, and the
+ * panel is its part's bytes there by design (`Design/CODE_ANALYSIS_CLIENT.md`)
+ */
+export async function codeComingBack(
+  record: CodeScreenState,
+  analyses: CodeAnalyses = codeAnalyses()
+): Promise<{ readonly code: PanelCode; readonly reason?: string | undefined }> {
+  if (!analyses.available) return { code: { kind: "held", record } };
+  try {
+    return { code: { kind: "screen", screen: await restoredCodeScreen(record, analyses) } };
+  } catch (error) {
+    const reason =
+      error instanceof CodeNotRestored
+        ? error.reason
+        : error instanceof Error
+          ? error.message
+          : String(error);
+    return { code: { kind: "held", record }, reason };
+  }
+}

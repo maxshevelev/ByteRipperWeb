@@ -368,9 +368,8 @@ export const ROW_MARK_MEANING: () => Readonly<Record<ToolRowMark, string>> = loc
   newerMaybe: L("The catalogue lists a newer revision that may not serve this board"),
   error: L("An error was found: see the tooltip for details"),
   caution: L("Could not be checked, or needs a further check"),
-  // Upstream's words end "Open with Code opens it", which comes with the Code panel (G139).
   codeAnalysis: L(
-    "A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description"
+    "A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description. Open with Code opens it"
   ),
   compressed: L("Holds compressed data that opens here"),
   compressedUndecoded: L("Holds compressed data that does not open here"),
@@ -438,8 +437,6 @@ export const roleMark = (role: RowRole): ToolRowMark => {
  * What the pointer reads on the badge.
  *
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.toolTip
- * @upstream-differs a code badge's words leave out upstream's "Open with Code opens it": that
- * command comes with the Code panel (G139)
  */
 export const roleTooltip = (role: RowRole): string => {
   switch (role.kind) {
@@ -464,14 +461,19 @@ export const roleTooltip = (role: RowRole): string => {
 function imageCodeTooltip(readiness: CodeReadiness): string {
   // Without the circle the words say nothing of the review either: a grade nobody can see on the
   // row is not the badge's to name. The module's row then has no badge at all.
-  if (!CodeReadinessDisplay.showsReadiness()) return L("Code analysis stored");
+  if (!CodeReadinessDisplay.showsReadiness())
+    return L("Code analysis stored. Open with Code opens it");
   switch (readiness) {
     case "mechanical":
-      return L("Code analysis stored: Ghidra's analysis only, not reviewed");
+      return L(
+        "Code analysis stored: Ghidra's analysis only, not reviewed. Open with Code opens it"
+      );
     case "partial":
-      return L("Code analysis stored: the review is not finished");
+      return L("Code analysis stored: the review is not finished. Open with Code opens it");
     case "complete":
-      return L("Code analysis stored: every function reviewed and the module described");
+      return L(
+        "Code analysis stored: every function reviewed and the module described. Open with Code opens it"
+      );
   }
 }
 
@@ -479,11 +481,17 @@ function imageCodeTooltip(readiness: CodeReadiness): string {
 function moduleCodeTooltip(readiness: CodeReadiness): string {
   switch (readiness) {
     case "mechanical":
-      return L("This module has a stored code analysis, not reviewed");
+      return L(
+        "This module has a stored code analysis, not reviewed; Open with Code on its image opens it"
+      );
     case "partial":
-      return L("This module has a stored code analysis, its review not finished");
+      return L(
+        "This module has a stored code analysis, its review not finished; Open with Code on its image opens it"
+      );
     case "complete":
-      return L("This module's code analysis is fully reviewed");
+      return L(
+        "This module's code analysis is fully reviewed; Open with Code on its image opens it"
+      );
   }
 }
 

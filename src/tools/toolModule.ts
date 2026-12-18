@@ -1,4 +1,6 @@
 import type { ComponentType } from "react";
+import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import type { HelpTopicId } from "@/core/help/helpIds";
 import type { PartCodec } from "@/core/parts/partCodec";
 import type { SearchEncoding } from "@/core/search/searchPattern";
@@ -224,6 +226,29 @@ export interface ToolContext {
      */
     focusing?: number
   ) => void;
+  /**
+   * A module's bytes opened together with their stored code analysis, as a Code panel over this
+   * pane's file (`Design/CODE_ANALYSIS_CLIENT.md`, stage 6). The codec is the read-only part: the
+   * panel shows the module's bytes and refuses to put edits back. A Code panel of the same module
+   * already open over this file is raised instead. Where the panel goes is the application's.
+   *
+   * Absent where the application opens no code — a host that can only open a plain part is still
+   * a host; a tool offers **Open with Code** only where this is given and the analyses are read.
+   *
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift#CodePartOpening
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift#CodePartOpening.openCode
+   * @upstream-differs no dependency expression and no place to open at: the code pane that shows
+   * them comes with G140 and G141
+   */
+  readonly openCode?:
+    | ((opening: {
+        readonly partName: string;
+        readonly source: readonly [number, number];
+        readonly manifest: AnalysisManifest;
+        readonly artifact: CodeArtifact;
+        readonly codec: PartCodec;
+      }) => void)
+    | undefined;
 }
 
 /**

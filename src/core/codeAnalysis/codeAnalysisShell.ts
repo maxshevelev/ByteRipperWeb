@@ -8,9 +8,10 @@ import {
   type CodeAnalysisState,
   type CodeAnalysisTokenStore,
 } from "@/core/codeAnalysis/codeAnalysisLocation";
+import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
-import { swiftJSONString } from "@/core/codeAnalysis/json";
+import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 import { RemoteStoreFailure, type StoreTransport } from "@/core/codeAnalysis/remoteStore";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
@@ -204,6 +205,55 @@ function digestOf(given: unknown): SHA256Digest {
   return digest;
 }
 
+/**
+ * What a saved Code panel comes back with, read from `store` as it is now: the analysis under the
+ * saved one's module and recipe, then the saved one itself, the first whose artifact reads; then,
+ * when a later revision went out under another recipe, that one. The artifact is the text a page
+ * reads (`artifactDataToShow`). Throws when neither analysis reads, with the reason of the last.
+ *
+ * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.restoredCodeScreen
+ * @upstream-differs the store's half, run where the store is — the shell's main process — so that
+ * a page restoring at launch does not hang on an index it has not been answered yet
+ */
+export async function restoredAnalysis(
+  store: ContentStore,
+  saved: AnalysisManifest
+): Promise<{ readonly manifest: AnalysisManifest; readonly artifact: Uint8Array }> {
+  const key = AnalysisManifest.key(saved);
+  const current =
+    key === undefined
+      ? undefined
+      : await store.analysis(key.module, key.recipe).catch(() => undefined);
+  const shown = async (manifest: AnalysisManifest) => {
+    const artifact = await store.artifactDataToShow(manifest.artifact.sha256);
+    // Read as the page will: an unknown script version is refused here, not there.
+    CodeArtifact.fromData(artifact);
+    return { manifest, artifact };
+  };
+  let found: { manifest: AnalysisManifest; artifact: Uint8Array } | undefined;
+  let failure: unknown;
+  for (const manifest of current === undefined ? [saved] : [current, saved]) {
+    try {
+      found = await shown(manifest);
+      break;
+    } catch (error) {
+      failure = error;
+    }
+  }
+  if (found === undefined) throw failure ?? new Error("The analysis could not be read.");
+  // A later revision published through a newer exporter sits under another recipe; the screen
+  // follows its reading there.
+  const latest = (await CodeAnalysisIndex.load(store)).latestReading(found.manifest);
+  if (latest !== found.manifest) {
+    try {
+      found = await shown(latest);
+    } catch {
+      // The reading it had is kept.
+    }
+  }
+  return found;
+}
+
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -373,6 +423,31 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         const mirror = await store();
         if (mirror === undefined) throw new RequestRefused("No mirror to read.");
         return mirror.object(digest);
+      }
+      case "artifact": {
+        // What a Code panel opens on: the skeleton of a cut artifact, or the whole; the page reads
+        // it as the store would.
+        const digest = digestOf(given.digest);
+        const mirror = await store();
+        if (mirror === undefined) throw new RequestRefused("No mirror to read.");
+        return mirror.artifactDataToShow(digest);
+      }
+      case "restoreCode": {
+        // A saved Code panel read again from the store as it is now (G139).
+        let saved: AnalysisManifest;
+        try {
+          if (typeof given.manifest !== "string") throw new Error();
+          saved = AnalysisManifest.decode(readJSON(encodeUtf8(given.manifest)), "$");
+        } catch {
+          throw new RequestRefused("Not a manifest.");
+        }
+        const mirror = await store();
+        if (mirror === undefined) throw new RequestRefused("No mirror to read.");
+        const { manifest, artifact } = await restoredAnalysis(mirror, saved);
+        return {
+          manifest: encodeUtf8(swiftJSONString(AnalysisManifest.encode(manifest))),
+          artifact,
+        };
       }
       case "language":
         return language(given.language);

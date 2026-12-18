@@ -1,4 +1,4 @@
-@source-sha e4dc3a4bc1240014cf64a25ecd3fd9290864da8c03d7ccae734367d3f58dee2c
+@source-sha 524710705f24716f8dcd8f8afaf6928c988fced427516d79b568e4050c211b1c
 # Codeanalysen und der Analyseserver
 
 > Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines Embedded Controllers (EC) gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
@@ -9,6 +9,7 @@
 @covers settings.code-analysis.readiness
 @covers panel.uefi.module-origin
 @covers panel.uefi.module-summary
+@covers panel.uefi.open-with-code
 
 Eine Analyse erstellt der Ghidra-Skill außerhalb von ByteRipper; gespeichert wird sie auf dem Server. Ein Modul des UEFI-Baums, zu dem eine Analyse vorliegt, hat ein Code-Symbol. Das Symbol steht hinter dem Namen der Datei des Moduls, ob sie zugeklappt oder aufgeklappt ist, und auch der Abschnitt mit dem Image des Moduls hat es. Eine Zeile, die die Dateien weiterer Module enthält, etwa ein Volume oder ein komprimierter Abschnitt, hat kein Symbol, ob zugeklappt oder aufgeklappt: Der Kreis steht nur an den Zeilen des Moduls selbst. Eine Analyse ist den Bytes des Moduls zugeordnet, nicht dem Dump; dasselbe Modul in einem anderen Dump hat daher dasselbe Symbol.
 
@@ -21,6 +22,12 @@ Hat die Analyse eine Beschreibung des Moduls geschrieben, folgt auf das Wort ein
 ## EC-Firmware
 
 Auch die Firmware eines ITE-Embedded-Controllers mit NDS32-Kern, etwa `ITE8380-EC-V0.00`, ist ein Modul. Ihre Zeile im UEFI-Baum hat das Code-Symbol wie ein PE32- oder TE-Image. Als Modul gilt das Abbild selbst bis zum Ende seines Codes, nicht der gesamte Block: Die gelöschten Bytes dahinter und die Laufzeitdaten des Controllers gehören nicht dazu. Ein Byte des Abbilds überschreibt der Controller in seinem eigenen Flash-Speicher; für die Identität des Moduls wird es nicht berücksichtigt. Eine Kopie der Firmware in einem BIOS-Update und eine Auslesung des Controller-Chips haben deshalb dasselbe Symbol.
+
+## Ein Modul mit seiner Analyse öffnen
+
+**Mit Code öffnen** öffnet ein Modul, zu dessen Bytes eine Analyse gespeichert ist, in einem [[topic:fragments|Fragment-Bereich]]. Der Bereich trägt den Namen des Moduls und das Format des Abbilds, etwa `SecCore ▸ PE32` oder `S3RestoreAcpiPei ▸ TE`; der Bereich einer EC-Firmware trägt den Modulnamen aus der Analyse, gefolgt von `EC`. Der Befehl steht im Menü des Abbilds – der TE- oder PE32-Section des Moduls oder des EC-Abbilds –, und ein Doppelklick auf diese Zeile öffnet den Bereich ebenfalls. Auch die Datei des Moduls trägt das Symbol; ihr Hinweis verweist auf das Abbild. Für ein solches Abbild gibt es keinen Befehl zum Öffnen des Inhalts; das Speichern des Inhalts extrahiert das Modul weiterhin. **Mit Code öffnen** steht außerdem unter der Kurzbeschreibung, die **(i)** anzeigt, und unter der Liste im **(i)** eines EC-Abbilds, sofern zu dem Abbild eine Analyse gespeichert ist.
+
+Der Bereich zeigt die Bytes des Moduls; Kopfzeile und Reiter im Dock tragen die Plakette **Code**. Die Bytes sind eine Momentaufnahme des Moduls zum Zeitpunkt der Analyse: Änderungen im Bereich gelangen nicht in den Dump, **In der Quelle aktualisieren** lehnt sie ab. Um das Modul zu ändern, bearbeitet man den Dump und lässt das Modul erneut analysieren. In einen anderen Tab oder ein anderes Fenster verschoben, bleibt der Bereich ein Code-Bereich. Auf einen Bereich eines Tabs gelegt, wird er dessen erster Bereich; eine Datei daneben ohne ungesicherte Änderungen wird geschlossen. Mit dem Arbeitsbereich wird der Bereich wieder geöffnet. Lässt sich die Analyse nicht lesen, öffnet sich der Bereich mit den Bytes des Moduls, aber ohne die Plakette **Code**, und die Warnung nach dem Start nennt ihn; der Bereich bleibt gespeichert, und beim nächsten Start wird es erneut versucht.
 
 ## Wo die Analysen liegen
 

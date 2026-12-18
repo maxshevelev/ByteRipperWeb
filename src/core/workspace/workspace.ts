@@ -69,6 +69,14 @@ export interface TabState {
   readonly fragments: readonly FragmentState[];
   /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.expandedFragment */
   readonly expandedFragment?: number | undefined;
+  /**
+   * File A as a code screen rather than a dump — a Code panel let go on it: its pane is the
+   * module's bytes, and this is the analysis read with them. An added optional field: a record
+   * written before it reads without one (the desktop shell only writes it; a browser keeps it).
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.code
+   */
+  readonly code?: CodeScreenState | undefined;
 }
 
 /**
@@ -356,6 +364,82 @@ export interface FragmentState {
   readonly pane: PaneState;
   /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#FragmentState.surface */
   readonly surface: SurfaceState;
+  /**
+   * The code screen the panel is, when it is one: a panel that showed a module's analysis comes
+   * back as that screen, not as a plain part of the same bytes. Absent for an ordinary part. An
+   * added optional field, so `WORKSPACE_VERSION` does not move.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#FragmentState.code
+   */
+  readonly code?: CodeScreenState | undefined;
+}
+
+/**
+ * A code screen's analysis and place, as a workspace writes it down.
+ *
+ * The manifest is JSON text because the workspace does not read the analysis model: the app
+ * decodes it and finds the artifact the manifest names. The bytes are the panel's own and come
+ * back with its pane, so they are not written twice. The place is written twice — by address
+ * (`place`), which survives an artifact numbered differently, and by index, which is what a build
+ * before `place` reads.
+ *
+ * Kept as written by a build that does not draw the code yet: what it cannot show it writes back
+ * as it read it.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.init
+ */
+export interface CodeScreenState {
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.manifest */
+  readonly manifest: string;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.selectedFunction */
+  readonly selectedFunction?: number | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.selectedInstruction */
+  readonly selectedInstruction?: number | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.place */
+  readonly place?: CodeScreenPlace | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.showsC */
+  readonly showsC: boolean;
+  /**
+   * Where each function was left in the code, by the function's entry as hex text.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.topLines
+   */
+  readonly topLines?: Readonly<Record<string, number>> | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.search */
+  readonly search?: CodeScreenSearch | undefined;
+}
+
+/**
+ * A place in the module's code by Ghidra address, as hex text (`0x1F2C0`).
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Place
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Place.init
+ */
+export interface CodeScreenPlace {
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Place.function */
+  readonly function?: string | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Place.instruction */
+  readonly instruction?: string | undefined;
+}
+
+/**
+ * The Search tab's search and where it looks.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.init
+ */
+export interface CodeScreenSearch {
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.pattern */
+  readonly pattern?: string | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.caseSensitive */
+  readonly caseSensitive: boolean;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.wholeWord */
+  readonly wholeWord: boolean;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.scope */
+  readonly scope: string;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.places */
+  readonly places?: readonly string[] | undefined;
 }
 
 /**
@@ -654,7 +738,14 @@ export type RestoreIssue =
    *
    * @upstream Packages/Workspace/Sources/Workspace/PaneRestore.swift#RestoreIssue.historyLost
    */
-  | { readonly kind: "historyLost"; readonly name: string };
+  | { readonly kind: "historyLost"; readonly name: string }
+  /**
+   * It opened as bytes, without the code panel it was: the analysis could not be read, for
+   * `reason`. The panel stays written down for the next launch.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/PaneRestore.swift#RestoreIssue.codeNotRestored
+   */
+  | { readonly kind: "codeNotRestored"; readonly name: string; readonly reason: string };
 
 /**
  * The workspace with every kept content in it — a file's, an untitled document's, a part's, in a

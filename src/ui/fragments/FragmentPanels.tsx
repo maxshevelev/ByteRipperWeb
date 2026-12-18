@@ -3,6 +3,7 @@ import { useState } from "react";
 import { L } from "@/core/localization/localization";
 import { agentAnnotationStore } from "@/state/agent/agentAnnotationStore";
 import { agentService } from "@/state/agent/agentService";
+import { codeBadge, showsCode } from "@/state/codeScreen";
 import { rememberCpuidQuery } from "@/state/cpuidLookupStore";
 import { closeHelp } from "@/state/helpStore";
 import { beginPartDrag } from "@/state/paneDragStore";
@@ -121,13 +122,18 @@ export function FragmentPanels({
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.refreshDock
   // @upstream-differs the dock's row comes and goes at once, so a change asked for without animation already has none; upstream grows and shrinks it unless told not to
   const items: DockItem[] = state.dock.panels.map((id) => {
+    // A Code panel's pill wears the panel's badge, its glyph and all, in place of the codec's.
+    // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.refreshDock
+    const panel = showsCode(state.parts[partPane(id)]?.code) ? codeBadge() : undefined;
     const transform =
       id === state.helpPanel ||
       id === state.agentPanel ||
       id === state.notesPanel ||
       id === state.cpuidLookupPanel
         ? undefined
-        : partTransform(state, partPane(id));
+        : panel !== undefined
+          ? { text: panel.text, explanation: panel.explanation }
+          : partTransform(state, partPane(id));
     return {
       id,
       title:
@@ -165,6 +171,8 @@ export function FragmentPanels({
         unreturned.has(partPane(id)),
       transform: transform?.text,
       transformExplanation: transform?.explanation,
+      transformSymbol: panel?.symbolName,
+      transformIsTransform: panel === undefined,
     };
   });
   if (items.length === 0) return null;

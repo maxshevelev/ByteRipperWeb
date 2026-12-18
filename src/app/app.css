@@ -7137,6 +7137,28 @@ button.uefi-title {
   color: var(--text-muted);
 }
 
+/* The one action an information popover leads to: the default button, in the
+   accent with the ink that belongs to it, as the microcode form's primary
+   action; dimmed while what it acts on is still loading. */
+.tool-panel-popover-action {
+  align-self: flex-start;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.tool-panel-popover-action:disabled {
+  opacity: 0.5;
+}
+
+/* The action's row: the button, then a spinner while the code loads or the
+   reason it could not be loaded. */
+.tool-panel-popover-action-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
 /* A long list or text scrolls inside the popover past 22 lines' worth of the
    type, and the popover stays on the screen. */
 .tool-panel-popover-scrolling {

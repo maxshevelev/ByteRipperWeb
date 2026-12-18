@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
 import type { PartBadge } from "@/core/parts/partCodec";
+import { codeBadge, showsCode } from "@/state/codeScreen";
 import type { OriginState } from "@/state/documentOrigin";
 import { updateInParentItem } from "@/state/partUpdate";
 import { useSettledEdits } from "@/state/useSettledEdits";
-import { type PaneId, type PartId, paneState } from "@/state/workspaceStore";
+import { useStoreSelector } from "@/state/useStore";
+import {
+  type PaneId,
+  type PartId,
+  paneIn,
+  paneState,
+  workspaceStore,
+} from "@/state/workspaceStore";
 
 /**
  * What a part's header says about where it came from, and what Update in
@@ -46,6 +54,8 @@ export function usePartLink(pane: PaneId): PartLink | undefined {
   const version = useSettledEdits();
   const [link, setLink] = useState<PartLink | undefined>(undefined);
   const origin = paneState(pane)?.origin;
+  // A code screen wears the panel's badge rather than its codec's.
+  const isCode = useStoreSelector(workspaceStore, (state) => showsCode(paneIn(state, pane)?.code));
   // A parent in another window changes no pane here: its own news is what asks again.
   const [parentTick, setParentTick] = useState(0);
   useEffect(() => origin?.onParentChanged(() => setParentTick((tick) => tick + 1)), [origin]);
@@ -69,14 +79,15 @@ export function usePartLink(pane: PaneId): PartLink | undefined {
         explanation: origin.explanationFor(state),
         state,
         update,
-        badge: origin.codec.badge,
-        transforms: origin.codec.transform !== undefined,
+        // @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.updateCodecBadge
+        badge: isCode ? codeBadge() : origin.codec.badge,
+        transforms: !isCode && origin.codec.transform !== undefined,
       });
     })();
     return () => {
       cancelled = true;
     };
-  }, [origin, pane, version, parentTick]);
+  }, [origin, pane, version, parentTick, isCode]);
 
   return link;
 }

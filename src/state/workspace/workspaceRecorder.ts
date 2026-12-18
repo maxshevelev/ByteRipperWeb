@@ -25,6 +25,7 @@ import type { ProjectFolder } from "@/platform/files/projectFolder";
 import { actFrom, operate } from "@/platform/sessions/sessionOperations";
 import { BYTES_PER_ROW } from "@/render/hexGrid/hexLayout";
 import { agentAnnotationStore } from "@/state/agent/agentAnnotationStore";
+import { codeScreenRecord } from "@/state/codeScreen";
 import { mapOn, minimapStore } from "@/state/minimapStore";
 import {
   PANE_IDS,
@@ -118,6 +119,7 @@ export async function snapshotWorkspace(keeper?: KeptContentClient): Promise<{
     new Set(PANE_IDS.filter((_, index) => panes[index] !== undefined)),
     keeper
   );
+  const tabCode = panes[0] === undefined ? undefined : codeScreenRecord(paneState("a")?.code);
   const tab: TabState = {
     panes,
     activePane: state.activePane === "b" ? 1 : 0,
@@ -125,6 +127,8 @@ export async function snapshotWorkspace(keeper?: KeptContentClient): Promise<{
     surface: surfaceSnapshot(WORKSPACE_SURFACE),
     fragments,
     ...(expandedFragment === undefined ? {} : { expandedFragment }),
+    // File A as a code screen — a Code panel let go on it — comes back as one.
+    ...(tabCode === undefined ? {} : { code: tabCode }),
   };
   // The Annotations panel, while its pill is in the dock: whether it was up, and the cards chosen.
   const notes: NotesState | undefined =
@@ -211,9 +215,13 @@ async function fragmentsSnapshot(
     }
     if (state.dock.expanded === panel) expandedFragment = fragments.length;
     written.add(pane);
+    // A Code panel comes back as one: its analysis and place, or the record it could not show.
+    // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.workspaceTab
+    const code = codeScreenRecord(part.code);
     fragments.push({
       pane: { id: pane, document: source, ...positionOf(pane) },
       surface: surfaceSnapshot(surfaceOf(pane)),
+      ...(code === undefined ? {} : { code }),
     });
   }
   return { fragments, expandedFragment };

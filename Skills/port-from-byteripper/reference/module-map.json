@@ -1407,9 +1407,6 @@
       "files": {
         "Packages/PartCodec/Sources/PartCodec/PartCodec.swift": "src/core/parts/partCodec.ts",
         "Packages/PartCodec/Tests/PartCodecTests/PartCodecTests.swift": "src/core/parts/partCodec.test.ts"
-      },
-      "unported": {
-        "Packages/PartCodec/Sources/PartCodec/PartCodec.swift#PartBadge.symbolName": "later — the code-analysis client, desktop shell only (G139)"
       }
     },
     {
@@ -1587,29 +1584,27 @@
           "src/tools/uefi/uefiCodeScan.test.ts",
           "src/tools/uefi/uefiECFacts.test.ts",
           "src/workers/firmwareWorker.test.ts"
+        ],
+        "UEFICodeOpening.swift": "src/tools/uefi/uefiCodeOpening.ts",
+        "UEFICodeOpening+Codec.swift": "src/tools/uefi/uefiCodeOpening.ts",
+        "Modules/UEFITool/Tests/UEFIToolTests/CodePartNameTests.swift": [
+          "src/tools/uefi/uefiPresenter.test.ts",
+          "src/tools/uefi/uefiCodeOpening.test.ts"
         ]
       },
       "unported": {
-        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.OpenChoice": "later — the code-analysis client, desktop shell only (G139)",
-        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.openChoice": "later — the code-analysis client, desktop shell only (G139)",
-        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.offersBodyOpen": "later — the code-analysis client, desktop shell only (G139)",
-        "Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.codePartName": "later — the code-analysis client, desktop shell only (G139)",
         "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.help": "later — the code-analysis client, desktop shell only (G135–G144): the (i) and its links on a field are the EC run-time data's review words",
         "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.links": "later — the code-analysis client, desktop shell only (G135–G144): the (i) and its links on a field are the EC run-time data's review words",
         "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.Link": "later — the code-analysis client, desktop shell only (G135–G144): the (i) and its links on a field are the EC run-time data's review words",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.useDefaultCodeAnalysisStore": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecRuntimeStates": "later — the code-analysis client, desktop shell only (G135–G144): the run-time data read through the image's review",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.moduleSummaryPopover": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.openCode": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.moduleSummaryPopover": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onModuleInfo": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCode": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCodeAt": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCodeAt": "later — opening a Code panel at a place in the code: an annotation's (G142) and the agent's open_code (G143)",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.redrawRows": "n/a — AppKit outline mechanics: a zoom step here re-renders the rows React holds, and the open rows are state that a zoom does not touch",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.rowNameForTesting": "n/a — test scaffolding",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.treeMenuForTesting": "n/a — test scaffolding",
-        "Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAnAnalyzedImageOpensWithCode": "later — the code-analysis client, desktop shell only (G139)",
-        "Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAContainerKeepsItsOwnOpenChoice": "later — the code-analysis client, desktop shell only (G139): what the test guards is the open choice beside Open with Code",
         "Modules/UEFITool/Sources/UEFITool/UEFIAgentNodeData.swift#UEFIAgentNodeData.Bytes*": "n/a — a plain record here (`NodeBytes`)",
         "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.first": "n/a — test scaffolding",
         "Modules/UEFITool/Tests/UEFIToolTests/DependencyAgentTests.swift#DependencyAgentTests.second": "n/a — test scaffolding",
@@ -1731,11 +1726,14 @@
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place.address": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
         "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place.followHint": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
-        "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.offersCode": "later — the code-analysis client, desktop shell only (G139): whether **Open with Code** is offered",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.isShown": "n/a — a test seam; the popover is rendered while its owner's state holds it",
         "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.popoverDidClose": "n/a — AppKit lets go of the content when the popover closes; React drops the component",
         "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.followHint": "n/a — the link's words are chosen by the table that draws it (`ToolDetail.tsx`), from the target's kind",
-        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.code": "later — the code-analysis client, desktop shell only (G135–G144)"
+        "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.code": "later — the code-analysis client, desktop shell only (G135–G144)",
+        "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.dependencies": "later — the module's dependency outline, with the Interfaces list (G141)",
+        "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.dependencyOutline": "later — the module's dependency outline, with the Interfaces list (G141)",
+        "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.outline": "later — the module's dependency outline, with the Interfaces list (G141)",
+        "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.imageNode": "later — the image node a Code panel that did not come from the tree finds its file by: its one user is the dependency outline (G141)"
       }
     },
     {
@@ -2648,7 +2646,6 @@
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.clearCodeRange": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.focusCodeRange": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.onSelectionObserved": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.panelBadge": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.point": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pointedRange": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.codeRangeZoneID": "later — the code-analysis client, desktop shell only (G135–G144)"
@@ -2771,7 +2768,6 @@
         "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
         "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isPart": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.openCode": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Tools/ToolController.swift#ToolController.allowsSelection": "later — the code-analysis client, desktop shell only (G135–G144)"
       }
     },
@@ -5576,22 +5572,20 @@
         "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testEveryCommandOfTheBarHasAnIdentifier": "later — G24: the command menu is built by a component, with no test that renders it",
         "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testThePaneHeaderMenuShowsTheProfilesKeys": "later — G24: the command menu is built by a component, with no test that renders it",
         "ByteRipperTests/PaneViewModelTests.swift#PaneViewModelTests.testACodeFunctionIsAFocusedZoneNotASelection": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAFunctionMarkedNewShowsTheComparisonItStandsFor": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAPlateSaysWhyAFunctionIsNewWhenTheCodeDidNotChange": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabFollowsARepublishedReading": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelComesBackAtTheLatestReading": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testNewMarksComeBackAfterARestart": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAWorkspaceKeepsWhereEachFunctionWasLeft": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelInTheDockOffersTheComparisonsATabDoes": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testCodePanelComesBackAsCode": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabComesBackAsCode": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabsSearchesComeBack": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testACodePartOpensReadOnlyWithItsPane": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testBackFromAUseInAnotherFunctionReturns": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnotherRecipeRedrawsTheSamePanel": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAgentReadsTheCodeArtifact": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading": "later — an open Code panel drawn again from the store as it changes, with the code pane (G140)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAFunctionMarkedNewShowsTheComparisonItStandsFor": "later — new marks and the code diff (G141)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAPlateSaysWhyAFunctionIsNewWhenTheCodeDidNotChange": "later — new marks and the code diff (G141)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabFollowsARepublishedReading": "later — a tab that is a code screen drawn again from the store, with the code pane (G140)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testNewMarksComeBackAfterARestart": "later — new marks (G141)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAWorkspaceKeepsWhereEachFunctionWasLeft": "later — where each function was left is the code pane's to keep (G140); the record is written back as it came meanwhile",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelInTheDockOffersTheComparisonsATabDoes": "later — the code diff (G141)",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testCodePanelComesBackAsCode": "later — what it checks is the function and the ASM/C side coming back, the code pane's (G140); a Code panel coming back as Code is codeScreen.test.ts's",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabComesBackAsCode": "later — a tab that is a code screen, shown with the code pane (G140); its record is written back meanwhile",
+        "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabsSearchesComeBack": "later — find in the code (G141)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testBackFromAUseInAnotherFunctionReturns": "later — Back and Forward in the code pane (G140)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnotherRecipeRedrawsTheSamePanel": "later — the recipes (G141)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the panel's own marks (G142)",
+        "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAgentReadsTheCodeArtifact": "later — the agent's code tools (G143)",
         "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectCarriesItsCodeAnalyses": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectKeepsWhereEachFunctionWasLeft": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperTests/ProjectTests.swift#ProjectTests.testARepublishedReadingIsBundledAgain": "later — the code-analysis client, desktop shell only (G135–G144)",
@@ -6021,15 +6015,24 @@
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreWatcher": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.findInFunctions": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.hasCodeScreen": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.heldCodeScreens": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapAllowed": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapVisibleBeforeCode": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevision": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevisionChange": "later — the code-analysis client, desktop shell only (G135–G144)",
         "ByteRipperApp/Window/MainViewController.swift#MainViewController.toolSelectionAllowed": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#*": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptPanel": "later — the code-analysis client, desktop shell only (G139): a panel's screen (`PanelContent`) differs from its pane only for a code screen; a panel's pane arrives through `adoptPane` and a copy through `openDuplicate`, as before",
-        "ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy": "later — the code-analysis client, desktop shell only (G139): a panel's screen (`PanelContent`) differs from its pane only for a code screen; a panel's pane arrives through `adoptPane` and a copy through `openDuplicate`, as before"
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.releasePanel": "later — a panel let go carries its screen by the record it writes (`paneTransfer.ts`); the code pane's state captured first comes with it (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.captureCodeScreenState": "later — the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreen": "later — the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.currentCodeScreen": "later — the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen": "later — the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.followCodeStore": "later — an open Code panel drawn again from the store as it changes, with the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged": "later — an open Code panel drawn again from the store as it changes, with the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codePaneView": "later — the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.applyCodeNotes": "later — annotations on code (G142)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.focusedCodePane": "later — the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent": "later — the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.leaveCodeScreen": "later — the code pane (G140)",
+        "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.leaveCodeScreenForComparison": "later — the code diff (G141)"
       },
       "files": {
         "ByteRipperApp/Window/MainViewController.swift": "src/ui/shell/AppShell.tsx",
@@ -6320,13 +6323,11 @@
         "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.onLink": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.footer": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.linkClicked": "later — the code-analysis client, desktop shell only (G135–G144)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.action": "later — the code-analysis client, desktop shell only (G135–G144): its one user is Go to Function or Open with Code",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.FlippedClip*": "n/a — AppKit: a clip view that starts at the top; a browser's box scrolls from its top",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoResponder*": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.init": "later — the code-analysis client, desktop shell only (G135–G144): the module summary's (i); the web's row wears the EC image's alone (`ECImageInfoMark`)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.tag": "n/a — AppKit: a tag that finds the button in a recycled cell; the web's (i) is a component of its row",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelToolTips.swift#*": "n/a — AppKit shows a covered view's tooltip as if nothing lay over it; a browser's `title` shows only for the element the pointer is on",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#CodePartOpening*": "later — the code-analysis client, desktop shell only (G135–G144)",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelOriginBadge.swift#ToolPanelOriginBadge.init": "n/a — a component; its origin is a prop",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelOriginBadge.swift#ToolPanelOriginBadge.backgroundStyle": "n/a — the selected row's ink is the stylesheet's selected-row rule",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelOriginBadge.swift#ToolPanelOriginBadge.isEmphasized": "n/a — the selected row's ink is the stylesheet's selected-row rule",
@@ -6341,19 +6342,10 @@
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummaryPopover.shownName": "n/a — a test seam; a test reads the rendered title",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummaryPopover.shownSummary": "n/a — a test seam; a test reads the rendered prose",
         "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummaryPopover.isLoadingSummary": "n/a — a test seam; the spinner is drawn while the summary prop is undefined",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummaryPopover.canOpenCode": "later — **Open with Code**, with the Code panel (G139)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummaryPopover.clickOpen": "later — **Open with Code**, with the Code panel (G139)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummaryPopover.codeReady": "later — **Open with Code**, with the Code panel (G139)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummaryPopover.codeFailed": "later — **Open with Code**, with the Code panel (G139)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleSummaryPopover.isLoadingCode": "later — **Open with Code**, with the Code panel (G139)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAFailedLoadSaysWhyAndCannotOpen": "later — the summary popover's **Open with Code**, with the Code panel (G139)",
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testALongSummaryKeepsThePopoversMargins": "n/a — the popover's margins and its wrapping are the stylesheet's (`.tool-panel-popover`), which markup cannot measure",
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testARowCoveredByAPanelSaysNothing": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem",
         "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonComesAfterTheOriginAndAsksTheResponderChain": "n/a — the (i)'s place after the origin is the row's markup (`uefiStructureTool.tsx`, TreeRow), and a click is the row's handler, not a responder chain",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonKeepsItsImageWhenTheStyleIsHandedAgain": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testThePopoversActionIsTheDefaultButton": "later — the summary popover's **Open with Code**, with the Code panel (G139)",
-        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheSummaryPopoverShowsProgressUntilItsPartsAreLoaded": "later — the popover's code half, loading the module's code for **Open with Code** (G139)",
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.symbolName": "later — the code-analysis client, desktop shell only (G139): the code glyph on a Code badge"
+        "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonKeepsItsImageWhenTheStyleIsHandedAgain": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem"
       },
       "files": {
         "Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift": "src/tools/zone.ts",
@@ -6420,7 +6412,8 @@
           "src/app/app.css",
           "src/ui/theme/theme.css"
         ],
-        "Packages/ToolModuleKit/Sources/ToolModuleKit/CodeReadinessDisplay.swift": "src/tools/codeReadinessDisplay.ts"
+        "Packages/ToolModuleKit/Sources/ToolModuleKit/CodeReadinessDisplay.swift": "src/tools/codeReadinessDisplay.ts",
+        "Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift": "src/tools/toolModule.ts"
       }
     },
     {
@@ -6495,30 +6488,36 @@
         "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentPillView.layout": "n/a — AppKit layer drawing: the dock's and the pills' shadows, places and theme colours are the stylesheet's (.fragment-dock, .fragment-pill, --pill-folded), which a theme switch cannot zero",
         "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentPillView.viewDidChangeEffectiveAppearance": "n/a — AppKit layer drawing: the dock's and the pills' shadows, places and theme colours are the stylesheet's (.fragment-dock, .fragment-pill, --pill-folded), which a theme switch cannot zero",
         "ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelView.shadowOpacity": "n/a — the stylesheet's box-shadow on .fragment-panel",
-        "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformIsTransform": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformSymbol": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeManifests": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePane": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanel": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanes": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeScreen": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.content": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontCodePane": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontIsCode": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.reopenAsCode": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.codePane": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Fragments/PanelContent.swift#*": "later — the code-analysis client, desktop shell only (G139)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeManifests": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePane": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanes": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeScreen": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.content": "later — a panel's screen read back for the code pane (G140); the screen is the pane's (`PaneState.code`) meanwhile",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontCodePane": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontIsCode": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.codePane": "later — the code pane (G140)",
+        "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "later — the screen is the pane's (`PaneState.code`) until the code pane (G140)",
         "ByteRipperApp/Fragments/FragmentPanels+ChipRead.swift#*": "later — the code-analysis client, desktop shell only (G141)",
         "ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#*": "later — the code-analysis client, desktop shell only (G141)",
         "ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelHost.coverToolTips": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
         "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
-        "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip.*": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel"
+        "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip.*": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
+        "ByteRipperApp/Fragments/PanelContent.swift#PanelContent.bookmarks": "n/a — a Code panel has no bookmark space of its own: its codec is read-only and a part's bookmarks are its parent's",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.bytes": "not ported — the bytes are the part's own document, read through its read-only codec",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.selectedFunction": "later — the reader's choices are the code pane's (G140); kept as the workspace wrote them meanwhile (`CodeScreen.kept`)",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.selectedInstruction": "later — the reader's choices are the code pane's (G140); kept as the workspace wrote them meanwhile (`CodeScreen.kept`)",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.place": "later — the reader's choices are the code pane's (G140); kept as the workspace wrote them meanwhile (`CodeScreen.kept`)",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.showsC": "later — the reader's choices are the code pane's (G140); kept as the workspace wrote them meanwhile (`CodeScreen.kept`)",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.topLines": "later — the reader's choices are the code pane's (G140); kept as the workspace wrote them meanwhile (`CodeScreen.kept`)",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.search": "later — find in the code (G141); kept as the workspace wrote it meanwhile (`CodeScreen.kept`)",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.dependencies": "later — the module's dependency outline, with the Interfaces list (G141)",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.newMarks": "later — new marks (G141)",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.comparisons": "later — the code diff (G141)",
+        "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.openCalls": "later — the code pane (G140)"
       },
       "files": {
         "FragmentDock.swift": "src/state/fragmentDock.ts",
@@ -6526,7 +6525,11 @@
         "FragmentPanels.swift": "src/ui/fragments/FragmentPanels.tsx",
         "FragmentPanelView.swift": "src/ui/fragments/FragmentPanelView.tsx",
         "FragmentDockStrip.swift": "src/ui/fragments/FragmentDockStrip.tsx",
-        "PullDownHandleView.swift": "src/ui/fragments/FragmentPanelView.tsx"
+        "PullDownHandleView.swift": "src/ui/fragments/FragmentPanelView.tsx",
+        "PanelContent.swift": [
+          "src/state/codeScreen.ts",
+          "src/state/workspaceStore.ts"
+        ]
       }
     },
     {
@@ -7209,14 +7212,7 @@
       "note": "The workspace's model and what a restore applies (Design/WORKSPACE.md): one tab, the page's, where upstream keeps windows of tabs; files stamped by name, size and date, with the browser's handle or the shell's path. The folder is a record per workspace id in IndexedDB (src/state/workspace/workspaceRecords.ts). A workspace of an earlier version is read through WorkspaceMigration's chain (workspaceMigration.ts, from version 2, the first a release writes); a newer one is refused, and a newer build's session is left alone (Design/WORKSPACE.md, \"Versions\"). Each readable version is a fixture never rewritten (src/core/workspace/fixtures).",
       "unported": {
         "Packages/Workspace/Sources/Workspace/Workspace.swift#PaneState.uefiOpenRows": "n/a — the UEFI panel's open rows are its parked state here (UEFIParkedState keeps them), so they travel in ToolState.state with the panel",
-        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testAMigratedWorkspaceIsWrittenInThisVersion": "n/a — a snapshot is gathered from the live panes and stamped with this build's version; nothing writes a record back as it was read",
-        "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState": "later — the code-analysis client, desktop shell only (G139)",
-        "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.*": "later — the code-analysis client, desktop shell only (G139)",
-        "Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.code": "later — the code-analysis client, desktop shell only (G139)",
-        "Packages/Workspace/Sources/Workspace/Workspace.swift#FragmentState.code": "later — the code-analysis client, desktop shell only (G139)",
-        "Packages/Workspace/Sources/Workspace/PaneRestore.swift#RestoreIssue.codeNotRestored": "later — the code-analysis client, desktop shell only (G139)",
-        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenPlaceIsAnAddedOptionalField": "later — the code-analysis client, desktop shell only (G139)",
-        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenSearchIsAnAddedOptionalField": "later — the code-analysis client, desktop shell only (G139)"
+        "Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testAMigratedWorkspaceIsWrittenInThisVersion": "n/a — a snapshot is gathered from the live panes and stamped with this build's version; nothing writes a record back as it was read"
       }
     },
     {
@@ -7234,11 +7230,7 @@
       ],
       "status": "ported",
       "note": "Recording and restoring the tab's workspace (G29), phase by phase as Design/WORKSPACE.md lists them: W2 files, active pane and each pane's position; W3 segments, minimap and find bar; W4 documents never saved and files' unsaved changes; W5 the fragment panels — a part extracted from its file again, with its unsaved bytes laid over, an orphan or an untitled fragment from kept bytes; W6 the tool panel on the pane it read, with what it had chosen (a tool-module's encodedState/restoredState), and the Annotations panel up or folded with its chosen cards; W7 projects — a folder picked with showDirectoryPicker (Chromium and the shell) holding Project.json, Untitled/ and Edits/, recorded into whatever the switch says, switched between by reloading the tab with a hand-off in sessionStorage, the folder's and files' handles kept in IndexedDB, one tab per project (Web Locks); a fresh tab takes up the workspace left most recently that no tab holds (Web Locks). A click may be needed to reach a file through its handle, which the empty window asks for.",
-      "unported": {
-        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundledAnalyses": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundleAnalyses": "later — the code-analysis client, desktop shell only (G139)",
-        "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.codeManifests": "later — the code-analysis client, desktop shell only (G139)"
-      }
+      "unported": {}
     },
     {
       "swift": "ByteRipperApp/CPUIDLookup",
@@ -7655,19 +7647,19 @@
         "src/ui/shell/codeServerIndicator.ts"
       ],
       "status": "in-progress",
-      "note": "Where the analyses are read from and the connection's state (CodeAnalysisLocation, CodeAnalysisStore: G136), the code badge in the tree (G138, closed: uefiTreeMarks.ts and the tool), the code screen's badge (CodeBadge: G139), the server indicator (CodeServerIndicator: G137). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported as of stage 2c (G136): CodeAnalysisLocation, pure, in src/core/codeAnalysis/codeAnalysisLocation.ts, for the shell's main process to run (stage 2d wired it) — the connection's states (upstream's local is off: the shell keeps no store of its own, so its modes are off and server), the follow loop (connect, the collection after connecting, the change feed, upstream's 2 s pause doubled to a minute, a network regained reconnecting at once), the heartbeat listened to and checked each second, the doubt, the refusals naming the rights a 403 lacks, the dump bar's words for code that did not come, and the address and token checks. The platform is injected: the settings (mode, address, last store), the token store (safeStorage in the shell, not a file), StoreFiles, the transport, a clock with a timer, and the network's satisfied events; apply and choose are asynchronous. Listeners hear the state, the root (CodeAnalysisStore.root, UEFIToolModule.codeAnalysisRoot's notification) and what the mirror's copy changed — the modules the feed named, or anything after a connection or a feed that started over — in place of upstream's folder watch (CodeStoreWatcher), the mirror being written by this process alone. Of CodeAnalysisStore only root is ported, as the location's root; its reads of artifacts, revisions, descriptions and records come with the Code panel (G139–G141). CodeAnalysisLocationTests' location halves are ported on StandInServer, a fake clock and MemoryStoreFiles; the cloud's looks are codeServerIndicator.test.ts's, its place in the toolbar toolbarModel.test.ts's and toolbarRender.test.tsx's, the Settings tab's codeAnalysisTab.test.tsx's (G137), and testWhatSilenceMeans is in heartbeatWatch.test.ts. Stage 2d (G136): the shell's main process makes the app's one location (codeAnalysisShell.ts, anchored to CodeAnalysisLocation.shared, built into desktop/agent/code-analysis-host.cjs by vite.codeAnalysis.config.ts) over the platform desktop/codeAnalysis.cjs gives it (web-only glue): nodeStoreFiles on fs.promises with a temporary file renamed over its target, the transport on Node's fetch with an AbortController and an idle timer reset on every chunk, the token sealed by safeStorage in userData/Analysis Server/token.sealed (codeAnalysisPaths, anchored to defaultTokenFile; refused, never written in clear, where the system offers no encryption or only Linux's basic_text), the choice in userData/code-analysis.json, the network from net.isOnline() polled and powerMonitor's suspend and resume, and a real clock. One IPC channel, codeAnalysis:request, answers a whitelist (status, settings — whether a token is kept, never the token —, choose, modules, module, object) to the app's pages only, and codeAnalysis:status, codeAnalysis:settings and codeAnalysis:changed tell every page that asked. preload.cjs bridges byteripperDesktop.codeAnalysis; src/platform/desktop/codeAnalysisBridge.ts types it and src/state/codeAnalysisStore.ts follows it in a workspace's page, doing nothing in a browser. The words of the states are the main process's, said in the page's language, which the page tells it. Stage 4 (G137): the server indicator (CodeServerIndicator) is src/ui/shell/codeServerIndicator.ts — the cloud's look worked out as data (ToolbarState.server) from codeAnalysisStore, drawn by ToolbarView with CloudGlyph, placed after the help book by toolbarItems and appTabToolbarItems, its click the toolbar command codeAnalysisSettings, which opens Settings ▸ Code Analysis (AppDelegate.showCodeAnalysisSettings, SettingsWindowController.showCodeAnalysis); the tab itself (CodeAnalysisSettings) is src/ui/settings/CodeAnalysisTab.tsx, mapped in the Settings module. The tab has no mode choice — a server is connected or there is none (the owner's decision, 2026-12-18): no radio buttons, the fields always enabled, Disconnect (choose off) where upstream has On this Mac; the address typed and a refused choice are kept in a page store for the window's life. Both exist only where the shell runs the client (codeAnalysisStore.available), so a browser shows neither; the tabs of the app's own follow the client too, for their toolbar's cloud.",
+      "note": "Where the analyses are read from and the connection's state (CodeAnalysisLocation, CodeAnalysisStore: G136), the code badge in the tree (G138, closed: uefiTreeMarks.ts and the tool), the code screen's badge (CodeBadge: G139), the server indicator (CodeServerIndicator: G137). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported as of stage 2c (G136): CodeAnalysisLocation, pure, in src/core/codeAnalysis/codeAnalysisLocation.ts, for the shell's main process to run (stage 2d wired it) — the connection's states (upstream's local is off: the shell keeps no store of its own, so its modes are off and server), the follow loop (connect, the collection after connecting, the change feed, upstream's 2 s pause doubled to a minute, a network regained reconnecting at once), the heartbeat listened to and checked each second, the doubt, the refusals naming the rights a 403 lacks, the dump bar's words for code that did not come, and the address and token checks. The platform is injected: the settings (mode, address, last store), the token store (safeStorage in the shell, not a file), StoreFiles, the transport, a clock with a timer, and the network's satisfied events; apply and choose are asynchronous. Listeners hear the state, the root (CodeAnalysisStore.root, UEFIToolModule.codeAnalysisRoot's notification) and what the mirror's copy changed — the modules the feed named, or anything after a connection or a feed that started over — in place of upstream's folder watch (CodeStoreWatcher), the mirror being written by this process alone. Of CodeAnalysisStore, root is ported as the location's root, and artifact (stage 6, G139) as the shell's `artifact` request — the artifact a Code panel shows, a cut one's skeleton (ContentStore.artifactToShow) — read by the page through codeAnalysisSource.ts; its reads of revisions, descriptions and records come with the code pane (G140, G141). CodeAnalysisLocationTests' location halves are ported on StandInServer, a fake clock and MemoryStoreFiles; the cloud's looks are codeServerIndicator.test.ts's, its place in the toolbar toolbarModel.test.ts's and toolbarRender.test.tsx's, the Settings tab's codeAnalysisTab.test.tsx's (G137), and testWhatSilenceMeans is in heartbeatWatch.test.ts. Stage 2d (G136): the shell's main process makes the app's one location (codeAnalysisShell.ts, anchored to CodeAnalysisLocation.shared, built into desktop/agent/code-analysis-host.cjs by vite.codeAnalysis.config.ts) over the platform desktop/codeAnalysis.cjs gives it (web-only glue): nodeStoreFiles on fs.promises with a temporary file renamed over its target, the transport on Node's fetch with an AbortController and an idle timer reset on every chunk, the token sealed by safeStorage in userData/Analysis Server/token.sealed (codeAnalysisPaths, anchored to defaultTokenFile; refused, never written in clear, where the system offers no encryption or only Linux's basic_text), the choice in userData/code-analysis.json, the network from net.isOnline() polled and powerMonitor's suspend and resume, and a real clock. One IPC channel, codeAnalysis:request, answers a whitelist (status, settings — whether a token is kept, never the token —, choose, modules, module, object) to the app's pages only, and codeAnalysis:status, codeAnalysis:settings and codeAnalysis:changed tell every page that asked. preload.cjs bridges byteripperDesktop.codeAnalysis; src/platform/desktop/codeAnalysisBridge.ts types it and src/state/codeAnalysisStore.ts follows it in a workspace's page, doing nothing in a browser. The words of the states are the main process's, said in the page's language, which the page tells it. Stage 4 (G137): the server indicator (CodeServerIndicator) is src/ui/shell/codeServerIndicator.ts — the cloud's look worked out as data (ToolbarState.server) from codeAnalysisStore, drawn by ToolbarView with CloudGlyph, placed after the help book by toolbarItems and appTabToolbarItems, its click the toolbar command codeAnalysisSettings, which opens Settings ▸ Code Analysis (AppDelegate.showCodeAnalysisSettings, SettingsWindowController.showCodeAnalysis); the tab itself (CodeAnalysisSettings) is src/ui/settings/CodeAnalysisTab.tsx, mapped in the Settings module. The tab has no mode choice — a server is connected or there is none (the owner's decision, 2026-12-18): no radio buttons, the fields always enabled, Disconnect (choose off) where upstream has On this Mac; the address typed and a refused choice are kept in a page store for the window's life. Both exist only where the shell runs the client (codeAnalysisStore.available), so a browser shows neither; the tabs of the app's own follow the client too, for their toolbar's cloud.",
       "files": {
         "ByteRipperApp/Pane/CodeAnalysisLocation.swift": "src/core/codeAnalysis/codeAnalysisLocation.ts",
         "ByteRipperApp/Pane/CodeAnalysisStore.swift": "src/core/codeAnalysis/codeAnalysisLocation.ts",
         "ByteRipperTests/CodeAnalysisLocationTests.swift": "src/core/codeAnalysis/codeAnalysisLocation.test.ts",
-        "ByteRipperApp/Pane/CodeServerIndicator.swift": "src/ui/shell/codeServerIndicator.ts"
+        "ByteRipperApp/Pane/CodeServerIndicator.swift": "src/ui/shell/codeServerIndicator.ts",
+        "ByteRipperApp/Pane/CodeBadge.swift": "src/state/codeScreen.ts"
       },
       "unported": {
         "ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.localRoot": "n/a — the shell keeps no store of its own: off or a server (Design/CODE_ANALYSIS_CLIENT.md)",
-        "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.guidRegistry": "later — the Code panel's reads of the store, through the IPC bridge (G139, G140)",
-        "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.artifact": "later — the Code panel's reads of the store, through the IPC bridge (G139, G140)",
-        "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.analysisCode": "later — the Code panel's reads of the store, through the IPC bridge (G139, G140)",
-        "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.functions": "later — the Code panel's reads of the store, through the IPC bridge (G139, G140)",
+        "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.guidRegistry": "later — the Code pane's reads of the store, through the IPC bridge (G140)",
+        "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.analysisCode": "later — the Code pane's reads of the store, through the IPC bridge (G140)",
+        "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.functions": "later — the Code pane's reads of the store, through the IPC bridge (G140)",
         "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.RevisionOption*": "later — the reader's revisions, descriptions and records (G141)",
         "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.Revisions*": "later — the reader's revisions, descriptions and records (G141)",
         "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisions": "later — the reader's revisions, descriptions and records (G141)",
@@ -7682,17 +7674,18 @@
         "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheReviewAgentsShowWhenTheServerGivesTheirRoles": "later — the Settings ▸ Code Analysis tab's review commands, from the review kit (G143)",
         "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabFitsTheScreenWithTheReviewAgentsUnfolded": "later — the Settings ▸ Code Analysis tab's layout with the review agents' block (G143)",
         "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhenTheReviewAgentsShow": "later — the Settings ▸ Code Analysis tab's review commands (G143)",
-        "ByteRipperApp/Pane/CodeBadge.swift#*": "later — the badge a code screen's fragment panel wears (PartBadge), not the tree's: comes with the Code panel (G139)",
         "ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.analysisLocation": "n/a — the toolbars read the page's one view of the shell's client (`codeAnalysisStore`), which a test fills itself"
       }
     },
     {
       "swift": "ByteRipperApp/Fragments/CodeScreenWiring",
       "web": [
+        "src/state/codeScreen.ts",
+        "src/state/openLinkedPart.ts",
         "src/ui/code"
       ],
-      "status": "planned",
-      "note": "The Code screen in a fragment panel (G139). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+      "status": "in-progress",
+      "note": "The Code screen in a fragment panel (G139, G140). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported as of stage 6 (G139): the panel itself — PanelContent and CodeScreen as src/state/codeScreen.ts (PanelCode: the screen, or the record held where it cannot be shown, which upstream keeps as heldCodeScreens), its Code badge (CodeBadge), opened over its parent by openCodePart (src/state/openLinkedPart.ts; FragmentPanels.openCode/codePanel, MainViewController.openCode/installCodeScreen) through the tools' seam (CodePartOpening, ToolContext.openCode) from UEFICodeOpening (src/tools/uefi/uefiCodeOpening.ts), its bytes a ReadOnlyPartCodec part shown by the existing part view; carried between tabs and windows as its CodeScreenState record and read again from the store (paneTransfer.ts, adoptPanel/adoptCopy); written down as optional fields of a fragment and of a tab (FragmentState.code, TabState.code) and put back by a relaunch at the latest reading the store holds (restoredCodeScreen), with codeNotRestored where it cannot be read. A browser keeps the record without a word and shows the part's bytes. The code pane that draws the screen — the functions, the listing, the C, the reader's choices — is G140; src/ui/code is where it goes."
     },
     {
       "swift": "ByteRipperApp/Fragments/FragmentPanels+ChipRead",

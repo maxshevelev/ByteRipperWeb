@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
-import type { SHA256Digest } from "@/core/codeAnalysis/models";
+import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import type { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 
 /**
  * Where a tool-module reads the stored code analyses from: the index of the usable ones, and an
@@ -21,12 +22,34 @@ export interface CodeAnalyses {
   readonly index: CodeAnalysisIndex;
   /** An object of the store by its digest — a module's description, say. */
   readonly object: (digest: SHA256Digest) => Promise<Uint8Array>;
+  /**
+   * The artifact a Code panel opens on for `manifest`: a cut artifact's skeleton, or the whole.
+   * Rejects when it is not to be had or does not read — an unknown script version among them.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.artifactToShow
+   * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.artifact
+   * @upstream-differs asked of the app, which reads it from the shell's mirror over IPC
+   */
+  readonly artifact: (manifest: AnalysisManifest) => Promise<CodeArtifact>;
+  /**
+   * A saved Code panel's analysis as the store holds it now: the one under `saved`'s module and
+   * recipe, else `saved`, followed to a later reading under another recipe — read where the store
+   * is, so that it does not wait on this page's index. Rejects with the reason in words.
+   *
+   * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.restoredCodeScreen
+   * @upstream-differs asked of the app, which asks the shell's main process
+   */
+  readonly restore: (
+    saved: AnalysisManifest
+  ) => Promise<{ readonly manifest: AnalysisManifest; readonly artifact: CodeArtifact }>;
 }
 
 const NONE: CodeAnalyses = {
   available: false,
   index: CodeAnalysisIndex.empty,
   object: () => Promise.reject(new Error("No code analyses are read here.")),
+  artifact: () => Promise.reject(new Error("No code analyses are read here.")),
+  restore: () => Promise.reject(new Error("No code analyses are read here.")),
 };
 
 let current: CodeAnalyses = NONE;

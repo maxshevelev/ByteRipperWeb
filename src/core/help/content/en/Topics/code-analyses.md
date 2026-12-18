@@ -8,6 +8,7 @@
 @covers settings.code-analysis.readiness
 @covers panel.uefi.module-origin
 @covers panel.uefi.module-summary
+@covers panel.uefi.open-with-code
 
 An analysis is made by the Ghidra skill, outside ByteRipper, and stored on the server. A module of a UEFI tree with a stored analysis carries a code badge. The badge stands after the name of the module's file, collapsed or expanded, and the section that holds the module's image carries it too. A row that holds the files of further modules, such as a volume or a compressed section, carries no badge, collapsed or expanded: the circle stands only on a module's own rows. An analysis is keyed by the module's bytes, not by the dump, so the same module in another dump carries the same badge.
 
@@ -20,6 +21,12 @@ A module whose review wrote a description carries a third mark after the word: *
 ## EC firmware
 
 The firmware of an ITE embedded controller with an NDS32 core, such as `ITE8380-EC-V0.00`, is a module as well. Its row in the UEFI tree carries the code badge as a PE32 or TE image does. The module is the image itself, up to where its code ends, not the whole block: the erased bytes after it and the controller's run-time data are not part of it. One byte of the image, which the controller rewrites in its own flash memory, does not count towards the module's identity. A copy of the firmware in a BIOS update and a dump read from the controller's chip therefore carry the same badge.
+
+## Opening a module with its analysis
+
+**Open with Code** opens a module whose bytes have a stored analysis as a [[topic:fragments|fragment panel]], named after the module and the image's format, such as `SecCore ▸ PE32` or `S3RestoreAcpiPei ▸ TE`; the panel of EC firmware is named after the module its review named, followed by `EC`. The item is in the menu of the module's image — its TE or PE32 section, or the EC image — and a double click on that row opens the panel as well; the module's file carries the badge too, and its tooltip points to the image. Such an image offers no item to open its body; saving the body still extracts the module. **Open with Code** also stands under the summary that **(i)** shows, and under the list of an EC image's **(i)** when the image has an analysis.
+
+The panel shows the module's bytes, and its header and its pill in the dock carry the **Code** badge. The bytes are a snapshot of the module as it was analysed: changes made in the panel are not written back to the dump, and **Update in Parent** refuses them. To change the module, edit the dump and have the module analysed again. Moved to another tab or window, the panel arrives there as a Code panel. Put on a pane of a tab, it becomes the tab's first pane; a file beside it without unsaved changes is closed. The panel is reopened with the workspace. When its analysis cannot be read, the panel opens with the module's bytes and without the **Code** badge, and the warning after the launch names it; the panel stays saved, and the next launch tries again.
 
 ## Where the analyses are kept
 

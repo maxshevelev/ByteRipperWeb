@@ -4,6 +4,7 @@ import { Segmentation, SegmentLink } from "@/core/segments/segmentation";
 import { partitionData } from "@/core/session/sessionCuts";
 import type { SessionView } from "@/core/session/sessionView";
 import {
+  type CodeScreenState,
   type FileStamp,
   type KeptContent,
   type KeptJoin,
@@ -35,6 +36,7 @@ import { type OpenedFile, openedFileFrom } from "@/platform/files/openedFile";
 import { operate, type RecordedActData } from "@/platform/sessions/sessionOperations";
 import { BYTES_PER_ROW } from "@/render/hexGrid/hexLayout";
 import { restoreAnnotations, selectAnnotations } from "@/state/agent/agentAnnotationStore";
+import { codeComingBack } from "@/state/codeScreen";
 import { DocumentOrigin } from "@/state/documentOrigin";
 import { documentPartReader } from "@/state/documentPartReader";
 import { setMinimapMode, setMinimapVisible } from "@/state/minimapStore";
@@ -83,6 +85,7 @@ import {
   reportAlert,
   restoreJoinMarks,
   setActivePane,
+  setPaneCode,
   setPaneOrigin,
   setSplitFraction,
   workspaceStore,
@@ -481,6 +484,11 @@ export async function restoreFrom(
           : opened.find((one) => PANE_IDS.indexOf(one.slot) === tool.pane)) ?? opened[0];
       if (target !== undefined) restoreTool(tool, target.slot, target.unchanged);
     }
+    // A tab that was a code screen comes back as one, after its pane is placed.
+    // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.finishWorkspaceTab
+    if (tab.code !== undefined && paneState("a") !== undefined) {
+      await restoreCode("a", tab.code, issues);
+    }
     await restoreFragments(record, opened, issues, keeper);
     await restoreNotes(record.workspace.notes);
     await keeper?.forgetReadBacks();
@@ -798,9 +806,36 @@ async function restoreFragments(
     // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.finishWorkspaceFragment
     applyFind(surfaceOf(part), fragment.surface);
     if (fragment.surface.tool !== undefined) restoreTool(fragment.surface.tool, part, unchanged);
+    // A Code panel comes back as one once its bytes are placed; where the analysis cannot be read
+    // it is its part's bytes, the panel kept written down for the next launch.
+    // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.finishWorkspaceFragment
+    if (fragment.code !== undefined) await restoreCode(part, fragment.code, issues);
   }
   if (expanded !== undefined) raisePart(expanded);
   else foldParts();
+}
+
+/**
+ * Makes `pane` the code screen `record` is, or holds the record where it cannot be shown — with
+ * the reason in the warning when the shell could not read the analysis; a browser keeps it
+ * without a word.
+ *
+ * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.codeNotRestored
+ */
+async function restoreCode(
+  pane: PaneId,
+  record: CodeScreenState,
+  issues: RestoreIssue[]
+): Promise<void> {
+  const back = await codeComingBack(record);
+  setPaneCode(pane, back.code);
+  if (back.reason !== undefined) {
+    issues.push({
+      kind: "codeNotRestored",
+      name: paneState(pane)?.name ?? "",
+      reason: back.reason,
+    });
+  }
 }
 
 /**
@@ -1158,6 +1193,15 @@ export function reportRestoreIssues(issues: readonly RestoreIssue[]): void {
   if (historyLost !== "") {
     sections.push(
       `${L("Their changes came back, but not the steps to undo them: the kept history no longer led back:")}\n${historyLost}`
+    );
+  }
+  const code = issues
+    .flatMap((one) => (one.kind === "codeNotRestored" ? [`• ${one.name}: ${one.reason}`] : []))
+    .join("\n");
+  if (code !== "") {
+    // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.reportRestoreIssues
+    sections.push(
+      `${L("Opened without their code panel. It stays saved, and the next launch tries again:")}\n${code}`
     );
   }
   const changed = list("changed");

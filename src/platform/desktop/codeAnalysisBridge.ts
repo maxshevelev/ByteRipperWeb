@@ -32,6 +32,16 @@ export interface CodeAnalysisBridge {
     readonly module: string;
   }): Promise<Uint8Array | undefined>;
   request(request: { readonly op: "object"; readonly digest: string }): Promise<Uint8Array>;
+  /** The text of the artifact a Code panel opens on: a cut artifact's skeleton, or the whole. */
+  request(request: { readonly op: "artifact"; readonly digest: string }): Promise<Uint8Array>;
+  /**
+   * A saved Code panel's analysis read again from the store as it is now: the manifest it shows
+   * (JSON text, as the server writes it) and its artifact's text.
+   */
+  request(request: { readonly op: "restoreCode"; readonly manifest: string }): Promise<{
+    readonly manifest: Uint8Array;
+    readonly artifact: Uint8Array;
+  }>;
   /** The page's language: the client's reasons are said in it from then on. */
   request(request: { readonly op: "language"; readonly language: AppLanguage }): Promise<void>;
   onStatus(callback: (status: CodeAnalysisStatus) => void): () => void;

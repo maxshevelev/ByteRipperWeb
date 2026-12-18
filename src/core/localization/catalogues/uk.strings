@@ -2106,12 +2106,25 @@
 "In the UEFI tree, a circle after an analysed module: empty, half filled or filled as its review progresses" = "У дереві UEFI після модуля з розбором показується коло: порожнє, наполовину або повністю заповнене — залежно від готовності розбору";
 "Display" = "Відображення";
 
-/* The code badge's words, the web's own (web-only): upstream's without their last clause, which names Open with Code — a command that comes with the Code panel (G139). */
-"Code analysis stored" = "Збережено розбір коду";
-"Code analysis stored: Ghidra's analysis only, not reviewed" = "Збережено лише автоматичний аналіз Ghidra, функції не розібрано";
-"Code analysis stored: the review is not finished" = "Збережено розбір коду, ще не завершений";
-"Code analysis stored: every function reviewed and the module described" = "Збережено розбір коду: усі функції розібрано, модуль описано";
-"This module has a stored code analysis, not reviewed" = "Для модуля збережено автоматичний аналіз Ghidra, сам модуль ще не розібрано";
-"This module has a stored code analysis, its review not finished" = "Розбір модуля не завершено";
-"This module's code analysis is fully reviewed" = "Модуль розібрано повністю";
-"A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description" = "Для цього модуля збережено розбір коду. Порожнє коло — лише автоматичний аналіз Ghidra, заповнене наполовину — розбір не завершено, заповнене — повний розбір з описом модуля";
+/* Open with Code and the Code panel (G139), upstream's words. */
+"A code analysis is a snapshot; edit the dump and analyze the module again." = "Розбір коду відображає стан модуля на момент розбору. Змініть дамп і розберіть модуль повторно.";
+"A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description. Open with Code opens it" = "Для цього модуля збережено розбір коду. Порожнє коло — лише автоматичний аналіз Ghidra, заповнене наполовину — розбір не завершено, заповнене — повний розбір з описом модуля. Розбір відкриває команда «Відкрити з кодом».";
+"Code" = "Код";
+"Code analysis stored. Open with Code opens it" = "Збережено розбір коду. Його відкриває команда «Відкрити з кодом».";
+"Code analysis stored: Ghidra's analysis only, not reviewed. Open with Code opens it" = "Збережено лише автоматичний аналіз Ghidra, функції не розібрано. Його відкриває команда «Відкрити з кодом».";
+"Code analysis stored: every function reviewed and the module described. Open with Code opens it" = "Збережено розбір коду: усі функції розібрано, модуль описано. Його відкриває команда «Відкрити з кодом».";
+"Code analysis stored: the review is not finished. Open with Code opens it" = "Збережено розбір коду, ще не завершений. Його відкриває команда «Відкрити з кодом».";
+"Loading the module's code" = "Завантаження коду модуля";
+"Open with Code" = "Відкрити з кодом";
+"Opened without their code panel. It stays saved, and the next launch tries again:" = "Відкрито без панелі коду. Панель залишається збереженою, і під час наступного запуску спробу буде повторено:";
+"Opens the module's bytes and its code" = "Відкриває байти модуля та його код";
+"The saved description of the analysis could not be read." = "Не вдалося прочитати збережений опис розбору.";
+"The analysis could not be read: %1$@" = "Не вдалося прочитати розбір: %1$@";
+"The code analysis could not be read." = "Не вдалося прочитати розбір коду.";
+"The code panel is not available." = "Панель коду недоступна.";
+"The module changed after this analysis." = "Модуль змінився після цього розбору.";
+"There is no code analysis to open here." = "Тут немає розбору коду, який можна відкрити.";
+"This module has a stored code analysis, its review not finished; Open with Code on its image opens it" = "Розбір модуля не завершено. Його відкриває команда «Відкрити з кодом» на образі модуля.";
+"This module has a stored code analysis, not reviewed; Open with Code on its image opens it" = "Для модуля збережено автоматичний аналіз Ghidra, сам модуль ще не розібрано. Аналіз відкриває команда «Відкрити з кодом» на образі модуля.";
+"This module's code analysis is fully reviewed; Open with Code on its image opens it" = "Модуль розібрано повністю. Розбір відкриває команда «Відкрити з кодом» на образі модуля.";
+"This panel reads the module's stored code analysis. Its bytes are a read-only snapshot." = "Панель показує збережений розбір коду модуля. Її байти — знімок, доступний лише для читання.";

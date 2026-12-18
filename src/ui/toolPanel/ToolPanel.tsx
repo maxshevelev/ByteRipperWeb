@@ -5,7 +5,7 @@ import { agentService } from "@/state/agent/agentService";
 import { noteToolStep, showNotesLeaving } from "@/state/navigationStore";
 import { askNote } from "@/state/noteFormStore";
 import { showNotice } from "@/state/noticeStore";
-import { openLinkedPart } from "@/state/openLinkedPart";
+import { openCodePart, openLinkedPart } from "@/state/openLinkedPart";
 import { beginFileDrag, draggedPaneId, endDrag, paneDragStore } from "@/state/paneDragStore";
 import {
   activate,
@@ -275,6 +275,12 @@ export function ToolPanel({
         selecting,
         focusing,
       });
+    },
+    // A module's bytes and its stored code, through the window's fragment machinery: the codec is
+    // read-only, and the panel is the code screen.
+    // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.openCode
+    openCode: (opening) => {
+      void openCodePart({ parent: boundPane, name: opening.partName, ...opening });
     },
   };
 

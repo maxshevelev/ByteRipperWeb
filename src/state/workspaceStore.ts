@@ -24,6 +24,7 @@ import { OpfsScratchStore } from "@/platform/files/opfsScratchStore";
 import type { DocumentSource } from "@/platform/sessions/documentSource";
 import { operate } from "@/platform/sessions/sessionOperations";
 import type { WordSize } from "@/render/hexGrid/hexLayout";
+import type { PanelCode } from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
 import { noteDocumentChanged } from "@/state/editStore";
 import { rememberOpenedFile, rememberSavedFile } from "@/state/fileReopen";
@@ -141,6 +142,19 @@ export interface PaneState {
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.origin
    */
   readonly origin?: DocumentOrigin | undefined;
+  /**
+   * The code screen the pane is — a Code panel, or one let go on a slot — or the record of one it
+   * came back with and could not show. Nothing for an ordinary pane. A pane that takes another
+   * document is a new pane state, and loses it with the document it was about.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.pane
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.panelBadge
+   * @upstream-differs the screen lives with the pane, where upstream's panel holds it beside its
+   * pane (`FragmentPanels.Entry.screen`) and a tab in `codeScreen`; the badge is worked out from it
+   * where it is drawn
+   */
+  readonly code?: PanelCode | undefined;
 }
 
 /**
@@ -500,6 +514,21 @@ export const paneIn = (state: WorkspaceState, pane: PaneId): PaneState | undefin
 /** The same, over the store's current snapshot. */
 export const paneState = (pane: PaneId): PaneState | undefined =>
   paneIn(workspaceStore.getSnapshot(), pane);
+
+/**
+ * Makes `pane` the code screen `code` is, or an ordinary pane again with nothing.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.reopenAsCode
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.installCodeScreen
+ */
+export function setPaneCode(pane: PaneId, code: PanelCode | undefined): void {
+  workspaceStore.update((state) => {
+    const held = paneIn(state, pane);
+    if (held === undefined) return state;
+    const { code: _was, ...rest } = held;
+    return withPane(state, pane, code === undefined ? rest : { ...rest, code });
+  });
+}
 
 /**
  * Gives `pane` a way home: a part's bytes put back into a pane of the workspace at restore, linked

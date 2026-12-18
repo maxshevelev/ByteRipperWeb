@@ -2107,12 +2107,25 @@
 "In the UEFI tree, a circle after an analysed module: empty, half filled or filled as its review progresses" = "Im UEFI-Baum ein Kreis hinter einem analysierten Modul: leer, halb oder ganz gefüllt, je nach Stand der Analyse";
 "Display" = "Anzeige";
 
-/* The code badge's words, the web's own (web-only): upstream's without their last clause, which names Open with Code — a command that comes with the Code panel (G139). */
-"Code analysis stored" = "Codeanalyse gespeichert";
-"Code analysis stored: Ghidra's analysis only, not reviewed" = "Codeanalyse gespeichert: nur die automatische Analyse von Ghidra, die Funktionen sind nicht analysiert";
-"Code analysis stored: the review is not finished" = "Codeanalyse gespeichert: Die Analyse ist nicht abgeschlossen";
-"Code analysis stored: every function reviewed and the module described" = "Codeanalyse gespeichert: Alle Funktionen sind analysiert, das Modul ist beschrieben";
-"This module has a stored code analysis, not reviewed" = "Für dieses Modul ist eine automatische Analyse von Ghidra gespeichert, noch nicht analysiert";
-"This module has a stored code analysis, its review not finished" = "Die Analyse dieses Moduls ist nicht abgeschlossen";
-"This module's code analysis is fully reviewed" = "Dieses Modul ist vollständig analysiert";
-"A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description" = "Für dieses Modul ist eine Codeanalyse gespeichert: Ein leerer Kreis steht für die automatische Analyse von Ghidra allein, ein halb gefüllter für eine unvollständige Analyse, ein gefüllter für eine vollständige Analyse mit Modulbeschreibung";
+/* Open with Code and the Code panel (G139), upstream's words. */
+"A code analysis is a snapshot; edit the dump and analyze the module again." = "Eine Codeanalyse ist eine Momentaufnahme; ändern Sie den Dump und analysieren Sie das Modul erneut.";
+"A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description. Open with Code opens it" = "Für dieses Modul ist eine Codeanalyse gespeichert: Ein leerer Kreis steht für die automatische Analyse von Ghidra allein, ein halb gefüllter für eine unvollständige Analyse, ein gefüllter für eine vollständige Analyse mit Modulbeschreibung. „Mit Code öffnen“ öffnet sie.";
+"Code" = "Code";
+"Code analysis stored. Open with Code opens it" = "Codeanalyse gespeichert. „Mit Code öffnen“ öffnet sie.";
+"Code analysis stored: Ghidra's analysis only, not reviewed. Open with Code opens it" = "Codeanalyse gespeichert: nur die automatische Analyse von Ghidra, die Funktionen sind nicht analysiert. „Mit Code öffnen“ öffnet sie.";
+"Code analysis stored: every function reviewed and the module described. Open with Code opens it" = "Codeanalyse gespeichert: Alle Funktionen sind analysiert, das Modul ist beschrieben. „Mit Code öffnen“ öffnet sie.";
+"Code analysis stored: the review is not finished. Open with Code opens it" = "Codeanalyse gespeichert: Die Analyse ist nicht abgeschlossen. „Mit Code öffnen“ öffnet sie.";
+"Loading the module's code" = "Der Code des Moduls wird geladen";
+"Open with Code" = "Mit Code öffnen";
+"Opened without their code panel. It stays saved, and the next launch tries again:" = "Ohne Code-Bereich geöffnet. Er bleibt gespeichert, beim nächsten Start wird es erneut versucht:";
+"Opens the module's bytes and its code" = "Öffnet die Bytes des Moduls und seinen Code";
+"The saved description of the analysis could not be read." = "Die gespeicherte Beschreibung der Analyse konnte nicht gelesen werden.";
+"The analysis could not be read: %1$@" = "Die Analyse konnte nicht gelesen werden: %1$@";
+"The code analysis could not be read." = "Die Codeanalyse konnte nicht gelesen werden.";
+"The code panel is not available." = "Die Codeansicht ist nicht verfügbar.";
+"The module changed after this analysis." = "Das Modul hat sich nach dieser Analyse geändert.";
+"There is no code analysis to open here." = "Hier gibt es keine Codeanalyse zum Öffnen.";
+"This module has a stored code analysis, its review not finished; Open with Code on its image opens it" = "Die Analyse dieses Moduls ist nicht abgeschlossen; „Mit Code öffnen“ auf seinem Image öffnet sie.";
+"This module has a stored code analysis, not reviewed; Open with Code on its image opens it" = "Für dieses Modul ist eine automatische Analyse von Ghidra gespeichert, noch nicht analysiert; „Mit Code öffnen“ auf seinem Image öffnet sie.";
+"This module's code analysis is fully reviewed; Open with Code on its image opens it" = "Dieses Modul ist vollständig analysiert; „Mit Code öffnen“ auf seinem Image öffnet sie.";
+"This panel reads the module's stored code analysis. Its bytes are a read-only snapshot." = "Diese Palette zeigt die gespeicherte Codeanalyse des Moduls. Ihre Bytes sind eine schreibgeschützte Momentaufnahme.";

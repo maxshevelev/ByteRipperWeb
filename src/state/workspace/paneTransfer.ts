@@ -1,10 +1,11 @@
 import type { Bookmark } from "@/core/bookmarks/bookmarkStore";
 import type { PartCodec } from "@/core/parts/partCodec";
 import type { SessionId } from "@/core/session/sessionProtocol";
-import type { PaneState } from "@/core/workspace/workspace";
+import type { CodeScreenState, PaneState } from "@/core/workspace/workspace";
 import { desktopWindowFocus, windowLaunch } from "@/platform/desktop/desktopWindows";
 import type { OpenedFile } from "@/platform/files/openedFile";
 import { adoptBookmarks, bookmarksStore } from "@/state/bookmarksStore";
+import { codeComingBack, codeScreenRecord, type PanelCode } from "@/state/codeScreen";
 import { type CarriedOrigin, DocumentOrigin } from "@/state/documentOrigin";
 import {
   beginPaneDrag,
@@ -19,7 +20,7 @@ import { releaseSession, sessionsShared, showSession } from "@/state/sessions/pa
 import { startParentLinks } from "@/state/workspace/parentLinks";
 import { codecOf, type PartCodecState, partCodecState } from "@/state/workspace/partCodecState";
 import { paneRecord } from "@/state/workspace/workspaceRecorder";
-import { adoptMovedSession } from "@/state/workspace/workspaceRestorer";
+import { adoptMovedSession, reportRestoreIssues } from "@/state/workspace/workspaceRestorer";
 import {
   closePane,
   closePart,
@@ -28,6 +29,8 @@ import {
   type PaneState as PaneSlot,
   paneState,
   setActivePane,
+  setPaneCode,
+  swapPanes,
 } from "@/state/workspaceStore";
 
 /**
@@ -79,6 +82,13 @@ export type TakenPane =
       /** The files its pieces' links name, under the ids the session's partition knows them by. */
       readonly sources: CarriedSources;
       readonly marks: readonly Bookmark[];
+      /**
+       * The code screen it is — a Code panel, or a pane that was one — as a workspace writes it:
+       * it arrives as Code, not as a plain dump.
+       *
+       * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.screen
+       */
+      readonly code?: CodeScreenState | undefined;
       /** A part's way home, which goes where the part goes. */
       readonly origin?:
         | {
@@ -94,6 +104,8 @@ export type TakenPane =
       readonly content: Blob;
       readonly name: string;
       readonly marks: readonly Bookmark[];
+      /** The code screen goes with a copy too. */
+      readonly code?: CodeScreenState | undefined;
     }
   /** Kept: it is gone, or the window holding it did not answer. */
   | {
@@ -305,7 +317,18 @@ export const thisWindow: PaneHolder = {
     const pane = paneState(slot);
     if (pane === undefined) return { kind: "refused", reason: "gone" };
     const marks = isSlot(slot) ? bookmarksStore.getSnapshot().bookmarks : [];
-    if (copy) return { kind: "copy", content: await contentOf(pane), name: pane.name, marks };
+    // Its screen goes with it, a copy's too: a Code panel moved is still a Code panel.
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy
+    const code = codeScreenRecord(pane.code);
+    if (copy) {
+      return {
+        kind: "copy",
+        content: await contentOf(pane),
+        name: pane.name,
+        marks,
+        ...(code === undefined ? {} : { code }),
+      };
+    }
     if (!isSlot(slot)) return releasePart(slot, pane);
     // A pane with parts open over it goes as any other: their way home is its session, which
     // they find wherever it is shown.
@@ -354,10 +377,12 @@ function released(
   marks: readonly Bookmark[]
 ): TakenPane {
   releaseSession(pane.document);
+  const code = codeScreenRecord(pane.code);
   return {
     kind: "pane",
     session: pane.document.id,
     ...(record === undefined ? {} : { pane: record }),
+    ...(code === undefined ? {} : { code }),
     name: pane.name,
     file: pane.file,
     untitled: pane.untitled,
@@ -499,29 +524,39 @@ export async function bringPane(
   into: SlotId,
   copy: boolean
 ): Promise<TakenPane> {
-  // Nothing to ask across: a fragment panel of this very window let go on one of its panes.
+  // Nothing to ask across: a fragment panel of this very window let go on one of its panes. Its
+  // code screen, read before it goes, is the one it arrives with.
+  const live = from === undefined ? paneState(fromSlot)?.code : undefined;
   const taken = (from === undefined
     ? await thisWindow.take(fromSlot, copy)
     : await peer?.take(from, fromSlot, copy)) ?? {
     kind: "refused" as const,
     reason: "unanswered" as const,
   };
-  await adoptTaken(into, taken);
+  await adoptTaken(into, taken, live);
   return taken;
 }
 
-/** What `taken` holds, put into `slot`. */
-export async function adoptTaken(slot: SlotId, taken: TakenPane): Promise<void> {
+/**
+ * What `taken` holds, put into `slot`; `live`, the screen it had where this window let it go
+ * itself.
+ */
+export async function adoptTaken(
+  slot: SlotId,
+  taken: TakenPane,
+  live?: PanelCode | undefined
+): Promise<void> {
   if (taken.kind === "copy") {
     await openKeptUntitledInPane(slot, taken.content, copyName(taken.name), true);
     setActivePane(slot);
+    if (taken.code !== undefined) await adoptCode(slot, taken.code, live, copyName(taken.name));
   } else if (taken.kind === "pane") {
     const view = await showSession(taken.session);
     const carried = taken.origin;
-    const live = leavingCodecs.get(taken.session);
+    const liveCodec = leavingCodecs.get(taken.session);
     leavingCodecs.delete(taken.session);
     const codec =
-      live ??
+      liveCodec ??
       (carried?.codec === undefined
         ? undefined
         : codecOf(carried.codec, { session: carried.link.session }));
@@ -543,7 +578,38 @@ export async function adoptTaken(slot: SlotId, taken: TakenPane): Promise<void> 
       taken.pane
     );
     adoptSources(slot, taken.sources);
+    if (taken.code !== undefined) await adoptCode(slot, taken.code, live, taken.name);
   }
+}
+
+/**
+ * The code screen a pane arrives with, made the slot's: the screen itself when this window let it
+ * go, read again from the store when it crosses from another — and held as its record where the
+ * analysis is not to be had, so that it is still written down, the reason said as a restore says
+ * it. A code screen is the tab's whole view: put on pane B, it becomes pane A, and the file beside
+ * it goes, the window single-file.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptPanel
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy
+ * @upstream-differs a screen crossing windows is read again from the store, where upstream hands
+ * the screen object over; a file beside it with unsaved changes, or never saved, stays as pane B
+ * rather than being let go unasked
+ */
+async function adoptCode(
+  slot: SlotId,
+  record: CodeScreenState,
+  live: PanelCode | undefined,
+  name: string
+): Promise<void> {
+  const back = live === undefined ? await codeComingBack(record) : { code: live };
+  setPaneCode(slot, back.code);
+  if (back.reason !== undefined) {
+    reportRestoreIssues([{ kind: "codeNotRestored", name, reason: back.reason }]);
+  }
+  if (slot === "b") swapPanes();
+  const beside = paneState("b");
+  if (beside !== undefined && !beside.document.isDirty && !beside.untitled) closePane("b");
+  setActivePane("a");
 }
 
 /** What a new window was handed: files to open, and the place to go to once they are. */

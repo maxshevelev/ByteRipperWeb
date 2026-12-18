@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { fixtureBytes, fixtureExists } from "@/core/testing/fixtureFile";
 import { version2Sample } from "@/core/testing/workspaceSamples";
 import { decodeUtf8 } from "@/core/text/utf";
-import { type SurfaceState, WORKSPACE_VERSION } from "@/core/workspace/workspace";
+import {
+  type CodeScreenState,
+  type SurfaceState,
+  WORKSPACE_VERSION,
+} from "@/core/workspace/workspace";
 import {
   loadWorkspace,
   MIGRATION_STEPS,
@@ -67,6 +71,66 @@ describe("every version kept", () => {
     expect(loadWorkspace(withRule)).toEqual({ ok: true, value: withRule });
     const none: SurfaceState = { minimapVisible: false };
     expect(JSON.stringify(none)).not.toContain("findCaseSensitive");
+  });
+
+  // A Code screen written before `place` existed reads with its indices and no place; one written
+  // now keeps both, so an earlier build still finds the indices it understands.
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenPlaceIsAnAddedOptionalField
+  it("reads a Code screen's place as an added optional field", () => {
+    const old: CodeScreenState = JSON.parse(
+      '{"manifest":"{}","selectedFunction":3,"selectedInstruction":40,"showsC":true}'
+    );
+    expect(old.selectedFunction).toBe(3);
+    expect(old.selectedInstruction).toBe(40);
+    expect(old.place).toBeUndefined();
+    expect(old.topLines).toBeUndefined();
+    const now: CodeScreenState = {
+      manifest: "{}",
+      selectedFunction: 3,
+      selectedInstruction: 40,
+      place: { function: "0x1F00", instruction: "0x1F2C" },
+      showsC: true,
+      topLines: { "0x1F00": 12 },
+    };
+    const fields = JSON.parse(JSON.stringify(now));
+    expect(fields).toEqual(now);
+    expect(fields.selectedFunction).toBe(3);
+    expect(fields.topLines).toEqual({ "0x1F00": 12 });
+  });
+
+  // The Search tab is an added optional field: a screen written before it reads without one.
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenSearchIsAnAddedOptionalField
+  it("reads a Code screen's search as an added optional field", () => {
+    const before: CodeScreenState = JSON.parse(
+      '{"manifest":"{}","selectedFunction":3,"showsC":true}'
+    );
+    expect(before.search).toBeUndefined();
+    const now: CodeScreenState = {
+      manifest: "{}",
+      showsC: true,
+      search: { pattern: "Status", caseSensitive: true, wholeWord: true, scope: "functions" },
+    };
+    const fields = JSON.parse(JSON.stringify(now));
+    expect(fields).toEqual(now);
+    expect(fields.search.scope).toBe("functions");
+  });
+
+  // A Code panel and a tab that was a code screen are optional fields of a fragment and a tab: the
+  // version stays, and an earlier record reads as it did (`Design/CODE_ANALYSIS_CLIENT.md`, stage 6).
+  // @web-only the done-when of stage 6: no new version for the Code panel
+  it("reads a workspace with a Code panel at the same version", () => {
+    const written = { ...version2Sample(), version: WORKSPACE_VERSION };
+    const code: CodeScreenState = { manifest: "{}", showsC: true };
+    const withCode = {
+      ...written,
+      tab: {
+        ...written.tab,
+        code,
+        fragments: written.tab.fragments.map((fragment) => ({ ...fragment, code })),
+      },
+    };
+    expect(loadWorkspace(withCode)).toEqual({ ok: true, value: withCode });
+    expect(loadWorkspace(written)).toEqual({ ok: true, value: written });
   });
 });
 

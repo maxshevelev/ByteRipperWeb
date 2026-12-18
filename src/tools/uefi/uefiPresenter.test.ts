@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  codePartName,
   nodeIDOfZone,
   nodeOpen,
   partName,
@@ -181,13 +182,24 @@ describe("what a part opened from a module is called", () => {
   // Any section of a module opens under the module's name; a Name section's own name is its
   // text, as the parser reads it. The file itself keeps its own name.
   // @upstream Modules/UEFITool/Tests/UEFIToolTests/CodePartNameTests.swift#CodePartNameTests.testACodePanelIsNamedAfterItsModuleAndFormat
-  // @upstream-differs the Code panel's own name (`codePartName`) is not ported: the code-analysis service stays out
   it("names a section of a module after the module", () => {
     const pe32 = row([0, 0, 1], "section", 0x10, "PE32 image", [0x1c, 0x20]);
     const ui = row([0, 0, 0], "section", 0x15, "SecCore", [0x18, 0x1c]);
     const secCore = row([0, 0], "file", 0x03, "SecCore", [0, 0x18], [ui, pe32]);
-    const volume = row([0], "volume", 0, "Volume", [0, 0], [secCore]);
+    const te = row([0, 1, 0], "section", 0x12, "TE image", [0x9c, 0xa0]);
+    const peim = row([0, 1], "file", 0x06, "S3RestoreAcpiPei", [0x80, 0x98], [te]);
+    const volume = row([0], "volume", 0, "Volume", [0, 0], [secCore, peim]);
     const roots = [volume];
+
+    // A Code panel: the module the tree names and the image's format.
+    const mz = Uint8Array.of(0x4d, 0x5a);
+    const vz = Uint8Array.of(0x56, 0x5a);
+    expect(codePartName(pe32, roots, mz)).toBe("SecCore ▸ PE32");
+    expect(codePartName(te, roots, vz)).toBe("S3RestoreAcpiPei ▸ TE");
+    // A file whose body is the image: the bytes say the format.
+    expect(codePartName(peim, roots, vz)).toBe("S3RestoreAcpiPei ▸ TE");
+    // No file, no module name.
+    expect(codePartName(volume, roots, new Uint8Array())).toBeUndefined();
 
     expect(partName(ui, true, roots)).toBe("SecCore ▸ SecCore");
     expect(partName(ui, false, roots)).toBe("SecCore ▸ SecCore with header");
@@ -206,6 +218,7 @@ describe("what a part opened from a module is called", () => {
     const file = row([0, 0], "file", 0x06, "PEIM", [0, 0x18], [lzma]);
     const roots = [row([0], "volume", 0, "Volume", [0, 0], [file])];
 
+    expect(codePartName(pe32, roots, Uint8Array.of(0x4d, 0x5a))).toBe("AhciBusPei ▸ PE32");
     expect(partName(pe32, true, roots)).toBe("AhciBusPei ▸ PE32");
     expect(partName(file, true, roots)).toBe("AhciBusPei body");
   });

@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
+import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
+import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import {
+  type AnalysisManifest,
+  AnalysisStats,
+  CodeAnalysisSchema,
+  SHA256Digest,
+} from "@/core/codeAnalysis/models";
+import { ReadOnlyPartCodec } from "@/core/parts/partCodec";
+import { encodeUtf8 } from "@/core/text/utf";
+import {
+  type CodeOpeningNode,
+  codeOpeningCodec,
+  ecPartName,
+  prepareCodeOpening,
+  summaryCode,
+  type UEFICodeOpening,
+  UEFICodeOpeningError,
+} from "@/tools/uefi/uefiCodeOpening";
+
+/**
+ * The one opening every route to a Code panel goes through: the node's bytes hashed, the analysis
+ * the index has for them, its artifact, and the name and link of the part.
+ *
+ * @web-only upstream reaches `prepare` through the app's tests (`LinkedPartTests`); here it is pure
+ */
+
+const MODULE = teModule();
+const ARTIFACT = CodeArtifact.fromData(
+  encodeUtf8(
+    '{"script_version":2,"ghidra":"12.1.2","functions":[{"entry":"0x0","name":"entry","instructions":[{"address":"0x0","bytes":"90","text":"NOP"}]}]}'
+  )
+);
+
+const manifest = (recipe: string, analyzedAt = "2026-12-18T00:00:00Z"): AnalysisManifest => ({
+  schema: CodeAnalysisSchema.current,
+  module: { sha256: SHA256Digest.of(MODULE), size: MODULE.length, name: "CpuPei" },
+  recipe: { id: recipe, exporter: 2, ghidra: "12.1.2", script: "ExportCode.java" },
+  artifact: { sha256: SHA256Digest.of(encodeUtf8(recipe)), size: 1, mediaType: "application/json" },
+  source: {},
+  analyzedAt,
+  stats: AnalysisStats.make(),
+});
+
+const node = (
+  id: number[],
+  kind: string,
+  subtype: number,
+  name: string,
+  header: [number, number],
+  body: [number, number],
+  children: CodeOpeningNode[] = []
+): CodeOpeningNode => ({
+  id,
+  kind,
+  subtype,
+  name,
+  header,
+  body,
+  tail: [body[1], body[1]],
+  space: [],
+  children,
+});
+
+const te = node([0, 0, 0], "section", 0x12, "TE image", [0x118, 0x11c], [0x11c, 0x21c]);
+const file = node([0, 0], "file", 0x06, "CpuPei", [0x100, 0x118], [0x118, 0x21c], [te]);
+const volume = node([0], "volume", 0, "Volume", [0, 0x100], [0x100, 0x400], [file]);
+const roots = [volume];
+const read = async () => MODULE;
+
+describe("opening a module with its code", () => {
+  it("opens the newest analysis of the bytes, named after the module and its format", async () => {
+    const older = manifest("code-v1", "2026-01-01T00:00:00Z");
+    const newer = manifest("code-v2");
+    const opening = await prepareCodeOpening({
+      node: te,
+      roots,
+      read,
+      index: new CodeAnalysisIndex([older, newer]),
+      artifact: async () => ARTIFACT,
+    });
+    expect(opening.partName).toBe("CpuPei ▸ TE");
+    expect(opening.source).toEqual([0x11c, 0x21c]);
+    expect(opening.manifest.recipe.id).toBe("code-v2");
+    expect(opening.artifact).toBe(ARTIFACT);
+    expect(opening.bytes).toBe(MODULE);
+    // The part is read-only: Update in Parent refuses the snapshot.
+    const codec = codeOpeningCodec(opening);
+    expect(codec).toBeInstanceOf(ReadOnlyPartCodec);
+    await expect(codec.encode()).rejects.toThrow();
+  });
+
+  it("opens the analysis the badge was drawn from, at that recipe", async () => {
+    const older = manifest("code-v1", "2026-01-01T00:00:00Z");
+    const opening = await prepareCodeOpening({
+      node: te,
+      roots,
+      read,
+      index: new CodeAnalysisIndex([older, manifest("code-v2")]),
+      artifact: async () => ARTIFACT,
+      preferred: older,
+    });
+    expect(opening.manifest.recipe.id).toBe("code-v1");
+  });
+
+  it("says why it cannot open", async () => {
+    const failure = async (options: Partial<Parameters<typeof prepareCodeOpening>[0]>) => {
+      try {
+        await prepareCodeOpening({
+          node: te,
+          roots,
+          read,
+          index: new CodeAnalysisIndex([manifest("code-v2")]),
+          artifact: async () => ARTIFACT,
+          ...options,
+        });
+      } catch (error) {
+        return error instanceof UEFICodeOpeningError ? error.failure : String(error);
+      }
+      return "opened";
+    };
+    expect(await failure({ index: CodeAnalysisIndex.empty })).toBe("noAnalysis");
+    // The badge's analysis is gone from the bytes: the module changed after it.
+    expect(await failure({ index: CodeAnalysisIndex.empty, preferred: manifest("code-v2") })).toBe(
+      "changed"
+    );
+    expect(await failure({ read: async () => undefined })).toBe("unreadableBytes");
+    expect(await failure({ artifact: () => Promise.reject(new Error("no such object")) })).toBe(
+      "unreadableAnalysis"
+    );
+    // A container is no module.
+    expect(await failure({ node: volume })).toBe("noAnalysis");
+  });
+});
+
+describe("what an EC image's Code panel is called", () => {
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/CodePartNameTests.swift#CodePartNameTests.testAnECCodePanelIsNamedAfterItsModule
+  it("names it after the module its review named", () => {
+    expect(ecPartName("IT8227E EC (Legion 5 NM-D562)", "ITE8380-EC-V0.00", "EC firmware")).toBe(
+      "IT8227E EC (Legion 5 NM-D562) ▸ EC"
+    );
+    // No name: the firmware's version, then the node.
+    expect(ecPartName(" ", "ITE8380-EC-V0.00", "EC firmware")).toBe("ITE8380-EC-V0.00 ▸ EC");
+    expect(ecPartName("", undefined, "EC firmware")).toBe("EC firmware ▸ EC");
+  });
+});
+
+describe("the module summary's Open with Code", () => {
+  // @upstream Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAFailedLoadSaysWhyAndCannotOpen
+  // @upstream-differs the load's outcome as the popover is given it
+  it("is ready once loaded, and says why otherwise — the image not in the tree among them", async () => {
+    const opening = { partName: "CpuPei ▸ TE" } as UEFICodeOpening;
+    const shown: UEFICodeOpening[] = [];
+    const ready = await summaryCode(
+      te,
+      async () => opening,
+      (one) => shown.push(one)
+    );
+    expect(ready.kind).toBe("ready");
+    if (ready.kind === "ready") ready.open();
+    expect(shown).toEqual([opening]);
+
+    const missing = await summaryCode(
+      undefined,
+      async () => opening,
+      () => undefined
+    );
+    expect(missing).toEqual({ kind: "failed", message: "There is no code analysis to open here." });
+    const changed = await summaryCode(
+      te,
+      () => Promise.reject(new UEFICodeOpeningError("changed")),
+      () => undefined
+    );
+    expect(changed).toEqual({ kind: "failed", message: "The module changed after this analysis." });
+  });
+});

@@ -1,7 +1,10 @@
+import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { L } from "@/core/localization/localization";
 import { CopyPartCodec, type PartCodec, PartRefusal } from "@/core/parts/partCodec";
-import type { UEFIRootLayout } from "@/firmware/uefi/rootLayout";
+import { IMAGE_LAYOUT, type UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import { agentShell } from "@/state/agent/agentShell";
+import { codeModuleOf, openedCodeScreen, showsCode } from "@/state/codeScreen";
 import { DocumentOrigin } from "@/state/documentOrigin";
 import { documentPartReader } from "@/state/documentPartReader";
 import { wishFocusItemAt, wishShowItemAt, wishTopLevelRowsOpen } from "@/state/opensTopLevelRows";
@@ -13,6 +16,7 @@ import {
   paneState,
   raisePart,
   reportAlert,
+  setPaneCode,
   workspaceStore,
 } from "@/state/workspaceStore";
 
@@ -161,3 +165,73 @@ async function select(part: PartId, range: readonly [number, number]): Promise<v
   }
   await paneState(part)?.typing.setSelection(range[0], range[1]);
 }
+
+/**
+ * Opens a module's bytes as a Code panel over `parent` (`Design/CODE_ANALYSIS_CLIENT.md`, stage
+ * 6): a part like a body opened from the tree, through the read-only codec the opening hands over —
+ * Update in Parent refuses it with the analysis's reason — and the panel the code screen the
+ * analysis makes it. A Code panel of the same module already open over `parent` is raised rather
+ * than opened twice.
+ *
+ * Resolves to the panel's part, or to nothing when the bytes could not be read, which has then
+ * been said.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanel
+ * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.openCode
+ * @upstream-differs no place to open at (`location`): a place is the code pane's, which comes
+ * with G140
+ */
+export async function openCodePart(options: {
+  readonly parent: PaneId;
+  readonly name: string;
+  readonly source: readonly [number, number];
+  readonly manifest: AnalysisManifest;
+  readonly artifact: CodeArtifact;
+  readonly codec: PartCodec;
+}): Promise<PartId | undefined> {
+  const { parent, manifest } = options;
+  const module = manifest.module.sha256.hex;
+  // One opening at a time per module and parent: a second asked for while the first is under way
+  // is the first.
+  const key = `${parent} ${module}`;
+  const pending = openingCode.get(key);
+  if (pending !== undefined) return pending;
+  const opening = (async () => {
+    const open = Object.entries(workspaceStore.getSnapshot().parts).find(
+      ([, held]) =>
+        held?.origin?.parent === parent &&
+        held.code !== undefined &&
+        codeModuleOf(held.code) === module
+    );
+    if (open !== undefined) {
+      const part = open[0] as PartId;
+      // One that came back as its bytes, its analysis not read then, is the code screen now.
+      if (!showsCode(open[1]?.code)) {
+        setPaneCode(part, { kind: "screen", screen: openedCodeScreen(manifest, options.artifact) });
+      }
+      raisePart(part);
+      return part;
+    }
+    const part = await openLinkedPart({
+      parent,
+      name: options.name,
+      source: options.source,
+      codec: options.codec,
+      layout: IMAGE_LAYOUT,
+    });
+    if (part === undefined) return undefined;
+    setPaneCode(part, { kind: "screen", screen: openedCodeScreen(manifest, options.artifact) });
+    return part;
+  })();
+  openingCode.set(key, opening);
+  try {
+    return await opening;
+  } finally {
+    openingCode.delete(key);
+  }
+}
+
+/** The Code panels being opened, by parent and module: what a second asking waits for. */
+const openingCode = new Map<string, Promise<PartId | undefined>>();

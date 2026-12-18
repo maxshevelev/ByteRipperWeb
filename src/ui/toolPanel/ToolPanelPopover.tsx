@@ -22,7 +22,7 @@
  * works out points from the zoom when the popover is made
  */
 
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { HelpPopover } from "@/ui/help/HelpPopover";
 
 /**
@@ -52,12 +52,62 @@ export function ToolPanelPopover({
 }) {
   return (
     <HelpPopover anchor={anchor} label={title} onClose={onClose} edge="beside">
-      <div className="tool-panel-popover">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Return is passed on to the popover's default button, which is the control */}
+      <div className="tool-panel-popover" onKeyDown={pressDefault}>
         <ToolPanelPopoverTitle text={title} />
         {children}
       </div>
     </HelpPopover>
   );
+}
+
+/**
+ * The one action the popover leads to: a regular button, and the default one — the popover is for
+ * it, so Return does it, wherever the focus is in the popover, and it wears the accent colour.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.action
+ */
+export function ToolPanelPopoverAction({
+  title,
+  tooltip,
+  disabled = false,
+  onClick,
+}: {
+  readonly title: string;
+  readonly tooltip?: string | undefined;
+  readonly disabled?: boolean;
+  readonly onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="tool-panel-popover-action"
+      data-default=""
+      title={tooltip}
+      aria-label={tooltip === undefined ? undefined : title}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {title}
+    </button>
+  );
+}
+
+/**
+ * Return anywhere in a popover presses its default action, as a sheet's default button answers
+ * Return: the key reaches the button the popover is for, unless the focus is on another control
+ * that answers Return itself.
+ */
+function pressDefault(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== "Enter" || event.defaultPrevented) return;
+  const target = event.target as HTMLElement;
+  if (target.closest("button, a, input, textarea, select") !== null) return;
+  const action = event.currentTarget.querySelector<HTMLButtonElement>(
+    ".tool-panel-popover-action[data-default]:not(:disabled)"
+  );
+  if (action === null) return;
+  event.preventDefault();
+  action.click();
 }
 
 /**
