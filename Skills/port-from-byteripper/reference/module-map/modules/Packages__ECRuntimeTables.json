@@ -1,0 +1,10 @@
+{
+  "swift": "Packages/ECRuntimeTables",
+  "web": [
+    "src/tools/uefi/uefiECRuntimeTables.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "An EC chip read's run-time data as a detail list shows it. Upstream moved it here from UEFITool's UEFIECRuntimeTables (2e33f020) so the UEFI tree and the Code panel's Data tab draw the same tables; the web has the UEFI tree's use only, the Code panel being the analysis service's, and no `links` (a review's code). Part of the deterministic EC parser the web must carry (the owner's decision, 2026-12-10)."
+  ]
+}

@@ -18,11 +18,12 @@ Stdlib only.
 from __future__ import annotations
 
 import argparse
-import json
+import sys
 from collections import defaultdict
 from pathlib import Path
 
-MAP = Path(__file__).resolve().parent.parent / "reference" / "module-map.json"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from module_map import load_map  # noqa: E402
 
 
 def unported(node, found):
@@ -46,7 +47,7 @@ def main() -> None:
     parser.add_argument("--no-tests", action="store_true", help="leave out upstream tests")
     args = parser.parse_args()
 
-    entries = unported(json.loads(MAP.read_text(encoding="utf-8")), {})
+    entries = unported(load_map(), {})
     groups: dict[str, dict[str, list[str]]] = {"later": defaultdict(list), "n/a": defaultdict(list)}
     for symbol, reason in entries.items():
         if args.no_tests and symbol.startswith("ByteRipperTests/"):

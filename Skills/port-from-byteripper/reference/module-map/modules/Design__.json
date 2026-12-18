@@ -1,0 +1,11 @@
+{
+  "swift": "Design/",
+  "web": [
+    "Design/"
+  ],
+  "status": "planned",
+  "note": [
+    "A new design document upstream usually means a decision this project has to take a position on."
+  ],
+  "files": {}
+}

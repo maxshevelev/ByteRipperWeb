@@ -1,0 +1,15 @@
+{
+  "swift": "Modules/UEFITool/Sources/UEFITool/UEFIHelpTerms.swift",
+  "web": [
+    "src/tools/uefi/uefiHelpTerms.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "Which glossary entry explains a node of the UEFI tree, by its kind and subtype, so the ? beside the detail list answers \"what is this row\". Across whole, including the two decisions worth keeping: a region goes to that region's own entry rather than to regions in general, and a pad file is not a file. It takes the kind and the subtype rather than the UEFINode, because the panel asks about a node that came over the wire from the worker, and those are the same two facts without the ranges."
+  ],
+  "files": {
+    "Modules/UEFITool/Sources/UEFITool/UEFIHelpTerms.swift": "src/tools/uefi/uefiHelpTerms.ts",
+    "Modules/UEFITool/Tests/UEFIToolTests/UEFIHelpTermsTests.swift": "src/tools/uefi/uefiHelpTerms.test.ts"
+  },
+  "unported": {}
+}

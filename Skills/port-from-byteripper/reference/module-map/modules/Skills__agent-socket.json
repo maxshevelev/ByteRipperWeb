@@ -1,0 +1,15 @@
+{
+  "swift": "Skills/agent-socket",
+  "web": [
+    "Skills/agent-socket"
+  ],
+  "status": "ported",
+  "note": [
+    "Upstream's stdlib script that talks to the app's agent endpoint directly, for when the editor's MCP client has lost its server. The shell's endpoint speaks the same lines — newline-delimited JSON-RPC, the legacy handshake, the same tools — so it is ported; the path and the way it is opened follow desktop/agent-endpoint.cjs: a named pipe on Windows, opened as a file, and a socket in the profile elsewhere."
+  ],
+  "files": {
+    "Skills/agent-socket/SKILL.md": "Skills/agent-socket/SKILL.md",
+    "Skills/agent-socket/scripts/agent_socket.py": "Skills/agent-socket/scripts/agent_socket.py"
+  },
+  "unported": {}
+}

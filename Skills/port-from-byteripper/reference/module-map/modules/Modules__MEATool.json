@@ -1,0 +1,78 @@
+{
+  "swift": "Modules/MEATool",
+  "web": [
+    "src/tools/me",
+    "src/ui/toolPanel/ToolDetail.tsx",
+    "src/platform/clipboard/richClipboard.ts",
+    "src/tools/me/agent"
+  ],
+  "status": "in-progress",
+  "note": [
+    "The panel follows MEAToolViewController: the Summary / Full Tree tabs, Copy Summary (HTML and tab-separated text) and Copy Screenshot (a PNG, saved as a file where the browser has no clipboard for pictures) beside them on Summary only, the waiting / No ME firmware / failed placeholders, the tree with its offset · size column and grey empty sections over the shared ToolDetail behind a divider at a third, the notice line with Reading ME…, Try Again and MEA.dat's wait and failure, one focused zone per selected row, and tab, open rows and focus kept per pane.",
+    "MEASummary, MEACurator (with MEAValueText's dump) and MEAZones are ported over the full FirmwareAnalysis: every summary row answered from its fact (SKU, the chipset-init cell, Production Ready, OEM Configuration, FWUpdate Support, File System State with its tone and, with the tone, the weight a toned value is drawn in (`isEmphasized`, meaSummary.ts — upstream's rule in the view, stated once here because the panel and the picture taken of it are two renderings of the same rows; the copy is the exception, see ANALYSIS.md), the firmware's own size, Patsburg Support and the ME 7 blacklists), the independent PMC/PCHC/PHY tables, and the MFS (files, configurations, home tree, chipset initialisation, integrity), MFS Backup, EFS Volume, OEM Configuration, $MME Directory, GSC Info, OROM Images and RBE/PM Metadata groups.",
+    "Three of the tree's row groups are named from `FileTable.dat` rather than from the analysis, because the flash says nothing about them: an FTBL-mode MFS volume's low-level files (`MFSFileNames`), an EFS volume's files (`EFSFileNames`), and the files of an ID-keyed (0xC) Configuration stream, whether the FITC partition's payload or a newer volume's own 6/7 records (`ConfigRecordPaths`). Each group's own row says which table the names came from and whether either half of it was assumed, and the Configuration records the FITC payload locates also carry the byte range they point at — `payloadOffset` plus the record's own offset.",
+    "The Summary's blocks and the detail under the tree are the shared detail list (`DetailFields`, upstream's `ToolFieldList` since d20c8f1d): a drag selects across rows, names and values alike, Ctrl+A or ⌘A takes a block, and a copy is a name, a tab and its value per line; the Summary's name column is upstream's 200 points at its design size of 11 and the detail's the longest name's, both capped at half the list, where a name wraps (detailSelection.test.tsx, G46).",
+    "Two upstream text slips are not copied: the RBE rows read \"R1 #0\" rather than \"RR1 #0\", and the plural of \"entry\" is \"entries\". Checksums are computed in the firmware worker on selection, with the ported digests, since crypto.subtle is not there on a plain-HTTP origin.",
+    "The tree dresses its rows with the shared row marks and carries the panel's legend (ROW_MARKS.md; MEATreeMarks.swift, meaTreeMarks.ts): this tree does decompress pm and rbe, so `decompressed` and its rail are real here (G1 is a UEFI gap), and no row is tinted, since no protected range is placed (G3)."
+  ],
+  "files": {
+    "MEASummary.swift": "src/tools/me/meaSummary.ts",
+    "MEAToolUI/MEAToolViewController.swift": "src/tools/me/meTool.tsx",
+    "MEAToolUI/MEAToolModule.swift": "src/tools/me/meTool.tsx",
+    "MEAToolTests/MEASummaryTests.swift": [
+      "src/tools/me/meaSummary.test.ts",
+      "src/tools/me/meaConfiguration.test.ts"
+    ],
+    "Modules/MEATool/Tests/MEAToolTests/MEASummaryTests.swift": [
+      "src/tools/me/meaSummary.test.ts",
+      "src/tools/me/meaConfiguration.test.ts"
+    ],
+    "MEAAgentQueries.swift": "src/tools/me/agent/meAgentAnswers.ts",
+    "MEAAgentFiles.swift": "src/tools/me/agent/meAgentFiles.ts",
+    "MEAAgentLocator.swift": "src/tools/me/agent/meAgentLocator.ts",
+    "Tests/MEAToolTests/MEAAgentQueriesTests.swift": "src/tools/me/agent/meAgentAnswers.test.ts",
+    "Tests/MEAToolTests/MEAAgentFilesTests.swift": [
+      "src/tools/me/agent/meAgentFiles.test.ts",
+      "src/tools/me/agent/meAgentLocator.test.ts"
+    ],
+    "MEAConfiguration.swift": "src/tools/me/meaConfiguration.ts",
+    "MEAToolUI/MEASettingHelpPopover.swift": "src/tools/me/meTool.tsx"
+  },
+  "unported": {
+    "Modules/MEATool/Sources/MEATool/MEASummary.swift#MEASummaryRow.init": "n/a — an object literal",
+    "Modules/MEATool/Sources/MEATool/MEASummary.swift#MEASummaryBlock.init": "n/a — an object literal",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolModule.preferredPanelWidth": "n/a — one panel width for every tool (toolController.ts)",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolModule.makeSession": "n/a — the view is a React component: its render and effects are the session's lifecycle",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.onDisplay": "n/a — the view is a React component: its render and effects are the session's lifecycle",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.init": "n/a — the view is a React component: its render and effects are the session's lifecycle",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.viewController": "n/a — the view is a React component: its render and effects are the session's lifecycle",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.start": "n/a — the view is a React component: its render and effects are the session's lifecycle",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.stop": "n/a — the view is a React component: its render and effects are the session's lifecycle",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showBusy": "n/a — the busy, notice and retry lines are rendered from state",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.endBusy": "n/a — the busy, notice and retry lines are rendered from state",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.say": "n/a — the busy, notice and retry lines are rendered from state",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAOutlineRow*": "n/a — an NSOutlineView needs one object per row to keep its selection; the React tree keys its rows by path and keeps the open ones in state (meTool.tsx), so a click or a re-show never rebuilds them",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.outlineViewItemDidExpand": "n/a — opening a row is a change to the open set in meTool.tsx, animated by useTreeMotion",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showFocus": "n/a — a click sets the focused path in state; only the detail and the zones follow, the tree is not rebuilt",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testChoosingARowKeepsTheTreeAsItWas": "later — an app flow test; the port has no component or end-to-end test for it yet. The behaviour holds by construction: rows are keyed by path and the open set is state",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testNamesMissingOfflineAreAskedForOncePerReading": "later — an app flow test; the port has no component or end-to-end test for it yet. The behaviour holds by construction: the names are asked for in an effect keyed on the analysis and the databases, once per reading",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showRetry": "n/a — the busy, notice and retry lines are rendered from state",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testANewDatabaseMakesThePanelReadAgain": "later — an app flow test; the port has no component or end-to-end test for it yet",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testASummaryCopyIsConfirmedOverTheWindowWithItsButtonsGlyph": "later — an app flow test; the port has no component or end-to-end test for it yet",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testAnotherFileShowsTheWaitNotTheLastFilesAnalysis": "later — an app flow test; the port has no component or end-to-end test for it yet",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testNothingIsConfirmedWhileThereIsNoSummaryToCopy": "later — an app flow test; the port has no component or end-to-end test for it yet",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testTheDetailDrawsStatusValuesLikeTheOtherPanels": "later — an app flow test; the port has no component or end-to-end test for it yet",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolModule.helpTopic": "n/a — a hook of the native Help window; the panel's `?` reads the `// help:` anchors",
+    "Modules/MEATool/Sources/MEATool/MEASummary.swift#MEASummaryRow.isEmphasized": "n/a — `isEmphasized(row)`, a function over the row, anchored to the view code it was lifted from",
+    "Modules/MEATool/Tests/MEAToolTests/MEASummaryTests.swift#MEASummaryTests.testAPendingValueIsNotEmphasized": "n/a — covered by `isEmphasized` itself, which refuses everything but a value (meaSummary.test.ts)",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.detailPane": "n/a — the tool renders `ToolDetail`, which is the pane",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testTheTabIsKeptByName": "later — an app flow test; the port has no component or end-to-end test for it yet",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testTheConfigurationTabOfFirmwareWithoutAMapSaysNoConfiguration": "later — an app flow test; the port has no component or end-to-end test for it yet",
+    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testAWorkspaceFromBeforeTheConfigurationTabKeepsItsTab": "n/a — the web has always kept the tab by name, so no workspace holds a tab number",
+    "Modules/MEATool/Sources/MEAToolUI/MEASettingHelpPopover.swift#MEASettingHelpPopover.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAParkedState.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
+    "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAParkedState.encode": "n/a — the parked state is handed back to the tool as the object itself (`ToolSessionState`), not encoded",
+    "Modules/MEATool/Sources/MEAToolUI/MEASettingHelpPopover.swift#MEASettingHelpPopover.bodyHeight": "n/a — a measured height for the tests; the browser sizes the popover's words",
+    "Modules/MEATool/Sources/MEAToolUI/MEASettingHelpPopover.swift#MEASettingHelpPopover.shown": "n/a — the popover shown is the panel's state (`shownHelp`), not a static"
+  }
+}

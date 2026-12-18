@@ -1,0 +1,10 @@
+{
+  "swift": "README.md",
+  "web": [
+    "README.md"
+  ],
+  "status": "planned",
+  "note": [
+    "A feature described upstream is a feature to decide about here."
+  ]
+}

@@ -3,7 +3,7 @@
 What is still left to port from the macOS app, and what the web edition will
 not support, as tables to prioritise from.
 
-The module map (`Skills/port-from-byteripper/reference/module-map.json`) is the
+The module map (`Skills/port-from-byteripper/reference/module-map/`) is the
 symbol-level truth: every upstream declaration left out carries a `later —` or
 `n/a —` reason there. This file groups those reasons into things a person can
 decide about. `Design/ANALYSIS.md` remains the record of *why* a feature is

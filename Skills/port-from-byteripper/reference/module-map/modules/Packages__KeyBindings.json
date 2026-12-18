@@ -1,0 +1,21 @@
+{
+  "swift": "Packages/KeyBindings",
+  "web": [
+    "src/core/keyBindings"
+  ],
+  "status": "ported",
+  "note": [
+    "The keyboard shortcut profiles (8386b36e … c78afff7, Design/KEYBOARD_SHORTCUTS.md): KeyShortcut and its stored form, the rules, the shipped profiles (Default, HxD), the custom profile over a base, the choice between them and the conflicts — pure TypeScript, tested against KeyBindingsTests. MenuCommandID is one object literal; the web table adds menu.edit.bookmarks, gives Help primary+/ and Tools ▸ None no key (@upstream-differs in shortcutCatalog.ts). webKeys.ts is the web's own: a KeyboardEvent read as a shortcut, and the chords a browser keeps."
+  ],
+  "files": {
+    "Sources/KeyBindings/KeyShortcut.swift": "src/core/keyBindings/keyShortcut.ts",
+    "Sources/KeyBindings/ShortcutCatalog.swift": "src/core/keyBindings/shortcutCatalog.ts",
+    "Sources/KeyBindings/ShortcutDisplay.swift": "src/core/keyBindings/shortcutDisplay.ts",
+    "Sources/KeyBindings/ShortcutRules.swift": "src/core/keyBindings/shortcutRules.ts",
+    "Sources/KeyBindings/ShortcutSettings.swift": "src/core/keyBindings/shortcutSettings.ts",
+    "Packages/KeyBindings/Tests/KeyBindingsTests/KeyBindingsTests.swift": "src/core/keyBindings/keyBindings.test.ts"
+  },
+  "unported": {
+    "Packages/KeyBindings/Sources/KeyBindings/ShortcutCatalog.swift#MenuCommandID.*": "n/a — a key of the MenuCommandID object literal (src/core/keyBindings/shortcutCatalog.ts), anchored as a whole"
+  }
+}

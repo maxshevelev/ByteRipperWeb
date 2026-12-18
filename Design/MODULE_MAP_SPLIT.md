@@ -1,7 +1,9 @@
 # Splitting the module map
 
-> Status: **planned** (the owner's decision, 2026-12-18). Not started. Written
-> so another session can do it from `main`, independent of the port branches.
+> Status: **done** (2026-12-18; planned the same day, the owner's decision).
+> The map is `Skills/port-from-byteripper/reference/module-map/`, read and
+> edited through `scripts/module_map.py`; `scripts/split_module_map.py` is the
+> migration. See "Merging a branch that still has the old file" below.
 
 ## Why
 
@@ -124,6 +126,43 @@ Output is plain lines, one item per line, so `grep`/`wc` compose with it.
    ~511), `Design/ANALYSIS.md` (~438), `Design/ME_REGION_IN_UEFI_TREE.md`
    (~155, ~180). Old `PORT_WINDOW_*.md` records stay as they are — history.
 8. **`npm run check`** (nothing in `src/` should change) and commit.
+
+## Merging a branch that still has the old file
+
+A branch that edited `module-map.json` before the split does not merge onto the
+layout as text. Bring it up to the split first, then regenerate the layout from
+its own copy and take the generated files:
+
+```bash
+SPLIT=$(git log origin/main --diff-filter=D --format=%H -1 -- Skills/port-from-byteripper/reference/module-map.json)
+git merge "$SPLIT^"     # main up to the split: the old file merges as text, as before
+git merge origin/main   # conflict: module-map.json deleted there, modified here
+python3 Skills/port-from-byteripper/scripts/split_module_map.py Skills/port-from-byteripper/reference/module-map.json
+git rm Skills/port-from-byteripper/reference/module-map.json
+git add Skills/port-from-byteripper/reference/module-map
+python3 Skills/port-from-byteripper/scripts/module_map.py check
+git diff origin/main -- Skills/port-from-byteripper/reference/module-map   # the branch's own map changes
+```
+
+Any conflict inside `reference/module-map/` is resolved by taking the generated
+files. Edits `main` made to the layout after the split show in the last diff as
+reverts; make them again with `module_map.py`. The recipe is in `SKILL.md` too.
+
+## What the migration decided
+
+- **Notes are joined back with one space.** Every split is at a sentence
+  boundary of what was a single-line string, so `load_map()` hands the readers
+  that string byte for byte (`module_map.NOTE_JOINER`), and the reports read as
+  before; `show --note` prints the paragraphs. The five longest notes are split
+  by hand at their topics (`BY_HAND` in the migration); the rest before the
+  stage markers, and a paragraph still over 1,000 characters packed into whole
+  sentences of up to about 800.
+- **An `unported` key held by two modules is kept where it took effect.** The
+  old file had 19 such keys (`ByteRipperApp/Tools` and `Modules/MEATool`
+  repeating `ByteRipperTests` entries, and the like). Every reader merges the
+  modules' entries in order, so the later module's entry was the one that
+  counted; the earlier is dropped, and `module_map.py check` now refuses a key
+  in two modules.
 
 ## Done when
 

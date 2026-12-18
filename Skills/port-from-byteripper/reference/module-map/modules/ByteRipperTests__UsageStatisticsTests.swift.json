@@ -1,0 +1,7 @@
+{
+  "swift": "ByteRipperTests/UsageStatisticsTests.swift",
+  "web": [
+    "src/state/usageStatistics.test.ts"
+  ],
+  "status": "ported"
+}

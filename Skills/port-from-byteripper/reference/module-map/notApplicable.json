@@ -1,0 +1,334 @@
+[
+  {
+    "prefix": "ByteRipperApp/App/AppWindow",
+    "why": "An Escape no view takes sent on as cancelOperation: — AppKit's responder chain, changed in macOS 27 (e083bbe8). A page's Escape is its own keydown: the Find bar, a raised fragment panel and the Settings dialog close on it as they did."
+  },
+  {
+    "prefix": "Site/",
+    "why": "ByteRipper's website: its page, the films on it and the scripts that shoot and publish them. The web edition's own page is the app."
+  },
+  {
+    "prefix": "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift",
+    "why": "The agent's readings of the code store — the code-analysis service, which the web edition does not port for now (the owner's decision, 2026-12-10)."
+  },
+  {
+    "prefix": "Packages/AgentDocuments/Package.resolved",
+    "why": "Swift package pins; this repository's are in package-lock.json."
+  },
+  {
+    "prefix": "Skills/release",
+    "why": "The macOS release: a universal ad-hoc signed .dmg, its version and build number, and a GitHub release. The web edition is deployed as a static site and has no image to build or sign."
+  },
+  {
+    "prefix": "ByteRipperApp/Window/WindowMode",
+    "why": "Window and tab management: one workspace per browser tab (D11)."
+  },
+  {
+    "prefix": "ByteRipperApp/Window/WindowViewModel",
+    "why": "Window and tab management: one workspace per browser tab (D11)."
+  },
+  {
+    "prefix": "ByteRipperApp/Window/HeaderButton",
+    "why": "An NSButton factory (the shared ✕ and ⌄, `HeaderButton.make`): AppKit button furniture. The web's shared mark is the CloseButton component (src/ui/shell/CloseButton.tsx), the fold is the G53 ⌄, and both were ported on the strength of the factory's callers."
+  },
+  {
+    "prefix": "ByteRipperApp/Documents/DocumentArbitration",
+    "why": "A browser cannot know a file is open in another tab."
+  },
+  {
+    "prefix": "ByteRipperApp/Settings/FileTypes",
+    "why": "File-type registration needs an installed PWA; out of scope."
+  },
+  {
+    "prefix": "ByteRipperApp/DragDrop/PaneDrag",
+    "why": "Upstream's pane drag between tabs of one window: the web has no in-app tabs (D11). A pane or a fragment panel is carried into another tab of the app, or another window of the shell, through the session host and `paneTransfer.ts` — see ByteRipperApp/DragDrop, status ported."
+  },
+  {
+    "prefix": "Packages/ALSplitView/",
+    "why": "AppKit split view. The web uses CSS grid with a focusable separator — src/ui/shell/PaneDivider.tsx — which shares none of its code."
+  },
+  {
+    "prefix": "Design/AppIcon.swift",
+    "why": "macOS app icon rendering."
+  },
+  {
+    "prefix": "Design/render-appicon.sh",
+    "why": "macOS app icon rendering."
+  },
+  {
+    "prefix": "Signing",
+    "why": "Code signing has no counterpart."
+  },
+  {
+    "prefix": "project.yml",
+    "why": "XcodeGen project generation."
+  },
+  {
+    "prefix": ".github/workflows/refresh-jedec-ids.yml",
+    "why": "Upstream's scheduled refresh of the flash-chip IDs it bundles; the web has no such table or job."
+  },
+  {
+    "prefix": "ByteRipper.xcodeproj",
+    "why": "Generated Xcode project."
+  },
+  {
+    "prefix": "Scripts/",
+    "why": "macOS build and test scripts."
+  },
+  {
+    "prefix": "ByteRipperApp/Assets.xcassets",
+    "why": "Asset catalog."
+  },
+  {
+    "prefix": "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule",
+    "why": "The AppKit-side view-controller contract. The web's is src/tools/toolModule.ts and shares none of its code."
+  },
+  {
+    "prefix": "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll",
+    "why": "AppKit scroll-view furniture; the web's detail is a scrolling div."
+  },
+  {
+    "prefix": "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost",
+    "why": "AppKit host protocol; the web's seam is src/tools/toolModule.ts."
+  },
+  {
+    "prefix": "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelFont",
+    "why": "AppKit font vending; the web uses CSS."
+  },
+  {
+    "prefix": "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession",
+    "why": "AppKit session lifecycle; a React component's own lifetime is the web's."
+  },
+  {
+    "prefix": "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolWrappingLabel",
+    "why": "An NSTextField subclass; the web wraps text by itself."
+  },
+  {
+    "prefix": "Packages/ToolModuleKit/Tests/",
+    "why": "Ported alongside the sources they test — see the ToolTransaction entry."
+  },
+  {
+    "prefix": "Packages/ToolModuleKit/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Modules/FITTool/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Packages/IntelCPUID/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Modules/MEATool/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Packages/MEPresentation/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Modules/UEFITool/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Packages/FirmwareCompression/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Packages/FreshData/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Packages/MEFirmware/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Packages/MEReads/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Packages/UEFIImage/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "CLAUDE.md",
+    "why": "The upstream repository's own instructions to its contributors, not code."
+  },
+  {
+    "prefix": "CONTRIBUTING.md",
+    "why": "The upstream repository's own guide for its contributors, not code."
+  },
+  {
+    "prefix": "Skills/sync-mea-engine",
+    "why": "The upstream repository's own skill for syncing its ME engine with ME Analyzer; this repository ports the engine from ByteRipper, not from MEA.py."
+  },
+  {
+    "prefix": "Design/TODO.md",
+    "why": "Upstream's own backlog. What the web edition owes is Design/GAPS.md."
+  },
+  {
+    "prefix": "ByteRipperApp/ByteRipper.entitlements",
+    "why": "The macOS app's entitlements; upstream left the App Sandbox in 4a196f2 and the file is gone. A browser's sandbox is the page's own."
+  },
+  {
+    "prefix": "Packages/PartCodec/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Packages/LenovoDMI/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Modules/LenovoDMITool",
+    "why": "Upstream's Lenovo DMI tool-module, added in a925d57 and folded into the UEFI Structure panel within the same window (6a17008). The web ports the end state: the LenovoDMI package and the store's rows in the UEFI tree."
+  },
+  {
+    "prefix": "ByteRipperTests/LenovoDMIToolFlowTests.swift",
+    "why": "The flow tests of the Lenovo DMI tool-module, which upstream removed with it (6a17008); its flows moved to UEFIToolFlowTests."
+  },
+  {
+    "prefix": "Design/AGENT_PLAN.md",
+    "why": "Upstream's design of the agent service; ours is Design/PORT_AGENT.md, which says what differs."
+  },
+  {
+    "prefix": "Packages/BytePattern/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "ByteRipperApp/Info.plist",
+    "why": "The macOS bundle's property list — here the byteripper:// URL scheme (b7f6d71), which a page cannot register (G85)."
+  },
+  {
+    "prefix": "Packages/UEFIImage/MapSources/",
+    "why": "The JSON sources of the compiled map files, maintained upstream and compiled there by Skills/me-eom-structures/scripts/map_bin.py (Design/MAP_DATA.md). The web ships the compiled BRM1 binaries byte for byte, brought across by Skills/port-from-byteripper/scripts/sync_maps.py, and never the JSON (the owner's decision, 2026-10-29)."
+  },
+  {
+    "prefix": "Packages/MEFirmware/MapSources/",
+    "why": "The JSON sources of the compiled map files, maintained upstream and compiled there by Skills/me-eom-structures/scripts/map_bin.py (Design/MAP_DATA.md). The web ships the compiled BRM1 binaries byte for byte, brought across by Skills/port-from-byteripper/scripts/sync_maps.py, and never the JSON (the owner's decision, 2026-10-29)."
+  },
+  {
+    "prefix": "Skills/me-eom-structures",
+    "why": "Upstream's research into End of Manufacturing, Boot Guard and Intel's tools' own databases, and the generators and compiler that turn those databases into the map sources. The sources and the binaries are maintained upstream; the web takes the compiled binaries (sync_maps.py) and ports the readers, so none of this runs here (the owner's decision, 2026-10-29)."
+  },
+  {
+    "prefix": "Packages/MapData/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Skills/update-cpuid-brand-names",
+    "why": "The generator of the CPUID table: the article's import, the Wikipedia and Intel release-note enrichment, the ARK agents' S-SPECs and microcode_signatures.py. Since a26c06ef it lives in github.com/maxshevelev/IntelCPUID beside the data it makes, and both editions read that repository's files at run time (src/state/intelCpuidRepository.ts); the data is that repository's to refresh (the owner's decision, 2026-11-07)."
+  },
+  {
+    "prefix": "Skills/find-sspec",
+    "why": "The search for the S-SPECs the CPUID table lacks, per CPUID, and their merge into the table. Since a26c06ef it lives in github.com/maxshevelev/IntelCPUID with the data, which both editions read at run time; the data is that repository's to refresh (the owner's decision, 2026-11-07)."
+  },
+  {
+    "prefix": "Modules/FITTool/Sources/FITTool/Resources/",
+    "why": "The JSON resources the FIT module shipped until a26c06ef (IntelCPUIDBrandNames.json, and IntelMicrocodeSignatures.json from bb07ce17): the tables are read from github.com/maxshevelev/IntelCPUID at run time now, in both editions — Packages/IntelCPUID, src/firmware/intelCpuid and src/state/intelCpuidRepository.ts."
+  },
+  {
+    "prefix": "Modules/FITTool/Tests/Fixtures/",
+    "why": "Where a26c06ef put the copy of IntelCPUID's two files the tests read, until 2d135739 moved it to Packages/IntelCPUID/Tests/Fixtures — mapped there."
+  },
+  {
+    "prefix": "Packages/Find/Package.swift",
+    "why": "SwiftPM manifest."
+  },
+  {
+    "prefix": "Packages/ByteRipperServer",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Packages/CASService",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Packages/HTTPService",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Packages/CodeView",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Packages/GhidraHost",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Packages/AnalysisProfiles",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "ByteRipperApp/Pane/CodeAnalysisStore",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "ByteRipperApp/Pane/CodeAnalysisLocation",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "ByteRipperApp/Pane/CodeBadge",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "ByteRipperApp/Pane/CodeServerIndicator",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "ByteRipperApp/Fragments/CodeScreenWiring",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "ByteRipperApp/Fragments/FragmentPanels+ChipRead",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables. The run-time data this file feeds to the Code panel's Data tab is shown in the web's UEFI tool panel instead (src/tools/uefi/uefiECRuntimeTables.ts)."
+  },
+  {
+    "prefix": "ByteRipperApp/Agent/AgentCodeTools",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "ByteRipperApp/Agent/AgentGhidraTools",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Skills/ghidra-ec",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Skills/ghidra-uefi",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Skills/review-roles",
+    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+  },
+  {
+    "prefix": "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeDetail",
+    "why": "The run-time data decoded through a module's published review (ECFlashDataDecoder); the web reads it with the built-in parser alone (uefiECRuntimeTables.ts). Read only with the code-analysis service, which the web does not port for now (the owner's decision, 2026-12-10)."
+  },
+  {
+    "prefix": "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests",
+    "why": "Tests of UEFIECRuntimeDetail. Read only with the code-analysis service, which the web does not port for now (the owner's decision, 2026-12-10)."
+  },
+  {
+    "prefix": "INSTALL.md",
+    "why": "The first-install guide of upstream's analysis server (the code-analysis service, not ported: the owner's decision, 2026-12-10)."
+  },
+  {
+    "prefix": ".gitignore",
+    "why": "Upstream's ignore list, for its Xcode build, its agent tool-list golden and its analysis distribution; this repository keeps its own."
+  },
+  {
+    "prefix": "Packages/TestWindowHiding",
+    "why": "Keeps an XCTest run's AppKit windows off screen (bded5a74); the web's suites draw nothing on screen."
+  },
+  {
+    "prefix": "ByteRipperTests/HostedWindowHider",
+    "why": "Keeps the hosted app test suite's windows off screen (bded5a74); the web's suites draw nothing on screen."
+  }
+]

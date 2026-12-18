@@ -3,8 +3,8 @@
 Step-by-step plan to build the browser edition of
 [ByteRipper](https://github.com/maxshevelev/ByteRipper), described in
 [`ANALYSIS.md`](ANALYSIS.md). Every milestone ends with a testable definition of
-done, and the file paths here are the ones
-`Skills/port-from-byteripper/reference/module-map.json` already maps upstream
+done, and the file paths here are the ones the module map
+(`Skills/port-from-byteripper/reference/module-map/`) already maps upstream
 Swift onto — keep the two in step.
 
 **Read first, in this order:** `CLAUDE.md` (the rules), `ANALYSIS.md` (what is in
@@ -483,9 +483,10 @@ python3 Skills/port-from-byteripper/scripts/port_report.py
 ```
 
 It reports what changed upstream since the commit in `PORT_STATE.json`, mapped
-onto this repository. Update `reference/module-map.json` as modules move from
-`planned` to `ported` — a stale map makes every future run lie. Full procedure
-in `Skills/port-from-byteripper/SKILL.md`.
+onto this repository. Update the module map (`reference/module-map/`, through
+`scripts/module_map.py`) as modules move from `planned` to `ported` — a stale
+map makes every future run lie. Full procedure in
+`Skills/port-from-byteripper/SKILL.md`.
 
 ---
 

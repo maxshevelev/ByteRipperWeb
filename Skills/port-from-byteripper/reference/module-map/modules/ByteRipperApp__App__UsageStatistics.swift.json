@@ -1,0 +1,10 @@
+{
+  "swift": "ByteRipperApp/App/UsageStatistics.swift",
+  "web": [
+    "src/state/usageStatistics.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "Token, host, edition (web, or windows in the desktop shell) and start. The web sends nothing from the dev server or a page served from this machine (the owner's decision, 2026-12-10). The menu commands are counted where the page runs them — shortcutDispatcher (key), MenuItems and toolbarState (menu), desktopMenu's native-menu entry (Electron's triggeredByAccelerator tells key from click) — rather than at one AppKit notification."
+  ]
+}

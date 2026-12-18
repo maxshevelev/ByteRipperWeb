@@ -118,9 +118,9 @@ in an LZMA volume (fixed in `8d8fef55`).
 
 Handle the two lists at the end of the report:
 
-- **Unmapped paths** — add an entry to `reference/module-map.json`, either under
-  `modules` with the web files it corresponds to, or under `notApplicable` with
-  a reason. Leaving it unmapped means it resurfaces every run, which is the
+- **Unmapped paths** — map each one with `scripts/module_map.py`: `module add
+  <prefix> <web-path>…` for a module with the web files it corresponds to, or
+  `na add <prefix> <why>` for a prefix with no web counterpart. Leaving it unmapped means it resurfaces every run, which is the
   intended pressure.
 - **Not applicable** — skim it once. It is there so that a genuinely relevant
   change cannot hide behind a rule written months ago.
@@ -151,11 +151,59 @@ rather than an oversight.
 
 ## The map
 
-`reference/module-map.json` is the map from upstream paths to this repository's
+`reference/module-map/` is the map from upstream paths to this repository's
 files, and it doubles as the honest picture of how far the port has got: every
 module carries a `status` of `planned`, `in-progress` or `ported`. Keep it
 current as part of doing the work, not as a chore afterwards — a stale map makes
 every future run lie.
+
+It is one small JSON file per module (`modules/<slug>.json`, the slug being the
+module's `swift` prefix with `/` as `__`), with `_map.json` holding the modules'
+order and `notApplicable.json` the prefixes the report skips. A module's `note`
+is a list of paragraphs. **Query and edit it through `scripts/module_map.py`,
+not by hand** — it answers in short lines, one item per line, and writes every
+file in the canonical form the check expects. The common tasks of a port, each
+one command (`module_map.py` is `python3 Skills/port-from-byteripper/scripts/module_map.py`):
+
+```bash
+module_map.py where ByteRipperApp/Hex/HexView.swift # its module, web, status, whether claimed
+module_map.py show Modules/FITTool --note           # a module's fields; --files, --unported
+module_map.py claim <upstream-file> <web-file>…     # ported whole: add it to the module's files
+module_map.py unported add '<path>#<pattern>' 'later — …' # left out on purpose, with the reason
+module_map.py unported remove '<path>#<pattern>'…   # ported after all, or the reason went
+module_map.py unported get '<path>#<pattern>'       # one entry's reason
+module_map.py unported grep <text>                  # entries whose key or reason holds it
+module_map.py later G138                            # the `later —` entries naming a gap
+module_map.py status <module> ported                # planned | in-progress | ported
+module_map.py note <module> add '<paragraph>'       # a new paragraph; `set <n>` replaces one
+module_map.py module add <swift-prefix> <web-path>… # map an unmapped prefix
+module_map.py na add <prefix> '<why>'               # or declare it not applicable
+module_map.py check                                 # the layout is whole and canonical
+```
+
+The other scripts read the map through the same file (`module_map.load_map()`),
+so a hand edit that breaks the layout breaks them too; run `check` after one.
+
+### Merging a branch that still has `module-map.json`
+
+The map was one file, `reference/module-map.json`, until 2026-12-18. A branch
+that edited it does not merge onto the layout as text; regenerate the layout
+from the branch's own copy instead:
+
+```bash
+SPLIT=$(git log origin/main --diff-filter=D --format=%H -1 -- Skills/port-from-byteripper/reference/module-map.json)
+git merge "$SPLIT^"     # main up to the split: the old file merges as text, as before
+git merge origin/main   # conflict: module-map.json deleted there, modified here
+python3 Skills/port-from-byteripper/scripts/split_module_map.py Skills/port-from-byteripper/reference/module-map.json
+git rm Skills/port-from-byteripper/reference/module-map.json
+git add Skills/port-from-byteripper/reference/module-map
+python3 Skills/port-from-byteripper/scripts/module_map.py check
+git diff origin/main -- Skills/port-from-byteripper/reference/module-map   # the branch's own map changes, and nothing else
+```
+
+Any conflict inside `reference/module-map/` is resolved by taking the generated
+files. If `main` has edited the layout since the split, those edits show in the
+last diff as reverts: make them again with `module_map.py`.
 
 ## Anchors
 
@@ -174,8 +222,9 @@ and the anchors are how the check knows which is which.
   deliberately does not do what upstream does. The why is the decision: what
   forces it, and what is lost by it ("The logic is upstream's, exactly").
 - **`@web-only <why>`** — on code with no upstream counterpart at all.
-- **`unported`** in a module of `reference/module-map.json` —
-  `"<path>#<pattern>": "<why>"` for upstream declarations left out on purpose.
+- **`unported`** in a module of the map —
+  `"<path>#<pattern>": "<why>"` for upstream declarations left out on purpose,
+  added with `module_map.py unported add`.
   Patterns are shell-style (`ToolPanelView.dragging*`). Start the reason with
   `later —` for work not done yet and `n/a —` for what the browser takes away,
   so the two do not blur.

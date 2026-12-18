@@ -1,0 +1,41 @@
+{
+  "swift": "Packages/MEReads",
+  "web": [
+    "src/workers/firmware.worker.ts",
+    "src/tools/meReads.ts",
+    "src/workers/protocol.ts",
+    "src/state/firmwareStore.ts",
+    "src/firmware/me/layout/flashDescriptor.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The one home for the reads both ME panels make over the region: the bytes the engine is handed, where they begin in the file, the analysis, the digests and the FileTable's names, with the whole-file fallback where no descriptor is. Upstream split it out of the two tool-modules in `e4dbb04` because the reading was written twice and had drifted; the web never had two copies — the worker is the home it dedupes to, one `meRegionBytes()` and one `meAnalyze`/`meChecksums`/`meFileNames` message each, and the region the fallback reads from is the flash descriptor's own `meRegion`. The anchor lives on the message's types and the worker's `meRegionBytes`: the request is the ask, the response is the answer, and the bytes they cross are the regionBytes with their regionBase.",
+    "The seam upstream names `dataSource` is the web's data-file delivery: the texts travel in the message the store sends, so the source is a message field, not a swappable object — the tests install theirs the same way, through the store. The two-pass read upstream added in `7b98eb6` lives in `src/tools/meReads.ts` (`readMe`, `pendingOf`), reached through `readPaneMe` in the firmware store: a first reading without Huffman.dat, shown at once, and the reading with it behind."
+  ],
+  "files": {
+    "Sources/MEReads/MEReads.swift": [
+      "src/workers/firmware.worker.ts",
+      "src/tools/meReads.ts"
+    ],
+    "Tests/MEReadsTests/MEReadsTests.swift": [
+      "src/firmware/me/layout/fpt.test.ts",
+      "src/tools/meReads.test.ts"
+    ]
+  },
+  "unported": {
+    "Packages/MEReads/Sources/MEReads/MEReads.swift#MEReads.dataSource": "n/a — the data files travel as the message's texts (databaseText, huffmanText, fileTableText); there is no object to swap in",
+    "Packages/MEReads/Sources/MEReads/MEReads.swift#MEReads.readAll": "n/a — the worker keeps the whole image chunked in its storage and reads the region it needs; nothing is materialised as one buffer",
+    "Packages/MEReads/Sources/MEReads/MEReads.swift#MEReads.readRange": "n/a — the worker reads through its reader, which is the chunked storage",
+    "Packages/MEReads/Sources/MEReads/MEReads.swift#MEReads.describe": "n/a — the worker's own catch names the failure in the message's `problem` field, in the app's own words",
+    "Packages/MEReads/Tests/MEReadsTests/MEReadsTests.swift#MEReadsTests*": "n/a — the region's own resolution is what the buffer choice reads, and it is covered where it is: the flash descriptor's `meRegion` in src/firmware/uefi/descriptorInfo.test.ts and the $FPT search the whole-file fallback relies on in src/firmware/me/layout/fpt.test.ts; the web has no materialised buffer to choose",
+    "Packages/MEReads/Sources/MEReads/MEADownloads.swift#MEADatabaseFile": "n/a — adapted (GAPS §2.2): the three databases are asked for lazily — MEA.dat when the panel opens, Huffman.dat and FileTable.dat once the first reading says the image wants them — so the largest file is not downloaded for a dump that never asks for it",
+    "Packages/MEReads/Sources/MEReads/MEADownloads.swift#MEADownloads": "n/a — adapted (GAPS §2.2): the three databases are asked for lazily — MEA.dat when the panel opens, Huffman.dat and FileTable.dat once the first reading says the image wants them — so the largest file is not downloaded for a dump that never asks for it",
+    "Packages/MEReads/Sources/MEReads/MEADownloads.swift#MEAReadingStatus": "n/a — adapted (GAPS §2.2): the three databases are asked for lazily — MEA.dat when the panel opens, Huffman.dat and FileTable.dat once the first reading says the image wants them — so the largest file is not downloaded for a dump that never asks for it",
+    "Packages/MEReads/Tests/MEReadsTests/MEADownloadsTests.swift#MEADownloadsTests*": "n/a — adapted (GAPS §2.2): the three databases are asked for lazily — MEA.dat when the panel opens, Huffman.dat and FileTable.dat once the first reading says the image wants them — so the largest file is not downloaded for a dump that never asks for it",
+    "Packages/MEReads/Sources/MEReads/MEReads.swift#HeldDatabases": "n/a — the engine reaches its databases through the texts the store hands the worker, so a reading 'without' one is a reading asked without its text (`readMe`), and what it did without is read off the analysis (`pendingOf`), not recorded by a wrapping source",
+    "Packages/MEReads/Sources/MEReads/MEReads.swift#MEAFirstReading.analysis": "n/a — the first reading is a `MeReading` and what it did without is read off which texts it was asked with (`pendingOf`)",
+    "Packages/MEReads/Sources/MEReads/MEReads.swift#MEAFirstReading.isComplete": "n/a — the first reading is a `MeReading` and what it did without is read off which texts it was asked with (`pendingOf`)",
+    "Packages/MEReads/Sources/MEReads/MEReads.swift#MEAFirstReading.missedFileTable": "n/a — the first reading is a `MeReading` and what it did without is read off which texts it was asked with (`pendingOf`)",
+    "Packages/MEReads/Sources/MEReads/MEReads.swift#MEAFirstReading.missedHuffman": "n/a — the first reading is a `MeReading` and what it did without is read off which texts it was asked with (`pendingOf`)"
+  }
+}

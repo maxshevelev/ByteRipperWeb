@@ -33,6 +33,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_anchors as ca  # noqa: E402
+import module_map  # noqa: E402
 
 # Names that are the view's plumbing on the Mac and have no counterpart to miss
 # in a browser. A hint, shown with `--all`; never a verdict.
@@ -69,7 +70,7 @@ def web_text() -> str:
 
 
 def audit(repo: Path, head: str, include_tests: bool) -> list[dict]:
-    mapping = ca.load_map()
+    mapping = module_map.load_map()
     exempt = ca.exemptions(mapping)
     claimed = ca.mapped_files(mapping, repo, head)
     anchors, _ = ca.scan_web()

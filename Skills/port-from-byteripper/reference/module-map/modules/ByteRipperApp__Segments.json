@@ -1,0 +1,75 @@
+{
+  "swift": "ByteRipperApp/Segments",
+  "web": [
+    "src/core/segments",
+    "src/state/segmentsStore.ts",
+    "src/ui/segments",
+    "src/ui/dialogs/SegmentsDialog.tsx",
+    "src/ui/dialogs/CutDialog.tsx"
+  ],
+  "status": "in-progress",
+  "files": {
+    "SegmentStore.swift": [
+      "src/core/segments/segmentation.ts",
+      "src/state/segmentsStore.ts"
+    ],
+    "SegmentsForm.swift": [
+      "src/ui/dialogs/SegmentsDialog.tsx",
+      "src/ui/segments/segmentMenu.ts"
+    ],
+    "CutEditPopover.swift": "src/ui/dialogs/CutDialog.tsx",
+    "SegmentSources.swift": [
+      "src/state/segmentSources.ts",
+      "src/core/segments/baseline.ts"
+    ]
+  },
+  "note": [
+    "Across at M7. The partition is immutable here where Swift's is a mutating value type, which is what makes the pane's own undo a stack of whole partitions rather than a log of changes to one. Cuts are undoable, which upstream's are not: Cmd/Ctrl+Z takes back whichever of the pane's two histories acted last (src/state/undoRouter.ts). They cannot be one history — the document's dirty state is a function of its own, and a cut changes no byte and must not make a file look unsaved. The popover is a dialog: a browser has no popover worth the machinery, and the offset is in the form. The form's row menu and the minimap strip's menu are one function (src/ui/segments/segmentMenu.ts), as upstream intends by building them the same shape."
+  ],
+  "unported": {
+    "ByteRipperApp/Segments/SegmentStore.swift#SegmentStore.onChange": "n/a — views subscribe to the segments store",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentCellView.pillTint": "n/a — the dialog shows the piece's tint as a small swatch beside the label rather than as a pill behind it, so a selected row has no ground to saturate (GAPS.md G20, 2.2)",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.beep": "n/a — the browser has no system beep",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.init": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.loadView": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.viewDidAppear": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.reloadSegments": "n/a — the dialog subscribes to the segments store",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.maxVisibleRows": "n/a — CSS lays it out",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.minVisibleRows": "n/a — CSS lays it out",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.rowStep": "n/a — CSS lays it out",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.numberOfRows": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.tableView": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.descriptionField": "n/a — the dialog names the cut in its field",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.focusOffset": "n/a — the dialog always focuses its offset",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.beep": "n/a — the browser has no system beep",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.init": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.loadView": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.viewDidAppear": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.show": "n/a — a dialog, not a popover",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.control": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.popoverDidClose": "n/a — a dialog, not a popover",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block.beyond": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block.bytes": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block.covered": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block.init": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block.isFullyCovered": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block.isUnreferenced": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block.range": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block.reference": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Block.touchesBeyond": "n/a — the web reads a byte through its chunk bridge against the one span that covers it; there is no whole-slice `Block` to memcmp",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.block": "n/a — the per-range `Block` is not ported; the web reads byte-by-byte through the spans (see `ModifiedBaseline.Block`)",
+    "ByteRipperApp/Segments/SegmentSources.swift#ModifiedBaseline.Span.init": "n/a — a span is an object literal; there is nothing to construct",
+    "ByteRipperApp/Segments/SegmentSources.swift#SegmentSources.adopt": "n/a — the web's `duplicatePane` resets the partition (`resetSegments`), so a copy has no sources to adopt",
+    "ByteRipperApp/Segments/SegmentSources.swift#SegmentSources.existingID": "the web's `sourceIDForFile` mints or reuses in one step; upstream's two-phase `id(for:)` / `existingID(for:)` split is not kept",
+    "ByteRipperApp/Segments/SegmentSources.swift#SegmentSources.invalidate": "n/a — the web keys its link-state cache to the pane's committed undo serial, so a per-source invalidation is not needed",
+    "ByteRipperApp/Segments/SegmentStore.swift#Piece.init": "n/a — the web's `Piece` is an object literal; there is nothing to construct",
+    "ByteRipperApp/Segments/SegmentStore.swift#SegmentStore.setLink": "n/a — the web holds the partition as an immutable `Segmentation` snapshot; the observable `SegmentStore`'s pass-through mutators are not ported (the equivalent runs on the `Segmentation` value)",
+    "ByteRipperApp/Segments/SegmentStore.swift#SegmentStore.linkUnlinkedPieces": "n/a — the web holds the partition as an immutable `Segmentation` snapshot; the observable `SegmentStore`'s pass-through mutators are not ported (the equivalent runs on the `Segmentation` value)",
+    "ByteRipperApp/Segments/SegmentStore.swift#SegmentStore.applyGrowth": "n/a — the web holds the partition as an immutable `Segmentation` snapshot; the observable `SegmentStore`'s pass-through mutators are not ported (the equivalent runs on the `Segmentation` value)",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.revertPiece": "n/a — the form carries no revert closure; the web's dialog drives `revertPiece` in `segmentCommands`",
+    "ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.revertSegmentToSource": "n/a — the AppKit menu action; the web's row menu calls `revertPiece` in `segmentCommands`",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.isAppActive": "n/a — the web's cut form is a modal dialog, and a press outside one is its Cancel",
+    "ByteRipperApp/Segments/CutEditPopover.swift#CutEditPopoverController.popoverShouldClose": "n/a — the web's cut form is a modal dialog, and a press outside one is its Cancel"
+  }
+}

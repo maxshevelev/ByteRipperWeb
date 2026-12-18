@@ -1,0 +1,33 @@
+{
+  "swift": "Packages/Find",
+  "web": [
+    "src/core/find"
+  ],
+  "status": "ported",
+  "note": [
+    "What a search is, apart from what it searches (c5b93d30, 94b84aec): FindContent says how a content scans itself, FindPass runs the candidates in turn round the end, MatchSet is the index of every occurrence generic over the query, and FindIndexer is one pane's search — the pass, the index published as it fills, the steps, what is shown and stopping. Pure TypeScript with promises and async iterables where upstream detaches tasks; a dump's content is ByteFindContent over a document on the page, or WorkerByteFindContent (src/state/searchWorkerContent.ts) whose scans run in the search worker, several at once, each stopped by its own id. Each pane holds its own indexer (src/state/searchStore.ts), so a search in one panel never stops another's (G124)."
+  ],
+  "files": {
+    "Sources/Find/FindContent.swift": "src/core/find/findContent.ts",
+    "Sources/Find/FindIndexer.swift": "src/core/find/findIndexer.ts",
+    "Sources/Find/MatchSet.swift": "src/core/find/matchSet.ts",
+    "Packages/Find/Tests/FindTests/FindIndexerTests.swift": "src/core/find/findIndexer.test.ts"
+  },
+  "unported": {
+    "Packages/Find/Sources/Find/FindContent.swift#MatchBatch.init": "n/a — an object literal; there is nothing to construct",
+    "Packages/Find/Sources/Find/FindContent.swift#FindPass.Found.init": "n/a — an object literal; there is nothing to construct",
+    "Packages/Find/Sources/Find/FindIndexer.swift#MatchStep.init": "n/a — an object literal; there is nothing to construct",
+    "Packages/Find/Sources/Find/FindIndexer.swift#FindCancelFlag.lock": "n/a — a page's scans read the flag on its one thread, or in a worker asked by message; there is nothing to lock",
+    "Packages/Find/Sources/Find/FindIndexer.swift#FindIndexer.indexTask": "n/a — the index's loop is a promise nobody awaits; its flag is what stops it",
+    "Packages/Find/Tests/FindTests/FindIndexerTests.swift#FindIndexerTests.settle": "n/a — a test's helper, written out in the web test as `settle`",
+    "Packages/Find/Tests/FindTests/FindIndexerTests.swift#FindIndexerTests.waitFor": "n/a — a test's helper, written out in the web test as `waitFor`",
+    "Packages/Find/Sources/Find/FindIndexer.swift#FindIndexer.Matches": "n/a — a Swift typealias inside the class; the web's indexer is generic over Query and names MatchSet<Query> where it means it",
+    "Packages/Find/Sources/Find/FindIndexer.swift#FindIndexer.Query": "n/a — a Swift typealias inside the class; the web's indexer is generic over Query and names MatchSet<Query> where it means it",
+    "Packages/Find/Tests/FindTests/FindIndexerTests.swift#TextContent.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
+    "Packages/Find/Tests/FindTests/FindIndexerTests.swift#Gate.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
+    "Packages/Find/Tests/FindTests/FindIndexerTests.swift#Activity.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
+    "Packages/Find/Sources/Find/TextFindContent.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+    "Packages/Find/Sources/Find/TextCorpusSearch.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+    "Packages/Find/Tests/FindTests/TextFindContentTests.swift#*": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+  }
+}

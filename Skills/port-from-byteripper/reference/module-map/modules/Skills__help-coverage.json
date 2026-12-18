@@ -1,0 +1,15 @@
+{
+  "swift": "Skills/help-coverage",
+  "web": [
+    "Skills/help-coverage"
+  ],
+  "status": "ported",
+  "note": [
+    "The check that the app, its help and its translations have not drifted apart: functionality with no page, a page for something the app lost, a translation whose @source-sha no longer matches the English it was made from, and a key the code asks for that a catalogue has not got. Upstream's three gaps and its fingerprint, over this repository's layout and TypeScript — the hash is computed exactly as upstream computes it, so a page can be carried between the two and blessed in either. The one thing the port had to add is a boundary in the L( pattern: URL( ends in L(, and every new URL(\"../workers/…\") read as a string somebody had to translate (measured)."
+  ],
+  "files": {
+    "Skills/help-coverage/SKILL.md": "Skills/help-coverage/SKILL.md",
+    "Skills/help-coverage/scripts/help_coverage.py": "Skills/help-coverage/scripts/help_coverage.py"
+  },
+  "unported": {}
+}

@@ -40,12 +40,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from module_map import load_map  # noqa: E402
 from port_report import (  # noqa: E402
     REPO_ROOT,
     fail,
     find_source_repo,
     git,
-    load_map,
     load_state,
 )
 

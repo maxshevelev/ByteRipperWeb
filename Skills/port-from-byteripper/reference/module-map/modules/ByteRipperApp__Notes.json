@@ -1,0 +1,51 @@
+{
+  "swift": "ByteRipperApp/Notes",
+  "web": [
+    "src/ui/notes",
+    "src/state/noteFormStore.ts",
+    "src/state/notesNavigation.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The Annotations list (G88): upstream's window of its own, beside the dump's tab, is a panel of the fragment dock here, as every additional window is; its pill carries the unseen count the toolbar button carries upstream. The form a note is written in is NoteFormDialog."
+  ],
+  "files": {
+    "NotesWindowController.swift": "src/ui/notes/NotesPanel.tsx",
+    "MainViewController+Notes.swift": [
+      "src/ui/notes/NoteFormDialog.tsx",
+      "src/state/noteFormStore.ts"
+    ]
+  },
+  "unported": {
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.cards": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.closeDocument": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.closeWindow": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.emptyView": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.init": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.instance": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.newWindowForTab": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.refresh": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.shared": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.windowDidBecomeKey": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.windowDidDeminiaturize": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesCountBadge.draw": "n/a — AppKit drawing; the pill's badge is CSS (`.fragment-pill-unseen`)",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesCountBadge.hitTest": "n/a — AppKit drawing; the pill's badge is CSS (`.fragment-pill-unseen`)",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesCountBadge.intrinsicContentSize": "n/a — AppKit drawing; the pill's badge is CSS (`.fragment-pill-unseen`)",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesCountBadge.side": "n/a — AppKit drawing; the pill's badge is CSS (`.fragment-pill-unseen`)",
+    "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteForm.init": "n/a — AppKit; NoteFormDialog is a React form",
+    "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteForm.noteView": "n/a — AppKit; NoteFormDialog is a React form",
+    "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteForm.titleField": "n/a — AppKit; NoteFormDialog is a React form",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.validateToolbarItem": "n/a — the window's toolbar and its menu validation; the panel's header carries the help button, the Agent button and Back and Forward are the window toolbar's own",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.windowDidMiniaturize": "n/a — window delegate callbacks; the panel being folded is what takes it out of view (`syncPanel`)",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.windowDidResignKey": "n/a — window delegate callbacks; the panel being folded is what takes it out of view (`syncPanel`)",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.windowWillClose": "n/a — window delegate callbacks; the panel being folded is what takes it out of view (`syncPanel`)",
+    "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteMenuTarget.id": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
+    "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteMenuTarget.init": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
+    "ByteRipperApp/Notes/MainViewController+Notes.swift#NoteMenuTarget.pane": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.isOpen": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.toolbar*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.window*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
+    "ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.annotateCode": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
+  }
+}
