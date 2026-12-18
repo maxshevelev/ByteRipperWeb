@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CodeAnalysisState } from "@/core/codeAnalysis/codeAnalysisLocation";
 import type {
   CodeAnalysisShownSettings,
@@ -14,6 +14,7 @@ import {
   withPlainErrors,
 } from "@/platform/desktop/codeAnalysisBridge";
 import { codeAnalysisStore, stopFollowingCodeAnalysis } from "@/state/codeAnalysisStore";
+import { CodeReadinessDisplay } from "@/tools/codeReadinessDisplay";
 import {
   CodeAnalysisTab,
   codeAnalysisConnection,
@@ -336,5 +337,48 @@ describe("Settings ▸ Code Analysis", () => {
         settings: { mode: "server", serverAddress: ADDRESS, tokenKept: true, tokenCanBeKept: true },
       })?.title
     ).toBe(`Сигнал сервера разборов запаздывает: ${ADDRESS}`);
+  });
+
+  // The Display group's switch starts on, writes the setting the tree's badge reads, and says so
+  // to the panels on screen.
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheDisplaySwitchesWriteTheSettingsThePanelsRead
+  // @upstream-differs the readiness switch alone, the New marks waiting for G141; the checkbox read
+  // off the markup and moved through the setting it writes
+  it("switches the readiness circle where the tree reads it", () => {
+    const held = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => held.get(key) ?? null,
+      setItem: (key: string, value: string) => void held.set(key, value),
+    });
+    try {
+      shellSays({ kind: "connected", store: "s1" });
+      const checked = () =>
+        attribute(
+          renderToStaticMarkup(<CodeAnalysisTab />),
+          "settings-code-analysis-readiness",
+          "checked"
+        );
+      expect(checked()).toBe("");
+      expect(renderToStaticMarkup(<CodeAnalysisTab />)).toContain(
+        "Show how far a module&#x27;s review has got"
+      );
+
+      let told = 0;
+      const stop = CodeReadinessDisplay.observe(() => {
+        told += 1;
+      });
+      CodeReadinessDisplay.set(false);
+      expect(CodeReadinessDisplay.showsReadiness()).toBe(false);
+      expect(held.get(CodeReadinessDisplay.showsReadinessKey)).toBe("false");
+      expect(told).toBe(1);
+      expect(checked()).toBeUndefined();
+
+      CodeReadinessDisplay.set(true);
+      expect(CodeReadinessDisplay.showsReadiness()).toBe(true);
+      expect(checked()).toBe("");
+      stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

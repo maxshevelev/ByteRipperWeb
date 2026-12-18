@@ -6,6 +6,7 @@ import { L } from "@/core/localization/localization";
 import { chooseCodeAnalysis, codeAnalysisStore } from "@/state/codeAnalysisStore";
 import { createStore } from "@/state/store";
 import { useStore } from "@/state/useStore";
+import { CodeReadinessDisplay, useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
 import { HelpButton } from "@/ui/help/HelpButton";
 
 /**
@@ -134,12 +135,11 @@ const asked = (request: Promise<CodeAnalysisChoiceAnswer>): Promise<CodeAnalysis
 
 /**
  * **Disconnect**, clicked: the server is forgotten, the client stops and the cloud goes. The
- * address stays in the field and the kept token stays kept, as upstream's choice of this Mac
- * leaves them.
+ * address stays in the field and the kept token stays kept.
  *
- * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.modeChanged
- * @upstream-differs a button where upstream has the "On this Mac" radio button: the shell has no
- * local store and no mode choice (the owner's decision, 2026-12-18)
+ * @web-only upstream has no mode and no Disconnect button: its server is chosen by its token, and
+ * only removing the token disconnects; the shell, with no local store, has a server connected or
+ * none, and disconnects without forgetting the token (the owner's decision, 2026-12-18)
  */
 export function disconnectFromTab(address: string): Promise<CodeAnalysisChoiceAnswer> {
   codeAnalysisTabDraft.update((now) => ({ ...now, failure: undefined }));
@@ -161,8 +161,8 @@ export function connectFromTab(
  * reached. With no server connected there are no analyses — the shell keeps no store of its own
  * (Design/CODE_ANALYSIS_CLIENT.md).
  *
- * The two switches of upstream's Display group wait for what they change — the readiness circle
- * (G138) and the New marks (G141) — and the review agents' block for the agent's tools (G143).
+ * Under it the Display group's switch of the readiness circle; upstream's second, the New marks,
+ * waits for what it changes (G141), and the review agents' block for the agent's tools (G143).
  *
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.location
@@ -171,11 +171,12 @@ export function connectFromTab(
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.refresh
  * @upstream-differs the shell has no local store and no mode choice: a server is connected or there
  * is none (the owner's decision, 2026-12-18) — no radio buttons, the fields always enabled, and
- * **Disconnect** for "On this Mac"; the token's caption says so where the system cannot encrypt it
+ * **Disconnect** with the token kept; the token's caption says so where the system cannot encrypt it
  */
 export function CodeAnalysisTab() {
   const snapshot = useStore(codeAnalysisStore);
   const draft = useStore(codeAnalysisTabDraft);
+  const showsReadiness = useShowsCodeReadiness();
   const { settings, status } = snapshot;
   // The token typed stays in the field alone, never in a store; it goes once it is kept.
   const [token, setToken] = useState("");
@@ -256,6 +257,40 @@ export function CodeAnalysisTab() {
       <p className={bad ? "settings-caption settings-bad" : "settings-caption"} role="status">
         {statusLine}
       </p>
+      <CodeAnalysisDisplay showsReadiness={showsReadiness} />
     </section>
+  );
+}
+
+/**
+ * The Display group: whether the UEFI tree draws the readiness circle after an analysed module.
+ * Written where the tree reads it (`CodeReadinessDisplay`), and told to the panels on screen.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.readinessChanged
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsReadinessShown
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.toggleReadinessForTesting
+ * @upstream-differs a component, read by its markup in a test rather than through a checkbox
+ * property; no New marks switch yet (G141)
+ */
+function CodeAnalysisDisplay({ showsReadiness }: { readonly showsReadiness: boolean }) {
+  return (
+    <div className="settings-code-analysis-display">
+      <p className="settings-group-label">{L("Display")}</p>
+      {/* help: settings.code-analysis.readiness */}
+      <label
+        className="settings-check"
+        title={L(
+          "In the UEFI tree, a circle after an analysed module: empty, half filled or filled as its review progresses"
+        )}
+      >
+        <input
+          id="settings-code-analysis-readiness"
+          type="checkbox"
+          checked={showsReadiness}
+          onChange={(event) => CodeReadinessDisplay.set(event.target.checked)}
+        />
+        {L("Show how far a module's review has got")}
+      </label>
+    </div>
   );
 }

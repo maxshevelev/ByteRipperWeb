@@ -73,6 +73,16 @@ export interface PaneFirmware {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.checksumProblems
    */
   readonly checksumProblems: ReadonlyMap<string, readonly ChecksumField[]>;
+  /**
+   * The image nodes whose bytes are a module a stored code analysis was made from, by `pathKey`,
+   * each with its module's digest (hex) — what the code badge keys on, looked up in the index the
+   * tool holds. Gone with the tree an edit moves: a changed byte is another module.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeAnalysisNodes
+   * @upstream-differs each node's digest rather than its manifest: the manifest is the index's, which
+   * the page holds and the worker does not
+   */
+  readonly codeModules: ReadonlyMap<string, string>;
   /** `address = offset + addressDiff`, once something has asked for it. */
   readonly addressDiff: number | undefined;
   readonly fraction: number;
@@ -134,6 +144,7 @@ const empty: PaneFirmware = {
   roots: [],
   diagnostics: [],
   checksumProblems: new Map(),
+  codeModules: new Map(),
   addressDiff: undefined,
   fraction: 0,
   problem: undefined,
@@ -340,6 +351,7 @@ function ensureWorker(pane: PaneId): PaneWorker {
         update(pane, { fraction: response.fraction });
         return;
       case "firmwareRoots":
+        treeEpochs.set(pane, (treeEpochs.get(pane) ?? 0) + 1);
         update(pane, {
           status: "ready",
           size: response.size,
@@ -350,6 +362,7 @@ function ensureWorker(pane: PaneId): PaneWorker {
         });
         return;
       case "firmwareInvalidated":
+        treeEpochs.set(pane, (treeEpochs.get(pane) ?? 0) + 1);
         // Everything that was being read is being read against a tree that just
         // moved, so no row is working any more and no address or detail is
         // still about the node it was asked about. What was complained about
@@ -361,6 +374,7 @@ function ensureWorker(pane: PaneId): PaneWorker {
           roots: response.roots,
           diagnostics: [],
           checksumProblems: new Map(),
+          codeModules: new Map(),
           addressDiff: undefined,
           expanding: new Set(),
           detail: undefined,
@@ -480,6 +494,12 @@ function ensureWorker(pane: PaneId): PaneWorker {
           ]),
         });
         return;
+      case "firmwareCodeScan": {
+        if (response.found.length === 0 && !response.restart) return;
+        const held = response.restart ? [] : [...(firmwareFor(pane)?.codeModules ?? [])];
+        update(pane, { codeModules: new Map([...held, ...response.found]) });
+        return;
+      }
       case "firmwareRepair": {
         const waiting = repairWaiters.get(pathKey(response.node));
         repairWaiters.delete(pathKey(response.node));
@@ -596,6 +616,7 @@ export function openFirmware(pane: PaneId, content: Blob, layout?: UEFIRootLayou
     roots: [],
     diagnostics: [],
     checksumProblems: new Map(),
+    codeModules: new Map(),
     addressDiff: undefined,
     expanding: new Set(),
     detail: undefined,
@@ -1142,6 +1163,68 @@ export function askFirmwareDetail(pane: PaneId, path: readonly number[]): void {
 export function verifyFirmwareChecksums(pane: PaneId): void {
   if (firmwareFor(pane)?.status !== "ready") return;
   send(pane, { kind: "firmwareChecksums", id: workers[pane]?.tree ?? 0 });
+}
+
+/** The modules the pane's last scan was asked to look for, so the next knows to start over. */
+const codeScanModules = new Map<PaneId, string>();
+
+/**
+ * Which tree the pane's worker holds, as the page counts it: moved on by every parse and every
+ * edit, not by a branch read. What an analysis names is reached again for each.
+ */
+const treeEpochs = new Map<PaneId, number>();
+
+/** The tree and the paths the pane's last reach of code sources was for. */
+const codeSourcesReached = new Map<PaneId, string>();
+
+/**
+ * Opens the branches down to the nodes the stored analyses name (`UEFICodeScan.sourceNodeIDs`), so
+ * a module inside a compressed volume is in the tree, and scanned, without the reader opening its
+ * containers. Again for every tree — another file opened in the pane, an edit that read the image
+ * again and shut its branches — and for other paths; not again for the branches it has just read.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.refreshCodeAnalysis
+ * @upstream-differs remembered per tree and paths, where upstream walks them on each refresh and
+ * skips the nodes already there: here a reach that lands is a tree changed, which asks again
+ */
+export function reachCodeSources(pane: PaneId, sources: readonly (readonly number[])[]): void {
+  if (sources.length === 0 || firmwareFor(pane)?.status !== "ready") return;
+  const key = `${treeEpochs.get(pane) ?? 0}|${sources.map((one) => one.join(".")).join(",")}`;
+  if (codeSourcesReached.get(pane) === key) return;
+  codeSourcesReached.set(pane, key);
+  void reachFirmwarePaths(pane, sources);
+}
+
+/**
+ * Hashes the image's code-analysis candidates that have appeared since the last scan against
+ * `modules` — each a digest's hex and its module's size; what matches joins `codeModules`. Other
+ * modules than last time start the scan over. With none, nothing is asked and nothing is hashed:
+ * whatever was found goes.
+ *
+ * Asked by the UEFI panel when the tree grows, after an edit, and when the analyses change.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.refreshCodeAnalysis
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.clearCodeAnalysis
+ */
+export function scanFirmwareCode(
+  pane: PaneId,
+  modules: readonly (readonly [digest: string, size: number])[]
+): void {
+  const current = firmwareFor(pane);
+  if (current === undefined || current.status !== "ready") return;
+  const named = modules.map(([digest, size]) => `${digest}:${size}`).join(",");
+  const restart = codeScanModules.get(pane) !== named;
+  codeScanModules.set(pane, named);
+  if (modules.length === 0) {
+    if (current.codeModules.size > 0) update(pane, { codeModules: new Map() });
+    return;
+  }
+  send(pane, {
+    kind: "firmwareCodeScan",
+    id: workers[pane]?.tree ?? 0,
+    modules,
+    restart,
+  });
 }
 
 /**
@@ -1994,6 +2077,8 @@ export function closeFirmware(pane: PaneId): void {
   delete meWorkers[pane];
   forgetMeAnalysis(pane);
   forgetFitTable(pane);
+  codeScanModules.delete(pane);
+  codeSourcesReached.delete(pane);
   firmwareStore.update((state) => ({ panes: { ...state.panes, [pane]: undefined } }));
 }
 

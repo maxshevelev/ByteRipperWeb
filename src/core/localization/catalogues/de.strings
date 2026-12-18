@@ -2084,3 +2084,35 @@
 "Disconnect" = "Trennen";
 "Stop reading the analyses from this server" = "Die Analysen nicht mehr von diesem Server lesen";
 "No analysis server is connected." = "Es ist kein Analyseserver verbunden.";
+
+/* The UEFI tree's code badge, its origin word and a module's summary, and the Display group's readiness switch in Settings ▸ Code Analysis (ToolRowMarks, ToolPanelOriginBadge, ToolPanelModuleSummaryPopover, CodeAnalysisSettings), copied word for word from upstream. */
+"Ghidra's analysis only: the module is not reviewed" = "Nur die Analyse von Ghidra: Das Modul ist nicht durchgesehen";
+"The review is not finished" = "Die Analyse ist nicht abgeschlossen";
+"Every function reviewed and the module described" = "Alle Funktionen analysiert, das Modul beschrieben";
+"EDK2: the code matches EDK2" = "EDK2: Der Code stimmt mit EDK2 überein";
+"EDK2 with changes: an EDK2 module changed by the firmware vendor" = "EDK2 mit Änderungen: ein EDK2-Modul, vom Firmware-Hersteller geändert";
+"EDK2 with changes: an EDK2 module changed by %1$@" = "EDK2 mit Änderungen: ein EDK2-Modul, von %1$@ geändert";
+"AMD: AGESA code" = "AMD: AGESA-Code";
+"Intel: FSP or reference code" = "Intel: FSP- oder Referenzcode";
+"The firmware vendor's own code" = "Eigener Code des Firmware-Herstellers";
+"%1$@: the firmware vendor's own code" = "%1$@: eigener Code des Firmware-Herstellers";
+"Origin unknown" = "Herkunft unbekannt";
+"Established: compared with the source, or named in the module's own bytes" = "Festgestellt: mit dem Quellcode verglichen oder in den eigenen Bytes des Moduls genannt";
+"Inferred: concluded from strings, interfaces or linked libraries" = "Erschlossen: aus Zeichenketten, Schnittstellen oder eingebundenen Bibliotheken gefolgert";
+"Module summary" = "Kurzbeschreibung des Moduls";
+"Shows the module's summary from its description" = "Zeigt die Kurzbeschreibung des Moduls aus seiner Beschreibung";
+"Reading the module's description" = "Die Beschreibung des Moduls wird gelesen";
+"The module's description has no summary." = "Die Beschreibung des Moduls enthält keine Kurzbeschreibung.";
+"Show how far a module's review has got" = "Analysestand der Module anzeigen";
+"In the UEFI tree, a circle after an analysed module: empty, half filled or filled as its review progresses" = "Im UEFI-Baum ein Kreis hinter einem analysierten Modul: leer, halb oder ganz gefüllt, je nach Stand der Analyse";
+"Display" = "Anzeige";
+
+/* The code badge's words, the web's own (web-only): upstream's without their last clause, which names Open with Code — a command that comes with the Code panel (G139). */
+"Code analysis stored" = "Codeanalyse gespeichert";
+"Code analysis stored: Ghidra's analysis only, not reviewed" = "Codeanalyse gespeichert: nur die automatische Analyse von Ghidra, die Funktionen sind nicht analysiert";
+"Code analysis stored: the review is not finished" = "Codeanalyse gespeichert: Die Analyse ist nicht abgeschlossen";
+"Code analysis stored: every function reviewed and the module described" = "Codeanalyse gespeichert: Alle Funktionen sind analysiert, das Modul ist beschrieben";
+"This module has a stored code analysis, not reviewed" = "Für dieses Modul ist eine automatische Analyse von Ghidra gespeichert, noch nicht analysiert";
+"This module has a stored code analysis, its review not finished" = "Die Analyse dieses Moduls ist nicht abgeschlossen";
+"This module's code analysis is fully reviewed" = "Dieses Modul ist vollständig analysiert";
+"A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description" = "Für dieses Modul ist eine Codeanalyse gespeichert: Ein leerer Kreis steht für die automatische Analyse von Ghidra allein, ein halb gefüllter für eine unvollständige Analyse, ein gefüllter für eine vollständige Analyse mit Modulbeschreibung";

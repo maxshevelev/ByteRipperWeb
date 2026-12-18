@@ -519,6 +519,8 @@ test("a page asks, chooses, and is told the changes; the token never reaches it"
       assert.equal(states.at(-1)?.value.state.kind, "unreachable");
     }
     assert.deepEqual(await ask(one, { op: "modules" }), []);
+    // The index in one answer: the mirror's usable manifests, none yet, as a JSON array.
+    assert.equal(Buffer.from(await ask(one, { op: "index" })).toString("utf8"), "[]");
     // Nothing sent or answered holds the token, nor where the shell keeps its files.
     const everything = JSON.stringify([
       sent,

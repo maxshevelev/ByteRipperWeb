@@ -322,6 +322,23 @@ export interface FirmwareChecksumsRequest {
 }
 
 /**
+ * Which image nodes are modules a stored code analysis was made from: the candidates that have
+ * appeared since the last ask hashed against the modules named — each a digest's hex and the
+ * module's size, which is the prefilter: a body of another length is neither read nor hashed.
+ * `restart` says the modules are not the ones last named, so every candidate is examined again.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.refreshCodeAnalysis
+ * @upstream-differs the hashing runs where the bytes are, the worker's tree, handed the index's
+ * digests and sizes rather than the index
+ */
+export interface FirmwareCodeScanRequest {
+  readonly kind: "firmwareCodeScan";
+  readonly id: JobId;
+  readonly modules: readonly (readonly [digest: string, size: number])[];
+  readonly restart: boolean;
+}
+
+/**
  * The Boot Guard and vendor protected ranges, read over a copy of the tree
  * opened as far as the lists need — every volume's files, and the compressed
  * sections only when a range cannot be placed without them.
@@ -747,6 +764,7 @@ export type FirmwareWorkerRequest =
   | FirmwareAddressesRequest
   | FirmwareRepairRequest
   | FirmwareChecksumsRequest
+  | FirmwareCodeScanRequest
   | FirmwareRebuildRequest
   | FitReadRequest
   | FitEditRequest
@@ -1028,6 +1046,20 @@ export interface FirmwareChecksumsResponse {
   readonly badChecksums: ReadonlyMap<string, readonly ChecksumField[]>;
 }
 
+/**
+ * A turn of a code scan: the nodes found in it, by id text, each with its module's digest; how many
+ * bodies it read and hashed; whether it is the first turn of a scan that started over, whose
+ * findings replace the ones held, and whether it is the last.
+ */
+export interface FirmwareCodeScanResponse {
+  readonly kind: "firmwareCodeScan";
+  readonly id: JobId;
+  readonly restart: boolean;
+  readonly found: readonly (readonly [node: string, digest: string])[];
+  readonly hashed: number;
+  readonly done: boolean;
+}
+
 export interface FirmwareRepairResponse {
   readonly kind: "firmwareRepair";
   readonly id: JobId;
@@ -1252,6 +1284,7 @@ export type FirmwareWorkerResponse =
   | FirmwareContentSearchResponse
   | FirmwareRepairResponse
   | FirmwareChecksumsResponse
+  | FirmwareCodeScanResponse
   | FirmwareRebuildProgress
   | FirmwareRebuildResponse
   | FirmwareProgress

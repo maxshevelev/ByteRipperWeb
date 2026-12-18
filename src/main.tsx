@@ -13,6 +13,7 @@ import { publishFieldMenu, publishTabColors, publishTabWords } from "@/ui/shell/
 import { installShortcutKeys } from "@/ui/shell/shortcutKeys";
 import "@/ui/theme/theme.css";
 import "@/app/app.css";
+import { followCodeAnalysisIndex } from "@/state/codeAnalysisIndex";
 import { followCodeAnalysis } from "@/state/codeAnalysisStore";
 import { startUsageStatistics } from "@/state/usageStatistics";
 
@@ -70,6 +71,8 @@ function startPage() {
     // The shell's code-analysis client, heard by a workspace's page and by the tabs of the app's
     // own, whose toolbar carries the analysis server's cloud too; a browser has none.
     if (own !== "help") followCodeAnalysis();
+    // Its index, for the UEFI tree's code badges: a workspace's page alone draws a tree.
+    if (own === undefined) followCodeAnalysisIndex();
     // In the language the settings chose, which is the one the page draws in.
     publishFieldMenu();
     publishTabColors();

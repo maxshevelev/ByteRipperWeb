@@ -2083,3 +2083,35 @@
 "Disconnect" = "Отключить";
 "Stop reading the analyses from this server" = "Прекратить чтение разборов с этого сервера";
 "No analysis server is connected." = "Сервер разборов не подключён.";
+
+/* The UEFI tree's code badge, its origin word and a module's summary, and the Display group's readiness switch in Settings ▸ Code Analysis (ToolRowMarks, ToolPanelOriginBadge, ToolPanelModuleSummaryPopover, CodeAnalysisSettings), copied word for word from upstream. */
+"Ghidra's analysis only: the module is not reviewed" = "Только анализ Ghidra: модуль не разобран";
+"The review is not finished" = "Разбор не завершён";
+"Every function reviewed and the module described" = "Все функции разобраны, модуль описан";
+"EDK2: the code matches EDK2" = "EDK2: код совпадает с EDK2";
+"EDK2 with changes: an EDK2 module changed by the firmware vendor" = "EDK2 с изменениями: модуль EDK2, изменённый производителем прошивки";
+"EDK2 with changes: an EDK2 module changed by %1$@" = "EDK2 с изменениями: модуль EDK2 с изменениями от %1$@";
+"AMD: AGESA code" = "AMD: код AGESA";
+"Intel: FSP or reference code" = "Intel: код FSP или Reference Code";
+"The firmware vendor's own code" = "Собственный код производителя прошивки";
+"%1$@: the firmware vendor's own code" = "%1$@: собственный код производителя прошивки";
+"Origin unknown" = "Происхождение неизвестно";
+"Established: compared with the source, or named in the module's own bytes" = "Установлено: код сверен с исходниками или происхождение названо в байтах самого модуля";
+"Inferred: concluded from strings, interfaces or linked libraries" = "Предположительно: выведено из строк, интерфейсов или встроенных библиотек";
+"Module summary" = "Краткое изложение модуля";
+"Shows the module's summary from its description" = "Показывает краткое изложение из описания модуля";
+"Reading the module's description" = "Чтение описания модуля";
+"The module's description has no summary." = "В описании модуля нет краткого изложения.";
+"Show how far a module's review has got" = "Показывать степень готовности разбора модуля";
+"In the UEFI tree, a circle after an analysed module: empty, half filled or filled as its review progresses" = "В дереве UEFI после модуля с разбором показан круг: пустой, наполовину или полностью залитый — по мере готовности разбора";
+"Display" = "Отображение";
+
+/* The code badge's words, the web's own (web-only): upstream's without their last clause, which names Open with Code — a command that comes with the Code panel (G139). */
+"Code analysis stored" = "Сохранён разбор кода";
+"Code analysis stored: Ghidra's analysis only, not reviewed" = "Сохранён разбор кода: только автоматический анализ Ghidra, функции не разобраны";
+"Code analysis stored: the review is not finished" = "Сохранён разбор кода: разбор не завершён";
+"Code analysis stored: every function reviewed and the module described" = "Сохранён разбор кода: все функции разобраны, модуль описан";
+"This module has a stored code analysis, not reviewed" = "У модуля есть сохранённый анализ Ghidra, модуль ещё не разобран";
+"This module has a stored code analysis, its review not finished" = "Разбор модуля не завершён";
+"This module's code analysis is fully reviewed" = "Модуль полностью разобран";
+"A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description" = "Для этого модуля сохранён разбор кода: пустой круг — только автоматический анализ Ghidra, наполовину залитый — разбор не завершён, залитый — полный разбор с описанием модуля";

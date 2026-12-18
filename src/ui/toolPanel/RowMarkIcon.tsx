@@ -264,7 +264,87 @@ function Glyph({ mark }: { readonly mark: ToolRowMark }) {
         </>
       );
 
+    // `circle.lefthalf.filled`: the code badge in the legend shows the middle of the three.
+    case "codeAnalysis":
+      return <CodeSymbolShape symbol="circle.lefthalf.filled" />;
+
     default:
       return null;
   }
+}
+
+/**
+ * The shape of a code badge's symbol (`codeBadgeSymbol`): the readiness circle — an outline, its
+ * left half filled, or filled — or the curly braces the badge is without it. The three circles
+ * differ in what is filled, not only in colour, so the review's grade survives a theme and a
+ * reader who does not tell the colours apart.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.CodeReadiness.symbol
+ * @upstream-differs inline SVG shaped after the named SF Symbols
+ */
+function CodeSymbolShape({ symbol }: { readonly symbol: string }) {
+  switch (symbol) {
+    case "circle":
+      return <circle cx="8" cy="8" r="6.1" fill="none" stroke="currentColor" strokeWidth="1.5" />;
+    case "circle.lefthalf.filled":
+      return (
+        <>
+          <circle cx="8" cy="8" r="6.1" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path fill="currentColor" d="M8 1.9a6.1 6.1 0 0 0 0 12.2z" />
+        </>
+      );
+    case "circle.fill":
+      return <circle cx="8" cy="8" r="6.85" fill="currentColor" />;
+    // `ellipsis.curlybraces`: two braces round three dots.
+    default:
+      return (
+        <>
+          <path
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M4.6 2.2c-1.4 0-2 .6-2 1.8v1.9c0 .9-.5 1.6-1.4 2.1.9.5 1.4 1.2 1.4 2.1V12c0 1.2.6 1.8 2 1.8M11.4 2.2c1.4 0 2 .6 2 1.8v1.9c0 .9.5 1.6 1.4 2.1-.9.5-1.4 1.2-1.4 2.1V12c0 1.2-.6 1.8-2 1.8"
+          />
+          <circle cx="5.6" cy="8" r="0.9" fill="currentColor" />
+          <circle cx="8" cy="8" r="0.9" fill="currentColor" />
+          <circle cx="10.4" cy="8" r="0.9" fill="currentColor" />
+        </>
+      );
+  }
+}
+
+/**
+ * The code badge after a module's name: the readiness circle, or the plain code mark, in the
+ * reviewed code's colour (`.tool-row-mark[data-mark="codeAnalysis"]`), a little smaller than the
+ * name beside it. Its words are the badge's own, for the pointer and for a screen reader.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.Role.codeBadgeSymbol
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMarks.CodeReadiness.image
+ * @upstream-differs a component over the symbol's name, where upstream makes a template image
+ */
+export function CodeBadgeIcon({
+  symbol,
+  size = 11,
+  label,
+}: {
+  readonly symbol: string;
+  readonly size?: number | undefined;
+  readonly label: string;
+}) {
+  return (
+    <span
+      className="tool-row-mark tool-row-code-badge"
+      data-mark="codeAnalysis"
+      data-symbol={symbol}
+      role="img"
+      aria-label={label}
+      title={label}
+    >
+      <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true">
+        <CodeSymbolShape symbol={symbol} />
+      </svg>
+    </span>
+  );
 }

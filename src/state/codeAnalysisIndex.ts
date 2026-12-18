@@ -1,0 +1,117 @@
+import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
+import { readJSON } from "@/core/codeAnalysis/json";
+import { AnalysisManifest, type SHA256Digest } from "@/core/codeAnalysis/models";
+import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
+import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
+import { installCodeAnalyses } from "@/tools/codeAnalysisSource";
+
+/**
+ * The index of the stored code analyses as the page holds it, handed to the tools
+ * (`installCodeAnalyses`): loaded from the shell's client in one answer, and loaded again whenever
+ * the mirror changes or a mirror comes or goes. With no mirror — no server connected — it is
+ * empty, and nothing is hashed or badged; in a browser nothing is installed at all.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeAnalysisIndex
+ * @upstream-differs one index for the page, read over IPC from the main process's mirror, where
+ * upstream's panel loads its own from the store's folder; the change feed is what reloads it, in
+ * place of upstream's folder watch and its slow poll
+ */
+
+let stop: (() => void) | undefined;
+
+/**
+ * Starts following the shell's client for its index; nothing in a browser. Called again, it
+ * replaces the following before it, which installs nothing from then on — not even a load it
+ * still has under way.
+ */
+export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
+  if (bridge === undefined) return;
+  stop?.();
+  // This following's own life: one stopped, or replaced by another, installs nothing more.
+  const life = { alive: true };
+  let held = CodeAnalysisIndex.empty;
+  let seen: { readonly hasMirror: boolean; readonly changes: number } | undefined;
+  // One load at a time, and at most one more behind it: a burst of changes is read once.
+  let running = false;
+  let queued = false;
+  let wanted = false;
+  const object = async (digest: SHA256Digest): Promise<Uint8Array> =>
+    bridge.request({ op: "object", digest: digest.hex });
+  const install = (index: CodeAnalysisIndex): void => {
+    if (!life.alive) return;
+    held = index;
+    installCodeAnalyses({ available: true, index, object });
+  };
+  install(CodeAnalysisIndex.empty);
+
+  const load = async (): Promise<void> => {
+    if (running) {
+      queued = true;
+      return;
+    }
+    running = true;
+    try {
+      do {
+        queued = false;
+        const index = await loadIndex(bridge);
+        // The mirror went while it was read, or another load is behind it: this answer is not the
+        // one to show.
+        if (!life.alive || !wanted || queued) continue;
+        // The same analyses read again are not a change: the tools do not scan again for them.
+        if (!index.sameAs(held)) install(index);
+      } while (queued && life.alive && wanted);
+    } finally {
+      running = false;
+    }
+  };
+
+  const follow = (snapshot: CodeAnalysisSnapshot): void => {
+    const hasMirror = snapshot.status?.hasMirror === true;
+    const now = { hasMirror, changes: snapshot.changes };
+    if (seen !== undefined && seen.hasMirror === now.hasMirror && seen.changes === now.changes) {
+      return;
+    }
+    seen = now;
+    wanted = hasMirror;
+    if (!hasMirror) {
+      queued = false;
+      if (!held.isEmpty) install(CodeAnalysisIndex.empty);
+      return;
+    }
+    void load();
+  };
+  const unsubscribe = codeAnalysisStore.subscribe(() => follow(codeAnalysisStore.getSnapshot()));
+  stop = () => {
+    life.alive = false;
+    unsubscribe();
+    stop = undefined;
+  };
+  follow(codeAnalysisStore.getSnapshot());
+}
+
+/** Stops following, and puts back no analyses: a test's clean slate. */
+export function stopFollowingCodeAnalysisIndex(): void {
+  stop?.();
+  installCodeAnalyses();
+}
+
+/** The mirror's index, in one answer; empty when the answer fails or does not read. */
+async function loadIndex(bridge: CodeAnalysisBridge): Promise<CodeAnalysisIndex> {
+  try {
+    const answer = await bridge.request({ op: "index" });
+    const listed = readJSON(answer);
+    if (!Array.isArray(listed)) return CodeAnalysisIndex.empty;
+    const manifests: AnalysisManifest[] = [];
+    for (const [at, each] of listed.entries()) {
+      // One manifest that does not read is left out, as the store leaves it out.
+      try {
+        manifests.push(AnalysisManifest.decode(each, `$[${at}]`));
+      } catch {
+        // skipped
+      }
+    }
+    return new CodeAnalysisIndex(manifests);
+  } catch {
+    return CodeAnalysisIndex.empty;
+  }
+}

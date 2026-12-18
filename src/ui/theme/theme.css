@@ -126,6 +126,14 @@
   --row-mark-ibb: rgb(255 45 85 / 0.14);
   --row-mark-firmware: rgb(50 173 230 / 0.14);
   --row-mark-decompressed: rgb(88 86 214);
+  /* The code badge's ink (RowMarks.codeReviewed): a teal no state of the dump
+     uses, and the origin word's frame for each code base (RowMarks.origin*). */
+  --row-mark-code: rgb(50 109 116);
+  --origin-edk2: rgb(31 107 204);
+  --origin-edk2-modified: rgb(28 138 153);
+  --origin-amd: rgb(198 40 40);
+  --origin-intel: rgb(53 74 176);
+  --origin-vendor: rgb(144 63 181);
 
   /* Ported from AppPalette's two icon greys, which are two meanings rather than
      one. A notice's plate is one object — the sign and the words under it are
@@ -227,6 +235,12 @@
     --row-mark-ibb: rgb(255 55 95 / 0.24);
     --row-mark-firmware: rgb(100 210 255 / 0.2);
     --row-mark-decompressed: rgb(125 122 255);
+    --row-mark-code: rgb(103 183 164);
+    --origin-edk2: rgb(102 166 255);
+    --origin-edk2-modified: rgb(94 204 217);
+    --origin-amd: rgb(255 120 113);
+    --origin-intel: rgb(137 156 255);
+    --origin-vendor: rgb(204 147 240);
     /* The two icon greys, lighter here as every other ink is (see the light
        block for what they mean). */
     --notice-icon: rgb(255 255 255 / 0.55);
@@ -318,6 +332,12 @@
   --row-mark-ibb: rgb(255 55 95 / 0.24);
   --row-mark-firmware: rgb(100 210 255 / 0.2);
   --row-mark-decompressed: rgb(125 122 255);
+  --row-mark-code: rgb(103 183 164);
+  --origin-edk2: rgb(102 166 255);
+  --origin-edk2-modified: rgb(94 204 217);
+  --origin-amd: rgb(255 120 113);
+  --origin-intel: rgb(137 156 255);
+  --origin-vendor: rgb(204 147 240);
   /* The two icon greys, lighter here as every other ink is (see the light
      block for what they mean). */
   --notice-icon: rgb(255 255 255 / 0.55);

@@ -17,8 +17,8 @@ import { ToolPanelPopover } from "@/ui/toolPanel/ToolPanelPopover";
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.close
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.loadView
  * @upstream-differs a React component over the shared `ToolPanelPopover`, rendered by its owner while
- * it is open; and no **Open with Code**: that button opens a module's stored analysis, and the
- * web has no code-analysis service (the owner's decision, 2026-12-10)
+ * it is open; and no **Open with Code**: that button opens a module's stored analysis in the Code
+ * panel, which comes with G139
  */
 // help: panel.uefi.ec-image
 export function UefiECImagePopover({
@@ -63,9 +63,8 @@ export function UefiECImagePopover({
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.isECImage
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.describe
- * @upstream-differs upstream's button is the module summary's or, with `isECImage` set, the EC
- * image's; the web's row wears it for an EC image only, a module's summary being the
- * code-analysis service's
+ * @upstream-differs upstream's one button is the module summary's or, with `isECImage` set, the
+ * EC image's; the web has a component for each, this one and `ModuleSummaryInfoMark`
  */
 // help: panel.uefi.ec-image
 export function ECImageInfoMark({

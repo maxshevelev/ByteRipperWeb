@@ -1,3 +1,4 @@
+import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
   type CodeAnalysisClock,
   CodeAnalysisLocation,
@@ -10,7 +11,7 @@ import {
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { swiftJSONString } from "@/core/codeAnalysis/json";
-import { SHA256Digest } from "@/core/codeAnalysis/models";
+import { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 import { RemoteStoreFailure, type StoreTransport } from "@/core/codeAnalysis/remoteStore";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, type StoreCodec } from "@/core/codeAnalysis/storeCodec";
@@ -117,6 +118,12 @@ export type CodeAnalysisRequest =
   | { readonly op: "modules" }
   /** A module as the mirror holds it: `ServedModule`'s JSON, as the server writes it. */
   | { readonly op: "module"; readonly module: string }
+  /**
+   * The mirror's usable analyses (`CodeAnalysisIndex`) in one answer: their manifests, as a JSON
+   * array in the form the store keeps them, for the page to build its index from. A manifest names
+   * digests, sizes and a module's place in the dump it was made from — nothing on this machine.
+   */
+  | { readonly op: "index" }
   /** An object's bytes by its digest, fetched from the server when the mirror lacks it. */
   | { readonly op: "object"; readonly digest: string }
   /**
@@ -168,7 +175,9 @@ export interface CodeAnalysisShell {
  * encrypted; the choice.
  *
  * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.defaultTokenFile
- * @upstream-differs the token's file holds it encrypted by the system and is the shell's alone,
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisPaths.mirrorsRoot
+ * @upstream-differs the mirrors are under the shell's `userData`, not beside a local store the
+ * shell does not keep; the token's file holds it encrypted by the system and is the shell's alone,
  * where upstream's is in clear, mode 0600, beside the store, and read by the command-line tools too
  */
 export function codeAnalysisPaths(userData: string): {
@@ -343,6 +352,14 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         const mirror = await store();
         if (mirror === undefined) return [];
         return (await mirror.modules()).map((module) => module.hex);
+      }
+      case "index": {
+        // Upstream's panel loads the index off the main actor from the store's folder; here the
+        // folder is the main process's alone, so the manifests cross and the page indexes them.
+        const index = await CodeAnalysisIndex.load(await store());
+        return encodeUtf8(
+          swiftJSONString(index.manifests.map((manifest) => AnalysisManifest.encode(manifest)))
+        );
       }
       case "module": {
         const module = digestOf(given.module);

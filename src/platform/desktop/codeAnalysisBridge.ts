@@ -24,6 +24,8 @@ export interface CodeAnalysisBridge {
     readonly token?: string;
   }): Promise<CodeAnalysisChoiceAnswer>;
   request(request: { readonly op: "modules" }): Promise<readonly string[]>;
+  /** The mirror's usable manifests, as a JSON array; an empty one while there is no mirror. */
+  request(request: { readonly op: "index" }): Promise<Uint8Array>;
   /** `ServedModule`'s JSON; undefined while there is no mirror. */
   request(request: {
     readonly op: "module";

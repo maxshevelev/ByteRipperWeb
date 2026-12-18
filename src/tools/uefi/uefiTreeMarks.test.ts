@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
+import type { ModuleOrigin } from "@/core/codeAnalysis/models";
 import { guidText } from "@/firmware/uefi/efiGuid";
 import { AMI_HASH_FILE, PHOENIX_HASH_FILE } from "@/firmware/uefi/knownGuids";
-import { rowMarkChannel, type ToolRowMarks } from "@/tools/toolRowMarks";
+import { ROW_MARK_SYMBOL } from "@/tools/toolRowMarkStyle";
+import {
+  CODE_READINESS_SYMBOL,
+  type CodeReadiness,
+  rowMarkChannel,
+  type ToolRowMarks,
+} from "@/tools/toolRowMarks";
 import {
   checksumText,
+  codeModule,
   holdsChecks,
+  moduleFile,
+  moduleFileMarks,
+  moduleOrigin,
+  summaryImage,
   UEFI_TREE_MARKS,
+  uefiLegendMarks,
   uefiTreeMarks,
 } from "@/tools/uefi/uefiTreeMarks";
 import type { WireDiagnostic, WireNode, WireProtectedRange } from "@/workers/protocol";
@@ -266,6 +279,7 @@ describe("the legend", () => {
       "decompressed",
       "error",
       "caution",
+      "codeAnalysis",
       "compressed",
       "compressedUndecoded",
       "holdsChecks",
@@ -371,5 +385,258 @@ describe("what the protected ranges mark", () => {
     ];
 
     expect(marksOf(driver(), ranges).problem?.isError).toBe(false);
+  });
+});
+
+// @web-only the browser reads no code analyses: its legend names no code badge
+describe("the legend in a browser", () => {
+  it("leaves the code badge out where no analyses are read", () => {
+    expect(uefiLegendMarks(false)).not.toContain("codeAnalysis");
+    expect(uefiLegendMarks(true)).toEqual(UEFI_TREE_MARKS.legendMarks);
+    expect(uefiLegendMarks(false)).toEqual(
+      UEFI_TREE_MARKS.legendMarks.filter((mark) => mark !== "codeAnalysis")
+    );
+  });
+});
+
+/**
+ * The code badge: on an analysed image, and on its module's file.
+ *
+ * @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests
+ */
+describe("the code badge", () => {
+  const plainMarks = (node: WireNode, options: Partial<Parameters<typeof uefiTreeMarks>[0]> = {}) =>
+    uefiTreeMarks({ node, diagnostics: [], roots: [node], ...options });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAnAnalyzedImageWearsTheCodeBadge
+  it("is worn by an analysed image", () => {
+    const node = wire({
+      kind: "section",
+      subtype: 0x10,
+      name: "PE32 image",
+      header: [0, 4],
+      body: [4, 0x100],
+    });
+    const marks = plainMarks(node, { code: "partial" });
+    expect(marks.roles).toEqual([{ kind: "codeAnalysis", readiness: "partial" }]);
+    expect(marks.problem).toBeUndefined();
+    expect(rowMarkChannel("codeAnalysis")).toBe("role");
+    expect(UEFI_TREE_MARKS.legendMarks).toContain("codeAnalysis");
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheBadgeIsFilledAsFarAsTheReviewHasGot
+  it("is a circle filled as far as the review has got", () => {
+    expect(CODE_READINESS_SYMBOL.mechanical).toBe("circle");
+    expect(CODE_READINESS_SYMBOL.partial).toBe("circle.lefthalf.filled");
+    expect(CODE_READINESS_SYMBOL.complete).toBe("circle.fill");
+    // The legend shows the middle one.
+    expect(ROW_MARK_SYMBOL.codeAnalysis).toBe("circle.lefthalf.filled");
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheImageItselfKeepsItsOwnBadge
+  it("is kept by the image itself", () => {
+    const node = wire({
+      id: [0, 3, 1],
+      kind: "section",
+      subtype: 0x12,
+      name: "TE image",
+      header: [0, 4],
+      body: [4, 0x100],
+    });
+    expect(plainMarks(node, { code: "mechanical" }).roles).toEqual([
+      { kind: "codeAnalysis", readiness: "mechanical" },
+    ]);
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAVolumeWearsNoBadgeForWhatItHolds
+  it("is not worn by a volume for what it holds", () => {
+    const volume = wire({
+      id: [0],
+      kind: "volume",
+      name: "FV",
+      header: [0, 0x48],
+      body: [0x48, 0x100],
+    });
+    expect(codeModule(volume, new Map([["0.3.1", "partial"]]), [volume])).toBeUndefined();
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAnImageWithoutAnAnalysisWearsNoCodeBadge
+  it("is not worn by an image without an analysis", () => {
+    const node = wire({
+      kind: "section",
+      subtype: 0x12,
+      name: "TE image",
+      header: [0, 4],
+      body: [4, 0x100],
+    });
+    expect(plainMarks(node).roles).toEqual([]);
+  });
+});
+
+/**
+ * A tree of one volume `[0]` holding a PEIM file `[0, 0]` with its image `[0, 0, 1]`, and a file
+ * `[0, 1]` holding a compressed section `[0, 1, 0]` with a volume whose file `[0, 1, 0, 0, 0]`
+ * holds the image `[0, 1, 0, 0, 0, 0]`.
+ *
+ * @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.tree
+ */
+function moduleTree(): WireNode[] {
+  const section = (id: number[], subtype: number, name: string, children: WireNode[] = []) =>
+    wire({ id, kind: "section", subtype, name, header: [0, 4], body: [4, 0x100], children });
+  const file = (id: number[], name: string, children: WireNode[]) =>
+    wire({ id, kind: "file", name, header: [0, 0x18], body: [0x18, 0x100], children });
+  const peim = file([0, 0], "CpuPei", [
+    section([0, 0, 0], 0x1b, "PEI dependency"),
+    section([0, 0, 1], 0x10, "PE32 image"),
+  ]);
+  const innerFile = file([0, 1, 0, 0, 0], "Dxe", [section([0, 1, 0, 0, 0, 0], 0x10, "PE32 image")]);
+  const innerVolume = wire({
+    id: [0, 1, 0, 0],
+    kind: "volume",
+    name: "FV",
+    header: [0, 0x48],
+    body: [0x48, 0x100],
+    children: [innerFile],
+  });
+  const container = file([0, 1], "Volume image", [
+    section([0, 1, 0], 0x01, "Compressed section", [innerVolume]),
+  ]);
+  return [
+    wire({
+      id: [0],
+      kind: "volume",
+      name: "FV",
+      header: [0, 0x48],
+      body: [0x48, 0x100],
+      children: [peim, container],
+    }),
+  ];
+}
+
+const nodeOf = (roots: readonly WireNode[], id: readonly number[]): WireNode => {
+  let nodes = roots;
+  let found: WireNode | undefined;
+  for (const index of id) {
+    found = nodes[index];
+    nodes = found?.children ?? [];
+  }
+  if (found === undefined) throw new Error(`no node ${id.join(".")}`);
+  return found;
+};
+
+describe("a module's file", () => {
+  const roots = moduleTree();
+  const marksOf = (node: WireNode, options: Partial<Parameters<typeof uefiTreeMarks>[0]> = {}) =>
+    uefiTreeMarks({ node, diagnostics: [], roots, ...options });
+  const isCode = (marks: ToolRowMarks) =>
+    (marks.roles ?? []).some(
+      (role) => role.kind === "codeAnalysis" || role.kind === "codeAnalysisModule"
+    );
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAModuleFileKeepsItsBadgeOpenOrShut
+  it("keeps its badge open or shut", () => {
+    const file = nodeOf(roots, [0, 0]);
+    const analyzed = new Map<string, CodeReadiness>([["0.0.1", "complete"]]);
+    expect(moduleFile([0, 0, 1], roots)).toEqual([0, 0]);
+    expect(codeModule(file, analyzed, roots)).toBe("complete");
+    // An analysis in another file.
+    expect(codeModule(file, new Map([["0.1.0.0.0.0", "complete"]]), roots)).toBeUndefined();
+    for (const isOpen of [false, true]) {
+      expect(marksOf(file, { codeModule: "complete", isOpen }).roles).toEqual([
+        { kind: "codeAnalysisModule", readiness: "complete" },
+      ]);
+    }
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testASectionInAModuleFileWearsNothing
+  it("says it for the sections in it", () => {
+    const dependency = nodeOf(roots, [0, 0, 0]);
+    expect(codeModule(dependency, new Map([["0.0.1", "partial"]]), roots)).toBeUndefined();
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAContainerOfModulesWearsNoCircle
+  it("is not a container of modules, which wears no circle", () => {
+    const container = nodeOf(roots, [0, 1]);
+    const compressed = nodeOf(roots, [0, 1, 0]);
+    const analyzed = new Map<string, CodeReadiness>([["0.1.0.0.0.0", "partial"]]);
+    // The module's file is deeper.
+    expect(codeModule(container, analyzed, roots)).toBeUndefined();
+    expect(codeModule(compressed, analyzed, roots)).toBeUndefined();
+    for (const node of [container, compressed]) {
+      for (const isOpen of [false, true]) expect(isCode(marksOf(node, { isOpen }))).toBe(false);
+    }
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testAModuleFileShowsItsLeastReviewedImage
+  it("shows its least reviewed image", () => {
+    const file = nodeOf(roots, [0, 0]);
+    const analyzed = new Map<string, CodeReadiness>([
+      ["0.0.1", "complete"],
+      ["0.0.0", "mechanical"],
+    ]);
+    expect(codeModule(file, analyzed, roots)).toBe("mechanical");
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheOriginStandsOnlyOnTheModuleFile
+  it("is the only row the origin stands on", () => {
+    const file = nodeOf(roots, [0, 0]);
+    const module = nodeOf(roots, [0, 0, 1]);
+    const container = nodeOf(roots, [0, 1]);
+    const edk2: ModuleOrigin = { category: "edk2", confidence: "established" };
+    const origins = new Map<string, ModuleOrigin>([
+      ["0.0.1", edk2],
+      ["0.1.0.0.0.0", edk2],
+    ]);
+    const analyzed = new Set(origins.keys());
+    expect(moduleOrigin(file, origins, analyzed, roots)).toEqual(edk2);
+    // The image keeps only its circle; a container is not the module.
+    expect(moduleOrigin(module, origins, analyzed, roots)).toBeUndefined();
+    expect(moduleOrigin(container, origins, analyzed, roots)).toBeUndefined();
+
+    expect(marksOf(file, { codeModule: "complete", origin: edk2 }).origin).toEqual(edk2);
+    expect(marksOf(module, { code: "complete", origin: edk2 }).origin).toBeUndefined();
+    // No analysis, no origin.
+    expect(marksOf(file, { origin: edk2 }).origin).toBeUndefined();
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testTheModuleFileOfADescribedModuleWearsTheInfoButton
+  it("wears the (i) of a described module", () => {
+    const file = nodeOf(roots, [0, 0]);
+    const module = nodeOf(roots, [0, 0, 1]);
+    const container = nodeOf(roots, [0, 1]);
+    const described = new Set(["0.0.1", "0.1.0.0.0.0"]);
+    expect(summaryImage(file, described, roots)).toBe("0.0.1");
+    expect(summaryImage(module, described, roots)).toBeUndefined();
+    expect(summaryImage(container, described, roots)).toBeUndefined();
+    expect(summaryImage(file, new Set(), roots)).toBeUndefined();
+
+    expect(marksOf(file, { codeModule: "partial", moduleInfo: true }).moduleInfo).toBe(true);
+    // No analysis on the row, no (i).
+    expect(marksOf(file, { moduleInfo: true }).moduleInfo).toBeUndefined();
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFITreeMarksTests.swift#UEFITreeMarksTests.testModuleFileMarksForTheWholeTreeAgreeWithEachRow
+  it("is marked for the whole tree as each row works it out", () => {
+    const edk2: ModuleOrigin = { category: "edk2", confidence: "established" };
+    const analyzed = new Map<string, CodeReadiness>([
+      ["0.0.1", "complete"],
+      ["0.0.0", "mechanical"],
+      ["0.1.0.0.0.0", "partial"],
+    ]);
+    const origins = new Map<string, ModuleOrigin>([
+      ["0.0.1", edk2],
+      ["0.1.0.0.0.0", edk2],
+    ]);
+    const described = new Set(["0.0.1", "0.1.0.0.0.0"]);
+    const all = moduleFileMarks(analyzed, origins, described, roots);
+    expect(all.size).toBeGreaterThan(0);
+    const walk = (node: WireNode): void => {
+      const one = all.get(node.id.join("."));
+      expect(one?.codeModule).toEqual(codeModule(node, analyzed, roots));
+      expect(one?.origin).toEqual(moduleOrigin(node, origins, new Set(analyzed.keys()), roots));
+      expect(one?.summaryImage).toEqual(summaryImage(node, described, roots));
+      node.children.forEach(walk);
+    };
+    roots.forEach(walk);
   });
 });

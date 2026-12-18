@@ -3908,6 +3908,62 @@ button.uefi-title {
   color: var(--row-mark-decompressed);
 }
 
+/* The code badge after a module's name (`ui/toolPanel/RowMarkIcon`,
+   `CodeBadgeIcon`): its own teal, the review's grade in how much of the circle
+   is filled, a little smaller than the name and clear of it. */
+.tool-row-mark[data-mark="codeAnalysis"] {
+  color: var(--row-mark-code);
+}
+
+.tool-row-code-badge {
+  margin-inline-start: 4px;
+}
+
+/* A module's origin after its badge (`ui/toolPanel/ToolPanelOriginBadge`): a
+   short word at three quarters of the name, framed in the code base's colour.
+   Established: a solid frame on a faint wash of it. Inferred: a dashed frame,
+   no wash, the word fainter — the frame's form says how sure, not its colour
+   alone. */
+.tool-origin-badge {
+  --origin: var(--text-muted);
+  flex: none;
+  margin-inline-start: 4px;
+  padding: 0 3px;
+  border: 1px solid var(--origin);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--origin) 12%, transparent);
+  color: var(--origin);
+  font-size: 0.75em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tool-origin-badge[data-inferred] {
+  border-style: dashed;
+  background: none;
+  color: color-mix(in srgb, var(--origin) 75%, transparent);
+}
+
+.tool-origin-badge[data-category="edk2"] {
+  --origin: var(--origin-edk2);
+}
+
+.tool-origin-badge[data-category="edk2_modified"] {
+  --origin: var(--origin-edk2-modified);
+}
+
+.tool-origin-badge[data-category="amd"] {
+  --origin: var(--origin-amd);
+}
+
+.tool-origin-badge[data-category="intel"] {
+  --origin: var(--origin-intel);
+}
+
+.tool-origin-badge[data-category="vendor"] {
+  --origin: var(--origin-vendor);
+}
+
 /* Everything the catalogue has no colour of its own for: the algorithm nothing
    here opens, and the two badges. Grey, and none of them a problem. */
 .tool-row-mark[data-mark="compressedUndecoded"],
@@ -5707,6 +5763,21 @@ button.uefi-title {
 }
 
 /* Settings ▸ Code Analysis: the server's fields at upstream's width (280 points). */
+/* Settings ▸ Code Analysis ▸ Display: a group of its own under the server's, its label above
+   the switches, as upstream's stands above its checkboxes. */
+.settings-code-analysis-display {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 20px;
+}
+
+.settings-group-label {
+  margin: 0;
+  font-weight: 600;
+}
+
 .settings-code-analysis-field {
   width: 280px;
   max-width: 100%;

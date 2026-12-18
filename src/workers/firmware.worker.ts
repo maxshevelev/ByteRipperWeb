@@ -101,6 +101,8 @@ import {
   volumeErasePolarityOf,
   volumeRevisionOf,
 } from "@/tools/uefi/uefiChecksumCheck";
+import { UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
+import { type CodeScanIndex, UEFICodeScan } from "@/tools/uefi/uefiCodeScan";
 import { type ContentSearchResult, runContentSearch } from "@/tools/uefi/uefiContentSearch";
 import { hpDMIRowText } from "@/tools/uefi/uefiHPDMIDetail";
 import {
@@ -120,6 +122,7 @@ import { isEmptySpace, subtypeText, typeText } from "@/tools/uefi/uefiTreeDispla
 import { BlobByteSource } from "@/workers/blobByteSource";
 import { dvarSettingsFromWire, dvarSettingsToWire } from "@/workers/dvarWire";
 import type {
+  FirmwareCodeScanRequest,
   FirmwareWorkerRequest,
   FirmwareWorkerResponse,
   WireDiagnostic,
@@ -885,6 +888,89 @@ async function verifyNewChecksums(job: number): Promise<void> {
 const CHECKSUMS_A_TURN = 64;
 
 /**
+ * The candidates a code scan has examined, by id, so each branch is hashed once as it appears; a
+ * new tree or other modules to look for start it over.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeAnalysisChecked
+ */
+let codeChecked = new Set<string>();
+/** Which scan is current: one asked again stops the one before between its turns. */
+let codeScanGeneration = 0;
+
+/**
+ * Hashes the code-analysis candidates that have appeared since the last scan against the modules
+ * the page named, and posts what matched, a turn at a time.
+ *
+ * Only a body whose length a module was made from is read and hashed — an EC image excepted, whose
+ * module is shorter than its node and is read off the bytes — so an empty index reads nothing. In
+ * turns of the worker's loop, so a branch of many files holds up no other question; a tree
+ * replaced meanwhile, or a scan asked again, drops the rest.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.refreshCodeAnalysis
+ * @upstream-differs the index's digests and sizes come with the ask; what matched goes back as each
+ * node's module digest, which the page looks up in the index it holds
+ */
+async function scanCode(job: number, request: FirmwareCodeScanRequest): Promise<void> {
+  codeScanGeneration += 1;
+  const generation = codeScanGeneration;
+  const tree = treeGeneration;
+  if (request.restart) codeChecked = new Set();
+  const answer = (
+    found: readonly (readonly [string, string])[],
+    hashed: number,
+    first: boolean,
+    done: boolean
+  ) =>
+    post({
+      kind: "firmwareCodeScan",
+      id: job,
+      restart: request.restart && first,
+      found,
+      hashed,
+      done,
+    });
+  if (reader === undefined || request.modules.length === 0) {
+    answer([], 0, true, true);
+    return;
+  }
+  const digests = new Set(request.modules.map(([digest]) => digest));
+  const index: CodeScanIndex<string> = {
+    isEmpty: false,
+    analyzedSizes: new Set(request.modules.map(([, size]) => size)),
+    newest: (digest) => (digests.has(digest) ? digest : undefined),
+  };
+  const image = new UEFIImage({ size: reader.count, roots });
+  const fresh = image.allNodes
+    .filter((node) => UEFICodeCandidates.isCandidate(node))
+    .map((node) => nodeIdText(node.id))
+    .filter((id) => !codeChecked.has(id));
+  if (fresh.length === 0) {
+    answer([], 0, true, true);
+    return;
+  }
+  const readers = new SpaceReaders(reader, { limits: DEFAULT_LIMITS, buffers });
+  for (let at = 0; at < fresh.length; at += CODE_CANDIDATES_A_TURN) {
+    if (at > 0) await pause();
+    if (codeScanGeneration !== generation || treeGeneration !== tree) return;
+    const only = new Set(fresh.slice(at, at + CODE_CANDIDATES_A_TURN));
+    let hashed = 0;
+    const found = UEFICodeScan.scan(image, index, {
+      only,
+      bytesOf: (node) => readers.readerFor(node.space)?.bytes(node.body),
+      hashed: () => {
+        hashed += 1;
+      },
+    });
+    for (const id of only) codeChecked.add(id);
+    const last = at + CODE_CANDIDATES_A_TURN >= fresh.length;
+    answer([...found], hashed, at === 0, last);
+  }
+}
+
+/** How many candidates one turn of a code scan examines. */
+const CODE_CANDIDATES_A_TURN = 32;
+
+/**
  * The writes that would put a node's checksums right, which is what lets the
  * detail say a checksum is wrong and what it should read.
  *
@@ -913,6 +999,7 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         reader = new ImageReader(new BlobByteSource(request.content));
         treeGeneration += 1;
         checkedIds = new Set();
+        codeChecked = new Set();
         buffers = new DecompressedBuffers();
         protectedRanges = undefined;
         dvarSettings = undefined;
@@ -947,6 +1034,9 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         reader = new ImageReader(new BlobByteSource(request.content));
         treeGeneration += 1;
         checkedIds = new Set();
+        // Every module is hashed again: an edit may have changed one's bytes, and a changed byte
+        // is another module.
+        codeChecked = new Set();
         // A buffer whose section the edit touched is stale with the nodes that
         // came out of it: an overwrite drops what it overlaps, and an insert or
         // a delete drops everything at or past it, the offsets behind it having
@@ -1105,6 +1195,10 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
 
       case "firmwareChecksums":
         void verifyNewChecksums(request.id);
+        return;
+
+      case "firmwareCodeScan":
+        void scanCode(request.id, request);
         return;
 
       case "firmwareRepair": {

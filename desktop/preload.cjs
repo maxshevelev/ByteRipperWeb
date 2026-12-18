@@ -47,7 +47,8 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   },
   // The code-analysis client, the app's, in the main process (Design/CODE_ANALYSIS_CLIENT.md): its
   // few questions — the connection, the settings shown (whether a token is kept, never the token),
-  // a choice, the mirror's modules, a module, an object — and what it says as they change.
+  // a choice, the mirror's modules and its index, a module, an object — and what it says as they
+  // change.
   codeAnalysis: {
     request: (request) => ipcRenderer.invoke("codeAnalysis:request", request),
     onStatus: (callback) => listen("codeAnalysis:status", callback),

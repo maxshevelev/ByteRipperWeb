@@ -1,7 +1,9 @@
 import {
+  codeBadgeSymbol,
   hasRail,
   NO_ROW_MARKS,
   protectionMark,
+  roleIsCode,
   roleMark,
   roleTooltip,
   rowMarksSummary,
@@ -9,7 +11,7 @@ import {
   type ToolRowMark,
   type ToolRowMarks,
 } from "@/tools/toolRowMarks";
-import { RowMarkIcon } from "@/ui/toolPanel/RowMarkIcon";
+import { CodeBadgeIcon, RowMarkIcon } from "@/ui/toolPanel/RowMarkIcon";
 
 /**
  * What a firmware panel draws of a row's marks (`Design/ROW_MARKS.md` §1, §2):
@@ -101,11 +103,42 @@ export function rowMarksBadges(
       title: problem.lines.join("\n"),
     });
   }
-  for (const role of rowRoles(marks ?? NO_ROW_MARKS).slice(0, 2)) {
+  // The code badge stands after the name, not in a leading slot (`rowCodeBadge`).
+  for (const role of rowRoles(marks ?? NO_ROW_MARKS)
+    .filter((one) => !roleIsCode(one))
+    .slice(0, 2)) {
     const words = roleTooltip(role);
     badges.push({ mark: roleMark(role), label: words, title: words });
   }
   return badges;
+}
+
+/**
+ * The code badge a row wears after its name: the symbol (`codeBadgeSymbol`) and its words, or
+ * nothing — for a row with no stored analysis, and for a module's file while the readiness circle
+ * is switched off.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelTable.swift#ToolPanelTable.dress
+ * @upstream-differs decided apart from the cell, so the place and the absent cases can be checked
+ * without a window
+ */
+export function rowCodeBadge(
+  marks: ToolRowMarks | undefined
+): { readonly symbol: string; readonly label: string } | undefined {
+  const role = rowRoles(marks ?? NO_ROW_MARKS).find(roleIsCode);
+  if (role === undefined) return undefined;
+  const symbol = codeBadgeSymbol(role);
+  return symbol === undefined ? undefined : { symbol, label: roleTooltip(role) };
+}
+
+/**
+ * The code badge after a row's name (`rowCodeBadge`); nothing where the row wears none.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelTable.swift#ToolPanelTable.dress
+ */
+export function RowCodeBadge({ marks }: { readonly marks: ToolRowMarks | undefined }) {
+  const badge = rowCodeBadge(marks);
+  return badge === undefined ? null : <CodeBadgeIcon symbol={badge.symbol} label={badge.label} />;
 }
 
 /**

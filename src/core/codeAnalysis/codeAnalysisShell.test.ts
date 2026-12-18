@@ -14,7 +14,12 @@ import {
   TokenNotKept,
 } from "@/core/codeAnalysis/codeAnalysisShell";
 import { readJSON } from "@/core/codeAnalysis/json";
-import { type AnalysisRecipe, type ModuleIdentity, SHA256Digest } from "@/core/codeAnalysis/models";
+import {
+  AnalysisManifest,
+  type AnalysisRecipe,
+  type ModuleIdentity,
+  SHA256Digest,
+} from "@/core/codeAnalysis/models";
 import type { StoreResponse, StoreSignal } from "@/core/codeAnalysis/remoteStore";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, PURE_STORE_CODEC } from "@/core/codeAnalysis/storeCodec";
@@ -198,6 +203,8 @@ describe("the code-analysis client in the shell", () => {
     });
     expect(await shell.request({ op: "modules" })).toEqual([]);
     expect(await shell.request({ op: "module", module: moduleOf("x").sha256.hex })).toBe(undefined);
+    // No server, no mirror: an index with nothing in it, which hashes nothing.
+    expect(readJSON((await shell.request({ op: "index" })) as Uint8Array)).toEqual([]);
   });
 
   it("connects, serves the mirror's modules and objects, and never tells the token", async () => {
@@ -230,6 +237,13 @@ describe("the code-analysis client in the shell", () => {
     expect(decoded.module.equals(first.sha256)).toBe(true);
     expect(decoded.manifests.map((each) => each.recipe.id)).toEqual([recipe.id]);
 
+    // The index in one answer: the usable manifests, for the page to index.
+    const index = readJSON((await shell.request({ op: "index" })) as Uint8Array) as unknown[];
+    expect(index.length).toBe(1);
+    const shown = AnalysisManifest.decode(index[0], "$");
+    expect(shown.module.sha256.equals(first.sha256)).toBe(true);
+    expect(shown.module.size).toBe(first.size);
+
     const bytes = await shell.request({ op: "object", digest: manifest.artifact.sha256.hex });
     expect(SHA256Digest.of(bytes as Uint8Array).equals(manifest.artifact.sha256)).toBe(true);
 
@@ -239,6 +253,7 @@ describe("the code-analysis client in the shell", () => {
       changed,
       await shell.request({ op: "status" }),
       await shell.request({ op: "settings" }),
+      readJSON((await shell.request({ op: "index" })) as Uint8Array),
     ]);
     expect(everything).not.toContain(SECRET);
     expect(everything).not.toContain("/mirrors");

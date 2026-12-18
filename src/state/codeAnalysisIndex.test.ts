@@ -1,0 +1,178 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { swiftJSONString } from "@/core/codeAnalysis/json";
+import {
+  AnalysisManifest,
+  AnalysisStats,
+  CodeAnalysisSchema,
+  SHA256Digest,
+} from "@/core/codeAnalysis/models";
+import { encodeUtf8 } from "@/core/text/utf";
+import type { CodeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
+import { followCodeAnalysisIndex, stopFollowingCodeAnalysisIndex } from "@/state/codeAnalysisIndex";
+import { codeAnalysisStore } from "@/state/codeAnalysisStore";
+import { codeAnalyses } from "@/tools/codeAnalysisSource";
+
+/**
+ * The index the page holds for the tools: read from the shell's client, empty while no server is
+ * connected, and nothing at all in a browser.
+ *
+ * @web-only the page's half of the index, which upstream's panel loads from its folder
+ */
+
+const MODULE = encodeUtf8("VZ module");
+
+const manifest = (): AnalysisManifest => ({
+  schema: CodeAnalysisSchema.current,
+  module: { sha256: SHA256Digest.of(MODULE), size: MODULE.length, name: "Module" },
+  recipe: { id: "code-v2-ghidra-12.1.2", exporter: 2, ghidra: "12.1.2", script: "ExportCode.java" },
+  artifact: { sha256: SHA256Digest.of(encodeUtf8("a")), size: 1, mediaType: "application/json" },
+  source: {},
+  analyzedAt: "2026-12-18T00:00:00Z",
+  stats: AnalysisStats.make(),
+});
+
+/** The shell's client, answering the index with `manifests` and counting the asks. */
+function shell(manifests: () => AnalysisManifest[]): { asked: number; bridge: CodeAnalysisBridge } {
+  const told = { asked: 0, bridge: undefined as unknown as CodeAnalysisBridge };
+  told.bridge = {
+    request: (request: { readonly op: string }) => {
+      if (request.op !== "index") return Promise.reject(new Error(`not asked here: ${request.op}`));
+      told.asked += 1;
+      return Promise.resolve(
+        encodeUtf8(swiftJSONString(manifests().map((one) => AnalysisManifest.encode(one))))
+      );
+    },
+  } as unknown as CodeAnalysisBridge;
+  return told;
+}
+
+/** The client's state, as the store holds it: a mirror or none, and the change count. */
+function says(hasMirror: boolean, changes = 0): void {
+  codeAnalysisStore.update(() => ({
+    available: true,
+    status: {
+      state: hasMirror ? { kind: "connected", store: "s1" } : { kind: "off" },
+      doubtful: false,
+      serverHasNoHeartbeat: false,
+      hasMirror,
+    },
+    settings: undefined,
+    changes,
+    changedModules: undefined,
+  }));
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+afterEach(() => {
+  stopFollowingCodeAnalysisIndex();
+  codeAnalysisStore.update(() => ({
+    available: false,
+    status: undefined,
+    settings: undefined,
+    changes: 0,
+    changedModules: undefined,
+  }));
+});
+
+describe("the page's index of code analyses", () => {
+  it("is not there in a browser: nothing is read, hashed or badged", () => {
+    followCodeAnalysisIndex();
+    expect(codeAnalyses().available).toBe(false);
+    expect(codeAnalyses().index.isEmpty).toBe(true);
+  });
+
+  it("is empty, and asked for nothing, while no server is connected", async () => {
+    const client = shell(() => [manifest()]);
+    says(false);
+    followCodeAnalysisIndex(client.bridge);
+    await settle();
+    expect(codeAnalyses().available).toBe(true);
+    expect(codeAnalyses().index.isEmpty).toBe(true);
+    expect(client.asked).toBe(0);
+  });
+
+  it("is read from the mirror, again when it changes, and goes with it", async () => {
+    let held = [manifest()];
+    const client = shell(() => held);
+    says(true);
+    followCodeAnalysisIndex(client.bridge);
+    await settle();
+    expect(client.asked).toBe(1);
+    expect(codeAnalyses().index.newest(SHA256Digest.of(MODULE))?.module.name).toBe("Module");
+
+    // The change feed: read again; the same analyses are not a change for the tools.
+    const before = codeAnalyses();
+    says(true, 1);
+    await settle();
+    expect(client.asked).toBe(2);
+    expect(codeAnalyses()).toBe(before);
+
+    held = [];
+    says(true, 2);
+    await settle();
+    expect(codeAnalyses().index.isEmpty).toBe(true);
+
+    held = [manifest()];
+    says(true, 3);
+    await settle();
+    expect(codeAnalyses().index.isEmpty).toBe(false);
+    // The server disconnected: the mirror goes, and the badges with it.
+    says(false, 3);
+    expect(codeAnalyses().index.isEmpty).toBe(true);
+  });
+
+  it("is read once at a time, with at most one read behind it", async () => {
+    // The client answers when told to, so the asks can pile up behind the one under way.
+    const answers: (() => void)[] = [];
+    let asked = 0;
+    const bridge = {
+      request: (request: { readonly op: string }) => {
+        if (request.op !== "index") return Promise.reject(new Error(request.op));
+        asked += 1;
+        return new Promise<Uint8Array>((resolve) => {
+          answers.push(() =>
+            resolve(encodeUtf8(swiftJSONString([AnalysisManifest.encode(manifest())])))
+          );
+        });
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    // A burst of changes while the first read is under way: one more read, not three.
+    says(true, 1);
+    says(true, 2);
+    says(true, 3);
+    await settle();
+    expect(asked).toBe(1);
+    answers.shift()?.();
+    await settle();
+    expect(asked).toBe(2);
+    // The answer overtaken by a change is not installed; the one read after it is.
+    expect(codeAnalyses().index.isEmpty).toBe(true);
+    answers.shift()?.();
+    await settle();
+    expect(asked).toBe(2);
+    expect(codeAnalyses().index.isEmpty).toBe(false);
+  });
+
+  it("installs nothing from a following another has replaced", async () => {
+    const answers: (() => void)[] = [];
+    const slow = {
+      request: () =>
+        new Promise<Uint8Array>((resolve) => {
+          answers.push(() =>
+            resolve(encodeUtf8(swiftJSONString([AnalysisManifest.encode(manifest())])))
+          );
+        }),
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(slow);
+    // Followed again, by a client whose mirror is empty: the first one's answer comes too late.
+    followCodeAnalysisIndex(shell(() => []).bridge);
+    await settle();
+    answers.shift()?.();
+    await settle();
+    expect(codeAnalyses().index.isEmpty).toBe(true);
+  });
+});

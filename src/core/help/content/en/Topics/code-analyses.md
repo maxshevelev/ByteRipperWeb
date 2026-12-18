@@ -5,12 +5,31 @@
 @covers settings.code-analysis
 @covers settings.code-analysis.server
 @covers toolbar.server
+@covers settings.code-analysis.readiness
+@covers panel.uefi.module-origin
+@covers panel.uefi.module-summary
 
-An analysis is made by the Ghidra skill, outside ByteRipper, and stored on the server.
+An analysis is made by the Ghidra skill, outside ByteRipper, and stored on the server. A module of a UEFI tree with a stored analysis carries a code badge. The badge stands after the name of the module's file, collapsed or expanded, and the section that holds the module's image carries it too. A row that holds the files of further modules, such as a volume or a compressed section, carries no badge, collapsed or expanded: the circle stands only on a module's own rows. An analysis is keyed by the module's bytes, not by the dump, so the same module in another dump carries the same badge.
+
+The badge is a circle that shows how far the module's review has got. An empty circle is Ghidra's automatic analysis alone: the module has not been reviewed yet. A published analysis that holds only what was filled in automatically, the links to the registry of library functions and the signatures of the UEFI pass, is still an empty circle: no function is reviewed in full, and the module has neither a description nor an origin. A half-filled circle is a review that is not finished: some function is below the full level, the module has no description, or the review has not yet recorded what the module installs, looks up or waits for. A filled circle is a finished review: every function is reviewed in full, linked to the registry of library functions or has no body, the module is described, and its PPIs or protocols are recorded. An analysis published before the review levels were counted shows a half-filled circle until it is published again. A row that stands for several analysed modules shows the badge of the least reviewed one.
+
+After the circle, a reviewed module carries a short word in a coloured frame: whose code the module is, as its review established it. **EDK2** is code that matches EDK2, the open reference code; **EDK2\*** is an EDK2 module with the firmware vendor's changes; **AMD** is AGESA, AMD's platform code; **Intel** is FSP or Intel's reference code; a vendor's name, such as **Insyde** or **Lenovo**, is the firmware vendor's own code. A solid frame on a light background means the origin was established: the code was compared with the source, or the origin is named in the module's own bytes. A dashed frame with paler text means it was inferred from strings, interfaces or the libraries the module links in. A module whose origin the review could not determine, or does not state, has no word. The word stands only on the module's file, collapsed or expanded, not on the section with its image.
+
+A module whose review wrote a description carries a third mark after the word: **(i)**. Clicking it shows the description's summary, the paragraph that says in a few sentences what the module is and what it is for, so the module can be understood without opening it or its code.
+
+## EC firmware
+
+The firmware of an ITE embedded controller with an NDS32 core, such as `ITE8380-EC-V0.00`, is a module as well. Its row in the UEFI tree carries the code badge as a PE32 or TE image does. The module is the image itself, up to where its code ends, not the whole block: the erased bytes after it and the controller's run-time data are not part of it. One byte of the image, which the controller rewrites in its own flash memory, does not count towards the module's identity. A copy of the firmware in a BIOS update and a dump read from the controller's chip therefore carry the same badge.
 
 ## Where the analyses are kept
 
 The analyses are kept on an analysis server, `byteripper-server`, a program running on a machine in the network. The server is connected in **Settings ▸ Code Analysis**, as described below; with no server connected, there are no analyses to read. **Disconnect** in the same tab ends the connection: the address stays in the field and the token stays kept, so **Connect** restores it.
+
+## Readiness circle
+
+A switch at the bottom of **Settings ▸ Code Analysis** changes how analyses are marked on screen. It changes nothing in the analyses themselves and takes effect at once, in the panels already open.
+
+- **Show how far a module's review has got** — on, the UEFI tree shows the readiness circle described above. Off, no readiness circle is shown. The module's file then carries no code badge; the section with the module's image carries a plain code mark, the same for every review state. The origin word and **(i)** stay.
 
 ## Connecting to a server
 
