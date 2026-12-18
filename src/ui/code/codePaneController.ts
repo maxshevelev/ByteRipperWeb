@@ -1,3 +1,4 @@
+import { deriveProfile } from "@/core/codeAnalysis/analysisProfileModule";
 import {
   CodeAddress,
   type CodeArtifact,
@@ -34,6 +35,7 @@ import {
   symbolOf,
   symbolRanges,
 } from "@/ui/code/codeNavigationRules";
+import { type CodeNavigatorTab, navigatorTabs } from "@/ui/code/codeNavigatorLists";
 import { type CodeList, CodeReaderState, type FunctionOrder } from "@/ui/code/codeReaderState";
 
 /** A stretch of the C on screen, in UTF-16 units. */
@@ -494,7 +496,98 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.selectList
    */
   selectList(list: CodeList): void {
-    if (this.state.showList(list)) this.changed();
+    if (!this.state.showList(list)) return;
+    this.listRow = undefined;
+    // Another list chosen puts its first row on screen.
+    if (list !== "functions" && this.state.rowCount > 0) this.chooseListRow(0);
+    this.changed();
+  }
+
+  /**
+   * The row chosen in the list in front when it is not the functions: the table's selection.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.selectNavigatorRow
+   */
+  listRow: number | undefined;
+
+  /**
+   * The navigator's switch, from the module's analysis profile.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorTabs
+   */
+  get navigatorTabs(): CodeNavigatorTab[] {
+    return navigatorTabs(deriveProfile(this.manifest.module));
+  }
+
+  /**
+   * A row of Strings, POST or Status chosen: a string selects its bytes in the dump; a POST code
+   * or a status-code call goes to the instruction that makes it, and to the call in the C.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.selectNavigatorRow
+   */
+  chooseListRow(row: number): void {
+    const state = this.state;
+    if (row < 0 || row >= state.rowCount) return;
+    this.listRow = row;
+    switch (state.list) {
+      case "functions":
+        this.chooseRow(row);
+        return;
+      case "strings": {
+        const entry = this.artifact.strings[state.listedStrings[row] ?? -1];
+        const range = entry === undefined ? undefined : this.model.moduleRangeOfString(entry);
+        this.changed();
+        if (range !== undefined) this.seams.selectRange?.(range);
+        return;
+      }
+      case "postCodes": {
+        const entry = this.artifact.postCodes[state.listedPostCodes[row] ?? -1];
+        this.changed();
+        if (entry !== undefined) this.showSite(entry.address);
+        return;
+      }
+      case "statusCodes": {
+        const entry = this.artifact.statusCodeCalls[state.listedStatusCodes[row] ?? -1];
+        this.changed();
+        if (entry !== undefined) this.showSite(entry.address);
+        return;
+      }
+    }
+  }
+
+  /**
+   * Goes to the instruction at `address` — a call the POST or Status list names — and selects the
+   * call in the C. An address the listing does not hold selects its byte.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showSite
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.selectSiteInC
+   */
+  showSite(address: CodeAddress): void {
+    if (this.model.lineAt(address) === undefined) {
+      const pending = this.model.pendingFunction(address);
+      if (pending !== undefined) {
+        void this.whenRead(new Set([pending]), false, undefined, () => this.showSite(address));
+        return;
+      }
+    }
+    const line = this.model.lineAt(address);
+    if (line === undefined) {
+      const range = this.model.moduleRange(address, 1);
+      if (range !== undefined) this.seams.selectRange?.(range);
+      return;
+    }
+    // The list in front stays: the line is chosen without revealing its function in Functions.
+    this.jump(false, () => {
+      const moved = this.model.lines[line]?.function !== this.state.function;
+      this.state.selectLine(line);
+      if (moved) this.cSelection = undefined;
+      this.readSelectedFunction();
+    });
+    const site = this.selectedFunction?.cSites.find((each) => each.address.equals(address));
+    if (site !== undefined) this.cSelection = { start: site.start, length: site.length };
+    this.notifyInstruction();
+    this.flashArrival();
+    this.changed();
   }
 
   /**

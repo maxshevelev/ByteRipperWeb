@@ -2222,3 +2222,23 @@
 "Compares with %1$@" = "Vergleicht mit %1$@";
 "The review has not described this function yet." = "Die Analyse hat diese Funktion noch nicht beschrieben.";
 "Go to Function" = "Zur Funktion";
+
+/* The navigator's switch and its Strings, POST and Status lists (CodePaneView+Lists, CodePaneView+Dump, M14 stage 8e1, G141), copied word for word from upstream. */
+"Strings" = "Zeichenketten";
+"POST" = "POST";
+"Status" = "Status";
+"Function" = "Funktion";
+"Through" = "Über";
+"Call address" = "Aufrufadresse";
+"Sent at %1$@" = "Gesendet bei %1$@";
+"Through %1$@" = "Über %1$@";
+"%1$@-byte write to port %2$@" = "Schreibzugriff mit %1$@ Byte auf Port %2$@";
+"The port comes from a caller this module does not show: a service other modules call." = "Den Port bestimmt ein Aufrufer, der nicht in diesem Modul liegt: ein Dienst, den andere Module aufrufen.";
+"The port is worked out at run time." = "Der Port wird zur Laufzeit ermittelt.";
+"The value comes from a caller this module does not show." = "Den Wert bestimmt ein Aufrufer, der nicht in diesem Modul liegt.";
+"The value is worked out at run time: from a table, a loop or a read." = "Der Wert wird zur Laufzeit ermittelt: aus einer Tabelle, in einer Schleife oder aus einem Lesezugriff.";
+"Port unknown" = "Port unbekannt";
+"Value unknown" = "Wert unbekannt";
+"Nothing matches the search." = "Die Suche hat nichts gefunden.";
+"No ReportStatusCode calls found. The analysis looks for them in 32-bit PEI modules, which call it through the PEI services table." = "Keine Aufrufe von ReportStatusCode gefunden. Die Analyse sucht sie nur in 32-Bit-PEI-Modulen: Dort wird ReportStatusCode über die Tabelle der PEI-Dienste aufgerufen.";
+"The analysis found none in this module." = "Die Analyse hat in diesem Modul keinen Eintrag gefunden.";

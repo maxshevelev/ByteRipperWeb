@@ -21,6 +21,22 @@ import { CodeExplanationPopover } from "@/ui/code/CodeExplanationPopover";
 import { CodeFunctionPopover } from "@/ui/code/CodeFunctionPopover";
 import { Segments } from "@/ui/code/CodeSegments";
 import {
+  emptyListText,
+  POST_COLUMNS,
+  postCellIsCode,
+  postCellIsQuiet,
+  postCodeCell,
+  postCodeDetail,
+  postCodeIsBare,
+  postCodeText,
+  postColumnTitle,
+  STRING_COLUMNS,
+  segmentLabel,
+  statusCodeText,
+  stringCell,
+  stringColumnTitle,
+} from "@/ui/code/codeNavigatorLists";
+import {
   clampNavigatorWidth,
   keepFunctionOrder,
   keepNavigatorWidth,
@@ -624,36 +640,41 @@ function CodeNavigator({
       className="code-navigator"
       style={{ "--code-address-width": `${addressWidth}ch` } as React.CSSProperties}
     >
-      {/* help: panel.code.lists */}
-      <div
-        ref={scroller}
-        className="code-navigator-list"
-        role="tree"
-        aria-label={L("Functions")}
-        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-        // Edit ▸ Copy with the list in focus copies the selected function's name.
-        // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.copy
-        onCopy={(event) => {
-          const name = controller.copyableFunctionName;
-          if (name === undefined) return;
-          event.preventDefault();
-          event.clipboardData.setData("text/plain", name);
-        }}
-      >
+      <NavigatorSwitch controller={controller} />
+      {state.list !== "functions" ? (
+        <CodeListTable controller={controller} version={version} />
+      ) : (
+        // help: panel.code.lists
         <div
-          ref={spacer}
-          className="code-navigator-spacer"
-          style={{
-            height: Math.max(
-              rows.length * NAVIGATOR_ROW,
-              exitingExtent(motion.exiting, NAVIGATOR_ROW)
-            ),
+          ref={scroller}
+          className="code-navigator-list"
+          role="tree"
+          aria-label={L("Functions")}
+          onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+          // Edit ▸ Copy with the list in focus copies the selected function's name.
+          // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.copy
+          onCopy={(event) => {
+            const name = controller.copyableFunctionName;
+            if (name === undefined) return;
+            event.preventDefault();
+            event.clipboardData.setData("text/plain", name);
           }}
         >
-          {motion.exiting.map((gone) => draw(gone.row, gone.index, true))}
-          {rows.slice(first, last).map((shown, offset) => draw(shown, first + offset, false))}
+          <div
+            ref={spacer}
+            className="code-navigator-spacer"
+            style={{
+              height: Math.max(
+                rows.length * NAVIGATOR_ROW,
+                exitingExtent(motion.exiting, NAVIGATOR_ROW)
+              ),
+            }}
+          >
+            {motion.exiting.map((gone) => draw(gone.row, gone.index, true))}
+            {rows.slice(first, last).map((shown, offset) => draw(shown, first + offset, false))}
+          </div>
         </div>
-      </div>
+      )}
       <div className="code-navigator-foot">
         <input
           type="search"
@@ -667,35 +688,346 @@ function CodeNavigator({
           }}
         />
         {/* help: panel.code.function-view */}
-        <div className="code-order">
-          {(["address", "calls", "groups"] as const).map((order) => {
-            const words = orderButton(order, state.showsOnlyOpenWay);
-            const chosen = state.functionOrder === order;
-            return (
-              <button
-                key={order}
-                type="button"
-                aria-pressed={chosen}
-                data-chosen={chosen ? "" : undefined}
-                aria-label={words.name}
-                title={words.tooltip === "" ? words.name : words.tooltip}
-                onClick={() => {
-                  // The call tree's button, pressed again, goes round its two forms.
-                  if (order === "calls" && chosen) {
-                    const only = !state.showsOnlyOpenWay;
-                    keepOnlyOpenWay(only);
-                    controller.setShowsOnlyOpenWay(only);
-                    return;
-                  }
-                  keepFunctionOrder(order);
-                  controller.setFunctionOrder(order);
-                }}
-              >
-                <OrderGlyph order={order} onlyOpenWay={state.showsOnlyOpenWay} />
-              </button>
-            );
-          })}
+        {/* The list of functions is the only one the buttons speak about: under Strings, POST
+            and Status the filter has the bar to itself. */}
+        {state.list !== "functions" ? null : (
+          <div className="code-order">
+            {(["address", "calls", "groups"] as const).map((order) => {
+              const words = orderButton(order, state.showsOnlyOpenWay);
+              const chosen = state.functionOrder === order;
+              return (
+                <button
+                  key={order}
+                  type="button"
+                  aria-pressed={chosen}
+                  data-chosen={chosen ? "" : undefined}
+                  aria-label={words.name}
+                  title={words.tooltip === "" ? words.name : words.tooltip}
+                  onClick={() => {
+                    // The call tree's button, pressed again, goes round its two forms.
+                    if (order === "calls" && chosen) {
+                      const only = !state.showsOnlyOpenWay;
+                      keepOnlyOpenWay(only);
+                      controller.setShowsOnlyOpenWay(only);
+                      return;
+                    }
+                    keepFunctionOrder(order);
+                    controller.setFunctionOrder(order);
+                  }}
+                >
+                  <OrderGlyph order={order} onlyOpenWay={state.showsOnlyOpenWay} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The switch over the navigator: one segment per list the module's profile shows.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.configureListSegments
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.listChanged
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.segment
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.shownSegment
+ */
+function NavigatorSwitch({ controller }: { readonly controller: CodePaneController }) {
+  const tabs = controller.navigatorTabs;
+  return (
+    <div className="code-lists" role="tablist">
+      {tabs.map((tab) => {
+        const chosen = controller.state.list === tab.list;
+        return (
+          <button
+            key={tab.list}
+            type="button"
+            role="tab"
+            aria-selected={chosen}
+            data-chosen={chosen ? "" : undefined}
+            onClick={() => controller.selectList(tab.list)}
+          >
+            {segmentLabel(tab.list)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One column of a list besides the functions: its title, its width, and what a row says in it. */
+interface ListColumn {
+  readonly title: string;
+  readonly width: number;
+  readonly code: boolean;
+  /** Takes what the list has left after the columns before it. */
+  readonly fills: boolean;
+  readonly cell: (row: number) => {
+    readonly text: string;
+    readonly code?: boolean;
+    readonly quiet?: boolean;
+  };
+}
+
+/** A canvas to measure the navigator's words with, made once. */
+let measurer: CanvasRenderingContext2D | null | undefined;
+
+/** How wide `text` is drawn in `font`; a guess from its length where nothing can measure. */
+function textWidth(text: string, font: string): number {
+  if (measurer === undefined) {
+    measurer =
+      typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  }
+  if (measurer === null) return text.length * 7;
+  measurer.font = font;
+  return measurer.measureText(text).width;
+}
+
+const NAVIGATOR_FONT = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+const NAVIGATOR_CODE_FONT = '11px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+/** A column's width is its cell's, with the cell's own padding on either side. */
+const CELL_PADDING = 2 * 4 + 4;
+/** A long chain of routines is cut at this width. */
+const POST_COLUMN_LIMIT = 12 * 18;
+
+/**
+ * The navigator's Strings, POST and Status lists: Status one column, Strings and POST a table of
+ * aligned columns under a header of the panel's own grey. A column is as wide as what it holds,
+ * so the codes line up and nothing is cut; a string's text takes the rest and is cut there, and
+ * POST, wider than the pane where it must be, scrolls sideways. A row chosen puts its bytes or
+ * its call on screen; a list with no rows says why.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.navigatorColumns
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.layOutNavigatorColumns
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.navigatorText
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader.draw
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader.titleInset
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader.cellTextInset
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawEmptyList
+ * @upstream-differs the columns are not dragged wider: each is as wide as what it holds
+ */
+function CodeListTable({
+  controller,
+  version,
+}: {
+  readonly controller: CodePaneController;
+  readonly version: number;
+}) {
+  const state = controller.state;
+  const model = controller.model;
+  const artifact = controller.artifact;
+  const list = state.list;
+  const scroller = useRef<HTMLDivElement>(null);
+  const height = useHeight(scroller);
+  const [scrollTop, setScrollTop] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
+  const columns = useMemo((): ListColumn[] => {
+    const fitWidth = (
+      title: string,
+      cells: readonly { text: string; code: boolean }[],
+      limit = Infinity
+    ) =>
+      Math.min(
+        limit,
+        Math.ceil(
+          Math.max(
+            textWidth(title, NAVIGATOR_FONT),
+            ...cells.map((each) =>
+              textWidth(each.text, each.code ? NAVIGATOR_CODE_FONT : NAVIGATOR_FONT)
+            )
+          )
+        ) + CELL_PADDING
+      );
+    switch (list) {
+      case "postCodes": {
+        const entries = state.listedPostCodes.flatMap((at) => {
+          const entry = artifact.postCodes[at];
+          return entry === undefined ? [] : [entry];
+        });
+        // An artifact before v5 lists its OUT instructions as they read: one line.
+        if (entries.every(postCodeIsBare)) {
+          return [
+            {
+              title: "",
+              width: 0,
+              code: false,
+              fills: true,
+              cell: (row) => {
+                const entry = artifact.postCodes[state.listedPostCodes[row] ?? -1];
+                return {
+                  text: entry === undefined ? "" : postCodeText(model, entry),
+                };
+              },
+            },
+          ];
+        }
+        return POST_COLUMNS.map((column) => ({
+          title: postColumnTitle(column),
+          width: fitWidth(
+            postColumnTitle(column),
+            entries.map((entry) => ({
+              text: postCodeCell(model, entry, column),
+              code: postCellIsCode(entry, column),
+            })),
+            POST_COLUMN_LIMIT
+          ),
+          code: false,
+          fills: false,
+          cell: (row) => {
+            const entry = artifact.postCodes[state.listedPostCodes[row] ?? -1];
+            if (entry === undefined) return { text: "" };
+            return {
+              text: postCodeCell(model, entry, column),
+              code: postCellIsCode(entry, column),
+              quiet: postCellIsQuiet(entry, column),
+            };
+          },
+        }));
+      }
+      case "strings": {
+        const longest = state.listedStrings.reduce((most, at) => {
+          const entry = artifact.strings[at];
+          const address = entry === undefined ? "" : model.displayAddress(entry.address);
+          return address.length > most.length ? address : most;
+        }, "");
+        return STRING_COLUMNS.map((column) => ({
+          title: stringColumnTitle(column),
+          width:
+            column === "address"
+              ? fitWidth(stringColumnTitle(column), [{ text: longest, code: true }])
+              : 0,
+          code: column === "address",
+          fills: column === "text",
+          cell: (row) => {
+            const entry = artifact.strings[state.listedStrings[row] ?? -1];
+            return {
+              text: entry === undefined ? "" : stringCell(model, entry, column),
+              quiet: column === "address",
+            };
+          },
+        }));
+      }
+      default:
+        return [
+          {
+            title: "",
+            width: 0,
+            code: false,
+            fills: true,
+            cell: (row) => {
+              const entry = artifact.statusCodeCalls[state.listedStatusCodes[row] ?? -1];
+              return { text: entry === undefined ? "" : statusCodeText(model, entry) };
+            },
+          },
+        ];
+    }
+  }, [list, state, version]);
+  const count = state.rowCount;
+  const chosen = controller.listRow;
+  const headed = columns.some((column) => column.title !== "");
+  const template = columns
+    .map((column) => (column.fills ? "minmax(0, 1fr)" : `${column.width}px`))
+    .join(" ");
+  const tableWidth = columns.reduce((sum, column) => sum + (column.fills ? 0 : column.width), 0);
+
+  // The row chosen is kept on screen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on another row, not on a scroll
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null || chosen === undefined) return;
+    const top = chosen * NAVIGATOR_ROW;
+    if (top < element.scrollTop) element.scrollTop = top;
+    else if (
+      top + NAVIGATOR_ROW >
+      element.scrollTop + element.clientHeight - (headed ? NAVIGATOR_ROW : 0)
+    ) {
+      element.scrollTop = top + NAVIGATOR_ROW - element.clientHeight + (headed ? NAVIGATOR_ROW : 0);
+    }
+  }, [chosen]);
+
+  if (count === 0) {
+    return (
+      <div className="code-navigator-empty">{emptyListText(list, state.searchText !== "")}</div>
+    );
+  }
+  const first = Math.max(0, Math.floor(scrollTop / NAVIGATOR_ROW) - OVERSCAN);
+  const last = Math.min(count, Math.ceil((scrollTop + height) / NAVIGATOR_ROW) + OVERSCAN);
+  const move = (row: number) => controller.chooseListRow(Math.min(Math.max(row, 0), count - 1));
+  return (
+    // help: panel.code.lists
+    <div
+      ref={scroller}
+      className="code-navigator-list"
+      role="listbox"
+      aria-label={segmentLabel(list)}
+      tabIndex={0}
+      data-scrolls-sideways={list === "postCodes" ? "" : undefined}
+      style={{ "--code-list-columns": template } as React.CSSProperties}
+      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onKeyDown={(event) => {
+        const at = chosen ?? -1;
+        const to =
+          event.key === "ArrowDown" ? at + 1 : event.key === "ArrowUp" ? at - 1 : undefined;
+        if (to === undefined) return;
+        event.preventDefault();
+        move(to);
+      }}
+    >
+      {headed ? (
+        <div className="code-list-header" style={{ minWidth: tableWidth }}>
+          {columns.map((column) => (
+            <span key={column.title} className="code-list-title">
+              {column.title}
+            </span>
+          ))}
         </div>
+      ) : null}
+      <div
+        className="code-navigator-spacer"
+        style={{ height: count * NAVIGATOR_ROW, minWidth: tableWidth }}
+      >
+        {Array.from({ length: last - first }, (_, offset) => {
+          const row = first + offset;
+          const entry =
+            list === "postCodes" ? artifact.postCodes[state.listedPostCodes[row] ?? -1] : undefined;
+          // A POST row says on hover where and how its code is sent; a string, its whole text.
+          const detail = entry === undefined ? undefined : postCodeDetail(model, entry);
+          return (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the list takes the arrows itself
+            <div
+              key={row}
+              className="code-navigator-row code-list-row"
+              role="option"
+              tabIndex={-1}
+              aria-selected={chosen === row}
+              data-selected={chosen === row ? "" : undefined}
+              style={{ top: row * NAVIGATOR_ROW }}
+              title={detail}
+              onClick={() => move(row)}
+            >
+              {columns.map((column) => {
+                const cell = column.cell(row);
+                return (
+                  <span
+                    key={column.title}
+                    className="code-list-cell"
+                    title={
+                      column.fills && list === "strings" && cell.text !== "" ? cell.text : undefined
+                    }
+                    data-code={cell.code === true || column.code ? "" : undefined}
+                    data-quiet={cell.quiet === true ? "" : undefined}
+                  >
+                    {cell.text}
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

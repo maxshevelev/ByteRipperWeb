@@ -2221,3 +2221,23 @@
 "Compares with %1$@" = "Порівнюється з %1$@";
 "The review has not described this function yet." = "Під час розбору цю функцію ще не описано.";
 "Go to Function" = "Перейти до функції";
+
+/* The navigator's switch and its Strings, POST and Status lists (CodePaneView+Lists, CodePaneView+Dump, M14 stage 8e1, G141), copied word for word from upstream. */
+"Strings" = "Рядки";
+"POST" = "POST";
+"Status" = "Статус";
+"Function" = "Функція";
+"Through" = "Через";
+"Call address" = "Адреса виклику";
+"Sent at %1$@" = "Надсилається за адресою %1$@";
+"Through %1$@" = "Через %1$@";
+"%1$@-byte write to port %2$@" = "Запис у порт %2$@, байтів: %1$@";
+"The port comes from a caller this module does not show: a service other modules call." = "Порт задає код, який викликає цю функцію і якого немає в цьому модулі: це служба, яку викликають інші модулі.";
+"The port is worked out at run time." = "Порт обчислюється під час виконання.";
+"The value comes from a caller this module does not show." = "Значення задає код, який викликає цю функцію і якого немає в цьому модулі.";
+"The value is worked out at run time: from a table, a loop or a read." = "Значення обчислюється під час виконання: за таблицею, у циклі або за результатом читання.";
+"Port unknown" = "Порт невідомий";
+"Value unknown" = "Значення невідоме";
+"Nothing matches the search." = "За запитом нічого не знайдено.";
+"No ReportStatusCode calls found. The analysis looks for them in 32-bit PEI modules, which call it through the PEI services table." = "Викликів ReportStatusCode не знайдено. Аналіз шукає їх у 32-бітних модулях PEI, де ReportStatusCode викликають через таблицю служб PEI.";
+"The analysis found none in this module." = "Аналіз не знайшов у цьому модулі жодного запису.";
