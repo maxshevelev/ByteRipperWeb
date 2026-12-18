@@ -3,7 +3,7 @@
   "web": [
     "src/ui/code"
   ],
-  "status": "planned",
+  "status": "in-progress",
   "note": [
     "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
   ]
