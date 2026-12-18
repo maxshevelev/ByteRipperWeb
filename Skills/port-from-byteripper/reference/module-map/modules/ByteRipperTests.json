@@ -2346,17 +2346,11 @@
     "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testEveryCommandOfTheBarHasAnIdentifier": "later — G24: the command menu is built by a component, with no test that renders it",
     "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testThePaneHeaderMenuShowsTheProfilesKeys": "later — G24: the command menu is built by a component, with no test that renders it",
     "ByteRipperTests/PaneViewModelTests.swift#PaneViewModelTests.testACodeFunctionIsAFocusedZoneNotASelection": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading": "later — an open Code panel drawn again from the store as it changes, with the code pane (G140)",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAFunctionMarkedNewShowsTheComparisonItStandsFor": "later — new marks and the code diff (G141)",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAPlateSaysWhyAFunctionIsNewWhenTheCodeDidNotChange": "later — new marks and the code diff (G141)",
-    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabFollowsARepublishedReading": "later — a tab that is a code screen drawn again from the store, with the code pane (G140)",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testNewMarksComeBackAfterARestart": "later — new marks (G141)",
-    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAWorkspaceKeepsWhereEachFunctionWasLeft": "later — where each function was left is the code pane's to keep (G140); the record is written back as it came meanwhile",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelInTheDockOffersTheComparisonsATabDoes": "later — the code diff (G141)",
-    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testCodePanelComesBackAsCode": "later — what it checks is the function and the ASM/C side coming back, the code pane's (G140); a Code panel coming back as Code is codeScreen.test.ts's",
-    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabComesBackAsCode": "later — a tab that is a code screen, shown with the code pane (G140); its record is written back meanwhile",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabsSearchesComeBack": "later — find in the code (G141)",
-    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testBackFromAUseInAnotherFunctionReturns": "later — Back and Forward in the code pane (G140)",
     "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnotherRecipeRedrawsTheSamePanel": "later — the recipes (G141)",
     "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the panel's own marks (G142)",
     "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAgentReadsTheCodeArtifact": "later — the agent's code tools (G143)",
@@ -2377,6 +2371,12 @@
     "ByteRipperTests/AgentUITests.swift#AgentUITests.testTheWindowIsATabBesideTheDumps": "n/a — an app tab's window behaviour, the desktop shell's main process (desktop/windows.cjs, tabs.cjs), covered by desktop/test/windows.test.cjs and tabs.test.cjs, which the anchor check does not read",
     "ByteRipperTests/CPUIDLookupWindowTests.swift#CPUIDLookupWindowTests.testTakenOutTheTabTakesTheWindowsOwnSize": "n/a — ported as desktop/test/tabs.test.cjs (anchored there), which the anchor check does not read",
     "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testTheWindowsToolbarIsTheDumpsWithBackForwardHelpAndTheAgentButton": "n/a — an AppKit toolbar test; the shell's Annotations tab draws its toolbar from src/ui/shell/toolbarModel.ts",
-    "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testEveryRunUsesASemanticColour": "n/a — AppKit's semantic colours; the dialog takes its colours from the theme's CSS variables"
+    "ByteRipperTests/AboutCreditsTests.swift#AboutCreditsTests.testEveryRunUsesASemanticColour": "n/a — AppKit's semantic colours; the dialog takes its colours from the theme's CSS variables",
+    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading": "later — an open Code panel drawn again from the store as it changes, with the rest of the reader (G141)\n(in ByteRipperTests)",
+    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabFollowsARepublishedReading": "later — a tab that is a code screen drawn again from the store, with the rest of the reader (G141)\n(in ByteRipperTests)",
+    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAWorkspaceKeepsWhereEachFunctionWasLeft": "later — where each function was left is the code pane's to keep (G141); the record is written back as it came meanwhile\n(in ByteRipperTests)",
+    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testCodePanelComesBackAsCode": "later — what it checks is the function and the ASM/C side coming back, the code pane's (G141); a Code panel coming back as Code is codeScreen.test.ts's\n(in ByteRipperTests)",
+    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabComesBackAsCode": "later — a tab that is a code screen, shown with the rest of the reader (G141); its record is written back meanwhile\n(in ByteRipperTests)",
+    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testBackFromAUseInAnotherFunctionReturns": "later — Back and Forward in the rest of the code panel (G141)\n(in ByteRipperTests)"
   }
 }

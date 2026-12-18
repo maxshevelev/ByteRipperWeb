@@ -209,10 +209,8 @@
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeWidth": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeEdge": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.clearCodeRange": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.focusCodeRange": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.onSelectionObserved": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.point": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pointedRange": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.codeRangeZoneID": "later — the code-analysis client, desktop shell only (G135–G144)"
+    "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pointedRange": "later — the code-analysis client, desktop shell only (G135–G144)"
   }
 }

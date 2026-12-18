@@ -1,0 +1,138 @@
+import { type ReactNode, useEffect, useState } from "react";
+import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
+import { type CodeScreen, readCodeScreenFrom } from "@/state/codeScreen";
+import type { DocumentOrigin } from "@/state/documentOrigin";
+import type { PaneId } from "@/state/workspaceStore";
+import { publishZones } from "@/state/zoneStore";
+import { codeAnalyses } from "@/tools/codeAnalysisSource";
+import { CodePane } from "@/ui/code/CodePane";
+import { keptFunctionOrder, keptOnlyOpenWay } from "@/ui/code/codeNavigatorSettings";
+import { CodePaneController } from "@/ui/code/codePaneController";
+
+/**
+ * The zone a function's bytes make in the dump: the dump's main one.
+ *
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.codeRangeZoneID
+ */
+const CODE_RANGE_ZONE = "code-screen.function";
+
+/**
+ * The pane each screen is drawn by, made once: a panel folded and raised again, or redrawn, finds
+ * the reader where they were, their way back with them.
+ */
+const panes = new WeakMap<CodeScreen, CodePaneController>();
+
+/** What the pane asks of the panel holding it: its bytes selected and shown. */
+interface ScreenSeams {
+  readonly pane: PaneId;
+  readonly onSelectRange: (range: ModuleRange) => void;
+}
+
+/**
+ * The pane drawing `screen` over the module's `bytes`: made the first time, then the same one.
+ *
+ * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#presentCodeScreen
+ */
+function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): CodePaneController {
+  const made = panes.get(screen);
+  if (made !== undefined) return made;
+  const artifact = screen.manifest.artifact.sha256;
+  const pane = new CodePaneController(
+    screen.manifest,
+    CodeModel.withModuleBytes(screen.artifact, bytes),
+    {
+      // The code of a cut artifact's function, read as it is shown.
+      loadFunctions: (entries) => codeAnalyses().functions(entries, artifact),
+      selectRange: (range) => seams.onSelectRange(range),
+      // A function is a stretch of the dump to look at, not a selection to replace: it becomes
+      // the focused zone, the dump's main highlight, and the dump is brought to it.
+      // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.focusCodeRange
+      focusRange: (range, name) => {
+        if (range.end <= range.start) return;
+        publishZones(seams.pane, {
+          zones: [{ id: CODE_RANGE_ZONE, name, start: range.start, end: range.end }],
+          focus: CODE_RANGE_ZONE,
+        });
+      },
+    },
+    screen.kept,
+    { order: keptFunctionOrder(), onlyOpenWay: keptOnlyOpenWay() }
+  );
+  pane.present(screen.kept);
+  readCodeScreenFrom(screen, () => pane.record());
+  panes.set(screen, pane);
+  return pane;
+}
+
+/**
+ * A Code panel's middle: the code pane over the part's bytes, joined to them — an instruction
+ * selects its bytes, a byte selection shows the instruction that holds it, a function is the
+ * dump's main zone — and saying when the module no longer matches the analysis.
+ *
+ * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+ * @upstream-differs the bytes a name stands for are selected, without upstream's find-indicator
+ * plate; the revisions and the code index are G141's
+ */
+export function CodeScreenView({
+  screen,
+  pane,
+  read,
+  size,
+  origin,
+  onSelectRange,
+  dump,
+}: {
+  readonly screen: CodeScreen;
+  readonly pane: PaneId;
+  /** Reads the part's bytes, which are the module's. */
+  readonly read: (at: number, length: number) => Promise<Uint8Array>;
+  readonly size: number;
+  readonly origin: DocumentOrigin | undefined;
+  readonly onSelectRange: (range: ModuleRange) => void;
+  /** The dump, told of each selection made in it. */
+  readonly dump: (onSelection: (selection: { start: number; end: number }) => void) => ReactNode;
+}) {
+  const [controller, setController] = useState(() => panes.get(screen));
+  const [failed, setFailed] = useState(false);
+
+  // The module's bytes, read once: the listing's offsets and a global's bytes are measured in them.
+  useEffect(() => {
+    if (controller !== undefined) return;
+    let current = true;
+    read(0, size).then(
+      (bytes) => {
+        if (current) setController(paneFor(screen, bytes, { pane, onSelectRange }));
+      },
+      () => {
+        if (current) setFailed(true);
+      }
+    );
+    return () => {
+      current = false;
+    };
+  }, [controller, read, size, screen, pane, onSelectRange]);
+
+  // The bytes no longer the ones analysed: said over the code. The parent's news asks again.
+  useEffect(() => {
+    if (controller === undefined || origin === undefined) return;
+    let current = true;
+    const ask = () =>
+      void origin.state().then((state) => {
+        if (current) controller.setStale(state !== "intact");
+      });
+    ask();
+    const stop = origin.onParentChanged(ask);
+    return () => {
+      current = false;
+      stop();
+    };
+  }, [controller, origin]);
+
+  const onSelection = (selection: { start: number; end: number }) =>
+    controller?.selectModuleRange({ start: selection.start, end: selection.end });
+  if (controller === undefined) {
+    // The dump is shown while the bytes are read, and alone if they cannot be.
+    return failed ? dump(() => {}) : null;
+  }
+  return <CodePane controller={controller} dump={dump(onSelection)} />;
+}

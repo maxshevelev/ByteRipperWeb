@@ -591,6 +591,7 @@ function CodeNavigator({
       className="code-navigator"
       style={{ "--code-address-width": `${addressWidth}ch` } as React.CSSProperties}
     >
+      {/* help: panel.code.lists */}
       <div
         ref={scroller}
         className="code-navigator-list"
@@ -624,6 +625,7 @@ function CodeNavigator({
             controller.filter(event.target.value);
           }}
         />
+        {/* help: panel.code.function-view */}
         <div className="code-order">
           {(["address", "calls", "groups"] as const).map((order) => {
             const words = orderButton(order, state.showsOnlyOpenWay);
@@ -904,6 +906,7 @@ function CodeListing({
   const first = Math.max(0, Math.floor(scrollTop / CODE_LINE) - OVERSCAN);
   const last = Math.min(rows.length, Math.ceil((scrollTop + height) / CODE_LINE) + OVERSCAN);
   return (
+    // help: panel.code.current-line
     <div
       ref={scroller}
       className="code-listing"

@@ -32,6 +32,7 @@ import {
 } from "@/state/agent/annotationWindows";
 import { toggleBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarksStore, restoreBookmarks } from "@/state/bookmarksStore";
+import { showsCode } from "@/state/codeScreen";
 import { askConfirm, closingUnsaved, replacing } from "@/state/confirmStore";
 import { diffStore, noteEdit, watchWorkspaceForComparison } from "@/state/diffStore";
 import { editStore } from "@/state/editStore";
@@ -158,6 +159,7 @@ import {
 } from "@/state/workspaceStore";
 import { zoneHooks } from "@/state/zoneStore";
 import { zoneStretchContaining, zoneStretches } from "@/tools/zone";
+import { CodeScreenView } from "@/ui/code/CodeScreenView";
 import { AlertDialog } from "@/ui/dialogs/AlertDialog";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
 import { ConfirmHost } from "@/ui/dialogs/ConfirmHost";
@@ -2530,6 +2532,56 @@ export function AppShell() {
   );
 
   /**
+   * The reporter of a Code panel's dump, which tells the code pane too: the selection made in the
+   * bytes shows the instruction that holds it. One per pane and per code pane, so the dump is not
+   * handed a new one on every render.
+   *
+   * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+   */
+  const codeReporters = useRef(
+    new WeakMap<
+      (selection: { start: number; end: number }) => void,
+      (selection: { start: number; end: number }) => void
+    >()
+  );
+  const selectionAlso = useCallback(
+    (pane: PaneId, code: (selection: { start: number; end: number }) => void) => {
+      const held = codeReporters.current.get(code);
+      if (held !== undefined) return held;
+      const report = reportSelection(pane);
+      const made = (selection: { start: number; end: number }) => {
+        report(selection);
+        code(selection);
+      };
+      codeReporters.current.set(code, made);
+      return made;
+    },
+    [reportSelection]
+  );
+
+  /**
+   * What a Code panel's pane does with the bytes of an instruction or of a global: selects them
+   * in the dump under it, and shows them.
+   *
+   * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+   */
+  const codeSelectors = useRef(new Map<PaneId, (range: { start: number; end: number }) => void>());
+  const codeSelector = useCallback(
+    (pane: PaneId) => {
+      const held = codeSelectors.current.get(pane);
+      if (held !== undefined) return held;
+      const made = (range: { start: number; end: number }) => {
+        void paneState(pane)?.typing.setSelection(range.start, range.end);
+        // Selected, then shown: scroll alone, so the reveal does not collapse the selection.
+        revealIn(pane, range.start, false);
+      };
+      codeSelectors.current.set(pane, made);
+      return made;
+    },
+    [revealIn]
+  );
+
+  /**
    * What every pane menu can do. Each takes the pane it acts on, because a
    * right-click menu acts on the pane it was opened over — which the click has
    * just made active, but the item says so rather than assuming it.
@@ -2819,37 +2871,8 @@ export function AppShell() {
         ? (pane) => paneToNewWindow({ from: undefined, slot: pane, copy: false })
         : (pane) => paneToNewTab(pane);
 
-  const partElement = (pane: PartId, part: PaneState) => (
-    <>
-      {/* The panel's own tool panel, on its own session: Tools ▸ ⟨module⟩ with
-          a panel up opens the tool on the panel rather than on the dump behind
-          it, and folding the panel gives the command back to the workspace's
-          own (G50). */}
-      {sessionOn(tools, pane).activeIdentifier === undefined ? null : (
-        <ToolPanel
-          surface={pane}
-          onReveal={(target, start, end, select) => {
-            // Not a step of the navigation history by itself: a tool reveals on every row its
-            // tree's arrow keys pass, and the tool says which of its moves are the reader's
-            // choices (`ToolHost.noteNavigationStep`, §10.6).
-            // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealForTool
-            if (!select || start >= end) {
-              // Going there without selecting: the caret moves to the start and the
-              // dump shows it, the selection the user may have untouched.
-              revealIn(target, start, true);
-              return;
-            }
-            void paneState(target)?.typing.setSelection(start, end);
-            // The range is selected, then shown: scroll alone, so the reveal's
-            // caret move does not collapse the selection just made.
-            revealIn(target, start, false);
-          }}
-        />
-      )}
-      {/* The panel's own find bar, over its dump and its map: it searches the part
-          alone, keeps its own pattern, and folds into the pill with the panel (§11).
-          @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open */}
-      {barFor(search, pane).open ? <FindBar surface={pane} /> : null}
+  const partElement = (pane: PartId, part: PaneState) => {
+    const partDump = (onSelection: (selection: { start: number; end: number }) => void) => (
       <PartDump
         key={`${pane}:${documentKey(part.document)}`}
         paneId={pane}
@@ -2873,7 +2896,7 @@ export function AppShell() {
         // this one, no button.
         // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireFragmentPaneView
         onOpenInTab={tearOffPart === undefined ? undefined : () => tearOffPart(pane)}
-        onSelectionChanged={reportSelection(pane)}
+        onSelectionChanged={onSelection}
         revealRequest={reveal[pane]}
         matches={resultsFor(search, pane).matches}
         listedMatches={resultsFor(search, pane).listed}
@@ -2893,17 +2916,66 @@ export function AppShell() {
           openContextMenu(event, dumpMenu(state, pane, anchor.offset, menuActions), onClose)
         }
       />
-      {/* And its own map, of the part rather than of the dump behind it: a
+    );
+    return (
+      <>
+        {/* The panel's own tool panel, on its own session: Tools ▸ ⟨module⟩ with
+          a panel up opens the tool on the panel rather than on the dump behind
+          it, and folding the panel gives the command back to the workspace's
+          own (G50). */}
+        {sessionOn(tools, pane).activeIdentifier === undefined ? null : (
+          <ToolPanel
+            surface={pane}
+            onReveal={(target, start, end, select) => {
+              // Not a step of the navigation history by itself: a tool reveals on every row its
+              // tree's arrow keys pass, and the tool says which of its moves are the reader's
+              // choices (`ToolHost.noteNavigationStep`, §10.6).
+              // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealForTool
+              if (!select || start >= end) {
+                // Going there without selecting: the caret moves to the start and the
+                // dump shows it, the selection the user may have untouched.
+                revealIn(target, start, true);
+                return;
+              }
+              void paneState(target)?.typing.setSelection(start, end);
+              // The range is selected, then shown: scroll alone, so the reveal's
+              // caret move does not collapse the selection just made.
+              revealIn(target, start, false);
+            }}
+          />
+        )}
+        {/* The panel's own find bar, over its dump and its map: it searches the part
+          alone, keeps its own pattern, and folds into the pill with the panel (§11).
+          @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open */}
+        {barFor(search, pane).open ? <FindBar surface={pane} /> : null}
+        {/* A Code panel's middle is the code pane, its bytes under it (G140): the same dump,
+          told of each selection so the code follows it. */}
+        {showsCode(part.code) ? (
+          <CodeScreenView
+            key={`code:${pane}:${documentKey(part.document)}`}
+            screen={part.code.screen}
+            pane={pane}
+            read={(at, length) => part.document.read(at, length)}
+            size={part.document.size}
+            origin={part.origin}
+            onSelectRange={codeSelector(pane)}
+            dump={(code) => partDump(selectionAlso(pane, code))}
+          />
+        ) : (
+          partDump(reportSelection(pane))
+        )}
+        {/* And its own map, of the part rather than of the dump behind it: a
           panel opens with it hidden, whatever the workspace's is, and moves
           its own edge from then on (G50). */}
-      <MinimapPanel
-        surface={pane}
-        selections={selections}
-        onActivate={setActivePane}
-        stacked={false}
-      />
-    </>
-  );
+        <MinimapPanel
+          surface={pane}
+          selections={selections}
+          onActivate={setActivePane}
+          stacked={false}
+        />
+      </>
+    );
+  };
 
   // Whether each difference arrow has somewhere to go from the active caret —
   // the rule the navigation itself uses, so a lit arrow always moves.

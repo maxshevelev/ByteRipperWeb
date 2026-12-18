@@ -65,6 +65,7 @@ export const HELP_SECTIONS: readonly HelpSectionShape[] = [
     topics: [
       TOPIC.toolsOverview,
       TOPIC.toolUEFI,
+      TOPIC.codePanel,
       TOPIC.peiDXE,
       TOPIC.toolME,
       TOPIC.toolFIT,
@@ -119,6 +120,7 @@ export const ALL_HELP_TOPICS: readonly HelpTopicId[] = HELP_SECTIONS.flatMap(
 export const HELP_TOPIC_EDITIONS: Readonly<Partial<Record<HelpTopicId, HelpEdition>>> = {
   // The code-analysis client is the desktop shell's alone (Design/CODE_ANALYSIS_CLIENT.md).
   [TOPIC.codeAnalyses]: "desktop",
+  [TOPIC.codePanel]: "desktop",
 };
 
 /**

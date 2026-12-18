@@ -6350,6 +6350,11 @@ button.uefi-title {
   grid-column: 2;
 }
 
+.code-dump > .hex-pane {
+  min-height: 0;
+  min-width: 0;
+}
+
 .fragment-panel > .minimap {
   grid-row: 3;
   grid-column: 3;
@@ -8280,6 +8285,12 @@ body[data-pulling-panel] * {
   min-width: 0;
   background: var(--surface);
   color: var(--text);
+}
+
+/* A Code panel's middle: the code pane, the part's dump inside it (G140). */
+.fragment-panel > .code-pane {
+  grid-row: 3;
+  grid-column: 2;
 }
 
 .code-navigator {

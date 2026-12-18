@@ -110,6 +110,12 @@ export const TOPIC = {
    * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.codeAnalyses
    */
   codeAnalyses: topicId("code-analyses"),
+  /**
+   * The desktop shell's alone (`HELP_TOPIC_EDITIONS`): a browser opens no code panel.
+   *
+   * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.codePanel
+   */
+  codePanel: topicId("code-panel"),
   databases: topicId("databases"),
   /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.cpuidLookup */
   cpuidLookup: topicId("cpuid-lookup"),

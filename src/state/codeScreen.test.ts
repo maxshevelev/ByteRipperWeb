@@ -12,7 +12,13 @@ import { LocalizedText } from "@/core/localization/localization";
 import { ReadOnlyPartCodec } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
 import type { CodeScreenState, Workspace } from "@/core/workspace/workspace";
-import { codeBadge, codeComingBack, codeScreenRecord, showsCode } from "@/state/codeScreen";
+import {
+  codeBadge,
+  codeComingBack,
+  codeScreenRecord,
+  readCodeScreenFrom,
+  showsCode,
+} from "@/state/codeScreen";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { openCodePart } from "@/state/openLinkedPart";
 import type { KeptContentClient } from "@/state/sessions/keptContent";
@@ -363,5 +369,27 @@ describe("a Code panel written down and put back", () => {
     const broken = await codeComingBack({ manifest: "{", showsC: true }, shell([]));
     expect(broken.code).toEqual({ kind: "held", record: { manifest: "{", showsC: true } });
     expect(broken.reason).toBe("The saved description of the analysis could not be read.");
+  });
+});
+
+describe("a Code panel's choices written down", () => {
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.captureCodeScreenState
+  it("writes down what the pane drawing the screen has chosen, not what it opened at", async () => {
+    await dumpInA();
+    const part = await codePanel();
+    const code = paneState(part)?.code;
+    if (code === undefined || code.kind !== "screen") throw new Error("the panel should be Code");
+    const opened = codeScreenRecord(code);
+    expect(opened?.selectedFunction).toBeUndefined();
+    readCodeScreenFrom(code.screen, () => ({
+      selectedFunction: 2,
+      selectedInstruction: 5,
+      showsC: false,
+      topLines: { "0x1000": 7 },
+    }));
+    const record = codeScreenRecord(code);
+    expect(record).toMatchObject({ selectedFunction: 2, selectedInstruction: 5, showsC: false });
+    expect(record?.topLines).toEqual({ "0x1000": 7 });
+    expect(record?.manifest).toBe(opened?.manifest);
   });
 });

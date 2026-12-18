@@ -13,17 +13,16 @@ import { type CodeAnalyses, codeAnalyses } from "@/tools/codeAnalysisSource";
  * to the dock holding it: a panel that moves to another tab, or to a tab in another window, arrives
  * as the screen it was, not as a plain dump.
  *
- * The code itself — the functions, the listing, the C — is drawn from it by the code pane (G140);
- * until then the panel shows its bytes, read-only, under the `Code` badge.
+ * The code itself — the functions, the listing, the C — is drawn from it by the code pane
+ * (`CodeScreenView`), over the part's bytes, read-only, under the `Code` badge.
  *
  * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen
  * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.manifest
  * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.artifact
- * @upstream-differs no `bytes`: they are the part's own document and its read-only codec's; and
- * the reader's choices — the function, the place, the ASM or C side, the lines, the search — are
- * kept as the workspace wrote them, to be written back, until the code pane that makes them
- * comes (G140); `dependencies`, the new marks, the comparisons and the open calls come with what
- * shows them (G140, G141)
+ * @upstream-differs no `bytes`: they are the part's own document and its read-only codec's; the
+ * reader's choices are read from the pane drawing the screen (`readCodeScreenFrom`), and what it
+ * does not draw yet — the search — is kept as the workspace wrote it; `dependencies`, the new
+ * marks, the comparisons and the open calls come with what shows them (G141)
  */
 export interface CodeScreen {
   readonly manifest: AnalysisManifest;
@@ -90,6 +89,29 @@ export function codeBadge(): PartBadge {
   };
 }
 
+const readers = new WeakMap<CodeScreen, () => Omit<CodeScreenState, "manifest">>();
+
+/**
+ * Lets the pane drawing `screen` say what the reader has chosen in it, read whenever the
+ * workspace writes the screen down — the place, ASM or C, the line each function was left at.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.captureCodeScreenState
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.selectedFunction
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.selectedInstruction
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.place
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.showsC
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.topLines
+ * @upstream-differs the choices are the workspace record's fields (`CodeScreenState`), read
+ * through the screen, which outlives the pane drawing it, where upstream
+ * asks the window's pane
+ */
+export function readCodeScreenFrom(
+  screen: CodeScreen,
+  read: () => Omit<CodeScreenState, "manifest">
+): void {
+  readers.set(screen, read);
+}
+
 /**
  * The record a workspace writes of `code`, or of nothing.
  *
@@ -98,7 +120,9 @@ export function codeBadge(): PartBadge {
 export function codeScreenRecord(code: PanelCode | undefined): CodeScreenState | undefined {
   if (code === undefined) return undefined;
   if (code.kind === "held") return code.record;
-  const { manifest, kept } = code.screen;
+  const { manifest } = code.screen;
+  // What the reader has chosen since, from the pane drawing the screen; as it came, before one is.
+  const kept = readers.get(code.screen)?.() ?? code.screen.kept;
   return {
     ...kept,
     manifest: swiftJSONString(AnalysisManifest.encode(manifest)),
