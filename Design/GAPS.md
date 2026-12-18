@@ -140,7 +140,6 @@ too (G99–G104, in Closed). What is left:
 | Watching a file on disk for changes | No filesystem watcher in a browser (see the adapted row below). | module map |
 | Registering as the handler for `.bin` / `.rom`, the File Types settings tab, document icons | The operating system's choice; the File Handling API needs an installed PWA — possible the day the app becomes one. | ANALYSIS.md |
 | Sandbox, entitlements, notarisation, security-scoped bookmarks | The browser is the sandbox. Upstream left the App Sandbox itself in `4a196f2`; nothing it took out had a counterpart here. | ANALYSIS.md |
-| The About panel, the app icon | The credits are in the README. | module map |
 | The system beep (a refused key, a difference arrow with nowhere to go) | A browser has none; the field already says what is wrong, and a navigation that found nothing says "No more difference" in the panes' line | module map |
 | Raw bytes on the pasteboard everywhere | The web clipboard carries text; see the adapted row below. | ANALYSIS.md § Clipboard |
 | ⌘G, ⇧⌘G and one find string shared through the system's find pasteboard (upstream `bc71bc03`) | A browser has no find pasteboard. ⌘G and ⇧⌘G are the profile's Find Next and Find Previous of the search in hand (Design/KEYBOARD_SHORTCUTS.md); the dump's and the UEFI tree's searches keep their own strings and history. The owner's decision. | module map (`FindPasteboard`, `findNextMatch`) |

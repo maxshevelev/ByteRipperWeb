@@ -4,7 +4,7 @@
  * the hosted page, a page kept on disk, the desktop build — carries them, and no visit pays for
  * them.
  *
- * @web-only the texts must accompany the built program, and a page has no folder to put them in
+ * @web-only upstream's build copies the two files into the app's folder; a page has none, so they are a chunk of its own
  */
 import licence from "../../../LICENSE?raw";
 import notices from "../../../THIRD_PARTY_NOTICES.md?raw";
