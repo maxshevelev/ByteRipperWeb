@@ -8608,8 +8608,29 @@ body[data-pulling-panel] * {
   cursor: pointer;
 }
 
+/* A highlighted name's every occurrence, a box under the text as Xcode draws it. */
+.code-token[data-marks~="highlight"] {
+  background: var(--code-symbol-highlight);
+  border-radius: 2px;
+}
+
 .code-token[data-marks~="selected"] {
   background: var(--selection);
+}
+
+/* The counter of a highlighted name's occurrences and its two arrows, beside ASM and C. */
+.code-occurrences {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.code-occurrences-count {
+  margin-right: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The place arrived at, flashed as the find indicator flashes. */

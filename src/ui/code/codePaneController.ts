@@ -11,7 +11,14 @@ import { type CodeLink, type CodeToken, cTokens, listingRow } from "@/core/codeA
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { L } from "@/core/localization/localization";
 import type { CodeScreenState } from "@/core/workspace/workspace";
-import { CodeNavigationHistory } from "@/ui/code/codeNavigationRules";
+import {
+  CodeNavigationHistory,
+  type CodeSymbol,
+  occurrenceStep,
+  sameSymbol,
+  symbolOf,
+  symbolRanges,
+} from "@/ui/code/codeNavigationRules";
 import { type CodeList, CodeReaderState, type FunctionOrder } from "@/ui/code/codeReaderState";
 
 /** A stretch of the C on screen, in UTF-16 units. */
@@ -58,6 +65,19 @@ export interface ListingLine {
   readonly global: number;
   readonly text: string;
   readonly tokens: readonly CodeToken[];
+  /** The highlighted name's occurrences in the row. */
+  readonly highlighted: readonly CRange[];
+}
+
+/**
+ * One place the highlighted name is at: a range of the C, or a row of the listing and the range in
+ * it.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.Occurrence
+ */
+export interface CodeOccurrence {
+  readonly row?: number | undefined;
+  readonly range: CRange;
 }
 
 /**
@@ -206,6 +226,7 @@ export class CodePaneController {
   }
 
   private changed(): void {
+    this.followHighlight();
     this.version += 1;
     for (const listener of [...this.listeners]) listener();
   }
@@ -241,10 +262,15 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
    */
   listing(): ListingLine[] {
-    return this.state.lines.map((line) => ({
-      global: line.global,
-      ...listingRow(this.model, line.global),
-    }));
+    const symbol = this.highlightedSymbol;
+    return this.state.lines.map((line) => {
+      const row = listingRow(this.model, line.global);
+      return {
+        global: line.global,
+        ...row,
+        highlighted: symbol === undefined ? [] : symbolRanges(symbol, row.tokens, row.text),
+      };
+    });
   }
 
   /**
@@ -334,6 +360,8 @@ export class CodePaneController {
     if (this.showsC === showsC) return;
     this.showsC = showsC;
     this.cSelection = undefined;
+    // The occurrences counted are the other side's.
+    this.currentOccurrence = undefined;
     this.changed();
   }
 
@@ -1033,5 +1061,240 @@ export class CodePaneController {
   /** Whether a read of the store is under way: the dump bar says so. */
   get isReading(): boolean {
     return this.functionsBeingRead.size > 0;
+  }
+
+  // MARK: - A name's occurrences
+
+  /**
+   * The name whose every occurrence is highlighted, in the C and in the listing.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.highlightedSymbol
+   */
+  highlightedSymbol: CodeSymbol | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.highlightedIn */
+  private highlightedIn: number | undefined;
+  /**
+   * Which occurrence the reader is at, counted from 0, in the side on screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.currentOccurrence
+   */
+  currentOccurrence: number | undefined;
+  /** The function the occurrences were counted in, so another one starts the count again. */
+  private occurrencesIn: number | undefined;
+  /** Where the reader last clicked in the C: a step with no occurrence current starts there. */
+  private cCaret = 0;
+  /**
+   * A step went round from the last occurrence to the first (`true`), or from the first to the
+   * last: the window shows the plate a wrapped search shows.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onWrapOccurrences
+   */
+  onWrapOccurrences: ((forward: boolean) => void) | undefined;
+
+  /**
+   * Another function on screen: a parameter or a local is its function's alone — another
+   * function's `Status` is another variable — and the count starts again.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateC
+   */
+  private followHighlight(): void {
+    const fn = this.state.function;
+    if (fn === this.occurrencesIn) return;
+    this.occurrencesIn = fn;
+    this.currentOccurrence = undefined;
+    this.cCaret = 0;
+    if (this.highlightedSymbol?.kind === "variable" && this.highlightedIn !== fn) {
+      this.highlightedSymbol = undefined;
+    }
+  }
+
+  /**
+   * Highlights every occurrence of `symbol` — in the C on screen and in the listing's rows — or
+   * clears the highlight.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.highlight
+   */
+  highlight(symbol: CodeSymbol | undefined): void {
+    if (sameSymbol(symbol, this.highlightedSymbol)) return;
+    this.highlightedSymbol = symbol;
+    this.highlightedIn = this.state.function;
+    this.currentOccurrence = undefined;
+    this.changed();
+  }
+
+  /**
+   * The occurrences of the highlighted symbol in the C on screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.highlightedRangesInC
+   */
+  highlightedRangesInC(): CRange[] {
+    const symbol = this.highlightedSymbol;
+    if (symbol === undefined) return [];
+    const shown = this.cText();
+    return shown.kind === "code" ? symbolRanges(symbol, shown.tokens, shown.text) : [];
+  }
+
+  /**
+   * The highlighted name's occurrences in the side on screen, in reading order.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.occurrences
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.listingOccurrences
+   */
+  occurrences(): CodeOccurrence[] {
+    if (this.highlightedSymbol === undefined) return [];
+    if (this.showsC) return this.highlightedRangesInC().map((range) => ({ range }));
+    return this.listing().flatMap((line, row) => line.highlighted.map((range) => ({ row, range })));
+  }
+
+  /**
+   * What the counter beside ASM and C says — "3 of 12", or "12" until the reader is at one of
+   * them — or nothing while no name is highlighted in the side on screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.drawOccurrenceBar
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.occurrenceCounterText
+   */
+  get occurrenceCounterText(): string | undefined {
+    if (this.highlightedSymbol === undefined) return undefined;
+    const count = this.occurrences().length;
+    if (count === 0) return undefined;
+    const current = this.currentOccurrence;
+    return current !== undefined && current < count
+      ? L("%1$@ of %2$@", `${current + 1}`, `${count}`)
+      : `${count}`;
+  }
+
+  /**
+   * Whether Find Next and Find Previous are the pane's: while a name is highlighted. With nothing
+   * highlighted they go on to the find in the dump.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.responds
+   */
+  get answersFindNext(): boolean {
+    return this.highlightedSymbol !== undefined;
+  }
+
+  /**
+   * Goes to the next (or the previous) occurrence of the highlighted name in the C or the listing
+   * on screen: selects it and flashes it. From the last it goes round to the first. With none
+   * current yet, the step starts from the place last clicked in the C, or the selected row.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.goToOccurrence
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.findNextMatch
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.findPreviousMatch
+   */
+  goToOccurrence(forward: boolean): void {
+    const all = this.occurrences();
+    if (all.length === 0) return;
+    const positions = this.showsC
+      ? all.map((each) => each.range.start)
+      : all.map((each) => each.row ?? 0);
+    const anchor = this.showsC
+      ? (this.cSelection?.start ?? this.cCaret)
+      : (this.state.selectedRow ?? -1);
+    const step = occurrenceStep(forward, this.currentOccurrence, positions, anchor);
+    const target = step === undefined ? undefined : all[step.index];
+    if (step === undefined || target === undefined) return;
+    this.currentOccurrence = step.index;
+    this.showOccurrence(target);
+    if (step.wrapped && all.length > 1) this.onWrapOccurrences?.(forward);
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.show */
+  private showOccurrence(occurrence: CodeOccurrence): void {
+    const kept = this.currentOccurrence;
+    if (occurrence.row !== undefined) {
+      const line = this.state.lines[occurrence.row];
+      if (line === undefined) return;
+      this.select(line.global);
+      this.notifyInstruction();
+      this.lastFlash = { kind: "row", row: occurrence.row, serial: ++this.flashes };
+    } else {
+      this.cSelection = occurrence.range;
+      this.lastFlash = { kind: "c", range: occurrence.range, serial: ++this.flashes };
+    }
+    this.currentOccurrence = kept;
+    this.changed();
+  }
+
+  /**
+   * A click in the C at `character`: on a name, it highlights the name's every occurrence;
+   * ⌘-click on a call goes there, on data selects its bytes, on a variable selects where it is
+   * declared. Says whether the click was taken as a move.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.selectDefinition
+   * @upstream-differs the popovers, the explanations, the callers of the signature's own name and
+   * the definitions the code index finds are the rest of the reader (G141)
+   */
+  // help: panel.code.highlight
+  clickC(character: number | undefined, jump: boolean): boolean {
+    const shown = this.cText();
+    const tokens = shown.kind === "code" ? shown.tokens : [];
+    const text = shown.kind === "code" ? shown.text : "";
+    const token =
+      character === undefined
+        ? undefined
+        : tokens
+            .filter((each) => each.start <= character && character < each.start + each.length)
+            .reduce<CodeToken | undefined>(
+              (least, each) => (least === undefined || each.length < least.length ? each : least),
+              undefined
+            );
+    if (character !== undefined) this.cCaret = character;
+    const link = token?.link;
+    if (token !== undefined && link !== undefined && jump) {
+      const range = { start: token.start, length: token.length };
+      if (link.kind === "function" && link.index === this.state.function) {
+        // The function's own name in its signature leads nowhere: it is the function open.
+        this.highlight({ kind: "target", link });
+        return true;
+      }
+      // A link to data selects its bytes and moves the code nowhere: no mark is left.
+      this.follow(link, false, link.kind === "bytes" ? undefined : range);
+      return true;
+    }
+    const clicked = token === undefined ? undefined : symbolOf(token, text);
+    this.highlight(clicked);
+    if (token !== undefined && clicked !== undefined) {
+      const at = this.highlightedRangesInC().findIndex((range) => range.start === token.start);
+      this.currentOccurrence = at < 0 ? undefined : at;
+      this.changed();
+    }
+    if (clicked?.kind === "variable" && jump) {
+      // The variable's first occurrence is where it is declared: the signature or the top.
+      const first = tokens.find((each) => sameSymbol(symbolOf(each, text), clicked));
+      if (first !== undefined) {
+        this.cSelection = { start: first.start, length: first.length };
+        this.changed();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * A click in the listing: on a reference, it highlights the instructions that refer to the same
+   * place; ⌘-click goes there. Anywhere else it clears the highlight. The row is selected either
+   * way.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickListing
+   */
+  clickListing(link: CodeLink | undefined, jump: boolean, line?: number): boolean {
+    if (link !== undefined && jump) {
+      // The row clicked is the place Back returns to, though the jump leaves before it is chosen.
+      if (line !== undefined && this.model.lines[line] !== undefined && line !== this.state.line) {
+        this.select(line);
+      }
+      this.follow(link);
+      return true;
+    }
+    this.highlight(link === undefined ? undefined : { kind: "target", link });
+    if (link !== undefined && line !== undefined) {
+      const row = this.state.lines.findIndex((each) => each.global === line);
+      const at = this.occurrences().findIndex((each) => each.row === row);
+      this.currentOccurrence = at < 0 ? undefined : at;
+      this.changed();
+    }
+    return false;
   }
 }

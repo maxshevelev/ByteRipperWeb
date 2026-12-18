@@ -10,8 +10,11 @@ import {
 } from "react";
 import { CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import type { CodeNodeKind } from "@/core/codeAnalysis/codeNodes";
-import type { CodeLink, CodeToken } from "@/core/codeAnalysis/codeSyntax";
+import type { CodeToken } from "@/core/codeAnalysis/codeSyntax";
+import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
+import { setFocusedCodePane } from "@/state/codeScreen";
+import { shortcutLabel } from "@/state/keyboardShortcuts";
 import {
   clampNavigatorWidth,
   keepFunctionOrder,
@@ -19,7 +22,7 @@ import {
   keepOnlyOpenWay,
   keptNavigatorWidth,
 } from "@/ui/code/codeNavigatorSettings";
-import type { CodeFlash, CodePaneController, CRange } from "@/ui/code/codePaneController";
+import type { CodeFlash, CodePaneController } from "@/ui/code/codePaneController";
 import {
   type FunctionGroup,
   type FunctionOrder,
@@ -214,9 +217,19 @@ export function CodePane({
   const [navigatorWidth, setNavigatorWidth] = useState(keptNavigatorWidth);
   const [showsDump, setShowsDump] = useState(true);
   const fn = controller.selectedFunction;
+  // A pane taken away is no longer the menus' target.
+  useEffect(() => () => setFocusedCodePane(undefined, controller), [controller]);
 
-  // Back and Forward from the keyboard, while the pane has it.
+  // Back and Forward from the keyboard, while the pane has it; Esc clears a highlighted name
+  // before it folds the panel.
   const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "Escape" && controller.highlightedSymbol !== undefined) {
+      // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.cancelOperation
+      controller.highlight(undefined);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
     if (event.key === "[") controller.goBack();
     else if (event.key === "]") controller.goForward();
@@ -231,6 +244,13 @@ export function CodePane({
       className="code-pane"
       style={{ "--code-navigator-width": `${navigatorWidth}px` } as React.CSSProperties}
       onKeyDown={onKeyDown}
+      onFocus={() => setFocusedCodePane(controller)}
+      onBlur={(event) => {
+        const to = event.relatedTarget;
+        // Focus gone to nothing — a menu of the window's — keeps the pane the menus' target.
+        if (to !== null && !event.currentTarget.contains(to))
+          setFocusedCodePane(undefined, controller);
+      }}
     >
       <CodeNavigator controller={controller} version={version} />
       <NavigatorDivider
@@ -280,6 +300,7 @@ export function CodePane({
                 ? controller.model.displayAddress(fn.entry)
                 : fn.name}
           </span>
+          <OccurrenceBar controller={controller} />
           <div className="code-mode">
             {[false, true].map((showsC) => (
               <button
@@ -660,6 +681,57 @@ function CodeNavigator({
   );
 }
 
+/**
+ * The counter beside the ASM/C switch: "3 of 12" and the two arrows, while a name is highlighted
+ * in the side on screen; "12" until the reader is at one of them.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.makeOccurrenceBar
+ * @upstream-differs the tooltips name the shortcuts this platform's menus give Find Next and Find
+ * Previous, in place of the ⌘G upstream's words spell
+ */
+function OccurrenceBar({ controller }: { readonly controller: CodePaneController }) {
+  const text = controller.occurrenceCounterText;
+  if (text === undefined) return null;
+  const tooltip = (words: string, upstream: string, command: string) => {
+    const shortcut = shortcutLabel(command);
+    return shortcut === undefined
+      ? words.replace(` (${upstream})`, "")
+      : words.replace(upstream, shortcut);
+  };
+  return (
+    // help: panel.code.occurrences
+    <div className="code-occurrences">
+      <span className="code-occurrences-count">{text}</span>
+      <button
+        type="button"
+        className="code-history-button"
+        aria-label={L("Previous Use")}
+        title={tooltip(
+          L("Go to the previous use of the highlighted name (⇧⌘G)"),
+          "⇧⌘G",
+          MenuCommandID.findPrevious
+        )}
+        onClick={() => controller.goToOccurrence(false)}
+      >
+        ⌃
+      </button>
+      <button
+        type="button"
+        className="code-history-button"
+        aria-label={L("Next Use")}
+        title={tooltip(
+          L("Go to the next use of the highlighted name (⌘G)"),
+          "⌘G",
+          MenuCommandID.findNext
+        )}
+        onClick={() => controller.goToOccurrence(true)}
+      >
+        ⌄
+      </button>
+    </div>
+  );
+}
+
 /** Keeps a scroller's height in step with its box. */
 function useHeight(element: React.RefObject<HTMLElement | null>): number {
   const [height, setHeight] = useState(400);
@@ -683,16 +755,19 @@ function revealLine(element: HTMLElement, line: number): void {
   }
 }
 
-/** The runs of a line, as spans: coloured by kind, a link followed with ⌘ or Ctrl. */
+/**
+ * The runs of a line, as spans: coloured by kind, a link followed with ⌘ or Ctrl, every run
+ * telling a click where in the text it is.
+ */
 function Segments({
   segments,
-  onFollow,
+  onPress,
 }: {
   readonly segments: readonly CodeSegment[];
-  readonly onFollow: (link: CodeLink, token: CRange) => void;
+  readonly onPress: (segment: CodeSegment, event: React.MouseEvent) => void;
 }) {
   return segments.map((segment) => (
-    // biome-ignore lint/a11y/noStaticElementInteractions: a link in code, followed with the pointer as in an editor
+    // biome-ignore lint/a11y/noStaticElementInteractions: a name in code, clicked as in an editor
     // biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard moves through the code by line
     <span
       key={segment.start}
@@ -702,17 +777,7 @@ function Segments({
       data-link={segment.link === undefined ? undefined : ""}
       data-spaced-comma={segment.spacedComma ? "" : undefined}
       data-marks={segment.marks.length === 0 ? undefined : segment.marks.join(" ")}
-      onClick={
-        segment.link === undefined
-          ? undefined
-          : (event) => {
-              const link = segment.link;
-              const token = segment.token;
-              if (!isJump(event) || link === undefined || token === undefined) return;
-              event.preventDefault();
-              onFollow(link, token);
-            }
-      }
+      onClick={(event) => onPress(segment, event)}
     >
       {segment.text}
     </span>
@@ -731,8 +796,8 @@ const flashMark = (flash: CodeFlash | undefined): CodeMark | undefined =>
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateC
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC
- * @upstream-differs a click without ⌘ marks nothing yet: the highlighting of a name and its
- * popover are G141's
+ * @upstream-differs a click highlights a name and goes no further: the popovers and the
+ * explanations are the rest of the reader (G141)
  */
 function CodeCText({
   controller,
@@ -764,6 +829,8 @@ function CodeCText({
   const selection = controller.cSelection;
   const marks: CodeMark[] = [];
   if (selection !== undefined) marks.push({ name: "selected", ...selection });
+  for (const range of controller.highlightedRangesInC())
+    marks.push({ name: "highlight", ...range });
   const flashed = flashMark(flash);
   if (flashed !== undefined) marks.push(flashed);
 
@@ -801,10 +868,14 @@ function CodeCText({
   }
   const first = Math.max(0, Math.floor(scrollTop / CODE_LINE) - OVERSCAN);
   const last = Math.min(starts.length, Math.ceil((scrollTop + height) / CODE_LINE) + OVERSCAN);
-  const follow = (link: CodeLink, token: CRange) =>
-    // A link to data selects its bytes and moves the code nowhere: Back has no mark to return to.
-    controller.follow(link, false, link.kind === "bytes" ? undefined : token);
+  // A click on a name highlights it; with ⌘ or Ctrl it goes where the name leads.
+  const press = (segment: CodeSegment, event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (controller.clickC(segment.start, isJump(event))) event.preventDefault();
+  };
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a click in the code, as in an editor
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc clears the highlight from the keyboard
     <div
       ref={scroller}
       className="code-c"
@@ -812,6 +883,8 @@ function CodeCText({
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the code is read with the keyboard
       tabIndex={0}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      // A click past the end of a line is on no name: it clears the highlight.
+      onClick={(event) => controller.clickC(undefined, isJump(event))}
     >
       <div
         className="code-c-spacer"
@@ -832,7 +905,7 @@ function CodeCText({
             >
               <Segments
                 segments={lineSegments(text, start, end, tokens, marks, true)}
-                onFollow={follow}
+                onPress={press}
               />
             </div>
           );
@@ -935,13 +1008,23 @@ function CodeListing({
               data-flash={flashed ? "" : undefined}
               style={{ top: index * CODE_LINE }}
               onClick={(event) => {
-                if (isJump(event)) return;
+                if (controller.clickListing(undefined, isJump(event), row.global)) return;
                 move(index);
               }}
             >
               <Segments
-                segments={lineSegments(row.text, 0, row.text.length, row.tokens as CodeToken[])}
-                onFollow={(link) => controller.follow(link)}
+                segments={lineSegments(
+                  row.text,
+                  0,
+                  row.text.length,
+                  row.tokens as CodeToken[],
+                  row.highlighted.map((range) => ({ name: "highlight", ...range }))
+                )}
+                onPress={(segment, event) => {
+                  event.stopPropagation();
+                  if (controller.clickListing(segment.link, isJump(event), row.global)) return;
+                  move(index);
+                }}
               />
             </div>
           );

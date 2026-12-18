@@ -2184,3 +2184,9 @@
 /* The Code panel's pane, the web's own words (web-only): the names a screen reader gives the Functions list and the listing, which upstream's tables take from AppKit. */
 "Functions" = "Функції";
 "Instructions" = "Інструкції";
+
+/* A highlighted name's occurrences in the Code panel (CodePaneView+Names, M14 stage 8a, G141), copied word for word from upstream; the pane writes this platform's shortcut in place of the chord. */
+"Previous Use" = "Попереднє використання";
+"Next Use" = "Наступне використання";
+"Go to the previous use of the highlighted name (⇧⌘G)" = "Перейти до попереднього використання підсвіченого імені (⇧⌘G)";
+"Go to the next use of the highlighted name (⌘G)" = "Перейти до наступного використання підсвіченого імені (⌘G)";

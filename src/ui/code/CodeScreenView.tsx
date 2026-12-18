@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
 import { type CodeScreen, readCodeScreenFrom } from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
+import { showWrapNotice } from "@/state/noticeStore";
 import type { PaneId } from "@/state/workspaceStore";
 import { publishZones } from "@/state/zoneStore";
 import { codeAnalyses } from "@/tools/codeAnalysisSource";
@@ -58,6 +59,9 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
     screen.kept,
     { order: keptFunctionOrder(), onlyOpenWay: keptOnlyOpenWay() }
   );
+  // A step through a name's occurrences that went round shows the plate a wrapped search shows.
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  pane.onWrapOccurrences = (forward) => showWrapNotice(forward ? "forward" : "backward");
   pane.present(screen.kept);
   readCodeScreenFrom(screen, () => pane.record());
   panes.set(screen, pane);

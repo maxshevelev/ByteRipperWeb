@@ -2185,3 +2185,9 @@
 /* The Code panel's pane, the web's own words (web-only): the names a screen reader gives the Functions list and the listing, which upstream's tables take from AppKit. */
 "Functions" = "Funktionen";
 "Instructions" = "Befehle";
+
+/* A highlighted name's occurrences in the Code panel (CodePaneView+Names, M14 stage 8a, G141), copied word for word from upstream; the pane writes this platform's shortcut in place of the chord. */
+"Previous Use" = "Vorherige Stelle";
+"Next Use" = "Nächste Stelle";
+"Go to the previous use of the highlighted name (⇧⌘G)" = "Zur vorherigen Stelle des hervorgehobenen Namens (⇧⌘G)";
+"Go to the next use of the highlighted name (⌘G)" = "Zur nächsten Stelle des hervorgehobenen Namens (⌘G)";

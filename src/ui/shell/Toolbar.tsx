@@ -18,6 +18,7 @@ import { agentService } from "@/state/agent/agentService";
 import { editBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarkAt, bookmarksStore, marksFor } from "@/state/bookmarksStore";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
+import { codeFindSteps } from "@/state/codeScreen";
 import { showCpuidLookup } from "@/state/cpuidLookupStore";
 import { diffStore } from "@/state/diffStore";
 import { editStore, noteDocumentChanged } from "@/state/editStore";
@@ -668,13 +669,22 @@ export function Toolbar({
       label: L("Find Next"),
       ...bound(MenuCommandID.findNext),
       disabled: active === undefined,
-      onSelect: () => stepSearch("forward"),
+      // While a name is highlighted in the code pane that has the keyboard, its occurrences.
+      onSelect: () => {
+        const code = codeFindSteps();
+        if (code !== undefined) code.goToOccurrence(true);
+        else stepSearch("forward");
+      },
     },
     {
       label: L("Find Previous"),
       ...bound(MenuCommandID.findPrevious),
       disabled: active === undefined,
-      onSelect: () => stepSearch("backward"),
+      onSelect: () => {
+        const code = codeFindSteps();
+        if (code !== undefined) code.goToOccurrence(false);
+        else stepSearch("backward");
+      },
     },
     {
       // help: menu.edit.go-to
