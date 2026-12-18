@@ -167,8 +167,10 @@ Relationship to ByteRipper:
 - The macOS repository is the reference implementation and the source of truth
   for firmware knowledge. A parser fix belongs there first.
 - `Skills/port-from-byteripper/` reports what changed upstream since the commit
-  in `PORT_STATE.json`, mapped onto this repository through
-  `Skills/port-from-byteripper/reference/module-map.json`.
+  in `PORT_STATE.json`, mapped onto this repository through the module map,
+  `Skills/port-from-byteripper/reference/module-map/` — one file per module,
+  read and edited through `Skills/port-from-byteripper/scripts/module_map.py`
+  rather than by hand.
 - The clone is found at `../ByteRipper` or via `$BYTERIPPER_REPO`.
 - Keep the module map current as part of doing the work. A stale map makes every
   future run lie.

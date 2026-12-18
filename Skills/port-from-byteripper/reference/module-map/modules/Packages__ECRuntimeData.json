@@ -1,0 +1,24 @@
+{
+  "swift": "Packages/ECRuntimeData",
+  "web": [
+    "src/firmware/ecRuntimeData",
+    "src/firmware/testing/ecImages.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "What an EC wrote in its own flash, read from a chip read with no analysis (upstream 03870f1b): the run-time data of the Lenovo Legion NM-D562, NM-D563 and NM-D711 firmwares, the board told by the module's SHA-256 or, for a build no review has seen, by NM-D711's event-log routine in its code; the event codes' meanings per board; and the report the UEFI detail draws. The report takes the language as upstream's does and says its words through LIn, so a test asks for English whatever the app speaks. Every one of upstream's tests; the real chip reads come from the folder EC_CHIP_READS names and skip without it."
+  ],
+  "files": {
+    "Packages/ECRuntimeData/Sources/ECRuntimeData/ECEventTable.swift": "src/firmware/ecRuntimeData/ecEventTable.ts",
+    "Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeData.swift": "src/firmware/ecRuntimeData/ecRuntimeData.ts",
+    "Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift": "src/firmware/ecRuntimeData/ecRuntimeReport.ts",
+    "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift": [
+      "src/firmware/ecRuntimeData/ecRuntimeData.test.ts",
+      "src/firmware/testing/ecImages.ts"
+    ]
+  },
+  "unported": {
+    "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift#ECRuntimeDataTests.Layout": "n/a — test scaffolding: an import alias here",
+    "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift#ECRuntimeDataTests.d562": "n/a — test scaffolding: the constant is imported"
+  }
+}

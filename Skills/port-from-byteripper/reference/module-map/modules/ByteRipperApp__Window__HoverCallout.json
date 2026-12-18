@@ -1,0 +1,41 @@
+{
+  "swift": "ByteRipperApp/Window/HoverCallout",
+  "web": [
+    "src/ui/callout/hoverCalloutGeometry.ts",
+    "src/ui/callout/HoverCallout.tsx"
+  ],
+  "status": "ported",
+  "note": [
+    "The capsule that names what the pointer is on — a bookmark's mark in the dump or on the minimap, a segment piece or a cut, a zone's bracket, a note's outline — the moment the pointer reaches it, in place of the browser's `title` tooltip, whose wait is as fixed as the system tooltip's upstream. The placement is pure and tested (hoverCalloutGeometry.ts: capsuleFrame, opensRight, aroundPointer); the component is a fixed element in a portal over the page, measured and placed before the frame is painted, with the glyph as inline SVG. It is a transient overlay, not a panel of the fragment dock: no pill, no focus, no clicks. Its users are HexPane (hexPointer.ts: hexHover, noteContour) and MinimapPanel (minimapHover.ts), each hiding it on the events after which it would be wrong."
+  ],
+  "files": {
+    "ByteRipperApp/Window/HoverCallout.swift": [
+      "src/ui/callout/hoverCalloutGeometry.ts",
+      "src/ui/callout/HoverCallout.tsx"
+    ],
+    "ByteRipperTests/HoverCalloutTests.swift": [
+      "src/ui/callout/hoverCalloutGeometry.test.ts",
+      "src/ui/pane/hexPointer.test.ts"
+    ]
+  },
+  "unported": {
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.attributes": "n/a — the text's font and wrapping are the stylesheet's (.hover-callout-text in src/app/app.css), which the anchor check does not read",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.textSize": "n/a — the browser lays the words out and the component measures the capsule it made",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.shadowMargin": "n/a — a CSS box-shadow is drawn outside the box without room being made for it",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.wash": "n/a — the lifted grey is a theme token (--callout-fill in src/ui/theme/theme.css), which the anchor check does not read",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.rim": "n/a — the edge is a theme token (--callout-rim in src/ui/theme/theme.css), which the anchor check does not read",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.isShowing": "n/a — a test seam: whether the element is in the page",
+    "ByteRipperTests/HoverCalloutTests.swift#HoverCalloutTests.testTheCalloutGoesWithEveryEventThatWouldMakeItWrong": "later — an app flow test (G24): the events that take the callout away are HexPane's — the pointer leaving, a scroll, a press, an edit, the bookmarks or notes changing, the window losing the focus — and the port has no component test to drive them; what it says and where is hexPointer.test.ts",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.maskImage": "n/a — a CSS border-radius",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.material": "n/a — AppKit's visual effect material; the ground is a theme token",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.content": "n/a — AppKit's subview; the element's children",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.observedWindow": "n/a — AppKit's key-window observation; observeKey's blur listener has no state",
+    "ByteRipperApp/Window/HoverCallout.swift#HoverCallout.resignKeyObserver": "n/a — AppKit's key-window observation; observeKey's blur listener has no state",
+    "ByteRipperApp/Window/HoverCallout.swift#CalloutContentView.text": "n/a — AppKit's drawing view: the capsule is an element, its glyph CalloutGlyph",
+    "ByteRipperApp/Window/HoverCallout.swift#CalloutContentView.mark": "n/a — AppKit's drawing view: the capsule is an element, its glyph CalloutGlyph",
+    "ByteRipperApp/Window/HoverCallout.swift#CalloutContentView.radius": "n/a — AppKit's drawing view: the capsule is an element, its glyph CalloutGlyph",
+    "ByteRipperApp/Window/HoverCallout.swift#CalloutContentView.isFlipped": "n/a — AppKit's drawing view: the capsule is an element, its glyph CalloutGlyph",
+    "ByteRipperApp/Window/HoverCallout.swift#CalloutContentView.hitTest": "n/a — AppKit's drawing view: the capsule is an element, its glyph CalloutGlyph",
+    "ByteRipperApp/Window/HoverCallout.swift#CalloutContentView.draw": "n/a — AppKit's drawing view: the capsule is an element, its glyph CalloutGlyph"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "swift": "Skills/",
+  "web": [
+    "Skills/"
+  ],
+  "status": "planned",
+  "note": [
+    "Data-refresh skills (GUIDs, NVRAM types, ME databases) have counterparts here, driven by CI rather than by hand."
+  ]
+}

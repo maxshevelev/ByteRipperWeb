@@ -1,0 +1,22 @@
+{
+  "swift": "Packages/AppPalette",
+  "web": [
+    "src/ui/theme"
+  ],
+  "status": "ported",
+  "note": [
+    "Colours. A change here is usually a CSS-variable change there."
+  ],
+  "unported": {
+    "Packages/AppPalette/Sources/AppPalette/PaletteColor.swift#*": "n/a — the palette is CSS custom properties in src/ui/theme/theme.css, which the anchor check does not read",
+    "Packages/AppPalette/Sources/AppPalette/Palette+Generated.swift#*": "n/a — the palette is CSS custom properties in src/ui/theme/theme.css, which the anchor check does not read",
+    "Packages/AppPalette/Sources/AppPalette/SemanticColors.swift#SemanticColors*": "n/a — the palette is CSS custom properties in src/ui/theme/theme.css, which the anchor check does not read",
+    "Packages/AppPalette/Sources/AppPalette/SemanticColors.swift#*.Sets": "n/a — the palette is CSS custom properties in src/ui/theme/theme.css, which the anchor check does not read",
+    "Packages/AppPalette/Sources/AppPalette/SemanticColors.swift#RowMarks*": "n/a — the three colours a row mark reserves are CSS custom properties (--row-mark-ibb, --row-mark-firmware, --row-mark-decompressed) in src/ui/theme/theme.css, which the anchor check does not read; src/tools/toolRowMarkStyle.ts says which mark takes which",
+    "Packages/AppPalette/Tests/AppPaletteTests/SemanticColorsTests.swift#*": "n/a — the palette is CSS custom properties in src/ui/theme/theme.css, which the anchor check does not read"
+  },
+  "files": {
+    "Packages/AppPalette/Sources/AppPalette/SemanticColors.swift": "src/ui/theme/hexColors.ts",
+    "Packages/AppPalette/Sources/AppPalette/TintedSymbol.swift": "src/ui/theme/TintedSymbol.tsx"
+  }
+}

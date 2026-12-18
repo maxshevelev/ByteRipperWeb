@@ -1,0 +1,10 @@
+{
+  "swift": "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests",
+  "web": [
+    "src/tools/uefi"
+  ],
+  "status": "planned",
+  "note": [
+    "Tests of UEFIECRuntimeDetail (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+  ]
+}

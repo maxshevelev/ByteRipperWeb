@@ -1,0 +1,40 @@
+{
+  "swift": "ByteRipperApp/Minimap",
+  "web": [
+    "src/render/minimap",
+    "src/ui/minimap",
+    "src/state/minimapStore.ts",
+    "src/workers/minimap.worker.ts"
+  ],
+  "status": "in-progress",
+  "note": [
+    "The geometry is split in two, as upstream's own MINIMAP_LAYERS_IDEA.md recommends building first: minimapGeometry.ts is the byte-to-pixel axis and minimapLayout.ts the horizontal one — the margins, the strip, the gutter and what is left for the dump, per map. Every layer reads the layout rather than deriving its own margins."
+  ],
+  "files": {
+    "OverviewBinning.swift": "src/render/minimap/overviewBinning.ts",
+    "MinimapView.swift": [
+      "src/render/minimap/minimapRenderer.ts",
+      "src/render/minimap/minimapClick.ts"
+    ],
+    "MinimapPanelView.swift": "src/ui/minimap/MinimapPanel.tsx",
+    "ByteRipperApp/Minimap/OverviewBinning.swift": "src/render/minimap/overviewBinning.ts"
+  },
+  "unported": {
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.CellState.insignificant": "n/a — object literals",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.CellState.significant": "n/a — object literals",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.CellState.init": "n/a — object literals",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.lastRepaintRequest": "n/a — a test seam over AppKit's repaint",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.repaintRequests": "n/a — a test seam over AppKit's repaint",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.standInDraws": "n/a — a test seam over AppKit's repaint",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.isFlipped": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.updateTrackingAreas": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.viewWillMove": "n/a — a map that is put away unmounts its callout with it; there is no window for it to move out of",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.viewDidHide": "n/a — a map that is put away unmounts its callout with it",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.geometrySettleDelay": "n/a — the old picture is stretched by CSS; there is no settle timer",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.accessibility*": "n/a — what a screen reader is told about the minimap was dropped by the owner (2026-10-07; GAPS §2.1, G23): a workshop tool read by eye; the canvas keeps a fixed aria-label",
+    "ByteRipperApp/Minimap/MinimapView.swift#MinimapView.isAccessibilityElement": "n/a — what a screen reader is told about the minimap was dropped by the owner (2026-10-07; GAPS §2.1, G23): a workshop tool read by eye; the canvas keeps a fixed aria-label",
+    "ByteRipperApp/Minimap/MinimapPanelView.swift#MinimapPanelView.init": "n/a — a component",
+    "ByteRipperApp/Minimap/MinimapPanelView.swift#MinimapPanelView.layout": "n/a — CSS lays the panel out",
+    "ByteRipperApp/Minimap/MinimapPanelView.swift#MinimapPanelView.minimumMapHeight": "n/a — CSS lays the panel out"
+  }
+}

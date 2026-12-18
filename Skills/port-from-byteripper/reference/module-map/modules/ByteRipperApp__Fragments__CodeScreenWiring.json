@@ -1,0 +1,14 @@
+{
+  "swift": "ByteRipperApp/Fragments/CodeScreenWiring",
+  "web": [
+    "src/state/codeScreen.ts",
+    "src/state/openLinkedPart.ts",
+    "src/ui/code"
+  ],
+  "status": "in-progress",
+  "note": [
+    "The Code screen in a fragment panel (G139, G140). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md).",
+    "Ported as of stage 6 (G139): the panel itself — PanelContent and CodeScreen as src/state/codeScreen.ts (PanelCode: the screen, or the record held where it cannot be shown, which upstream keeps as heldCodeScreens), its Code badge (CodeBadge), opened over its parent by openCodePart (src/state/openLinkedPart.ts; FragmentPanels.openCode/codePanel, MainViewController.openCode/installCodeScreen) through the tools' seam (CodePartOpening, ToolContext.openCode) from UEFICodeOpening (src/tools/uefi/uefiCodeOpening.ts), its bytes a ReadOnlyPartCodec part shown by the existing part view; carried between tabs and windows as its CodeScreenState record and read again from the store (paneTransfer.ts, adoptPanel/adoptCopy); written down as optional fields of a fragment and of a tab (FragmentState.code, TabState.code) and put back by a relaunch at the latest reading the store holds (restoredCodeScreen), with codeNotRestored where it cannot be read.",
+    "A browser keeps the record without a word and shows the part's bytes. The code pane that draws the screen — the functions, the listing, the C, the reader's choices — is G140; src/ui/code is where it goes."
+  ]
+}

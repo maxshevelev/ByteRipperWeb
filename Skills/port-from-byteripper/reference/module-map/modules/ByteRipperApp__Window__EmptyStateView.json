@@ -1,0 +1,33 @@
+{
+  "swift": "ByteRipperApp/Window/EmptyStateView",
+  "web": [
+    "src/ui/shell/EmptyState.tsx"
+  ],
+  "status": "ported",
+  "note": [
+    "The landing screen as upstream's: the plus.viewfinder icon as the Open File button, a third of the viewport's shorter side capped at 400, the Drop files here headline and the two-file hint, and the workspace's bookmarks under them — a counted heading and a read-only list of addresses and names in the bookmark colour. The window takes the drop and the view is outlined while files are over it; pane drops are D11's. The tab title is upstream's windowTitle. The picture and the headline share one grey and not the bar's own: EmptyStateColors.icon, a CSS custom property (--empty-state-icon) deliberately fainter than a notice's, because an empty window is waiting rather than reporting (G42)."
+  ],
+  "unported": {
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.draggedPaneIsCopying": "n/a — whether a pane drag copies is held once, in `paneDragStore`, for every target",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.bookmarkListHeightsForTesting": "n/a — a test seam",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.bookmarkRowsForTesting": "n/a — a test seam",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.bookmarkHeadingForTesting": "n/a — a test seam",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.isShowingBookmarksForTesting": "n/a — a test seam",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.bookmarkAddressColorForTesting": "n/a — a test seam",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.releaseNotesForTesting": "n/a — a test seam",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.isShowingReleaseNotesForTesting": "n/a — a test seam",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.bookmarkScrollWidthForTesting": "n/a — a test seam",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.releaseNotesWidthForTesting": "n/a — a test seam",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.clickRecentRowForTesting": "n/a — test scaffolding",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.isShowingRecentFilesForTesting": "n/a — test scaffolding",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.recentListWidthForTesting": "n/a — test scaffolding",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.recentRowsForTesting": "n/a — test scaffolding",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.fittingWindowHeight": "n/a — the browser owns the window's size; nothing is sized to fit the landing screen",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.launchMargin": "n/a — the browser owns the window's size; nothing is sized to fit the landing screen",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.onContentHeightChange": "n/a — the browser owns the window's size; nothing is sized to fit the landing screen",
+    "ByteRipperApp/Window/EmptyStateView.swift#EmptyStateView.visibleContentFrameForTesting": "n/a — a test seam"
+  },
+  "files": {
+    "ByteRipperApp/Window/EmptyStateView.swift": ""
+  }
+}

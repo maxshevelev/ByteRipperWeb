@@ -1,0 +1,15 @@
+{
+  "swift": "ByteRipperApp/Window/AppTabWindow",
+  "web": [
+    "src/ui/shell/toolbarModel.ts",
+    "src/ui/shell/Toolbar.tsx",
+    "src/app/OwnWindow.tsx",
+    "desktop/windows.cjs",
+    "desktop/tabs.cjs",
+    "desktop/tabstrip.html"
+  ],
+  "status": "in-progress",
+  "note": [
+    "The app's tabs — Annotations, Agent, Intel CPUID Lookup — beside the dumps in the desktop shell (the owner's decisions, 2026-12-09): one of each, the dumps' toolbar with what acts on a dump disabled (AppTabToolbar), their pictures on the strip. In a browser they are panels of the dock. Their places in the workspace, and the title in the toolbar while one stands alone, are G130."
+  ]
+}

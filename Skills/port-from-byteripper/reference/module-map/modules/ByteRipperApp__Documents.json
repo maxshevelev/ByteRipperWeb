@@ -1,0 +1,74 @@
+{
+  "swift": "ByteRipperApp/Documents",
+  "web": [
+    "src/core/document",
+    "src/platform/files",
+    "src/state/recentFilesStore.ts",
+    "src/ui/dialogs",
+    "src/state/openPlacement.ts",
+    "src/state/workspaceStore.ts"
+  ],
+  "status": "in-progress",
+  "note": [
+    "File access diverges hardest here: security-scoped bookmarks become IndexedDB handles. src/platform/files carries the capability detection and the open and drop paths as of M2, the save path as of M4, and as of M7 the segment sinks: a picked directory (staged under temporary names and renamed into place, upstream's shape) or a ZIP built in the page, since only Chromium has a directory picker (D7). The ZIP writer is ours — the format's writing half is four records and a CRC, and the compression is the platform's own CompressionStream, so a library would be a dependency for the part already in the browser. SheetControllers' sheets are src/ui/dialogs over the browser's <dialog>: Select Block is across, with its inclusive End converted to the internal half-open range at the edge."
+  ],
+  "files": {
+    "SheetControllers.swift": [
+      "src/ui/dialogs/SelectBlockDialog.tsx",
+      "src/ui/dialogs/GoToDialog.tsx",
+      "src/ui/dialogs/FillDialog.tsx"
+    ],
+    "ByteRipperApp/Documents/DocumentOrigin.swift": "",
+    "ByteRipperApp/Documents/DuplicateName.swift": "",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift": "",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift": "",
+    "ByteRipperApp/Documents/OpenPlacement.swift": [
+      "src/state/openPlacement.ts",
+      "src/state/workspaceStore.ts"
+    ],
+    "ByteRipperApp/Documents/PaneName.swift": "",
+    "ByteRipperApp/Documents/SandboxBookmarkStore.swift": "",
+    "ByteRipperApp/Documents/DocumentPartReader.swift": "src/state/documentPartReader.ts"
+  },
+  "unported": {
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.messageText": "n/a — each dialog lays out its own form inside Dialog",
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.buttonRow": "n/a — each dialog lays out its own form inside Dialog",
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.init": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.loadView": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.viewDidAppear": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.firstField": "n/a — each dialog focuses its first field",
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.fieldLabelWidth": "n/a — CSS lays it out",
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.fieldRowSpacing": "n/a — CSS lays it out",
+    "ByteRipperApp/Documents/SheetControllers.swift#SelectBlockSheetController.init": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Documents/SheetControllers.swift#SelectBlockSheetController.loadView": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Documents/SheetControllers.swift#SelectBlockSheetController.firstField": "n/a — each dialog focuses its first field",
+    "ByteRipperApp/Documents/SheetControllers.swift#FillSheetController.init": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Documents/SheetControllers.swift#FillSheetController.loadView": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Documents/SheetControllers.swift#FillSheetController.firstField": "n/a — each dialog focuses its first field",
+    "ByteRipperApp/Documents/SheetControllers.swift#FindHistoryStore.defaults": "n/a — UserDefaults",
+    "ByteRipperApp/Documents/DuplicateName.swift#DuplicateName.split": "n/a — copyName needs no helpers",
+    "ByteRipperApp/Documents/DuplicateName.swift#DuplicateName.seriesStart": "n/a — copyName needs no helpers",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.debounceInterval": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.onChange": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.source": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.debounceWorkItem": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.queue": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.init": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.deinit": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.rebind": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.stop": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.start": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/FileChangeWatcher.swift#FileChangeWatcher.scheduleNotify": "n/a — a browser cannot watch a file on disk for changes",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.Entry": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.Entry.controller": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.entries": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.register": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.location": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.controllers": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.compact": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.cancelButton": "n/a — an AppKit sheet's button; the web's dialogs own theirs",
+    "ByteRipperApp/Documents/HandedFilesBatch.swift#HandedFilesBatch*": "n/a — the desktop shell's main process (desktop/handedFiles.cjs, `handedFilesBatch`), outside src/, which the anchor check reads; tested in desktop/test/handedFiles.test.cjs",
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.viewDidLoad": "n/a — AppKit view plumbing: a sheet's starting width; CSS lays the dialog out"
+  }
+}

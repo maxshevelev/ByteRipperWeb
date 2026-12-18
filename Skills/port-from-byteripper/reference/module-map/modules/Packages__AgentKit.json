@@ -1,0 +1,56 @@
+{
+  "swift": "Packages/AgentKit",
+  "web": [
+    "src/core/agent"
+  ],
+  "status": "in-progress",
+  "note": [
+    "The Model Context Protocol in both eras (D16, Design/PORT_AGENT.md): JSON values and framing, the connection that serves a client's lines, tools and their arguments, the answer bound and pages. Pure TypeScript under src/core, so a test drives a whole conversation as lines; the transport is the Electron shell's (desktop/), not a class here. A tool's cancellation is a CancelSignal of its own, since AbortSignal is a DOM global."
+  ],
+  "files": {
+    "Sources/AgentKit/JSONValue.swift": "src/core/agent/json.ts",
+    "Sources/AgentKit/LineFramer.swift": "src/core/agent/lineFramer.ts",
+    "Sources/AgentKit/MCPProtocol.swift": "src/core/agent/mcpProtocol.ts",
+    "Sources/AgentKit/AgentTool.swift": "src/core/agent/agentTool.ts",
+    "Sources/AgentKit/AgentArguments.swift": "src/core/agent/agentArguments.ts",
+    "Sources/AgentKit/AgentBytes.swift": "src/core/agent/agentBytes.ts",
+    "Sources/AgentKit/AgentConnection.swift": "src/core/agent/agentConnection.ts",
+    "Sources/AgentKit/AgentServer.swift": "src/core/agent/agentServer.ts",
+    "Sources/AgentKit/AgentPage.swift": "src/core/agent/agentPage.ts",
+    "Sources/AgentKit/AgentEndpoint.swift": "src/core/agent/agentEndpoint.ts",
+    "Sources/AgentKit/RelayStandIn.swift": "desktop/relayStandIn.cjs",
+    "Tests/AgentKitTests/RelayStandInTests.swift": "desktop/test/relayStandIn.test.cjs",
+    "Tests/AgentKitTests/JSONValueTests.swift": "src/core/agent/json.test.ts",
+    "Tests/AgentKitTests/LineFramerTests.swift": "src/core/agent/lineFramer.test.ts",
+    "Tests/AgentKitTests/AgentArgumentsTests.swift": "src/core/agent/agentArguments.test.ts",
+    "Tests/AgentKitTests/AgentPageTests.swift": "src/core/agent/agentPage.test.ts",
+    "Tests/AgentKitTests/AgentConnectionTests.swift": "src/core/agent/agentConnection.test.ts",
+    "Tests/AgentKitTests/RecordedClientTests.swift": "src/core/agent/recordedClient.test.ts"
+  },
+  "unported": {
+    "Packages/AgentKit/Sources/AgentKit/UnixSocket.swift#*": "n/a — the socket is the shell's: Node's net module, a named pipe on Windows (desktop/main.cjs)",
+    "Packages/AgentKit/Tests/AgentKitTests/UnixSocketTests.swift#*": "n/a — tests UnixSocket",
+    "Packages/AgentKit/Sources/AgentKit/AgentContent.swift#*": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+    "Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentServer.content": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+    "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.pending": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+    "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.startContent": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+    "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.answer": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+    "Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.finishContent": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+    "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testALegacyClientIsToldOfPromptsAndResourcesAndReadsThem": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+    "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAModernClientDiscoversPromptsAndResourcesAndMayKeepTheLists": "later — the code-analysis client, desktop shell only (G143): prompts and resources, which only the review kit the server hands out fills",
+    "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAServerWithoutContentHasNoPromptsAndNoResources": "n/a — a server without content is the only kind here, and a prompts or resources request is an unknown method to it, as to any",
+    "Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#Kit*": "n/a — the prompts-and-resources fixture",
+    "Packages/AgentKit/Sources/AgentKit/RelayStandIn.swift#RelayStandIn.Lists*": "n/a — the app offers the tools list alone, so the stand-in has one list and no set of them",
+    "Packages/AgentKit/Sources/AgentKit/RelayStandIn.swift#RelayStandIn.encodedLine": "n/a — `JSON.stringify` and a newline, inline",
+    "Packages/AgentKit/Sources/AgentKit/AgentEndpoint.swift#AgentEndpoint.socketPath": "n/a — the path is the shell's (desktop/agent-endpoint.cjs): a named pipe on Windows",
+    "Packages/AgentKit/Sources/AgentKit/AgentEndpoint.swift#AgentEndpoint.launchesApp": "n/a — read by the relay, which is the shell's (desktop/agent-endpoint.cjs, launchesApp)",
+    "Packages/AgentKit/Sources/AgentKit/AgentBytes.swift#AgentBytes.shown": "@web-only name",
+    "Packages/AgentKit/Package.swift#*": "n/a — SwiftPM manifest",
+    "Packages/AgentKit/Sources/AgentKit/AgentEndpoint.swift#AgentEndpoint.relayName": "n/a — the shell keeps no installed copy of the relay beside the endpoint (AgentRelayInstall is n/a): its helper is the app's own executable run as Node over relay.cjs, the whole Electron runtime, and the path an installed build hands out is its install folder, which the setup updates in place",
+    "Packages/AgentKit/Sources/AgentKit/AgentEndpoint.swift#AgentEndpoint.relayPath": "n/a — the shell keeps no installed copy of the relay beside the endpoint (AgentRelayInstall is n/a): its helper is the app's own executable run as Node over relay.cjs, the whole Electron runtime, and the path an installed build hands out is its install folder, which the setup updates in place",
+    "Packages/AgentKit/Sources/AgentKit/AgentEndpoint.swift#AgentEndpoint.appRecordName": "n/a — the shell keeps no installed copy of the relay beside the endpoint (AgentRelayInstall is n/a): its helper is the app's own executable run as Node over relay.cjs, the whole Electron runtime, and the path an installed build hands out is its install folder, which the setup updates in place",
+    "Packages/AgentKit/Sources/AgentKit/AgentEndpoint.swift#AgentEndpoint.appRecordPath": "n/a — the shell keeps no installed copy of the relay beside the endpoint (AgentRelayInstall is n/a): its helper is the app's own executable run as Node over relay.cjs, the whole Electron runtime, and the path an installed build hands out is its install folder, which the setup updates in place",
+    "Packages/AgentKit/Sources/AgentKit/AgentEndpoint.swift#AgentEndpoint.folder": "n/a — the folder the installed relay and its app record live in, beside the socket; the shell keeps no installed copy of the relay beside the endpoint (AgentRelayInstall is n/a): its helper is the app's own executable run as Node over relay.cjs, the whole Electron runtime, and the path an installed build hands out is its install folder, which the setup updates in place, and on Windows the endpoint is a named pipe, which has no folder",
+    "Packages/AgentKit/Tests/AgentKitTests/AgentEndpointTests.swift#*": "n/a — tests relayPath, folder and appRecordPath, which are n/a; that BYTERIPPER_AGENT_SOCKET names the endpoint itself, file name and all, is the shell's (desktop/agent-endpoint.cjs), tested in desktop/test/agent.test.cjs"
+  }
+}

@@ -2,8 +2,8 @@
 """Report what changed in ByteRipper since the last commit considered here.
 
 Reads PORT_STATE.json for the baseline commit, asks a ByteRipper clone for the
-commits after it, and maps every touched path through
-reference/module-map.json onto the files of this repository.
+commits after it, and maps every touched path through the module map
+(reference/module-map/, read by module_map.py) onto the files of this repository.
 
 Deterministic and read-only: it prints a report and changes nothing unless
 --set-base is passed, which rewrites PORT_STATE.json and nothing else.
@@ -20,9 +20,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from module_map import classify, load_map  # noqa: E402,F401  (check_anchors takes them from here too)
+
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = SKILL_DIR.parent.parent
-MAP_PATH = SKILL_DIR / "reference" / "module-map.json"
 STATE_PATH = REPO_ROOT / "PORT_STATE.json"
 
 REC = "\x01"  # record separator inside git's --format
@@ -69,27 +71,6 @@ def load_state() -> dict:
     if not STATE_PATH.exists():
         fail(f"{STATE_PATH.name} is missing; the skill needs a baseline commit.")
     return json.loads(STATE_PATH.read_text())
-
-
-def load_map() -> dict:
-    return json.loads(MAP_PATH.read_text())
-
-
-def classify(path: str, mapping: dict) -> tuple[str, dict | None]:
-    """Return ('not-applicable'|'mapped'|'unmapped', entry)."""
-    for rule in mapping["notApplicable"]:
-        if path.startswith(rule["prefix"]):
-            return "not-applicable", rule
-
-    best: dict | None = None
-    for module in mapping["modules"]:
-        prefix = module["swift"]
-        if path == prefix or path.startswith(prefix.rstrip("/") + "/") or path.startswith(prefix):
-            if best is None or len(module["swift"]) > len(best["swift"]):
-                best = module
-    if best is not None:
-        return "mapped", best
-    return "unmapped", None
 
 
 def read_commits(repo: Path, base: str, head: str) -> list[dict]:
@@ -195,8 +176,9 @@ def print_markdown(state: dict, repo: Path, head: str, commits: list[dict], repo
 
     if report["unmapped"]:
         print("## Unmapped paths\n")
-        print("Changed upstream with no entry in `reference/module-map.json`. "
-              "Each one is a decision: map it, or declare it not applicable.\n")
+        print("Changed upstream with no entry in the module map (`reference/module-map/`). "
+              "Each one is a decision: map it (`module_map.py module add`), or declare it "
+              "not applicable (`module_map.py na add`).\n")
         for path in sorted(report["unmapped"]):
             print(f"- `{path}` ({', '.join(sorted(report['unmapped'][path]))})")
         print()

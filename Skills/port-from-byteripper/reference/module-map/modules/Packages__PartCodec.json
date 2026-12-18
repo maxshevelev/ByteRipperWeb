@@ -1,0 +1,14 @@
+{
+  "swift": "Packages/PartCodec",
+  "web": [
+    "src/core/parts"
+  ],
+  "status": "ported",
+  "note": [
+    "What a part's bytes are to the file they came out of, both ways (UPDATE_IN_PARENT.md §4.2): PartReader, PartParent, PartUpdate, PartRefusal, PartBadge, the PartCodec protocol as an interface, and the two codecs every part can use — CopyPartCodec and ReadOnlyPartCodec — with PartCodecTests. Pure, in src/core. The one divergence is the browser's: every read of a document is a promise here, so decode and encode are too, and decodesImmediately is said rather than acted on — the panel opens when the decode settles, whichever kind it is."
+  ],
+  "files": {
+    "Packages/PartCodec/Sources/PartCodec/PartCodec.swift": "src/core/parts/partCodec.ts",
+    "Packages/PartCodec/Tests/PartCodecTests/PartCodecTests.swift": "src/core/parts/partCodec.test.ts"
+  }
+}

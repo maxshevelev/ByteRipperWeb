@@ -1,0 +1,17 @@
+{
+  "swift": "Packages/Workspace",
+  "web": [
+    "src/core/workspace/keptFolder.ts",
+    "src/core/workspace/workspace.ts",
+    "src/platform/files/projectFolder.ts",
+    "src/core/workspace/workspaceMigration.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The workspace's model and what a restore applies (Design/WORKSPACE.md): one tab, the page's, where upstream keeps windows of tabs; files stamped by name, size and date, with the browser's handle or the shell's path. The folder is a record per workspace id in IndexedDB (src/state/workspace/workspaceRecords.ts). A workspace of an earlier version is read through WorkspaceMigration's chain (workspaceMigration.ts, from version 2, the first a release writes); a newer one is refused, and a newer build's session is left alone (Design/WORKSPACE.md, \"Versions\"). Each readable version is a fixture never rewritten (src/core/workspace/fixtures)."
+  ],
+  "unported": {
+    "Packages/Workspace/Sources/Workspace/Workspace.swift#PaneState.uefiOpenRows": "n/a — the UEFI panel's open rows are its parked state here (UEFIParkedState keeps them), so they travel in ToolState.state with the panel",
+    "Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testAMigratedWorkspaceIsWrittenInThisVersion": "n/a — a snapshot is gathered from the live panes and stamped with this build's version; nothing writes a record back as it was read"
+  }
+}

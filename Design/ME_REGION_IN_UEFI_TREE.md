@@ -152,7 +152,7 @@ In `src/tools/uefi/uefiStructureTool.tsx`:
 ### 5. Bookkeeping
 
 - `Design/GAPS.md`: move the G57 row (ME structure in the UEFI tree) to **Closed**.
-- `Skills/port-from-byteripper/reference/module-map.json`: the `Packages/MEPresentation`
+- `Skills/port-from-byteripper/reference/module-map/`: the `Packages/MEPresentation`
   module's `files` now point at the new top-level paths (`src/tools/meaTree.ts`,
   `meaTreeMarks.ts`, `meaText.ts`, `mfsFileNames.ts`, `efsFileNames.ts`,
   `configRecordPaths.ts`); the `unported` entries (`MEANode.isExpandable`,
@@ -177,7 +177,7 @@ In `src/tools/uefi/uefiStructureTool.tsx`:
   trigger in `toggle`, ME splice in `rowsOf`, ME branch in `TreeRow`, ME branch in
   `choose`, ME zone ids in `zonePicked`.
 - `src/ui/toolPanel/ToolDetail.tsx` — no change (renders `detailOf`'s output).
-- `Design/GAPS.md`, `Skills/port-from-byteripper/reference/module-map.json`.
+- `Design/GAPS.md`, `Skills/port-from-byteripper/reference/module-map/`.
 
 ## Verification
 

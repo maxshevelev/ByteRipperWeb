@@ -1,0 +1,18 @@
+{
+  "swift": "Packages/BytePattern",
+  "web": [
+    "src/core/search/maskedSearch.ts",
+    "src/core/search/searchPattern.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The masked pattern and its scan, which upstream moved out of ByteRipperCore (4f74159) so the UEFI Contents search shares them; the web's stay in src/core/search."
+  ],
+  "files": {
+    "Sources/BytePattern/PatternScan.swift": "src/core/search/maskedSearch.ts",
+    "Sources/BytePattern/MaskedPattern.swift": "src/core/search/maskedSearch.ts",
+    "Sources/BytePattern/CaseFolding.swift": "src/core/search/searchPattern.ts",
+    "Tests/BytePatternTests/PatternScanTests.swift": "src/core/search/maskedSearch.test.ts"
+  },
+  "unported": {}
+}

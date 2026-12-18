@@ -1,0 +1,24 @@
+{
+  "swift": "Packages/UEFIContentSource",
+  "web": [
+    "src/state/uefiPartCodec.ts",
+    "src/workers/firmware.worker.ts",
+    "src/tools/toolModule.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The bridge between the document's bytes and the parser. ToolContentByteSource is the worker's own reading of the pane's Blob. UEFIPartCodec — a node of the file, or a buffer along its chain, going back through the rebuild planner — is src/state/uefiPartCodec.ts rather than domain code, because the buffers and the planner are the parent pane's firmware worker's: the codec carries the pane where upstream carries the tree's readers. UEFIPartOpening is the optional layout argument of ToolContext.openPart."
+  ],
+  "unported": {
+    "Packages/UEFIContentSource/Sources/UEFIContentSource/ToolContentByteSource.swift#ToolContentByteSource.reader": "n/a — the Blob is the source",
+    "Packages/UEFIContentSource/Sources/UEFIContentSource/ToolContentByteSource.swift#ToolContentByteSource.init": "n/a — constructed over the pane's Blob",
+    "Packages/UEFIContentSource/Sources/UEFIContentSource/UEFIPartCodec.swift#ReadersOnce*": "n/a — the buffers a tree decompressed are the worker's; the codec holds none to let go of",
+    "Packages/UEFIContentSource/Sources/UEFIContentSource/UEFIPartCodec.swift#PartReaderByteSource*": "n/a — the worker reads the parent's Blob itself (BlobByteSource)"
+  },
+  "files": {
+    "Packages/UEFIContentSource/Sources/UEFIContentSource/ToolContentByteSource.swift": "src/workers/firmware.worker.ts",
+    "Packages/UEFIContentSource/Tests/UEFIContentSourceTests/ToolContentByteSourceTests.swift": "src/workers/blobByteSource.test.ts",
+    "Packages/UEFIContentSource/Sources/UEFIContentSource/UEFIPartCodec.swift": "src/state/uefiPartCodec.ts",
+    "Packages/UEFIContentSource/Sources/UEFIContentSource/UEFIPartOpening.swift": "src/tools/toolModule.ts"
+  }
+}

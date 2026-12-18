@@ -1,0 +1,31 @@
+{
+  "swift": "ByteRipperApp/Window/ComparisonCoordinator",
+  "web": [
+    "src/state/diffStore.ts",
+    "src/workers/diff.worker.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "Drives the comparison: starts a scan, cancels a superseded one, applies an edit incrementally. The actor becomes a worker with a hand-written protocol (D5)."
+  ],
+  "unported": {
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.provider": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.builder": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.indexVersion": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.indexBuildCount": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.generation": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.pendingEdits": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.queuedEdits": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.applying": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.currentLeft": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.currentRight": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.drainQueue": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.setIndex": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.regroup": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.runInitialBuild": "n/a — the diff store owns its worker and its bookkeeping",
+    "ByteRipperApp/Window/ComparisonCoordinator.swift#ComparisonCoordinator.endBuildOperation": "n/a — the diff store owns its worker and its bookkeeping"
+  },
+  "files": {
+    "ByteRipperApp/Window/ComparisonCoordinator.swift": "src/state/diffStore.ts"
+  }
+}

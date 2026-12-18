@@ -1,0 +1,16 @@
+{
+  "swift": "Modules/ZoneSketch",
+  "web": [
+    "src/tools/zoneSketch"
+  ],
+  "status": "not-applicable",
+  "note": [
+    "User-drawn zones over a dump, as a tool module — not the minimap, which this entry used to point at. Checked at M6 and corrected: ZoneSketchModel is a list of named ranges with a focus, and the minimap's counterpart is ByteRipperApp/Minimap. No milestone claims it yet; it arrives with the tool panel's contract in M8."
+  ],
+  "unported": {
+    "Modules/ZoneSketch/Sources/ZoneSketch/ZoneSketchModel.swift#*": "n/a — Zone Sketch is upstream's debug-only demonstration module (ToolRegistry.builtIn); a release build does not offer it",
+    "Modules/ZoneSketch/Sources/ZoneSketchUI/ZoneSketchModule.swift#*": "n/a — Zone Sketch is upstream's debug-only demonstration module (ToolRegistry.builtIn); a release build does not offer it",
+    "Modules/ZoneSketch/Sources/ZoneSketchUI/ZoneSketchViewController.swift#*": "n/a — Zone Sketch is upstream's debug-only demonstration module (ToolRegistry.builtIn); a release build does not offer it",
+    "Modules/ZoneSketch/Tests/ZoneSketchTests/ZoneSketchModelTests.swift#*": "n/a — Zone Sketch is upstream's debug-only demonstration module (ToolRegistry.builtIn); a release build does not offer it"
+  }
+}

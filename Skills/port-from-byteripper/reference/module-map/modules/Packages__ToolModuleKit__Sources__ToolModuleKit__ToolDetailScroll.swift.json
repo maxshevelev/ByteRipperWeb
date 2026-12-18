@@ -1,0 +1,11 @@
+{
+  "swift": "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift",
+  "web": [
+    "src/ui/toolPanel/ToolDetail.tsx",
+    "src/tools/toolDetail.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "A panel's scrolling detail: title, label/value rows with one label width, and the tables after them, on the panel's own ground, scrolled back to the top only when the subject changes. Its height is the splitter's, never the content's. The field and table model (UEFIDetailField, UEFIDetailTable, UEFINodeDetail's shape) lives in src/tools/toolDetail.ts so it can cross the worker boundary."
+  ]
+}

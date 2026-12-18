@@ -1,0 +1,49 @@
+{
+  "swift": "Packages/IntelCPUID",
+  "web": [
+    "src/firmware/intelCpuid",
+    "src/firmware/testing/IntelCPUID",
+    "src/firmware/testing/testTables.ts",
+    "src/state/intelCpuidRepository.ts",
+    "src/state/processorTablesStore.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The processor tables — which processors stand behind a CPUID — read from github.com/maxshevelev/IntelCPUID at run time, and the one store every reader reads (a26c06ef, moved into this package by 2d135739). ProcessorFamily/ProcessorModel/EntryNotes are src/firmware/intelCpuid/processorFamily.ts; MicrocodeSignatures is microcodeSignatures.ts; ProcessorTables — the decode of the pair, refusing a newer formatVersion or a file it cannot read, the lenient notes of extra-entries.json, and the page's one copy with install and its change listener — is processorTables.ts. The store React reads, the swappable source and refresh are src/state/processorTablesStore.ts; ProcessorTablesSource and IntelCPUIDRepository are src/state/intelCpuidRepository.ts.",
+    "The repository is the web's third-party rule (CLAUDE.md, \"Third-party data\") rather than upstream's folder of files and etags.json: each of the three files is a freshRemote — the Cache API holds the body, its validator and Freshened's two dates; a copy younger than a day is not asked about; at raw.githubusercontent.com the check is the browser's revalidation (cache: \"no-cache\"), the ETag being unreadable there — and a file that does not decode is refused before it is kept (remoteSource's `accept`), so a newer format leaves the bench and the next reload with the tables they had. The tables never wait on the notes. The FIT panel refreshes on open, silently, as upstream's does.",
+    "CPUIDLookup — the lookup's search, its completions, its headings and its marks — and SearchHistory are src/firmware/intelCpuid/cpuidLookup.ts (CpuidLookup, built once per installed table by cpuidLookupFor; rememberingCpuidSearch), with upstream's CPUIDLookupTests; Window ▸ Intel CPUID Lookup over it is ByteRipperApp/CPUIDLookup."
+  ],
+  "files": {
+    "Packages/IntelCPUID/Sources/IntelCPUID/ProcessorFamily.swift": "src/firmware/intelCpuid/processorFamily.ts",
+    "Packages/IntelCPUID/Sources/IntelCPUID/MicrocodeSignatures.swift": "src/firmware/intelCpuid/microcodeSignatures.ts",
+    "Packages/IntelCPUID/Sources/IntelCPUID/ProcessorTables.swift": [
+      "src/firmware/intelCpuid/processorTables.ts",
+      "src/state/processorTablesStore.ts"
+    ],
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift": "src/state/intelCpuidRepository.ts",
+    "Packages/IntelCPUID/Tests/IntelCPUIDTests/ProcessorTablesTests.swift": "src/firmware/intelCpuid/processorTables.test.ts",
+    "Packages/IntelCPUID/Tests/IntelCPUIDTests/IntelCPUIDRepositoryTests.swift": "src/state/intelCpuidRepository.test.ts",
+    "Packages/IntelCPUID/Tests/Fixtures/IntelCPUIDBrandNames.json": "src/firmware/testing/IntelCPUID/IntelCPUIDBrandNames.json",
+    "Packages/IntelCPUID/Tests/Fixtures/IntelMicrocodeSignatures.json": "src/firmware/testing/IntelCPUID/IntelMicrocodeSignatures.json",
+    "Packages/IntelCPUID/Sources/IntelCPUID/CPUIDLookup.swift": "src/firmware/intelCpuid/cpuidLookup.ts",
+    "Packages/IntelCPUID/Tests/IntelCPUIDTests/CPUIDLookupTests.swift": "src/firmware/intelCpuid/cpuidLookup.test.ts"
+  },
+  "unported": {
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.session": "n/a — the web's request is `fetch`, through freshRemote",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.folder": "n/a — the kept copy is the Cache API's (freshRemote), not a folder",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.ttl": "n/a — Freshened's day, which every third-party source shares",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.now": "n/a — Freshened's clock; the tests fake `Date`",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.keptRead": "n/a — freshRemote takes up the kept copy once, before its first ask",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.checked": "n/a — Freshened's `checkedAt`, per file, kept in the Cache API",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.cacheFolder": "n/a — the kept copy is the Cache API's",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.Answer": "n/a — remoteSource's `RemoteAnswer`",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.Answer.data": "n/a — remoteSource's `RemoteAnswer`",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.Answer.etag": "n/a — remoteSource's `RemoteAnswer`",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.fetch": "n/a — remoteSource's `check`, with the browser's revalidation at raw.githubusercontent.com",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.Kept": "n/a — each file's kept copy is its own Cache API entry (freshRemote)",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.Kept.*": "n/a — each file's kept copy is its own Cache API entry (freshRemote)",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.notesFile": "n/a — the Cache API keys the kept notes by their URL",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.readKept": "n/a — freshRemote's seed reads the kept copy",
+    "Packages/IntelCPUID/Sources/IntelCPUID/IntelCPUIDRepository.swift#IntelCPUIDRepository.keep": "n/a — remoteSource keeps a body once `accept` has read it"
+  }
+}

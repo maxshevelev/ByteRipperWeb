@@ -435,7 +435,8 @@ against.
 - The script reads `git log` from a ByteRipper clone — found at `../ByteRipper`
   or wherever `BYTERIPPER_REPO` points — since that commit.
 - Changes are grouped by Swift module and mapped through
-  `reference/module-map.json` to the TypeScript files that correspond to them.
+  the module map (`reference/module-map/`) to the TypeScript files that
+  correspond to them.
 - Paths with no web counterpart (sandbox, entitlements, AppKit view code,
   tabs and window management, file-type registration) are classified as
   *not applicable* and stay out of the report instead of resurfacing every run.

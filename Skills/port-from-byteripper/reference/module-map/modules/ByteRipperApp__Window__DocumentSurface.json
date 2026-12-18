@@ -1,0 +1,23 @@
+{
+  "swift": "ByteRipperApp/Window/DocumentSurface",
+  "web": [
+    "src/state/workspaceStore.ts",
+    "src/ui/shell/AppShell.tsx"
+  ],
+  "status": "planned",
+  "note": [
+    "The composite a document is shown in — the split, the minimap and its feed, the tool session, the pane — lifted out of the window so a fragment panel can have one of its own. The composite is React here already, so what a surface *is* on this side is the identity the stores are keyed by: SurfaceId, surfaceOf and frontSurface (src/state/paneId.ts, workspaceStore.ts), the workspace's two slots sharing one and every part having another. The tool session and the minimap are held per surface (toolController.ts, minimapStore.ts) and a panel draws both in its own three columns. G47 and G50 in Design/GAPS.md, both closed."
+  ],
+  "unported": {
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.panelSplit": "n/a — AppKit split furniture: the web lays the surface out in CSS",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.contentHost": "n/a — AppKit split furniture: the web lays the surface out in CSS",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.loadView": "n/a — AppKit split furniture: the web lays the surface out in CSS",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.setContent": "n/a — AppKit split furniture: the web lays the surface out in CSS",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*DividerIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*PaneIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.host": "n/a — a surface is an id the stores are keyed by, not an object with an owner",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*": "n/a — AppKit split furniture and the accessors over it: the web lays the surface out in CSS and keys its stores by SurfaceId",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.shownCodePane": "later — the code-analysis client, desktop shell only (G135–G144)",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.findMade": "later — the code-analysis client, desktop shell only (G135–G144)"
+  }
+}

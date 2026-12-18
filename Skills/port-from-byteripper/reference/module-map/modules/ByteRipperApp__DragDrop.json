@@ -1,0 +1,54 @@
+{
+  "swift": "ByteRipperApp/DragDrop",
+  "web": [
+    "src/platform/files/dragDrop.ts",
+    "src/ui/drag",
+    "src/state/paneDragStore.ts",
+    "src/ui/pane/HexPane.tsx",
+    "src/ui/shell/AppShell.tsx"
+  ],
+  "status": "ported",
+  "note": [
+    "The drop gesture is across: the open-on-drop path (M2), the join bands (M7, §22.4), and now pane dragging — the pure rules (SingleFileDropTarget, DropBandLayout, PaneDrop and its outcome), the bands and their plates, the pill a pane is carried by, and single-file mode's free half. One overlay serves files and panes both, as upstream's does: the bands mean the same either way, so there is one geometry and one set of handlers and only the captions differ. The AppKit half of that overlay — its `dragging*` overrides, its pasteboard types, its testing seams — becomes the region `paneDropRegion` plus `paneDragStore`, because a browser hides a drag's payload from every `dragover` and so the pane in flight has to be held outside the drag. One declaration is left out on the owner's instruction: NewTabDropStrip, the strip along the top of the window, and with it the `Destination.newTabStrip` and `Outcome.tearOff` arms that only it can produce; a pane's drag between browser tabs is notApplicable."
+  ],
+  "unported": {
+    "ByteRipperApp/DragDrop/DragDrop.swift#PaneDrop.Destination.newTabStrip": "excluded by the owner: the New Tab strip along the top of a pane's overlay is not ported, so nothing ever means it",
+    "ByteRipperApp/DragDrop/DragDrop.swift#PaneDrop.Outcome.tearOff": "n/a — the New Window strip acts by itself (NewWindowStrip), not through the drop rule: a browser tab has no strip, and the shell's strip is a component of its own",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.hitTest": "n/a — the shell's strip takes the drop itself (NewWindowStrip)",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.init": "n/a — AppKit view plumbing; the strip is a component",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.target": "n/a — AppKit view plumbing; the strip renders its DropTargetView",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.dragActive": "n/a — the strip reads paneDragStore",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.dragIsPane": "n/a — the strip reads paneDragStore",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.paneDragIsCopying": "n/a — the strip reads paneDragStore",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.onCopyModifierChanged": "n/a — one writer: the modifier is recorded once in paneDragStore and the strip subscribes",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.titleForTesting": "n/a — test scaffolding",
+    "ByteRipperApp/DragDrop/DragDrop.swift#NSDraggingInfo": "n/a — a `DragEvent` carries the modifier itself; there is no dragging-info object to ask, the copy request being `event.altKey`",
+    "ByteRipperApp/DragDrop/DropBands.swift#*.init": "n/a — a React component is built by its render, not by an initialiser",
+    "ByteRipperApp/DragDrop/DropBands.swift#*.hitTest": "n/a — the platform hit-tests, and these plates take no pointer at all (`pointer-events: none`)",
+    "ByteRipperApp/DragDrop/DropBands.swift#*.paneView": "n/a — there is no view to hold: a region measures the element it is spread on, or the `bands` ref names the box it divides",
+    "ByteRipperApp/DragDrop/DropBands.swift#*.setPaneDragCopying": "n/a — one writer: `notePaneDragCopying` records the modifier once and every overlay subscribes, so there is nobody to relay it to",
+    "ByteRipperApp/DragDrop/DropBands.swift#*ForTesting": "later — no React component tests in this project yet",
+    "ByteRipperApp/DragDrop/DropBands.swift#DropTargetView.viewDidChangeEffectiveAppearance": "n/a — the appearance is the browser's: a plate's colours come from the CSS tokens",
+    "ByteRipperApp/DragDrop/SingleFileDropView.swift#*.init": "n/a — a React component is built by its render, not by an initialiser",
+    "ByteRipperApp/DragDrop/SingleFileDropView.swift#*.paneView": "n/a — there is no view to hold: a region measures the element it is spread on, or the `bands` ref names the box it divides",
+    "ByteRipperApp/DragDrop/SingleFileDropView.swift#*.setPaneDragCopying": "n/a — one writer: `notePaneDragCopying` records the modifier once and every overlay subscribes, so there is nobody to relay it to",
+    "ByteRipperApp/DragDrop/SingleFileDropView.swift#*ForTesting": "later — no React component tests in this project yet",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.draggingEnded": "n/a — the strip comes down with the drag in the pane-drag store, which the source's own `dragend` ends (`endLocalPaneDrag`)",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.prepareForDragOperation": "n/a — a browser asks a drop target nothing before the drop",
+    "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.onFileDragPresence": "n/a — the shell's strip (NewWindowStrip) is up for as long as the file drag is in paneDragStore, which the window's own handlers keep (fileDragPresenceChanged); the strip has nothing to report to it",
+    "ByteRipperApp/DragDrop/DragDrop.swift#FileDragBackstopView.init": "n/a — there is no view to register: the backstop is the window's own drag listeners (AppShell)",
+    "ByteRipperApp/DragDrop/DragDrop.swift#FileDragBackstopView.prepareForDragOperation": "n/a — a browser asks a drop target nothing before the drop; and a file let go in a gap opens, as handleEmptyDrop's @upstream-differs says"
+  },
+  "files": {
+    "ByteRipperApp/DragDrop/DragDrop.swift": [
+      "src/ui/drag/dragDrop.ts",
+      "src/state/paneDragStore.ts"
+    ],
+    "ByteRipperApp/DragDrop/DropBands.swift": [
+      "src/ui/drag/DropTargetView.tsx",
+      "src/ui/drag/DropZoneView.tsx",
+      "src/ui/drag/PaneDropBands.tsx"
+    ],
+    "ByteRipperApp/DragDrop/SingleFileDropView.swift": "src/ui/drag/SingleFileDrop.tsx"
+  }
+}

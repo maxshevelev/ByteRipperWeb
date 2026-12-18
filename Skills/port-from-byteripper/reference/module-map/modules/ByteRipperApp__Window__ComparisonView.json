@@ -1,0 +1,31 @@
+{
+  "swift": "ByteRipperApp/Window/ComparisonView",
+  "web": [
+    "src/ui/shell/AppShell.tsx"
+  ],
+  "status": "ported",
+  "note": [
+    "The two-pane layout, side by side and stacked, the synchronised scroll, and the divider. The AppKit split view does not port (see Packages/ALSplitView); the web uses CSS grid with a focusable separator. The sync's clamp is only half the rule: it holds because HexView sizes each pane to the *comparison's* extent rather than its own file, so both reach the longer file's end and the shorter one shows its EOF area — ported as HexGridRenderer.setScrollExtent."
+  ],
+  "unported": {
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.verticalFraction": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.horizontalFraction": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.fraction": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.scrollObservers": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.isSynchronizingScroll": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.currentOperation": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.init": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.setUp": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.observeScroll": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.syncScroll": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.rowPitch": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.layout": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.deinit": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.bindCoordinator": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.presentOperation": "n/a — AppKit layout; CSS lays the panes out",
+    "ByteRipperApp/Window/ComparisonView.swift#ComparisonView.activePaneView": "n/a — AppKit layout; CSS lays the panes out"
+  },
+  "files": {
+    "ByteRipperApp/Window/ComparisonView.swift": "src/core/diff/comparisonSummary.ts"
+  }
+}

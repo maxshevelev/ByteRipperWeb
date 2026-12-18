@@ -1,0 +1,10 @@
+{
+  "swift": "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeDetail",
+  "web": [
+    "src/tools/uefi"
+  ],
+  "status": "planned",
+  "note": [
+    "The run-time data decoded through a module's published review (G141; the decoder itself, ECFlashDataDecoder, is ported in src/core/codeAnalysis with the read model); until then the web reads it with the built-in parser alone (uefiECRuntimeTables.ts). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+  ]
+}

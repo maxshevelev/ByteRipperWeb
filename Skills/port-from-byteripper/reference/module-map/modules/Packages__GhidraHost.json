@@ -1,0 +1,11 @@
+{
+  "swift": "Packages/GhidraHost",
+  "web": [
+    "src/core/agent",
+    "desktop/codeAnalysis.cjs"
+  ],
+  "status": "planned",
+  "note": [
+    "The agent's ghidra_* tool definitions (GhidraTools*), the remote backend that relays them to /ghidra/v1 (GhidraRemote), the request types they send, and the review kit the server hands out, offered to the agent as prompts and resources (G143). The host's own work — owners, projects, leases, publishing — runs on the server. Upstream's client and server code share this package file by file — the agent's tools and GhidraRemote are built on the host's request types and helpers — so its server-only files and tests are told apart, and listed in notApplicable, at the stage that ports it, from what the client's files import; until then the whole package is planned. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+  ]
+}

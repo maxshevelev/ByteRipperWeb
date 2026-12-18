@@ -1,0 +1,40 @@
+{
+  "swift": "ByteRipperApp/Bookmarks",
+  "web": [
+    "src/core/bookmarks",
+    "src/state/bookmarksStore.ts",
+    "src/ui/dialogs/GoToDialog.tsx",
+    "src/platform/storage/keyValueStore.ts"
+  ],
+  "status": "in-progress",
+  "files": {
+    "BookmarkStore.swift": "src/core/bookmarks/bookmarkStore.ts",
+    "GoToBookmarksForm.swift": "src/ui/dialogs/GoToDialog.tsx",
+    "ByteRipperApp/Bookmarks/BookmarkEditPopover.swift": ""
+  },
+  "note": [
+    "Across at M7. BookmarkStore whole, with the drag rule that is the substance of it: a mark dragged onto an occupied row jumps over it, stops before it when there is no room beyond, and moves nothing only when even that room is missing. The marks are the workspace record: the tab's id is in sessionStorage (which is exactly per-tab and survives a reload) and the marks are in IndexedDB under it, through src/platform/storage/keyValueStore.ts — ANALYSIS.md § Bookmarks asks for a reload to keep them, which upstream's window scope does not have to answer. The form is one dialog as upstream has it: Go To and the bookmark list are one question.",
+    "The naming popover is a panel of the pane's own, hung under the mark's row inside the dump's scroller (src/ui/bookmarks/BookmarkEditPopover.tsx) — the same two fields, keys and outside-press commit as upstream's NSPopover — with its session and commands in src/state/bookmarkEditStore.ts. The marks themselves are drawn by the hex grid (the offset column's pentagon, §20.4) and by the minimap (a triangle in a margin of its own, §19.4.3). Go To's recent addresses are the address field's list since upstream #43 (ByteRipperApp/Controls): app-wide in localStorage, as upstream's UserDefaults list is the app's; a tab's earlier rows are adopted into it once."
+  ],
+  "unported": {
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.init": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.loadView": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.viewDidAppear": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.fieldRowSpacing": "n/a — CSS lays it out",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.reloadBookmarks": "n/a — the dialog subscribes to the bookmarks store",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.maxVisibleRows": "n/a — CSS lays it out",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.minVisibleRows": "n/a — CSS lays it out",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.rowStep": "n/a — CSS lays it out",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.beep": "n/a — the browser has no system beep",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.offsetColumnIndex": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.nameColumnIndex": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.numberOfRows": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.tableView": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Bookmarks/GoToBookmarksForm.swift#GoToBookmarksController.addressColumnWidth": "n/a — CSS lays it out",
+    "ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.init": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.loadView": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.width": "n/a — CSS lays it out",
+    "ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.beep": "n/a — the browser has no system beep",
+    "ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.isAppActive": "n/a — NSPopover asks to close when the app is left; a page's popover is closed only by a press in the page"
+  }
+}

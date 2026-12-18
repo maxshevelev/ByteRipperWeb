@@ -1,0 +1,51 @@
+{
+  "swift": "ByteRipperApp/Controls",
+  "web": [
+    "src/ui/controls",
+    "src/state/addressHistoryStore.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "Across with upstream #43 (issue #9): the one field an address or a length is typed in. AddressField is a React component over an input, with the result and the list's arrow laid over its right edge and the list a listbox under it; what the text comes to is read in addressEvaluation.ts, pure and tested from AddressFieldTests. AddressHistoryStore is src/state/addressHistoryStore.ts over localStorage. CaretAtEndTextField is CaretAtEndInput: a browser selects a field's text when Tab brings the focus to it, as AppKit does on becomeFirstResponder, so the counterpart is real; the Fill dialog's byte field uses it too. A result past Number.MAX_SAFE_INTEGER is no offset here (D3) and reads as invalid input."
+  ],
+  "files": {
+    "AddressField.swift": [
+      "src/ui/controls/AddressField.tsx",
+      "src/ui/controls/addressEvaluation.ts",
+      "src/state/addressHistoryStore.ts"
+    ],
+    "CaretAtEndTextField.swift": "src/ui/controls/CaretAtEndInput.tsx",
+    "ByteRipperTests/AddressFieldTests.swift": "src/ui/controls/addressEvaluation.test.ts"
+  },
+  "unported": {
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.init": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.cellClass": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.stringValue": "n/a — React: the field's text is the form's state, and the result is drawn from it on render",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.textColor": "n/a — React: the field's text is the form's state, and the result is drawn from it on render",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.isEnabled": "n/a — React: the field's text is the form's state, and the result is drawn from it on render",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.textDidChange": "n/a — React: the field's text is the form's state, and the result is drawn from it on render",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.drawnResult": "n/a — React: the field's text is the form's state, and the result is drawn from it on render",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.refreshResult": "n/a — React: the field's text is the form's state, and the result is drawn from it on render",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.buttonWidth": "n/a — CSS lays it out",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.gap": "n/a — CSS lays it out",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.layoutAdornments": "n/a — CSS lays it out; the component measures the result for the input's right padding",
+    "ByteRipperApp/Controls/AddressField.swift#AddressField.popUpHistory": "n/a — an NSMenu popped up and tracked; the web's list is a listbox the field's keys walk",
+    "ByteRipperApp/Controls/AddressField.swift#HistoryChoice*": "n/a — an NSMenu popped up and tracked; the web's list is a listbox the field's keys walk",
+    "ByteRipperApp/Controls/AddressField.swift#AddressFieldCell*": "n/a — an NSTextFieldCell narrowed for the result; CSS padding does it",
+    "ByteRipperApp/Controls/AddressField.swift#AddressFieldEditor.field": "n/a — AppKit view plumbing",
+    "ByteRipperApp/Controls/AddressField.swift#ResultLabel*": "n/a — a label that passes clicks on; CSS pointer-events does it",
+    "ByteRipperApp/Controls/CaretAtEndTextField.swift#CaretAtEndTextField.onTextChange": "n/a — React: the input's onChange",
+    "ByteRipperApp/Controls/CaretAtEndTextField.swift#CaretAtEndTextField.textDidChange": "n/a — React: the input's onChange",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests": "n/a — test scaffolding",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests.isolatedSuiteName": "n/a — test scaffolding",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests.isolatedDefaults": "n/a — test scaffolding",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests.previousDefaults": "n/a — test scaffolding",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests.setUp": "n/a — test scaffolding",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests.tearDown": "n/a — test scaffolding",
+    "ByteRipperTests/AddressFieldTests.swift#DownTaker*": "n/a — test scaffolding",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests.testAPickIntoAnUnfocusedFieldFocusesIt": "later — an app flow test; the port has no component or end-to-end test for it yet",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests.testAPickInTheEditorIsUndoable": "later — an app flow test; the port has no component or end-to-end test for it yet",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests.testADelegateThatTakesDownKeepsTheListShut": "n/a — AppKit's field editor asks the form's delegate first; the web's field calls the form's keydown first, which the component does by construction",
+    "ByteRipperTests/AddressFieldTests.swift#AddressFieldTests.testTheEditorMakesRoomForTheResult": "n/a — AppKit's field editor clip; the web's room is the input's right padding"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "swift": "Packages/HexText",
+  "web": [
+    "src/core/hexText"
+  ],
+  "status": "ported",
+  "note": [
+    "Every number the app writes in hex, in one module: hexNumber and bareHexNumber (padded to a field's width, never cut), decimalNumber beside it, hexDigitCount for a column's width, and a range as hexExtent (first–last, by its last byte), lastByte, and halfOpenHexText ([start, end), an agent's terms). A JavaScript number has no width of its own, so a negative is written at the width a caller names (`width`, 64 when none), as upstream writes it at its type's; `bigint` is taken for a 64-bit field read whole. In src/core because the app and the tool modules both quote offsets, and a tool may not see the app."
+  ],
+  "files": {
+    "Packages/HexText/Sources/HexText/HexText.swift": "src/core/hexText/hexText.ts",
+    "Packages/HexText/Tests/HexTextTests/HexTextTests.swift": "src/core/hexText/hexText.test.ts"
+  },
+  "unported": {
+    "Packages/HexText/Package.swift#*": "n/a — SwiftPM manifest"
+  }
+}

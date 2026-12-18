@@ -1,0 +1,49 @@
+{
+  "swift": "ByteRipperApp/Pane/Code",
+  "web": [
+    "src/core/codeAnalysis",
+    "desktop/codeAnalysis.cjs",
+    "src/state",
+    "src/platform/desktop",
+    "src/ui/shell/codeServerIndicator.ts"
+  ],
+  "status": "in-progress",
+  "note": [
+    "Where the analyses are read from and the connection's state (CodeAnalysisLocation, CodeAnalysisStore: G136), the code badge in the tree (G138, closed: uefiTreeMarks.ts and the tool), the code screen's badge (CodeBadge: G139), the server indicator (CodeServerIndicator: G137). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md).",
+    "Ported as of stage 2c (G136): CodeAnalysisLocation, pure, in src/core/codeAnalysis/codeAnalysisLocation.ts, for the shell's main process to run (stage 2d wired it) — the connection's states (upstream's local is off: the shell keeps no store of its own, so its modes are off and server), the follow loop (connect, the collection after connecting, the change feed, upstream's 2 s pause doubled to a minute, a network regained reconnecting at once), the heartbeat listened to and checked each second, the doubt, the refusals naming the rights a 403 lacks, the dump bar's words for code that did not come, and the address and token checks.",
+    "The platform is injected: the settings (mode, address, last store), the token store (safeStorage in the shell, not a file), StoreFiles, the transport, a clock with a timer, and the network's satisfied events; apply and choose are asynchronous. Listeners hear the state, the root (CodeAnalysisStore.root, UEFIToolModule.codeAnalysisRoot's notification) and what the mirror's copy changed — the modules the feed named, or anything after a connection or a feed that started over — in place of upstream's folder watch (CodeStoreWatcher), the mirror being written by this process alone.",
+    "Of CodeAnalysisStore, root is ported as the location's root, and artifact (stage 6, G139) as the shell's `artifact` request — the artifact a Code panel shows, a cut one's skeleton (ContentStore.artifactToShow) — read by the page through codeAnalysisSource.ts; its reads of revisions, descriptions and records come with the code pane (G140, G141). CodeAnalysisLocationTests' location halves are ported on StandInServer, a fake clock and MemoryStoreFiles; the cloud's looks are codeServerIndicator.test.ts's, its place in the toolbar toolbarModel.test.ts's and toolbarRender.test.tsx's, the Settings tab's codeAnalysisTab.test.tsx's (G137), and testWhatSilenceMeans is in heartbeatWatch.test.ts.",
+    "Stage 2d (G136): the shell's main process makes the app's one location (codeAnalysisShell.ts, anchored to CodeAnalysisLocation.shared, built into desktop/agent/code-analysis-host.cjs by vite.codeAnalysis.config.ts) over the platform desktop/codeAnalysis.cjs gives it (web-only glue): nodeStoreFiles on fs.promises with a temporary file renamed over its target, the transport on Node's fetch with an AbortController and an idle timer reset on every chunk, the token sealed by safeStorage in userData/Analysis Server/token.sealed (codeAnalysisPaths, anchored to defaultTokenFile; refused, never written in clear, where the system offers no encryption or only Linux's basic_text), the choice in userData/code-analysis.json, the network from net.isOnline() polled and powerMonitor's suspend and resume, and a real clock.",
+    "One IPC channel, codeAnalysis:request, answers a whitelist (status, settings — whether a token is kept, never the token —, choose, modules, module, object) to the app's pages only, and codeAnalysis:status, codeAnalysis:settings and codeAnalysis:changed tell every page that asked. preload.cjs bridges byteripperDesktop.codeAnalysis; src/platform/desktop/codeAnalysisBridge.ts types it and src/state/codeAnalysisStore.ts follows it in a workspace's page, doing nothing in a browser. The words of the states are the main process's, said in the page's language, which the page tells it.",
+    "Stage 4 (G137): the server indicator (CodeServerIndicator) is src/ui/shell/codeServerIndicator.ts — the cloud's look worked out as data (ToolbarState.server) from codeAnalysisStore, drawn by ToolbarView with CloudGlyph, placed after the help book by toolbarItems and appTabToolbarItems, its click the toolbar command codeAnalysisSettings, which opens Settings ▸ Code Analysis (AppDelegate.showCodeAnalysisSettings, SettingsWindowController.showCodeAnalysis); the tab itself (CodeAnalysisSettings) is src/ui/settings/CodeAnalysisTab.tsx, mapped in the Settings module.",
+    "The tab has no mode choice — a server is connected or there is none (the owner's decision, 2026-12-18): no radio buttons, the fields always enabled, Disconnect (choose off) where upstream has On this Mac; the address typed and a refused choice are kept in a page store for the window's life. Both exist only where the shell runs the client (codeAnalysisStore.available), so a browser shows neither; the tabs of the app's own follow the client too, for their toolbar's cloud."
+  ],
+  "files": {
+    "ByteRipperApp/Pane/CodeAnalysisLocation.swift": "src/core/codeAnalysis/codeAnalysisLocation.ts",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift": "src/core/codeAnalysis/codeAnalysisLocation.ts",
+    "ByteRipperTests/CodeAnalysisLocationTests.swift": "src/core/codeAnalysis/codeAnalysisLocation.test.ts",
+    "ByteRipperApp/Pane/CodeServerIndicator.swift": "src/ui/shell/codeServerIndicator.ts",
+    "ByteRipperApp/Pane/CodeBadge.swift": "src/state/codeScreen.ts"
+  },
+  "unported": {
+    "ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.localRoot": "n/a — the shell keeps no store of its own: off or a server (Design/CODE_ANALYSIS_CLIENT.md)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.guidRegistry": "later — the Code pane's reads of the store, through the IPC bridge (G140)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.analysisCode": "later — the Code pane's reads of the store, through the IPC bridge (G140)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.functions": "later — the Code pane's reads of the store, through the IPC bridge (G140)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.RevisionOption*": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.Revisions*": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisions": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.descriptionChanges": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.description": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.moduleDescription": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.moduleRecords": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.registerPins": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView*": "later — the reader's revisions, descriptions and records (G141)",
+    "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testARevisionChangedTheDescriptionWhenItHoldsAnotherOne": "later — tests CodeAnalysisStore.descriptionChanges, which comes with the reader's revisions (G141)",
+    "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheReviewAgentsShowWhenTheServerGivesTheirRoles": "later — the Settings ▸ Code Analysis tab's review commands, from the review kit (G143)",
+    "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabFitsTheScreenWithTheReviewAgentsUnfolded": "later — the Settings ▸ Code Analysis tab's layout with the review agents' block (G143)",
+    "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhenTheReviewAgentsShow": "later — the Settings ▸ Code Analysis tab's review commands (G143)",
+    "ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.analysisLocation": "n/a — the toolbars read the page's one view of the shell's client (`codeAnalysisStore`), which a test fills itself"
+  }
+}

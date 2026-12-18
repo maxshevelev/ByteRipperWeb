@@ -1,0 +1,26 @@
+{
+  "swift": "Packages/FreshData",
+  "web": [
+    "src/platform/net/freshened.ts",
+    "src/platform/net/freshened.test.ts",
+    "src/platform/net/cachedSource.ts",
+    "src/platform/net/cachedSource.test.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "Freshened's rules, ported whole: a value, the validator the server sent with it, and both of its dates, held in one actor. Nothing held is a fetch, a value younger than the day is not asked for at all, an older one is answered at once with the check running behind it, and a check that could not be made keeps what is held and remembers the failure for five minutes. That is the ETag revalidation upstream does, and it replaces the Cache API's 24-hour lifetime — `remoteSource` is one conditional request where the origin lets a script read the validator and send one (`api.github.com`; `raw.githubusercontent.com` exposes no `ETag` and refuses `If-None-Match`, so there the browser revalidates its own copy for us (`cache: \"no-cache\"`: `max-age=0` and `If-None-Match` on the wire, a `304` back), and the copy the last session left in the Cache API is what a bench with no network opens on."
+  ],
+  "unported": {
+    "Packages/FreshData/Sources/FreshData/Freshened.swift#Freshened.heldValue": "n/a — the web's stores keep the held body in the Cache API and answer it at once (`cachedSource.ts`)"
+  },
+  "files": {
+    "Packages/FreshData/Sources/FreshData/Freshened.swift": [
+      "src/platform/net/freshened.ts",
+      "src/platform/net/cachedSource.ts"
+    ],
+    "Packages/FreshData/Tests/FreshDataTests/FreshenedTests.swift": [
+      "src/platform/net/freshened.test.ts",
+      "src/platform/net/cachedSource.test.ts"
+    ]
+  }
+}

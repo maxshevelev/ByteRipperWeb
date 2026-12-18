@@ -1,0 +1,16 @@
+{
+  "swift": "ByteRipperApp/Window/BlockingOperationSheet",
+  "web": [
+    "src/ui/pane/OperationStrip.tsx"
+  ],
+  "status": "planned",
+  "note": [
+    "The sheet an operation that blocks its pane runs under: the same BackgroundOperation the pane's status strip shows, presented over the window with Cancel as its button and Esc as its key equivalent, and closed by the operation finishing. Update in Parent is not ported (G4), and the web edition shows a running operation in the pane's own strip — src/ui/pane/OperationStrip.tsx — which has no modal sheet."
+  ],
+  "files": {
+    "ByteRipperApp/Window/BlockingOperationSheet.swift": ""
+  },
+  "unported": {
+    "ByteRipperApp/Window/BlockingOperationSheet.swift#BlockingOperationSheet.isCancellable": "n/a — no sheet: the restore check and a journal move show in the pane's operation strip, which a modal rule keeps from being a sheet (Design/PORT_WINDOW_07A3928_21A2889.md)"
+  }
+}

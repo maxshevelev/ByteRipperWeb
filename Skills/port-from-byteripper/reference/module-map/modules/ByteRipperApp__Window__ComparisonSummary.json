@@ -1,0 +1,14 @@
+{
+  "swift": "ByteRipperApp/Window/ComparisonSummary",
+  "web": [
+    "src/core/diff/comparisonSummary.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The comparison readout as a share of the longer file: the extent, the differing bytes, and \"differing 12.3%\" rounded up to a tenth of a percent — empty when nothing differs, because 0.0% would read as a comparison that is not running. The value and the line it goes into live in one web file, where upstream keeps the struct beside the labels `ComparisonView.refreshComparisonInfo` writes onto; the pane asks for the text as it draws (`comparisonInfo`). The sum upstream writes as a reduce over `index.blocks` is `DiffBlockIndex.differingBytes`, which walks the index's flat columns."
+  ],
+  "files": {
+    "ByteRipperApp/Window/ComparisonSummary.swift": "src/core/diff/comparisonSummary.ts"
+  },
+  "unported": {}
+}
