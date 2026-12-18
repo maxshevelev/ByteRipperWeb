@@ -13,7 +13,8 @@ import type { CodeNodeKind } from "@/core/codeAnalysis/codeNodes";
 import type { CodeToken } from "@/core/codeAnalysis/codeSyntax";
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
-import { setFocusedCodePane } from "@/state/codeScreen";
+import { writePlainText } from "@/platform/clipboard/richClipboard";
+import { setFocusedCodePane } from "@/state/focusedCodePane";
 import { shortcutLabel } from "@/state/keyboardShortcuts";
 import {
   clampNavigatorWidth,
@@ -38,6 +39,7 @@ import {
   lineSegments,
   lineStarts,
 } from "@/ui/code/codeText";
+import { openContextMenu } from "@/ui/shell/ContextMenu";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
 
@@ -220,25 +222,18 @@ export function CodePane({
   // A pane taken away is no longer the menus' target.
   useEffect(() => () => setFocusedCodePane(undefined, controller), [controller]);
 
-  // Back and Forward from the keyboard, while the pane has it; Esc clears a highlighted name
-  // before it folds the panel.
+  // Esc clears a highlighted name before it folds the panel. Back and Forward are the window's
+  // commands, which ask the pane with the keyboard first (`focusedCodePane`).
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "Escape" && controller.highlightedSymbol !== undefined) {
-      // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.cancelOperation
-      controller.highlight(undefined);
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    if (event.key === "[") controller.goBack();
-    else if (event.key === "]") controller.goForward();
-    else return;
+    if (event.key !== "Escape" || controller.highlightedSymbol === undefined) return;
+    // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.cancelOperation
+    controller.highlight(undefined);
     event.preventDefault();
+    event.stopPropagation();
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: ⌘[ and ⌘] from whatever in the pane has the keyboard
+    // biome-ignore lint/a11y/noStaticElementInteractions: Esc from whatever in the pane has the keyboard
     <div
       ref={pane}
       className="code-pane"
@@ -260,34 +255,7 @@ export function CodePane({
         onDone={(width) => keepNavigatorWidth(width)}
       />
       <div className="code-main">
-        {controller.staleText === undefined ? null : (
-          <div className="code-stale" role="status">
-            {controller.staleText}
-          </div>
-        )}
         <div className="code-header">
-          <div className="code-history">
-            <button
-              type="button"
-              className="code-history-button"
-              disabled={!controller.canGoBack}
-              title={L("Back")}
-              aria-label={L("Back")}
-              onClick={() => controller.goBack()}
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              className="code-history-button"
-              disabled={!controller.canGoForward}
-              title={L("Forward")}
-              aria-label={L("Forward")}
-              onClick={() => controller.goForward()}
-            >
-              ›
-            </button>
-          </div>
           <span
             className="code-title"
             data-placeholder={
@@ -300,7 +268,6 @@ export function CodePane({
                 ? controller.model.displayAddress(fn.entry)
                 : fn.name}
           </span>
-          <OccurrenceBar controller={controller} />
           <div className="code-mode">
             {[false, true].map((showsC) => (
               <button
@@ -314,7 +281,13 @@ export function CodePane({
               </button>
             ))}
           </div>
+          <OccurrenceBar controller={controller} />
         </div>
+        {controller.staleText === undefined ? null : (
+          <div className="code-stale" role="status">
+            {controller.staleText}
+          </div>
+        )}
         <div className="code-area">
           {controller.showsC ? (
             <CodeCText controller={controller} version={version} />
@@ -580,6 +553,25 @@ function CodeNavigator({
           if (row.kind === "callsCut") return;
           controller.chooseRow(index);
         }}
+        onContextMenu={(event) => {
+          if (exiting) return;
+          const menu = controller.rowMenu(index);
+          if (menu === undefined) return;
+          openContextMenu(event, [
+            // help: panel.code.copy-name
+            { label: L("Copy Name"), onSelect: () => void writePlainText(menu.name) },
+            menu.paths === undefined
+              ? undefined
+              : {
+                  label: menu.paths === "all" ? L("Show All Paths") : L("Show Only This Path"),
+                  onSelect: () => {
+                    keepOnlyOpenWay(menu.paths === "only");
+                    if (menu.paths === "all") controller.setShowsOnlyOpenWay(false);
+                    else controller.showOnlyWay(index);
+                  },
+                },
+          ]);
+        }}
       >
         <span className="code-navigator-indent" style={{ width: indent }} />
         {shownOpen === undefined ? (
@@ -619,6 +611,14 @@ function CodeNavigator({
         role="tree"
         aria-label={L("Functions")}
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+        // Edit ▸ Copy with the list in focus copies the selected function's name.
+        // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.copy
+        onCopy={(event) => {
+          const name = controller.copyableFunctionName;
+          if (name === undefined) return;
+          event.preventDefault();
+          event.clipboardData.setData("text/plain", name);
+        }}
       >
         <div
           ref={spacer}
@@ -704,7 +704,7 @@ function OccurrenceBar({ controller }: { readonly controller: CodePaneController
       <span className="code-occurrences-count">{text}</span>
       <button
         type="button"
-        className="code-history-button"
+        className="code-occurrence-button"
         aria-label={L("Previous Use")}
         title={tooltip(
           L("Go to the previous use of the highlighted name (⇧⌘G)"),
@@ -713,11 +713,13 @@ function OccurrenceBar({ controller }: { readonly controller: CodePaneController
         )}
         onClick={() => controller.goToOccurrence(false)}
       >
-        ⌃
+        <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+          <path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
       </button>
       <button
         type="button"
-        className="code-history-button"
+        className="code-occurrence-button"
         aria-label={L("Next Use")}
         title={tooltip(
           L("Go to the next use of the highlighted name (⌘G)"),
@@ -726,7 +728,9 @@ function OccurrenceBar({ controller }: { readonly controller: CodePaneController
         )}
         onClick={() => controller.goToOccurrence(true)}
       >
-        ⌄
+        <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
       </button>
     </div>
   );
@@ -756,15 +760,37 @@ function revealLine(element: HTMLElement, line: number): void {
 }
 
 /**
+ * Where in the text a click on `segment` is: the character under the pointer, read from the
+ * browser's caret at that point, or the run's start where the browser cannot say.
+ */
+function characterAt(segment: CodeSegment, event: React.MouseEvent): number {
+  const target = event.currentTarget;
+  const at = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+  };
+  const position = at.caretPositionFromPoint?.(event.clientX, event.clientY);
+  if (position != null && target.contains(position.offsetNode)) {
+    return segment.start + Math.min(position.offset, segment.text.length - 1);
+  }
+  const range = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+  if (range != null && target.contains(range.startContainer)) {
+    return segment.start + Math.min(range.startOffset, segment.text.length - 1);
+  }
+  return segment.start;
+}
+
+/**
  * The runs of a line, as spans: coloured by kind, a link followed with ⌘ or Ctrl, every run
  * telling a click where in the text it is.
  */
 function Segments({
   segments,
   onPress,
+  onMenu,
 }: {
   readonly segments: readonly CodeSegment[];
   readonly onPress: (segment: CodeSegment, event: React.MouseEvent) => void;
+  readonly onMenu?: ((segment: CodeSegment, event: React.MouseEvent) => void) | undefined;
 }) {
   return segments.map((segment) => (
     // biome-ignore lint/a11y/noStaticElementInteractions: a name in code, clicked as in an editor
@@ -778,6 +804,7 @@ function Segments({
       data-spaced-comma={segment.spacedComma ? "" : undefined}
       data-marks={segment.marks.length === 0 ? undefined : segment.marks.join(" ")}
       onClick={(event) => onPress(segment, event)}
+      onContextMenu={onMenu === undefined ? undefined : (event) => onMenu(segment, event)}
     >
       {segment.text}
     </span>
@@ -871,7 +898,50 @@ function CodeCText({
   // A click on a name highlights it; with ⌘ or Ctrl it goes where the name leads.
   const press = (segment: CodeSegment, event: React.MouseEvent) => {
     event.stopPropagation();
-    if (controller.clickC(segment.start, isJump(event))) event.preventDefault();
+    if (controller.clickC(characterAt(segment, event), isJump(event))) event.preventDefault();
+  };
+  // The right-click menu: on a call, a datum and the selection; a word is selected first.
+  // help: panel.code.c-menu
+  const menuAt = (segment: CodeSegment, event: React.MouseEvent) => {
+    event.stopPropagation();
+    const character = characterAt(segment, event);
+    // A selection drawn with the pointer is copied as it stands, when the click is on it.
+    const native = window.getSelection();
+    const onNative =
+      native !== null &&
+      !native.isCollapsed &&
+      scroller.current?.contains(native.anchorNode) === true &&
+      native.containsNode(event.currentTarget, true);
+    const menu = controller.cMenu(character, onNative ? undefined : controller.cSelection);
+    if (menu === undefined && !onNative) return;
+    const copied = onNative ? (native?.toString() ?? "") : undefined;
+    if (!onNative) controller.selectInC(menu?.select);
+    const jump = menu?.jump;
+    const showInDump = menu?.showInDump;
+    const select = menu?.select;
+    openContextMenu(event, [
+      jump === undefined
+        ? undefined
+        : {
+            label: L("Jump to Definition"),
+            onSelect: () => controller.jumpToDefinition(jump.function, jump.range),
+          },
+      showInDump === undefined
+        ? undefined
+        : { label: L("Show in Dump"), onSelect: () => controller.follow(showInDump) },
+      copied !== undefined || (menu?.copy === true && select !== undefined)
+        ? { kind: "separator" }
+        : undefined,
+      copied !== undefined || (menu?.copy === true && select !== undefined)
+        ? {
+            label: L("Copy"),
+            onSelect: () =>
+              void writePlainText(
+                copied ?? (select === undefined ? "" : controller.cTextOf(select))
+              ),
+          }
+        : undefined,
+    ]);
   };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click in the code, as in an editor
@@ -906,6 +976,7 @@ function CodeCText({
               <Segments
                 segments={lineSegments(text, start, end, tokens, marks, true)}
                 onPress={press}
+                onMenu={menuAt}
               />
             </div>
           );

@@ -18,10 +18,10 @@ import { agentService } from "@/state/agent/agentService";
 import { editBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarkAt, bookmarksStore, marksFor } from "@/state/bookmarksStore";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
-import { codeFindSteps } from "@/state/codeScreen";
 import { showCpuidLookup } from "@/state/cpuidLookupStore";
 import { diffStore } from "@/state/diffStore";
 import { editStore, noteDocumentChanged } from "@/state/editStore";
+import { codeFindSteps, focusedCodeStore } from "@/state/focusedCodePane";
 import { shortcutLabel } from "@/state/keyboardShortcuts";
 import { frontMap, minimapStore, toggleMinimap } from "@/state/minimapStore";
 import {
@@ -216,6 +216,8 @@ export function Toolbar({
   useStore(settingsStore);
   // The history changes on every jump, and what draws Back and Forward follows it.
   useStore(navigationStore);
+  // Back and Forward walk the code pane's own jumps first, while it has the keyboard.
+  useStore(focusedCodeStore);
   const history = { back: canNavigateBack(), forward: canNavigateForward() };
   // The Add/Remove wording follows the caret's row, so the item says what it
   // will do rather than what it might.

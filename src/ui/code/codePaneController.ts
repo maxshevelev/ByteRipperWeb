@@ -1297,4 +1297,150 @@ export class CodePaneController {
     }
     return false;
   }
+
+  // MARK: - The context menus
+
+  /**
+   * The right-click's way to the call tree's two forms: every way shown, the row's place is made
+   * the one read, and the tree keeps to the way down to it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showOnlyWay
+   */
+  showOnlyWay(row: number): void {
+    const index = this.state.functionAtRow(row);
+    if (index === undefined) return;
+    this.state.chooseCallPlace(row);
+    if (index === this.state.function) {
+      this.setShowsOnlyOpenWay(true);
+      this.changed();
+      return;
+    }
+    this.state.showOnlyOpenWay(true);
+    this.jump(false, () => this.selectFunction(index));
+  }
+
+  /**
+   * What the right-click menu of a row of the function list offers: the name Copy Name copies,
+   * and in the call tree, unfiltered, the way to show only this path or every path again.
+   * Nothing for a heading.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.fill
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.place
+   * @upstream-differs a record's row, Show Usages and the annotations come with the rest of the
+   * reader (G141, G142)
+   */
+  rowMenu(
+    row: number
+  ): { readonly name: string; readonly paths?: "only" | "all" | undefined } | undefined {
+    if (this.state.list !== "functions") return undefined;
+    const index = this.state.functionAtRow(row);
+    const fn = index === undefined ? undefined : this.model.functions[index];
+    if (index === undefined || fn === undefined) return undefined;
+    const paths =
+      this.state.functionOrder === "calls" && this.state.searchText === ""
+        ? this.state.showsOnlyOpenWay
+          ? ("all" as const)
+          : ("only" as const)
+        : undefined;
+    return { name: fn.name, paths };
+  }
+
+  /**
+   * The selected function's name, which Edit ▸ Copy copies while the list of functions has the
+   * keyboard.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.copyableFunctionName
+   */
+  get copyableFunctionName(): string | undefined {
+    if (this.state.list !== "functions") return undefined;
+    const index = this.state.function;
+    return index === undefined ? undefined : this.model.functions[index]?.name;
+  }
+
+  /**
+   * The right-click menu of the C at `character`: Jump to Definition on a call, Show in Dump on
+   * data, and Copy. A click off `selection` selects the name or the word under it first, so Copy
+   * always takes what is seen selected. Nothing off a word, and then no menu opens.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.cMenu
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.selectWord
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.addCopy
+   * @upstream-differs Show Usages comes with the usages (G141)
+   */
+  cMenu(
+    character: number,
+    selection?: CRange
+  ):
+    | {
+        readonly select: CRange | undefined;
+        readonly jump?: { readonly function: number; readonly range: CRange } | undefined;
+        readonly showInDump?: CodeLink | undefined;
+        readonly copy: boolean;
+      }
+    | undefined {
+    const shown = this.cText();
+    if (shown.kind !== "code") return undefined;
+    const { text, tokens } = shown;
+    const token = tokens
+      .filter((each) => each.start <= character && character < each.start + each.length)
+      .reduce<CodeToken | undefined>(
+        (least, each) => (least === undefined || each.length < least.length ? each : least),
+        undefined
+      );
+    // A comment is words: the one under the pointer is meant, not all.
+    const prose = new Set(["comment", "note", "personNote"]);
+    const name =
+      token !== undefined && (token.link !== undefined || !prose.has(token.kind))
+        ? { start: token.start, length: token.length }
+        : undefined;
+    const within = (range: CRange | undefined) =>
+      range !== undefined && range.start <= character && character < range.start + range.length;
+    let select = within(selection) ? selection : name;
+    if (select === undefined) {
+      const isWord = (at: number) =>
+        at >= 0 && at < text.length && /[\p{L}\p{N}_]/u.test(text[at] ?? "");
+      if (isWord(character)) {
+        let start = character;
+        let end = character + 1;
+        while (isWord(start - 1)) start -= 1;
+        while (isWord(end)) end += 1;
+        select = { start, length: end - start };
+      }
+    }
+    const link = token?.link;
+    const jump =
+      link?.kind === "function" && link.index !== this.state.function && name !== undefined
+        ? { function: link.index, range: name }
+        : undefined;
+    const showInDump = link?.kind === "bytes" ? link : undefined;
+    const copy = within(select);
+    if (jump === undefined && showInDump === undefined && !copy) return undefined;
+    return { select, jump, showInDump, copy };
+  }
+
+  /**
+   * Selects a range of the C: what a right click is about, which Copy then takes.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.selectWord
+   */
+  selectInC(range: CRange | undefined): void {
+    if (range === undefined) return;
+    this.cSelection = range;
+    this.changed();
+  }
+
+  /** The text of `range` of the C on screen. */
+  cTextOf(range: CRange): string {
+    const shown = this.cText();
+    return shown.kind === "code" ? shown.text.slice(range.start, range.start + range.length) : "";
+  }
+
+  /**
+   * Jump to Definition: what ⌘-click on the call does.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.jumpToDefinitionChosen
+   */
+  jumpToDefinition(index: number, from: CRange): void {
+    this.follow({ kind: "function", index }, false, from);
+  }
 }

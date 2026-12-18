@@ -234,3 +234,42 @@ describe("what a token names", () => {
     );
   });
 });
+
+describe("the Code panel's context menus", () => {
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.cMenu
+  it("offers Jump to Definition at a call, Show in Dump on data, and Copy on the word", () => {
+    const view = pane();
+    const call = at(view, "entry", "gValue");
+    const onCall = view.cMenu(call);
+    expect(onCall?.jump).toEqual({ function: 1, range: { start: call, length: 5 } });
+    expect(onCall?.select).toEqual({ start: call, length: 5 });
+    expect(onCall?.copy).toBe(true);
+
+    const global = at(view, "gValue");
+    expect(view.cMenu(global)?.showInDump).toEqual(expect.objectContaining({ kind: "bytes" }));
+
+    // A word no token covers is selected as a word; the selection clicked stays.
+    const word = at(view, "return");
+    expect(view.cMenu(word + 2)?.select).toEqual({ start: word, length: 6 });
+    const line = { start: word, length: 12 };
+    expect(view.cMenu(word + 8, line)?.select).toEqual(line);
+
+    // Off a word, no menu.
+    expect(view.cMenu(at(view, "{"))).toBeUndefined();
+    // The function's own name leads nowhere: no Jump to Definition there.
+    expect(view.cMenu(at(view, "FUN_00000220"))?.jump).toBeUndefined();
+  });
+
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.fill
+  it("copies a function's name and switches the call tree's paths from a row", () => {
+    const view = pane();
+    expect(view.rowMenu(0)).toEqual({ name: "FUN_00000220", paths: undefined });
+    expect(view.copyableFunctionName).toBe("FUN_00000220");
+    view.setFunctionOrder("calls");
+    const row = view.state.functionRow(0) === undefined ? -1 : 0;
+    expect(view.rowMenu(row)?.paths).toBe("only");
+    view.showOnlyWay(row);
+    expect(view.state.showsOnlyOpenWay).toBe(true);
+    expect(view.rowMenu(row)?.paths).toBe("all");
+  });
+});

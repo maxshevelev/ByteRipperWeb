@@ -8442,7 +8442,7 @@ body[data-pulling-panel] * {
 .code-main {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "stale" "header" "code" "bar" "dump";
+  grid-template-areas: "header" "stale" "code" "bar" "dump";
   min-height: 0;
   min-width: 0;
 }
@@ -8450,10 +8450,10 @@ body[data-pulling-panel] * {
 /* The analysis is of other bytes than the module's now: said over the code. */
 .code-stale {
   grid-area: stale;
-  padding: 4px 10px;
+  padding: 0 8px 4px;
   font-size: 12px;
-  background: var(--semantic-caution);
-  color: #000;
+  color: var(--semantic-caution);
+  border-bottom: 1px solid var(--border);
 }
 
 .code-header {
@@ -8466,26 +8466,19 @@ body[data-pulling-panel] * {
   min-width: 0;
 }
 
-.code-history {
-  display: inline-flex;
-  flex: none;
-}
-
-.code-history-button {
+.code-occurrence-button {
   border: 0;
   background: none;
   color: var(--text);
-  font-size: 16px;
-  line-height: 1;
-  padding: 0 5px;
+  padding: 0 3px;
+  display: inline-flex;
+  align-items: center;
 }
 
-.code-history-button:disabled {
-  color: var(--text-faint);
-}
-
+/* The function's name, then the ASM/C switch beside it, as upstream's title row has them. */
 .code-title {
-  flex: 1;
+  flex: 0 1 auto;
+  margin-right: 4px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

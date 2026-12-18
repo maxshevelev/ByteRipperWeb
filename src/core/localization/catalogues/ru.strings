@@ -2190,3 +2190,9 @@
 "Next Use" = "Следующее место";
 "Go to the previous use of the highlighted name (⇧⌘G)" = "Перейти к предыдущему месту, где встречается подсвеченное имя (⇧⌘G)";
 "Go to the next use of the highlighted name (⌘G)" = "Перейти к следующему месту, где встречается подсвеченное имя (⌘G)";
+
+/* The Code panel's context menus (CodePaneView+Menu, M14 stage 8b, G141), copied word for word from upstream. */
+"Show Only This Path" = "Показать только этот путь";
+"Show All Paths" = "Показать все пути";
+"Jump to Definition" = "Перейти к определению";
+"Show in Dump" = "Показать в дампе";

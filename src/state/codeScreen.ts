@@ -216,34 +216,3 @@ export async function codeComingBack(
     return { code: { kind: "held", record }, reason };
   }
 }
-
-/**
- * What Find Next and Find Previous ask of the code pane that has the keyboard: whether a name is
- * highlighted there, and a step through its occurrences.
- */
-export interface CodeOccurrenceSteps {
-  readonly answersFindNext: boolean;
-  goToOccurrence(forward: boolean): void;
-}
-
-let focusedCode: CodeOccurrenceSteps | undefined;
-
-/**
- * The code pane that has the keyboard, or none: what the responder chain finds first upstream.
- *
- * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.responds
- * @upstream-differs the page has no responder chain: the pane says when it takes the keyboard and
- * when it gives it to something else
- */
-export function setFocusedCodePane(
-  pane: CodeOccurrenceSteps | undefined,
-  leaving?: CodeOccurrenceSteps
-): void {
-  if (pane === undefined && leaving !== undefined && focusedCode !== leaving) return;
-  focusedCode = pane;
-}
-
-/** The code pane Find Next and Find Previous step through, while a name is highlighted in it. */
-export function codeFindSteps(): CodeOccurrenceSteps | undefined {
-  return focusedCode?.answersFindNext === true ? focusedCode : undefined;
-}

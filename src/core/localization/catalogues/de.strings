@@ -2191,3 +2191,9 @@
 "Next Use" = "Nächste Stelle";
 "Go to the previous use of the highlighted name (⇧⌘G)" = "Zur vorherigen Stelle des hervorgehobenen Namens (⇧⌘G)";
 "Go to the next use of the highlighted name (⌘G)" = "Zur nächsten Stelle des hervorgehobenen Namens (⌘G)";
+
+/* The Code panel's context menus (CodePaneView+Menu, M14 stage 8b, G141), copied word for word from upstream. */
+"Show Only This Path" = "Nur diesen Weg anzeigen";
+"Show All Paths" = "Alle Wege anzeigen";
+"Jump to Definition" = "Gehe zu Definition";
+"Show in Dump" = "Im Dump zeigen";

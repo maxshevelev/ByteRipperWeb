@@ -3,6 +3,7 @@ import { selection as makeSelection } from "@/core/document/selectionModel";
 import { NavigationHistory } from "@/core/navigation/navigationHistory";
 import type { SessionView } from "@/core/session/sessionView";
 import { desktopOwnWindows, desktopWindowFocus } from "@/platform/desktop/desktopWindows";
+import { focusedCodePane } from "@/state/focusedCodePane";
 import { notesCameBack, notesCameForward, notesCourierPage } from "@/state/notesNavigation";
 import { createStore } from "@/state/store";
 import {
@@ -303,6 +304,7 @@ const frontPaneId = (): PaneId => paneInFront();
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canNavigateBack
  */
 export function canNavigateBack(): boolean {
+  if (focusedCodePane()?.canGoBack === true) return true;
   const pane = frontPaneId();
   return (
     (paneState(pane) !== undefined || notesAreUp()) &&
@@ -319,6 +321,7 @@ const placeNow = (pane: PaneId): NavigationPlace =>
 
 /** @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canNavigateForward */
 export function canNavigateForward(): boolean {
+  if (focusedCodePane()?.canGoForward === true) return true;
   const pane = frontPaneId();
   return (
     (paneState(pane) !== undefined || notesAreUp()) &&
@@ -338,6 +341,13 @@ const currentPlace = (): NavigationPlace => ({
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigateBack
  */
 export function navigateBack(): void {
+  // In a code screen Back walks the code's own jumps first — a call followed — and the tab's
+  // places after them.
+  const code = focusedCodePane();
+  if (code?.canGoBack === true) {
+    code.goBack();
+    return;
+  }
   const current = currentPlace();
   const place = navigationHistory.goBack(current, isReachable);
   if (place === undefined) return;
@@ -356,6 +366,11 @@ export function navigateBack(): void {
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigateForward
  */
 export function navigateForward(): void {
+  const code = focusedCodePane();
+  if (code?.canGoForward === true) {
+    code.goForward();
+    return;
+  }
   const current = currentPlace();
   const place = navigationHistory.goForward(current, isReachable);
   if (place === undefined) return;
