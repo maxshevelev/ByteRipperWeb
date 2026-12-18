@@ -1,4 +1,4 @@
-@source-sha b8c17023109b3e08a4e98e2ff5d85f68853cdbb7ab98a589d53a3ed7fc5fe1cf
+@source-sha bdb6c840a5f4ac992575b70cc8ebe0b7c60e943a82cdb2bf0f73f233a7814bd3
 # Einstellungen
 
 > **Ablage ▸ Einstellungen…** [[edition:im Menü der Symbolleiste||im Menü]] — das, was sich das Programm merkt.
@@ -11,7 +11,7 @@
 - **Textdecodierung** — die Codierung, mit der die Textspalte gelesen wird.
 - **Suchmuster** — die benannten Suchmuster und der Ordner, über den sich die Bibliothek zwischen mehreren Installationen abgleichen lässt ([[topic:search|Bytes und Text finden]]).
 - [[edition:||**Agent** — ob sich Agenten mit ByteRipper verbinden dürfen, und der Text, mit dem ein Client-Programm eingerichtet wird ([[topic:agent|Mit einem Agenten arbeiten]]). Nur in der Windows-Anwendung.]]
-- [[edition:||**Codeanalyse** — ob Codeanalysen von einem Analyseserver gelesen werden, dazu Adresse und Token des Servers ([[topic:code-analyses|Codeanalysen und der Analyseserver]]). Nur in der Windows-Anwendung.]]
+- [[edition:||**Codeanalyse** — der Analyseserver, von dem die Codeanalysen gelesen werden: seine Adresse und sein Token ([[topic:code-analyses|Codeanalysen und der Analyseserver]]). Nur in der Windows-Anwendung.]]
 
 ## Wo die Einstellungen liegen
 

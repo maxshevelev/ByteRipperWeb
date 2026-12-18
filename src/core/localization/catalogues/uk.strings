@@ -2057,11 +2057,8 @@
 "The analyses could not be copied: %1$@" = "Не вдалося скопіювати розбори: %1$@";
 "The system offers no encryption to keep the token with." = "Система не надає шифрування для зберігання токена.";
 
-/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The switches of its Display group and the review agents' block are left out until what they change is ported. */
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). Its mode choice is left out (the shell has none), and the switches of its Display group and the review agents' block until what they change is ported. */
 "Code Analysis" = "Розбір коду";
-"Code analyses are kept:" = "Розбори коду зберігаються:";
-"On an analysis server" = "На сервері розборів";
-"A server is shared: every PC that names it reads the same analyses." = "Сервер спільний: усі ПК, на яких його вказано, читають ті самі розбори.";
 "Server:" = "Сервер:";
 "Token:" = "Токен:";
 "Connect" = "Підключити";
@@ -2079,9 +2076,10 @@
 "The analysis server is available: %1$@" = "Сервер розборів доступний: %1$@";
 "The analysis server is not available. %1$@" = "Сервер розборів недоступний. %1$@";
 
-/* Settings ▸ Code Analysis, the web's own words (web-only): the choice of no analysis server, where upstream keeps the analyses on this Mac — the shell keeps no store of its own. And the cloud's tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
-"Nowhere" = "Ніде";
-"No analysis server is chosen: there are no code analyses to read." = "Сервер розборів не вибрано, тому розбори коду недоступні.";
+/* Settings ▸ Code Analysis, the web's own words (web-only): Disconnect, where upstream's radio button keeps the analyses on this Mac, and the line for no server connected — the shell has no local store and no mode choice (the owner's decision, 2026-12-18). And the cloud's tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
 "This analysis server sends no heartbeat, so a lost connection shows late." = "Цей сервер розборів не надсилає сигналу, тому втрата з’єднання виявляється із затримкою.";
 "The analysis server's heartbeat is late." = "Сигнал сервера розборів запізнюється.";
 "The analysis server is available." = "Сервер розборів доступний.";
+"Disconnect" = "Відключити";
+"Stop reading the analyses from this server" = "Припинити читання розборів із цього сервера";
+"No analysis server is connected." = "Сервер розборів не підключено.";

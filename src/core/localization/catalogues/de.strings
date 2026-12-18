@@ -2058,11 +2058,8 @@
 "The analyses could not be copied: %1$@" = "Die Analysen konnten nicht kopiert werden: %1$@";
 "The system offers no encryption to keep the token with." = "Das System bietet keine Verschlüsselung, mit der das Token gespeichert werden kann.";
 
-/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The switches of its Display group and the review agents' block are left out until what they change is ported. */
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). Its mode choice is left out (the shell has none), and the switches of its Display group and the review agents' block until what they change is ported. */
 "Code Analysis" = "Codeanalyse";
-"Code analyses are kept:" = "Codeanalysen liegen:";
-"On an analysis server" = "Auf einem Analyseserver";
-"A server is shared: every PC that names it reads the same analyses." = "Ein Server ist gemeinsam: Alle PCs, die ihn angeben, lesen dieselben Analysen.";
 "Server:" = "Server:";
 "Token:" = "Token:";
 "Connect" = "Verbinden";
@@ -2080,9 +2077,10 @@
 "The analysis server is available: %1$@" = "Der Analyseserver ist erreichbar: %1$@";
 "The analysis server is not available. %1$@" = "Der Analyseserver ist nicht erreichbar. %1$@";
 
-/* Settings ▸ Code Analysis, the web's own words (web-only): the choice of no analysis server, where upstream keeps the analyses on this Mac — the shell keeps no store of its own. And the cloud's tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
-"Nowhere" = "Nirgends";
-"No analysis server is chosen: there are no code analyses to read." = "Es ist kein Analyseserver gewählt; Codeanalysen sind daher nicht verfügbar.";
+/* Settings ▸ Code Analysis, the web's own words (web-only): Disconnect, where upstream's radio button keeps the analyses on this Mac, and the line for no server connected — the shell has no local store and no mode choice (the owner's decision, 2026-12-18). And the cloud's tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
 "This analysis server sends no heartbeat, so a lost connection shows late." = "Dieser Analyseserver sendet kein Signal, daher wird ein Verbindungsverlust erst verspätet erkannt.";
 "The analysis server's heartbeat is late." = "Das Signal des Analyseservers verspätet sich.";
 "The analysis server is available." = "Der Analyseserver ist erreichbar.";
+"Disconnect" = "Trennen";
+"Stop reading the analyses from this server" = "Die Analysen nicht mehr von diesem Server lesen";
+"No analysis server is connected." = "Es ist kein Analyseserver verbunden.";

@@ -5706,19 +5706,7 @@ button.uefi-title {
   font-size: 11px;
 }
 
-/* Settings ▸ Code Analysis: the two choices one under the other, indented under their label, and
-   the server's fields at upstream's width (280 points). */
-.settings-code-analysis-modes {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.settings-code-analysis-body {
-  margin-left: 18px;
-}
-
+/* Settings ▸ Code Analysis: the server's fields at upstream's width (280 points). */
 .settings-code-analysis-field {
   width: 280px;
   max-width: 100%;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CodeAnalysisMode, CodeAnalysisState } from "@/core/codeAnalysis/codeAnalysisLocation";
+import type { CodeAnalysisState } from "@/core/codeAnalysis/codeAnalysisLocation";
 import type { CodeAnalysisChoiceAnswer } from "@/core/codeAnalysis/codeAnalysisShell";
 import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
@@ -12,13 +12,14 @@ import { HelpButton } from "@/ui/help/HelpButton";
  * One line on where the analyses are read from now.
  *
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.statusText
- * @upstream-differs "off" where upstream has `local`, in words of the web's own: the shell keeps no
- * store of its own, so without a server there is nothing to read; "this PC" for "this Mac"
+ * @upstream-differs the shell has no local store and no mode choice: a server is connected or there
+ * is none (the owner's decision, 2026-12-18), so "off" is said in words of the web's own; "this PC"
+ * for "this Mac"
  */
 export function codeAnalysisStatusText(state: CodeAnalysisState): string {
   switch (state.kind) {
     case "off":
-      return L("No analysis server is chosen: there are no code analyses to read.");
+      return L("No analysis server is connected.");
     case "connecting":
       return L("Connecting to the analysis server…");
     case "connected":
@@ -86,48 +87,26 @@ const stateKey = (state: CodeAnalysisState | undefined): string =>
 
 /**
  * What the tab holds that the shell does not, for the window's life rather than the tab's, as
- * upstream's view controller keeps it while Settings is closed and opened again: the choice being
- * made before Connect, the address typed (undefined while it is the kept one), and a choice the
- * client refused, said until the connection's state changes or the person acts again.
+ * upstream's view controller keeps its fields while Settings is closed and opened again: the
+ * address typed (undefined while it is the kept one), and a choice the client refused, said until
+ * the connection's state changes or the person acts again.
  *
- * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.pendingMode
- * @upstream-differs a page store, the dialog's tab being made again each time it is shown
+ * @upstream-differs a page store, the dialog's tab being made again each time it is shown; no
+ * pending mode, the shell having no mode choice: a server is connected or there is none (the
+ * owner's decision, 2026-12-18)
  */
 export interface CodeAnalysisTabDraft {
-  readonly pending: CodeAnalysisMode | undefined;
   readonly address: string | undefined;
   readonly failure: { readonly message: string; readonly under: string } | undefined;
 }
 
-const NO_DRAFT: CodeAnalysisTabDraft = {
-  pending: undefined,
-  address: undefined,
-  failure: undefined,
-};
+const NO_DRAFT: CodeAnalysisTabDraft = { address: undefined, failure: undefined };
 
 export const codeAnalysisTabDraft = createStore<CodeAnalysisTabDraft>(NO_DRAFT);
 
 /** Forgets what the tab held: a test's clean slate. */
 export function resetCodeAnalysisTabDraft(): void {
   codeAnalysisTabDraft.update(() => NO_DRAFT);
-}
-
-// A pending choice ends once the shell's settings say it is the one in force — never on the
-// reply alone, which may come before the settings do — whether or not the tab is on screen.
-codeAnalysisStore.subscribe(() => {
-  const mode = codeAnalysisStore.getSnapshot().settings?.mode;
-  const { pending } = codeAnalysisTabDraft.getSnapshot();
-  if (pending !== undefined && pending === mode) {
-    codeAnalysisTabDraft.update((now) => ({ ...now, pending: undefined }));
-  }
-});
-
-/** The choice the radio buttons show: the one being made, else the one in force. */
-export function codeAnalysisShownMode(
-  draft: CodeAnalysisTabDraft,
-  kept: CodeAnalysisMode | undefined
-): CodeAnalysisMode {
-  return draft.pending ?? kept ?? "off";
 }
 
 /** The refusal to show now: none once the connection has said something new since. */
@@ -154,21 +133,20 @@ const asked = (request: Promise<CodeAnalysisChoiceAnswer>): Promise<CodeAnalysis
   request.then(answered, (error: unknown) => answered(refusalOf(error)));
 
 /**
- * **Nowhere**, clicked: applied at once, as upstream's **On this Mac** is.
+ * **Disconnect**, clicked: the server is forgotten, the client stops and the cloud goes. The
+ * address stays in the field and the kept token stays kept, as upstream's choice of this Mac
+ * leaves them.
  *
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.modeChanged
+ * @upstream-differs a button where upstream has the "On this Mac" radio button: the shell has no
+ * local store and no mode choice (the owner's decision, 2026-12-18)
  */
-export function chooseNoServer(address: string): Promise<CodeAnalysisChoiceAnswer> {
-  codeAnalysisTabDraft.update((now) => ({ ...now, pending: "off", failure: undefined }));
+export function disconnectFromTab(address: string): Promise<CodeAnalysisChoiceAnswer> {
+  codeAnalysisTabDraft.update((now) => ({ ...now, failure: undefined }));
   return asked(chooseCodeAnalysis("off", address));
 }
 
-/** **On an analysis server**, clicked: only shown until Connect applies it. */
-export function pickServer(): void {
-  codeAnalysisTabDraft.update((now) => ({ ...now, pending: "server", failure: undefined }));
-}
-
-/** **Connect**, clicked. The pending choice stays until the settings say the server is in force. */
+/** **Connect**, clicked. */
 export function connectFromTab(
   address: string,
   tokenField: string
@@ -178,9 +156,10 @@ export function connectFromTab(
 }
 
 /**
- * The Code Analysis tab of the Settings window, the desktop shell's only: whether the analyses are
- * read from an analysis server, its address and token, and whether it is reached. Without a server
- * there are none — the shell keeps no store of its own (Design/CODE_ANALYSIS_CLIENT.md).
+ * The Code Analysis tab of the Settings window, the desktop shell's only: the analysis server's
+ * address and token, **Connect**, **Disconnect** while one is connected, and whether it is
+ * reached. With no server connected there are no analyses — the shell keeps no store of its own
+ * (Design/CODE_ANALYSIS_CLIENT.md).
  *
  * The two switches of upstream's Display group wait for what they change — the readiness circle
  * (G138) and the New marks (G141) — and the review agents' block for the agent's tools (G143).
@@ -190,8 +169,9 @@ export function connectFromTab(
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.loadView
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.viewWillAppear
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.refresh
- * @upstream-differs a React tab over the page's view of the shell's client; "Nowhere" where
- * upstream has "On this Mac", and the token's caption says so where the system cannot encrypt it
+ * @upstream-differs the shell has no local store and no mode choice: a server is connected or there
+ * is none (the owner's decision, 2026-12-18) — no radio buttons, the fields always enabled, and
+ * **Disconnect** for "On this Mac"; the token's caption says so where the system cannot encrypt it
  */
 export function CodeAnalysisTab() {
   const snapshot = useStore(codeAnalysisStore);
@@ -202,16 +182,13 @@ export function CodeAnalysisTab() {
 
   if (!snapshot.available) return null;
   const address = draft.address ?? settings?.serverAddress ?? "";
-  const server = codeAnalysisShownMode(draft, settings?.mode) === "server";
+  const connected = settings?.mode === "server";
   const tokenCanBeKept = settings?.tokenCanBeKept !== false;
   const failure = codeAnalysisShownFailure(draft, status?.state);
   const statusLine = failure ?? (status === undefined ? "" : codeAnalysisStatusText(status.state));
   const bad =
     failure !== undefined || (status !== undefined && codeAnalysisStatusIsBad(status.state));
 
-  const chooseNowhere = (): void => {
-    void chooseNoServer(address);
-  };
   const connect = (): void => {
     void connectFromTab(address, token).then((answer) => {
       if (answer.ok) setToken("");
@@ -221,40 +198,8 @@ export function CodeAnalysisTab() {
   return (
     <section className="settings-code-analysis">
       {/* help: settings.code-analysis */}
+      {/* help: settings.code-analysis.server */}
       <div className="settings-first-row">
-        <span id="settings-code-analysis-kept">{L("Code analyses are kept:")}</span>
-        <HelpButton link={topicLink(TOPIC.codeAnalyses)} />
-      </div>
-      <div className="settings-code-analysis-body">
-        <div
-          className="settings-code-analysis-modes"
-          role="radiogroup"
-          aria-labelledby="settings-code-analysis-kept"
-        >
-          <label className="settings-check">
-            <input
-              type="radio"
-              name="settings-code-analysis-mode"
-              checked={!server}
-              onChange={chooseNowhere}
-            />
-            {L("Nowhere")}
-          </label>
-          <label className="settings-check">
-            <input
-              type="radio"
-              name="settings-code-analysis-mode"
-              checked={server}
-              onChange={pickServer}
-            />
-            {L("On an analysis server")}
-          </label>
-        </div>
-        <p className="settings-caption">
-          {L("A server is shared: every PC that names it reads the same analyses.")}
-        </p>
-
-        {/* help: settings.code-analysis.server */}
         <div className="settings-grid settings-code-analysis-server">
           <label htmlFor="settings-code-analysis-address">{L("Server:")}</label>
           <input
@@ -266,7 +211,6 @@ export function CodeAnalysisTab() {
             spellCheck={false}
             autoComplete="off"
             value={address}
-            disabled={!server}
             onChange={(event) => {
               const typed = event.target.value;
               codeAnalysisTabDraft.update((now) => ({ ...now, address: typed }));
@@ -282,28 +226,36 @@ export function CodeAnalysisTab() {
               title={L("The token made on the server by byteripper-server token add")}
               autoComplete="off"
               value={token}
-              disabled={!server}
               onChange={(event) => setToken(event.target.value)}
             />
             <button
               type="button"
               title={L("Keep the analyses on this server and read them from it")}
-              disabled={!server}
               onClick={connect}
             >
               {L("Connect")}
             </button>
+            {connected ? (
+              <button
+                type="button"
+                title={L("Stop reading the analyses from this server")}
+                onClick={() => void disconnectFromTab(address)}
+              >
+                {L("Disconnect")}
+              </button>
+            ) : null}
           </div>
         </div>
-        <p className="settings-caption">
-          {tokenCanBeKept
-            ? L("An empty token field keeps the token already stored.")
-            : L("The system offers no encryption to keep the token with.")}
-        </p>
-        <p className={bad ? "settings-caption settings-bad" : "settings-caption"} role="status">
-          {statusLine}
-        </p>
+        <HelpButton link={topicLink(TOPIC.codeAnalyses)} />
       </div>
+      <p className="settings-caption">
+        {tokenCanBeKept
+          ? L("An empty token field keeps the token already stored.")
+          : L("The system offers no encryption to keep the token with.")}
+      </p>
+      <p className={bad ? "settings-caption settings-bad" : "settings-caption"} role="status">
+        {statusLine}
+      </p>
     </section>
   );
 }

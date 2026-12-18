@@ -23,7 +23,7 @@
 - **Text Decoding** — the encoding the text column decodes with.
 - **Search Patterns** — the named search patterns, and the folder through which the library can be synchronised between installations ([[topic:search|Finding Bytes and Text]]).
 - [[edition:||**Agent** — whether agents may connect to ByteRipper, and the text a client program is set up with ([[topic:agent|Working with an Agent]]). Only in the Windows application.]]
-- [[edition:||**Code Analysis** — whether code analyses are read from an analysis server, and the server's address and token ([[topic:code-analyses|Code Analyses and the Analysis Server]]). Only in the Windows application.]]
+- [[edition:||**Code Analysis** — the analysis server the code analyses are read from: its address and token ([[topic:code-analyses|Code Analyses and the Analysis Server]]). Only in the Windows application.]]
 
 ## Where the settings are kept
 

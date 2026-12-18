@@ -10,10 +10,7 @@ An analysis is made by the Ghidra skill, outside ByteRipper, and stored on the s
 
 ## Where the analyses are kept
 
-**Settings ▸ Code Analysis** chooses where the analyses are read from.
-
-- **Nowhere** — no server is used, and there are no analyses to read. This is the setting after installation.
-- **On an analysis server** — the analyses are read from `byteripper-server`, a program running on a machine in the network.
+The analyses are kept on an analysis server, `byteripper-server`, a program running on a machine in the network. The server is connected in **Settings ▸ Code Analysis**, as described below; with no server connected, there are no analyses to read. **Disconnect** in the same tab ends the connection: the address stays in the field and the token stays kept, so **Connect** restores it.
 
 ## Connecting to a server
 
@@ -27,12 +24,11 @@ Every address the server listens on, its own loopback included, requires a token
 
 On each PC, in **Settings ▸ Code Analysis**:
 
-1. Choose **On an analysis server**.
-2. Enter the address as `http://host:port` and the token the server printed for this PC.
-3. Click **Connect**.
+1. Enter the address as `http://host:port` and the token the server printed for this PC.
+2. Click **Connect**.
 
 The line below the fields says whether the server is reached. A token the server refuses, or no token kept on this PC, is reported as that, not as an unreachable server; a refusal names the rights the token lacks. The token is kept on this PC encrypted by the operating system, for the current user only, and is not shown again; where the system offers no encryption, no token can be kept, and the tab says so. When the token field is left empty, the token already kept is used. When the server cannot be reached, the line says so, and the connection is retried by itself.
 
 ## The server's state in the toolbar
 
-While the analyses are kept on an analysis server, the toolbar shows the state of the server after the help button. The server sends a short signal every 5 seconds, and the app watches for it. A grey cloud means the signal arrives. An amber cloud with an exclamation mark, in bold lines, means the signal is late, by about 8 seconds: nothing has failed yet. A red cloud with a cross means the connection is lost: no signal for about 20 seconds, no network on this PC, or a server that does not answer or refuses this PC's token; the pointer over it gives the reason. While the app is connecting, the cloud pulses. A server of an earlier version sends no signal: the cloud stays amber while it answers, and the app learns of a lost connection only when a request fails, which can take up to a minute. With **Nowhere** chosen, there is no such icon. A click on the cloud opens **Settings ▸ Code Analysis**, where the server and its token are set.
+While a server is connected, the toolbar shows the state of the server after the help button. The server sends a short signal every 5 seconds, and the app watches for it. A grey cloud means the signal arrives. An amber cloud with an exclamation mark, in bold lines, means the signal is late, by about 8 seconds: nothing has failed yet. A red cloud with a cross means the connection is lost: no signal for about 20 seconds, no network on this PC, or a server that does not answer or refuses this PC's token; the pointer over it gives the reason. While the app is connecting, the cloud pulses. A server of an earlier version sends no signal: the cloud stays amber while it answers, and the app learns of a lost connection only when a request fails, which can take up to a minute. With no server connected, there is no such icon. A click on the cloud opens **Settings ▸ Code Analysis**, where the server and its token are set.

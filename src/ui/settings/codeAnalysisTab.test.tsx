@@ -16,13 +16,12 @@ import {
 import { codeAnalysisStore, stopFollowingCodeAnalysis } from "@/state/codeAnalysisStore";
 import {
   CodeAnalysisTab,
-  chooseNoServer,
   codeAnalysisConnection,
   codeAnalysisStatusText,
   codeAnalysisTabDraft,
   connectCodeAnalysis,
   connectFromTab,
-  pickServer,
+  disconnectFromTab,
   resetCodeAnalysisTabDraft,
 } from "@/ui/settings/CodeAnalysisTab";
 import { SettingsDialog } from "@/ui/settings/SettingsDialog";
@@ -90,9 +89,8 @@ function standIn(...answers: unknown[]): { readonly asked: unknown[] } {
   return { asked };
 }
 
-/** Whether the tab shows the server's choice selected. */
-const serverSelected = (html: string): boolean =>
-  /<input type="radio"[^>]*checked=""[^>]*\/>On an analysis server/.test(html);
+/** Whether the tab offers Disconnect. */
+const offersDisconnect = (html: string): boolean => />Disconnect<\/button>/.test(html);
 
 describe("Settings ▸ Code Analysis", () => {
   // Every state of the connection, in the line under the fields: a refusal and an unreachable
@@ -102,7 +100,7 @@ describe("Settings ▸ Code Analysis", () => {
   // to markup cannot measure
   it("says every state of the connection", () => {
     const cases: readonly [CodeAnalysisState, string, boolean][] = [
-      [{ kind: "off" }, "No analysis server is chosen: there are no code analyses to read.", false],
+      [{ kind: "off" }, "No analysis server is connected.", false],
       [{ kind: "connecting" }, "Connecting to the analysis server…", false],
       [
         { kind: "connected", store: "s1" },
@@ -141,19 +139,20 @@ describe("Settings ▸ Code Analysis", () => {
     expect(attribute(html, "settings-code-analysis-token", "placeholder")).toBe("None");
   });
 
-  // With no server chosen the fields are greyed out, as upstream's are on this Mac.
-  it("offers the server's fields only while a server is chosen", () => {
+  // The fields are always there to type in; Disconnect only while a server is connected. The
+  // shell has no mode choice: a server is connected or there is none (the owner's decision).
+  it("offers the fields always, and Disconnect while a server is connected", () => {
     shellSays({ kind: "off" });
     let html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(html).toMatch(/<input type="radio"[^>]*checked=""[^>]*\/>Nowhere/);
-    expect(html).toMatch(/<input[^>]*id="settings-code-analysis-address"[^>]*disabled=""/);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Connect<\/button>/);
+    expect(html).not.toContain('type="radio"');
+    expect(html).not.toContain('disabled=""');
+    expect(html).toMatch(/<button[^>]*>Connect<\/button>/);
+    expect(offersDisconnect(html)).toBe(false);
 
     shellSays({ kind: "connecting" });
     html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(html).toMatch(/<input type="radio"[^>]*checked=""[^>]*\/>On an analysis server/);
-    expect(html).not.toMatch(/<input[^>]*id="settings-code-analysis-address"[^>]*disabled=""/);
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Connect<\/button>/);
+    expect(html).not.toContain('disabled=""');
+    expect(offersDisconnect(html)).toBe(true);
   });
 
   it("says so where the system cannot keep a token", () => {
@@ -229,16 +228,19 @@ describe("Settings ▸ Code Analysis", () => {
     expect(html).toContain("settings-code-analysis");
   });
 
-  // Nowhere is applied as it is clicked, and shown chosen before the settings say so.
+  // Disconnect forgets the server at once, keeping the address in the field.
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudFollowsTheServer
-  // @upstream-differs the tab's half: the choice the radio button sends
-  it("sends Nowhere at once", async () => {
+  // @upstream-differs the tab's half: the choice Disconnect sends, where upstream's is the "On this
+  // Mac" radio button
+  it("disconnects at once", async () => {
     const { asked } = standIn();
     shellSays({ kind: "connected", store: "s1" });
-    const answer = chooseNoServer(ADDRESS);
-    expect(serverSelected(renderToStaticMarkup(<CodeAnalysisTab />))).toBe(false);
-    await answer;
+    await disconnectFromTab(ADDRESS);
     expect(asked).toEqual([{ op: "choose", mode: "off", serverAddress: ADDRESS }]);
+    shellSays({ kind: "off" });
+    const html = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(offersDisconnect(html)).toBe(false);
+    expect(attribute(html, "settings-code-analysis-address", "value")).toBe(ADDRESS);
   });
 
   // A refused choice is said in red until the connection says something new, or the person acts
@@ -247,7 +249,6 @@ describe("Settings ▸ Code Analysis", () => {
     const message = "The server's address is not of the form http://host:port.";
     standIn({ ok: false, refusal: "address", message });
     shellSays({ kind: "off" });
-    pickServer();
     await connectFromTab("host", "");
     const line = () => statusLine(renderToStaticMarkup(<CodeAnalysisTab />));
     expect(line()).toEqual({ bad: true, text: message.replaceAll("'", "&#x27;") });
@@ -262,38 +263,22 @@ describe("Settings ▸ Code Analysis", () => {
     standIn({ ok: false, refusal: "address", message });
     await connectFromTab("host", "");
     expect(line()?.bad).toBe(true);
-    pickServer();
+    standIn({ ok: true });
+    void connectFromTab(ADDRESS, "");
     expect(line()).toEqual({
       bad: false,
-      text: "No analysis server is chosen: there are no code analyses to read.",
+      text: "No analysis server is connected.",
     });
   });
 
-  // The choice being made and the address typed outlast the tab, as upstream's do while
-  // Settings is closed and opened again.
-  it("keeps a pending choice and a typed address when Settings is opened again", () => {
+  // The address typed outlasts the tab, as upstream's field does while Settings is closed and
+  // opened again.
+  it("keeps a typed address when Settings is opened again", () => {
     shellSays({ kind: "off" });
-    pickServer();
     codeAnalysisTabDraft.update((now) => ({ ...now, address: "http://10.0.0.2:8765" }));
     // Each render is a tab made anew, as the dialog makes it each time it is opened.
     const html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(serverSelected(html)).toBe(true);
     expect(attribute(html, "settings-code-analysis-address", "value")).toBe("http://10.0.0.2:8765");
-  });
-
-  // Connect's reply may come before the settings: the server stays chosen on screen until the
-  // settings say it is the one in force, and the pending choice ends then.
-  it("keeps the server chosen when the reply comes before the settings", async () => {
-    standIn({ ok: true });
-    shellSays({ kind: "off" });
-    pickServer();
-    await connectFromTab(ADDRESS, "secret");
-    expect(codeAnalysisTabDraft.getSnapshot().pending).toBe("server");
-    expect(serverSelected(renderToStaticMarkup(<CodeAnalysisTab />))).toBe(true);
-
-    shellSays({ kind: "connecting" });
-    expect(codeAnalysisTabDraft.getSnapshot().pending).toBeUndefined();
-    expect(serverSelected(renderToStaticMarkup(<CodeAnalysisTab />))).toBe(true);
   });
 
   // A refusal thrown across Electron's IPC carries Electron's words before the shell's.
@@ -333,12 +318,11 @@ describe("Settings ▸ Code Analysis", () => {
       bad: true,
       text: "В токене нет права cas.read. Показано то, что этот ПК уже прочитал.",
     });
-    expect(html).toContain("Нигде");
-    expect(html).toContain("На сервере разборов");
     expect(html).toContain("Подключить");
+    expect(html).toContain("Отключить");
     shellSays({ kind: "off" });
     expect(statusLine(renderToStaticMarkup(<CodeAnalysisTab />))?.text).toBe(
-      "Сервер разборов не выбран, поэтому разборы кода недоступны."
+      "Сервер разборов не подключён."
     );
     expect(
       codeServerToolbarState({
