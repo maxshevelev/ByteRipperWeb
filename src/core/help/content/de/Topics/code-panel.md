@@ -1,4 +1,4 @@
-@source-sha 1515bb8e6d5b5c82861aa72111c971a2581be218ebd2e8a2970ef126c3e7cfa1
+@source-sha 4c8c05aabb189e3e8d6db48a17c38d87d953aff7143a6c82284288cddb7d40a2
 # Code-Bereich
 
 > Ein Modul als Code gelesen: seine Funktionen, das ASM-Listing, der dekompilierte C und die Bytes, auf die eine Instruktion zeigt.
@@ -18,6 +18,16 @@ Ein Rechtsklick in den C-Code öffnet das eigene Menü des Bereichs: an einem Au
 Der Kopf über dem Code nennt die gezeigte Funktion; ihr Name lässt sich markieren und kopieren. Der eigene Name der Funktion in ihrer Signatur ist kein Link: Diese Funktion ist bereits geöffnet.
 
 Stimmen die Bytes des Moduls im Bereich nicht mehr mit den Bytes überein, aus denen die Analyse erstellt wurde, meldet eine Zeile unter dem Namen der Funktion **Das Modul hat sich nach dieser Analyse geändert.** Die Schaltfläche am rechten Ende der Leiste über den Bytes blendet die Bytes des Moduls aus und wieder ein.
+
+## Namen, die sich selbst erklären
+
+Ein Name, den die Analyse einer Konstante gegeben hat — einem I/O-Port wie `PCI_CONFIG_ADDRESS`, einem MSR, einem Bit eines Chipsatz-Registers —, ein Typ wie eine Struktur, ein Feld einer Struktur und eine benannte globale Variable erklären sich selbst: Unter dem Zeiger wird ein solcher Name unterstrichen, der Zeiger trägt ein Fragezeichen, und ein Klick darauf öffnet daneben ein Popover. Für eine Konstante zeigt es die Zahl hexadezimal und dezimal, die Gruppe von Namen, zu der sie gehört (etwa `FCH_IO_PORT`), wofür der Name steht, sowie ganz am Ende in kleinerer Schrift die Quelle, aus der diese Angabe stammt. Für einen Typ zeigt es seine Definition mit Offset und Kommentar jedes Felds, für ein Feld dieselbe Definition mit hervorgehobener Zeile des Felds. Für ein Bitfeld nennt es außerdem die Bits, die das Feld belegt, gezählt vom niederwertigsten Bit des ersten Bytes der Struktur; das Register, aus dem das Feld an dieser Stelle des Codes gelesen oder in das es geschrieben wird, mit seiner Adresse; und den Wert, der dort geschrieben oder mit dem verglichen wird, mit seiner Bedeutung, sofern der Kommentar des Felds sie angibt. Für eine benannte globale Variable zeigt es ihren Typ und ihre Adresse, den Wert, den das Image dort enthält, und den Kommentar der Analyse dazu. Hat die Analyse einen Namen noch nicht erklärt, weist das Popover darauf hin und zeigt nur die Fakten. Ein Ziehen, das auf einem solchen Namen beginnt, markiert Text und öffnet nichts.
+
+Ein Klick auf den Aufruf einer Funktion öffnet daneben ein Popover mit dem Namen der Funktion, ihrer wie der Code eingefärbten Signatur, dem ersten Absatz des Kommentars darüber, der den Zweck der Funktion nennt, sowie **Zur Funktion**; **Return** bewirkt dasselbe. Ein Klick mit **Strg** geht sofort zur Funktion, ohne Popover.
+
+Lässt der Decompiler von Ghidra Blöcke aus dem C weg, weil bei den ihm bekannten Werten kein Pfad sie ausführt, zeigt das C dies in einer Zeile an: `/* WARNING: Removing 74 unreachable blocks */`. Ein Klick auf die Zeile öffnet die Liste der Adressen der entfernten Blöcke; ein Klick auf eine Adresse führt zu den Befehlen des Blocks im Listing, wo sie alle erhalten sind, und **Darstellung ▸ Zurück** kehrt zur Zeile zurück. Meist ist ein solcher Block Code, den dieser Firmware-Build nie ausführt, etwa ein Zweig für eine andere Einstellung als die dieser Platine. Ein Block, der von der Antwort der Hardware abhängt, kann auf der Platine dennoch ausgeführt werden: eine Prüfung, die im Modell von Ghidra nicht fehlschlagen kann.
+
+Ein Popover schließt sich mit **Esc** oder einem Klick außerhalb.
 
 ## Suchen im Code
 

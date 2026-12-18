@@ -168,6 +168,37 @@ describe("holdHelpPopover", () => {
     events.dispatchEvent(new Event("pointerdown"));
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  // A mouse's pointerdown carries no click count: the mousedown after it is asked whether the
+  // press is one the owner keeps the popover open on — the second click of a double click.
+  // @web-only AppKit hands the popover's owner the click with its count; a browser's pointerdown
+  // has none
+  it("asks the mousedown whether a press keeps it open", () => {
+    vi.useFakeTimers();
+    const events = new EventTarget();
+    const onClose = vi.fn();
+    const press = (count: number) => {
+      const down = Object.assign(new Event("pointerdown", { cancelable: true }), {
+        pointerType: "mouse",
+      });
+      events.dispatchEvent(down);
+      // The pointerdown keeps its default, or the browser would send no mousedown.
+      expect(down.defaultPrevented).toBe(false);
+      events.dispatchEvent(Object.assign(new Event("mousedown"), { detail: count }));
+    };
+    const release = holdHelpPopover(
+      events,
+      () => false,
+      onClose,
+      (event) => (event as MouseEvent).detail >= 2
+    );
+    vi.runAllTimers();
+    press(2);
+    expect(onClose).not.toHaveBeenCalled();
+    press(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    release();
+  });
 });
 
 describe("a popover beside its button", () => {

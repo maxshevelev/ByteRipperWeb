@@ -40,10 +40,13 @@ export function ToolPanelPopover({
   anchor,
   title,
   onClose,
+  keepsOn,
   children,
 }: {
   /** The (i) the reader pressed. */
   readonly anchor: HTMLElement | null;
+  /** A press outside that leaves it open (`HelpPopover.keepsOn`). */
+  readonly keepsOn?: ((event: Event) => boolean) | undefined;
   /** What the popover is about: one line, bold, and selectable, as every word in it is. */
   readonly title: string;
   readonly onClose: () => void;
@@ -51,9 +54,15 @@ export function ToolPanelPopover({
   readonly children: ReactNode;
 }) {
   return (
-    <HelpPopover anchor={anchor} label={title} onClose={onClose} edge="beside">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: Return is passed on to the popover's default button, which is the control */}
-      <div className="tool-panel-popover" onKeyDown={pressDefault}>
+    <HelpPopover
+      anchor={anchor}
+      label={title}
+      onClose={onClose}
+      edge="beside"
+      keepsOn={keepsOn}
+      onKey={pressDefault}
+    >
+      <div className="tool-panel-popover">
         <ToolPanelPopoverTitle text={title} />
         {children}
       </div>

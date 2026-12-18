@@ -2203,3 +2203,22 @@
 "Whole Word — a match is a whole name, not part of a longer one" = "Ganzes Wort — als Treffer gilt nur ein vollständiger Name, nicht der Teil eines längeren";
 "Whole Word — off, a match may be part of a longer name" = "Ganzes Wort — aus, ein Treffer kann Teil eines längeren Namens sein";
 "whole word" = "ganzes Wort";
+
+/* What a name in the code stands for and what a called function is (CodeExplanationPopover, CodeFunctionPopover, M14 stage 8d, G141), copied word for word from upstream. */
+"The review has not explained this name yet." = "Die Analyse hat diesen Namen noch nicht erklärt.";
+"Removed blocks" = "Entfernte Blöcke";
+"Unreachable blocks" = "Unerreichbare Blöcke";
+"Ghidra's decompiler found that, with the values it knows, no path runs these blocks, and left them out of the C. Their instructions are still in the listing. A block that depends on what the hardware answers, such as a check Ghidra's model cannot fail, may still run on the board." = "Der Decompiler von Ghidra hat festgestellt, dass bei den ihm bekannten Werten kein Pfad diese Blöcke ausführt, und hat sie aus dem C weggelassen. Ihre Befehle stehen weiterhin im Listing. Ein Block, der von der Antwort der Hardware abhängt – etwa eine Prüfung, die im Modell von Ghidra nicht fehlschlagen kann –, kann auf der Platine dennoch ausgeführt werden.";
+"%1$@ blocks removed from the C" = "Aus dem C entfernte Blöcke: %1$@";
+"%1$@ at address %2$@" = "%1$@ an Adresse %2$@";
+"In the image: %1$@" = "Im Image: %1$@";
+"%1$@ · %2$@ bytes" = "%1$@ · %2$@ Bytes";
+"at +0x%1$@ in %2$@" = "bei +0x%1$@ in %2$@";
+"Copy of register %1$@ at %2$@" = "Kopie des Registers %1$@ an Adresse %2$@";
+"Register %1$@ at %2$@" = "Register %1$@ an Adresse %2$@";
+"Bit %1$@, 1 bit" = "Bit %1$@, 1 Bit";
+"Bits %1$@–%2$@, %3$@ bits" = "Bits %1$@–%2$@, %3$@ Bits";
+"Writes %1$@" = "Schreibt %1$@";
+"Compares with %1$@" = "Vergleicht mit %1$@";
+"The review has not described this function yet." = "Die Analyse hat diese Funktion noch nicht beschrieben.";
+"Go to Function" = "Zur Funktion";

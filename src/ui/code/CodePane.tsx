@@ -17,6 +17,9 @@ import { writePlainText } from "@/platform/clipboard/richClipboard";
 import { setFocusedCodePane } from "@/state/focusedCodePane";
 import { shortcutLabel } from "@/state/keyboardShortcuts";
 import type { SurfaceId } from "@/state/workspaceStore";
+import { CodeExplanationPopover } from "@/ui/code/CodeExplanationPopover";
+import { CodeFunctionPopover } from "@/ui/code/CodeFunctionPopover";
+import { Segments } from "@/ui/code/CodeSegments";
 import {
   clampNavigatorWidth,
   keepFunctionOrder,
@@ -24,7 +27,12 @@ import {
   keepOnlyOpenWay,
   keptNavigatorWidth,
 } from "@/ui/code/codeNavigatorSettings";
-import type { CodeFlash, CodePaneController, CRange } from "@/ui/code/codePaneController";
+import {
+  type CodeFlash,
+  CodePaneController,
+  type CodePress,
+  type CRange,
+} from "@/ui/code/codePaneController";
 import {
   type FunctionGroup,
   type FunctionOrder,
@@ -35,7 +43,6 @@ import {
 import {
   type CodeMark,
   type CodeSegment,
-  isBold,
   lineOf,
   lineSegments,
   lineStarts,
@@ -77,6 +84,7 @@ const DISCLOSURE_ROOM = 17;
 
 /** Whether a click is the one that follows a link: ⌘ on a Mac, Ctrl elsewhere. */
 const isJump = (event: React.MouseEvent): boolean => event.metaKey || event.ctrlKey;
+const isJumpEvent = (event: MouseEvent): boolean => event.metaKey || event.ctrlKey;
 
 /**
  * A group's heading.
@@ -197,8 +205,8 @@ interface ShownRow {
  * the dump bar, which folds them away.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView
- * @upstream-differs the revisions, the marks, the description, the search, the other lists, the
- * popovers and the bar's comparisons are G141's
+ * @upstream-differs the revisions, the marks, the description, the Search tab, the other lists
+ * and the bar's comparisons are G141's
  */
 export function CodePane({
   controller,
@@ -792,39 +800,6 @@ function characterAt(segment: CodeSegment, event: React.MouseEvent): number {
 }
 
 /**
- * The runs of a line, as spans: coloured by kind, a link followed with ⌘ or Ctrl, every run
- * telling a click where in the text it is.
- */
-function Segments({
-  segments,
-  onPress,
-  onMenu,
-}: {
-  readonly segments: readonly CodeSegment[];
-  readonly onPress: (segment: CodeSegment, event: React.MouseEvent) => void;
-  readonly onMenu?: ((segment: CodeSegment, event: React.MouseEvent) => void) | undefined;
-}) {
-  return segments.map((segment) => (
-    // biome-ignore lint/a11y/noStaticElementInteractions: a name in code, clicked as in an editor
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard moves through the code by line
-    <span
-      key={segment.start}
-      className="code-token"
-      data-kind={segment.kind}
-      data-bold={isBold(segment.kind) ? "" : undefined}
-      data-link={segment.link === undefined ? undefined : ""}
-      data-spaced-comma={segment.spacedComma ? "" : undefined}
-      data-marks={segment.marks.length === 0 ? undefined : segment.marks.join(" ")}
-      data-at={segment.start}
-      onClick={(event) => onPress(segment, event)}
-      onContextMenu={onMenu === undefined ? undefined : (event) => onMenu(segment, event)}
-    >
-      {segment.text}
-    </span>
-  ));
-}
-
-/**
  * Where a point of the page's selection is in the C: the run it falls in, and how far into it.
  * Nothing for a point outside the C's runs.
  */
@@ -867,8 +842,8 @@ const flashMark = (flash: CodeFlash | undefined): CodeMark | undefined =>
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateC
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC
- * @upstream-differs a click highlights a name and goes no further: the popovers and the
- * explanations are the rest of the reader (G141)
+ * @upstream-differs a long comment is drawn as the decompiler wrote it: its reflow into one
+ * paragraph comes with the code fonts (G141)
  */
 function CodeCText({
   controller,
@@ -908,6 +883,13 @@ function CodeCText({
   if (plate !== undefined) marks.push({ name: "plate", ...plate });
   const flashed = flashMark(flash);
   if (flashed !== undefined) marks.push(flashed);
+  // What explains itself is marked: underlined under the pointer, with the question-mark pointer.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the names change with the version
+  const explainable = useMemo(() => controller.explainableInC(), [controller, version]);
+  for (const range of explainable) marks.push({ name: "explainable", ...range });
+  // Where the press began, which tells a click from a drag that selected text.
+  const down = useRef<PressStart | undefined>(undefined);
+  const popoverAnchor = usePopoverAnchor(controller, "c", scroller);
 
   // The stretch selected with the pointer, which a search starts from and ⌘E takes.
   useEffect(() => {
@@ -954,10 +936,12 @@ function CodeCText({
   }
   const first = Math.max(0, Math.floor(scrollTop / CODE_LINE) - OVERSCAN);
   const last = Math.min(starts.length, Math.ceil((scrollTop + height) / CODE_LINE) + OVERSCAN);
-  // A click on a name highlights it; with ⌘ or Ctrl it goes where the name leads.
+  // A click on a name highlights it; with ⌘ or Ctrl it goes where the name leads; a name that
+  // explains itself opens what it stands for.
   const press = (segment: CodeSegment, event: React.MouseEvent) => {
     event.stopPropagation();
-    if (controller.clickC(characterAt(segment, event), isJump(event))) event.preventDefault();
+    const how = pressOf(event, down.current, scroller.current);
+    if (controller.clickC(characterAt(segment, event), isJump(event), how)) event.preventDefault();
   };
   // The right-click menu: on a call, a datum and the selection; a word is selected first.
   // help: panel.code.c-menu
@@ -1012,9 +996,17 @@ function CodeCText({
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the code is read with the keyboard
       tabIndex={0}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onMouseDown={(event) => {
+        down.current = {
+          x: event.clientX,
+          y: event.clientY,
+          selection: nativeCSelection(scroller.current),
+        };
+      }}
       // A click past the end of a line is on no name: it clears the highlight.
       onClick={(event) => controller.clickC(undefined, isJump(event))}
     >
+      <CodePanePopover controller={controller} anchor={popoverAnchor} />
       <div
         className="code-c-spacer"
         style={{ height: starts.length * CODE_LINE, width: `calc(${widest}ch + 24px)` }}
@@ -1080,6 +1072,8 @@ function CodeListing({
     setScrollTop(element.scrollTop);
   }, [selectedRow, flash?.serial, controller.state.function]);
 
+  const down = useRef<PressStart | undefined>(undefined);
+  const popoverAnchor = usePopoverAnchor(controller, "listing", scroller);
   const move = (row: number) => {
     const line = rows[Math.min(Math.max(row, 0), rows.length - 1)];
     if (line !== undefined) controller.selectInstruction(line.global);
@@ -1118,7 +1112,11 @@ function CodeListing({
       tabIndex={0}
       onKeyDown={onKeyDown}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onMouseDown={(event) => {
+        down.current = { x: event.clientX, y: event.clientY, selection: undefined };
+      }}
     >
+      <CodePanePopover controller={controller} anchor={popoverAnchor} />
       <div
         className="code-c-spacer"
         style={{ height: rows.length * CODE_LINE, width: `calc(${widest}ch + 24px)` }}
@@ -1136,6 +1134,7 @@ function CodeListing({
               aria-selected={selectedRow === index}
               data-selected={selectedRow === index ? "" : undefined}
               data-flash={flashed ? "" : undefined}
+              data-global={row.global}
               style={{ top: index * CODE_LINE }}
               onClick={(event) => {
                 if (controller.clickListing(undefined, isJump(event), row.global)) return;
@@ -1143,17 +1142,22 @@ function CodeListing({
               }}
             >
               <Segments
-                segments={lineSegments(
-                  row.text,
-                  0,
-                  row.text.length,
-                  row.tokens as CodeToken[],
-                  row.highlighted.map((range) => ({ name: "highlight", ...range }))
-                )}
+                segments={lineSegments(row.text, 0, row.text.length, row.tokens as CodeToken[], [
+                  ...row.highlighted.map((range) => ({ name: "highlight", ...range })),
+                  ...row.explainable.map((range) => ({ name: "explainable", ...range })),
+                ])}
                 onPress={(segment, event) => {
                   event.stopPropagation();
                   if (controller.clickListing(segment.link, isJump(event), row.global)) return;
                   move(index);
+                  // A number the review named explains itself.
+                  if (!isJump(event)) {
+                    controller.explainListing(
+                      row.global,
+                      characterAt(segment, event),
+                      pressOf(event, down.current, null)
+                    );
+                  }
                 }}
               />
             </div>
@@ -1161,6 +1165,111 @@ function CodeListing({
         })}
       </div>
     </div>
+  );
+}
+
+/** Where a press in the code went down, and what of the C was selected then. */
+interface PressStart {
+  readonly x: number;
+  readonly y: number;
+  readonly selection: CRange | undefined;
+}
+
+/**
+ * How the press a click ends went: its count, and whether it became a drag — moved past the
+ * slop, or, in the C, made a selection of its own. A double click selects a word, which is no
+ * drag.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.afterClick
+ */
+function pressOf(
+  event: React.MouseEvent,
+  down: PressStart | undefined,
+  c: HTMLElement | null
+): CodePress {
+  if (down === undefined) return { count: event.detail, dragged: false };
+  const up = { x: event.clientX, y: event.clientY };
+  const selection =
+    c === null
+      ? undefined
+      : { before: down.selection, after: nativeCSelection(c), selectsWord: event.detail >= 2 };
+  return { count: event.detail, dragged: CodePaneController.pressDragged(down, up, selection) };
+}
+
+/**
+ * The element the open popover hangs from on `side`: the first run of its range, found once it
+ * is drawn. Nothing while no popover is open there.
+ */
+function usePopoverAnchor(
+  controller: CodePaneController,
+  side: "c" | "listing",
+  scroller: React.RefObject<HTMLDivElement | null>
+): HTMLElement | null {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const popover = controller.popover;
+  const at = popover?.at;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on each opening
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (at === undefined || at.side !== side || element === null) {
+      setAnchor(null);
+      return;
+    }
+    const row = at.side === "listing" ? `[data-global="${at.line}"] ` : "";
+    setAnchor(element.querySelector<HTMLElement>(`${row}[data-at="${at.range.start}"]`));
+  }, [popover?.serial, side]);
+  return popover?.at.side === side ? anchor : null;
+}
+
+/**
+ * What is open over the code — what a name stands for, what a called function is — off the name
+ * it was opened on. The second click of a double click on that name leaves it open.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.offerFunctionPopover
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.secondClickKeepsPopover
+ */
+function CodePanePopover({
+  controller,
+  anchor,
+}: {
+  readonly controller: CodePaneController;
+  readonly anchor: HTMLElement | null;
+}) {
+  const popover = controller.popover;
+  const close = useCallback(() => controller.closePopover(), [controller]);
+  const keepsOn = useCallback(
+    (event: Event) =>
+      (event as MouseEvent).detail >= 2 &&
+      !isJumpEvent(event as MouseEvent) &&
+      anchor?.contains(event.target as Node) === true,
+    [anchor]
+  );
+  if (popover === undefined || anchor === null) return null;
+  if (popover.kind === "function") {
+    const range = popover.at.range;
+    return (
+      <CodeFunctionPopover
+        key={popover.serial}
+        model={controller.model}
+        index={popover.index}
+        anchor={anchor}
+        onGo={() => controller.jumpToDefinition(popover.index, range)}
+        onClose={close}
+        keepsOn={keepsOn}
+      />
+    );
+  }
+  return (
+    <CodeExplanationPopover
+      key={popover.serial}
+      explanation={popover.explanation}
+      model={controller.model}
+      anchor={anchor}
+      onUse={(line) => controller.goToUse(line)}
+      onClose={close}
+      keepsOn={keepsOn}
+    />
   );
 }
 

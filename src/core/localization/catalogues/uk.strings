@@ -2202,3 +2202,22 @@
 "Whole Word — a match is a whole name, not part of a longer one" = "Слово повністю — збігом вважається лише ім’я повністю, а не частина довшого імені";
 "Whole Word — off, a match may be part of a longer name" = "Слово повністю — вимкнено, збіг може бути частиною довшого імені";
 "whole word" = "слово повністю";
+
+/* What a name in the code stands for and what a called function is (CodeExplanationPopover, CodeFunctionPopover, M14 stage 8d, G141), copied word for word from upstream. */
+"The review has not explained this name yet." = "Під час розбору це ім’я ще не пояснено.";
+"Removed blocks" = "Вилучені блоки";
+"Unreachable blocks" = "Недосяжні блоки";
+"Ghidra's decompiler found that, with the values it knows, no path runs these blocks, and left them out of the C. Their instructions are still in the listing. A block that depends on what the hardware answers, such as a check Ghidra's model cannot fail, may still run on the board." = "Декомпілятор Ghidra встановив, що за відомих йому значень жоден шлях виконання не веде до цих блоків, і не включив їх до C. Їхні інструкції залишилися в лістингу. Блок, виконання якого залежить від відповіді обладнання, на платі все ж може виконатися. Приклад — перевірка, яка в моделі Ghidra завжди успішна.";
+"%1$@ blocks removed from the C" = "Блоків, вилучених із C: %1$@";
+"%1$@ at address %2$@" = "%1$@ за адресою %2$@";
+"In the image: %1$@" = "В образі: %1$@";
+"%1$@ · %2$@ bytes" = "%1$@ · %2$@ Б";
+"at +0x%1$@ in %2$@" = "за зміщенням +0x%1$@ у %2$@";
+"Copy of register %1$@ at %2$@" = "Копія регістра %1$@ за адресою %2$@";
+"Register %1$@ at %2$@" = "Регістр %1$@ за адресою %2$@";
+"Bit %1$@, 1 bit" = "Біт %1$@, 1 біт";
+"Bits %1$@–%2$@, %3$@ bits" = "Біти %1$@–%2$@, бітів: %3$@";
+"Writes %1$@" = "Записується %1$@";
+"Compares with %1$@" = "Порівнюється з %1$@";
+"The review has not described this function yet." = "Під час розбору цю функцію ще не описано.";
+"Go to Function" = "Перейти до функції";

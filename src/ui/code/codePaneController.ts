@@ -3,11 +3,24 @@ import {
   type CodeArtifact,
   type CodeFunction,
 } from "@/core/codeAnalysis/codeArtifact";
-import { widthOfType } from "@/core/codeAnalysis/codeExplanation";
+import {
+  type CodeExplanation,
+  explanationOfC,
+  explanationOfConstant,
+  explanationOfField,
+  fieldAtC,
+  widthOfType,
+} from "@/core/codeAnalysis/codeExplanation";
 import { CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import type { CodeModel, ModuleRange } from "@/core/codeAnalysis/codeModel";
 import { CodeNodes } from "@/core/codeAnalysis/codeNodes";
-import { type CodeLink, type CodeToken, cTokens, listingRow } from "@/core/codeAnalysis/codeSyntax";
+import {
+  type CodeLink,
+  type CodeToken,
+  type CodeTokenKind,
+  cTokens,
+  listingRow,
+} from "@/core/codeAnalysis/codeSyntax";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import type { FindRange, SearchDirection } from "@/core/find/findContent";
 import { TextFindContent, textFindIndexer } from "@/core/find/textFindContent";
@@ -69,7 +82,53 @@ export interface ListingLine {
   readonly tokens: readonly CodeToken[];
   /** The highlighted name's occurrences in the row. */
   readonly highlighted: readonly CRange[];
+  /** The numbers of the row the review named, which a click explains. */
+  readonly explainable: readonly CRange[];
 }
+
+/**
+ * How a press in the code ended: how many clicks it is the last of, and whether it became a drag
+ * — the pointer let go more than `CodePaneController.clickSlop` from where it went down, or, in
+ * the C, a selection this press made.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.afterClick
+ * @upstream-differs the browser answers a press with its click once it has ended: the view says
+ * how it ended, where upstream looks at the release itself after the text view's tracking
+ */
+export interface CodePress {
+  readonly count: number;
+  readonly dragged: boolean;
+}
+
+/** A plain click, for a caller that has no press to describe. */
+const CLICK: CodePress = { count: 1, dragged: false };
+
+/**
+ * What is open over the code: what a name stands for, off a range of the C or a number of a
+ * listing row, or what a called function is. Its serial tells one opening from the next.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.explanationPopover
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.functionPopover
+ * @upstream-differs what the view draws, where upstream holds the popovers themselves
+ */
+export type CodePopover =
+  | {
+      readonly kind: "explanation";
+      readonly explanation: CodeExplanation;
+      readonly at: CodePopoverPlace;
+      readonly serial: number;
+    }
+  | {
+      readonly kind: "function";
+      readonly index: number;
+      readonly at: CodePopoverPlace;
+      readonly serial: number;
+    };
+
+/** Where a popover hangs: a range of the C, or a range of a listing row. */
+export type CodePopoverPlace =
+  | { readonly side: "c"; readonly range: CRange }
+  | { readonly side: "listing"; readonly line: number; readonly range: CRange };
 
 /**
  * One place the highlighted name is at: a range of the C, or a row of the listing and the range in
@@ -130,8 +189,8 @@ export interface CodeTextView {
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView
  * @upstream-differs a controller the React view draws, where upstream's view is one class; the
- * revisions, the marks, the description, the search, the navigator's other lists and the
- * popovers are the rest of the reader (G141)
+ * revisions, the marks, the description, the Search tab and the navigator's other lists are the
+ * rest of the reader (G141)
  */
 export class CodePaneController {
   /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.manifest */
@@ -288,6 +347,7 @@ export class CodePaneController {
         global: line.global,
         ...row,
         highlighted: symbol === undefined ? [] : symbolRanges(symbol, row.tokens, row.text),
+        explainable: this.explainableInListing(row, line.global),
       };
     });
   }
@@ -362,6 +422,10 @@ export class CodePaneController {
     this.leavingCMark = undefined;
     this.cSelection = undefined;
     this.lastFlash = undefined;
+    // What is open over the old code is about the old code.
+    this.popover = undefined;
+    this.explainedInC = undefined;
+    this.clicksInCode += 1;
     this.resetHistory();
     this.readSelectedFunction();
     this.changed();
@@ -1242,11 +1306,14 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.selectDefinition
-   * @upstream-differs the popovers, the explanations, the callers of the signature's own name and
-   * the definitions the code index finds are the rest of the reader (G141)
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.isJump
+   * @upstream-differs the callers of the signature's own name and the definitions the code index
+   * finds come with the usages (8e); `jump` is ⌘ or Ctrl, which the view reads off the event
    */
   // help: panel.code.highlight
-  clickC(character: number | undefined, jump: boolean): boolean {
+  clickC(character: number | undefined, jump: boolean, press: CodePress = CLICK): boolean {
+    if (this.secondClickKeepsPopover(press, jump)) return false;
+    this.clicksInCode += 1;
     const shown = this.cText();
     const tokens = shown.kind === "code" ? shown.tokens : [];
     const text = shown.kind === "code" ? shown.text : "";
@@ -1292,7 +1359,297 @@ export class CodePaneController {
       }
       return true;
     }
+    if (!jump && token !== undefined && link?.kind === "function") {
+      const range = { start: token.start, length: token.length };
+      if (!press.dragged) this.offerFunctionPopover(link.index, range);
+      return false;
+    }
+    if (character !== undefined && !jump) this.explainC(character, token, press);
     return false;
+  }
+
+  // MARK: - What a name stands for
+
+  /**
+   * What is open over the code, if anything.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.explanationPopover
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.functionPopover
+   */
+  popover: CodePopover | undefined;
+  private popovers = 0;
+  /**
+   * Counts the clicks in the code: a popover a read holds back opens only if no click came
+   * after the one that asked for it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.clicksInCode
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.pendingFunctionPopover
+   */
+  private clicksInCode = 0;
+  /**
+   * The range of the C the open explanation was opened on: the place a use it names leaves,
+   * which Back returns to.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.explainedInC
+   */
+  private explainedInC: CRange | undefined;
+
+  /**
+   * The kinds of C token a click explains: the names the artifact holds something about — a
+   * constant's name, a type, the removed blocks' line, a named global, and a p-code operation the
+   * processor model named for an instruction. A field of a structure is found by its place in the
+   * C, not by its kind.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.explainedInC
+   */
+  static readonly explainedInC: ReadonlySet<CodeTokenKind> = new Set<CodeTokenKind>([
+    "constant",
+    "type",
+    "comment",
+    "global",
+    "pcode",
+  ]);
+
+  /**
+   * How far the pointer may move between press and release for the two to still be a click.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickSlop
+   */
+  static readonly clickSlop = 3;
+
+  /**
+   * Whether a press became a drag: let go more than `clickSlop` from where it went down, or, in
+   * the C, a selection this press made. A selection the reader left there before is no reason
+   * to swallow the click, and neither is the word a double click selects.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.afterClick
+   */
+  static pressDragged(
+    down: { readonly x: number; readonly y: number },
+    up: { readonly x: number; readonly y: number },
+    selection?: {
+      readonly before: CRange | undefined;
+      readonly after: CRange | undefined;
+      readonly selectsWord: boolean;
+    }
+  ): boolean {
+    if (selection !== undefined && !selection.selectsWord) {
+      const after = selection.after;
+      if (after !== undefined && after.length > 0 && !sameCRange(after, selection.before)) {
+        return true;
+      }
+    }
+    return Math.hypot(up.x - down.x, up.y - down.y) > CodePaneController.clickSlop;
+  }
+
+  /**
+   * The second click of a double click on the name whose popover the first opened leaves it
+   * open: closed and opened again, it would blink.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.secondClickKeepsPopover
+   */
+  secondClickKeepsPopover(press: CodePress, jump: boolean): boolean {
+    return press.count >= 2 && !jump && this.popover !== undefined;
+  }
+
+  /**
+   * Opens what a called function is, once its code is read: the popover quotes the plate, which
+   * lies in the function's code. A click made meanwhile has said what this one was half of.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.offerFunctionPopover
+   */
+  // help: panel.code.function-popover
+  offerFunctionPopover(index: number, range: CRange): void {
+    if (this.model.functions[index] === undefined) return;
+    const click = this.clicksInCode;
+    void this.whenRead(new Set([index]), false, undefined, () => {
+      if (this.clicksInCode !== click || this.disposed) return;
+      this.explainedInC = undefined;
+      this.popover = {
+        kind: "function",
+        index,
+        at: { side: "c", range },
+        serial: ++this.popovers,
+      };
+      this.changed();
+    });
+  }
+
+  /**
+   * A click on a name the review explained — a constant's name, a type, a field, the line for the
+   * blocks the decompiler removed — opens what it stands for beside it, if the press was a click.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.explainC
+   * @upstream-differs a node's C is not drawn yet (G141), so only a function's names explain
+   * themselves
+   */
+  // help: panel.code.explain
+  private explainC(character: number, token: CodeToken | undefined, press: CodePress): void {
+    const index = this.state.function;
+    if (index === undefined) return;
+    let found: { explanation: CodeExplanation; range: CRange } | undefined;
+    if (token !== undefined && CodePaneController.explainedInC.has(token.kind)) {
+      const explained = explanationOfC(this.model, token, index);
+      if (explained !== undefined) {
+        found = { explanation: explained, range: { start: token.start, length: token.length } };
+      }
+    }
+    if (found === undefined) {
+      const field = fieldAtC(this.model, character, index);
+      const explained =
+        field === undefined ? undefined : explanationOfField(this.model, field, index);
+      if (field !== undefined && explained !== undefined) {
+        found = { explanation: explained, range: { start: field.start, length: field.length } };
+      }
+    }
+    if (found === undefined || press.dragged) return;
+    this.showExplanation(found.explanation, { side: "c", range: found.range });
+    this.explainedInC = found.range;
+    this.changed();
+  }
+
+  /**
+   * A click on a number of the listing that the review named: the same explanation as the name
+   * in the C.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.explainListing
+   */
+  explainListing(line: number, character: number, press: CodePress = CLICK): void {
+    const row = listingRow(this.model, line);
+    const token = row.tokens
+      .filter((each) => each.start <= character && character < each.start + each.length)
+      .reduce<CodeToken | undefined>(
+        (least, each) => (least === undefined || each.length < least.length ? each : least),
+        undefined
+      );
+    if (token === undefined || token.kind !== "constant") return;
+    const value = CodePaneController.listingNumber(
+      row.text.slice(token.start, token.start + token.length)
+    );
+    const explained =
+      value === undefined ? undefined : explanationOfConstant(this.model, value, line);
+    if (explained === undefined || press.dragged) return;
+    this.showExplanation(explained, {
+      side: "listing",
+      line,
+      range: { start: token.start, length: token.length },
+    });
+  }
+
+  /**
+   * The names in the C on screen that a click explains: the named constants and the types the
+   * artifact holds, and the fields of those.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.explainableInC
+   * @upstream Packages/CodeView/Sources/CodeView/CodeHelpCursor.swift#CodeHelpCursor
+   * @upstream Packages/CodeView/Sources/CodeView/CodeHelpCursor.swift#CodeHelpCursor.cursor
+   * @upstream-differs a node's C is not drawn yet (G141); the question-mark pointer over these
+   * names is the browser's own `cursor: help`, which upstream draws from the arrow
+   */
+  explainableInC(): CRange[] {
+    const index = this.state.function;
+    const shown = this.cText();
+    if (index === undefined || shown.kind !== "code") return [];
+    const ranges = shown.tokens.flatMap((token) =>
+      CodePaneController.explainedInC.has(token.kind) &&
+      explanationOfC(this.model, token, index) !== undefined
+        ? [{ start: token.start, length: token.length }]
+        : []
+    );
+    for (const field of this.model.functions[index]?.cFields ?? []) {
+      if (explanationOfField(this.model, field, index) !== undefined) {
+        ranges.push({ start: field.start, length: field.length });
+      }
+    }
+    return ranges;
+  }
+
+  /**
+   * The numbers of a listing row that the review named.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.explainableInListing
+   */
+  explainableInListing(
+    row: { readonly text: string; readonly tokens: readonly CodeToken[] },
+    line: number
+  ): CRange[] {
+    return row.tokens.flatMap((token) => {
+      if (token.kind !== "constant" || token.start + token.length > row.text.length) return [];
+      const value = CodePaneController.listingNumber(
+        row.text.slice(token.start, token.start + token.length)
+      );
+      return value !== undefined && explanationOfConstant(this.model, value, line) !== undefined
+        ? [{ start: token.start, length: token.length }]
+        : [];
+    });
+  }
+
+  /**
+   * A number as the listing writes it: `0xcf8`, `-0x1`, `12`; undefined for anything else.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.listingNumber
+   */
+  static listingNumber(text: string): bigint | undefined {
+    let digits = text.trim();
+    const negative = digits.startsWith("-");
+    if (negative) digits = digits.slice(1);
+    let value: bigint;
+    if (digits.startsWith("0x") || digits.startsWith("0X")) {
+      const hex = digits.slice(2);
+      if (!/^[0-9a-fA-F]+$/.test(hex)) return undefined;
+      value = BigInt(`0x${hex}`);
+    } else {
+      if (!/^[0-9]+$/.test(digits)) return undefined;
+      value = BigInt(digits);
+    }
+    if (value > 0xffff_ffff_ffff_ffffn) return undefined;
+    return negative ? BigInt.asUintN(64, -value) : value;
+  }
+
+  /**
+   * Opens what a name stands for off `at`, closing whatever was open.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
+   * @upstream-differs no Show Usages and no Jump to Definition yet: they come with the usages
+   * (8e); no pin of the GPIO record: it comes with the records (8f); and no earlier revision's
+   * model, which comes with the diff (8h)
+   */
+  showExplanation(explanation: CodeExplanation, at: CodePopoverPlace): void {
+    this.explainedInC = undefined;
+    this.popover = { kind: "explanation", explanation, at, serial: ++this.popovers };
+    this.changed();
+  }
+
+  /**
+   * A place under the popover's list: a move Back returns from, even to the instruction already
+   * selected. The name the popover was opened on is the place left.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.goToUse
+   */
+  goToUse(line: number): void {
+    const left = this.explainedInC;
+    this.closePopover();
+    this.follow({ kind: "line", index: line }, true, left);
+  }
+
+  /**
+   * What the popover open over the code explains, if one is open.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.shownExplanation
+   */
+  get shownExplanation(): CodeExplanation | undefined {
+    return this.popover?.kind === "explanation" ? this.popover.explanation : undefined;
+  }
+
+  /**
+   * Closes what is open over the code.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.shownExplanationClose
+   */
+  closePopover(): void {
+    if (this.popover === undefined) return;
+    this.popover = undefined;
+    this.changed();
   }
 
   /**

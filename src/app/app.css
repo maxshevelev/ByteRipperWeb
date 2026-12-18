@@ -8514,6 +8514,13 @@ body[data-pulling-panel] * {
   min-width: 100%;
 }
 
+/* The C is text the reader selects, as the text view upstream's is: a drag selects, a double
+   click a word, and Find and Copy take what is selected. */
+.code-c {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .code-c-line,
 .code-listing-row {
   position: absolute;
@@ -8599,6 +8606,81 @@ body[data-pulling-panel] * {
 .code-token[data-link]:hover {
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* A name that explains itself: underlined under the pointer, as a link is, with the arrow and
+   question mark Xcode shows over a symbol that has Quick Help — the browser's own help pointer. */
+.code-token[data-marks~="explainable"]:hover {
+  text-decoration: underline;
+  cursor: help;
+}
+
+/* A popover over the code stands in the code's markup, but reads as every information popover
+   does: in the interface's type, the code in its own. */
+.code-c .help-popover,
+.code-listing .help-popover {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  white-space: normal;
+}
+
+/* What a name stands for: the facts in the code's type, quiet; the reference under the words,
+   smaller; the removed blocks' places as links. */
+.code-explanation-facts {
+  overflow-wrap: anywhere;
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  white-space: pre-line;
+  color: var(--text-muted);
+}
+
+.code-explanation-header {
+  margin: 0.4em 0 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.code-explanation-uses {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3em;
+}
+
+.code-explanation-use {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.code-explanation-source {
+  margin: 0.4em 0 0;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+/* A type's C on the text's own ground in a rounded box with a hairline border, as Xcode's Quick
+   Help sets a declaration; a long line scrolls sideways, a long type downwards. */
+.code-snippet-box {
+  flex: 0 0 auto;
+  max-height: 20em;
+  margin: 0.4em 0;
+  padding: 0.8em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  white-space: pre;
+}
+
+.code-function-signature {
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 /* A highlighted name's every occurrence, a box under the text as Xcode draws it. */

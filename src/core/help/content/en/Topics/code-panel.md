@@ -9,6 +9,8 @@
 @covers panel.code.occurrences
 @covers panel.code.c-menu
 @covers panel.code.copy-name
+@covers panel.code.explain
+@covers panel.code.function-popover
 
 **Open with Code** in the [[topic:tool-uefi|UEFI Structure]] tree opens a module the store holds an analysis of: the module's bytes and its code side by side in one fragment panel, named after the module and the image's format, such as `SecCore ▸ PE32`. The analysis is read-only — editing belongs in the dump — and the panel is where it is read: the functions on the left, the selected function's ASM or C above, the module's bytes below.
 
@@ -24,6 +26,16 @@ A right-click in the C opens the panel's own menu: at a call **Jump to Definitio
 The header over the code names the function shown, and the name can be selected and copied. The function's own name in its signature is not a link: it is the function already open.
 
 When the module's bytes in the panel no longer match the bytes the analysis was made of, a line under the function's name says **The module changed after this analysis.** The button at the right end of the bar over the bytes hides the module's bytes and shows them again.
+
+## Names that explain themselves
+
+A name the review gave a constant — an I/O port such as `PCI_CONFIG_ADDRESS`, an MSR, a bit of a chipset register — a type such as a structure, a field of a structure and a named global explain themselves: under the pointer such a name is underlined and the pointer carries a question mark, and a click opens a popover beside it. For a constant it shows the number in hexadecimal and decimal, the group of names it belongs to (for example `FCH_IO_PORT`), what the name stands for and, last, in smaller type, the source the explanation is taken from. For a type it shows its definition with every field's offset and comment; for a field, the same definition with the field's line marked. For a bit field it also gives the bits the field takes, counted from the least significant bit of the structure's first byte; the register the field is read from or written to at that place in the code, with its address; and the value written or compared there, with its meaning where the field's comment gives one. For a named global it shows its type and address, the value the image holds there and the review's comment on it. Where the review has not yet explained a name, the popover says so and shows only the facts. A drag that starts on such a name selects text and opens nothing.
+
+A click on a call of a function opens a popover beside it with the function's name, its signature coloured as in the code, the first paragraph of the comment the review wrote over it, which says what the function is for, and **Go to Function**; **Return** does the same. **Ctrl**-click goes to the function at once, without the popover.
+
+When Ghidra's decompiler leaves blocks out of the C because, with the values it knows, no path runs them, the C says so in one line: `/* WARNING: Removing 74 unreachable blocks */`. A click on the line opens the list of the removed blocks' addresses; a click on one goes to its instructions in the listing, where they all still are, and **View ▸ Back** returns to the line. Usually such a block is code the firmware build never runs, for example a branch for a setting other than this board's. A block that depends on what the hardware answers can still run on the board: a check that, in Ghidra's model, cannot fail.
+
+A popover closes with **Esc** or a click outside it.
 
 ## Searching the code
 
