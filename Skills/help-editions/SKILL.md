@@ -1,6 +1,6 @@
 ---
 name: help-editions
-description: Check the help book's two-edition forms — the [[key:…]] chords and the [[edition:…||…]] phrases that let one set of pages read correctly in a browser and in the desktop shell. Catches a chord written as a spelling instead of an id, an unbalanced or nested edition phrase, and an edition phrase that one side of the split cannot resolve. Also prints the manifest of the passages that read differently by edition — the review surface when a port touches a page. Read-only; run it after editing a help page, after adding or re-wording a chord, and after porting an upstream change that a help page names. Invoke as /help-editions.
+description: Check the help book's two-edition forms — the [[key:…]] chords and the [[edition:…||…]] phrases that let one set of pages read correctly in a browser and in the desktop shell. Catches a chord written as a spelling instead of an id, an unbalanced or nested edition phrase, an edition phrase that one side of the split cannot resolve, and a link to a page only one edition reads (HELP_TOPIC_EDITIONS) that the other edition would show. Also prints the manifest of the passages that read differently by edition — the review surface when a port touches a page. Read-only; run it after editing a help page, after adding or re-wording a chord, and after porting an upstream change that a help page names. Invoke as /help-editions.
 ---
 
 # The two editions of one book
@@ -35,6 +35,14 @@ file, not one per edition:
 The parser is `src/core/help/helpMarkup.ts` (`applyEdition`, `editionClose`,
 `topLevelEditionBar`) and the spellings are `src/core/help/helpKeys.ts`.
 
+## A page for one edition
+
+A whole page can belong to one edition: `HELP_TOPIC_EDITIONS` in
+`src/core/help/helpContents.ts` names it, `[TOPIC.codePanel]: "desktop"`, and the
+other edition's book does not hold it — not in the contents, not in the search,
+not as a link's end (`Design/HELP.md`, "A page for one edition"). The script
+reads that map, turning each `TOPIC.<name>` into its id through `helpIds.ts`.
+
 ## Running it
 
 ```bash
@@ -67,6 +75,16 @@ python3 Skills/help-editions/scripts/help_editions.py --json
   could not resolve.
 - **The link markers balance.** A file with one more `[[` than `]]` left a link
   open.
+- **A link to a page one edition reads stays in that edition.** A `[[topic:…]]`
+  to such a page must sit in that edition's half of a split phrase —
+  `[[edition:||… [[topic:code-panel]] …]]` for a shell page — and a `@see` to it,
+  having no halves (the loader reads it before any edition applies), is always
+  a problem; the page's own file and the other pages of the same edition alone
+  are exempt. Links are found the way `helpSpans` finds them: a spelling it
+  accepts (`[[ topic:x ]]`, `@see topic: x`) is checked, and a link inside a
+  backtick code span, which it draws as code, is not. Checked in every language,
+  naming the file and line. An entry of `HELP_TOPIC_EDITIONS` the script cannot
+  read stops it with an error rather than being skipped.
 
 A phrase with an empty half is *not* a problem — it is the one-edition-only
 device — but the manifest says which edition loses it, rather than letting the
@@ -74,7 +92,7 @@ line vanish silently.
 
 ## The manifest
 
-The second half of the report is the review surface for the port cycle. It is
+It begins with the pages one edition reads, and which. The second half of the report is the review surface for the port cycle. It is
 the list, per language and file, of the passages that read differently by
 edition, with the two halves side by side:
 

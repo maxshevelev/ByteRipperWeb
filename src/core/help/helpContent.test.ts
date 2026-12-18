@@ -21,16 +21,26 @@ import {
   resultLink,
   searchHelp,
 } from "@/core/help/helpBook";
-import { ALL_HELP_TOPICS, HELP_SECTIONS } from "@/core/help/helpContents";
+import { ALL_HELP_TOPICS, HELP_TOPIC_EDITIONS, helpSectionsIn } from "@/core/help/helpContents";
 import { linkKey, TOPIC, termId } from "@/core/help/helpIds";
 import { loadHelpBook } from "@/core/help/helpLoader";
-import { helpLinksIn, helpPlainText, helpWebLinks } from "@/core/help/helpMarkup";
+import { type HelpEdition, helpLinksIn, helpPlainText, helpWebLinks } from "@/core/help/helpMarkup";
 import { HELP_TERM_GROUPS } from "@/core/help/helpTopic";
 
 let book: HelpBook & { readonly missing: readonly string[] };
+/**
+ * The book each edition reads: a page only the shell reads is checked in the
+ * shell's, and every link is checked in the edition that shows it.
+ */
+const books = {} as Record<HelpEdition, HelpBook>;
+const EDITIONS: readonly HelpEdition[] = ["browser", "desktop"];
+const topicsIn = (edition: HelpEdition) =>
+  helpSectionsIn(edition).flatMap((section) => section.topics);
 
 beforeAll(async () => {
   book = await loadHelpBook("en", bundledHelpContent);
+  books.browser = book;
+  books.desktop = await loadHelpBook("en", bundledHelpContent, "desktop");
 });
 
 describe("the book as it ships", () => {
@@ -45,7 +55,7 @@ describe("the book as it ships", () => {
   // @upstream Packages/HelpBook/Tests/HelpBookTests/HelpContentTests.swift#HelpContentTests.testEveryTopicIsWritten
   it("has every page written", () => {
     for (const id of ALL_HELP_TOPICS) {
-      const topic = helpTopic(book, id);
+      const topic = helpTopic(books[HELP_TOPIC_EDITIONS[id] ?? "browser"], id);
       expect(topic, `no page for ${id}`).toBeDefined();
       if (topic === undefined) continue;
       expect(topic.title, `${id} has no \`# \` title line`).not.toBe(String(id));
@@ -55,11 +65,16 @@ describe("the book as it ships", () => {
   });
 
   // @upstream Packages/HelpBook/Tests/HelpBookTests/HelpContentTests.swift#HelpContentTests.testEverySectionIsNamed
-  it("names every section", () => {
-    expect(book.sections).toHaveLength(HELP_SECTIONS.length);
-    for (const section of book.sections) {
-      expect(section.name, `section ${section.id} has no name in Sections.md`).not.toBe(section.id);
-      expect(section.topics.length).toBeGreaterThan(0);
+  it("names every section, in each edition", () => {
+    for (const edition of EDITIONS) {
+      const read = books[edition];
+      expect(read.sections).toHaveLength(helpSectionsIn(edition).length);
+      for (const section of read.sections) {
+        expect(section.name, `section ${section.id} has no name in Sections.md`).not.toBe(
+          section.id
+        );
+        expect(section.topics.length).toBeGreaterThan(0);
+      }
     }
   });
 
@@ -93,21 +108,26 @@ describe("the book as it ships", () => {
 
   /** No link in the book leads anywhere but into the book. */
   // @upstream Packages/HelpBook/Tests/HelpBookTests/HelpContentTests.swift#HelpContentTests.testEveryLinkResolves
-  it("resolves every link it writes", () => {
-    for (const topic of helpTopics(book)) {
-      for (const link of helpLinksIn(topic.blocks)) {
-        expect(
-          helpDestinationExists(book, link),
-          `${topic.id} links to ${linkKey(link)}, which does not exist`
-        ).toBe(true);
-      }
-    }
-    for (const term of helpTerms(book)) {
-      for (const link of [...helpLinksIn(term.blocks), ...term.seeAlso]) {
-        expect(
-          helpDestinationExists(book, link),
-          `the term ${term.id} links to ${linkKey(link)}, which does not exist`
-        ).toBe(true);
+  it("resolves every link it writes, in every language and each edition", async () => {
+    for (const language of BUNDLED_HELP_LANGUAGES) {
+      for (const edition of EDITIONS) {
+        const read = await loadHelpBook(language, bundledHelpContent, edition);
+        for (const topic of helpTopics(read)) {
+          for (const link of helpLinksIn(topic.blocks)) {
+            expect(
+              helpDestinationExists(read, link),
+              `${language}: ${topic.id} links to ${linkKey(link)}, which the ${edition} book does not hold`
+            ).toBe(true);
+          }
+        }
+        for (const term of helpTerms(read)) {
+          for (const link of [...helpLinksIn(term.blocks), ...term.seeAlso]) {
+            expect(
+              helpDestinationExists(read, link),
+              `${language}: the term ${term.id} links to ${linkKey(link)}, which the ${edition} book does not hold`
+            ).toBe(true);
+          }
+        }
       }
     }
   });
@@ -121,10 +141,12 @@ describe("the book as it ships", () => {
   it("loads every language the build ships", async () => {
     expect(BUNDLED_HELP_LANGUAGES).toContain("en");
     for (const language of BUNDLED_HELP_LANGUAGES) {
-      const loaded = await loadHelpBook(language, bundledHelpContent);
-      expect(helpTopics(loaded).length, `${language} is missing pages`).toBe(
-        ALL_HELP_TOPICS.length
-      );
+      for (const edition of EDITIONS) {
+        const loaded = await loadHelpBook(language, bundledHelpContent, edition);
+        expect(helpTopics(loaded).length, `${language} is missing pages (${edition})`).toBe(
+          topicsIn(edition).length
+        );
+      }
     }
   });
 
@@ -143,14 +165,14 @@ describe("the book as it ships", () => {
    */
   // @upstream Packages/HelpBook/Tests/HelpBookTests/HelpContentTests.swift#HelpContentTests.testEverySourceLinkIsUsable
   it("cites every source over https, at a host", () => {
-    const cited: [string, string][] = [
-      ...helpTopics(book).flatMap((topic) =>
+    const cited: [string, string][] = EDITIONS.flatMap((edition) => [
+      ...helpTopics(books[edition]).flatMap((topic) =>
         helpWebLinks(topic.blocks).map((url): [string, string] => [String(topic.id), url])
       ),
-      ...helpTerms(book).flatMap((term) =>
+      ...helpTerms(books[edition]).flatMap((term) =>
         helpWebLinks(term.blocks).map((url): [string, string] => [`the term ${term.id}`, url])
       ),
-    ];
+    ]);
     // A book that cites nothing would pass the loop below by saying nothing.
     expect(cited.length, "no page cites a source").toBeGreaterThan(0);
     for (const [where, url] of cited) {
@@ -215,13 +237,13 @@ describe("the anchors a page declares", () => {
    * `@covers menu.file.append` in the middle of a paragraph.
    */
   // @upstream Packages/HelpBook/Tests/HelpBookTests/HelpContentTests.swift#HelpContentTests.testCoverageAnchorsAreNotPartOfWhatTheReaderSees
-  it("keeps the bookkeeping out of what the reader sees", () => {
-    for (const topic of helpTopics(book)) {
+  it("keeps the bookkeeping out of what the reader sees, in each edition", () => {
+    for (const topic of EDITIONS.flatMap((edition) => helpTopics(books[edition]))) {
       const text = helpPlainText(topic.blocks) + topic.summary + topic.title;
       expect(text, `${topic.id} shows its own bookkeeping`).not.toContain("@covers");
       expect(text, `${topic.id} shows its own fingerprint`).not.toContain("@source-sha");
     }
-    for (const term of helpTerms(book)) {
+    for (const term of EDITIONS.flatMap((edition) => helpTerms(books[edition]))) {
       expect(helpPlainText(term.blocks), `${term.id} shows its own bookkeeping`).not.toContain(
         "@covers"
       );
@@ -234,7 +256,9 @@ describe("the anchors a page declares", () => {
    */
   // @upstream Packages/HelpBook/Tests/HelpBookTests/HelpContentTests.swift#HelpContentTests.testThePagesDeclareWhatTheyCover
   it("declares what it covers", () => {
-    const covered = new Set(helpTopics(book).flatMap((topic) => topic.covers));
+    const covered = new Set(
+      EDITIONS.flatMap((edition) => helpTopics(books[edition])).flatMap((topic) => topic.covers)
+    );
     expect(covered.size, "the help covers almost no declared functionality").toBeGreaterThan(40);
     // An anchor is a lowercase dotted path; anything else is a typo that the
     // coverage script would report as both uncovered and orphaned.

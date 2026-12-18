@@ -11,6 +11,7 @@
  */
 
 import { type HelpTopicId, TOPIC } from "@/core/help/helpIds";
+import type { HelpEdition } from "@/core/help/helpMarkup";
 
 /** A group of pages in the contents list, as the code names it. */
 export interface HelpSectionShape {
@@ -99,3 +100,69 @@ export const HELP_SECTIONS: readonly HelpSectionShape[] = [
 export const ALL_HELP_TOPICS: readonly HelpTopicId[] = HELP_SECTIONS.flatMap(
   (section) => section.topics
 );
+
+/**
+ * The pages only one edition reads, and which edition that is. A page named
+ * nowhere here is read in both, which is every page the book has today.
+ *
+ * Declared here, beside the contents, rather than by a marker in each page's
+ * file, so every language agrees on it: a translation cannot put a page into an
+ * edition the English leaves it out of. A page left out of an edition is gone
+ * from that edition's book entirely — its contents, its search and its links —
+ * and `Skills/help-editions` fails on a link to it that the other edition would
+ * show.
+ *
+ * Keyed `[TOPIC.<name>]: "desktop"`; the checker reads the keys in that form.
+ *
+ * @web-only upstream has one edition, so every page is in it
+ */
+export const HELP_TOPIC_EDITIONS: Readonly<Partial<Record<HelpTopicId, HelpEdition>>> = {};
+
+/**
+ * The contents and the editions together: what a load is built from. One value
+ * so a test can hand the loader a book of its own shape — a page for one
+ * edition among them — without a page of that kind having to ship.
+ *
+ * @web-only upstream's contents have no editions
+ */
+export interface HelpContentsShape {
+  readonly sections: readonly HelpSectionShape[];
+  readonly editions: Readonly<Partial<Record<HelpTopicId, HelpEdition>>>;
+}
+
+/** @web-only the book's shape as it ships, editions included */
+export const HELP_CONTENTS: HelpContentsShape = {
+  sections: HELP_SECTIONS,
+  editions: HELP_TOPIC_EDITIONS,
+};
+
+/**
+ * Whether `edition` reads the page `id`.
+ *
+ * @web-only upstream has one edition
+ */
+export const helpTopicInEdition = (
+  id: HelpTopicId,
+  edition: HelpEdition,
+  contents: HelpContentsShape = HELP_CONTENTS
+): boolean => {
+  const only = contents.editions[id];
+  return only === undefined || only === edition;
+};
+
+/**
+ * The contents as `edition` reads them: a page the other edition alone reads is
+ * left out, and a section left with no page goes with it.
+ *
+ * @web-only upstream has one edition
+ */
+export const helpSectionsIn = (
+  edition: HelpEdition,
+  contents: HelpContentsShape = HELP_CONTENTS
+): HelpSectionShape[] =>
+  contents.sections
+    .map((section) => ({
+      id: section.id,
+      topics: section.topics.filter((id) => helpTopicInEdition(id, edition, contents)),
+    }))
+    .filter((section) => section.topics.length > 0);

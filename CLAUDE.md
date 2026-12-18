@@ -133,7 +133,9 @@ Important rules:
   names, also run:
   `python3 Skills/help-editions/scripts/help_editions.py`
   It fails on a chord written as a spelling instead of an id, an unbalanced or
-  nested edition phrase, and a phrase one side of the split cannot resolve. Its
+  nested edition phrase, a phrase one side of the split cannot resolve, and a
+  link to a page one edition alone reads (`HELP_TOPIC_EDITIONS`) that the other
+  edition would show. Its
   manifest lists the passages that read differently by edition; the shell's half
   of each is the claim to re-check, being the one the browser never shows. As
   with `help-names`, it checks the forms, not the truth — a well-formed phrase

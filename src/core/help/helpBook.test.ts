@@ -21,7 +21,13 @@ import {
   searchHelp,
   UNAVAILABLE_HELP,
 } from "@/core/help/helpBook";
-import { ALL_HELP_TOPICS } from "@/core/help/helpContents";
+import {
+  ALL_HELP_TOPICS,
+  HELP_SECTIONS,
+  HELP_TOPIC_EDITIONS,
+  type HelpContentsShape,
+  helpSectionsIn,
+} from "@/core/help/helpContents";
 import { TOPIC, termId, topicId } from "@/core/help/helpIds";
 import { spellHelpKey } from "@/core/help/helpKeys";
 import { type HelpContentReader, loadHelpBook } from "@/core/help/helpLoader";
@@ -31,6 +37,9 @@ import { helpPlainText } from "@/core/help/helpMarkup";
 const reader = (files: Readonly<Record<string, string>>): HelpContentReader => {
   return async (language, path) => files[`${language}/${path}`];
 };
+
+/** The pages the browser's book reads, which is what a load with no edition named holds. */
+const BROWSER_TOPICS = helpSectionsIn("browser").flatMap((section) => section.topics);
 
 /** Every page the contents names, so a load has no holes to report. */
 const everyPage = (language: string, body = "The body."): Record<string, string> =>
@@ -45,7 +54,7 @@ describe("loading the book", () => {
   it("reads the pages the contents names, in its order", async () => {
     const book = await loadHelpBook("en", reader(everyPage("en")));
     expect(book.missing).toEqual([]);
-    expect(helpTopics(book).map((topic) => topic.id)).toEqual([...ALL_HELP_TOPICS]);
+    expect(helpTopics(book).map((topic) => topic.id)).toEqual(BROWSER_TOPICS);
     expect(helpTopic(book, TOPIC.overview)?.summary).toBe("A summary.");
   });
 
@@ -88,7 +97,7 @@ describe("loading the book", () => {
     const book = await loadHelpBook("en", reader(files));
     expect(book.missing).toEqual([TOPIC.minimap]);
     expect(helpTopic(book, TOPIC.minimap)).toBeUndefined();
-    expect(helpTopics(book).length).toBe(ALL_HELP_TOPICS.length - 1);
+    expect(helpTopics(book).length).toBe(BROWSER_TOPICS.length - 1);
   });
 
   it("names a section by its id when nobody named it", async () => {
@@ -125,7 +134,7 @@ describe("loading the book", () => {
   it("is empty when there is nothing to read", async () => {
     expect(helpIsEmpty(UNAVAILABLE_HELP)).toBe(true);
     const book = await loadHelpBook("en", async () => undefined);
-    expect(book.missing.length).toBe(ALL_HELP_TOPICS.length);
+    expect(book.missing.length).toBe(BROWSER_TOPICS.length);
     expect(helpIsEmpty(book)).toBe(true);
   });
 });
@@ -171,6 +180,76 @@ describe("the edition a load is built for", () => {
       const other = (command: string) => spellHelpKey(command, "other");
       expect(helpPlainText(topic?.blocks ?? [], other)).toBe("Save with Ctrl+S.");
     }
+  });
+});
+
+/**
+ * A page can belong to one edition alone — the desktop shell's client of the
+ * code-analysis service has nothing to say to a browser. The page is declared
+ * in the contents, not in its file, and the other edition's book does not hold
+ * it at all: not in the contents, not in the search, not as a link's end. No
+ * such page ships yet, so the test hands the loader contents of its own.
+ *
+ * @web-only upstream has one edition
+ */
+describe("a page for one edition", () => {
+  const shellOnly = topicId("shell-only-fixture");
+  const alone = topicId("shell-only-alone");
+  const contents: HelpContentsShape = {
+    sections: [
+      ...HELP_SECTIONS.map((section, index) =>
+        index === 0 ? { ...section, topics: [...section.topics, shellOnly] } : section
+      ),
+      { id: "shell-section", topics: [alone] },
+    ],
+    editions: { ...HELP_TOPIC_EDITIONS, [shellOnly]: "desktop", [alone]: "desktop" },
+  };
+  const files = () => ({
+    ...everyPage("en"),
+    [`en/Topics/${shellOnly}.md`]: "# Shell page\n\n> A summary.\n\nOnly the shell has zanzibar.",
+    [`en/Topics/${alone}.md`]: "# Alone\n\n> A summary.\n\nZanzibar again.",
+  });
+
+  it("is absent from the browser's book, its contents and its search", async () => {
+    const book = await loadHelpBook("en", reader(files()), "browser", contents);
+    expect(book.missing).toEqual([]);
+    expect(helpTopic(book, shellOnly)).toBeUndefined();
+    expect(helpTopics(book).map((topic) => topic.id)).toEqual(BROWSER_TOPICS);
+    expect(book.sections.flatMap((section) => section.topics)).not.toContain(shellOnly);
+    // A section with nothing left in it is not drawn as an empty heading.
+    expect(book.sections.map((section) => section.id)).not.toContain("shell-section");
+    expect(searchHelp(book, "zanzibar")).toEqual([]);
+    expect(helpDestinationExists(book, { kind: "topic", id: shellOnly })).toBe(false);
+  });
+
+  it("is in the shell's book like any other page", async () => {
+    const book = await loadHelpBook("en", reader(files()), "desktop", contents);
+    expect(helpTopic(book, shellOnly)?.title).toBe("Shell page");
+    expect(book.sections[0]?.topics).toContain(shellOnly);
+    expect(book.sections.map((section) => section.id)).toContain("shell-section");
+    expect(searchHelp(book, "zanzibar").map(resultTitle)).toEqual(["Shell page", "Alone"]);
+    expect(helpDestinationExists(book, { kind: "topic", id: shellOnly })).toBe(true);
+  });
+
+  it("is dropped from a term's see-also in the edition that does not read it", async () => {
+    const withTerm = {
+      ...files(),
+      "en/Terms/general.md": `@term dump\n@name Dump\n\n@see topic:${shellOnly}\n@see topic:${TOPIC.saving}`,
+    };
+    const browser = await loadHelpBook("en", reader(withTerm), "browser", contents);
+    expect(helpTerm(browser, termId("dump"))?.seeAlso).toEqual([
+      { kind: "topic", id: TOPIC.saving },
+    ]);
+    const shell = await loadHelpBook("en", reader(withTerm), "desktop", contents);
+    expect(helpTerm(shell, termId("dump"))?.seeAlso).toEqual([
+      { kind: "topic", id: shellOnly },
+      { kind: "topic", id: TOPIC.saving },
+    ]);
+  });
+
+  it("is not reported missing from the edition that does not read it", async () => {
+    const book = await loadHelpBook("en", reader(everyPage("en")), "browser", contents);
+    expect(book.missing).toEqual([]);
   });
 });
 

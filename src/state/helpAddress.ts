@@ -1,4 +1,4 @@
-import { helpHash, helpLinkOfHash } from "@/core/help/helpAddress";
+import { helpAddressDestination, helpHash, helpLinkOfHash } from "@/core/help/helpAddress";
 import { appEdition } from "@/platform/edition";
 import { helpHere, helpStore, showHelp } from "@/state/helpStore";
 import { workspaceStore } from "@/state/workspaceStore";
@@ -55,10 +55,13 @@ function follow(): void {
   }
 }
 
-/** Opens the help on the page a hash names, if it names one. */
+/**
+ * Opens the help on the page a hash names, if it names one — or at the overview
+ * when it names a page only the desktop shell's book holds.
+ */
 function open(hash: string): void {
   const link = helpLinkOfHash(hash);
-  if (link !== undefined) showHelp(link);
+  if (link !== undefined) showHelp(helpAddressDestination(link, appEdition()));
 }
 
 /**

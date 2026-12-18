@@ -22,8 +22,10 @@
  */
 
 import { helpTerm, helpTopic } from "@/core/help/helpBook";
+import { helpTopicInEdition } from "@/core/help/helpContents";
 import type { HelpLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
+import { appEdition } from "@/platform/edition";
 import { helpStore, showHelp } from "@/state/helpStore";
 import { useStore } from "@/state/useStore";
 import { helpNameOf } from "@/ui/help/helpNames";
@@ -64,6 +66,9 @@ export interface HelpButtonProps {
  */
 export function HelpButton({ link, shape = "standard", label, onOpen }: HelpButtonProps) {
   const { book } = useStore(helpStore);
+  // A page this edition does not read is known without the book: the contents
+  // say so (`HELP_TOPIC_EDITIONS`).
+  if (link.kind === "topic" && !helpTopicInEdition(link.id, appEdition())) return null;
   if (book !== undefined) {
     const exists =
       link.kind === "topic"
