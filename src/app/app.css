@@ -1903,6 +1903,20 @@ textarea,
   min-height: 0;
 }
 
+/* The tab as a code screen (`ui/code/CodeScreenTab`): the pane's title bar across the top, the
+   code pane under it, in the place the dump keeps in single-file mode. */
+.single-file-drop > .code-screen-tab {
+  grid-area: 1 / 1 / -1 / -1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.code-screen-tab-head {
+  min-width: 0;
+}
+
 /* The container is the drop target for the whole view, so both halves pass the
    pointer through to it — and to the dump behind them. Each sits in the first
    half's cell by default; the second half moves to its own below. */
@@ -6369,6 +6383,16 @@ button.uefi-title {
 
 .fragment-panel > .fragment-panel-head .pane-document {
   color: var(--text);
+}
+
+/* The bar is the pane's in front, the only one the tab shows. */
+.code-screen-tab > .code-screen-tab-head .pane-name,
+.code-screen-tab > .code-screen-tab-head .pane-document {
+  color: var(--text);
+}
+
+.code-screen-tab > .code-screen-tab-head .pane-name {
+  font-weight: 700;
 }
 
 /* The header of a dock panel that is not a pane (`ui/fragments/DockPanelHeader`): a part's

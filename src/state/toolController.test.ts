@@ -13,6 +13,7 @@ import {
   sessionOn,
   toolController,
   toolKeyEquivalent,
+  toolSelectionAllowed,
 } from "@/state/toolController";
 import {
   closePane,
@@ -24,6 +25,7 @@ import {
   partPane,
   raisePart,
   setActivePane,
+  setPaneCode,
   swapPanes,
   workspaceStore,
 } from "@/state/workspaceStore";
@@ -489,5 +491,46 @@ describe("the keys of the Tools menu", () => {
     expect([0, 1, 2].map(toolKeyEquivalent)).toEqual(["1", "2", "3"]);
     expect(toolKeyEquivalent(8)).toBe("9");
     expect(toolKeyEquivalent(9)).toBeUndefined();
+  });
+});
+
+/**
+ * A code screen is a fixed reader: its function list is the structure, and no tool-module may be
+ * put over it — a Code panel, or the tab's own code screen; a comparison is an ordinary one.
+ *
+ * @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testACodePartOpensReadOnlyWithItsPane
+ */
+describe("over a code screen", () => {
+  const bytes = Uint8Array.from({ length: 16 }, (_, index) => index);
+  const screen = { kind: "screen", screen: {} } as never;
+  const on = (surface: string) => sessionOn(toolController.getSnapshot(), surface as never);
+
+  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testACodePartOpensReadOnlyWithItsPane
+  it("refuses a tool-module on a Code panel", () => {
+    openEmptyInPane("a");
+    const part = openPart(bytes, "module.efi");
+    setPaneCode(part, screen);
+
+    activate(STUB_A);
+
+    expect(toolSelectionAllowed()).toBe(false);
+    expect(on(part).activeIdentifier).toBeUndefined();
+  });
+
+  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testACodePartOpensReadOnlyWithItsPane
+  it("refuses one on the tab's code screen, and takes one again beside a second file", () => {
+    openEmptyInPane("a");
+    setPaneCode("a", screen);
+
+    activate(STUB_A);
+
+    expect(toolSelectionAllowed()).toBe(false);
+    expect(state().activeIdentifier).toBeUndefined();
+
+    openEmptyInPane("b");
+    activate(STUB_A);
+
+    expect(toolSelectionAllowed()).toBe(true);
+    expect(state().activeIdentifier).toBe(STUB_A);
   });
 });

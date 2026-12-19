@@ -1877,7 +1877,6 @@
     "ByteRipperTests/ToolSessionTests.swift#ToolSessionTests.makeController": "n/a — test scaffolding",
     "ByteRipperTests/ToolSessionTests.swift#ToolSessionTests.activate": "n/a — test scaffolding",
     "ByteRipperTests/ToolSessionTests.swift#ToolSessionTests.testAPaneMovedIntoAnotherTabLeavesTheSessionBehind": "later — an app flow test; the port has no component or end-to-end test for it yet",
-    "ByteRipperTests/ToolSessionTests.swift#ToolSessionTests.testAPaneTornOffTakesItsToolModuleToTheNewTab": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/ToolTestSupport.swift#ToolStubLog": "n/a — test support",
     "ByteRipperTests/ToolTestSupport.swift#ToolStubLog.started": "n/a — test support",
     "ByteRipperTests/ToolTestSupport.swift#ToolStubLog.stopped": "n/a — test support",

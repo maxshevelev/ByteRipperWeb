@@ -32,7 +32,7 @@ import {
 } from "@/state/agent/annotationWindows";
 import { toggleBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarksStore, restoreBookmarks } from "@/state/bookmarksStore";
-import { showsCode } from "@/state/codeScreen";
+import { showsCode, tabCodeScreen } from "@/state/codeScreen";
 import { askConfirm, closingUnsaved, replacing } from "@/state/confirmStore";
 import { diffStore, noteEdit, watchWorkspaceForComparison } from "@/state/diffStore";
 import { editStore } from "@/state/editStore";
@@ -89,6 +89,7 @@ import {
 import { segmentsFor } from "@/state/segmentsStore";
 import { languageStore } from "@/state/settingsStore";
 import {
+  activate as activateToolOn,
   paneClosed,
   panesSwapped,
   sessionOn,
@@ -159,6 +160,7 @@ import {
 } from "@/state/workspaceStore";
 import { zoneHooks } from "@/state/zoneStore";
 import { zoneStretchContaining, zoneStretches } from "@/tools/zone";
+import { CodeScreenTab } from "@/ui/code/CodeScreenTab";
 import { CodeScreenView } from "@/ui/code/CodeScreenView";
 import { AlertDialog } from "@/ui/dialogs/AlertDialog";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
@@ -1051,6 +1053,13 @@ export function AppShell() {
    */
   const tools = useStore(toolController);
   const toolId = sessionOn(tools, WORKSPACE_SURFACE).activeIdentifier;
+  /** The pane the tab shows as its code screen, when it is one. */
+  const codeTab = tabCodeScreen(state.panes);
+  // A code screen arriving takes the tab's tool-module away: the screen is its own structure.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  useEffect(() => {
+    if (codeTab !== undefined) activateToolOn(undefined, WORKSPACE_SURFACE);
+  }, [codeTab]);
   /**
    * The question closing a pane asks, and the answer it is waiting for: the
    * parts it would strand, or the bytes its parent has not got back. Two or
@@ -2726,7 +2735,14 @@ export function AppShell() {
    * One pane, with whatever drop region it wears — nothing in single-file mode,
    * where the workspace's container owns the drop and draws the bands.
    */
-  const paneElement = (id: SlotId, dropRegion?: PaneDropRegion) => {
+  const paneElement = (
+    id: SlotId,
+    dropRegion?: PaneDropRegion,
+    asCode?: {
+      /** The dump's selections, told to the code pane too. */
+      readonly onSelection: (selection: { start: number; end: number }) => void;
+    }
+  ) => {
     const pane = state.panes[id];
     if (pane === undefined) return null;
     const other = id === "a" ? "b" : "a";
@@ -2744,10 +2760,14 @@ export function AppShell() {
         isActive={state.activePane === id}
         onActivate={() => setActivePane(id)}
         onClose={() => void closeWithWarning(id)}
+        // The tab's code screen: the tab closes the tab, and the pane's own ✕ would be a second
+        // close.
+        // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+        hidesCloseButton={asCode !== undefined}
         differences={diff.index}
         companionSize={state.panes[other]?.document.size}
         peerSelection={state.panes[other] === undefined ? undefined : selections[other]}
-        onSelectionChanged={reportSelection(id)}
+        onSelectionChanged={asCode?.onSelection ?? reportSelection(id)}
         revealRequest={reveal[id]}
         typing={pane.typing}
         saved={pane.saved}
@@ -2773,6 +2793,32 @@ export function AppShell() {
         }
         dropRegion={dropRegion}
       />
+    );
+  };
+
+  /**
+   * The tab's code screen, in the place the one dump keeps in single-file mode: the code pane
+   * over the pane's bytes, joined to them as a Code panel's is.
+   *
+   * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+   * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codePaneView
+   */
+  const codeScreenElement = (id: SlotId) => {
+    const pane = state.panes[id];
+    if (pane === undefined || !showsCode(pane.code)) return null;
+    return (
+      <CodeScreenTab key={`code:${id}:${documentKey(pane.document)}`}>
+        <CodeScreenView
+          screen={pane.code.screen}
+          pane={id}
+          read={(at, length) => pane.document.read(at, length)}
+          size={pane.document.size}
+          origin={pane.origin}
+          onSelectRange={codeSelector(id)}
+          onRevealRange={codeRevealer(id)}
+          dump={(code) => paneElement(id, undefined, { onSelection: selectionAlso(id, code) })}
+        />
+      </CodeScreenTab>
     );
   };
 
@@ -2990,7 +3036,7 @@ export function AppShell() {
       ) : null}
       {/* Before the workspace in the document as well as on screen, so Tab
           reaches the panel in the order it is read. */}
-      {toolId !== undefined && panes.length > 0 ? (
+      {toolId !== undefined && panes.length > 0 && codeTab === undefined ? (
         <ToolPanel
           onReveal={(pane, start, end) => {
             // Not a step of the navigation history by itself (§10.6).
@@ -3055,7 +3101,7 @@ export function AppShell() {
             }
             onFilesDropped={handleSingleFileFilesDrop}
           >
-            {paneElement(lone)}
+            {codeTab === undefined ? paneElement(lone) : codeScreenElement(codeTab)}
           </SingleFileDrop>
         ) : (
           panes.map((id) => paneElement(id, comparisonRegionFor(id)))
@@ -3073,11 +3119,18 @@ export function AppShell() {
           <NewWindowStrip onPane={paneToNewWindow} onFiles={filesToNewWindow} />
         ) : null}
       </main>
-      <MinimapPanel
-        selections={selections}
-        onActivate={setActivePane}
-        stacked={state.layout === "stacked"}
-      />
+      {/* A code screen is functions and code; the dump below is a reference strip, and a map of
+        it would be a third view of the same bytes. Its own setting comes back with the tab's
+        ordinary dump.
+        @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+        @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.leaveCodeScreen */}
+      {codeTab === undefined ? (
+        <MinimapPanel
+          selections={selections}
+          onActivate={setActivePane}
+          stacked={state.layout === "stacked"}
+        />
+      ) : null}
       {/* After the panes and the two side panels in the document as well as on
           screen: the panel is laid over all three, and the dock takes a row of
           its own under them. */}

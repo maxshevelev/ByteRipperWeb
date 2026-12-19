@@ -17,6 +17,7 @@ import {
 import { isSlot, type PaneId, type PartId, type SlotId } from "@/state/paneId";
 import { adoptSources, type CarriedSources, carriedSources } from "@/state/segmentSources";
 import { releaseSession, sessionsShared, showSession } from "@/state/sessions/pageSessions";
+import { activate, sessionOn, toolController } from "@/state/toolController";
 import { startParentLinks } from "@/state/workspace/parentLinks";
 import { codecOf, type PartCodecState, partCodecState } from "@/state/workspace/partCodecState";
 import { paneRecord } from "@/state/workspace/workspaceRecorder";
@@ -30,7 +31,9 @@ import {
   paneState,
   setActivePane,
   setPaneCode,
+  surfaceOf,
   swapPanes,
+  WORKSPACE_SURFACE,
 } from "@/state/workspaceStore";
 
 /**
@@ -89,6 +92,13 @@ export type TakenPane =
        * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.screen
        */
       readonly code?: CodeScreenState | undefined;
+      /**
+       * The tool-module that was reading it, for a tab made for it to open again: the session
+       * itself does not travel, and the tool reads afresh there.
+       *
+       * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOff
+       */
+      readonly tool?: string | undefined;
       /** A part's way home, which goes where the part goes. */
       readonly origin?:
         | {
@@ -329,7 +339,11 @@ export const thisWindow: PaneHolder = {
         ...(code === undefined ? {} : { code }),
       };
     }
-    if (!isSlot(slot)) return releasePart(slot, pane);
+    // Read before the pane goes: releasing it ends the session bound to it.
+    const tool = toolFollowing(slot);
+    const withTool = (taken: TakenPane): TakenPane =>
+      taken.kind === "pane" && tool !== undefined ? { ...taken, tool } : taken;
+    if (!isSlot(slot)) return withTool(releasePart(slot, pane));
     // A pane with parts open over it goes as any other: their way home is its session, which
     // they find wherever it is shown.
     const record = await paneRecord(slot);
@@ -339,10 +353,23 @@ export const thisWindow: PaneHolder = {
     if (localDrag === slot) endLocalPaneDrag();
     const taken = released(slot, pane, record, marks);
     closePane(slot);
-    return taken;
+    return withTool(taken);
   },
   marks: () => bookmarksStore.getSnapshot().bookmarks,
 };
+
+/**
+ * The tool-module reading `pane`, which goes on in a tab made for it: the tab's own, where it is
+ * bound to that pane — and a part's panel's own.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOff
+ * @upstream-differs a fragment panel's tool goes with it too (the owner's decision, 2026-12-19),
+ * where upstream's `tearOffFragment` leaves it behind
+ */
+export function toolFollowing(pane: PaneId): string | undefined {
+  const session = sessionOn(toolController.getSnapshot(), surfaceOf(pane));
+  return session.boundPane === pane ? session.activeIdentifier : undefined;
+}
 
 /**
  * A fragment panel let go: its document, and its way home with it — the link names the parent's
@@ -637,6 +664,10 @@ export async function receiveHandover(): Promise<Handed> {
     if (taken.kind === "refused") return { files: [] };
     adoptBookmarks(taken.marks);
     await adoptTaken("a", taken);
+    // A tab made for this pane starts with nothing in it, so there is nothing for its tool-module
+    // to conflict with; the tool is opened again here and reads afresh. A code screen takes none.
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOff
+    if (taken.kind === "pane" && taken.tool !== undefined) activate(taken.tool, WORKSPACE_SURFACE);
     return { files: [] };
   }
   if (handover.kind === "paths") return { files: [], paths: handover.paths };

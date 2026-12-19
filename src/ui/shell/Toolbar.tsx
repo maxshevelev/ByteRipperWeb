@@ -18,6 +18,7 @@ import { agentService } from "@/state/agent/agentService";
 import { editBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarkAt, bookmarksStore, marksFor } from "@/state/bookmarksStore";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
+import { codeScreenInFront } from "@/state/codeScreen";
 import { showCpuidLookup } from "@/state/cpuidLookupStore";
 import { diffStore } from "@/state/diffStore";
 import { editStore, noteDocumentChanged } from "@/state/editStore";
@@ -49,7 +50,13 @@ import {
   textFocusStore,
   undoInTextField,
 } from "@/state/textFocusStore";
-import { frontSession, menuState, panesSwapped, toolController } from "@/state/toolController";
+import {
+  frontSession,
+  menuState,
+  panesSwapped,
+  toolController,
+  toolSelectionAllowed,
+} from "@/state/toolController";
 import { nextRedo, nextUndo, redoLast, undoLast } from "@/state/undoRouter";
 import { checkForUpdate, updatesOffered } from "@/state/updateStore";
 import { recordUsage } from "@/state/usageStatistics";
@@ -801,8 +808,9 @@ export function Toolbar({
       label: minimap.visible ? L("Hide Minimap") : L("Show Minimap"),
       ...bound(MenuCommandID.minimap),
       // No file open, no map to show: the empty window's panel is hidden and
-      // the item has nothing to switch.
-      disabled: state.panes.a === undefined && state.panes.b === undefined,
+      // the item has nothing to switch. Nor over a code screen, which has no map.
+      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapAllowed
+      disabled: (state.panes.a === undefined && state.panes.b === undefined) || codeScreenInFront(),
       onSelect: () => toggleMinimap(),
     },
     { kind: "separator" },
@@ -951,11 +959,14 @@ export function Toolbar({
   // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeToolsMenu
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateTool
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateMenuItem
+  // Over a code screen there is no choice at all, None included: the screen is the tool.
+  const toolsChosen = toolSelectionAllowed();
   const toolEntries = compactEntries([
     {
       // help: menu.tools.none
       label: L("None"),
       ...bound(MenuCommandID.noTool),
+      disabled: !toolsChosen,
       onSelect: () => activateTool(undefined),
     },
     { kind: "separator" },
@@ -966,8 +977,8 @@ export function Toolbar({
         // ⌘1, ⌘2, … show only where the window is the app's: a browser keeps them for its
         // own tabs and never hands them to a page.
         ...bound(toolCommand(tool.id)),
-        checked: row.checked,
-        disabled: !row.enabled,
+        checked: toolsChosen && row.checked,
+        disabled: !toolsChosen || !row.enabled,
         onSelect: () => activateTool(tool.id),
       };
     }),
@@ -1223,7 +1234,7 @@ export function Toolbar({
       case "paneLayout":
         return setLayout(layoutOffer.next);
       case "toggleMinimap":
-        return toggleMinimap();
+        return codeScreenInFront() ? undefined : toggleMinimap();
       case "menu":
         return actions.get(arg ?? "")?.();
     }

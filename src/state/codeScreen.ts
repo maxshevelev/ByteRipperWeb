@@ -5,6 +5,13 @@ import { L } from "@/core/localization/localization";
 import type { PartBadge } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
 import type { CodeScreenState } from "@/core/workspace/workspace";
+import {
+  frontSurface,
+  paneState,
+  type SurfaceId,
+  WORKSPACE_SURFACE,
+  workspaceStore,
+} from "@/state/workspaceStore";
 import { type CodeAnalyses, codeAnalyses } from "@/tools/codeAnalysisSource";
 import type { DependencyOutline } from "@/tools/dependencyOutline";
 
@@ -64,6 +71,35 @@ export type PanelCode =
  */
 export const showsCode = (code: PanelCode | undefined): code is PanelCode & { kind: "screen" } =>
   code?.kind === "screen";
+
+/**
+ * The pane the tab shows as its code screen: the one file open, when that file is a code screen.
+ * A comparison is an ordinary one, whatever its panes were — the screen is kept for the return to
+ * one pane.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.hasCodeScreen
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.leaveCodeScreenForComparison
+ */
+export function tabCodeScreen(
+  panes: Readonly<Record<"a" | "b", { readonly code?: PanelCode | undefined } | undefined>>
+): "a" | "b" | undefined {
+  const open = (["a", "b"] as const).filter((id) => panes[id] !== undefined);
+  const [only] = open;
+  return open.length === 1 && only !== undefined && showsCode(panes[only]?.code) ? only : undefined;
+}
+
+/**
+ * Whether what is in front on `surface` is a code screen: a Code panel, or the tab's own. A code
+ * screen is a fixed reader — functions and code — so neither a tool-module nor a map may be put
+ * over it.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toolSelectionAllowed
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapAllowed
+ */
+export function codeScreenInFront(surface: SurfaceId = frontSurface()): boolean {
+  if (surface !== WORKSPACE_SURFACE) return showsCode(paneState(surface)?.code);
+  return tabCodeScreen(workspaceStore.getSnapshot().panes) !== undefined;
+}
 
 /**
  * The module `code` is about, as a hex digest — a held record's too, read from the manifest it

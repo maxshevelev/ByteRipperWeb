@@ -167,6 +167,13 @@ export interface HexPaneProps {
   /** @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.onClose */
   readonly onClose: () => void;
   /**
+   * No ✕ in the title bar: the tab's code screen, which the tab itself closes — the pane's own
+   * ✕ would be a second close.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.hidesCloseButton
+   */
+  readonly hidesCloseButton?: boolean | undefined;
+  /**
    * Folds this pane's panel into its pill. Set on a fragment panel's pane and
    * nowhere else: setting it is what puts the ⌄ in the header, because a pane
    * of the workspace has nothing to fold into.
@@ -470,6 +477,7 @@ export function HexPane({
   paneId,
   onActivate,
   onClose,
+  hidesCloseButton,
   onCollapse,
   onOpenInTab,
   differences,
@@ -2224,7 +2232,7 @@ export function HexPane({
           @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.collapseTapped */}
         <DockPanelControls
           closeLabel={L("Close %1$@", label)}
-          onClose={onClose}
+          onClose={hidesCloseButton === true ? undefined : onClose}
           onCollapse={onCollapse}
           onOpenInTab={onOpenInTab}
         />

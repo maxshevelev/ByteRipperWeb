@@ -200,7 +200,6 @@
     "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.annotationsChanged": "n/a — the pane subscribes to the annotation store",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerHeight": "n/a — the stylesheet's height of the pane header; nothing here zooms a window to fit its content",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.font": "n/a — the stylesheet's font on .part-badge, one size wherever the badge stands",
-    "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.hidesCloseButton": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.restoreHeader": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.setHeaderAccessory": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessory": "later — the code-analysis client, desktop shell only (G135–G144)",
