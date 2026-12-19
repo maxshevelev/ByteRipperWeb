@@ -8883,13 +8883,19 @@ body[data-pulling-panel] * {
   outline: none;
 }
 
+/* The C's current line: the band says where the reader is, under the names highlighted on it
+   (`CodeTextView.drawCurrentLine`). */
+.code-c-line[data-current] {
+  background: var(--code-current-line);
+}
+
 /* The instruction the reader is at wears the C's current-line colour, not the
    accent: its tokens keep their colours on it. */
 .code-listing-row[data-selected] {
   background: var(--code-current-line);
 }
 
-.code-listing:focus .code-listing-row[data-selected] {
+.code-listing:focus-within .code-listing-row[data-selected] {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
 import { CodeAddress, CodeArtifact, type CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
+import { CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import {
   type AnalysisManifest,
   AnalysisStats,
@@ -273,6 +274,40 @@ describe("the code pane", () => {
     view.selectFunction(0);
     expect(focused.at(-1)).toEqual({ start: 0x68, end: 0x6a });
     expect(ranges.at(-1)).toEqual(selected);
+  });
+
+  // The keys on the grouped list: a heading is chosen as a row is, the code on screen staying;
+  // → opens it, ← on a row under it goes up to it, ← on it closes it; the next function chosen
+  // ends the heading's choice.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheFunctionOrderSwitchGroupsTheList
+  it("chooses a heading as a row and opens and closes it with the side arrows", () => {
+    const view = pane(ARTIFACT, teModule());
+    view.setFunctionOrder("groups");
+    // Divided, what no group holds is under Other, which starts closed.
+    view.state.setNodes(
+      CodeNodes.make([], new Set(), [{ name: "Elsewhere", description: undefined, functions: [] }])
+    );
+    expect(view.state.rowCount).toBe(1);
+    const shown = view.state.function;
+    view.chooseRow(0);
+    expect(view.state.function).toBe(shown);
+    expect(view.chosenRows).toEqual([0]);
+    expect(view.navigatorSideArrow(true)).toBe(true);
+    expect(view.state.rowCount).toBe(3);
+    expect(view.chosenRows).toEqual([0]);
+    expect(view.navigatorSideArrow(true)).toBe(true);
+    expect(view.state.rowCount).toBe(3);
+    // ↓ walks onto the rows under it, each chosen as a click chooses it.
+    view.moveFunctionRow(1);
+    view.moveFunctionRow(1);
+    expect(view.chosenRows).toEqual([2]);
+    expect(view.navigatorSideArrow(false)).toBe(true);
+    expect(view.chosenRows).toEqual([0]);
+    expect(view.navigatorSideArrow(false)).toBe(true);
+    expect(view.state.rowCount).toBe(1);
+    expect(view.chosenRows).toEqual([0]);
+    view.selectFunction(1);
+    expect(view.chosenHeadingRow).toBeUndefined();
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAClickOnTheChosenFunctionMarksItsZoneAgain

@@ -452,13 +452,16 @@ function CodeNavigator({
           }
           onArrow={
             state.list === "functions"
-              ? undefined
+              ? (step) => controller.moveFunctionRow(step)
               : (step) => {
                   const count = state.rowCount;
                   const at = Math.min(Math.max((controller.listRow ?? -1) + step, 0), count - 1);
                   if (count > 0) controller.chooseListRow(at);
                 }
           }
+          // ← and → close and open the heading chosen, as an outline's do.
+          // @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorTableView.keyDown
+          onSideArrow={(right) => controller.navigatorSideArrow(right)}
           // Edit ▸ Copy with the list in focus copies the selected function's name.
           // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.copy
           onCopy={(event) => {
@@ -703,7 +706,7 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
   const calls = state.functionOrder === "calls" && state.searchText === "";
   const grouped = state.functionOrder === "groups";
   const byAddress = state.functionOrder === "address";
-  const selected = new Set(state.selectedFunctionRows);
+  const selected = new Set(controller.chosenRows);
   const seen = new Map<string, number>();
   const rows: NavigatorRowModel[] = [];
   let longest = "";
@@ -726,7 +729,14 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
       indent = 0
     ): NavigatorCellModel => ({
       indent,
-      disclosure: { open, label: label(open), onToggle: () => controller.chooseRow(index) },
+      disclosure: {
+        open,
+        label: label(open),
+        onToggle: () => {
+          const item = state.functionRow(index);
+          if (item !== undefined) controller.toggleHeading(item);
+        },
+      },
       mark,
       text: `${text} (${state.groupCount(index) ?? 0})`,
       weight: "heading",
@@ -863,7 +873,7 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
   return {
     rows,
     selection: calls ? "node" : "band",
-    keepVisible: state.selectedFunctionRows[0],
+    keepVisible: controller.chosenRows[0],
     // The order by address is a table: where each function is, and its name, which takes the rest.
     columns: byAddress
       ? [
@@ -1178,6 +1188,68 @@ function CodeCText({
   // Where the press began, which tells a click from a drag that selected text.
   const down = useRef<PressStart | undefined>(undefined);
   const popoverAnchor = usePopoverAnchor(controller, "c", scroller);
+  // The line the reader is on: the one last clicked, moved by the arrows, Page Up and Page Down,
+  // Home and End. The C has no caret, so this band says where the reader is; a new text drops it,
+  // and a selected stretch hides it — the selection is then where the reader is.
+  // help: panel.code.current-line
+  // @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.currentLine
+  // @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.showsCurrentLine
+  const [reading, setReading] = useState<{ readonly text: string; readonly line: number }>();
+  const currentLine = reading?.text === text ? reading.line : undefined;
+  const showsCurrentLine =
+    currentLine !== undefined && (selection === undefined || selection.length === 0);
+  const lineAtPointer = (clientY: number): number | undefined => {
+    const element = scroller.current;
+    if (element === null || starts.length === 0) return undefined;
+    const y = clientY - element.getBoundingClientRect().top + element.scrollTop;
+    return Math.min(Math.max(Math.floor(y / CODE_LINE), 0), starts.length - 1);
+  };
+  /**
+   * Moves the current line `by` lines, or to the first or the last, and brings it into view.
+   * With no current line yet the move starts from the top of what is shown.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.moveCurrentLine
+   */
+  const moveCurrentLine = (by: number | "first" | "last") => {
+    const element = scroller.current;
+    if (element === null || starts.length === 0) return;
+    const here = currentLine ?? Math.floor(element.scrollTop / CODE_LINE);
+    const target =
+      by === "first"
+        ? 0
+        : by === "last"
+          ? starts.length - 1
+          : Math.min(Math.max(here + by, 0), starts.length - 1);
+    setReading({ text, line: target });
+    // The caret goes to the line's start: a stretch selected before no longer hides the band.
+    if (selection !== undefined && selection.length > 0) {
+      controller.selectInC({ start: starts[target] ?? 0, length: 0 });
+    }
+    revealLine(element, target);
+    setScrollTop(element.scrollTop);
+  };
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.linesPerPage */
+  const linesPerPage = Math.max(1, Math.floor(height / CODE_LINE) - 1);
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const by =
+      event.key === "ArrowDown"
+        ? 1
+        : event.key === "ArrowUp"
+          ? -1
+          : event.key === "PageDown"
+            ? linesPerPage
+            : event.key === "PageUp"
+              ? -linesPerPage
+              : event.key === "Home"
+                ? "first"
+                : event.key === "End"
+                  ? "last"
+                  : undefined;
+    if (by === undefined) return;
+    event.preventDefault();
+    moveCurrentLine(by);
+  };
 
   // The stretch selected with the pointer, which a search starts from and ⌘E takes.
   useEffect(() => {
@@ -1276,7 +1348,6 @@ function CodeCText({
   };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click in the code, as in an editor
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc clears the highlight from the keyboard
     <div
       ref={scroller}
       className="code-c"
@@ -1284,12 +1355,19 @@ function CodeCText({
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the code is read with the keyboard
       tabIndex={0}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onKeyDown={onKeyDown}
       onMouseDown={(event) => {
         down.current = {
           x: event.clientX,
           y: event.clientY,
           selection: nativeCSelection(scroller.current),
         };
+        // The line clicked is the reader's line, wherever on it the click fell — on a name, past
+        // the line's end — and whatever it does next. A control-click is the menu's.
+        // @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.mouseDown
+        if (event.button !== 0 || event.ctrlKey) return;
+        const line = lineAtPointer(event.clientY);
+        if (line !== undefined) setReading({ text, line });
       }}
       // A click past the end of a line is on no name: it clears the highlight.
       onClick={(event) => controller.clickC(undefined, isJump(event))}
@@ -1310,6 +1388,7 @@ function CodeCText({
             <div
               key={flashedHere ? `${line}:${flash?.serial}` : line}
               className="code-c-line"
+              data-current={showsCurrentLine && currentLine === line ? "" : undefined}
               style={{ top: line * CODE_LINE }}
             >
               <Segments

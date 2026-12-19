@@ -39,7 +39,12 @@ import {
   symbolRanges,
 } from "@/ui/code/codeNavigationRules";
 import { type CodeNavigatorTab, navigatorTabs } from "@/ui/code/codeNavigatorLists";
-import { type CodeList, CodeReaderState, type FunctionOrder } from "@/ui/code/codeReaderState";
+import {
+  type CodeList,
+  CodeReaderState,
+  type FunctionOrder,
+  FunctionRow,
+} from "@/ui/code/codeReaderState";
 
 /** A stretch of the C on screen, in UTF-16 units. */
 export interface CRange {
@@ -874,13 +879,24 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.selectNavigatorRow
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.clickedChosenFunction
-   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.toggleHeading
-   * @upstream-differs a click on a heading opens or shuts it, as its chevron does: the list has no
-   * keyboard selection of a heading of its own yet; a node's row waits for the node's C (G141)
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableViewSelectionDidChange
+   * @upstream-differs a node's row waits for the node's C (G141)
    */
   chooseRow(row: number): void {
     const item = this.state.functionRow(row);
     if (item === undefined) return;
+    // A heading is chosen and nothing else changes: the code on screen stays. Its chevron opens
+    // and shuts it, and ← and →.
+    if (FunctionRow.isHeading(item)) {
+      if (item.kind === "callsCut") return;
+      this.chosenHeading = { row: item, function: this.state.function, node: this.state.node };
+      this.changed();
+      return;
+    }
+    if (this.chosenHeading !== undefined) {
+      this.chosenHeading = undefined;
+      this.changed();
+    }
     switch (item.kind) {
       case "function": {
         const index = item.index;
@@ -899,25 +915,152 @@ export class CodePaneController {
         this.jump(false, () => this.selectFunction(index));
         return;
       }
+      default:
+        return;
+    }
+  }
+
+  /**
+   * The heading the reader chose, with the function and the node on screen when it was chosen:
+   * it stays chosen only while they do.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.chosenHeading
+   */
+  private chosenHeading:
+    | {
+        readonly row: FunctionRow;
+        readonly function?: number | undefined;
+        readonly node?: number | undefined;
+      }
+    | undefined;
+
+  /**
+   * The row of the heading the reader chose, while it is in the list and nothing else has been
+   * chosen since.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.chosenHeadingRow
+   */
+  get chosenHeadingRow(): number | undefined {
+    const heading = this.chosenHeading;
+    const state = this.state;
+    if (state.list !== "functions" || heading === undefined) return undefined;
+    if (heading.function !== state.function || heading.node !== state.node) return undefined;
+    for (let row = 0; row < state.rowCount; row++) {
+      if (FunctionRow.equals(state.functionRow(row), heading.row)) return row;
+    }
+    return undefined;
+  }
+
+  /**
+   * The rows chosen in the Functions list: the heading's while one is chosen, the function's
+   * places otherwise.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.chosenRows
+   */
+  get chosenRows(): readonly number[] {
+    const heading = this.chosenHeadingRow;
+    return heading === undefined ? this.state.selectedFunctionRows : [heading];
+  }
+
+  /**
+   * Whether a heading is open, or nothing for a row that is no heading.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.isHeadingExpanded
+   */
+  isHeadingExpanded(item: FunctionRow): boolean | undefined {
+    const state = this.state;
+    switch (item.kind) {
       case "group":
-        this.state.toggleGroupExpanded(item.group);
+        return state.isGroupExpanded(item.group);
+      case "section":
+        return state.isSectionExpanded(item.section);
+      case "reviewGroup":
+        return state.isReviewGroupExpanded(item.index);
+      case "other":
+        return state.isOtherExpanded;
+      case "nodeKind":
+        return state.isKindExpanded(item.nodeKind);
+      default:
+        return undefined;
+    }
+  }
+
+  /**
+   * Opens or closes a heading's rows, as its chevron does.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.toggleHeading
+   */
+  toggleHeading(item: FunctionRow): void {
+    const state = this.state;
+    switch (item.kind) {
+      case "group":
+        state.toggleGroupExpanded(item.group);
         break;
       case "section":
-        this.state.toggleSectionExpanded(item.section);
+        state.toggleSectionExpanded(item.section);
         break;
       case "reviewGroup":
-        this.state.toggleReviewGroupExpanded(item.index);
+        state.toggleReviewGroupExpanded(item.index);
         break;
       case "other":
-        this.state.toggleOtherExpanded();
+        state.toggleOtherExpanded();
         break;
       case "nodeKind":
-        this.state.toggleKindExpanded(item.nodeKind);
+        state.toggleKindExpanded(item.nodeKind);
         break;
       default:
         return;
     }
     this.changed();
+  }
+
+  /**
+   * ↑ and ↓ on the Functions list: the row above or below the one chosen, chosen as a click
+   * chooses it; the end of a cut call tree is passed over.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+   * @upstream-differs AppKit's table moves its selection itself; here the pane does
+   */
+  moveFunctionRow(step: 1 | -1): void {
+    const state = this.state;
+    const count = state.rowCount;
+    if (count === 0) return;
+    const rows = this.chosenRows;
+    const here = step > 0 ? rows[rows.length - 1] : rows[0];
+    let row = here === undefined ? (step > 0 ? 0 : count - 1) : here + step;
+    while (row >= 0 && row < count && state.functionRow(row)?.kind === "callsCut") row += step;
+    if (row < 0 || row >= count) return;
+    this.chooseRow(row);
+  }
+
+  /**
+   * ← and → on the list: on a heading they close and open it; ← on a row under a heading chooses
+   * the heading. Answers whether the key was taken.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.navigatorSideArrow
+   */
+  navigatorSideArrow(right: boolean): boolean {
+    const state = this.state;
+    if (state.list !== "functions") return false;
+    const row = this.chosenRows[0];
+    const item = row === undefined ? undefined : state.functionRow(row);
+    if (row === undefined || item === undefined) return false;
+    // ← on a closed heading goes on up, as on any row under one.
+    const open = this.isHeadingExpanded(item);
+    if (open !== undefined && (right || open)) {
+      if (open !== right) this.toggleHeading(item);
+      return true;
+    }
+    if (right || FunctionRow.level(item) === 0) return false;
+    const level = FunctionRow.level(item);
+    for (let above = row - 1; above >= 0; above--) {
+      const candidate = state.functionRow(above);
+      if (candidate === undefined || FunctionRow.level(candidate) >= level) continue;
+      if (!FunctionRow.isHeading(candidate)) return false;
+      this.chooseRow(above);
+      return true;
+    }
+    return false;
   }
 
   /**

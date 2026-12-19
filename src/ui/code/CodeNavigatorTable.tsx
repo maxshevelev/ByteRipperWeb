@@ -227,6 +227,8 @@ export function CodeNavigatorCell({ cell }: { readonly cell: NavigatorCellModel 
           aria-label={disclosure.label}
           aria-expanded={disclosure.open}
           title={disclosure.label}
+          // The list keeps the keyboard: the chevron is pressed, not focused.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
             event.stopPropagation();
             disclosure.onToggle();
@@ -275,6 +277,14 @@ function NavigatorRow({
         : { "data-motion": "under", "data-motion-exit": "", "aria-hidden": true })}
       style={top === undefined ? undefined : { top }}
       title={row.title}
+      // The list keeps the keyboard, not the row: a row the list redraws — a branch shut over it —
+      // would take the focus away with it.
+      onMouseDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const list = event.currentTarget.closest<HTMLElement>('[role="tree"]');
+        list?.focus({ preventScroll: true });
+      }}
       onClick={exiting === undefined && !row.inert ? row.onChoose : undefined}
       onContextMenu={exiting === undefined ? row.onContextMenu : undefined}
     >
@@ -312,6 +322,7 @@ export function CodeNavigatorTable({
   scrollsSideways = false,
   empty,
   onArrow,
+  onSideArrow,
   onCopy,
   scrollerRef,
 }: {
@@ -326,6 +337,8 @@ export function CodeNavigatorTable({
   /** What the list says when it has no rows. */
   readonly empty?: string | undefined;
   readonly onArrow?: ((step: 1 | -1) => void) | undefined;
+  /** ← (false) or → (true): answers whether the list took it. */
+  readonly onSideArrow?: ((right: boolean) => boolean) | undefined;
   readonly onCopy?: ((event: React.ClipboardEvent) => void) | undefined;
   readonly scrollerRef?: React.RefObject<HTMLDivElement | null>;
 }) {
@@ -386,6 +399,11 @@ export function CodeNavigatorTable({
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       onCopy={onCopy}
       onKeyDown={(event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          if (onSideArrow?.(event.key === "ArrowRight") === true) event.preventDefault();
+          return;
+        }
         if (onArrow === undefined) return;
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
         event.preventDefault();
@@ -437,6 +455,14 @@ export function CodeNavigatorTable({
 /** How far a row's selection stands in from the list's edges: the inset list's. */
 const ROW_INSET = 8;
 
+/** Where a shown row of a tree stands: the row it is under, and whether it opens and is open. */
+interface TreePlace {
+  readonly parent: number | undefined;
+  readonly opens: boolean;
+  readonly open: boolean;
+  readonly toggle: () => void;
+}
+
 /** A row of a tab's tree: a node with what is under it. */
 export interface NavigatorTreeNode {
   readonly key: string;
@@ -475,27 +501,83 @@ export function CodeNavigatorTree({
   // Made again only when the tree or what is open changes: the motion plays each change of the
   // rows, and rows made anew at every render would be a change at every render.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the toggle is read when it is pressed
-  const shown = useMemo(() => {
+  const { shown, places } = useMemo(() => {
     const rows: NavigatorRowModel[] = [];
-    const walk = (node: NavigatorTreeNode) => {
+    const where: TreePlace[] = [];
+    const walk = (node: NavigatorTreeNode, parent: number | undefined) => {
       const isOpen = open.has(node.key);
-      rows.push(
-        node.row(isOpen, () => {
-          const next = new Set(open);
-          if (isOpen) next.delete(node.key);
-          else next.add(node.key);
-          onOpenChange(next, node);
-        })
-      );
-      if (isOpen) for (const child of node.children ?? []) walk(child);
+      const toggle = () => {
+        const next = new Set(open);
+        if (isOpen) next.delete(node.key);
+        else next.add(node.key);
+        onOpenChange(next, node);
+      };
+      const at = rows.length;
+      rows.push(node.row(isOpen, toggle));
+      where.push({
+        parent,
+        open: isOpen,
+        opens: node.expandable ?? (node.children?.length ?? 0) > 0,
+        toggle,
+      });
+      if (isOpen) for (const child of node.children ?? []) walk(child, at);
     };
-    for (const root of roots) walk(root);
-    return rows;
+    for (const root of roots) walk(root, undefined);
+    return { shown: rows, places: where };
   }, [roots, open]);
   const motion = useTreeMotion(shown, navigatorRowKey, list, NAVIGATOR_ROW, scroller);
+  /**
+   * The keys an outline answers: ↑ and ↓ walk the rows, each chosen as a click chooses it; → opens
+   * the row chosen and ← closes it, or goes up to the row it is under.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTreePanel.swift#CodeNavigatorTreePanel.outlineViewSelectionDidChange
+   * @upstream-differs AppKit's outline answers the keys itself; here the tree does
+   */
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const here = shown.findIndex((row) => row.selected === true);
+    const choose = (at: number) => {
+      const row = shown[at];
+      if (row === undefined) return;
+      row.onChoose?.();
+      list.current?.children[at]?.scrollIntoView({ block: "nearest" });
+    };
+    const step = (by: 1 | -1) => {
+      let at = here < 0 ? (by > 0 ? 0 : shown.length - 1) : here + by;
+      while (shown[at]?.inert === true) at += by;
+      if (at >= 0 && at < shown.length) choose(at);
+    };
+    const place = places[here];
+    switch (event.key) {
+      case "ArrowDown":
+        step(1);
+        break;
+      case "ArrowUp":
+        step(-1);
+        break;
+      case "ArrowRight":
+        if (place?.opens === true && !place.open) place.toggle();
+        break;
+      case "ArrowLeft":
+        if (place === undefined) return;
+        if (place.open) place.toggle();
+        else if (place.parent !== undefined) choose(place.parent);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  };
   return (
     <div ref={scroller} className="code-nav-tree-scroll">
-      <div ref={list} className="code-nav-tree" role="tree" aria-label={label}>
+      <div
+        ref={list}
+        className="code-nav-tree"
+        role="tree"
+        aria-label={label}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+      >
         {shown.map((row) => (
           <NavigatorRow key={row.key} row={row} columns={false} />
         ))}
