@@ -256,8 +256,6 @@ function makeFrames({
         ? 1
         : (frame.strip.webContents.getZoomFactor?.() ?? 1),
       colors: colorsOf(frame),
-      // The selected tab's raised panel, whose shadow the strip carries on over its tabs.
-      shadow: frame.selected?.shadow ?? null,
       // The title bar is the strip's (T7): the selected tab's menu.
       titled,
       menu: titled ? describeMenu(frame.selected?.menu) : undefined,
@@ -272,6 +270,7 @@ function makeFrames({
         view.webContents.send("strip:state", state);
       }
     }
+    sendShadow(frame);
     const title = frame.selected?.webContents.getTitle();
     frame.window.setTitle(title || "ByteRipper");
   }
@@ -310,6 +309,44 @@ function makeFrames({
     };
     frame.bar?.setBounds(frame.barCovered === true ? fromBar : placed.toolbar);
     page?.view.setBounds(placed.page);
+    frame.placed = placed;
+    sendShadow(frame);
+  }
+
+  /**
+   * Tells the views over the selected tab's page — the strip, the title bar, the toolbar — where
+   * the panel raised in it stands, each in its own CSS pixels from its own top, or that none is:
+   * each draws the panel's shadow on over itself, so the panel lies over the whole window.
+   */
+  /** What each view was last told of a raised panel's shadow, as its JSON. */
+  const shadowsSent = new WeakMap();
+
+  function sendShadow(frame) {
+    const placed = frame.placed;
+    if (placed === undefined || frame.window.isDestroyed()) return;
+    const shadow = frame.selected?.shadow;
+    const views = [
+      [frame.strip, placed.strip.y, "strip:shadow"],
+      [frame.head, placed.head.y, "strip:shadow"],
+      [frame.bar, placed.toolbar.y, "bar:shadow"],
+    ];
+    for (const [view, y, channel] of views) {
+      if (view === undefined || view.webContents.isDestroyed()) continue;
+      const zoom = view.webContents.getZoomFactor?.() ?? 1;
+      const edges =
+        shadow === undefined
+          ? null
+          : {
+              left: shadow.left / zoom,
+              right: shadow.right / zoom,
+              top: (placed.page.y + shadow.top - y) / zoom,
+            };
+      // Only what changed: a view starts with no shadow, and is told nothing until one comes.
+      const text = JSON.stringify(edges);
+      if ((shadowsSent.get(view.webContents) ?? "null") === text) continue;
+      shadowsSent.set(view.webContents, text);
+      view.webContents.send(channel, edges);
+    }
   }
 
   /** Shows `page` in its frame: its view under the strip, its menu, its title. */
@@ -1625,7 +1662,11 @@ function makeFrames({
   // a frame made for a tab that already had its toolbar is told before its page has drawn.
   ipcMain.on("bar:ready", (event) => {
     const frame = bars.get(event.sender);
-    if (frame !== undefined) tellBar(frame);
+    if (frame === undefined) return;
+    tellBar(frame);
+    // A toolbar loaded again has lost the shadow it was drawing too.
+    shadowsSent.delete(event.sender);
+    sendShadow(frame);
   });
   // A list dropped from the toolbar, or folded: its view over the window, or back; the page has
   // the keyboard again once it folds.
@@ -1706,8 +1747,9 @@ function makeFrames({
     },
     /**
      * Where the panel raised in `page` stands, in `page`'s own pixels, or nothing when none is up:
-     * the strip carries its shadow on over the tabs while `page` is the one selected, so the panel
-     * lies over the whole window and no edge is drawn where the page meets the strip.
+     * the strip, the title bar and the toolbar carry its shadow on over themselves while `page` is
+     * the one selected, so the panel lies over the whole window and no edge is drawn where the page
+     * meets them.
      */
     setShadow(page, given) {
       if (page.destroyed || page.webContents.isDestroyed()) return;
@@ -1720,9 +1762,7 @@ function makeFrames({
       const before = page.shadow;
       if (JSON.stringify(before) === JSON.stringify(shadow)) return;
       page.shadow = shadow;
-      const frame = page.frame;
-      if (frame?.selected !== page || frame.strip.webContents.isDestroyed()) return;
-      frame.strip.webContents.send("strip:shadow", shadow ?? null);
+      if (page.frame?.selected === page) sendShadow(page.frame);
     },
     stayed,
     /** The tab whose page is `contents`, or nothing. */

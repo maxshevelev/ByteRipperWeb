@@ -1105,6 +1105,25 @@ test("a dialog up in the selected tab holds the toolbar under its shade, and let
   assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", state]);
 });
 
+test("a panel raised in the selected tab casts its shadow on the strip and the toolbar, each from its own top", () => {
+  const { frames, page } = setUp({ toolbar: TOOLBAR });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const shadowOf = (view, channel) =>
+    view.webContents.sent.filter(([sent]) => sent === channel).at(-1)?.[1];
+  frames.setShadow(a, { left: 16, right: 900, top: 30 });
+  // The page stands under the toolbar (43) and the strip (36): the panel's top is that far below
+  // each view's own.
+  assert.deepEqual(shadowOf(frame.strip, "strip:shadow"), { left: 16, right: 900, top: 66 });
+  assert.deepEqual(shadowOf(frame.bar, "bar:shadow"), { left: 16, right: 900, top: 109 });
+  // Another tab chosen, with no panel up: the shadow goes.
+  page(frame);
+  assert.equal(shadowOf(frame.strip, "strip:shadow"), null);
+  assert.equal(shadowOf(frame.bar, "bar:shadow"), null);
+  a.show();
+  assert.deepEqual(shadowOf(frame.strip, "strip:shadow"), { left: 16, right: 900, top: 66 });
+});
+
 test("the toolbar is one height at its zoom, whatever its page says", () => {
   const { electron, frames, page } = setUp({ toolbar: TOOLBAR });
   const one = frames.newFrame();

@@ -6312,11 +6312,10 @@ button.uefi-title {
   border-radius: 10px 10px 0 0;
   background: var(--surface);
   /* Cast upward, onto the file the part came out of. */
-  /* Wide, and wider still at the sides; in the shell the strip of tabs draws the same over its
-     tabs (#panelshadow in desktop/tabstrip.html), so keep the two alike. */
-  box-shadow:
-    0 -2px 48px 10px rgb(0 0 0 / 0.38),
-    0 0 12px 1px rgb(0 0 0 / 0.16);
+  /* Wide, and wider still at the sides; in the shell the strip of tabs, the title bar and the
+     toolbar draw the same over themselves (#panelshadow in desktop/tabstrip.html,
+     .shell-panel-shadow), so keep them alike. */
+  box-shadow: var(--panel-shadow);
 }
 
 /* The window's own placement is the window's: inside a panel the three take the
@@ -7369,6 +7368,18 @@ button.uefi-title {
 
 /* A panel folding back into its pill is not the reader's: a click lands on what is under it —
    which takes the host it stands in out of the way too, or the click lands on the host. */
+/* The shell's toolbar: the shadow of a panel raised in the selected tab, cast up from a box
+   standing where the panel does, below the toolbar's view (ShellToolbar). Over the band, under
+   the menus (20). */
+.shell-panel-shadow {
+  position: fixed;
+  z-index: 15;
+  height: 200px;
+  border-radius: 10px 10px 0 0;
+  box-shadow: var(--panel-shadow);
+  pointer-events: none;
+}
+
 .fragment-panel-host[data-folding],
 .fragment-panel[data-folding] {
   pointer-events: none;

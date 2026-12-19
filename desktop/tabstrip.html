@@ -524,7 +524,6 @@
           const light = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
           document.documentElement.classList.toggle("dark", light < 128);
         }
-        drawShadow(state.shadow ?? null);
         drawMenubar(state);
         // Where every tab and the + stand now, to slide them from there to where they go.
         const before = new Map();
@@ -708,21 +707,19 @@
       let zoomFactor = 1;
       const zoom = () => zoomFactor;
 
-      /** The strip's height in its CSS pixels: STRIP_HEIGHT in tabs.cjs, whatever the view's. */
-      const STRIP_TALL = 36;
       /**
-       * Where the selected tab's raised panel stands, in the window's pixels from its page's top
-       * left, or nothing: its shadow is drawn here from a box standing just as far below the strip.
+       * Where the selected tab's raised panel stands, in this view's CSS pixels from its top left
+       * (tabs.cjs, `sendShadow`), or nothing: its shadow is drawn here from a box standing there,
+       * below the view, so it goes on over the tabs and the title bar from the page under them.
        */
       const drawShadow = (edges) => {
         const box = document.getElementById("panelshadow");
         const up = edges !== null && typeof edges === "object";
         box.classList.toggle("up", up);
         if (!up) return;
-        const z = zoom();
-        box.style.left = `${edges.left / z}px`;
-        box.style.width = `${(edges.right - edges.left) / z}px`;
-        box.style.top = `${STRIP_TALL + edges.top / z}px`;
+        box.style.left = `${edges.left}px`;
+        box.style.width = `${edges.right - edges.left}px`;
+        box.style.top = `${edges.top}px`;
       };
       window.tabStrip.onShadow(drawShadow);
 

@@ -42,6 +42,9 @@
      rather than as a second copy of its value, so a mark on another ground can
      say so and neither can drift from the other. */
   --knockout: var(--surface);
+  /* A raised panel's shadow: wide, wider still at the sides (.fragment-panel). The same in the dark
+     theme, where black still reads against the dark surfaces. */
+  --panel-shadow: 0 -2px 48px 10px rgb(0 0 0 / 0.38), 0 0 12px 1px rgb(0 0 0 / 0.16);
   /* A folded pill in the dock: a white card laid on it. */
   --pill-folded: #ffffff;
 

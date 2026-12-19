@@ -11,6 +11,11 @@ contextBridge.exposeInMainWorld("byteripperToolbar", {
     ipcRenderer.send("bar:ready");
     return () => ipcRenderer.removeListener("bar:state", listener);
   },
+  onShadow: (callback) => {
+    const listener = (_event, edges) => callback(edges);
+    ipcRenderer.on("bar:shadow", listener);
+    return () => ipcRenderer.removeListener("bar:shadow", listener);
+  },
   run: (command, arg) => ipcRenderer.send("bar:run", command, arg),
   cover: (covering) => ipcRenderer.send("bar:cover", covering === true),
 });
