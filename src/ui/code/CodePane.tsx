@@ -314,11 +314,10 @@ export function CodePane({
                 type="button"
                 aria-pressed={controller.showsC === showsC}
                 data-chosen={controller.showsC === showsC ? "" : undefined}
-                // The switch takes no keyboard, as AppKit's segmented control takes none: the keys
-                // stay where they were, and a view of the code that had them hands them to the
-                // view shown in its place, so ↑ and ↓ go on moving the line.
+                // The switch takes no keyboard (the shell refuses a button the focus on a press, as
+                // AppKit's segmented control takes none); a view of the code that had the keys
+                // hands them to the view shown in its place, so ↑ and ↓ go on moving the line.
                 // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.takeKeyboard
-                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   const area = pane.current?.querySelector(".code-area");
                   const focused = document.activeElement;

@@ -227,8 +227,6 @@ export function CodeNavigatorCell({ cell }: { readonly cell: NavigatorCellModel 
           aria-label={disclosure.label}
           aria-expanded={disclosure.open}
           title={disclosure.label}
-          // The list keeps the keyboard: the chevron is pressed, not focused.
-          onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
             event.stopPropagation();
             disclosure.onToggle();
@@ -277,14 +275,6 @@ function NavigatorRow({
         : { "data-motion": "under", "data-motion-exit": "", "aria-hidden": true })}
       style={top === undefined ? undefined : { top }}
       title={row.title}
-      // The list keeps the keyboard, not the row: a row the list redraws — a branch shut over it —
-      // would take the focus away with it.
-      onMouseDown={(event) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        const list = event.currentTarget.closest<HTMLElement>('[role="tree"]');
-        list?.focus({ preventScroll: true });
-      }}
       onClick={exiting === undefined && !row.inert ? row.onChoose : undefined}
       onContextMenu={exiting === undefined ? row.onContextMenu : undefined}
     >
