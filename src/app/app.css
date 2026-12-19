@@ -6292,7 +6292,7 @@ button.uefi-title {
      @upstream-differs upstream dims the panes behind (FragmentPanelView.scrimOpacity). */
   /* Upstream's host clips: nothing of a panel is drawn below the dock's edge, so it rises out
      of it. Only the bottom edge, though — the shadow goes on over the top and the sides. */
-  clip-path: inset(-32px -32px 0 -32px);
+  clip-path: inset(-72px -72px 0 -72px);
 }
 
 .fragment-panel {
@@ -6312,7 +6312,7 @@ button.uefi-title {
   border-radius: 10px 10px 0 0;
   background: var(--surface);
   /* Cast upward, onto the file the part came out of. */
-  box-shadow: 0 -2px 16px rgb(0 0 0 / 0.35);
+  box-shadow: 0 -4px 36px rgb(0 0 0 / 0.3);
 }
 
 /* The window's own placement is the window's: inside a panel the three take the
