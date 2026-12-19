@@ -1089,6 +1089,34 @@ function nativeCSelection(within: HTMLElement | null): CRange | undefined {
   return { start: Math.min(start, end), length: Math.abs(end - start) };
 }
 
+/** How long a flash plays: the `code-flash` animation's length. */
+const FLASH_MS = 900;
+
+/**
+ * The flash while it plays, and nothing after. A flash is the place arrived at shown once, as the
+ * find indicator is; the controller keeps the last one, and a row or a line drawn anew as the code
+ * scrolls — or another function's code under the same range — would play it again wherever it
+ * comes back into view.
+ *
+ * @upstream-differs a page draws only the rows on screen, each one anew as it scrolls in: the
+ * flash is a mark the rows carry for its length, where upstream's is a view laid over them once
+ */
+function usePlayingFlash<F extends CodeFlash>(flash: F | undefined): F | undefined {
+  const [playing, setPlaying] = useState<number | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new flash is a new serial
+  useLayoutEffect(() => {
+    if (flash === undefined) return;
+    const serial = flash.serial;
+    setPlaying(serial);
+    const over = setTimeout(
+      () => setPlaying((now) => (now === serial ? undefined : now)),
+      FLASH_MS
+    );
+    return () => clearTimeout(over);
+  }, [flash?.serial]);
+  return flash !== undefined && playing === flash.serial ? flash : undefined;
+}
+
 /** The flash's mark over a range of the C, named by its serial so a new one plays again. */
 const flashMark = (flash: CodeFlash | undefined): CodeMark | undefined =>
   flash?.kind === "c"
@@ -1131,6 +1159,7 @@ function CodeCText({
     [starts, text]
   );
   const flash = controller.lastFlash?.kind === "c" ? controller.lastFlash : undefined;
+  const playing = usePlayingFlash(flash);
   const selection = controller.cSelection;
   const marks: CodeMark[] = [];
   if (selection !== undefined) marks.push({ name: "selected", ...selection });
@@ -1140,7 +1169,7 @@ function CodeCText({
   for (const range of controller.findMatchRangesInC()) marks.push({ name: "found", ...range });
   const plate = controller.findPlateRange;
   if (plate !== undefined) marks.push({ name: "plate", ...plate });
-  const flashed = flashMark(flash);
+  const flashed = flashMark(playing);
   if (flashed !== undefined) marks.push(flashed);
   // What explains itself is marked: underlined under the pointer, with the question-mark pointer.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the names change with the version
@@ -1318,6 +1347,7 @@ function CodeListing({
   const rows = useMemo(() => controller.listing(), [controller, version]);
   const selectedRow = controller.state.selectedRow;
   const flash = controller.lastFlash?.kind === "row" ? controller.lastFlash : undefined;
+  const playing = usePlayingFlash(flash);
   const widest = useMemo(
     () => rows.reduce((most, row) => Math.max(most, row.text.length), 0),
     [rows]
@@ -1382,7 +1412,7 @@ function CodeListing({
       >
         {rows.slice(first, last).map((row, offset) => {
           const index = first + offset;
-          const flashed = flash?.row === index;
+          const flashed = playing?.row === index;
           return (
             // biome-ignore lint/a11y/useKeyWithClickEvents: the listing takes the arrows itself
             <div

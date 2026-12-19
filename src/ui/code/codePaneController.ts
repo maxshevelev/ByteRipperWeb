@@ -998,6 +998,17 @@ export class CodePaneController {
     if (range !== undefined) this.seams.selectRange?.(range);
   }
 
+  /**
+   * Marks the selected function's range as the main zone without a click — what the screen does
+   * when it opens on a function.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.focusSelectedFunction
+   */
+  focusSelectedFunction(): void {
+    const index = this.state.function;
+    if (index !== undefined) this.focusFunction(index);
+  }
+
   private focusFunction(index: number): void {
     const range = this.model.moduleRangeOfFunction(index);
     if (range !== undefined)

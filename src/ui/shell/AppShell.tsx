@@ -2581,6 +2581,20 @@ export function AppShell() {
     [revealIn]
   );
 
+  // A function's body shown in the part's dump: brought there, centred, the selection the reader's.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+  const codeRevealers = useRef(new Map<PaneId, (range: { start: number; end: number }) => void>());
+  const codeRevealer = useCallback(
+    (pane: PaneId) => {
+      const held = codeRevealers.current.get(pane);
+      if (held !== undefined) return held;
+      const made = (range: { start: number; end: number }) => revealIn(pane, range.start, false);
+      codeRevealers.current.set(pane, made);
+      return made;
+    },
+    [revealIn]
+  );
+
   /**
    * What every pane menu can do. Each takes the pane it acts on, because a
    * right-click menu acts on the pane it was opened over — which the click has
@@ -2962,6 +2976,7 @@ export function AppShell() {
             size={part.document.size}
             origin={part.origin}
             onSelectRange={codeSelector(pane)}
+            onRevealRange={codeRevealer(pane)}
             dump={(code) => partDump(selectionAlso(pane, code))}
           />
         ) : (

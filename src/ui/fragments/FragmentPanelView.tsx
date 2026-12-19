@@ -297,8 +297,7 @@ export function FragmentPanel({
           event.button !== 0 ||
           !(target instanceof Element) ||
           target.closest(PULL_HANDLES) === null ||
-          target.closest("button, input, select, textarea, a, [contenteditable], [role=menu]") !==
-            null
+          target.closest(KEYBOARD_TAKERS) !== null
         ) {
           return;
         }
@@ -312,6 +311,34 @@ export function FragmentPanel({
       }}
       // The pane's header is draggable, and the browser's drag would take the press from a
       // pull that has not been noticed yet: a drag that begins downward is the pull.
+      // A press on the header is not a press on anything that takes the keyboard: whatever had it
+      // in the panel — the code's list, the dump — keeps it, as a window's first responder
+      // stays through a click on its title bar. The browser would hand the focus to the page
+      // instead, and a selection drawn in the focused colour would go grey under the click.
+      // @web-only AppKit's title bar never takes the first responder; a page's header does
+      onMouseDownCapture={(event) => {
+        const target = event.target;
+        const kept = document.activeElement;
+        if (
+          event.button !== 0 ||
+          !(target instanceof Element) ||
+          target.closest(PULL_HANDLES) === null ||
+          target.closest(KEYBOARD_TAKERS) !== null ||
+          !(kept instanceof HTMLElement) ||
+          !event.currentTarget.contains(kept)
+        ) {
+          return;
+        }
+        // Given back as it is taken, before anything is drawn without it.
+        const giveBack = (blur: FocusEvent) => {
+          if (blur.relatedTarget === null) kept.focus({ preventScroll: true });
+        };
+        kept.addEventListener("blur", giveBack, { once: true });
+        window.addEventListener("mouseup", () => kept.removeEventListener("blur", giveBack), {
+          once: true,
+          capture: true,
+        });
+      }}
       onDragStartCapture={(event) => {
         // A pull already under way owns the press: no second gesture is begun beside it.
         if (document.body.hasAttribute("data-pulling-panel")) {
@@ -368,6 +395,8 @@ function rise(element: HTMLElement): void {
  * inside one of them is the control's, never a pull.
  */
 const PULL_HANDLES = ".fragment-panel-head, .tool-panel-head";
+/** What in a header is a control of its own: a press there is the control's, not the header's. */
+const KEYBOARD_TAKERS = "button, input, select, textarea, a, [contenteditable], [role=menu]";
 
 /**
  * Where a panel's pill is in the window, which the panel's motion starts and ends at. Nothing

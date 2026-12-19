@@ -287,6 +287,17 @@ describe("the code pane", () => {
     expect(focused).toEqual([{ start: 0x68, end: 0x6a }]);
   });
 
+  // The screen opening on a function marks its zone without a click.
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.focusSelectedFunction
+  it("marks the function on screen as the zone without a click", () => {
+    const focused: ModuleRange[] = [];
+    const view = pane(ARTIFACT, teModule(), { focusRange: (range) => focused.push(range) });
+    view.selectFunction(0, false);
+    expect(focused).toEqual([]);
+    view.focusSelectedFunction();
+    expect(focused).toEqual([{ start: 0x68, end: 0x6a }]);
+  });
+
   it("keeps the screen's record and puts it back", () => {
     const view = pane(ARTIFACT);
     view.selectInstruction(2);

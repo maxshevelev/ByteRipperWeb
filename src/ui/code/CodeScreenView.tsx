@@ -33,6 +33,8 @@ const panes = new WeakMap<CodeScreen, CodePaneController>();
 interface ScreenSeams {
   readonly pane: PaneId;
   readonly onSelectRange: (range: ModuleRange) => void;
+  /** The dump brought to a range, the selection left as it is. */
+  readonly onRevealRange: (range: ModuleRange) => void;
 }
 
 /**
@@ -52,14 +54,17 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
       loadFunctions: (entries) => codeAnalyses().functions(entries, artifact),
       selectRange: (range) => seams.onSelectRange(range),
       // A function is a stretch of the dump to look at, not a selection to replace: it becomes
-      // the focused zone, the dump's main highlight, and the dump is brought to it.
+      // the focused zone, the dump's main highlight, and the dump is brought to it — each time,
+      // the zone being the same one from function to function.
       // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.focusCodeRange
+      // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
       focusRange: (range, name) => {
         if (range.end <= range.start) return;
         publishZones(seams.pane, {
           zones: [{ id: CODE_RANGE_ZONE, name, start: range.start, end: range.end }],
           focus: CODE_RANGE_ZONE,
         });
+        seams.onRevealRange(range);
       },
     },
     screen.kept,
@@ -107,6 +112,7 @@ export function CodeScreenView({
   size,
   origin,
   onSelectRange,
+  onRevealRange,
   dump,
 }: {
   readonly screen: CodeScreen;
@@ -116,6 +122,8 @@ export function CodeScreenView({
   readonly size: number;
   readonly origin: DocumentOrigin | undefined;
   readonly onSelectRange: (range: ModuleRange) => void;
+  /** Brings the dump to a range without selecting it. */
+  readonly onRevealRange: (range: ModuleRange) => void;
   /** The dump, told of each selection made in it. */
   readonly dump: (onSelection: (selection: { start: number; end: number }) => void) => ReactNode;
 }) {
@@ -128,7 +136,7 @@ export function CodeScreenView({
     let current = true;
     read(0, size).then(
       (bytes) => {
-        if (current) setController(paneFor(screen, bytes, { pane, onSelectRange }));
+        if (current) setController(paneFor(screen, bytes, { pane, onSelectRange, onRevealRange }));
       },
       () => {
         if (current) setFailed(true);
@@ -137,7 +145,13 @@ export function CodeScreenView({
     return () => {
       current = false;
     };
-  }, [controller, read, size, screen, pane, onSelectRange]);
+  }, [controller, read, size, screen, pane, onSelectRange, onRevealRange]);
+
+  // The panel shown on a function marks it as the dump's zone, with no click.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+  useEffect(() => {
+    controller?.focusSelectedFunction();
+  }, [controller]);
 
   // The bytes no longer the ones analysed: said over the code. The parent's news asks again.
   useEffect(() => {
