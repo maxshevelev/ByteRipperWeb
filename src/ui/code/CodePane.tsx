@@ -314,7 +314,26 @@ export function CodePane({
                 type="button"
                 aria-pressed={controller.showsC === showsC}
                 data-chosen={controller.showsC === showsC ? "" : undefined}
-                onClick={() => controller.showDecompiledC(showsC)}
+                // The switch takes no keyboard, as AppKit's segmented control takes none: the keys
+                // stay where they were, and a view of the code that had them hands them to the
+                // view shown in its place, so ↑ and ↓ go on moving the line.
+                // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.takeKeyboard
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  const area = pane.current?.querySelector(".code-area");
+                  const focused = document.activeElement;
+                  const hadKeys =
+                    focused === null ||
+                    focused === document.body ||
+                    area?.contains(focused) === true;
+                  controller.showDecompiledC(showsC);
+                  if (!hadKeys) return;
+                  requestAnimationFrame(() =>
+                    pane.current
+                      ?.querySelector<HTMLElement>(".code-area .code-listing, .code-area .code-c")
+                      ?.focus({ preventScroll: true })
+                  );
+                }}
               >
                 {showsC ? "C" : "ASM"}
               </button>
