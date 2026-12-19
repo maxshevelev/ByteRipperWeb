@@ -99,6 +99,12 @@ export interface DesktopBridge {
    */
   setTabColors?(colors: TabStripColors): void;
   /**
+   * Where a panel raised in this page stands — its left, right and top in the page's pixels — or
+   * `null` once none is: the shell's strip of tabs carries the panel's shadow on over its tabs.
+   * Absent from a shell built before.
+   */
+  setPanelShadow?(edges: { left: number; right: number; top: number } | null): void;
+  /**
    * What the tab's toolbar shows, as data: the shell draws the window's one toolbar from the
    * selected tab's (Design/DESKTOP_TABS.md, T8), and runs a control's command back in the page.
    * Absent from a shell built before.

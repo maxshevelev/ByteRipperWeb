@@ -256,6 +256,8 @@ function makeFrames({
         ? 1
         : (frame.strip.webContents.getZoomFactor?.() ?? 1),
       colors: colorsOf(frame),
+      // The selected tab's raised panel, whose shadow the strip carries on over its tabs.
+      shadow: frame.selected?.shadow ?? null,
       // The title bar is the strip's (T7): the selected tab's menu.
       titled,
       menu: titled ? describeMenu(frame.selected?.menu) : undefined,
@@ -1702,6 +1704,26 @@ function makeFrames({
         if (!page.frame.window.isDestroyed()) page.frame.window.setBackgroundColor(colors.tab);
       }
     },
+    /**
+     * Where the panel raised in `page` stands, in `page`'s own pixels, or nothing when none is up:
+     * the strip carries its shadow on over the tabs while `page` is the one selected, so the panel
+     * lies over the whole window and no edge is drawn where the page meets the strip.
+     */
+    setShadow(page, given) {
+      if (page.destroyed || page.webContents.isDestroyed()) return;
+      const zoom = page.webContents.getZoomFactor?.() ?? 1;
+      const edges = panelShadow(given);
+      const shadow =
+        edges === undefined
+          ? undefined
+          : { left: edges.left * zoom, right: edges.right * zoom, top: edges.top * zoom };
+      const before = page.shadow;
+      if (JSON.stringify(before) === JSON.stringify(shadow)) return;
+      page.shadow = shadow;
+      const frame = page.frame;
+      if (frame?.selected !== page || frame.strip.webContents.isDestroyed()) return;
+      frame.strip.webContents.send("strip:shadow", shadow ?? null);
+    },
     stayed,
     /** The tab whose page is `contents`, or nothing. */
     pageOf: (contents) => pages.get(contents),
@@ -1737,11 +1759,31 @@ function makeFrames({
     },
   };
 }
+/** The farthest a panel's shadow is taken to stand from the strip, in the window's pixels. */
+const SHADOW_REACH = 100000;
+
+/**
+ * A raised panel's edges in `given` — `left`, `right` and `top`, in the window's pixels from the
+ * top left of the tab's page — or nothing when there is no panel up or `given` is not one.
+ */
+function panelShadow(given) {
+  if (given === null || typeof given !== "object") return undefined;
+  const edges = {};
+  for (const name of ["left", "right", "top"]) {
+    const value = given[name];
+    if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > SHADOW_REACH) {
+      return undefined;
+    }
+    edges[name] = Math.round(value);
+  }
+  return edges.right > edges.left ? edges : undefined;
+}
 
 module.exports = {
   makeFrames,
   memoryTabBar,
   stripColors,
+  panelShadow,
   frameLayout,
   selectedAfterClosing,
   cycled,

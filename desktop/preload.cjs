@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   setMenuState: (state) => ipcRenderer.send("menu:state", state),
   setFieldMenu: (labels) => ipcRenderer.send("menu:field", labels),
   setTabColors: (colors) => ipcRenderer.send("tabs:colors", colors),
+  setPanelShadow: (edges) => ipcRenderer.send("tabs:shadow", edges),
   setTabWords: (words) => ipcRenderer.send("tabs:words", words),
   setToolbarState: (state) => ipcRenderer.send("tabs:toolbar-state", state),
   zoom: (step) => ipcRenderer.send("zoom", step),

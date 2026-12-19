@@ -394,9 +394,28 @@
       .new::after {
         transform: translate(-50%, -50%) rotate(90deg);
       }
+      /* A panel raised in the selected tab's page lies over the whole window: its shadow goes on
+         over the tabs from the strip's foot, as if the strip were the page above it. The box stands
+         where the panel's top does, below the strip, and casts the same shadow up into it — the
+         same as .fragment-panel's in src/app/app.css. */
+      #panelshadow {
+        display: none;
+        position: fixed;
+        z-index: 100;
+        height: 200px;
+        border-radius: 10px 10px 0 0;
+        box-shadow:
+          0 -2px 48px 10px rgb(0 0 0 / 0.38),
+          0 0 12px 1px rgb(0 0 0 / 0.16);
+        pointer-events: none;
+      }
+      #panelshadow.up {
+        display: block;
+      }
     </style>
   </head>
   <body>
+    <div id="panelshadow" aria-hidden="true"></div>
     <div id="titlebar">
       <img id="appicon" src="title-icon.png" alt="" width="16" height="16" draggable="false" />
       <div id="menubar" role="menubar"></div>
@@ -505,6 +524,7 @@
           const light = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
           document.documentElement.classList.toggle("dark", light < 128);
         }
+        drawShadow(state.shadow ?? null);
         drawMenubar(state);
         // Where every tab and the + stand now, to slide them from there to where they go.
         const before = new Map();
@@ -687,6 +707,24 @@
        */
       let zoomFactor = 1;
       const zoom = () => zoomFactor;
+
+      /** The strip's height in its CSS pixels: STRIP_HEIGHT in tabs.cjs, whatever the view's. */
+      const STRIP_TALL = 36;
+      /**
+       * Where the selected tab's raised panel stands, in the window's pixels from its page's top
+       * left, or nothing: its shadow is drawn here from a box standing just as far below the strip.
+       */
+      const drawShadow = (edges) => {
+        const box = document.getElementById("panelshadow");
+        const up = edges !== null && typeof edges === "object";
+        box.classList.toggle("up", up);
+        if (!up) return;
+        const z = zoom();
+        box.style.left = `${edges.left / z}px`;
+        box.style.width = `${(edges.right - edges.left) / z}px`;
+        box.style.top = `${STRIP_TALL + edges.top / z}px`;
+      };
+      window.tabStrip.onShadow(drawShadow);
 
       // The title bar (Design/DESKTOP_TABS.md, T7): the selected tab's menu, drawn here since the
       // window's own title bar is gone; a title opens its list, an item is run by the main process.

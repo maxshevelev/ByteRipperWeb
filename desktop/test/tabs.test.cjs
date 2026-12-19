@@ -501,6 +501,20 @@ test("the strip takes a page's theme colours only as plain CSS colours, all of t
   assert.equal(stripColors(null), undefined);
 });
 
+test("the strip takes a raised panel's edges only as numbers, its right past its left", () => {
+  const { panelShadow } = require("../tabs.cjs");
+  assert.deepEqual(panelShadow({ left: 16.4, right: 900, top: 31.6 }), {
+    left: 16,
+    right: 900,
+    top: 32,
+  });
+  assert.equal(panelShadow(null), undefined);
+  assert.equal(panelShadow({ left: 0, right: 10 }), undefined);
+  assert.equal(panelShadow({ left: 10, right: 10, top: 0 }), undefined);
+  assert.equal(panelShadow({ left: "0", right: 10, top: 0 }), undefined);
+  assert.equal(panelShadow({ left: 0, right: Number.POSITIVE_INFINITY, top: 0 }), undefined);
+});
+
 // Design/DESKTOP_TABS.md, T3: tabs between frames and along the strip.
 test("Move Tab to New Window carries the tab, alive, into a frame of its own", () => {
   const { frames, page } = setUp();

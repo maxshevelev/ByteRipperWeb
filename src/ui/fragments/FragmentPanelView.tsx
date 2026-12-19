@@ -3,6 +3,7 @@ import { foldParts } from "@/state/workspaceStore";
 import { panelHeight } from "@/ui/fragments/fragmentPanelLayout";
 import { DRAG_THRESHOLD } from "@/ui/fragments/pullDown";
 import { beginPull, type PulledFold } from "@/ui/fragments/pullGesture";
+import { useShellPanelShadow } from "@/ui/fragments/shellPanelShadow";
 import { PaneHeaderHostContext } from "@/ui/pane/paneHeaderHost";
 import { type Box, playCardMotion, prefersReducedMotion } from "@/ui/toolPanel/cardMotion";
 
@@ -92,7 +93,7 @@ export function FragmentPanelHost({
       className="fragment-panel-host"
       data-folding={folding ? "" : undefined}
       style={{ "--fragment-panel-height": `${height}px` } as React.CSSProperties}
-      // A click on the dimmed panes around the panel folds it: what is behind is what the click
+      // A click on the panes around the panel folds it: what is behind is what the click
       // asked for. A press inside the panel is the panel's.
       // @upstream ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelHost.mouseDown
       // @upstream ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelHost.onBackgroundClick
@@ -151,6 +152,8 @@ export function FragmentPanel({
   const panel = useRef<HTMLDivElement | null>(null);
   const foldedRef = useRef(onFolded);
   foldedRef.current = onFolded;
+  // In the shell, the strip of tabs carries the panel's shadow on over its tabs.
+  useShellPanelShadow(panel, folding);
 
   // Grows out of the pill when it has been brought up, once; a panel switched to from another
   // arrives where the other was, as upstream's does.

@@ -837,6 +837,12 @@ app.whenReady().then(() => {
     fieldMenus.set(event.sender, words);
   });
 
+  // Where a raised panel stands in the tab's page, for the strip to carry its shadow on.
+  ipcMain.on("tabs:shadow", (event, edges) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) frames.setShadow(page, edges);
+  });
+
   // The theme's colours for the tab strip, from the tab's page (Design/DESKTOP_TABS.md).
   ipcMain.on("tabs:colors", (event, colors) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
