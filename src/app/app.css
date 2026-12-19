@@ -3709,7 +3709,7 @@ button.uefi-title {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 22px;
+  height: 21px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
@@ -3741,7 +3741,7 @@ button.uefi-title {
   position: absolute;
   left: 0;
   right: 0;
-  height: 22px;
+  height: 21px;
   cursor: default;
   background: var(--surface);
 }
@@ -3857,7 +3857,7 @@ button.uefi-title {
   display: grid;
   place-items: center;
   width: 22px;
-  height: 22px;
+  height: 21px;
   margin: 0 -2px 0 -4px;
   padding: 0;
   border: 0;
@@ -4663,7 +4663,7 @@ button.uefi-title {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 22px;
+  height: 21px;
   padding: 0 6px;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
@@ -4678,7 +4678,7 @@ button.uefi-title {
    strip draws it, at the one pixel where the boundary is. */
 
 .fit-row > td {
-  height: 22px;
+  height: 21px;
   padding: 0 6px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4715,7 +4715,7 @@ button.uefi-title {
 /* The heading in front of the Top Swap backup's copy of the table. */
 /* biome-ignore lint/style/noDescendingSpecificity: a row of the FIT table's body, which is no `.panel-table` and has no head here */
 .fit-backup-heading > th {
-  height: 22px;
+  height: 21px;
   padding: 0 6px;
   overflow: hidden;
   border-top: 1px solid var(--border);
@@ -4858,7 +4858,7 @@ button.uefi-title {
   display: grid;
   place-items: center;
   width: 22px;
-  height: 22px;
+  height: 21px;
   margin: 0 -2px 0 -6px;
   padding: 0;
   border: 0;
@@ -5160,7 +5160,7 @@ button.uefi-title {
   display: grid;
   grid-template-columns: var(--table-columns, minmax(0, 1fr) minmax(0, 150px));
   align-items: center;
-  height: 22px;
+  height: 21px;
   white-space: nowrap;
 }
 
@@ -5233,7 +5233,7 @@ button.uefi-title {
   display: grid;
   place-items: center;
   width: 22px;
-  height: 22px;
+  height: 21px;
   margin: 0 -2px 0 -4px;
   padding: 0;
   border: 0;
@@ -8350,7 +8350,7 @@ body[data-pulling-panel] * {
 .code-nav-row {
   display: flex;
   align-items: center;
-  min-height: 22px;
+  min-height: 19px;
   margin: 0 8px;
   border-radius: 5px;
   font-size: 12px;
@@ -8365,7 +8365,7 @@ body[data-pulling-panel] * {
   position: absolute;
   left: 0;
   right: 0;
-  height: 22px;
+  height: 19px;
 }
 
 .code-nav-row[data-motion="under"] {
@@ -8427,7 +8427,7 @@ body[data-pulling-panel] * {
   display: inline-flex;
   align-items: center;
   min-width: 0;
-  height: 20px;
+  height: 17px;
   padding: 0 3px;
   margin-left: -3px;
   border-radius: 4px;
@@ -8515,7 +8515,7 @@ body[data-pulling-panel] * {
   z-index: 1;
   display: grid;
   grid-template-columns: var(--code-nav-columns);
-  height: 22px;
+  height: 19px;
   align-items: center;
   padding: 0 8px;
   border-bottom: 1px solid var(--border);

@@ -1346,7 +1346,7 @@ function FitCpuidLines({
 }
 
 /** One row's height, which a row not measured is placed by. */
-const ROW_HEIGHT = 22;
+const ROW_HEIGHT = 21;
 
 /** A CPUID line's height under a microcode, and the plate's padding (`.fit-cpuid-line`). */
 const CPUID_LINE_HEIGHT = 20;

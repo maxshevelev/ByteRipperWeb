@@ -211,7 +211,7 @@ interface TreeRow {
 const INDENT = 16;
 
 /** One row's height, which the rows' motion moves them by. */
-const ROW_HEIGHT = 22;
+const ROW_HEIGHT = 21;
 
 /** A row's key, which the rows' motion follows it by. */
 const rowKeyOf = (row: TreeRow): string => row.key;

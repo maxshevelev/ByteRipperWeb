@@ -219,8 +219,8 @@ export interface Row {
   readonly key: string;
 }
 
-const ROW_HEIGHT = 22;
-const HEADER_HEIGHT = 22;
+const ROW_HEIGHT = 21;
+const HEADER_HEIGHT = 21;
 /** Rows kept above and below the viewport, so a flick never shows a gap. */
 const OVERSCAN = 8;
 const INDENT = 16;

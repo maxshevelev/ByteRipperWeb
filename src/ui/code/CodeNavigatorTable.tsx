@@ -22,7 +22,7 @@ import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/
  */
 
 /** A row's height: the navigator's. */
-export const NAVIGATOR_ROW = 22;
+export const NAVIGATOR_ROW = 19;
 /** Rows drawn past either edge of the list, so a scroll does not show them arriving. */
 const OVERSCAN = 12;
 
