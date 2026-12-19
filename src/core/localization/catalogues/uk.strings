@@ -2149,6 +2149,11 @@
 "Constants" = "Константи";
 "Decompiler only" = "Лише декомпілятор";
 "EDK2" = "EDK2";
+"AMD" = "AMD";
+"Intel" = "Intel";
+"ITE" = "ITE";
+"RT" = "RT";
+"LIB" = "LIB";
 "Fully reviewed" = "Розібрано повністю";
 "Gather the module's code into the groups the review made" = "Зібрати код модуля в групи, задані під час розбору";
 "Hide calls" = "Згорнути виклики";

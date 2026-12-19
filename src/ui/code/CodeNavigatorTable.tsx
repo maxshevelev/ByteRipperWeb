@@ -1,0 +1,514 @@
+import {
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { NavigatorMarkSpec, NavigatorSymbol } from "@/ui/code/codeNavigatorMarks";
+import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
+import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
+
+/**
+ * What every list and tab of the code navigator is drawn with, once, so they read as one: the
+ * row, its cell — the indent, the chevron, the mark, the words, what stands after them — the
+ * inset table the four lists share, and the tree the tabs draw.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorRowView
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.dress
+ */
+
+/** A row's height: the navigator's. */
+export const NAVIGATOR_ROW = 22;
+/** Rows drawn past either edge of the list, so a scroll does not show them arriving. */
+const OVERSCAN = 12;
+
+/**
+ * The room the chevron and its gap take before a row's mark.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.disclosureRoom
+ */
+export const DISCLOSURE_ROOM = 13 + 4;
+
+/** What a cell holds: the row's words and what stands around them. */
+export interface NavigatorCellModel {
+  /** How far the row starts past the cell's own edge, in pixels. */
+  readonly indent?: number | undefined;
+  /**
+   * The chevron: open or shut and what it does; `room` keeps its place with none in it, so names
+   * line up under names. Nothing, no room.
+   */
+  readonly disclosure?:
+    | { readonly open: boolean; readonly label: string; readonly onToggle: () => void }
+    | "room"
+    | undefined;
+  readonly mark?: NavigatorMarkSpec | undefined;
+  /** The words, plain or in parts of their own. */
+  readonly text: ReactNode;
+  /** A heading's: one weight up, in grey. Bold: a call tree's way, a change unread. */
+  readonly weight?: "heading" | "bold" | undefined;
+  /** Grey: Ghidra's placeholder name, a place, a value the analysis could not settle. */
+  readonly quiet?: boolean | undefined;
+  /** In the code font: an address, a code. */
+  readonly code?: boolean | undefined;
+  /** The whole of what the words say, when the column may cut them. */
+  readonly tooltip?: string | undefined;
+  /** A control right after the words: a heading's (?), a group's (i). */
+  readonly accessory?: ReactNode;
+  /** The capsule a revision puts on what it changed. */
+  readonly badge?: string | undefined;
+  /** The words run on to the lines they need, the row as tall as they are. */
+  readonly wraps?: boolean | undefined;
+}
+
+/** A row of a navigator list. */
+export interface NavigatorRowModel {
+  readonly key: string;
+  /** One cell, or one per column of a table with a header. */
+  readonly cells: readonly NavigatorCellModel[];
+  readonly title?: string | undefined;
+  readonly selected?: boolean | undefined;
+  /** In a call tree, the place being read: its node marked in the colour text is selected in. */
+  readonly openPlace?: boolean | undefined;
+  /** Nothing to choose: a line that only says something. */
+  readonly inert?: boolean | undefined;
+  readonly onChoose?: (() => void) | undefined;
+  readonly onContextMenu?: ((event: ReactMouseEvent) => void) | undefined;
+}
+
+/** A column of a table that has a header: its title and its width, or the room left. */
+export interface NavigatorColumn {
+  readonly title: string;
+  readonly width?: number | undefined;
+}
+
+/**
+ * The selection of a call tree marks the node alone, its mark and name: a function stands at each
+ * of its places there, and that many bands across the list would bury the tree.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorRowView.marksNode
+ */
+export type NavigatorSelectionStyle = "band" | "node";
+
+/**
+ * One mark: a glyph in white on a small coloured square with rounded corners, a letter in the
+ * colour framed by it, a bare symbol, or a library's name in a frame of its own width. On a
+ * selected row the mark keeps its colours on a light plate rather than turning round, so it reads
+ * as the same mark on a highlight.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorIcons.swift#CodeNavigatorIcon.image
+ * @upstream-differs drawn by the stylesheet over a span, the plate by the selected row's rule
+ */
+export function CodeNavigatorMark({ mark }: { readonly mark: NavigatorMarkSpec }) {
+  const glyph = mark.glyph;
+  const content =
+    glyph.kind === "letter" || glyph.kind === "framedLetter" ? (
+      <span className="code-mark-letter" data-long={glyph.text.length > 1 ? "" : undefined}>
+        {glyph.text}
+      </span>
+    ) : glyph.kind === "badge" ? (
+      <span className="code-mark-label">{glyph.text}</span>
+    ) : (
+      <NavigatorSymbolGlyph symbol={glyph.symbol} />
+    );
+  return (
+    <span
+      className="code-mark"
+      data-glyph={glyph.kind}
+      style={{ "--mark-color": `var(--nav-color-${mark.color})` } as CSSProperties}
+      aria-hidden="true"
+    >
+      {content}
+    </span>
+  );
+}
+
+/**
+ * A symbol of the marks, drawn after the SF Symbol it stands for.
+ *
+ * @upstream-differs a browser has no SF Symbols: an inline drawing, stroked in the mark's ink
+ */
+function NavigatorSymbolGlyph({ symbol }: { readonly symbol: NavigatorSymbol }) {
+  const filled = symbol === "folder.fill" || symbol === "questionmark.folder.fill";
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden="true" data-filled={filled ? "" : undefined}>
+      {symbolPath(symbol)}
+    </svg>
+  );
+}
+
+function symbolPath(symbol: NavigatorSymbol): ReactNode {
+  switch (symbol) {
+    case "checkmark":
+      return <path d="M2.4 6.3 4.9 8.8 9.6 3.4" />;
+    case "circle.lefthalf.filled":
+      return (
+        <>
+          <circle cx="6" cy="6" r="4" />
+          <path d="M6 2a4 4 0 0 0 0 8Z" data-fill="" />
+        </>
+      );
+    case "gearshape":
+      return (
+        <>
+          <circle cx="6" cy="6" r="1.6" />
+          <path d="M6 1.4v1.5M6 9.1v1.5M1.4 6h1.5M9.1 6h1.5M2.75 2.75l1.06 1.06M8.19 8.19l1.06 1.06M2.75 9.25l1.06-1.06M8.19 3.81l1.06-1.06" />
+          <circle cx="6" cy="6" r="3.2" />
+        </>
+      );
+    case "building.columns.fill":
+      return (
+        <path d="M1.8 4.2 6 1.8l4.2 2.4ZM2.8 5v3.6M4.9 5v3.6M7.1 5v3.6M9.2 5v3.6M1.6 10h8.8" />
+      );
+    case "minus":
+      return <path d="M3 6h6" />;
+    case "circle.dashed":
+      return <circle cx="6" cy="6" r="3.8" strokeDasharray="1.6 1.4" />;
+    case "questionmark":
+      return <path d="M4.3 4.3a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.7-.9 1.3v.5M6 9.4v.2" />;
+    case "folder.fill":
+      return (
+        <path d="M1 3.2a.8.8 0 0 1 .8-.8h2.6l1.1 1.2h4.7a.8.8 0 0 1 .8.8v4.9a.8.8 0 0 1-.8.8H1.8a.8.8 0 0 1-.8-.8Z" />
+      );
+    case "questionmark.folder.fill":
+      return (
+        <>
+          <path d="M1 3.2a.8.8 0 0 1 .8-.8h2.6l1.1 1.2h4.7a.8.8 0 0 1 .8.8v4.9a.8.8 0 0 1-.8.8H1.8a.8.8 0 0 1-.8-.8Z" />
+          <path d="M4.9 5.4a1.1 1.1 0 1 1 1.6 1c-.3.2-.5.4-.5.8M6 8.4v.1" data-cut="" />
+        </>
+      );
+    case "square.and.arrow.up":
+      return <path d="M6 1.5v6M3.8 3.7 6 1.5l2.2 2.2M2.5 6v4h7V6" />;
+    case "magnifyingglass":
+      return <path d="M5 1.8a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4ZM7.4 7.4l2.8 2.8" />;
+    case "bell":
+      return <path d="M3 8.5V5.5a3 3 0 0 1 6 0v3l1 1H2l1-1ZM5 10.5h2" />;
+    case "flowchart":
+      return (
+        <path d="M4 1.5h4v2.5H4zM6 4v2M2 6h8M2 6v2M10 6v2M0.8 8h2.4v2.5H0.8zM8.8 8h2.4v2.5H8.8z" />
+      );
+  }
+}
+
+/**
+ * A row's cell: the indent, the chevron that opens what is under the row, the mark, the words and
+ * what stands after them — a control right after the words, the capsule at the trailing edge.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.showsAccessory
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.showsDisclosure
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.showsCalls
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.showsMark
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.showsBadge
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.headingAttributes
+ */
+export function CodeNavigatorCell({ cell }: { readonly cell: NavigatorCellModel }) {
+  const disclosure = cell.disclosure;
+  return (
+    <span
+      className="code-nav-cell"
+      data-weight={cell.weight}
+      data-quiet={cell.quiet ? "" : undefined}
+      data-code={cell.code ? "" : undefined}
+      data-wraps={cell.wraps ? "" : undefined}
+      title={cell.tooltip}
+      style={cell.indent ? { paddingLeft: 4 + cell.indent } : undefined}
+    >
+      {disclosure === undefined ? null : disclosure === "room" ? (
+        <span className="code-nav-twist" />
+      ) : (
+        <button
+          type="button"
+          className="code-nav-twist"
+          tabIndex={-1}
+          aria-label={disclosure.label}
+          aria-expanded={disclosure.open}
+          title={disclosure.label}
+          onClick={(event) => {
+            event.stopPropagation();
+            disclosure.onToggle();
+          }}
+        >
+          <DisclosureChevron open={disclosure.open} />
+        </button>
+      )}
+      <span className="code-nav-node">
+        {cell.mark === undefined ? null : <CodeNavigatorMark mark={cell.mark} />}
+        <span className="code-nav-text">{cell.text}</span>
+      </span>
+      {cell.accessory}
+      {cell.badge === undefined ? null : <span className="code-nav-badge">{cell.badge}</span>}
+    </span>
+  );
+}
+
+/**
+ * A row as every list of the navigator draws it: its cells, the selection the inset list gives
+ * it — the system's rounded block clear of the panel's edges — and the click that chooses it.
+ */
+function NavigatorRow({
+  row,
+  top,
+  exiting,
+  columns,
+}: {
+  readonly row: NavigatorRowModel;
+  readonly top?: number | undefined;
+  readonly exiting?: { readonly index: number } | undefined;
+  readonly columns: boolean;
+}) {
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the list takes the arrows itself
+    <div
+      className="code-nav-row"
+      role="treeitem"
+      tabIndex={-1}
+      aria-selected={row.selected === true}
+      data-selected={row.selected && exiting === undefined ? "" : undefined}
+      data-open-place={row.openPlace ? "" : undefined}
+      data-columns={columns ? "" : undefined}
+      {...(exiting === undefined
+        ? { [ROW_KEY_ATTRIBUTE]: row.key }
+        : { "data-motion": "under", "data-motion-exit": "", "aria-hidden": true })}
+      style={top === undefined ? undefined : { top }}
+      title={row.title}
+      onClick={exiting === undefined && !row.inert ? row.onChoose : undefined}
+      onContextMenu={exiting === undefined ? row.onContextMenu : undefined}
+    >
+      {row.cells.map((cell, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a cell is its column
+        <CodeNavigatorCell key={at} cell={cell} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A row's key, the one function for every render: the motion replays its change whenever the
+ * function it keys rows by is another, so a new arrow at each render would play a move twice —
+ * again when the rows that went are taken away.
+ */
+const navigatorRowKey = (row: NavigatorRowModel): string => row.key;
+
+/**
+ * The navigator's table, which the Functions list and the Strings, POST and Status lists all are:
+ * one column of rows, or columns under a header that stays at the top; every row the navigator's
+ * height, drawn only where the list is on screen; the rows of a branch that opens or shuts in
+ * motion, as an outline's.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.layOutNavigatorColumns
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader
+ */
+export function CodeNavigatorTable({
+  rows,
+  columns,
+  selection = "band",
+  label,
+  keepVisible,
+  scrollsSideways = false,
+  empty,
+  onArrow,
+  onCopy,
+  scrollerRef,
+}: {
+  readonly rows: readonly NavigatorRowModel[];
+  /** Columns under a header; nothing, one column and no header. */
+  readonly columns?: readonly NavigatorColumn[] | undefined;
+  readonly selection?: NavigatorSelectionStyle;
+  readonly label: string;
+  /** The row kept on screen: the one chosen. */
+  readonly keepVisible?: number | undefined;
+  readonly scrollsSideways?: boolean;
+  /** What the list says when it has no rows. */
+  readonly empty?: string | undefined;
+  readonly onArrow?: ((step: 1 | -1) => void) | undefined;
+  readonly onCopy?: ((event: React.ClipboardEvent) => void) | undefined;
+  readonly scrollerRef?: React.RefObject<HTMLDivElement | null>;
+}) {
+  const ownScroller = useRef<HTMLDivElement>(null);
+  const scroller = scrollerRef ?? ownScroller;
+  const spacer = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [height, setHeight] = useState(400);
+  const motion = useTreeMotion(rows, navigatorRowKey, spacer, NAVIGATOR_ROW, scroller);
+  const headed = columns !== undefined && columns.length > 0;
+  const header = headed ? NAVIGATOR_ROW : 0;
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null) return;
+    setHeight(element.clientHeight);
+    const observer = new ResizeObserver(() => setHeight(element.clientHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [scroller]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on another row, not on a scroll
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null || keepVisible === undefined) return;
+    const top = keepVisible * NAVIGATOR_ROW;
+    if (top < element.scrollTop) element.scrollTop = top;
+    else if (top + NAVIGATOR_ROW > element.scrollTop + element.clientHeight - header) {
+      element.scrollTop = top + NAVIGATOR_ROW - element.clientHeight + header;
+    }
+  }, [keepVisible]);
+
+  if (rows.length === 0 && empty !== undefined) {
+    return <div className="code-navigator-empty">{empty}</div>;
+  }
+  const first = Math.max(0, Math.floor(scrollTop / NAVIGATOR_ROW) - OVERSCAN);
+  const last = Math.min(rows.length, Math.ceil((scrollTop + height) / NAVIGATOR_ROW) + OVERSCAN);
+  const template = headed
+    ? columns
+        .map((column) => (column.width === undefined ? "minmax(0, 1fr)" : `${column.width}px`))
+        .join(" ")
+    : undefined;
+  const minWidth = headed
+    ? columns.reduce((sum, column) => sum + (column.width ?? 0), 0) + 2 * ROW_INSET
+    : undefined;
+  return (
+    <div
+      ref={scroller}
+      className="code-nav-table"
+      role="tree"
+      aria-label={label}
+      tabIndex={0}
+      data-selection={selection}
+      data-scrolls-sideways={scrollsSideways ? "" : undefined}
+      style={
+        template === undefined ? undefined : ({ "--code-nav-columns": template } as CSSProperties)
+      }
+      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onCopy={onCopy}
+      onKeyDown={(event) => {
+        if (onArrow === undefined) return;
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        onArrow(event.key === "ArrowDown" ? 1 : -1);
+      }}
+    >
+      {headed ? (
+        <div className="code-nav-header" aria-hidden="true" style={{ minWidth }}>
+          {columns.map((column) => (
+            <span key={column.title} className="code-nav-title">
+              {column.title}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <div
+        ref={spacer}
+        className="code-nav-spacer"
+        style={{
+          height: Math.max(
+            rows.length * NAVIGATOR_ROW,
+            exitingExtent(motion.exiting, NAVIGATOR_ROW)
+          ),
+          minWidth,
+        }}
+      >
+        {motion.exiting.map((gone) => (
+          <NavigatorRow
+            key={`exit:${gone.key}`}
+            row={gone.row}
+            top={gone.index * NAVIGATOR_ROW}
+            exiting={{ index: gone.index }}
+            columns={headed}
+          />
+        ))}
+        {rows.slice(first, last).map((row, offset) => (
+          <NavigatorRow
+            key={row.key}
+            row={row}
+            top={(first + offset) * NAVIGATOR_ROW}
+            columns={headed}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** How far a row's selection stands in from the list's edges: the inset list's. */
+const ROW_INSET = 8;
+
+/** A row of a tab's tree: a node with what is under it. */
+export interface NavigatorTreeNode {
+  readonly key: string;
+  /** The rows a level under it, in order. */
+  readonly children?: readonly NavigatorTreeNode[] | undefined;
+  /** Whether it opens: by default, when it has rows under it. */
+  readonly expandable?: boolean | undefined;
+  /** The row as it is drawn, open or shut, its chevron's toggle given. */
+  readonly row: (open: boolean, toggle: () => void) => NavigatorRowModel;
+}
+
+/**
+ * The tree every navigator tab draws — Interfaces, and the Search tab and a record's section after
+ * it: the tab's nodes, a branch opened and shut by its chevron with the rows moving as the Functions
+ * list's do, a row chosen by a click. A row may wrap, as tall as its lines.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTreePanel.swift#CodeNavigatorTreePanel
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTreePanel.swift#CodeNavigatorTreePanel.toggle
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTreePanel.swift#CodeNavigatorTreePanel.isExpandable
+ * @upstream-differs the tree lays its rows out in the page's flow, so a row that wraps is as tall as
+ * its lines without measuring it
+ */
+export function CodeNavigatorTree({
+  roots,
+  open,
+  onOpenChange,
+  label,
+}: {
+  readonly roots: readonly NavigatorTreeNode[];
+  readonly open: ReadonlySet<string>;
+  readonly onOpenChange: (open: Set<string>, node: NavigatorTreeNode) => void;
+  readonly label: string;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // Made again only when the tree or what is open changes: the motion plays each change of the
+  // rows, and rows made anew at every render would be a change at every render.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the toggle is read when it is pressed
+  const shown = useMemo(() => {
+    const rows: NavigatorRowModel[] = [];
+    const walk = (node: NavigatorTreeNode) => {
+      const isOpen = open.has(node.key);
+      rows.push(
+        node.row(isOpen, () => {
+          const next = new Set(open);
+          if (isOpen) next.delete(node.key);
+          else next.add(node.key);
+          onOpenChange(next, node);
+        })
+      );
+      if (isOpen) for (const child of node.children ?? []) walk(child);
+    };
+    for (const root of roots) walk(root);
+    return rows;
+  }, [roots, open]);
+  const motion = useTreeMotion(shown, navigatorRowKey, list, NAVIGATOR_ROW, scroller);
+  return (
+    <div ref={scroller} className="code-nav-tree-scroll">
+      <div ref={list} className="code-nav-tree" role="tree" aria-label={label}>
+        {shown.map((row) => (
+          <NavigatorRow key={row.key} row={row} columns={false} />
+        ))}
+        {motion.exiting.map((gone) => (
+          <NavigatorRow
+            key={`exit:${gone.key}`}
+            row={gone.row}
+            top={gone.top}
+            exiting={{ index: gone.index }}
+            columns={false}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

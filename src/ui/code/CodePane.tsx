@@ -20,6 +20,14 @@ import type { SurfaceId } from "@/state/workspaceStore";
 import { CodeExplanationPopover } from "@/ui/code/CodeExplanationPopover";
 import { CodeFunctionPopover } from "@/ui/code/CodeFunctionPopover";
 import { CodeInterfacesPanel } from "@/ui/code/CodeInterfacesPanel";
+import {
+  CodeNavigatorTable,
+  DISCLOSURE_ROOM,
+  type NavigatorCellModel,
+  type NavigatorColumn,
+  type NavigatorRowModel,
+  type NavigatorSelectionStyle,
+} from "@/ui/code/CodeNavigatorTable";
 import { Segments } from "@/ui/code/CodeSegments";
 import {
   emptyListText,
@@ -38,6 +46,12 @@ import {
   stringColumnTitle,
 } from "@/ui/code/codeNavigatorLists";
 import {
+  CodeNavigatorIcon,
+  functionMark,
+  libraryBadge,
+  type NavigatorMarkSpec,
+} from "@/ui/code/codeNavigatorMarks";
+import {
   clampNavigatorWidth,
   keepFunctionOrder,
   keepNavigatorWidth,
@@ -53,7 +67,6 @@ import {
 import {
   type FunctionGroup,
   type FunctionOrder,
-  type FunctionRow,
   type LibrarySection,
   rowKey,
 } from "@/ui/code/codeReaderState";
@@ -66,11 +79,7 @@ import {
 } from "@/ui/code/codeText";
 import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
-import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
-import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
 
-/** A row of the Functions list. */
-const NAVIGATOR_ROW = 22;
 /** A line of the C, and a row of the listing. */
 const CODE_LINE = 17;
 /** Rows drawn beyond the edges of what is on screen, so a scroll does not show a gap. */
@@ -97,7 +106,6 @@ const NAVIGATOR_LEVELS = 10;
  * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.disclosureRoom
  */
 const GROUP_MEMBER_INDENT = 13;
-const DISCLOSURE_ROOM = 17;
 
 /** Whether a click is the one that follows a link: ⌘ on a Mac, Ctrl elsewhere. */
 const isJump = (event: React.MouseEvent): boolean => event.metaKey || event.ctrlKey;
@@ -208,12 +216,6 @@ function OrderGlyph({ order, onlyOpenWay }: { order: FunctionOrder; onlyOpenWay:
       <path d={path} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
-}
-
-/** A row of the Functions list as drawn: the row, its key, and its place in the call tree. */
-interface ShownRow {
-  readonly row: FunctionRow;
-  readonly key: string;
 }
 
 /**
@@ -424,259 +426,49 @@ function CodeNavigator({
 }) {
   const state = controller.state;
   const scroller = useRef<HTMLDivElement>(null);
-  const spacer = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [height, setHeight] = useState(400);
   const [filter, setFilter] = useState(state.searchText);
-
   // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
-  const rows = useMemo((): ShownRow[] => {
-    const seen = new Map<string, number>();
-    const shown: ShownRow[] = [];
-    for (let at = 0; at < state.rowCount; at++) {
-      const row = state.functionRow(at);
-      if (row === undefined) continue;
-      const path = row.kind === "function" ? state.callPath(at) : undefined;
-      const base = path === undefined ? rowKey(row) : `p:${path.join(",")}`;
-      const count = seen.get(base) ?? 0;
-      seen.set(base, count + 1);
-      shown.push({ row, key: count === 0 ? base : `${base}#${count}` });
-    }
-    return shown;
-  }, [state, version]);
-  const motion = useTreeMotion(rows, (row) => row.key, spacer, NAVIGATOR_ROW, scroller);
-  const selected = new Set(state.selectedFunctionRows);
-
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (element === null) return;
-    setHeight(element.clientHeight);
-    const observer = new ResizeObserver(() => setHeight(element.clientHeight));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  // The function open is kept on screen in the list.
-  const chosen = state.selectedFunctionRows[0];
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on another function, not on a scroll
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (element === null || chosen === undefined) return;
-    const top = chosen * NAVIGATOR_ROW;
-    if (top < element.scrollTop) element.scrollTop = top;
-    else if (top + NAVIGATOR_ROW > element.scrollTop + element.clientHeight) {
-      element.scrollTop = top + NAVIGATOR_ROW - element.clientHeight;
-    }
-  }, [state.function, state.functionOrder]);
-
-  // The addresses stand in a column as wide as the widest.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the functions change with the version
-  const addressWidth = useMemo(
-    () =>
-      controller.model.functions.reduce(
-        (most, fn) => Math.max(most, controller.model.displayAddress(fn.entry).length),
-        0
-      ),
-    [controller, version]
-  );
-  const first = Math.max(0, Math.floor(scrollTop / NAVIGATOR_ROW) - OVERSCAN);
-  const last = Math.min(rows.length, Math.ceil((scrollTop + height) / NAVIGATOR_ROW) + OVERSCAN);
-  const calls = state.functionOrder === "calls" && state.searchText === "";
-
-  const draw = (shown: ShownRow, index: number, exiting: boolean) => {
-    const row = shown.row;
-    let text = "";
-    let detail: string | undefined;
-    let indent = 0;
-    let heading = false;
-    let open: boolean | undefined;
-    let toggle: (() => void) | undefined;
-    let toggleLabel = "";
-    let quiet = false;
-    let bold = false;
-    let address: string | undefined;
-    switch (row.kind) {
-      case "function": {
-        const fn = controller.model.functions[row.index];
-        if (fn === undefined) return null;
-        text = fn.name === "" ? controller.model.displayAddress(fn.entry) : fn.name;
-        quiet = CodeFunction.hasPlaceholderName(fn);
-        detail = fn.nameReason;
-        indent =
-          state.functionOrder === "groups"
-            ? DISCLOSURE_ROOM + GROUP_MEMBER_INDENT * row.level
-            : Math.min(row.level, NAVIGATOR_LEVELS) * NAVIGATOR_INDENT;
-        if (state.functionOrder === "address" && state.searchText === "") {
-          address = controller.model.displayAddress(fn.entry);
-        }
-        const path = calls ? state.callPath(index) : undefined;
-        if (path !== undefined) {
-          bold = state.isOnChosenWay(index);
-          open = state.hasCalls(path) ? state.isExpanded(path) : undefined;
-          toggle = open === undefined ? undefined : () => controller.toggleCalls(path);
-          toggleLabel = open ? L("Hide calls") : L("Show calls");
-          if (state.isRecursiveCall(path)) {
-            text += "  ↺";
-            detail = [detail, L("Recursive call: this function is already on the way here")]
-              .filter((each) => each !== undefined)
-              .join("\n");
-          }
-        }
-        break;
-      }
-      case "group":
-        heading = true;
-        text = `${groupTitle(row.group)} (${state.groupCount(index) ?? 0})`;
-        open = state.isGroupExpanded(row.group);
-        toggleLabel = open ? L("Hide functions") : L("Show functions");
-        break;
-      case "section":
-        heading = true;
-        indent = GROUP_MEMBER_INDENT;
-        text = `${sectionTitle(row.section)} (${state.groupCount(index) ?? 0})`;
-        open = state.isSectionExpanded(row.section);
-        toggleLabel = open ? L("Hide functions") : L("Show functions");
-        break;
-      case "reviewGroup":
-        heading = true;
-        text = `${state.nodes.groups[row.index]?.name ?? ""} (${state.groupCount(index) ?? 0})`;
-        open = state.isReviewGroupExpanded(row.index);
-        toggleLabel = open ? L("Hide items") : L("Show items");
-        break;
-      case "other":
-        heading = true;
-        text = `${L("Other")} (${state.groupCount(index) ?? 0})`;
-        detail = L("What no group of the review holds.");
-        open = state.isOtherExpanded;
-        toggleLabel = open ? L("Hide items") : L("Show items");
-        break;
-      case "nodeKind":
-        heading = true;
-        text = `${kindTitle(row.nodeKind)} (${state.groupCount(index) ?? 0})`;
-        open = state.isKindExpanded(row.nodeKind);
-        toggleLabel = open ? L("Hide items") : L("Show items");
-        break;
-      case "node":
-        text = state.nodes.nodes[row.index]?.name ?? "";
-        indent = DISCLOSURE_ROOM;
-        break;
-      case "callsCut":
-        text = L("Too many ways lead here: the list stops at this point");
-        quiet = true;
-        break;
-    }
-    if (heading) toggle = () => controller.chooseRow(index);
-    const shownOpen = open;
-    return (
-      // biome-ignore lint/a11y/useKeyWithClickEvents: the list is chosen from with the pointer; the keys move in the code
-      <div
-        key={exiting ? `exit:${shown.key}` : shown.key}
-        className="code-navigator-row"
-        role="treeitem"
-        tabIndex={-1}
-        aria-selected={selected.has(index)}
-        aria-expanded={shownOpen}
-        data-selected={!exiting && selected.has(index) ? "" : undefined}
-        data-heading={heading ? "" : undefined}
-        data-quiet={quiet ? "" : undefined}
-        data-bold={bold ? "" : undefined}
-        data-open-place={calls && state.isOpenPlace(index) ? "" : undefined}
-        {...(exiting
-          ? { "data-motion": "under", "data-motion-exit": "", "aria-hidden": true }
-          : { [ROW_KEY_ATTRIBUTE]: shown.key })}
-        style={{ top: index * NAVIGATOR_ROW }}
-        title={detail}
-        onClick={() => {
-          if (row.kind === "callsCut") return;
-          controller.chooseRow(index);
-        }}
-        onContextMenu={(event) => {
-          if (exiting) return;
-          const menu = controller.rowMenu(index);
-          if (menu === undefined) return;
-          openContextMenu(event, [
-            // help: panel.code.copy-name
-            { label: L("Copy Name"), onSelect: () => void writePlainText(menu.name) },
-            menu.paths === undefined
-              ? undefined
-              : {
-                  label: menu.paths === "all" ? L("Show All Paths") : L("Show Only This Path"),
-                  onSelect: () => {
-                    keepOnlyOpenWay(menu.paths === "only");
-                    if (menu.paths === "all") controller.setShowsOnlyOpenWay(false);
-                    else controller.showOnlyWay(index);
-                  },
-                },
-          ]);
-        }}
-      >
-        <span className="code-navigator-indent" style={{ width: indent }} />
-        {shownOpen === undefined ? (
-          calls && row.kind === "function" ? (
-            <span className="code-navigator-twist" />
-          ) : null
-        ) : (
-          <button
-            type="button"
-            className="code-navigator-twist"
-            tabIndex={-1}
-            aria-label={toggleLabel}
-            title={toggleLabel}
-            onClick={(event) => {
-              event.stopPropagation();
-              toggle?.();
-            }}
-          >
-            <DisclosureChevron open={shownOpen} />
-          </button>
-        )}
-        {address === undefined ? null : <span className="code-navigator-address">{address}</span>}
-        <span className="code-navigator-name">{text}</span>
-      </div>
-    );
-  };
+  const table = useMemo(() => navigatorTable(controller), [controller, version]);
 
   return (
-    <div
-      className="code-navigator"
-      style={{ "--code-address-width": `${addressWidth}ch` } as React.CSSProperties}
-    >
+    <div className="code-navigator">
       <NavigatorSwitch controller={controller} />
       {controller.showsInterfacesTab ? (
         <CodeInterfacesPanel controller={controller} version={version} />
-      ) : state.list !== "functions" ? (
-        <CodeListTable controller={controller} version={version} />
       ) : (
         // help: panel.code.lists
-        <div
-          ref={scroller}
-          className="code-navigator-list"
-          role="tree"
-          aria-label={L("Functions")}
-          onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+        <CodeNavigatorTable
+          scrollerRef={scroller}
+          rows={table.rows}
+          columns={table.columns}
+          selection={table.selection}
+          label={state.list === "functions" ? L("Functions") : segmentLabel(state.list)}
+          keepVisible={table.keepVisible}
+          scrollsSideways={state.list === "postCodes"}
+          empty={
+            state.list === "functions"
+              ? undefined
+              : emptyListText(state.list, state.searchText !== "")
+          }
+          onArrow={
+            state.list === "functions"
+              ? undefined
+              : (step) => {
+                  const count = state.rowCount;
+                  const at = Math.min(Math.max((controller.listRow ?? -1) + step, 0), count - 1);
+                  if (count > 0) controller.chooseListRow(at);
+                }
+          }
           // Edit ▸ Copy with the list in focus copies the selected function's name.
           // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.copy
           onCopy={(event) => {
+            if (state.list !== "functions") return;
             const name = controller.copyableFunctionName;
             if (name === undefined) return;
             event.preventDefault();
             event.clipboardData.setData("text/plain", name);
           }}
-        >
-          <div
-            ref={spacer}
-            className="code-navigator-spacer"
-            style={{
-              height: Math.max(
-                rows.length * NAVIGATOR_ROW,
-                exitingExtent(motion.exiting, NAVIGATOR_ROW)
-              ),
-            }}
-          >
-            {motion.exiting.map((gone) => draw(gone.row, gone.index, true))}
-            {rows.slice(first, last).map((shown, offset) => draw(shown, first + offset, false))}
-          </div>
-        </div>
+        />
       )}
       {/* The filter bar goes while a tab stands over the lists. */}
       <div
@@ -731,6 +523,358 @@ function CodeNavigator({
       </div>
     </div>
   );
+}
+
+/** The table the navigator shows: its rows, its columns if it has a header, how it selects. */
+interface NavigatorTableModel {
+  readonly rows: NavigatorRowModel[];
+  readonly columns?: NavigatorColumn[] | undefined;
+  readonly selection: NavigatorSelectionStyle;
+  readonly keepVisible?: number | undefined;
+}
+
+/**
+ * The list in front as the navigator's table draws it: Functions one column — or, in the order by
+ * address, the address and the name under a header — Strings and POST a table of aligned columns,
+ * Status one column. A column is as wide as what it holds, so the codes line up and nothing is
+ * cut; a string's text and a function's name take the rest.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.navigatorColumns
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.layOutNavigatorColumns
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.FunctionColumn
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.navigatorText
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawEmptyList
+ * @upstream-differs the columns are not dragged wider: each is as wide as what it holds
+ */
+function navigatorTable(controller: CodePaneController): NavigatorTableModel {
+  const state = controller.state;
+  switch (state.list) {
+    case "functions":
+      return functionTable(controller);
+    case "strings":
+      return stringTable(controller);
+    case "postCodes":
+      return postTable(controller);
+    case "statusCodes":
+      return {
+        selection: "band",
+        keepVisible: controller.listRow,
+        rows: state.listedStatusCodes.map((at, row) => {
+          const entry = controller.artifact.statusCodeCalls[at];
+          return listRow(controller, `s:${at}`, row, [
+            { text: entry === undefined ? "" : statusCodeText(controller.model, entry) },
+          ]);
+        }),
+      };
+  }
+}
+
+/** A row of Strings, POST or Status: chosen, it puts its bytes or its call on screen. */
+function listRow(
+  controller: CodePaneController,
+  key: string,
+  row: number,
+  cells: NavigatorCellModel[],
+  title?: string
+): NavigatorRowModel {
+  return {
+    key,
+    cells,
+    title,
+    selected: controller.listRow === row,
+    onChoose: () => controller.chooseListRow(row),
+  };
+}
+
+/** A column as wide as its title and the widest of what it holds. */
+function fitWidth(
+  title: string,
+  cells: readonly { readonly text: string; readonly code: boolean }[],
+  limit = Infinity
+): number {
+  return Math.min(
+    limit,
+    Math.ceil(
+      Math.max(
+        textWidth(title, NAVIGATOR_FONT),
+        ...cells.map((each) =>
+          textWidth(each.text, each.code ? NAVIGATOR_CODE_FONT : NAVIGATOR_FONT)
+        )
+      )
+    ) + CELL_PADDING
+  );
+}
+
+function stringTable(controller: CodePaneController): NavigatorTableModel {
+  const { state, model, artifact } = controller;
+  const longest = state.listedStrings.reduce((most, at) => {
+    const entry = artifact.strings[at];
+    const address = entry === undefined ? "" : model.displayAddress(entry.address);
+    return address.length > most.length ? address : most;
+  }, "");
+  return {
+    selection: "band",
+    keepVisible: controller.listRow,
+    columns: STRING_COLUMNS.map((column) => ({
+      title: stringColumnTitle(column),
+      width:
+        column === "address"
+          ? fitWidth(stringColumnTitle(column), [{ text: longest, code: true }])
+          : undefined,
+    })),
+    rows: state.listedStrings.map((at, row) => {
+      const entry = artifact.strings[at];
+      const address = entry === undefined ? "" : stringCell(model, entry, "address");
+      const text = entry === undefined ? "" : stringCell(model, entry, "text");
+      return listRow(controller, `t:${at}`, row, [
+        { text: address, code: true, quiet: true },
+        // The whole string, which the column may have cut.
+        { text, tooltip: text === "" ? undefined : text },
+      ]);
+    }),
+  };
+}
+
+function postTable(controller: CodePaneController): NavigatorTableModel {
+  const { state, model, artifact } = controller;
+  const entries = state.listedPostCodes.flatMap((at) => {
+    const entry = artifact.postCodes[at];
+    return entry === undefined ? [] : [{ at, entry }];
+  });
+  // An artifact before v5 lists its OUT instructions as they read: one line.
+  if (entries.every(({ entry }) => postCodeIsBare(entry))) {
+    return {
+      selection: "band",
+      keepVisible: controller.listRow,
+      rows: entries.map(({ at, entry }, row) =>
+        listRow(controller, `p:${at}`, row, [{ text: postCodeText(model, entry) }])
+      ),
+    };
+  }
+  return {
+    selection: "band",
+    keepVisible: controller.listRow,
+    columns: POST_COLUMNS.map((column) => ({
+      title: postColumnTitle(column),
+      width: fitWidth(
+        postColumnTitle(column),
+        entries.map(({ entry }) => ({
+          text: postCodeCell(model, entry, column),
+          code: postCellIsCode(entry, column),
+        })),
+        POST_COLUMN_LIMIT
+      ),
+    })),
+    rows: entries.map(({ at, entry }, row) =>
+      listRow(
+        controller,
+        `p:${at}`,
+        row,
+        POST_COLUMNS.map((column) => ({
+          text: postCodeCell(model, entry, column),
+          code: postCellIsCode(entry, column),
+          quiet: postCellIsQuiet(entry, column),
+        })),
+        // A POST row says on hover where and how its code is sent.
+        postCodeDetail(model, entry)
+      )
+    ),
+  };
+}
+
+/**
+ * The Functions list: a function's mark says how far its review has got in every order; a call
+ * tree's rows stand in as deep as they are, with the chevron that opens their calls; a group's
+ * heading carries its sign, its count and the chevron; the order by address is a table of the
+ * address and the name.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.groupCell
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.reviewGroupCell
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.otherCell
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.sectionCell
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.kindCell
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.nodeCell
+ * @upstream-differs no New capsule and no review's (i) yet: they come with the revisions (8h) and
+ * the description (8g)
+ */
+function functionTable(controller: CodePaneController): NavigatorTableModel {
+  const { state, model } = controller;
+  const calls = state.functionOrder === "calls" && state.searchText === "";
+  const grouped = state.functionOrder === "groups";
+  const byAddress = state.functionOrder === "address";
+  const selected = new Set(state.selectedFunctionRows);
+  const seen = new Map<string, number>();
+  const rows: NavigatorRowModel[] = [];
+  let longest = "";
+  for (let index = 0; index < state.rowCount; index++) {
+    const row = state.functionRow(index);
+    if (row === undefined) continue;
+    const path = row.kind === "function" && calls ? state.callPath(index) : undefined;
+    const base = path === undefined ? rowKey(row) : `p:${path.join(",")}`;
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    const key = count === 0 ? base : `${base}#${count}`;
+    let cell: NavigatorCellModel;
+    let address: string | undefined;
+    let title: string | undefined;
+    const heading = (
+      text: string,
+      open: boolean,
+      label: (open: boolean) => string,
+      mark: NavigatorMarkSpec | undefined,
+      indent = 0
+    ): NavigatorCellModel => ({
+      indent,
+      disclosure: { open, label: label(open), onToggle: () => controller.chooseRow(index) },
+      mark,
+      text: `${text} (${state.groupCount(index) ?? 0})`,
+      weight: "heading",
+    });
+    const functionsLabel = (open: boolean) => (open ? L("Hide functions") : L("Show functions"));
+    const itemsLabel = (open: boolean) => (open ? L("Hide items") : L("Show items"));
+    switch (row.kind) {
+      case "function": {
+        const fn = model.functions[row.index];
+        if (fn === undefined) continue;
+        let text = fn.name === "" ? model.displayAddress(fn.entry) : fn.name;
+        title = fn.nameReason;
+        let disclosure: NavigatorCellModel["disclosure"];
+        let bold = false;
+        if (path !== undefined) {
+          // The place being read and the way down to it read bold; the function's other places
+          // have only their mark.
+          bold = state.isOnChosenWay(index);
+          const open = state.isExpanded(path);
+          disclosure = state.hasCalls(path)
+            ? {
+                open,
+                label: open ? L("Hide calls") : L("Show calls"),
+                onToggle: () => controller.toggleCalls(path),
+              }
+            : "room";
+          if (state.isRecursiveCall(path)) {
+            text += "  ↺";
+            title = [title, L("Recursive call: this function is already on the way here")]
+              .filter((each) => each !== undefined)
+              .join("\n");
+          }
+        }
+        cell = {
+          // A call tree's rows stand in as deep as they are; a deeper level keeps the last one's
+          // inset. A group's functions start under its name, past its chevron.
+          indent: grouped
+            ? DISCLOSURE_ROOM + GROUP_MEMBER_INDENT * row.level
+            : Math.min(row.level, NAVIGATOR_LEVELS) * NAVIGATOR_INDENT,
+          disclosure,
+          // The mark says how far the review has got, in every order.
+          mark: functionMark(state.group(row.index), state.librarySection(row.index)),
+          text,
+          // A name the module's own evidence gave reads as a name; Ghidra's FUN_ placeholder
+          // reads quieter.
+          quiet: CodeFunction.hasPlaceholderName(fn),
+          weight: bold ? "bold" : undefined,
+        };
+        address = model.displayAddress(fn.entry);
+        break;
+      }
+      case "group":
+        cell = heading(
+          groupTitle(row.group),
+          state.isGroupExpanded(row.group),
+          functionsLabel,
+          CodeNavigatorIcon.group(row.group)
+        );
+        break;
+      case "section":
+        cell = heading(
+          sectionTitle(row.section),
+          state.isSectionExpanded(row.section),
+          functionsLabel,
+          CodeNavigatorIcon.library(libraryBadge(row.section)),
+          GROUP_MEMBER_INDENT
+        );
+        break;
+      case "reviewGroup":
+        cell = heading(
+          state.nodes.groups[row.index]?.name ?? "",
+          state.isReviewGroupExpanded(row.index),
+          itemsLabel,
+          CodeNavigatorIcon.reviewGroup
+        );
+        break;
+      case "other":
+        cell = heading(L("Other"), state.isOtherExpanded, itemsLabel, CodeNavigatorIcon.other);
+        title = L("What no group of the review holds.");
+        break;
+      case "nodeKind":
+        cell = heading(
+          kindTitle(row.nodeKind),
+          state.isKindExpanded(row.nodeKind),
+          itemsLabel,
+          CodeNavigatorIcon.node(row.nodeKind, "full")
+        );
+        break;
+      case "node": {
+        const node = state.nodes.nodes[row.index];
+        cell = {
+          indent: DISCLOSURE_ROOM,
+          mark: node === undefined ? undefined : CodeNavigatorIcon.node(node.kind, node.level),
+          text: node?.name ?? "",
+          quiet: node?.level === "decompiled",
+        };
+        address = node?.address === undefined ? undefined : model.displayAddress(node.address);
+        break;
+      }
+      case "callsCut":
+        cell = { text: L("Too many ways lead here: the list stops at this point"), quiet: true };
+        break;
+    }
+    if (address !== undefined && address.length > longest.length) longest = address;
+    const at = index;
+    rows.push({
+      key,
+      cells: byAddress ? [{ text: address ?? "", code: true, quiet: true }, cell] : [cell],
+      title,
+      selected: selected.has(index),
+      openPlace: calls && state.isOpenPlace(index),
+      inert: row.kind === "callsCut",
+      onChoose: () => controller.chooseRow(at),
+      onContextMenu: (event) => {
+        const menu = controller.rowMenu(at);
+        if (menu === undefined) return;
+        openContextMenu(event, [
+          // help: panel.code.copy-name
+          { label: L("Copy Name"), onSelect: () => void writePlainText(menu.name) },
+          menu.paths === undefined
+            ? undefined
+            : {
+                label: menu.paths === "all" ? L("Show All Paths") : L("Show Only This Path"),
+                onSelect: () => {
+                  keepOnlyOpenWay(menu.paths === "only");
+                  if (menu.paths === "all") controller.setShowsOnlyOpenWay(false);
+                  else controller.showOnlyWay(at);
+                },
+              },
+        ]);
+      },
+    });
+  }
+  return {
+    rows,
+    selection: calls ? "node" : "band",
+    keepVisible: state.selectedFunctionRows[0],
+    // The order by address is a table: where each function is, and its name, which takes the rest.
+    columns: byAddress
+      ? [
+          {
+            title: L("Address"),
+            width: fitWidth(L("Address"), [{ text: longest, code: true }]),
+          },
+          { title: L("Function") },
+        ]
+      : undefined,
+  };
 }
 
 /**
@@ -795,20 +939,6 @@ function InterfacesGlyph() {
   );
 }
 
-/** One column of a list besides the functions: its title, its width, and what a row says in it. */
-interface ListColumn {
-  readonly title: string;
-  readonly width: number;
-  readonly code: boolean;
-  /** Takes what the list has left after the columns before it. */
-  readonly fills: boolean;
-  readonly cell: (row: number) => {
-    readonly text: string;
-    readonly code?: boolean;
-    readonly quiet?: boolean;
-  };
-}
-
 /** A canvas to measure the navigator's words with, made once. */
 let measurer: CanvasRenderingContext2D | null | undefined;
 
@@ -829,247 +959,6 @@ const NAVIGATOR_CODE_FONT = '11px ui-monospace, "SF Mono", Menlo, Consolas, mono
 const CELL_PADDING = 2 * 4 + 4;
 /** A long chain of routines is cut at this width. */
 const POST_COLUMN_LIMIT = 12 * 18;
-
-/**
- * The navigator's Strings, POST and Status lists: Status one column, Strings and POST a table of
- * aligned columns under a header of the panel's own grey. A column is as wide as what it holds,
- * so the codes line up and nothing is cut; a string's text takes the rest and is cut there, and
- * POST, wider than the pane where it must be, scrolls sideways. A row chosen puts its bytes or
- * its call on screen; a list with no rows says why.
- *
- * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.navigatorColumns
- * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.layOutNavigatorColumns
- * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
- * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.navigatorText
- * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader
- * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader.draw
- * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader.titleInset
- * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader.cellTextInset
- * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawEmptyList
- * @upstream-differs the columns are not dragged wider: each is as wide as what it holds
- */
-function CodeListTable({
-  controller,
-  version,
-}: {
-  readonly controller: CodePaneController;
-  readonly version: number;
-}) {
-  const state = controller.state;
-  const model = controller.model;
-  const artifact = controller.artifact;
-  const list = state.list;
-  const scroller = useRef<HTMLDivElement>(null);
-  const height = useHeight(scroller);
-  const [scrollTop, setScrollTop] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
-  const columns = useMemo((): ListColumn[] => {
-    const fitWidth = (
-      title: string,
-      cells: readonly { text: string; code: boolean }[],
-      limit = Infinity
-    ) =>
-      Math.min(
-        limit,
-        Math.ceil(
-          Math.max(
-            textWidth(title, NAVIGATOR_FONT),
-            ...cells.map((each) =>
-              textWidth(each.text, each.code ? NAVIGATOR_CODE_FONT : NAVIGATOR_FONT)
-            )
-          )
-        ) + CELL_PADDING
-      );
-    switch (list) {
-      case "postCodes": {
-        const entries = state.listedPostCodes.flatMap((at) => {
-          const entry = artifact.postCodes[at];
-          return entry === undefined ? [] : [entry];
-        });
-        // An artifact before v5 lists its OUT instructions as they read: one line.
-        if (entries.every(postCodeIsBare)) {
-          return [
-            {
-              title: "",
-              width: 0,
-              code: false,
-              fills: true,
-              cell: (row) => {
-                const entry = artifact.postCodes[state.listedPostCodes[row] ?? -1];
-                return {
-                  text: entry === undefined ? "" : postCodeText(model, entry),
-                };
-              },
-            },
-          ];
-        }
-        return POST_COLUMNS.map((column) => ({
-          title: postColumnTitle(column),
-          width: fitWidth(
-            postColumnTitle(column),
-            entries.map((entry) => ({
-              text: postCodeCell(model, entry, column),
-              code: postCellIsCode(entry, column),
-            })),
-            POST_COLUMN_LIMIT
-          ),
-          code: false,
-          fills: false,
-          cell: (row) => {
-            const entry = artifact.postCodes[state.listedPostCodes[row] ?? -1];
-            if (entry === undefined) return { text: "" };
-            return {
-              text: postCodeCell(model, entry, column),
-              code: postCellIsCode(entry, column),
-              quiet: postCellIsQuiet(entry, column),
-            };
-          },
-        }));
-      }
-      case "strings": {
-        const longest = state.listedStrings.reduce((most, at) => {
-          const entry = artifact.strings[at];
-          const address = entry === undefined ? "" : model.displayAddress(entry.address);
-          return address.length > most.length ? address : most;
-        }, "");
-        return STRING_COLUMNS.map((column) => ({
-          title: stringColumnTitle(column),
-          width:
-            column === "address"
-              ? fitWidth(stringColumnTitle(column), [{ text: longest, code: true }])
-              : 0,
-          code: column === "address",
-          fills: column === "text",
-          cell: (row) => {
-            const entry = artifact.strings[state.listedStrings[row] ?? -1];
-            return {
-              text: entry === undefined ? "" : stringCell(model, entry, column),
-              quiet: column === "address",
-            };
-          },
-        }));
-      }
-      default:
-        return [
-          {
-            title: "",
-            width: 0,
-            code: false,
-            fills: true,
-            cell: (row) => {
-              const entry = artifact.statusCodeCalls[state.listedStatusCodes[row] ?? -1];
-              return { text: entry === undefined ? "" : statusCodeText(model, entry) };
-            },
-          },
-        ];
-    }
-  }, [list, state, version]);
-  const count = state.rowCount;
-  const chosen = controller.listRow;
-  const headed = columns.some((column) => column.title !== "");
-  const template = columns
-    .map((column) => (column.fills ? "minmax(0, 1fr)" : `${column.width}px`))
-    .join(" ");
-  const tableWidth = columns.reduce((sum, column) => sum + (column.fills ? 0 : column.width), 0);
-
-  // The row chosen is kept on screen.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on another row, not on a scroll
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (element === null || chosen === undefined) return;
-    const top = chosen * NAVIGATOR_ROW;
-    if (top < element.scrollTop) element.scrollTop = top;
-    else if (
-      top + NAVIGATOR_ROW >
-      element.scrollTop + element.clientHeight - (headed ? NAVIGATOR_ROW : 0)
-    ) {
-      element.scrollTop = top + NAVIGATOR_ROW - element.clientHeight + (headed ? NAVIGATOR_ROW : 0);
-    }
-  }, [chosen]);
-
-  if (count === 0) {
-    return (
-      <div className="code-navigator-empty">{emptyListText(list, state.searchText !== "")}</div>
-    );
-  }
-  const first = Math.max(0, Math.floor(scrollTop / NAVIGATOR_ROW) - OVERSCAN);
-  const last = Math.min(count, Math.ceil((scrollTop + height) / NAVIGATOR_ROW) + OVERSCAN);
-  const move = (row: number) => controller.chooseListRow(Math.min(Math.max(row, 0), count - 1));
-  return (
-    // help: panel.code.lists
-    <div
-      ref={scroller}
-      className="code-navigator-list"
-      role="listbox"
-      aria-label={segmentLabel(list)}
-      tabIndex={0}
-      data-scrolls-sideways={list === "postCodes" ? "" : undefined}
-      style={{ "--code-list-columns": template } as React.CSSProperties}
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-      onKeyDown={(event) => {
-        const at = chosen ?? -1;
-        const to =
-          event.key === "ArrowDown" ? at + 1 : event.key === "ArrowUp" ? at - 1 : undefined;
-        if (to === undefined) return;
-        event.preventDefault();
-        move(to);
-      }}
-    >
-      {headed ? (
-        <div className="code-list-header" style={{ minWidth: tableWidth }}>
-          {columns.map((column) => (
-            <span key={column.title} className="code-list-title">
-              {column.title}
-            </span>
-          ))}
-        </div>
-      ) : null}
-      <div
-        className="code-navigator-spacer"
-        style={{ height: count * NAVIGATOR_ROW, minWidth: tableWidth }}
-      >
-        {Array.from({ length: last - first }, (_, offset) => {
-          const row = first + offset;
-          const entry =
-            list === "postCodes" ? artifact.postCodes[state.listedPostCodes[row] ?? -1] : undefined;
-          // A POST row says on hover where and how its code is sent; a string, its whole text.
-          const detail = entry === undefined ? undefined : postCodeDetail(model, entry);
-          return (
-            // biome-ignore lint/a11y/useKeyWithClickEvents: the list takes the arrows itself
-            <div
-              key={row}
-              className="code-navigator-row code-list-row"
-              role="option"
-              tabIndex={-1}
-              aria-selected={chosen === row}
-              data-selected={chosen === row ? "" : undefined}
-              style={{ top: row * NAVIGATOR_ROW }}
-              title={detail}
-              onClick={() => move(row)}
-            >
-              {columns.map((column) => {
-                const cell = column.cell(row);
-                return (
-                  <span
-                    key={column.title}
-                    className="code-list-cell"
-                    title={
-                      column.fills && list === "strings" && cell.text !== "" ? cell.text : undefined
-                    }
-                    data-code={cell.code === true || column.code ? "" : undefined}
-                    data-quiet={cell.quiet === true ? "" : undefined}
-                  >
-                    {cell.text}
-                  </span>
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 /**
  * The counter beside the ASM/C switch: "3 of 12" and the two arrows, while a name is highlighted

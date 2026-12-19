@@ -978,6 +978,12 @@ export function HexPane({
     return () => observer.disconnect();
   }, [drawNow, applyViewport, paneId, keepingGlide]);
 
+  // Who is told of a selection: read when the selection changes, so that a new function from a
+  // render of the parent — a panel raised, a pane activated — is not itself a change of selection
+  // reported again to whoever acts on one (a Code panel choosing the instruction under it).
+  const selectionListener = useRef(onSelectionChanged);
+  selectionListener.current = onSelectionChanged;
+
   // Selection changes from anywhere — a click, a key, an edit's clamp.
   useEffect(() => {
     const apply = () => {
@@ -992,12 +998,12 @@ export function HexPane({
       // only where this component's own keys changed it.
       setMode(typing.modeLabel);
       setRegion(typing.inputRegion);
-      onSelectionChanged?.({ start: current.start, end: current.end });
+      selectionListener.current?.({ start: current.start, end: current.end });
       scheduleDraw();
     };
     apply();
     return doc.onSelectionChanged(apply);
-  }, [doc, scheduleDraw, onSelectionChanged, typing]);
+  }, [doc, scheduleDraw, typing]);
 
   // The pieces and the links they carry, which is what the baseline's spans
   // are built from. Read here rather than where the tints use it, because the

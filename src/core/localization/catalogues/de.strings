@@ -2150,6 +2150,11 @@
 "Constants" = "Konstanten";
 "Decompiler only" = "Nur Dekompiler";
 "EDK2" = "EDK2";
+"AMD" = "AMD";
+"Intel" = "Intel";
+"ITE" = "ITE";
+"RT" = "RT";
+"LIB" = "LIB";
 "Fully reviewed" = "Vollständig analysiert";
 "Gather the module's code into the groups the review made" = "Den Code des Moduls in den Gruppen der Analyse zusammenfassen";
 "Hide calls" = "Aufrufe einklappen";

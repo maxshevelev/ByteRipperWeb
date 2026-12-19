@@ -138,6 +138,14 @@
   --nav-mark-orange: #ff9500;
   --nav-mark-purple: #af52de;
   --nav-mark-indigo: #5856d6;
+  --nav-mark-red: #ff3b30;
+  --nav-mark-gray: #8e8e93;
+  --nav-mark-teal: #30b0c7;
+  /* The code navigator's ground, the window's own (`windowBackgroundColor`), and its selection
+     while another part of the window has the keyboard
+     (`unemphasizedSelectedContentBackgroundColor`). */
+  --window-background: #ececee;
+  --selection-unemphasized: #dcdcdf;
   /* The code's colours, Xcode's Default (Light) source colours (CodeColors). */
   --code-keyword: #9b2393;
   --code-type: #3900a0;
@@ -261,6 +269,11 @@
     --nav-mark-orange: #ff9f0a;
     --nav-mark-purple: #bf5af2;
     --nav-mark-indigo: #5e5ce6;
+    --nav-mark-red: #ff453a;
+    --nav-mark-gray: #98989d;
+    --nav-mark-teal: #40c8e0;
+    --window-background: #2a2a2e;
+    --selection-unemphasized: #404046;
     /* Xcode's Default (Dark) source colours. */
     --code-keyword: #fc5fa3;
     --code-type: #d0a8ff;
@@ -374,6 +387,11 @@
   --nav-mark-orange: #ff9f0a;
   --nav-mark-purple: #bf5af2;
   --nav-mark-indigo: #5e5ce6;
+  --nav-mark-red: #ff453a;
+  --nav-mark-gray: #98989d;
+  --nav-mark-teal: #40c8e0;
+  --window-background: #2a2a2e;
+  --selection-unemphasized: #404046;
   --code-keyword: #fc5fa3;
   --code-type: #d0a8ff;
   --code-global: #41a1c0;
