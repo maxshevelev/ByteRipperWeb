@@ -42,9 +42,6 @@
      rather than as a second copy of its value, so a mark on another ground can
      say so and neither can drift from the other. */
   --knockout: var(--surface);
-  /* What dims the panes under a raised panel: enough to say they are behind it, little enough to
-     read them through it. Darker in the dark theme, where a light dim would lift the panes. */
-  --scrim: rgb(0 0 0 / 0.15);
   /* A folded pill in the dock: a white card laid on it. */
   --pill-folded: #ffffff;
 
@@ -212,7 +209,6 @@
     --accent-ink: #16121c;
     --focus-ring: #6aa9e9;
     --knockout: var(--surface);
-    --scrim: rgb(0 0 0 / 0.4);
     --pill-folded: #4d4d4d;
 
     --byte-text: #ececee;
@@ -330,7 +326,6 @@
   --accent-ink: #16121c;
   --focus-ring: #6aa9e9;
   --knockout: var(--surface);
-  --scrim: rgb(0 0 0 / 0.4);
   --pill-folded: #4d4d4d;
 
   --byte-text: #ececee;

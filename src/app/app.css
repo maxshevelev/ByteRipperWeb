@@ -6281,18 +6281,18 @@ button.uefi-title {
   z-index: 10;
   display: grid;
   /* The panel sits on the host's bottom edge, which is the dock's top edge, and stands in from
-     the panes on either side (FragmentPanelLayout.sideInset): the margin, with the panes dimmed
-     through it, is what says it lies over them. A quarter of the width at most. */
+     the panes on either side (FragmentPanelLayout.sideInset): the margin, with the panel's
+     shadow falling into it, is what says it lies over them. A quarter of the width at most. */
   align-items: end;
   padding: 0 min(16px, 25%);
   min-height: 0;
-  /* The scrim: the panes behind dimmed, fading in as the panel rises and out as it folds. */
-  background: var(--scrim);
-  animation: fragment-scrim-in 0.3s ease-out;
-  transition: background-color 0.24s ease-out;
-  /* Upstream's host clips: nothing of a panel is drawn outside the area it
-     covers. */
-  overflow: hidden;
+  /* No scrim: the panes behind keep their own colour (the owner's decision, 2026-12-19).
+     Dimmed, the band at the top of the page met the selected tab of the shell's strip, which
+     no shade reaches, at a hard edge; the panel's shadow alone says it lies over them.
+     @upstream-differs upstream dims the panes behind (FragmentPanelView.scrimOpacity). */
+  /* Upstream's host clips: nothing of a panel is drawn below the dock's edge, so it rises out
+     of it. Only the bottom edge, though — the shadow goes on over the top and the sides. */
+  clip-path: inset(-32px -32px 0 -32px);
 }
 
 .fragment-panel {
@@ -6313,23 +6313,6 @@ button.uefi-title {
   background: var(--surface);
   /* Cast upward, onto the file the part came out of. */
   box-shadow: 0 -2px 16px rgb(0 0 0 / 0.35);
-}
-
-.fragment-panel-host[data-folding] {
-  background: transparent;
-}
-
-@keyframes fragment-scrim-in {
-  from {
-    background-color: transparent;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fragment-panel-host {
-    animation: none;
-    transition: none;
-  }
 }
 
 /* The window's own placement is the window's: inside a panel the three take the
