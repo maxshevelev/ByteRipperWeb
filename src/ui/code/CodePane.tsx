@@ -77,13 +77,12 @@ import {
   lineSegments,
   lineStarts,
 } from "@/ui/code/codeText";
+import { rowsToDraw, useScrollWindow } from "@/ui/code/scrollWindow";
 import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
 
 /** A line of the C, and a row of the listing. */
 const CODE_LINE = 17;
-/** Rows drawn beyond the edges of what is on screen, so a scroll does not show a gap. */
-const OVERSCAN = 12;
 /**
  * The bytes' height under the code.
  *
@@ -1043,20 +1042,6 @@ function OccurrenceBar({ controller }: { readonly controller: CodePaneController
   );
 }
 
-/** Keeps a scroller's height in step with its box. */
-function useHeight(element: React.RefObject<HTMLElement | null>): number {
-  const [height, setHeight] = useState(400);
-  useLayoutEffect(() => {
-    const box = element.current;
-    if (box === null) return;
-    setHeight(box.clientHeight);
-    const observer = new ResizeObserver(() => setHeight(box.clientHeight));
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [element]);
-  return height;
-}
-
 /** Brings line `line` into view in a scroller of lines `CODE_LINE` high. */
 function revealLine(element: HTMLElement, line: number): void {
   const top = line * CODE_LINE;
@@ -1168,8 +1153,7 @@ function CodeCText({
   readonly version: number;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const height = useHeight(scroller);
-  const [scrollTop, setScrollTop] = useState(0);
+  const { scrollTop, height, setScrollTop, onScroll } = useScrollWindow(scroller);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the text changes with the version
   const shown = useMemo(() => controller.cText(), [controller, version]);
   const text = shown.text;
@@ -1312,8 +1296,14 @@ function CodeCText({
   if (shown.kind === "message") {
     return <div className="code-message">{text}</div>;
   }
-  const first = Math.max(0, Math.floor(scrollTop / CODE_LINE) - OVERSCAN);
-  const last = Math.min(starts.length, Math.ceil((scrollTop + height) / CODE_LINE) + OVERSCAN);
+  const { first, last } = rowsToDraw(scrollTop, height, CODE_LINE, starts.length);
+  // Only what touches the lines drawn, so a long function costs a scroll no more than a short one.
+  const from = starts[first] ?? text.length;
+  const to = starts[last] ?? text.length;
+  const touches = (range: { readonly start: number; readonly length: number }) =>
+    range.start < to && range.start + range.length > from;
+  const drawnTokens = tokens.filter(touches);
+  const drawnMarks = marks.filter(touches);
   // A click on a name highlights it; with ⌘ or Ctrl it goes where the name leads; a name that
   // explains itself opens what it stands for.
   const press = (segment: CodeSegment, event: React.MouseEvent) => {
@@ -1372,7 +1362,7 @@ function CodeCText({
       // The C takes the keyboard, so ⌘[ and ⌘] reach the pane.
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the code is read with the keyboard
       tabIndex={0}
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onScroll={onScroll}
       onKeyDown={onKeyDown}
       onMouseDown={(event) => {
         down.current = {
@@ -1410,7 +1400,7 @@ function CodeCText({
               style={{ top: line * CODE_LINE }}
             >
               <Segments
-                segments={lineSegments(text, start, end, tokens, marks, true)}
+                segments={lineSegments(text, start, end, drawnTokens, drawnMarks, true)}
                 onPress={press}
                 onMenu={menuAt}
               />
@@ -1438,8 +1428,7 @@ function CodeListing({
   readonly version: number;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const height = useHeight(scroller);
-  const [scrollTop, setScrollTop] = useState(0);
+  const { scrollTop, height, setScrollTop, onScroll } = useScrollWindow(scroller);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
   const rows = useMemo(() => controller.listing(), [controller, version]);
   const selectedRow = controller.state.selectedRow;
@@ -1486,8 +1475,7 @@ function CodeListing({
     move(to);
   };
 
-  const first = Math.max(0, Math.floor(scrollTop / CODE_LINE) - OVERSCAN);
-  const last = Math.min(rows.length, Math.ceil((scrollTop + height) / CODE_LINE) + OVERSCAN);
+  const { first, last } = rowsToDraw(scrollTop, height, CODE_LINE, rows.length);
   return (
     // help: panel.code.current-line
     <div
@@ -1497,7 +1485,7 @@ function CodeListing({
       aria-label={L("Instructions")}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onScroll={onScroll}
       onMouseDown={(event) => {
         down.current = { x: event.clientX, y: event.clientY, selection: undefined };
       }}

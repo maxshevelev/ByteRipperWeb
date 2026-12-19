@@ -5,9 +5,9 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
 } from "react";
 import type { NavigatorMarkSpec, NavigatorSymbol } from "@/ui/code/codeNavigatorMarks";
+import { rowsToDraw, useScrollWindow } from "@/ui/code/scrollWindow";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
 
@@ -23,8 +23,6 @@ import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/
 
 /** A row's height: the navigator's. */
 export const NAVIGATOR_ROW = 19;
-/** Rows drawn past either edge of the list, so a scroll does not show them arriving. */
-const OVERSCAN = 12;
 
 /**
  * The room the chevron and its gap take before a row's mark.
@@ -335,20 +333,10 @@ export function CodeNavigatorTable({
   const ownScroller = useRef<HTMLDivElement>(null);
   const scroller = scrollerRef ?? ownScroller;
   const spacer = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [height, setHeight] = useState(400);
+  const { scrollTop, height, onScroll } = useScrollWindow(scroller);
   const motion = useTreeMotion(rows, navigatorRowKey, spacer, NAVIGATOR_ROW, scroller);
   const headed = columns !== undefined && columns.length > 0;
   const header = headed ? NAVIGATOR_ROW : 0;
-
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (element === null) return;
-    setHeight(element.clientHeight);
-    const observer = new ResizeObserver(() => setHeight(element.clientHeight));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [scroller]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: on another row, not on a scroll
   useLayoutEffect(() => {
@@ -364,8 +352,7 @@ export function CodeNavigatorTable({
   if (rows.length === 0 && empty !== undefined) {
     return <div className="code-navigator-empty">{empty}</div>;
   }
-  const first = Math.max(0, Math.floor(scrollTop / NAVIGATOR_ROW) - OVERSCAN);
-  const last = Math.min(rows.length, Math.ceil((scrollTop + height) / NAVIGATOR_ROW) + OVERSCAN);
+  const { first, last } = rowsToDraw(scrollTop, height, NAVIGATOR_ROW, rows.length);
   const template = headed
     ? columns
         .map((column) => (column.width === undefined ? "minmax(0, 1fr)" : `${column.width}px`))
@@ -386,7 +373,7 @@ export function CodeNavigatorTable({
       style={
         template === undefined ? undefined : ({ "--code-nav-columns": template } as CSSProperties)
       }
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onScroll={onScroll}
       onCopy={onCopy}
       onKeyDown={(event) => {
         if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
