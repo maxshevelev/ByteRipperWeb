@@ -2281,3 +2281,11 @@
 "optional" = "optional";
 "reinstalls" = "installiert neu";
 "required" = "erforderlich";
+
+/* The Code panel's code index, the module's other code and the dump bar's work line (CodePaneView+Index, CodePaneView+Nodes, M14 stage 8e3a, G141), copied word for word from upstream. */
+"Loading index…" = "Index wird geladen…";
+"Reading all functions…" = "Alle Funktionen werden gelesen…";
+"No code index: the analysis server is older than this app." = "Kein Code-Index: Der Analyseserver ist älter als diese App.";
+"No code index: the analysis server and this app are of different versions. Update the older of the two." = "Kein Code-Index: Analyseserver und App haben unterschiedliche Versionen. Aktualisieren Sie die ältere der beiden.";
+"The code index could not be read: %1$@" = "Der Code-Index konnte nicht gelesen werden: %1$@";
+"Other variables" = "Weitere Variablen";

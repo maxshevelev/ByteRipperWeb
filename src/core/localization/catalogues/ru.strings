@@ -2280,3 +2280,11 @@
 "optional" = "необязательно";
 "reinstalls" = "переустанавливает";
 "required" = "обязательно";
+
+/* The Code panel's code index, the module's other code and the dump bar's work line (CodePaneView+Index, CodePaneView+Nodes, M14 stage 8e3a, G141), copied word for word from upstream. */
+"Loading index…" = "Загрузка индекса…";
+"Reading all functions…" = "Чтение всех функций…";
+"No code index: the analysis server is older than this app." = "Нет индекса кода: сервер анализа старше этой версии приложения.";
+"No code index: the analysis server and this app are of different versions. Update the older of the two." = "Индекса кода нет: версии сервера анализа и приложения различаются. Обновите то из них, у которого версия более ранняя.";
+"The code index could not be read: %1$@" = "Не удалось прочитать индекс кода: %1$@";
+"Other variables" = "Прочие переменные";

@@ -250,6 +250,10 @@ export function CodePane({
   const [navigatorWidth, setNavigatorWidth] = useState(keptNavigatorWidth);
   const [showsDump, setShowsDump] = useState(true);
   const fn = controller.selectedFunction;
+  const node =
+    controller.state.node === undefined
+      ? undefined
+      : controller.state.nodes.nodes[controller.state.node];
   // A pane taken away is no longer the menus' target.
   useEffect(() => () => setFocusedCodePane(undefined, controller), [controller]);
 
@@ -294,18 +298,23 @@ export function CodePane({
           </div>
         ) : null}
         <div className="code-header">
-          <span
-            className="code-title"
-            data-placeholder={
-              fn !== undefined && CodeFunction.hasPlaceholderName(fn) ? "" : undefined
-            }
-          >
-            {fn === undefined
-              ? ""
-              : fn.name === ""
-                ? controller.model.displayAddress(fn.entry)
-                : fn.name}
-          </span>
+          {/* A node on screen is named as its row is. */}
+          {node !== undefined ? (
+            <span className="code-title">{CodePaneController.shownName(node)}</span>
+          ) : (
+            <span
+              className="code-title"
+              data-placeholder={
+                fn !== undefined && CodeFunction.hasPlaceholderName(fn) ? "" : undefined
+              }
+            >
+              {fn === undefined
+                ? ""
+                : fn.name === ""
+                  ? controller.model.displayAddress(fn.entry)
+                  : fn.name}
+            </span>
+          )}
           <div className="code-mode">
             {[false, true].map((showsC) => (
               <button
@@ -352,9 +361,10 @@ export function CodePane({
           )}
         </div>
         <div className="code-dump-bar">
-          <span className="code-dump-bar-work">
-            {controller.isReading ? L("Reading the function…") : ""}
-          </span>
+          {/* help: panel.code.work */}
+          {/* What the reader is waiting for, on the bar's left: a strip, and its words; what went
+              wrong, in red, while nothing is under way. */}
+          <DumpBarWork controller={controller} />
           <button
             type="button"
             className="code-dump-button"
@@ -847,7 +857,7 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
         cell = {
           indent: DISCLOSURE_ROOM,
           mark: node === undefined ? undefined : CodeNavigatorIcon.node(node.kind, node.level),
-          text: node?.name ?? "",
+          text: node === undefined ? "" : CodePaneController.shownName(node),
           quiet: node?.level === "decompiled",
         };
         address = node?.address === undefined ? undefined : model.displayAddress(node.address);
@@ -1039,6 +1049,45 @@ function OccurrenceBar({ controller }: { readonly controller: CodePaneController
         </svg>
       </button>
     </div>
+  );
+}
+
+/**
+ * The left of the dump bar: the work in front — a strip that fills as it goes, or moves while how
+ * far it has got is not known — and its words; else what went wrong, in red.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.workBar
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.workLabel
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.problemLabel
+ */
+function DumpBarWork({ controller }: { readonly controller: CodePaneController }) {
+  const work = controller.shownWork;
+  if (work !== undefined) {
+    return (
+      <span className="code-dump-bar-work">
+        <span
+          className="code-work-strip"
+          role="progressbar"
+          aria-label={work.words}
+          aria-valuemin={work.fraction === undefined ? undefined : 0}
+          aria-valuemax={work.fraction === undefined ? undefined : 100}
+          aria-valuenow={work.fraction === undefined ? undefined : Math.round(work.fraction * 100)}
+          data-indeterminate={work.fraction === undefined ? "" : undefined}
+        >
+          <span
+            className="code-work-fill"
+            style={work.fraction === undefined ? undefined : { width: `${work.fraction * 100}%` }}
+          />
+        </span>
+        <span className="code-work-words">{work.words}</span>
+      </span>
+    );
+  }
+  const problem = controller.shownProblem;
+  return (
+    <span className="code-dump-bar-work" data-problem={problem === undefined ? undefined : ""}>
+      {problem === undefined ? null : <span title={problem}>{problem}</span>}
+    </span>
   );
 }
 

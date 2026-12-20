@@ -1,9 +1,5 @@
 import { deriveProfile } from "@/core/codeAnalysis/analysisProfileModule";
-import {
-  CodeAddress,
-  type CodeArtifact,
-  type CodeFunction,
-} from "@/core/codeAnalysis/codeArtifact";
+import { CodeAddress, type CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import {
   type CodeExplanation,
   explanationOfC,
@@ -12,22 +8,26 @@ import {
   fieldAtC,
   widthOfType,
 } from "@/core/codeAnalysis/codeExplanation";
+import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import type { CodeModel, ModuleRange } from "@/core/codeAnalysis/codeModel";
-import { CodeNodes } from "@/core/codeAnalysis/codeNodes";
+import { type CodeNode, CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import {
   type CodeLink,
   type CodeToken,
   type CodeTokenKind,
   cTokens,
+  lexC,
   listingRow,
 } from "@/core/codeAnalysis/codeSyntax";
+import { CodeUsageNames, type CodeUsagePart, CodeUsages } from "@/core/codeAnalysis/codeUsages";
 import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import type { FindRange, SearchDirection } from "@/core/find/findContent";
 import { TextFindContent, textFindIndexer } from "@/core/find/textFindContent";
 import { L } from "@/core/localization/localization";
 import type { CodeScreenState } from "@/core/workspace/workspace";
+import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
 import { DependencyOutline } from "@/tools/dependencyOutline";
 import { CodeInterfacesOutline, type InterfacesGroup } from "@/ui/code/codeInterfacesOutline";
 import {
@@ -66,6 +66,8 @@ export interface CodePlace {
   /** The range in the C flashed on the way back, and the function's C it is a range of. */
   readonly cMark?: CRange | undefined;
   readonly cText?: string | undefined;
+  /** The node whose C was on screen there; undefined for the function's. */
+  readonly node?: number | undefined;
 }
 
 /**
@@ -308,6 +310,8 @@ export class CodePaneController {
   /** The pane is gone: what its reads answer is let go. */
   dispose(): void {
     this.finder.cancel();
+    // A closed pane reads no more of the index (upstream's view is simply let go).
+    if (this.indexing !== undefined) this.indexing.cancelled = true;
     this.disposed = true;
     this.listeners.clear();
   }
@@ -366,9 +370,14 @@ export class CodePaneController {
    * The selected function's C, with its tokens; or what stands in for it.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateC
-   * @upstream-differs no annotations over the C (G142), no node's C (G141)
+   * @upstream-differs no annotations over the C (G142)
    */
   cText(): CText {
+    // help: panel.code.nodes
+    if (this.state.node !== undefined) {
+      const shown = this.nodeText(this.state.node);
+      if (shown !== undefined) return shown;
+    }
     const index = this.state.function;
     if (index !== undefined && this.model.isPending(index)) {
       return {
@@ -433,6 +442,18 @@ export class CodePaneController {
     this.cSelection = undefined;
     this.lastFlash = undefined;
     this.readingForInterfaces = false;
+    // Whatever was under way was for the reading before.
+    this.works = [];
+    this.updateWorkLine();
+    // The index was the reading's before: the next is asked for when the source is given again
+    // (`indexSource`). Its parts stay — a function this revision did not change reads the same
+    // object.
+    if (this.indexing !== undefined) this.indexing.cancelled = true;
+    this.indexing = undefined;
+    this.nextIndexSource = undefined;
+    this.indexed = undefined;
+    this.indexProblem = undefined;
+    this.waitingForIndex = [];
     // What is open over the old code is about the old code.
     this.popover = undefined;
     this.explainedInC = undefined;
@@ -880,7 +901,6 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.selectNavigatorRow
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.clickedChosenFunction
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableViewSelectionDidChange
-   * @upstream-differs a node's row waits for the node's C (G141)
    */
   chooseRow(row: number): void {
     const item = this.state.functionRow(row);
@@ -913,6 +933,11 @@ export class CodePaneController {
         }
         this.state.chooseCallPlace(row);
         this.jump(false, () => this.selectFunction(index));
+        return;
+      }
+      case "node": {
+        const node = item.index;
+        this.jump(false, () => this.selectNode(node));
         return;
       }
       default:
@@ -959,7 +984,14 @@ export class CodePaneController {
    */
   get chosenRows(): readonly number[] {
     const heading = this.chosenHeadingRow;
-    return heading === undefined ? this.state.selectedFunctionRows : [heading];
+    if (heading !== undefined) return [heading];
+    // A node on screen keeps its own row chosen.
+    const node = this.state.node;
+    if (this.state.list === "functions" && node !== undefined) {
+      const row = this.state.rowOfNode(node);
+      return row === undefined ? [] : [row];
+    }
+    return this.state.selectedFunctionRows;
   }
 
   /**
@@ -1289,6 +1321,7 @@ export class CodePaneController {
       line: this.state.line,
       cMark: this.leavingCMark,
       cText: this.leavingCMark === undefined ? undefined : this.model.functions[fn]?.c,
+      node: this.state.node,
     };
   }
 
@@ -1313,7 +1346,11 @@ export class CodePaneController {
     if (place === undefined) return;
     const moved = this.navigation.move(
       place,
-      (here, there) => !even && here.function === there.function && here.line === there.line
+      (here, there) =>
+        !even &&
+        here.function === there.function &&
+        here.line === there.line &&
+        here.node === there.node
     );
     if (moved) this.changed();
   }
@@ -1367,6 +1404,10 @@ export class CodePaneController {
     if (place.line !== undefined && this.model.lines[place.line] !== undefined) {
       this.select(place.line);
       this.notifyInstruction();
+    }
+    if (place.node !== undefined) {
+      this.selectNode(place.node);
+      return;
     }
     // A place's mark is a range of the C it was taken from: in any other text it would select
     // whatever came to stand there.
@@ -1638,10 +1679,14 @@ export class CodePaneController {
             })
           );
     const generation = this.readingGeneration;
+    const work = this.beginWork(
+      entries === undefined ? L("Reading all functions…") : L("Reading the function…")
+    );
     this.changed();
     return load(entries)
       .catch(() => undefined)
       .then((read) => {
+        this.endWork(work);
         // Read for the reading before: its functions are not this one's.
         if (this.disposed || this.readingGeneration !== generation) return;
         for (const each of toRead) this.functionsBeingRead.delete(each);
@@ -1664,9 +1709,426 @@ export class CodePaneController {
       });
   }
 
-  /** Whether a read of the store is under way: the dump bar says so. */
+  /** Whether a read of functions' code is under way. */
   get isReading(): boolean {
     return this.functionsBeingRead.size > 0;
+  }
+
+  // MARK: - What is under way, and what went wrong, in the dump bar
+
+  /** The works under way, the last begun in front. */
+  private works: { readonly id: number; readonly words: string; fraction?: number }[] = [];
+  private worksBegun = 0;
+  /** Whether the work line is up: it comes a moment after the work, so a quick one never shows. */
+  private workLineUp = false;
+  private workReveal: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * How long a work runs before the bar says so, in milliseconds.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.workShownAfter
+   */
+  workShownAfter = 300;
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.beginWork */
+  private beginWork(words: string): number {
+    this.worksBegun += 1;
+    this.works.push({ id: this.worksBegun, words });
+    this.updateWorkLine();
+    return this.worksBegun;
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.endWork */
+  private endWork(id: number): void {
+    this.works = this.works.filter((work) => work.id !== id);
+    this.updateWorkLine();
+  }
+
+  /**
+   * How far work `id` has got, 0…1: its bar shows it while it is the work in front.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setWorkFraction
+   */
+  private setWorkFraction(id: number, fraction: number): void {
+    const work = this.works.find((each) => each.id === id);
+    if (work === undefined) return;
+    work.fraction = Math.min(Math.max(fraction, 0), 1);
+    this.changed();
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateWorkLine */
+  private updateWorkLine(): void {
+    if (this.works.length === 0) {
+      if (this.workReveal !== undefined) clearTimeout(this.workReveal);
+      this.workReveal = undefined;
+      this.workLineUp = false;
+      this.changed();
+      return;
+    }
+    if (this.workLineUp || this.workReveal !== undefined) {
+      this.changed();
+      return;
+    }
+    if (this.workShownAfter <= 0) {
+      this.workLineUp = true;
+      this.changed();
+      return;
+    }
+    this.workReveal = setTimeout(() => {
+      this.workReveal = undefined;
+      if (this.disposed || this.works.length === 0) return;
+      this.workLineUp = true;
+      this.changed();
+    }, this.workShownAfter);
+  }
+
+  /**
+   * What the dump bar says is under way — its words, and how far it has got when that is known —
+   * while it says anything.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.shownWork
+   */
+  get shownWork(): { readonly words: string; readonly fraction?: number } | undefined {
+    const work = this.works.at(-1);
+    if (!this.workLineUp || work === undefined) return undefined;
+    return work.fraction === undefined
+      ? { words: work.words }
+      : { words: work.words, fraction: work.fraction };
+  }
+
+  /**
+   * What the dump bar says went wrong, while no work has its place.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.shownProblem
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateProblemLine
+   * @upstream-differs only the index's problem: the revisions' and the analysis's come with the
+   * revisions (8h)
+   */
+  get shownProblem(): string | undefined {
+    return this.workLineUp ? undefined : this.indexProblem;
+  }
+
+  // MARK: - The code index
+
+  /**
+   * How many functions' usages one request asks for: the bar moves between them.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.indexBatch
+   */
+  static readonly indexBatch = 64;
+  private indexSourceGiven: CodeIndexSource | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.indexing */
+  private indexing: { cancelled: boolean } | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.nextIndexSource */
+  private nextIndexSource: CodeIndexSource | undefined;
+  /**
+   * The index taken in: its record, every usage, and the module's own names.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.indexed
+   */
+  private indexed:
+    | {
+        readonly record: CodeIndexRecord;
+        readonly usages: CodeUsages;
+        readonly names: CodeUsageNames;
+      }
+    | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.indexProblem */
+  indexProblem: string | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.waitingForIndex */
+  private waitingForIndex: (() => void)[] = [];
+  /**
+   * Functions' usages read before, by the objects' names: a new revision reads only what it
+   * changed.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.indexParts
+   */
+  private indexParts = new Map<string, CodeUsagePart>();
+
+  /**
+   * Where the pane reads its reading's code index; given, it is read.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.indexSource
+   */
+  get indexSource(): CodeIndexSource | undefined {
+    return this.indexSourceGiven;
+  }
+
+  set indexSource(source: CodeIndexSource | undefined) {
+    this.indexSourceGiven = source;
+    this.startIndexing();
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.isIndexing */
+  get isIndexing(): boolean {
+    return this.indexing !== undefined;
+  }
+
+  /**
+   * Reads the index of the reading on screen; one being read for the reading before is let go.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.startIndexing
+   */
+  private startIndexing(): void {
+    if (this.indexing !== undefined) this.indexing.cancelled = true;
+    this.indexing = undefined;
+    this.nextIndexSource = undefined;
+    const source = this.indexSourceGiven;
+    if (source === undefined) return;
+    const generation = this.readingGeneration;
+    const artifact = this.manifest.artifact.sha256;
+    const module = this.manifest.module.sha256;
+    const known = this.indexParts;
+    const work = this.beginWork(L("Loading index…"));
+    // A bar from the start, not a spinner: how much of the index is in.
+    this.setWorkFraction(work, 0);
+    this.indexProblem = undefined;
+    const task = { cancelled: false };
+    this.indexing = task;
+    const read = async () => {
+      const record = await source.record(artifact, module);
+      const nodes = await source.nodes(record);
+      const named = new Set(record.functions.map((fn) => fn.usages.hex));
+      const parts = new Map([...known].filter(([name]) => named.has(name)));
+      const missing = [
+        ...new Map(record.functions.map((fn) => [fn.usages.hex, fn.usages])).values(),
+      ].filter((name) => !parts.has(name.hex));
+      const total = missing.length + 1;
+      this.setWorkFraction(work, 1 / total);
+      let done = 0;
+      while (done < missing.length) {
+        if (task.cancelled) throw new Error("cancelled");
+        const batch = missing.slice(done, done + CodePaneController.indexBatch);
+        for (const [name, part] of await source.parts(batch)) parts.set(name, part);
+        done += batch.length;
+        this.setWorkFraction(work, (done + 1) / total);
+      }
+      return { record, nodes, parts };
+    };
+    void read().then(
+      ({ record, nodes, parts }) => {
+        this.endWork(work);
+        if (task.cancelled || this.disposed || this.readingGeneration !== generation) return;
+        const usages = new CodeUsages();
+        usages.addNodesPart(nodes.usages);
+        for (const fn of record.functions) {
+          const part = parts.get(fn.usages.hex);
+          if (part !== undefined) usages.addPart(part, fn.entry);
+        }
+        this.indexing = undefined;
+        this.nextIndexSource = undefined;
+        this.indexParts = parts;
+        this.takeIndex(record, nodes.nodes, usages);
+      },
+      (error: unknown) => {
+        this.endWork(work);
+        if (task.cancelled || this.disposed || this.readingGeneration !== generation) return;
+        this.indexing = undefined;
+        // The server came back while this reading was failing: the moves that wait go on
+        // waiting.
+        const next = this.nextIndexSource;
+        if (next !== undefined) {
+          this.indexSource = next;
+          return;
+        }
+        // The words are the store's side's (`indexProblemWords`), said where the reason is known.
+        this.indexProblem =
+          error instanceof Error && error.message !== ""
+            ? error.message
+            : L("The code index could not be read: %1$@", String(error));
+        // A move that waited has nothing to go by: it is let go. Upstream beeps; a page has none.
+        this.waitingForIndex = [];
+        this.changed();
+      }
+    );
+  }
+
+  /**
+   * Reads the index from `source` if it could not be read before: the analysis server is
+   * connected now. One being read is left to finish, and is read again only if it fails; one
+   * taken in stays.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.readIndexAgain
+   */
+  readIndexAgain(source: CodeIndexSource): void {
+    if (this.indexing !== undefined) this.nextIndexSource = source;
+    else if (this.indexProblem !== undefined) this.indexSource = source;
+  }
+
+  /**
+   * Takes in an index: its nodes in the navigator, and the moves that waited for it made.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.takeIndex
+   * @upstream-differs no New on the nodes a revision changed, and no group in the header: they
+   * come with the revisions and the description (8g, 8h)
+   */
+  takeIndex(record: CodeIndexRecord, nodes: CodeNodes, usages: CodeUsages): void {
+    // Back and Forward name a node by its number in the list it was chosen from: the new list may
+    // number it otherwise.
+    const numbered = this.state.nodes.nodes;
+    this.state.setNodes(nodes);
+    this.navigation.renumber((place) => {
+      if (place.node === undefined) return place;
+      const old = numbered[place.node];
+      const found =
+        old === undefined
+          ? -1
+          : nodes.nodes.findIndex((node) => CodeNodes.key(node) === CodeNodes.key(old));
+      return { ...place, node: found < 0 ? undefined : found };
+    });
+    this.chosenHeading = undefined;
+    this.indexed = { record, usages, names: CodeUsageNames.of(this.artifact, nodes) };
+    this.changed();
+    const waiting = this.waitingForIndex;
+    this.waitingForIndex = [];
+    for (const move of waiting) move();
+  }
+
+  /**
+   * Runs `move` once the index is here: at once when it is, when it is read, or never when it
+   * cannot be — the problem line says why.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.whenIndexed
+   * @upstream-differs no beep when the index could not be read: a page has no system beep, and
+   * the dump bar already says why
+   */
+  whenIndexed(move: () => void): void {
+    if (
+      this.indexed !== undefined ||
+      (this.indexing === undefined && this.indexSourceGiven === undefined)
+    ) {
+      move();
+    } else if (this.indexing !== undefined) {
+      this.waitingForIndex.push(move);
+    }
+  }
+
+  /**
+   * The index of every usage: the code index's, or none while it is not here.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.usageIndex
+   */
+  usageIndex(): CodeUsages {
+    return this.indexed?.usages ?? new CodeUsages();
+  }
+
+  /**
+   * The module's own names a node's C may mention: its functions, its named globals, its types and
+   * its named constants.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.codeNames
+   */
+  codeNames(): CodeUsageNames {
+    return this.indexed?.names ?? CodeUsageNames.of(this.artifact, this.state.nodes);
+  }
+
+  /**
+   * The index made here, from the model's artifact and bytes, as the store makes it — for a test
+   * with no store.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.indexNowForTests
+   */
+  indexNowForTests(given?: CodeNodes): void {
+    const nodes = given ?? CodeNodes.withModuleBytes(this.artifact, this.model.moduleBytes);
+    const names = CodeUsageNames.of(this.artifact, nodes);
+    const usages = new CodeUsages();
+    usages.addNodes(nodes, names);
+    for (const fn of this.model.functions) {
+      if (!CodeFunction.codeIsPending(fn)) usages.addFunction(fn);
+    }
+    this.takeIndex(
+      {
+        version: 0,
+        artifact: this.manifest.artifact.sha256,
+        registry: "none",
+        functions: [],
+        nodes: this.manifest.artifact.sha256,
+      },
+      nodes,
+      usages
+    );
+  }
+
+  // MARK: - The module's other code
+
+  /**
+   * Shows a node's C in place of the function's. The listing stays on the function: a node has
+   * no instructions of its own.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.selectNode
+   * @upstream-differs no New mark to take and no record of it seen: they come with the revisions
+   * (8h)
+   */
+  selectNode(index: number): void {
+    if (this.state.nodes.nodes[index] === undefined) return;
+    this.chosenHeading = undefined;
+    // A node reached from outside the list — Back — may open its group: the rows change under
+    // the selection, and the list is drawn again with them.
+    this.state.selectNode(index);
+    this.cSelection = undefined;
+    this.currentOccurrence = undefined;
+    this.changed();
+  }
+
+  /**
+   * The selected node's C, coloured as the functions' C is: the module's own names the lexer
+   * does not know — its types, named globals and constants — are its tokens too.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.nodeText
+   * @upstream-differs no annotations over the C (G142)
+   */
+  private nodeText(index: number): CText | undefined {
+    const node = this.state.nodes.nodes[index];
+    if (node === undefined) return undefined;
+    const text = node.c;
+    const tokens = lexC(this.model, text);
+    tokens.push(...CodeNodes.registerTokens(this.state.nodes, text, tokens));
+    const names = this.codeNames();
+    const taken = new Set(tokens.map((token) => token.start));
+    const comments = CodeUsages.commentRanges(text);
+    for (const range of CodeUsages.identifierRanges(text)) {
+      if (taken.has(range.start)) continue;
+      if (comments.some((comment) => range.start >= comment.start && range.start < comment.end)) {
+        continue;
+      }
+      const name = text.slice(range.start, range.end);
+      const length = range.end - range.start;
+      const address = names.globals.get(name);
+      if (names.types.has(name)) {
+        tokens.push({ start: range.start, length, kind: "type" });
+      } else if (address !== undefined) {
+        tokens.push({ start: range.start, length, kind: "global", link: this.model.link(address) });
+      } else if (names.constants.has(name)) {
+        tokens.push({ start: range.start, length, kind: "constant" });
+      }
+    }
+    tokens.sort((a, b) => a.start - b.start);
+    return { kind: "code", text, tokens };
+  }
+
+  /**
+   * A node's name as the navigator shows it: the group of the variables no group took is named
+   * in the reader's language, with the number that keeps it apart from a review's group of the
+   * same name.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.shownName
+   */
+  static shownName(node: CodeNode): string {
+    // A review group's variables are shown under the group, which names them already: the node is
+    // its group's variables. The node keeps the group's name, which is what it is known by across
+    // revisions.
+    if (node.grouping === "review" && node.kind === "variable") return L("Variables");
+    if (node.grouping !== "rest") return node.name;
+    for (const [base, words] of [
+      ["Other variables", L("Other variables")],
+      ["Variables", L("Variables")],
+    ] as const) {
+      if (node.name === base) return words;
+      const rest = node.name.slice(base.length + 1);
+      if (node.name.startsWith(`${base} `) && /^-?\d+$/.test(rest)) {
+        return words + node.name.slice(base.length);
+      }
+    }
+    return node.name;
   }
 
   // MARK: - A name's occurrences

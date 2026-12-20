@@ -41,6 +41,19 @@ export interface CodeAnalysisBridge {
   }): Promise<Uint8Array>;
   /** The mirror's GUID registry, as the store writes it. */
   request(request: { readonly op: "guidRegistry" }): Promise<Uint8Array>;
+  /** The code index's record for an artifact of a module, as the store writes it. */
+  request(request: {
+    readonly op: "codeIndex";
+    readonly artifact: string;
+    readonly module: string;
+  }): Promise<Uint8Array>;
+  /** The nodes and their usages a record names (the record as JSON text). */
+  request(request: { readonly op: "codeIndexNodes"; readonly record: string }): Promise<Uint8Array>;
+  /** Functions' usages by the objects' names: a JSON object of each name's part. */
+  request(request: {
+    readonly op: "usageParts";
+    readonly names: readonly string[];
+  }): Promise<Uint8Array>;
   /** The text of the artifact a Code panel opens on: a cut artifact's skeleton, or the whole. */
   request(request: { readonly op: "artifact"; readonly digest: string }): Promise<Uint8Array>;
   /**

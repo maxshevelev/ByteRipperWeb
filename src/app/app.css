@@ -9143,9 +9143,63 @@ body[data-pulling-panel] * {
 .code-dump-bar-work {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.code-dump-bar-work > span:last-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+/* What went wrong reads in red (`problemLabel`). */
+.code-dump-bar-work[data-problem] {
+  color: var(--semantic-bad);
+}
+
+/* The strip of the work in front: 80 points wide, filled as far as it has got, or a moving band
+   while that is not known (`workBar`). */
+.code-work-strip {
+  position: relative;
+  flex: none;
+  width: 80px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.code-work-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.code-work-strip[data-indeterminate] .code-work-fill {
+  width: 30%;
+  animation: code-work-move 1.2s ease-in-out infinite;
+}
+
+@keyframes code-work-move {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-work-strip[data-indeterminate] .code-work-fill {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
 }
 
 .code-dump-button {

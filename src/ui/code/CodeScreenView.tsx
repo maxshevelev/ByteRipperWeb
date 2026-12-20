@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
+import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   type CodeScreen,
   codeScreenDependencies,
@@ -92,6 +93,9 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
       () => undefined
     );
   readCodeScreenFrom(screen, () => pane.record());
+  // The reading's code index, which the store made: read as soon as the reading is open.
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  pane.indexSource = codeAnalyses().codeIndex;
   panes.set(screen, pane);
   return pane;
 }
@@ -168,6 +172,21 @@ export function CodeScreenView({
       stop();
     };
   }, [controller, origin]);
+
+  // The analysis server back after the index could not be read: it is read again from it.
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  useEffect(() => {
+    if (controller === undefined) return;
+    // Upstream hears of the location only when its state changes; the store also says when the
+    // settings or a heartbeat came, so only a change into `connected` reads again.
+    let was = codeAnalysisStore.getSnapshot().status?.state.kind;
+    return codeAnalysisStore.subscribe(() => {
+      const now = codeAnalysisStore.getSnapshot().status?.state.kind;
+      const arrived = now === "connected" && was !== "connected";
+      was = now;
+      if (arrived) controller.readIndexAgain(codeAnalyses().codeIndex);
+    });
+  }, [controller]);
 
   // The panel's bar searches this pane's code while it is here.
   // @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.contentChanged

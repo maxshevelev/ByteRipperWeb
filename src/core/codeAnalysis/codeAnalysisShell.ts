@@ -8,10 +8,12 @@ import {
   type CodeAnalysisTokenStore,
 } from "@/core/codeAnalysis/codeAnalysisLocation";
 import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
-import { ContentStore } from "@/core/codeAnalysis/contentStore";
+import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
+import { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
+import { CodeIndexNodes, ContentStore } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
-import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
+import { type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 import { RemoteStoreFailure, type StoreTransport } from "@/core/codeAnalysis/remoteStore";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
@@ -172,6 +174,15 @@ export type CodeAnalysisRequest =
    * GUID, for a Code panel's Interfaces tab. An empty registry while there is no mirror.
    */
   | { readonly op: "guidRegistry" }
+  /**
+   * The code index's record for an artifact of a module (hex digests), as the store writes it. A
+   * failure is told in the words the Code panel's dump bar says it in (`indexProblemWords`).
+   */
+  | { readonly op: "codeIndex"; readonly artifact: string; readonly module: string }
+  /** The nodes and their usages the record given names (JSON text, as `codeIndex` answered it). */
+  | { readonly op: "codeIndexNodes"; readonly record: string }
+  /** Functions' usages by the objects' names (hex): a JSON object of each name's part. */
+  | { readonly op: "usageParts"; readonly names: readonly string[] }
   /**
    * The language the page draws in (`AppLanguage`): the reasons the client gives are said in it
    * from now on, and the state is told again in it.
@@ -354,6 +365,57 @@ export function codeAnalysisPublicError(error: unknown): string {
 }
 
 /**
+ * The words for an index that could not be read, as the Code panel's dump bar says them.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.indexProblemWords
+ * @upstream-differs said where the store is, which alone knows the reason: the page is told the
+ * words
+ */
+export function indexProblemWords(error: unknown): string {
+  if (error instanceof CodeAnalysisError && error.reason.kind === "objectMissing") {
+    return L("No code index: the analysis server is older than this app.");
+  }
+  if (error instanceof CodeAnalysisError && error.reason.kind === "indexVersion") {
+    return L(
+      "No code index: the analysis server and this app are of different versions. Update the older of the two."
+    );
+  }
+  return L("The code index could not be read: %1$@", codeAnalysisPublicError(error));
+}
+
+/** The answer to a question about a Code panel's index, asked of `mirror`. */
+async function indexAnswer(
+  mirror: ContentStore,
+  given: Record<string, unknown>
+): Promise<Uint8Array> {
+  switch (given.op) {
+    case "codeIndex": {
+      const record = await mirror.codeIndex(digestOf(given.artifact), digestOf(given.module));
+      return encodeUtf8(swiftJSONString(CodeIndexRecord.encode(record)));
+    }
+    case "codeIndexNodes": {
+      let record: CodeIndexRecord;
+      try {
+        if (typeof given.record !== "string") throw new Error();
+        record = CodeIndexRecord.decode(readJSON(encodeUtf8(given.record)), "$");
+      } catch {
+        throw new RequestRefused("Not an index record.");
+      }
+      return encodeUtf8(
+        swiftJSONString(CodeIndexNodes.encode(await mirror.codeIndexNodes(record)))
+      );
+    }
+    default: {
+      if (!Array.isArray(given.names)) throw new RequestRefused("Not a list of names.");
+      const parts = await mirror.functionUsageParts(given.names.map(digestOf));
+      const encoded: Record<string, Encoded> = {};
+      for (const [name, part] of parts) encoded[name] = CodeUsagePart.encode(part);
+      return encodeUtf8(swiftJSONString(encoded));
+    }
+  }
+}
+
+/**
  * Makes the app's one location over the shell's platform.
  *
  * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.shared
@@ -527,6 +589,20 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         const mirror = await store();
         const registry = mirror === undefined ? GuidRegistry.make() : await mirror.guidRegistry();
         return encodeUtf8(swiftJSONString(GuidRegistry.encode(registry)));
+      }
+      case "codeIndex":
+      case "codeIndexNodes":
+      case "usageParts": {
+        // A Code panel's index, read where the store is (G141). What went wrong is said here, in
+        // the panel's words: the page is told words, not the store's reasons.
+        try {
+          const mirror = await store();
+          if (mirror === undefined) throw noCopy();
+          return await indexAnswer(mirror, given);
+        } catch (error) {
+          if (error instanceof RequestRefused) throw error;
+          throw new RequestRefused(indexProblemWords(error));
+        }
       }
       case "restoreCode": {
         // A saved Code panel read again from the store as it is now (G139).

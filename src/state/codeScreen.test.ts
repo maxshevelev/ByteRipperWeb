@@ -90,6 +90,11 @@ function shell(
     artifact,
     functions: () => Promise.reject(new Error("not asked")),
     guidRegistry: () => Promise.reject(new Error("not asked")),
+    codeIndex: {
+      record: () => Promise.reject(new Error("not asked")),
+      nodes: () => Promise.reject(new Error("not asked")),
+      parts: () => Promise.reject(new Error("not asked")),
+    },
     // The main process's answer, from the store itself: the analysis under the saved key now.
     restore: async (saved) => {
       const manifest =

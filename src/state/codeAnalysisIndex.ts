@@ -1,11 +1,14 @@
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
+import { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
+import { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
-import { readArray, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
+import { readArray, readDictionary, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { AnalysisManifest, type SHA256Digest } from "@/core/codeAnalysis/models";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
-import { installCodeAnalyses } from "@/tools/codeAnalysisSource";
+import { type CodeIndexSource, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 
 /**
  * The index of the stored code analyses as the page holds it, handed to the tools
@@ -73,6 +76,37 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   };
   const guidRegistry = async (): Promise<GuidRegistry> =>
     GuidRegistry.decode(readJSON(await bridge.request({ op: "guidRegistry" })), "$");
+  // A Code panel's index, read where the store is; the main process says a failure in the words
+  // the dump bar shows.
+  const codeIndex: CodeIndexSource = {
+    record: async (artifact, module) =>
+      CodeIndexRecord.decode(
+        readJSON(
+          await bridge.request({ op: "codeIndex", artifact: artifact.hex, module: module.hex })
+        ),
+        "$"
+      ),
+    nodes: async (record) =>
+      CodeIndexNodes.decode(
+        readJSON(
+          await bridge.request({
+            op: "codeIndexNodes",
+            record: swiftJSONString(CodeIndexRecord.encode(record)),
+          })
+        ),
+        "$"
+      ),
+    parts: async (names) => {
+      const told = readJSON(
+        await bridge.request({ op: "usageParts", names: names.map((name) => name.hex) })
+      );
+      return new Map(
+        Object.entries(readDictionary(CodeUsagePart.decode)(told, "$")).map(
+          ([name, part]) => [name, part] as const
+        )
+      );
+    },
+  };
   const install = (index: CodeAnalysisIndex): void => {
     if (!life.alive) return;
     held = index;
@@ -84,6 +118,7 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       functions,
       restore,
       guidRegistry,
+      codeIndex,
     });
   };
   install(CodeAnalysisIndex.empty);

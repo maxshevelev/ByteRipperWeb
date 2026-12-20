@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import type { CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
+import type { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
+import type { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import type { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 
@@ -62,6 +65,42 @@ export interface CodeAnalyses {
    * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.guidRegistry
    */
   readonly guidRegistry: () => Promise<GuidRegistry>;
+  /**
+   * Where a Code panel reads its reading's code index: the store that holds the analysis made
+   * it, and the panel builds nothing of it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeIndexSource.swift#CodeIndexSource.store
+   * @upstream-differs asked of the app, which asks the shell's main process; the store keeps a
+   * module's bytes from the analyses it mirrors, so none are handed over
+   */
+  readonly codeIndex: CodeIndexSource;
+}
+
+/**
+ * Where a pane reads its reading's code index (`ContentStore+CodeIndex`). Each call may take a
+ * while — a mirror asks its server — and rejects with the words a dump bar says it in.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeIndexSource.swift#CodeIndexSource
+ */
+export interface CodeIndexSource {
+  /**
+   * The index's record for an artifact of the module.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeIndexSource.swift#CodeIndexSource.record
+   */
+  readonly record: (artifact: SHA256Digest, module: SHA256Digest) => Promise<CodeIndexRecord>;
+  /**
+   * The nodes and their usages a record names.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeIndexSource.swift#CodeIndexSource.nodes
+   */
+  readonly nodes: (record: CodeIndexRecord) => Promise<CodeIndexNodes>;
+  /**
+   * Functions' usages by the objects' names, all of them asked at once, by each name's hex.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeIndexSource.swift#CodeIndexSource.parts
+   */
+  readonly parts: (names: readonly SHA256Digest[]) => Promise<Map<string, CodeUsagePart>>;
 }
 
 const NONE: CodeAnalyses = {
@@ -72,6 +111,11 @@ const NONE: CodeAnalyses = {
   functions: () => Promise.reject(new Error("No code analyses are read here.")),
   restore: () => Promise.reject(new Error("No code analyses are read here.")),
   guidRegistry: () => Promise.resolve(GuidRegistry.make()),
+  codeIndex: {
+    record: () => Promise.reject(new Error("No code analyses are read here.")),
+    nodes: () => Promise.reject(new Error("No code analyses are read here.")),
+    parts: () => Promise.reject(new Error("No code analyses are read here.")),
+  },
 };
 
 let current: CodeAnalyses = NONE;
