@@ -263,7 +263,8 @@ describe("the Code panel's context menus", () => {
   // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.fill
   it("copies a function's name and switches the call tree's paths from a row", () => {
     const view = pane();
-    expect(view.rowMenu(0)).toEqual({ name: "FUN_00000220", paths: undefined });
+    expect(view.rowMenu(0)?.name).toBe("FUN_00000220");
+    expect(view.rowMenu(0)?.paths).toBeUndefined();
     expect(view.copyableFunctionName).toBe("FUN_00000220");
     view.setFunctionOrder("calls");
     const row = view.state.functionRow(0) === undefined ? -1 : 0;

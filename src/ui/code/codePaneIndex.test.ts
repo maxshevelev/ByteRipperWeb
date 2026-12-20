@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { indexProblemWords } from "@/core/codeAnalysis/codeAnalysisShell";
-import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
 import { type CodeNode, CodeNodes } from "@/core/codeAnalysis/codeNodes";
@@ -156,6 +156,22 @@ async function settled(view: CodePaneController): Promise<void> {
   }
 }
 
+const global = { kind: "global", address: new CodeAddress(0x80000n) } as const;
+
+/** The usages the tab lists: each category, its places and their lines. */
+const usageResults = (view: CodePaneController) =>
+  view.usageCategories.map((category) => ({
+    category: category.title,
+    places: category.groups.map((group) => ({
+      name: group.name,
+      lines: group.hits.map((hit) => hit.lineText),
+    })),
+  }));
+
+/** The badge and the name in place of the search field. */
+const usageToken = (view: CodePaneController) =>
+  view.usageName === undefined ? undefined : `Usages: ${view.usageName}`;
+
 const added: CodeNode = {
   kind: "type",
   name: "AAA_NEW",
@@ -167,19 +183,32 @@ const added: CodeNode = {
 
 describe("the code index", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneIndexTests.swift#CodePaneIndexTests.testShowUsagesWaitsForTheIndexAndTheBarSaysItIsBeingRead
-  // @upstream-differs the bar and the nodes only: Show Usages comes with the Search tab (8e3b)
-  it("says in the bar that the index is being read, and takes its nodes when it is in", async () => {
+  it("lists Show Usages once the index is in, the bar saying it is being read", async () => {
     const artifact = indexArtifact();
     const view = pane(artifact);
     const gate = new Gate();
     view.indexSource = source(artifact, gate);
     expect(view.isIndexing).toBe(true);
     expect(view.shownWork?.words).toBe("Loading index…");
+    // No node is made here.
     expect(view.state.nodes.nodes).toEqual([]);
+
+    view.showUsages([global], "gPowerState");
+    expect(usageToken(view)).toBe("Usages: gPowerState");
+    // Nothing listed before the index is here.
+    expect(usageResults(view)).toEqual([]);
+    expect(view.searchSummary).toBe("Loading index…");
 
     gate.release();
     await settled(view);
     expect(view.shownWork).toBeUndefined();
+    expect(usageResults(view).map((each) => each.category)).toEqual([
+      "Defined",
+      "Written by",
+      "Read by",
+    ]);
+    expect(usageResults(view)[0]?.places[0]?.name).toBe("Variables");
+    // The nodes are the index's.
     expect(view.state.nodes.nodes.length).toBeGreaterThan(0);
   });
 
@@ -297,6 +326,390 @@ describe("the code index", () => {
     const node = view.state.node;
     expect(node).toBeDefined();
     expect(view.state.nodes.nodes[node ?? -1]?.name).toBe(nodes.nodes[variables]?.name);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneIndexTests.swift#CodePaneIndexTests.testUsagesListedBeforeANewIndexOpenTheSameNode
+  it("opens the same node from usages listed before a new index", () => {
+    const view = pane();
+    view.indexNowForTests();
+    const nodes = view.state.nodes;
+    view.showUsages([global], "gPowerState");
+    view.indexNowForTests(
+      CodeNodes.make([added, ...nodes.nodes], nodes.registerNames, nodes.groups)
+    );
+    const defined = view.usageCategories[0]?.groups[0];
+    if (defined === undefined) throw new Error("nothing defined");
+    view.openSearchHit(defined.target, undefined);
+    const node = view.state.node;
+    expect(node).toBeDefined();
+    expect(view.state.nodes.nodes[node ?? -1]?.kind).toBe("variable");
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneIndexTests.swift#CodePaneIndexTests.testUsagesOnScreenWaitForTheNextReadingsIndex
+  it("lists usages on screen again from the next reading's index", async () => {
+    const first = indexArtifact();
+    const view = pane(first);
+    const gate = new Gate();
+    gate.release();
+    view.indexSource = source(first, gate);
+    await settled(view);
+    view.showUsages([global], "gPowerState");
+    expect(usageResults(view)).not.toEqual([]);
+    const second = indexArtifact("void Off(void)\n{\n  return;\n}\n");
+    view.adoptReading(manifest("b"), CodeModel.withModuleBytes(second, new Uint8Array(0x1000)));
+    // Nothing listed by the old numbering.
+    expect(usageResults(view)).toEqual([]);
+    expect(usageToken(view)).toBe("Usages: gPowerState");
+    view.indexSource = source(second, gate);
+    await settled(view);
+    expect(usageResults(view).map((each) => each.category)).toEqual([
+      "Defined",
+      "Written by",
+      "Read by",
+    ]);
+  });
+});
+
+/** FUN_00000220 calls entry; entry's C names itself in its signature. */
+function selfNamedArtifact(): CodeArtifact {
+  return CodeArtifact.fromData(
+    encodeUtf8(
+      JSON.stringify({
+        script_version: 4,
+        ghidra: "12.1.2",
+        program: { image_base: "0x0" },
+        functions: [
+          {
+            entry: "0x220",
+            name: "FUN_00000220",
+            c: "void FUN_00000220(void)\n{\n  entry();\n}\n",
+            c_spans: [
+              [5, 12, "function", "0x220"],
+              [28, 5, "function", "0x222"],
+            ],
+            instructions: [
+              {
+                address: "0x220",
+                bytes: "E8 00",
+                mnemonic: "CALL",
+                text: "CALL 0x00000222",
+                references: [{ to: "0x222", type: "UNCONDITIONAL_CALL" }],
+              },
+            ],
+          },
+          {
+            entry: "0x222",
+            name: "entry",
+            callers: ["0x220"],
+            c: "void entry(void)\n{\n}\n",
+            c_spans: [
+              [5, 5, "function", "0x222"],
+              [0, 4, "type"],
+            ],
+            instructions: [{ address: "0x222", bytes: "C3", mnemonic: "RET", text: "RET" }],
+          },
+        ],
+      })
+    )
+  );
+}
+
+describe("a function's name", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAFunctionsNameOffersShowUsages
+  it("offers Show Usages in the C and in the header", () => {
+    const view = pane(selfNamedArtifact());
+    view.indexNowForTests();
+    view.selectFunction(1);
+    const c = view.cText().text;
+    const own = view.cMenu(c.indexOf("entry"));
+    expect(own?.jump).toBeUndefined();
+    expect(own?.usages).toEqual({
+      kind: "now",
+      subject: { kind: "function", address: new CodeAddress(0x222n) },
+      name: "entry",
+    });
+    // The name under the pointer is selected.
+    expect(own?.select).toEqual({ start: c.indexOf("entry"), length: 5 });
+    const word = view.cMenu(c.indexOf("void"));
+    expect(word?.usages).toBeUndefined();
+    expect(word?.copy).toBe(true);
+    // Nothing to offer off a word.
+    expect(view.cMenu(c.indexOf("{"))).toBeUndefined();
+    expect(view.headerMenu()).toBeTypeOf("function");
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheFunctionsOwnNameShowsItsUsages
+  it("lists its usages on ⌘-click on the function's own name", () => {
+    const view = pane(selfNamedArtifact());
+    view.indexNowForTests();
+    view.selectFunction(1);
+    const signature = view.cText().text.indexOf("entry");
+    expect(view.clickC(signature, true)).toBe(true);
+    expect(usageToken(view)).toBe("Usages: entry");
+    // No jump was made.
+    expect(view.canGoBack).toBe(false);
+    expect(view.highlightedSymbol).toEqual({
+      kind: "target",
+      link: { kind: "function", index: 1 },
+    });
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testACallsMenuJumpsToTheDefinition
+  it("leads a call's menu with Jump to Definition, then Show Usages", () => {
+    const view = pane(selfNamedArtifact());
+    view.indexNowForTests();
+    view.selectFunction(0);
+    const c = view.cText().text;
+    const call = { start: c.indexOf("entry"), length: 5 };
+    const menu = view.cMenu(call.start);
+    expect(menu?.jump).toEqual({ function: 1, range: call });
+    expect(menu?.usages?.kind).toBe("now");
+    // The function's own name is no call.
+    const signature = view.cMenu(c.indexOf("FUN_00000220"));
+    expect(signature?.jump).toBeUndefined();
+    expect(signature?.usages?.kind).toBe("now");
+
+    if (menu?.jump === undefined) throw new Error("no jump");
+    view.jumpToDefinition(menu.jump.function, menu.jump.range);
+    expect(view.state.function).toBe(1);
+    view.goBack();
+    // Back returns to the call.
+    expect(view.lastFlash).toEqual(expect.objectContaining({ kind: "c", range: call }));
+  });
+
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.showUsagesChosen
+  it("asks again once the index is here when chosen while it was read, if still there", async () => {
+    const artifact = indexArtifact();
+    const view = pane(artifact);
+    view.selectFunction(0);
+    const gate = new Gate();
+    view.indexSource = source(artifact, gate);
+    const choice = view.cMenu(view.cText().text.indexOf("gPowerState"))?.usages;
+    expect(choice?.kind).toBe("pending");
+    if (choice === undefined) throw new Error("no choice");
+    view.chooseUsages(choice);
+    // A choice made elsewhere goes nowhere.
+    view.chooseUsages({ ...choice, place: "elsewhere" } as typeof choice);
+    gate.release();
+    await settled(view);
+    expect(usageToken(view)).toBe("Usages: gPowerState");
+  });
+
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.hit
+  it("lists a usage's line without its indentation", () => {
+    const hit = CodePaneController.usageHit({
+      kind: "write",
+      place: { kind: "node", index: 0 },
+      range: { start: 10, end: 13 },
+      lineText: "  \tabc = 1;",
+      rangeInLine: { start: 3, end: 6 },
+      line: 2,
+    });
+    expect(hit).toEqual({
+      range: { start: 10, end: 13 },
+      line: 2,
+      lineText: "abc = 1;",
+      rangeInLine: { start: 0, end: 3 },
+    });
+  });
+});
+
+describe("Show Usages", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeUsagesTabTests.testTheUsagesOfAGlobalAreListedByCategoryUnderAToken
+  it("lists a global's usages by category under a token", () => {
+    const view = pane();
+    view.indexNowForTests();
+    view.showUsages([global], "gPowerState");
+    expect(usageToken(view)).toBe("Usages: gPowerState");
+    expect(view.showsSearchTab).toBe(true);
+    const results = usageResults(view);
+    expect(results.map((each) => each.category)).toEqual(["Defined", "Written by", "Read by"]);
+    expect(results[0]?.places[0]?.name).toBe("Variables");
+    expect(results[1]?.places[0]?.lines).toEqual(["gPowerState = 1;"]);
+    expect(results[2]?.places[0]?.name).toBe("ReadLid");
+
+    view.showUsages([{ kind: "function", address: new CodeAddress(0x300n) }], "Off");
+    expect(usageResults(view).map((each) => each.category)).toEqual(["Defined", "Called by"]);
+
+    // The right-click menu on a name offers the same.
+    view.selectFunction(0);
+    const place = view.cText().text.indexOf("gPowerState = 1");
+    const usages = view.cMenu(place)?.usages;
+    expect(usages).toEqual({ kind: "now", subject: global, name: "gPowerState" });
+
+    view.cancelUsages();
+    // The search is back, the keyboard in its field.
+    expect(usageToken(view)).toBeUndefined();
+    expect(view.shownUsages).toBeUndefined();
+    expect(view.searchFieldFocus).toBe(1);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeUsagesTabTests.testEndingTheUsagesGivesTheSearchBack
+  it("gives the search back when they end, and to a search of the module", () => {
+    const view = pane();
+    view.showUsages([{ kind: "type", name: "T" }], "T");
+    expect(usageToken(view)).toBe("Usages: T");
+    view.endUsages();
+    expect(usageToken(view)).toBeUndefined();
+    view.showUsages([{ kind: "type", name: "T" }], "T");
+    view.showSearchInFunctions("x");
+    expect(usageToken(view)).toBeUndefined();
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeUsagesTabTests.testTheUsagesOfDataAtAnAddressAreItsFieldsOrItsGlobals
+  it("takes the usages of data at an address for its fields or its globals", () => {
+    const artifact = CodeArtifact.fromData(
+      encodeUtf8(
+        JSON.stringify({
+          script_version: 13,
+          ghidra: "12.2",
+          symbols: [
+            { address: "0x80400", name: "gEcRam", type: "EC_RAM", source: "USER_DEFINED" },
+            { address: "0x80000", name: "gPowerState", type: "UINT8", source: "USER_DEFINED" },
+            { address: "0x80100", name: "gFanMode", type: "FAN_MODE", source: "USER_DEFINED" },
+          ],
+          types: [
+            {
+              name: "EC_RAM",
+              kind: "typedef",
+              size: 0x100,
+              c: "typedef struct _EC_RAM {\n    UINT8 Fan;\n} EC_RAM;",
+            },
+            { name: "FAN_MODE", kind: "typedef", size: 1, c: "typedef UINT8 FAN_MODE;" },
+          ],
+          functions: [
+            {
+              entry: "0x220",
+              name: "F",
+              c: "void F(void)\n{\n}\n",
+              instructions: [{ address: "0x220", bytes: "C3", text: "RET" }],
+            },
+          ],
+        })
+      )
+    );
+    const view = pane(artifact);
+    view.indexNowForTests();
+    const at = (value: bigint) => new CodeAddress(value);
+    view.showUsagesOfDataAt(at(0x8042an), 1, "Fan");
+    expect(view.shownUsages?.subjects).toEqual([{ kind: "field", type: "EC_RAM", offset: 0x2a }]);
+    expect(view.shownUsages?.name).toBe("EC_RAM.Fan");
+    // The first field too.
+    view.showUsagesOfDataAt(at(0x80400n), 1, "HostCmd");
+    expect(view.shownUsages?.subjects).toEqual([{ kind: "field", type: "EC_RAM", offset: 0 }]);
+    view.showUsagesOfDataAt(at(0x80000n), 1, "gPowerState");
+    expect(view.shownUsages?.subjects).toEqual([{ kind: "global", address: at(0x80000n) }]);
+    // A scalar typedef is the global.
+    view.showUsagesOfDataAt(at(0x80100n), 1, "gFanMode");
+    expect(view.shownUsages?.subjects).toEqual([{ kind: "global", address: at(0x80100n) }]);
+    // A row two bytes wide: every field it spans.
+    view.showUsagesOfDataAt(at(0x80400n), 2, "HostCmd");
+    expect(view.shownUsages?.subjects).toEqual([
+      { kind: "field", type: "EC_RAM", offset: 0 },
+      { kind: "field", type: "EC_RAM", offset: 1 },
+    ]);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodeNavigationTests.testEveryRowOfTheCodeListHasTheSameCommands
+  // @upstream-differs no Add Annotation… yet (G142)
+  it("offers Copy Name and Show Usages on every row of the code list but a heading", () => {
+    const artifact = CodeArtifact.fromData(
+      encodeUtf8(
+        JSON.stringify({
+          script_version: 13,
+          ghidra: "12.2",
+          program: { language: "NDS32:LE:32:default" },
+          functions: [
+            {
+              entry: "0x220",
+              name: "SetFan",
+              c: "void SetFan(void)\n{\n}\n",
+              instructions: [{ address: "0x220", bytes: "C3", text: "RET" }],
+            },
+          ],
+        })
+      )
+    );
+    const node = (kind: CodeNode["kind"], name: string, c: string, address?: bigint): CodeNode => ({
+      kind,
+      name,
+      c,
+      level: "full",
+      gaps: [],
+      address: address === undefined ? undefined : new CodeAddress(address),
+    });
+    const nodes = [
+      node(
+        "type",
+        "FAN",
+        "typedef struct _FAN {\n    /* 0x00 */ UINT8 Duty;\n} /* size 0x1 */ FAN;"
+      ),
+      node(
+        "peripheral",
+        "PWM",
+        "volatile UINT8 Dcr0; /* at 0xF000 */\nvolatile UINT8 Dcr1; /* at 0xF001 */",
+        0xf000n
+      ),
+      node(
+        "variable",
+        "Fan",
+        "UINT8 gDuty; /* at 0x80000 */\nUINT8 gRpm; /* at 0x80001 */",
+        0x80000n
+      ),
+      node(
+        "constant",
+        "FAN_MODE",
+        "typedef enum _FAN_MODE {\n    FanOff = 0,\n    FanOn = 1\n} FAN_MODE;"
+      ),
+      node(
+        "constant",
+        "FanTable",
+        "const UINT8 FanTable[2] = { /* at 0x800 */\n    1, 2\n};",
+        0x800n
+      ),
+    ];
+    const view = pane(artifact);
+    view.indexNowForTests(CodeNodes.make(nodes, new Set(), []));
+    for (const kind of ["type", "peripheral", "variable", "constant"] as const) {
+      if (!view.state.isKindExpanded(kind)) view.state.toggleKindExpanded(kind);
+    }
+    const seen = new Set<number>();
+    let functions = 0;
+    for (let row = 0; row < view.state.rowCount; row += 1) {
+      const item = view.state.functionRow(row);
+      if (item === undefined) throw new Error("no row");
+      const menu = view.rowMenu(row);
+      if (item.kind !== "function" && item.kind !== "node") {
+        expect(menu).toBeUndefined();
+        continue;
+      }
+      expect(menu?.usages).toBeTypeOf("function");
+      if (item.kind === "node") seen.add(item.index);
+      else functions += 1;
+    }
+    expect(seen).toEqual(new Set(nodes.map((_, at) => at)));
+    expect(functions).toBe(1);
+
+    const globals = (addresses: bigint[]) =>
+      addresses.map((value) => ({ kind: "global", address: new CodeAddress(value) }));
+    const key = (at: number) => CodeNodes.key(nodes[at] as CodeNode);
+    expect(view.subjectsOfRecord(key(0))).toEqual([{ kind: "type", name: "FAN" }]);
+    expect(view.subjectsOfRecord(key(1))).toEqual(globals([0xf000n, 0xf001n]));
+    expect(view.subjectsOfRecord(key(2))).toEqual(globals([0x80000n, 0x80001n]));
+    expect(new Set(view.subjectsOfRecord(key(3)).map((each) => JSON.stringify(each)))).toEqual(
+      new Set(
+        [
+          { kind: "type", name: "FAN_MODE" },
+          { kind: "constant", name: "FanOff" },
+          { kind: "constant", name: "FanOn" },
+        ].map((each) => JSON.stringify(each))
+      )
+    );
+    expect(view.subjectsOfRecord(key(4))).toEqual(globals([0x800n]));
+    view.showUsagesOfRecord(key(2), "Fan");
+    expect(usageToken(view)).toBe("Usages: Fan");
+    // Both variables.
+    expect(usageResults(view)[0]?.places[0]?.lines.length).toBe(2);
   });
 });
 

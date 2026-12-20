@@ -303,8 +303,19 @@ export function CodePane({
           {node !== undefined ? (
             <span className="code-title">{CodePaneController.shownName(node)}</span>
           ) : (
+            // biome-ignore lint/a11y/noStaticElementInteractions: the name's right-click menu, as the macOS title field's
             <span
               className="code-title"
+              // The function's name: its menu lists its usages.
+              // @upstream Packages/CodeView/Sources/CodeView/CodeListingViews.swift#CodeTitleField.onMenu
+              onContextMenu={(event) => {
+                const usages = controller.headerMenu();
+                if (usages === undefined) return;
+                openContextMenu(event, [
+                  // help: panel.code.usages
+                  { label: L("Show Usages"), onSelect: usages },
+                ]);
+              }}
               data-placeholder={
                 fn !== undefined && CodeFunction.hasPlaceholderName(fn) ? "" : undefined
               }
@@ -890,6 +901,8 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
         openContextMenu(event, [
           // help: panel.code.copy-name
           { label: L("Copy Name"), onSelect: () => void writePlainText(menu.name) },
+          // help: panel.code.usages
+          { label: L("Show Usages"), onSelect: menu.usages },
           menu.paths === undefined
             ? undefined
             : {
@@ -1419,6 +1432,7 @@ function CodeCText({
     if (!onNative) controller.selectInC(menu?.select);
     const jump = menu?.jump;
     const showInDump = menu?.showInDump;
+    const usages = menu?.usages;
     const select = menu?.select;
     openContextMenu(event, [
       jump === undefined
@@ -1430,6 +1444,13 @@ function CodeCText({
       showInDump === undefined
         ? undefined
         : { label: L("Show in Dump"), onSelect: () => controller.follow(showInDump) },
+      usages !== undefined && jump === undefined && showInDump !== undefined
+        ? { kind: "separator" }
+        : undefined,
+      usages === undefined
+        ? undefined
+        : // help: panel.code.usages
+          { label: L("Show Usages"), onSelect: () => controller.chooseUsages(usages) },
       copied !== undefined || (menu?.copy === true && select !== undefined)
         ? { kind: "separator" }
         : undefined,
@@ -1719,6 +1740,7 @@ function CodePanePopover({
         index={popover.index}
         anchor={anchor}
         onGo={() => controller.jumpToDefinition(popover.index, range)}
+        onShowUsages={controller.functionUsages(popover.index)}
         onClose={close}
         keepsOn={keepsOn}
       />
@@ -1731,6 +1753,7 @@ function CodePanePopover({
       model={controller.model}
       anchor={anchor}
       onUse={(line) => controller.goToUse(line)}
+      onShowUsages={controller.explanationUsages(popover.explanation)}
       onClose={close}
       keepsOn={keepsOn}
     />

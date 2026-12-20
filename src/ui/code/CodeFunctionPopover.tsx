@@ -24,8 +24,8 @@ import {
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.goChosen
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.descriptionText
  * @upstream-differs a React component over the shared `ToolPanelPopover`, rendered by the pane
- * while it is open; the review's mark before the name comes with the navigator's marks (8h), Show
- * Usages with the usages (8e)
+ * while it is open; the review's mark before the name comes with the navigator's marks (8h)
+ * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.usagesChosen
  */
 // help: panel.code.function-popover
 export function CodeFunctionPopover({
@@ -33,6 +33,7 @@ export function CodeFunctionPopover({
   index,
   anchor,
   onGo,
+  onShowUsages,
   onClose,
   keepsOn,
 }: {
@@ -42,6 +43,7 @@ export function CodeFunctionPopover({
   /** The call it was opened on. */
   readonly anchor: HTMLElement | null;
   readonly onGo: () => void;
+  readonly onShowUsages: () => void;
   readonly onClose: () => void;
   /** A press outside that leaves it open: the double click's second. */
   readonly keepsOn?: ((event: Event) => boolean) | undefined;
@@ -75,14 +77,28 @@ export function CodeFunctionPopover({
           said={said !== undefined}
         />
       </ToolPanelPopoverScrolling>
-      <ToolPanelPopoverAction
-        title={L("Go to Function")}
-        tooltip={L("Go to Function")}
-        onClick={() => {
-          onClose();
-          onGo();
-        }}
-      />
+      <div className="tool-panel-popover-action-row code-popover-foot">
+        <ToolPanelPopoverAction
+          title={L("Go to Function")}
+          tooltip={L("Go to Function")}
+          onClick={() => {
+            onClose();
+            onGo();
+          }}
+        />
+        {/* help: panel.code.usages */}
+        <button
+          type="button"
+          className="code-popover-link"
+          title={L("Lists where this is defined, read, written or used, in the Search tab")}
+          onClick={() => {
+            onClose();
+            onShowUsages();
+          }}
+        >
+          {L("Show Usages")}
+        </button>
+      </div>
     </ToolPanelPopover>
   );
 }

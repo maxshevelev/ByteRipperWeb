@@ -2307,3 +2307,19 @@
 "The first %1$@ results in %2$@ functions — refine the pattern" = "Nicht alle Treffer angezeigt: %1$@, Funktionen: %2$@. Präzisieren Sie das Muster.";
 "Search the C of functions, types, tables and variables, outside its comments" = "Im C-Code der Funktionen, Typen, Tabellen und Variablen außerhalb der Kommentare suchen";
 "Search the comments in the C of functions, types, tables and variables" = "In den Kommentaren des C-Codes der Funktionen, Typen, Tabellen und Variablen suchen";
+
+/* Show Usages in the Code panel's Search tab (CodePaneView+Usages, CodeSearchPanel, the popovers, M14 stage 8e3c, G141), copied word for word from upstream. */
+"Show Usages" = "Verwendungen anzeigen";
+"Usages:" = "Verwendungen:";
+"Back to Search" = "Zurück zur Suche";
+"Stops showing usages and gives the text search back" = "Beendet die Anzeige der Verwendungen und stellt die Textsuche wieder her";
+"Lists where this is defined, read, written or used, in the Search tab" = "Listet im Tab „Suche“ auf, wo dies definiert, gelesen, geschrieben oder verwendet wird";
+"Defined" = "Definiert";
+"Called by" = "Aufgerufen von";
+"Written by" = "Geschrieben von";
+"Read by" = "Gelesen von";
+"Referenced by" = "Referenziert von";
+"Used by" = "Verwendet von";
+"No usages" = "Keine Verwendungen";
+"1 usage" = "1 Verwendung";
+"%1$@ usages" = "%1$@ Verwendungen";

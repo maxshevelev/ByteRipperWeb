@@ -7,12 +7,21 @@ import {
   type CodePaneController,
   type CodeSearchGroup,
   CodeSearchPlaces,
+  type CodeUsageCategory,
 } from "@/ui/code/codePaneController";
 import { CodeSearchResult } from "@/ui/code/codeSearchResult";
+import { PartBadge } from "@/ui/parts/PartBadge";
 import { PatternQueryControls } from "@/ui/search/PatternQueryControls";
 
-/** A group's key: what it is in. */
-const groupKey = (group: CodeSearchGroup): string => `${group.target.kind}:${group.target.index}`;
+/** A group's key: what it is in, under the category it is listed in. */
+const groupKey = (group: CodeSearchGroup, category = ""): string =>
+  `${category}${group.target.kind}:${group.target.index}`;
+
+/** A category's key. */
+const categoryKey = (category: CodeUsageCategory): string => `usages:${category.title}:`;
+
+/** How far a place and its lines are set in under a usages heading, as a node is under its kind. */
+const LEVEL_INDENT = 14;
 
 /**
  * The navigator's Search tab, laid out as Xcode's Find navigator: the query controls across the
@@ -27,6 +36,11 @@ const groupKey = (group: CodeSearchGroup): string => `${group.target.kind}:${gro
  * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.navigatorQuery
  * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchAllFunctions
  * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.navigatorQueryRow
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.usageBadge
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.usageName
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.usageCancel
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.buildUsageRow
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.levelIndent
  * @upstream-differs the query controls are the panel's own, its rules kept by the pane, where
  * upstream's are the surface's one set handed to the pane in front; no In Description box until
  * the pane has the description (8g)
@@ -61,69 +75,102 @@ export function CodeSearchPanel({
   };
 
   const groups = controller.searchItems;
+  const usageName = controller.usageName;
+  const categories = controller.usageCategories;
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | undefined>(undefined);
-  // A new result opens every group on its occurrences.
-  const [shownItems, setShownItems] = useState(groups);
-  if (shownItems !== groups) {
-    setShownItems(groups);
+  // A new result opens every group on its occurrences, and every category on its places.
+  const [shownItems, setShownItems] = useState({ groups, categories });
+  if (shownItems.groups !== groups || shownItems.categories !== categories) {
+    setShownItems({ groups, categories });
     setShut(new Set());
     setSelected(undefined);
   }
-  const open = useMemo(
-    () => new Set(groups.map(groupKey).filter((key) => !shut.has(key))),
-    [groups, shut]
-  );
+  const open = useMemo(() => {
+    const keys = [
+      ...groups.map((group) => groupKey(group)),
+      ...categories.flatMap((category) => [
+        categoryKey(category),
+        ...category.groups.map((group) => groupKey(group, categoryKey(category))),
+      ]),
+    ];
+    return new Set(keys.filter((key) => !shut.has(key)));
+  }, [groups, categories, shut]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
-  const roots = useMemo(
-    (): NavigatorTreeNode[] =>
-      groups.map((group) => {
-        const key = groupKey(group);
-        return {
-          key,
-          children: group.hits.map((hit, at) => {
-            const hitKey = `${key}:${at}`;
-            return {
+  const roots = useMemo((): NavigatorTreeNode[] => {
+    const groupNode = (
+      group: CodeSearchGroup,
+      prefix: string,
+      inset: number
+    ): NavigatorTreeNode => {
+      const key = groupKey(group, prefix);
+      return {
+        key,
+        children: group.hits.map((hit, at) => {
+          const hitKey = `${key}:${at}`;
+          return {
+            key: hitKey,
+            expandable: false,
+            row: () => ({
               key: hitKey,
-              expandable: false,
-              row: () => ({
-                key: hitKey,
-                cells: [{ indent: HIT_INSET, text: <HitLine hit={hit} />, wraps: true }],
-                selected: selected === hitKey,
-                onChoose: () => {
-                  setSelected(hitKey);
-                  controller.openSearchHit(group.target, hit);
-                },
-              }),
-            };
-          }),
-          row: (isOpen, toggle) => ({
-            key,
-            cells: [
-              {
-                disclosure: { open: isOpen, label: group.name, onToggle: toggle },
-                mark: group.mark,
-                text: (
-                  <>
-                    {group.group === undefined ? null : (
-                      <span className="code-search-group">{`${group.group} › `}</span>
-                    )}
-                    <span className="code-search-name">{group.name}</span>
-                  </>
-                ),
+              cells: [{ indent: HIT_INSET + inset, text: <HitLine hit={hit} />, wraps: true }],
+              selected: selected === hitKey,
+              onChoose: () => {
+                setSelected(hitKey);
+                controller.openSearchHit(group.target, hit);
               },
-            ],
-            selected: selected === key,
-            onChoose: () => {
-              setSelected(key);
-              controller.openSearchHit(group.target, undefined);
+            }),
+          };
+        }),
+        row: (isOpen, toggle) => ({
+          key,
+          cells: [
+            {
+              indent: inset === 0 ? undefined : inset,
+              disclosure: { open: isOpen, label: group.name, onToggle: toggle },
+              mark: group.mark,
+              text: (
+                <>
+                  {group.group === undefined ? null : (
+                    <span className="code-search-group">{`${group.group} › `}</span>
+                  )}
+                  <span className="code-search-name">{group.name}</span>
+                </>
+              ),
             },
-          }),
-        };
-      }),
-    [groups, selected, controller, version]
-  );
+          ],
+          selected: selected === key,
+          onChoose: () => {
+            setSelected(key);
+            controller.openSearchHit(group.target, undefined);
+          },
+        }),
+      };
+    };
+    if (usageName === undefined) return groups.map((group) => groupNode(group, "", 0));
+    return categories.map((category) => {
+      const key = categoryKey(category);
+      const count = category.groups.reduce((sum, group) => sum + group.hits.length, 0);
+      return {
+        key,
+        children: category.groups.map((group) => groupNode(group, key, LEVEL_INDENT)),
+        row: (isOpen, toggle) => ({
+          key,
+          // A heading as the navigator's kinds are: its words and count in the headings' grey.
+          cells: [
+            {
+              disclosure: { open: isOpen, label: category.title, onToggle: toggle },
+              text: `${category.title} (${count})`,
+              weight: "heading",
+            },
+          ],
+          selected: selected === key,
+          onChoose: () => setSelected(key),
+        }),
+      };
+    });
+  }, [groups, categories, usageName, selected, controller, version]);
 
   const places = controller.searchPlaces;
   const placeBox = (place: number, words: string, tooltip: string) => (
@@ -141,59 +188,78 @@ export function CodeSearchPanel({
 
   return (
     // help: panel.code.search-all
-    <div className="code-search">
-      <form
-        className="code-search-query"
-        onSubmit={(event) => {
-          event.preventDefault();
-          run(true);
-        }}
-      >
-        <PatternQueryControls
-          id={id}
-          inputRef={inputRef}
-          className="tool-pattern-input"
-          text={query.text}
-          placeholder={L("Find")}
-          profile="code"
-          rules={{
-            caseSensitive: query.caseSensitive,
-            wholeWord: query.wholeWord,
-            onCase: (caseSensitive) => controller.setSearchTabQuery({ caseSensitive }),
-            onWholeWord: (wholeWord) => controller.setSearchTabQuery({ wholeWord }),
-            onRecent: (entry) => {
-              controller.setSearchTabQuery({
-                text: entry.pattern,
-                caseSensitive: entry.caseSensitive,
-                wholeWord: entry.wholeWord,
-              });
-              run(false);
-            },
+    <div className="code-search" data-usages={usageName === undefined ? undefined : ""}>
+      {usageName !== undefined ? (
+        // The usages of a thing in place of a search: the badge and its name, and the way back.
+        <div className="code-search-usages">
+          <PartBadge text={L("Usages:")} />
+          <span className="code-search-usage-name">{usageName}</span>
+          <button
+            type="button"
+            className="code-search-usage-cancel"
+            aria-label={L("Back to Search")}
+            title={L("Stops showing usages and gives the text search back")}
+            onClick={() => controller.cancelUsages()}
+          >
+            <CancelGlyph />
+          </button>
+        </div>
+      ) : (
+        <form
+          className="code-search-query"
+          onSubmit={(event) => {
+            event.preventDefault();
+            run(true);
           }}
-          onEdit={(text) => controller.setSearchTabQuery({ text })}
-          onPicked={() => run(false)}
-          onEscape={() => controller.setSearchTabQuery({ text: "" })}
-        />
-      </form>
-      <div className="code-search-places">
-        {placeBox(
-          CodeSearchPlaces.code,
-          L("In Code"),
-          L("Search the C of functions, types, tables and variables, outside its comments")
-        )}
-        {placeBox(
-          CodeSearchPlaces.comments,
-          L("In Comments"),
-          L("Search the comments in the C of functions, types, tables and variables")
-        )}
-      </div>
+        >
+          <PatternQueryControls
+            id={id}
+            inputRef={inputRef}
+            className="tool-pattern-input"
+            text={query.text}
+            placeholder={L("Find")}
+            profile="code"
+            rules={{
+              caseSensitive: query.caseSensitive,
+              wholeWord: query.wholeWord,
+              onCase: (caseSensitive) => controller.setSearchTabQuery({ caseSensitive }),
+              onWholeWord: (wholeWord) => controller.setSearchTabQuery({ wholeWord }),
+              onRecent: (entry) => {
+                controller.setSearchTabQuery({
+                  text: entry.pattern,
+                  caseSensitive: entry.caseSensitive,
+                  wholeWord: entry.wholeWord,
+                });
+                run(false);
+              },
+            }}
+            onEdit={(text) => controller.setSearchTabQuery({ text })}
+            onPicked={() => run(false)}
+            onEscape={() => controller.setSearchTabQuery({ text: "" })}
+          />
+        </form>
+      )}
+      {usageName !== undefined ? null : (
+        <div className="code-search-places">
+          {placeBox(
+            CodeSearchPlaces.code,
+            L("In Code"),
+            L("Search the C of functions, types, tables and variables, outside its comments")
+          )}
+          {placeBox(
+            CodeSearchPlaces.comments,
+            L("In Comments"),
+            L("Search the comments in the C of functions, types, tables and variables")
+          )}
+        </div>
+      )}
       <div className="code-search-summary" aria-live="polite">
         {controller.searchSummary}
       </div>
       <CodeNavigatorTree
         roots={roots}
         open={open}
-        label={L("Find in All Functions")}
+        label={usageName === undefined ? L("Find in All Functions") : L("Show Usages")}
         onOpenChange={(next, node) => {
           const now = new Set(shut);
           if (next.has(node.key)) now.delete(node.key);
@@ -226,5 +292,15 @@ function HitLine({ hit }: { readonly hit: TextSearchHit }) {
       <b>{shown.text.slice(start, end)}</b>
       {shown.text.slice(end)}
     </span>
+  );
+}
+
+/** The ✕ in a circle that gives the search back, as a search field's cancel button draws it. */
+function CancelGlyph() {
+  return (
+    <svg viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
+      <circle cx="7" cy="7" r="6.5" fill="currentColor" />
+      <path d="M4.6 4.6 9.4 9.4M9.4 4.6 4.6 9.4" stroke="var(--surface)" strokeWidth="1.4" />
+    </svg>
   );
 }

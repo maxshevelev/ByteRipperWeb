@@ -2306,3 +2306,19 @@
 "The first %1$@ results in %2$@ functions — refine the pattern" = "Показано не всі збіги: %1$@, функцій: %2$@. Уточніть шаблон.";
 "Search the C of functions, types, tables and variables, outside its comments" = "Шукати в коді C функцій, типів, таблиць і змінних, крім коментарів";
 "Search the comments in the C of functions, types, tables and variables" = "Шукати в коментарях коду C функцій, типів, таблиць і змінних";
+
+/* Show Usages in the Code panel's Search tab (CodePaneView+Usages, CodeSearchPanel, the popovers, M14 stage 8e3c, G141), copied word for word from upstream. */
+"Show Usages" = "Показати місця використання";
+"Usages:" = "Використання:";
+"Back to Search" = "Повернутися до пошуку";
+"Stops showing usages and gives the text search back" = "Закриває список місць використання і відновлює текстовий пошук";
+"Lists where this is defined, read, written or used, in the Search tab" = "Показує у вкладці «Пошук» місця, де це визначено, де воно читається, записується або використовується";
+"Defined" = "Визначення";
+"Called by" = "Викликається з";
+"Written by" = "Записується в";
+"Read by" = "Читається в";
+"Referenced by" = "Згадується в";
+"Used by" = "Використовується в";
+"No usages" = "Місць використання немає";
+"1 usage" = "Місць використання: 1";
+"%1$@ usages" = "Місць використання: %1$@";

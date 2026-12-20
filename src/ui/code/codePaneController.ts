@@ -1,7 +1,14 @@
 import { deriveProfile } from "@/core/codeAnalysis/analysisProfileModule";
-import { CodeAddress, type CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import {
+  type CodeSymbol as ArtifactSymbol,
+  CodeAddress,
+  type CodeArtifact,
+  CodeFunction,
+  type CodeTypeDefinition,
+} from "@/core/codeAnalysis/codeArtifact";
 import {
   type CodeExplanation,
+  type CodeExplanationSubject,
   explanationOfC,
   explanationOfConstant,
   explanationOfField,
@@ -20,7 +27,16 @@ import {
   lexC,
   listingRow,
 } from "@/core/codeAnalysis/codeSyntax";
-import { CodeUsageNames, type CodeUsagePart, CodeUsages } from "@/core/codeAnalysis/codeUsages";
+import {
+  type CodeUsage,
+  type CodeUsageKind,
+  CodeUsageNames,
+  type CodeUsagePart,
+  type CodeUsagePlace,
+  type CodeUsageSubject,
+  CodeUsages,
+  placeKey,
+} from "@/core/codeAnalysis/codeUsages";
 import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import type { FindRange, SearchDirection } from "@/core/find/findContent";
@@ -96,6 +112,31 @@ export interface CodeSearchGroup {
   readonly group: string | undefined;
   readonly hits: readonly TextSearchHit[];
 }
+
+/**
+ * What the usages of a thing are grouped by first: where it is defined, who calls it, who writes
+ * it, who reads it, who uses it.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.CategoryItem
+ */
+export interface CodeUsageCategory {
+  readonly title: string;
+  readonly groups: readonly CodeSearchGroup[];
+}
+
+/**
+ * Show Usages offered in a menu: what is looked for and its name for the token — or, while the
+ * code index is being read, the place it was chosen at, asked again once the index is here.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodeUsageBox
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePendingUsageBox
+ */
+export type CodeUsageChoice =
+  | { readonly kind: "now"; readonly subject: CodeUsageSubject; readonly name: string }
+  | { readonly kind: "pending"; readonly character: number; readonly place: string };
+
+/** The kinds of usage, in the order the tab lists them. */
+const USAGE_KINDS: readonly CodeUsageKind[] = ["definition", "call", "write", "read", "use"];
 
 const sameQuery = (a: TextQuery | undefined, b: TextQuery): boolean =>
   a !== undefined &&
@@ -512,6 +553,13 @@ export class CodePaneController {
     this.indexed = undefined;
     this.indexProblem = undefined;
     this.waitingForIndex = [];
+    // Usages on screen name the old reading's functions and nodes: they wait for the new index,
+    // which lists them again (`takeIndex`).
+    const shown = this.shownUsages;
+    if (this.usageName !== undefined && shown !== undefined) {
+      this.panelShowUsages(shown.name, []);
+      this.searchSummary = L("Loading index…");
+    }
     // A search of every function was of the old code.
     this.searchAllRun += 1;
     this.searchAllPending = false;
@@ -2002,6 +2050,7 @@ export class CodePaneController {
           error instanceof Error && error.message !== ""
             ? error.message
             : L("The code index could not be read: %1$@", String(error));
+        if (this.usageName !== undefined) this.searchSummary = this.indexProblem;
         // A move that waited has nothing to go by: it is let go. Upstream beeps; a page has none.
         this.waitingForIndex = [];
         this.changed();
@@ -2045,6 +2094,11 @@ export class CodePaneController {
     this.chosenHeading = undefined;
     this.indexed = { record, usages, names: CodeUsageNames.of(this.artifact, nodes) };
     this.changed();
+    // Usages listed from the index before were numbered by it.
+    const shown = this.shownUsages;
+    if (this.usageName !== undefined && shown !== undefined) {
+      this.listUsages(shown.subjects, shown.name);
+    }
     const waiting = this.waitingForIndex;
     this.waitingForIndex = [];
     for (const move of waiting) move();
@@ -2359,8 +2413,8 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.selectDefinition
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.isJump
-   * @upstream-differs the callers of the signature's own name and the definitions the code index
-   * finds come with the usages (8e); `jump` is ⌘ or Ctrl, which the view reads off the event
+   * @upstream-differs the definitions the code index finds come with Jump to Definition (8e3d);
+   * `jump` is ⌘ or Ctrl, which the view reads off the event
    */
   // help: panel.code.highlight
   clickC(character: number | undefined, jump: boolean, press: CodePress = CLICK): boolean {
@@ -2386,9 +2440,16 @@ export class CodePaneController {
     const link = token?.link;
     if (token !== undefined && link !== undefined && jump) {
       const range = { start: token.start, length: token.length };
-      if (link.kind === "function" && link.index === this.state.function) {
-        // The function's own name in its signature leads nowhere: it is the function open.
-        this.highlight({ kind: "target", link });
+      if (link.kind === "function") {
+        // ⌘-click on the function's own name in its signature lists its usages; on a call it goes
+        // to the function.
+        if (sameCRange(range, this.signatureName()?.range)) {
+          this.highlight({ kind: "target", link });
+          const fn = this.model.functions[link.index];
+          if (fn !== undefined) this.showUsages([{ kind: "function", address: fn.entry }], fn.name);
+        } else {
+          this.jumpToDefinition(link.index, range);
+        }
         return true;
       }
       // A link to data selects its bytes and moves the code nowhere: no mark is left.
@@ -2662,14 +2723,39 @@ export class CodePaneController {
    * Opens what a name stands for off `at`, closing whatever was open.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
-   * @upstream-differs no Show Usages and no Jump to Definition yet: they come with the usages
-   * (8e); no pin of the GPIO record: it comes with the records (8f); and no earlier revision's
+   * @upstream-differs no Jump to Definition yet (8e3d); no pin of the GPIO record: it comes with the records (8f); and no earlier revision's
    * model, which comes with the diff (8h)
    */
   showExplanation(explanation: CodeExplanation, at: CodePopoverPlace): void {
     this.explainedInC = undefined;
     this.popover = { kind: "explanation", explanation, at, serial: ++this.popovers };
     this.changed();
+  }
+
+  /**
+   * The explanation popover's Show Usages: for a name the usages know.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
+   * @upstream-differs no earlier revision's model yet (8h), so no name of one; Jump to Definition
+   * comes with 8e3d
+   */
+  explanationUsages(explanation: CodeExplanation): (() => void) | undefined {
+    const subject = CodePaneController.usageSubject(explanation.subject);
+    if (subject === undefined) return undefined;
+    const name = explanation.name;
+    return () => this.showUsages([subject], name);
+  }
+
+  /**
+   * The function popover's Show Usages: the called function's.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.offerFunctionPopover
+   */
+  functionUsages(index: number): () => void {
+    return () => {
+      const fn = this.model.functions[index];
+      if (fn !== undefined) this.showUsages([{ kind: "function", address: fn.entry }], fn.name);
+    };
   }
 
   /**
@@ -3024,6 +3110,8 @@ export class CodePaneController {
    * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showSearchInFunctions
    */
   showSearchInFunctions(barText: string | undefined): void {
+    // A search of the module starts from the field: usages on show give way.
+    this.endUsages();
     this.showSearchTab(true);
     const selected = this.findSelection;
     if (selected !== undefined && !selected.includes("\n") && !this.selectionIsFindMatch) {
@@ -3189,6 +3277,7 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.searchAllFunctions
    */
   searchAllFunctions(query: TextQuery): void {
+    this.panelEndUsages();
     this.showSearchTab(true);
     this.startSearchAll(query);
   }
@@ -3483,6 +3572,457 @@ export class CodePaneController {
     return this.model.pendingFunctions.size > 0 && this.seams.loadFunctions !== undefined;
   }
 
+  // MARK: - Show Usages
+
+  /**
+   * The usages on show in the Search tab: what was asked for and its name. Undefined while none
+   * stand.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.shownUsages
+   */
+  shownUsages:
+    | { readonly subjects: readonly CodeUsageSubject[]; readonly name: string }
+    | undefined;
+
+  /**
+   * The name the tab shows after its `Usages:` badge in place of the search field; undefined while
+   * the field is there.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.showsUsages
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.usageName
+   */
+  usageName: string | undefined;
+
+  /**
+   * The usages listed, by category, each place with its lines.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTreePanel.swift#CodeNavigatorTreePanel.roots
+   */
+  usageCategories: readonly CodeUsageCategory[] = [];
+
+  /**
+   * Gives the search field back in place of the usages — a search of the module (⇧⌘F) starts from
+   * it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.endUsages
+   */
+  endUsages(): void {
+    this.shownUsages = undefined;
+    this.panelEndUsages();
+  }
+
+  /**
+   * The ✕ beside the name: the usages are let go of, and the keyboard goes to the search field.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.cancelUsages
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.onUsagesCancelled
+   */
+  cancelUsages(): void {
+    this.endUsages();
+    this.searchFieldFocus += 1;
+    this.changed();
+  }
+
+  /**
+   * The search controls back in place of the usages, the list emptied.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.endUsages
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.clear
+   */
+  private panelEndUsages(): void {
+    if (this.usageName === undefined) return;
+    this.usageName = undefined;
+    this.usageCategories = [];
+    this.searchItems = [];
+    this.searchSummary = "";
+    this.changed();
+  }
+
+  /**
+   * Shows the usages of `name` in place of a search: the badge and name in the field, the
+   * categories with their places under it, and the count on the line over them.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.show
+   */
+  private panelShowUsages(name: string, categories: readonly CodeUsageCategory[]): void {
+    this.usageName = name;
+    this.usageCategories = categories;
+    this.searchItems = [];
+    const count = categories.reduce(
+      (sum, category) => sum + category.groups.reduce((all, group) => all + group.hits.length, 0),
+      0
+    );
+    this.searchSummary =
+      count === 0 ? L("No usages") : count === 1 ? L("1 usage") : L("%1$@ usages", String(count));
+    this.changed();
+  }
+
+  /**
+   * Show Usages for the `width` bytes at `address`, named `name`: the fields of the structure a
+   * global there is typed with that start in them — an EC RAM row of the module's EC RAM, which may
+   * span several fields — or the globals themselves.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.showUsages
+   */
+  showUsagesOfDataAt(address: CodeAddress, width: number, name: string): void {
+    const structures = new Map<string, CodeTypeDefinition>();
+    for (const type of this.artifact.types) {
+      if (!structures.has(type.name)) structures.set(type.name, type);
+    }
+    // The nearest typed global at or below the address that covers it.
+    let holder: ArtifactSymbol | undefined;
+    for (const symbol of this.artifact.symbols) {
+      const type = symbol.type === undefined ? undefined : structures.get(symbol.type);
+      if (type === undefined || symbol.address.value > address.value) continue;
+      if (address.value >= symbol.address.value + BigInt(Math.max(type.size, 1))) continue;
+      if (holder === undefined || symbol.address.value > holder.address.value) holder = symbol;
+    }
+    // Inside a global, a field. At the global's own address, its first field only when its type
+    // is a structure or a union — written as one or as a typedef of one; a scalar there is the
+    // global itself.
+    const isComposite = (kind: string) => kind === "struct" || kind === "union";
+    const composite = (typeName: string): boolean => {
+      const type = structures.get(typeName);
+      if (type === undefined) return false;
+      if (isComposite(type.kind)) return true;
+      if (type.kind !== "typedef") return false;
+      return (
+        type.c.includes("struct") ||
+        type.c.includes("union") ||
+        type.c.split(/[^\p{L}\p{N}_]+/u).some((word) => {
+          const named = structures.get(word);
+          return word !== typeName && named !== undefined && isComposite(named.kind);
+        })
+      );
+    };
+    const bytes = Array.from({ length: Math.max(width, 1) }, (_, at) => at);
+    const type = holder?.type;
+    if (
+      holder !== undefined &&
+      type !== undefined &&
+      (!holder.address.equals(address) || composite(type))
+    ) {
+      const offset = Number(address.value - holder.address.value);
+      this.showUsages(
+        bytes.map((at) => ({ kind: "field", type, offset: offset + at })),
+        `${type}.${name}`
+      );
+    } else {
+      this.showUsages(
+        bytes.map((at) => ({
+          kind: "global",
+          address: new CodeAddress(address.value + BigInt(at)),
+        })),
+        name
+      );
+    }
+  }
+
+  /**
+   * Shows the usages of `subjects` — one thing, or the fields one record row spans — under one
+   * name in the Search tab, from the reading's code index: at once when it is here, once it is
+   * read while it is being read. No function's code is read for it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.showUsages
+   */
+  showUsages(subjects: readonly CodeUsageSubject[], name: string): void {
+    this.searchAllRun += 1;
+    this.searchAllPending = false;
+    this.searchedAll = undefined;
+    this.shownUsages = { subjects, name };
+    this.showSearchTab(true);
+    this.panelShowUsages(name, []);
+    if (this.indexed === undefined && this.isIndexing) {
+      this.searchSummary = L("Loading index…");
+    } else if (this.indexed === undefined && this.indexProblem !== undefined) {
+      this.searchSummary = this.indexProblem;
+    }
+    this.changed();
+    this.whenIndexed(() => this.listUsages(subjects, name));
+  }
+
+  /**
+   * Show Usages for a whole record, by its key: a type; an enum with its members; a table; every
+   * variable of a group or register of a peripheral. What it holds is the index's to say, so the
+   * list waits for it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.showUsages
+   */
+  showUsagesOfRecord(key: string, name: string): void {
+    this.showUsages([], name);
+    this.whenIndexed(() => {
+      if (this.usageName === undefined || this.shownUsages?.name !== name) return;
+      this.showUsages(this.subjectsOfRecord(key), name);
+    });
+  }
+
+  /**
+   * What a record defines, as the usages know it. A structure's fields are not counted in: their
+   * usages are listed field by field.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.subjects
+   */
+  subjectsOfRecord(key: string): CodeUsageSubject[] {
+    const nodes = this.state.nodes.nodes;
+    const index = nodes.findIndex((node) => CodeNodes.key(node) === key);
+    const node = nodes[index];
+    if (node === undefined) return [];
+    const defined = this.usageIndex()
+      .definitions({ kind: "node", index })
+      .filter((subject) => {
+        switch (subject.kind) {
+          case "field":
+            return false;
+          // The index takes a table's name for a type's too.
+          case "type":
+            return node.address === undefined;
+          default:
+            return true;
+        }
+      });
+    if (defined.length > 0) return defined;
+    return [
+      node.address === undefined
+        ? { kind: "type", name: node.name }
+        : { kind: "global", address: node.address },
+    ];
+  }
+
+  /**
+   * Lists the usages of `subjects` from the index, by category, each place with the lines of C
+   * that hold the thing.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.listUsages
+   */
+  listUsages(subjects: readonly CodeUsageSubject[], name: string): void {
+    const subject = subjects[0];
+    if (this.usageName === undefined || subject === undefined) return;
+    const found = this.usageIndex().usagesOfAll(subjects);
+    const categories: CodeUsageCategory[] = [];
+    for (const kind of USAGE_KINDS) {
+      const ofKind = found.filter((usage) => usage.kind === kind);
+      if (ofKind.length === 0) continue;
+      const places: CodeUsagePlace[] = [];
+      for (const usage of ofKind) {
+        if (!places.some((place) => placeKey(place) === placeKey(usage.place))) {
+          places.push(usage.place);
+        }
+      }
+      const groups = places.flatMap((place): CodeSearchGroup[] => {
+        const hits = ofKind
+          .filter((usage) => placeKey(usage.place) === placeKey(place))
+          .map(CodePaneController.usageHit);
+        if (place.kind === "function") {
+          // A place whose function the model does not hold is left out.
+          const index = this.model.functionAt(place.entry);
+          if (index === undefined) return [];
+          return [
+            {
+              target: { kind: "function", index },
+              name: this.navigatorName(index),
+              mark: this.navigatorMark(index),
+              group: this.groupName({ function: index }),
+              hits,
+            },
+          ];
+        }
+        const node = this.state.nodes.nodes[place.index];
+        if (node === undefined) return [];
+        return [
+          {
+            target: { kind: "node", index: place.index },
+            name: CodePaneController.shownName(node),
+            mark: this.nodeMark(place.index),
+            group: this.groupName({ node: place.index }),
+            hits,
+          },
+        ];
+      });
+      if (groups.length === 0) continue;
+      categories.push({ title: CodePaneController.usageTitle(kind, subject), groups });
+    }
+    this.panelShowUsages(name, categories);
+  }
+
+  /**
+   * A usage as the tab lists an occurrence: its line without the indentation, the thing's place in
+   * it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.hit
+   */
+  static usageHit(usage: CodeUsage): TextSearchHit {
+    let indent = 0;
+    while (usage.lineText[indent] === " " || usage.lineText[indent] === "\t") indent += 1;
+    const start = Math.max(0, usage.rangeInLine.start - indent);
+    const end = Math.max(start, usage.rangeInLine.end - indent);
+    return {
+      range: { start: usage.range.start, end: usage.range.end },
+      line: usage.line,
+      lineText: usage.lineText.slice(indent),
+      rangeInLine: { start, end },
+    };
+  }
+
+  /**
+   * A category's title: a function's reads are the places that take its address.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.title
+   */
+  static usageTitle(kind: CodeUsageKind, subject: CodeUsageSubject): string {
+    switch (kind) {
+      case "definition":
+        return L("Defined");
+      case "call":
+        return L("Called by");
+      case "write":
+        return L("Written by");
+      case "read":
+        return subject.kind === "function" ? L("Referenced by") : L("Read by");
+      case "use":
+        return L("Used by");
+    }
+  }
+
+  /**
+   * What the usages know an explained name by; undefined for what has none.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.usageSubject
+   */
+  static usageSubject(subject: CodeExplanationSubject): CodeUsageSubject | undefined {
+    switch (subject.kind) {
+      case "constant":
+        return { kind: "constant", name: subject.name };
+      case "type":
+        return { kind: "type", name: subject.name };
+      case "field":
+        return { kind: "field", type: subject.type, offset: subject.offset };
+      case "global":
+        return { kind: "global", address: subject.address };
+      case "unreachable":
+      case "pcodeOperation":
+        return undefined;
+    }
+  }
+
+  /**
+   * Where the reader is, as text: the function, the node and the C on screen. A move asked for
+   * while the index was read goes on only if it is still the same.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.placeStamp
+   */
+  placeStamp(): string {
+    const at = this.state.node;
+    const node = at === undefined ? undefined : this.state.nodes.nodes[at];
+    const key = node === undefined ? "" : CodeNodes.key(node);
+    return `${this.state.function ?? -1}\u0000${key}\u0000${this.cText().text}`;
+  }
+
+  /**
+   * Show Usages for what stands at `character` of the C on screen, when it has usages to list.
+   * While the code index is being read nothing says yet what stands at the place: it is offered,
+   * and asks once the index is here.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.addShowUsages
+   */
+  usageChoiceAt(character: number): CodeUsageChoice | undefined {
+    if (this.indexed === undefined && this.isIndexing) {
+      return { kind: "pending", character, place: this.placeStamp() };
+    }
+    const target = this.usageTarget(character);
+    return target === undefined ? undefined : { kind: "now", ...target };
+  }
+
+  /**
+   * What stands at `character` of the C on screen, as the index knows it, and its name; undefined
+   * where it has no usages to list.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.usageTarget
+   * @upstream-differs no annotations head the C yet (G142), so the C on screen is the place's own
+   * from its start
+   */
+  usageTarget(character: number): { subject: CodeUsageSubject; name: string } | undefined {
+    let place: CodeUsagePlace;
+    const node = this.state.node;
+    const fn =
+      this.state.function === undefined ? undefined : this.model.functions[this.state.function];
+    if (node !== undefined) {
+      place = { kind: "node", index: node };
+    } else if (fn !== undefined) {
+      place = { kind: "function", entry: fn.entry };
+    } else {
+      return undefined;
+    }
+    if (character < 0) return undefined;
+    const subject = this.usageIndex().subject(character, place);
+    if (subject === undefined) return undefined;
+    // A type is the module's own: a base type's usages are everywhere.
+    if (
+      subject.kind === "type" &&
+      !this.artifact.types.some((type) => type.name === subject.name)
+    ) {
+      return undefined;
+    }
+    let name: string;
+    switch (subject.kind) {
+      case "function": {
+        const index = this.model.functionAt(subject.address);
+        name =
+          index === undefined
+            ? subject.address.description
+            : (this.model.functions[index]?.name ?? subject.address.description);
+        break;
+      }
+      case "global":
+        name =
+          this.artifact.symbols.find((symbol) => symbol.address.equals(subject.address))?.name ??
+          subject.address.description;
+        break;
+      case "type":
+      case "constant":
+      case "local":
+        name = subject.name;
+        break;
+      case "field":
+        name = CodePaneController.fieldName(character, subject.type, this.cText().text);
+        break;
+    }
+    return { subject, name };
+  }
+
+  /**
+   * A field's name as the C writes it, with its structure's.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.fieldName
+   */
+  static fieldName(character: number, type: string, text: string): string {
+    const isName = (at: number) =>
+      at >= 0 && at < text.length && /[\p{L}\p{N}_]/u.test(text[at] ?? "");
+    let start = character;
+    let end = character;
+    while (isName(start - 1)) start -= 1;
+    while (isName(end)) end += 1;
+    return `${type}.${text.slice(start, end)}`;
+  }
+
+  /**
+   * Show Usages chosen in a menu: at once, or — chosen while the index was being read — once it is
+   * here, if the reader is still where they chose it and something there has usages.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.showUsagesChosen
+   * @upstream-differs no beep when nothing is there by then: a page has no system beep
+   */
+  chooseUsages(choice: CodeUsageChoice): void {
+    if (choice.kind === "now") {
+      this.showUsages([choice.subject], choice.name);
+      return;
+    }
+    this.whenIndexed(() => {
+      if (this.placeStamp() !== choice.place) return;
+      const target = this.usageTarget(choice.character);
+      if (target !== undefined) this.showUsages([target.subject], target.name);
+    });
+  }
+
   // MARK: - The context menus
 
   /**
@@ -3505,19 +4045,30 @@ export class CodePaneController {
   }
 
   /**
-   * What the right-click menu of a row of the function list offers: the name Copy Name copies,
-   * and in the call tree, unfiltered, the way to show only this path or every path again.
-   * Nothing for a heading.
+   * What the right-click menu of a row of the code list offers: the name Copy Name copies, Show
+   * Usages, and for a function in the call tree, unfiltered, the way to show only this path or
+   * every path again. Nothing for a heading.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.fill
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.place
-   * @upstream-differs a record's row, Show Usages and the annotations come with the rest of the
-   * reader (G141, G142)
+   * @upstream-differs the annotations come with the notes (G142)
    */
-  rowMenu(
-    row: number
-  ): { readonly name: string; readonly paths?: "only" | "all" | undefined } | undefined {
+  rowMenu(row: number):
+    | {
+        readonly name: string;
+        readonly usages: () => void;
+        readonly paths?: "only" | "all" | undefined;
+      }
+    | undefined {
     if (this.state.list !== "functions") return undefined;
+    const item = this.state.functionRow(row);
+    if (item?.kind === "node") {
+      const node = this.state.nodes.nodes[item.index];
+      if (node === undefined) return undefined;
+      const name = CodePaneController.shownName(node);
+      const key = CodeNodes.key(node);
+      return { name, usages: () => this.showUsagesOfRecord(key, name) };
+    }
     const index = this.state.functionAtRow(row);
     const fn = index === undefined ? undefined : this.model.functions[index];
     if (index === undefined || fn === undefined) return undefined;
@@ -3527,7 +4078,25 @@ export class CodePaneController {
           ? ("all" as const)
           : ("only" as const)
         : undefined;
-    return { name: fn.name, paths };
+    return {
+      name: fn.name,
+      usages: () => this.showUsages([{ kind: "function", address: fn.entry }], fn.name),
+      paths,
+    };
+  }
+
+  /**
+   * The menu of the function's name in the header: Show Usages.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.functionMenu
+   */
+  headerMenu(): (() => void) | undefined {
+    const index = this.state.function;
+    // @upstream-differs nothing over a node: the header names the node, not the function
+    if (index === undefined || this.state.node !== undefined) return undefined;
+    const fn = this.model.functions[index];
+    if (fn === undefined) return undefined;
+    return () => this.showUsages([{ kind: "function", address: fn.entry }], fn.name);
   }
 
   /**
@@ -3550,7 +4119,7 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.cMenu
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.selectWord
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.addCopy
-   * @upstream-differs Show Usages comes with the usages (G141)
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.functionMenu
    */
   cMenu(
     character: number,
@@ -3560,6 +4129,7 @@ export class CodePaneController {
         readonly select: CRange | undefined;
         readonly jump?: { readonly function: number; readonly range: CRange } | undefined;
         readonly showInDump?: CodeLink | undefined;
+        readonly usages?: CodeUsageChoice | undefined;
         readonly copy: boolean;
       }
     | undefined {
@@ -3593,14 +4163,23 @@ export class CodePaneController {
       }
     }
     const link = token?.link;
+    // On a call, Jump to Definition, what ⌘-click on it does; the signature's own name has none.
     const jump =
-      link?.kind === "function" && link.index !== this.state.function && name !== undefined
+      link?.kind === "function" &&
+      name !== undefined &&
+      !sameCRange(name, this.signatureName()?.range)
         ? { function: link.index, range: name }
         : undefined;
     const showInDump = link?.kind === "bytes" ? link : undefined;
+    // On a function's name, what stands at the name; elsewhere, at the click.
+    const usages = this.usageChoiceAt(
+      link?.kind === "function" && name !== undefined ? name.start : character
+    );
     const copy = within(select);
-    if (jump === undefined && showInDump === undefined && !copy) return undefined;
-    return { select, jump, showInDump, copy };
+    if (jump === undefined && showInDump === undefined && usages === undefined && !copy) {
+      return undefined;
+    }
+    return { select, jump, showInDump, usages, copy };
   }
 
   /**
@@ -3621,12 +4200,41 @@ export class CodePaneController {
   }
 
   /**
-   * Jump to Definition: what ⌘-click on the call does.
+   * Jump to Definition on a call in the C at `from`: opens the function called, a place Back
+   * returns from. A recursive call's definition is the signature above it, selected and flashed
+   * without a jump.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.jumpToDefinitionChosen
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.jumpToDefinition
    */
   jumpToDefinition(index: number, from: CRange): void {
+    if (index === this.state.function) {
+      const own = this.signatureName()?.range;
+      if (own === undefined) return;
+      this.cSelection = own;
+      this.flashArrival(own);
+      this.changed();
+      return;
+    }
     this.follow({ kind: "function", index }, false, from);
+  }
+
+  /**
+   * The open function's own name in its signature: the first name in the C on screen that links
+   * to it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.signatureName
+   */
+  signatureName(): { function: number; range: CRange } | undefined {
+    const index = this.state.function;
+    const shown = this.cText();
+    if (index === undefined || shown.kind !== "code") return undefined;
+    const own = shown.tokens.find(
+      (token) => token.link?.kind === "function" && token.link.index === index
+    );
+    return own === undefined
+      ? undefined
+      : { function: index, range: { start: own.start, length: own.length } };
   }
 }
 

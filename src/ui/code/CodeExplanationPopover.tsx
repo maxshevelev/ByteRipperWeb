@@ -36,8 +36,9 @@ import {
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.scrolling
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.mostUses
  * @upstream-differs a React component over the shared `ToolPanelPopover`, rendered by the pane
- * while it is open; Jump to Definition and Show Usages come with the usages (8e), the GPIO pin's
- * row with the records (8f)
+ * while it is open; Jump to Definition comes with 8e3d, the GPIO pin's row with the records (8f)
+ * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.onShowUsages
+ * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.showUsages
  */
 // help: panel.code.explain
 export function CodeExplanationPopover({
@@ -45,6 +46,7 @@ export function CodeExplanationPopover({
   model,
   anchor,
   onUse,
+  onShowUsages,
   onClose,
   keepsOn,
 }: {
@@ -55,6 +57,8 @@ export function CodeExplanationPopover({
   readonly anchor: HTMLElement | null;
   /** Goes to a use: the instruction's line in the listing. */
   readonly onUse: (line: number) => void;
+  /** Lists the name's usages in the Search tab; none for what the usages do not know. */
+  readonly onShowUsages?: (() => void) | undefined;
   readonly onClose: () => void;
   /** A press outside that leaves it open: the double click's second. */
   readonly keepsOn?: ((event: Event) => boolean) | undefined;
@@ -99,6 +103,23 @@ export function CodeExplanationPopover({
           model={model}
           marked={explanationHighlight(explanation, explanation.c)}
         />
+      )}
+      {/* The ways on from the name, at the foot: every place it is used. */}
+      {onShowUsages === undefined ? null : (
+        // help: panel.code.usages
+        <div className="code-popover-foot">
+          <button
+            type="button"
+            className="code-popover-link"
+            title={L("Lists where this is defined, read, written or used, in the Search tab")}
+            onClick={() => {
+              onClose();
+              onShowUsages();
+            }}
+          >
+            {L("Show Usages")}
+          </button>
+        </div>
       )}
       {removed ? (
         <>

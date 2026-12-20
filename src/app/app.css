@@ -8709,6 +8709,42 @@ body[data-pulling-panel] * {
   min-height: 0;
 }
 
+/* The usages stand in place of the field and the places: one row less over the tree. */
+.code-search[data-usages] {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+/* The usages' row in place of the field: the `Usages:` badge, the name in bold, cut short, and
+   the ✕ that gives the search back at the end. */
+.code-search-usages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 22px;
+  padding: 4px 8px 5px;
+}
+
+.code-search-usage-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.code-search-usage-cancel {
+  display: inline-flex;
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
 .code-search-query {
   display: flex;
   align-items: center;
@@ -9293,4 +9329,24 @@ body[data-pulling-panel] * {
   min-height: 0;
   overflow: hidden;
   display: grid;
+}
+
+/* The ways on from a name at the foot of its popover: links, side by side. */
+.code-popover-foot {
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
+}
+
+.code-popover-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.code-popover-link:hover {
+  text-decoration: underline;
 }
