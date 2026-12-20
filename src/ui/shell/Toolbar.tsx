@@ -41,7 +41,14 @@ import {
 } from "@/state/notesNavigation";
 import type { OpenPanePlacement } from "@/state/openPlacement";
 import { recentFilesStore } from "@/state/recentFilesStore";
-import { barFor, closeSearch, searchStore, stepSearch } from "@/state/searchStore";
+import {
+  barFor,
+  closeSearch,
+  searchStore,
+  showSearchInFunctions,
+  showsSearchableCode,
+  stepSearch,
+} from "@/state/searchStore";
 import { segmentsStore } from "@/state/segmentsStore";
 import { settingsStore, wordSizeFrom } from "@/state/settingsStore";
 import {
@@ -694,6 +701,16 @@ export function Toolbar({
         if (code !== undefined) code.goToOccurrence(false);
         else stepSearch("backward");
       },
+    },
+    // After the commands that search one place: a search of every function of the code pane in
+    // front, in its navigator's Search tab. Only a code pane has functions to search.
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
+    {
+      // help: menu.edit.find-in-functions
+      label: L("Find in All Functions"),
+      ...bound(MenuCommandID.findInFunctions),
+      disabled: !showsSearchableCode(),
+      onSelect: () => showSearchInFunctions(),
     },
     {
       // help: menu.edit.go-to

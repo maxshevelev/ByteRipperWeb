@@ -2357,7 +2357,6 @@
     "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectKeepsWhereEachFunctionWasLeft": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperTests/ProjectTests.swift#ProjectTests.testARepublishedReadingIsBundledAgain": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperTests/PaneHeaderIconTests.swift#PaneHeaderIconTests.testTheAccessoryStandsBeforeThePanelsButtons": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperTests/WorkspaceSearchPlacesTests.swift#*": "later — the code-analysis client, desktop shell only (G141)",
     "ByteRipperTests/FileChangeWatcherTests.swift#FileChangeWatcherTests.testAWatcherLetGoClosesItsFile": "n/a — a browser cannot watch a file on disk for changes",
     "ByteRipperTests/FileChangeWatcherTests.swift#FileChangeWatcherTests.testRebindClosesTheOldFileAndKeepsTheNew": "n/a — a browser cannot watch a file on disk for changes",
     "ByteRipperTests/DropFocusTests.swift#DropFocusTests.testADragInsideTheAppChangesNothing": "n/a — a page hears a drag of its own as one of its own kinds (`dragCarried`), never as files, so there is no source to tell apart; `takeDropFocus` is called on file drops only",

@@ -8,11 +8,13 @@ import {
   CodeAnalysisSchema,
   SHA256Digest,
 } from "@/core/codeAnalysis/models";
+import { textQuery } from "@/core/find/textFindContent";
 import { L } from "@/core/localization/localization";
 import { encodeUtf8 } from "@/core/text/utf";
 import {
   clearCodeFindHistory,
   codeFindHistoryStore,
+  mostRecentCodeQuery,
   recordCodeFindHistory,
   recordCodeQuery,
 } from "@/state/codeFindHistory";
@@ -30,6 +32,8 @@ import {
   setCaseSensitive,
   setSearchedCode,
   setWholeWord,
+  showSearchInFunctions,
+  showsSearchableCode,
   stageCodeSelection,
   stepSearch,
 } from "@/state/searchStore";
@@ -230,5 +234,62 @@ describe("the code's recent queries", () => {
     expect(
       recordCodeFindHistory(again, { pattern: "A", caseSensitive: true, wholeWord: true })
     ).toBe(again);
+  });
+});
+
+describe("Find in All Functions", () => {
+  // @upstream ByteRipperTests/CodeFindBarTests.swift#CodeFindBarTests.testFindInAllFunctionsSearchesWithTheBarsPattern
+  it("searches every function with the bar's pattern", async () => {
+    const code = codeTab();
+    editQuery("Status", SURFACE);
+    showSearchInFunctions(SURFACE);
+    expect(code.showsSearchTab).toBe(true);
+    // One pattern for the function and for every function.
+    expect(code.searchTabQuery.text).toBe("Status");
+    expect(code.searchFieldFocus).toBe(1);
+    // Return in the field: a search to be kept once it finds.
+    const query = textQuery("Status", false, false);
+    code.searchToRecord = query;
+    code.searchAllFunctions(query);
+    await waitUntil(() => code.searchItems.length > 0, "listed");
+    expect(code.searchItems[0]?.name).toBe("First");
+    // A row per occurrence, four on one line.
+    expect(code.searchItems[0]?.hits.length).toBe(4);
+    await waitUntil(() => mostRecentCodeQuery()?.pattern === "Status", "kept");
+  });
+
+  // @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showSearchInFunctions
+  it("takes the selected C first, and the last code search into an empty field", () => {
+    const code = codeTab();
+    code.selectInC({ start: 9, length: 4 });
+    editQuery("Check", SURFACE);
+    showSearchInFunctions(SURFACE);
+    expect(code.searchTabQuery.text).toBe("Read");
+
+    closeSearch(SURFACE);
+    const other = codeTab();
+    closeSearch(SURFACE);
+    recordCodeQuery({ pattern: "Old", caseSensitive: false, wholeWord: false });
+    showSearchInFunctions(SURFACE);
+    expect(other.searchTabQuery.text).toBe("Old");
+    // What the field holds stays.
+    other.setSearchTabQuery({ text: "Mine" });
+    showSearchInFunctions(SURFACE);
+    expect(other.searchTabQuery.text).toBe("Mine");
+  });
+
+  // @upstream ByteRipperTests/CodeFindBarTests.swift#CodeFindBarTests.testTheBarsPatternIsTheSearchTabs
+  it("puts the bar's pattern in the Search tab's field", async () => {
+    const code = codeTab();
+    showSearchInFunctions(SURFACE);
+    press("Check");
+    expect(code.searchTabQuery.text).toBe("Check");
+  });
+
+  // @upstream ByteRipperTests/CodeFindBarTests.swift#CodeFindBarTests.testFindInAllFunctionsIsOffOverADump
+  it("is off over a dump", () => {
+    expect(showsSearchableCode(SURFACE)).toBe(false);
+    codeTab();
+    expect(showsSearchableCode(SURFACE)).toBe(true);
   });
 });

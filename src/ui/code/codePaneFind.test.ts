@@ -281,3 +281,77 @@ describe("the Search tab", () => {
     expect(view.showsSearchTab).toBe(false);
   });
 });
+
+describe("the Search tab with the screen", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneFindTests.swift#CodePaneFindTests.testTheSearchTabComesBackOnAnotherPane
+  it("comes back on another pane, its search run again", async () => {
+    const view = pane();
+    expect(view.searchRecord()).toBeUndefined();
+    view.chooseSearchPlaces(CodeSearchPlaces.code | CodeSearchPlaces.comments);
+    view.searchAllFunctions(textQuery("Status", true, true));
+    await waitForSearch(view);
+    const record = view.searchRecord();
+    expect(record).toEqual({
+      pattern: "Status",
+      caseSensitive: true,
+      wholeWord: true,
+      scope: "functions",
+      places: ["code", "comments"],
+    });
+    if (record === undefined) throw new Error("no record");
+
+    const next = pane();
+    next.restoreSearchTab(record);
+    await waitForSearch(next);
+    expect(next.showsSearchTab).toBe(true);
+    expect(next.searchTabQuery).toEqual(textQuery("Status", true, true));
+    expect(next.searchRecord()).toEqual(record);
+    expect(results(next).map((each) => each.function)).toEqual(
+      results(view).map((each) => each.function)
+    );
+
+    const empty = pane();
+    empty.restoreSearchTab({
+      caseSensitive: false,
+      wholeWord: false,
+      scope: "description",
+      places: ["description"],
+    });
+    expect(empty.showsSearchTab).toBe(true);
+    expect(empty.searchRecord()?.places).toEqual(["description"]);
+    view.showSearchTab(false);
+    expect(view.searchRecord()).toBeUndefined();
+  });
+
+  // @upstream ByteRipperTests/WorkspaceSearchPlacesTests.swift#WorkspaceSearchPlacesTests.testPlacesAreKeptByNameWithTheNearestScope
+  it("keeps the places by name with the nearest scope", () => {
+    const { all, description, code, comments } = CodeSearchPlaces;
+    expect(CodePaneController.searchPlaceNames(all)).toEqual(["description", "code", "comments"]);
+    expect(CodePaneController.searchPlaceNames(comments)).toEqual(["comments"]);
+    expect(CodePaneController.searchScope(all)).toBe("everywhere");
+    expect(CodePaneController.searchScope(description)).toBe("description");
+    expect(CodePaneController.searchScope(code)).toBe("functions");
+    expect(CodePaneController.searchScope(description | comments)).toBe("everywhere");
+    expect(CodePaneController.searchScope(code | comments)).toBe("functions");
+    expect(CodePaneController.searchScope(0)).toBe("everywhere");
+  });
+
+  // @upstream ByteRipperTests/WorkspaceSearchPlacesTests.swift#WorkspaceSearchPlacesTests.testPlacesComeBackAndAnOldScopeReadsAsItsPlaces
+  it("reads the places back, and an old scope as its places", () => {
+    const places = (scope: string, names: string[] | undefined) =>
+      CodePaneController.searchPlaces({
+        pattern: "x",
+        caseSensitive: false,
+        wholeWord: false,
+        scope,
+        places: names,
+      });
+    const { all, description, code, comments } = CodeSearchPlaces;
+    expect(places("functions", ["description", "comments"])).toBe(description | comments);
+    expect(places("everywhere", [])).toBe(0);
+    expect(places("everywhere", undefined)).toBe(all);
+    expect(places("functions", undefined)).toBe(code | comments);
+    expect(places("description", undefined)).toBe(description);
+    expect(places("something else", undefined)).toBe(all);
+  });
+});

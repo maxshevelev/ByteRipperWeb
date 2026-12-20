@@ -43,14 +43,13 @@ export function CodeSearchPanel({
   const query = controller.searchTabQuery;
   // The tab chosen to search: the keyboard goes to its field.
   const focusToken = controller.searchFieldFocus;
-  // Only a choice made since the panel last acted: a panel drawn again takes nothing.
-  const focused = useRef(focusToken);
+  // Only an ask the field has not answered yet: a panel drawn again takes nothing.
   useEffect(() => {
-    if (focusToken === focused.current) return;
-    focused.current = focusToken;
+    if (focusToken === controller.searchFieldFocusTaken) return;
+    controller.searchFieldFocusTaken = focusToken;
     inputRef.current?.focus();
     inputRef.current?.select();
-  }, [focusToken]);
+  }, [controller, focusToken]);
 
   // A query typed and run is kept among the recent ones once it finds something; one picked from
   // them is not kept again.

@@ -1694,6 +1694,33 @@ export interface SearchedCode {
    * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.runCodeSearch
    */
   setSearchTabQuery?(change: { readonly text: string }): void;
+  /** The Search tab in front, its field holding the pattern to search every function for. */
+  showSearchInFunctions?(barText: string | undefined): void;
+}
+
+/**
+ * Whether the surface in front shows a code pane: only a code pane has functions to search.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateMenuItem
+ */
+export function showsSearchableCode(surface: SurfaceId = frontSurface()): boolean {
+  return searchedCodes.get(surface)?.showSearchInFunctions !== undefined;
+}
+
+/**
+ * Edit ▸ Find in All Functions: the code pane's Search tab, its field holding the pattern — the
+ * selected C, else what the open bar over the code holds, else what the field held, else the last
+ * code search — ready to type over.
+ *
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showSearchInFunctions
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.findInFunctions
+ * @upstream-differs no find pasteboard, which the web does not keep
+ */
+export function showSearchInFunctions(surface: SurfaceId = frontSurface()): void {
+  const code = searchedCodes.get(surface);
+  if (code?.showSearchInFunctions === undefined) return;
+  const bar = barFor(searchStore.getSnapshot(), surface);
+  code.showSearchInFunctions(bar.open && bar.query !== "" ? bar.query : undefined);
 }
 
 /** The code pane each surface shows, when it shows one. */

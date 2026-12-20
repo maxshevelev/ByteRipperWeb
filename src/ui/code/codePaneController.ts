@@ -31,8 +31,8 @@ import {
 } from "@/core/find/textCorpusSearch";
 import { TextFindContent, type TextQuery, textFindIndexer } from "@/core/find/textFindContent";
 import { L } from "@/core/localization/localization";
-import type { CodeScreenState } from "@/core/workspace/workspace";
-import { recordCodeQuery } from "@/state/codeFindHistory";
+import type { CodeScreenSearch, CodeScreenState } from "@/core/workspace/workspace";
+import { mostRecentCodeQuery, recordCodeQuery } from "@/state/codeFindHistory";
 import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
 import { DependencyOutline } from "@/tools/dependencyOutline";
 import { CodeInterfacesOutline, type InterfacesGroup } from "@/ui/code/codeInterfacesOutline";
@@ -1667,6 +1667,7 @@ export class CodePaneController {
             },
       showsC: this.showsC,
       topLines: this.topLinePositions,
+      search: this.searchRecord(),
     };
   }
 
@@ -1688,6 +1689,7 @@ export class CodePaneController {
               place.instruction === undefined ? undefined : CodeAddress.fromHex(place.instruction),
           };
     this.restore(location, record.selectedFunction, record.selectedInstruction, record.showsC);
+    if (record.search !== undefined) this.restoreSearchTab(record.search);
   }
 
   // MARK: - Code read as it is shown
@@ -3011,6 +3013,30 @@ export class CodePaneController {
   /** Counts the times the field was asked to take the keyboard. */
   searchFieldFocus = 0;
 
+  /** The last of those asks the tab's field answered: a tab drawn again takes nothing. */
+  searchFieldFocusTaken = 0;
+
+  /**
+   * Edit ▸ Find in All Functions: the Search tab in front, its field holding the pattern — the
+   * text selected in the C, else `barText` (what the open bar over the code holds), else what the
+   * field held, else the last code search — ready to type over.
+   *
+   * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showSearchInFunctions
+   */
+  showSearchInFunctions(barText: string | undefined): void {
+    this.showSearchTab(true);
+    const selected = this.findSelection;
+    if (selected !== undefined && !selected.includes("\n") && !this.selectionIsFindMatch) {
+      this.searchTabQuery = { ...this.searchTabQuery, text: selected };
+    } else if (barText !== undefined) {
+      this.searchTabQuery = { ...this.searchTabQuery, text: barText };
+    } else if (this.searchTabQuery.text === "") {
+      this.searchTabQuery = { ...this.searchTabQuery, text: mostRecentCodeQuery()?.pattern ?? "" };
+    }
+    this.searchFieldFocus += 1;
+    this.changed();
+  }
+
   /**
    * The tab chosen from the switch to search: in front, the keyboard in its field.
    *
@@ -3021,6 +3047,102 @@ export class CodePaneController {
     this.showSearchTab(true);
     this.searchFieldFocus += 1;
     this.changed();
+  }
+
+  /**
+   * What the Search tab holds, as the workspace keeps it: the search it lists and where it looks;
+   * nothing while the lists are in front.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.searchTabState
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.SearchTabState
+   * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.workspaceCodeScreen
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.search
+   */
+  searchRecord(): CodeScreenSearch | undefined {
+    if (!this.showsSearchTab) return undefined;
+    const query = this.searchedAll;
+    return {
+      pattern: query?.text,
+      caseSensitive: query?.caseSensitive ?? false,
+      wholeWord: query?.wholeWord ?? false,
+      scope: CodePaneController.searchScope(this.places),
+      places: CodePaneController.searchPlaceNames(this.places),
+    };
+  }
+
+  /**
+   * Puts the Search tab back in front, with its places, and runs its search again: the result is
+   * the module's as it is now. The field shows the search the tab lists.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.restoreSearchTab
+   * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showInSearchTabField
+   */
+  restoreSearchTab(search: CodeScreenSearch): void {
+    this.places = CodePaneController.searchPlaces(search);
+    const pattern = typeof search.pattern === "string" ? search.pattern : undefined;
+    if (pattern === undefined || pattern === "") {
+      this.showSearchTab(true);
+      this.changed();
+      return;
+    }
+    const query = {
+      text: pattern,
+      caseSensitive: search.caseSensitive === true,
+      wholeWord: search.wholeWord === true,
+    };
+    this.searchTabQuery = query;
+    this.searchAllFunctions(query);
+  }
+
+  /**
+   * The places the Search tab looks in, by name, as the workspace keeps them.
+   *
+   * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.searchPlaceNames
+   */
+  static searchPlaceNames(places: number): string[] {
+    const names: [number, string][] = [
+      [CodeSearchPlaces.description, "description"],
+      [CodeSearchPlaces.code, "code"],
+      [CodeSearchPlaces.comments, "comments"],
+    ];
+    return names.filter(([place]) => (places & place) !== 0).map(([, name]) => name);
+  }
+
+  /**
+   * The places as a build before them reads them: the scope nearest that leaves none of them out
+   * — the description with anything else is everywhere.
+   *
+   * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.searchScope
+   */
+  static searchScope(places: number): string {
+    if (places === CodeSearchPlaces.description) return "description";
+    if ((places & CodeSearchPlaces.description) !== 0 || places === 0) return "everywhere";
+    return "functions";
+  }
+
+  /**
+   * The places a kept search looks in: its names, or the scope of a screen written before them.
+   *
+   * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.searchPlaces
+   */
+  static searchPlaces(search: CodeScreenSearch): number {
+    // A record no build wrote reads as its scope's places, as one written before them did.
+    const names = Array.isArray(search.places) ? search.places : undefined;
+    if (names === undefined) {
+      switch (search.scope) {
+        case "functions":
+          return CodeSearchPlaces.code | CodeSearchPlaces.comments;
+        case "description":
+          return CodeSearchPlaces.description;
+        default:
+          return CodeSearchPlaces.all;
+      }
+    }
+    let places = 0;
+    if (names.includes("description")) places |= CodeSearchPlaces.description;
+    if (names.includes("code")) places |= CodeSearchPlaces.code;
+    if (names.includes("comments")) places |= CodeSearchPlaces.comments;
+    return places;
   }
 
   /** What the tab lists: the groups of occurrences, or nothing while no result stands. */
