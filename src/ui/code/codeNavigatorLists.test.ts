@@ -115,8 +115,8 @@ const rowText = (view: CodePaneController, row: number): string => {
 describe("the navigator's switch", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testAUEFIModuleKeepsTodaysTabs
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testAModuleWithNoProfileKeepsTodaysTabs
-  it("keeps the four lists for a UEFI module and for one with no profile", () => {
-    const today = ["functions", "strings", "postCodes", "statusCodes", "interfaces"];
+  it("keeps the built-in six for a UEFI module and for one with no profile", () => {
+    const today = ["functions", "strings", "postCodes", "statusCodes", "interfaces", "search"];
     const words = (tabs: ReturnType<typeof navigatorTabs>) =>
       tabs.map((tab) => (tab.kind === "list" ? tab.list : tab.kind));
     expect(words(navigatorTabs(AnalysisProfile.derive("TE", undefined)))).toEqual(today);

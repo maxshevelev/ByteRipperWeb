@@ -11,7 +11,7 @@ import {
 import type { TextFindIndexer } from "@/core/find/textFindContent";
 import { textQuery } from "@/core/find/textFindContent";
 import { encodeUtf8 } from "@/core/text/utf";
-import { CodePaneController } from "@/ui/code/codePaneController";
+import { CodePaneController, CodeSearchPlaces } from "@/ui/code/codePaneController";
 
 declare const setTimeout: (callback: (value?: unknown) => void, ms?: number) => unknown;
 
@@ -146,5 +146,138 @@ describe("the code pane's search", () => {
     view.dropSelectedFindMatch();
     expect(view.findSelection).toBeUndefined();
     expect(view.findAnchor("forward")).toBe(outcome.range.start);
+  });
+});
+
+async function waitForSearch(view: CodePaneController): Promise<void> {
+  for (let tries = 0; tries < 400 && view.isSearchingAll; tries += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+const results = (view: CodePaneController) =>
+  view.searchItems.map((item) => ({
+    function: item.name,
+    lines: item.hits.map((hit) => hit.lineText),
+  }));
+
+describe("the Search tab", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneFindTests.swift#CodePaneFindTests.testTheSearchTabListsEveryFunctionsOccurrences
+  it("lists every function's occurrences", async () => {
+    const view = pane();
+    let finished: [string, boolean] | undefined;
+    view.onSearchAllFinished = (query, found) => {
+      finished = [query.text, found];
+    };
+    view.searchAllFunctions(textQuery("Status", true, true));
+    expect(view.showsSearchTab).toBe(true);
+    await waitForSearch(view);
+    expect(results(view).map((each) => each.function)).toEqual(["First", "Second"]);
+    expect(results(view)[0]?.lines.length).toBe(4);
+    expect(results(view)[1]?.lines).toEqual(["return Status;"]);
+    expect(view.searchSummary).toBe("5 results in 2 functions");
+    expect(finished).toEqual(["Status", true]);
+
+    view.searchAllFunctions(textQuery("NoSuchName"));
+    await waitForSearch(view);
+    expect(view.searchItems).toEqual([]);
+    expect(view.searchSummary).toBe("No results");
+    expect(finished?.[1]).toBe(false);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneFindTests.swift#CodePaneFindTests.testAnOccurrenceOpensItsFunctionOnTheMatch
+  it("opens an occurrence's function on the match", async () => {
+    const view = pane();
+    view.showDecompiledC(false);
+    view.searchAllFunctions(textQuery("Status", true));
+    await waitForSearch(view);
+    const second = view.searchItems[1];
+    if (second === undefined) throw new Error("no second group");
+    view.openSearchHit(second.target, second.hits[0]);
+    expect(view.selectedFunction?.name).toBe("Second");
+    expect(view.showsC).toBe(true);
+    expect(view.findSelection).toBe("Status");
+    const flash = view.lastFlash;
+    expect(flash?.kind === "c" ? flash.range.start : undefined).toBe(7);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneFindTests.swift#CodePaneFindTests.testAnOpenedFunctionShowsEveryOccurrenceInGrey
+  it("shows every occurrence of an opened function in grey", async () => {
+    const view = pane();
+    view.searchAllFunctions(textQuery("Status", true, true));
+    await waitForSearch(view);
+    const [first, second] = view.searchItems;
+    if (first === undefined || second === undefined) throw new Error("no groups");
+    view.openSearchHit(first.target, undefined);
+    expect(painted(view)).toEqual(["Status", "Status", "Status", "Status"]);
+    view.openSearchHit(second.target, undefined);
+    expect(view.selectedFunction?.name).toBe("Second");
+    expect(painted(view).length).toBe(1);
+
+    // An occurrence: it is selected, and the others are grey around it.
+    view.openSearchHit(first.target, first.hits[1]);
+    expect(view.selectedFunction?.name).toBe("First");
+    expect(view.findSelection).toBe("Status");
+    expect(view.findPlateRange).toEqual({ start: 17, length: 6 });
+    expect(painted(view).length).toBe(3);
+    view.openSearchHit(second.target, second.hits[0]);
+    expect(view.findPlateRange).toEqual({ start: 7, length: 6 });
+
+    view.searchAllFunctions(textQuery(""));
+    expect(painted(view)).toEqual([]);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneFindTests.swift#CodePaneFindTests.testTheSearchTabSearchesTheDescriptionToo
+  it("narrows the search to the code or the comments, and says when nothing is ticked", async () => {
+    const view = new CodePaneController(
+      manifest(),
+      CodeModel.withModuleBytes(
+        CodeArtifact.fromData(
+          JSON.stringify({
+            script_version: 2,
+            ghidra: "12.1.2",
+            program: { image_base: "0x0" },
+            functions: [
+              {
+                entry: "0x220",
+                name: "First",
+                c: "/* Status here */\nreturn Status;",
+                instructions: [
+                  { address: "0x220", bytes: "56", mnemonic: "PUSH", text: "PUSH ESI" },
+                ],
+              },
+            ],
+          })
+        ),
+        teModule()
+      )
+    );
+    view.selectFunction(0);
+    view.searchAllFunctions(textQuery("Status", true));
+    await waitForSearch(view);
+    expect(results(view)[0]?.lines).toEqual(["/* Status here */", "return Status;"]);
+    view.chooseSearchPlaces(CodeSearchPlaces.code);
+    await waitForSearch(view);
+    expect(results(view)[0]?.lines).toEqual(["return Status;"]);
+    expect(painted(view)).toEqual(["Status"]);
+    view.chooseSearchPlaces(CodeSearchPlaces.comments);
+    await waitForSearch(view);
+    expect(results(view)[0]?.lines).toEqual(["/* Status here */"]);
+    view.chooseSearchPlaces(0);
+    await waitForSearch(view);
+    expect(view.searchItems).toEqual([]);
+    expect(view.searchSummary).toBe("Tick where to search");
+  });
+
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.listChanged
+  it("stands over the lists in place of the Interfaces tab, and gives them back", () => {
+    const view = pane();
+    view.showInterfacesTab(true);
+    view.chooseSearchTab();
+    expect(view.showsSearchTab).toBe(true);
+    expect(view.showsInterfacesTab).toBe(false);
+    expect(view.searchFieldFocus).toBe(1);
+    view.showInterfacesTab(true);
+    expect(view.showsSearchTab).toBe(false);
   });
 });

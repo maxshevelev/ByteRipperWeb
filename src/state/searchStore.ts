@@ -1687,6 +1687,13 @@ export interface SearchedCode {
   showFindBar(): void;
   hideFindBar(): void;
   focusFoundText(): void;
+  /**
+   * The Search tab's field takes the bar's pattern: one pattern for the function and for every
+   * function.
+   *
+   * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.runCodeSearch
+   */
+  setSearchTabQuery?(change: { readonly text: string }): void;
 }
 
 /** The code pane each surface shows, when it shows one. */
@@ -1764,6 +1771,8 @@ export function runCodeSearch(
   } else {
     codeSearchToRecord.delete(surface);
   }
+  // One pattern for the function and for every function.
+  code.setSearchTabQuery?.({ text: query.text });
   code.prepareForFind();
   const finder = code.finder;
   const anchor = code.findAnchor(direction);

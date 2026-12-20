@@ -24,9 +24,15 @@ import { CodeUsageNames, type CodeUsagePart, CodeUsages } from "@/core/codeAnaly
 import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import type { FindRange, SearchDirection } from "@/core/find/findContent";
-import { TextFindContent, textFindIndexer } from "@/core/find/textFindContent";
+import {
+  type TextCorpusResult,
+  TextCorpusSearch,
+  type TextSearchHit,
+} from "@/core/find/textCorpusSearch";
+import { TextFindContent, type TextQuery, textFindIndexer } from "@/core/find/textFindContent";
 import { L } from "@/core/localization/localization";
 import type { CodeScreenState } from "@/core/workspace/workspace";
+import { recordCodeQuery } from "@/state/codeFindHistory";
 import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
 import { DependencyOutline } from "@/tools/dependencyOutline";
 import { CodeInterfacesOutline, type InterfacesGroup } from "@/ui/code/codeInterfacesOutline";
@@ -40,11 +46,62 @@ import {
 } from "@/ui/code/codeNavigationRules";
 import { type CodeNavigatorTab, navigatorTabs } from "@/ui/code/codeNavigatorLists";
 import {
+  CodeNavigatorIcon,
+  functionMark,
+  type NavigatorMarkSpec,
+} from "@/ui/code/codeNavigatorMarks";
+import {
   type CodeList,
   CodeReaderState,
   type FunctionOrder,
   FunctionRow,
 } from "@/ui/code/codeReaderState";
+import { CodeSearchResult } from "@/ui/code/codeSearchResult";
+
+/**
+ * Where the Search tab looks: the module description, the code outside its comments, the comments
+ * in the code — bits, any of them together.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPlaces
+ */
+export const CodeSearchPlaces = {
+  description: 1,
+  code: 2,
+  comments: 4,
+  all: 7,
+} as const;
+
+/**
+ * What a group of the Search tab's occurrences is in: a function's C, by its place in the
+ * artifact, or a node's — a type, a constant, the variables — by its place in the nodes.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.Target
+ * @upstream-differs no description yet (8g)
+ */
+export type CodeSearchTarget =
+  | { readonly kind: "function"; readonly index: number }
+  | { readonly kind: "node"; readonly index: number };
+
+/**
+ * A function or a node with matches: a row of the tab's first level, its occurrences under it.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.GroupItem
+ */
+export interface CodeSearchGroup {
+  readonly target: CodeSearchTarget;
+  readonly name: string;
+  /** The mark the list draws for the function or the node. */
+  readonly mark: NavigatorMarkSpec | undefined;
+  /** Grey before the name: the review's group it is in, as the code's header writes it. */
+  readonly group: string | undefined;
+  readonly hits: readonly TextSearchHit[];
+}
+
+const sameQuery = (a: TextQuery | undefined, b: TextQuery): boolean =>
+  a !== undefined &&
+  a.text === b.text &&
+  a.caseSensitive === b.caseSensitive &&
+  a.wholeWord === b.wholeWord;
 
 /** A stretch of the C on screen, in UTF-16 units. */
 export interface CRange {
@@ -312,6 +369,7 @@ export class CodePaneController {
     this.finder.cancel();
     // A closed pane reads no more of the index (upstream's view is simply let go).
     if (this.indexing !== undefined) this.indexing.cancelled = true;
+    this.searchAllRun += 1;
     this.disposed = true;
     this.listeners.clear();
   }
@@ -454,6 +512,9 @@ export class CodePaneController {
     this.indexed = undefined;
     this.indexProblem = undefined;
     this.waitingForIndex = [];
+    // A search of every function was of the old code.
+    this.searchAllRun += 1;
+    this.searchAllPending = false;
     // What is open over the old code is about the old code.
     this.popover = undefined;
     this.explainedInC = undefined;
@@ -601,6 +662,10 @@ export class CodePaneController {
    * @upstream-differs the tree is drawn from `interfaceGroups` as the tab draws, not handed to it
    */
   showInterfacesTab(shows: boolean): void {
+    if (shows && this.showsSearchTab) {
+      this.showsSearchTab = false;
+      this.changed();
+    }
     if (this.showsInterfacesTab === shows) return;
     this.showsInterfacesTab = shows;
     this.changed();
@@ -2850,9 +2915,7 @@ export class CodePaneController {
    */
   get findPlateRange(): CRange | undefined {
     const plate = this.findPlate;
-    return this.findBarUp && plate !== undefined && sameCRange(this.cSelection, plate)
-      ? plate
-      : undefined;
+    return plate !== undefined && sameCRange(this.cSelection, plate) ? plate : undefined;
   }
 
   /**
@@ -2862,16 +2925,440 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findMatchRanges
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.paintFindMatches
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.paintedFindRanges
-   * @upstream-differs the Search tab's occurrences come with the tab (G141)
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.searchTabMatches
    */
   findMatchRangesInC(): CRange[] {
     const text = this.cText().text;
-    if (!this.findBarUp || this.findSearched !== text) return [];
+    const bar =
+      this.findBarUp && this.findSearched === text ? this.finder.matchRanges(0, text.length) : [];
+    // The bar's own matches, else the Search tab's while its result stands.
+    const shown = bar.length > 0 ? bar : this.searchTabMatches(text);
     const plate = this.findPlateRange;
-    return this.finder
-      .matchRanges(0, text.length)
+    return shown
       .map((range) => ({ start: range.start, length: range.end - range.start }))
       .filter((range) => range.start + range.length <= text.length && !sameCRange(range, plate));
+  }
+
+  // MARK: - The Search tab
+
+  /**
+   * Whether the Search tab stands over the lists.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showsSearchTab
+   */
+  showsSearchTab = false;
+
+  /**
+   * Puts the Search tab in front of the lists, or the lists back.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.showSearchTab
+   */
+  showSearchTab(shows: boolean): void {
+    if (shows) this.showsInterfacesTab = false;
+    if (this.showsSearchTab === shows) return;
+    this.showsSearchTab = shows;
+    this.changed();
+  }
+
+  /**
+   * The search the tab lists; undefined while none stands.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.searchedAll
+   */
+  searchedAll: TextQuery | undefined;
+
+  /**
+   * Where the tab looks: the places ticked, every one by default.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.places
+   */
+  get searchPlaces(): number {
+    return this.places;
+  }
+
+  set searchPlaces(places: number) {
+    if (places === this.places) return;
+    this.places = places;
+    this.changed();
+  }
+
+  private places: number = CodeSearchPlaces.all;
+
+  /**
+   * The reader ticked or cleared a place to look in: a search that stands is made again over it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.onPlacesChanged
+   */
+  chooseSearchPlaces(places: number): void {
+    this.searchPlaces = places;
+    if (this.searchedAll !== undefined) this.startSearchAll(this.searchedAll);
+  }
+
+  /**
+   * What the tab's field holds, with its case and whole-word rules.
+   *
+   * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.navigatorQuery
+   * @upstream-differs kept by the pane, so a screen carried elsewhere keeps its field
+   */
+  searchTabQuery: TextQuery = { text: "", caseSensitive: false, wholeWord: false };
+
+  /** The field edited, or a rule toggled: nothing is searched until Return. */
+  setSearchTabQuery(change: Partial<TextQuery>): void {
+    this.searchTabQuery = { ...this.searchTabQuery, ...change };
+    this.changed();
+  }
+
+  /** Counts the times the field was asked to take the keyboard. */
+  searchFieldFocus = 0;
+
+  /**
+   * The tab chosen from the switch to search: in front, the keyboard in its field.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.listChanged
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.focusQuery
+   */
+  chooseSearchTab(): void {
+    this.showSearchTab(true);
+    this.searchFieldFocus += 1;
+    this.changed();
+  }
+
+  /** What the tab lists: the groups of occurrences, or nothing while no result stands. */
+  searchItems: readonly CodeSearchGroup[] = [];
+
+  /**
+   * The line over the tree: what was found, or what is happening — reading, searching.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.summaryLabel
+   */
+  searchSummary = "";
+
+  /** The search under way; a newer one, or a new reading, lets it go. */
+  private searchAllRun = 0;
+
+  /** Whether a search of every function is still running. */
+  get isSearchingAll(): boolean {
+    return this.searchAllPending;
+  }
+
+  private searchAllPending = false;
+
+  /**
+   * A search of every function ended: what it was, and whether it found anything — the owner
+   * keeps a query that found something among the recent ones.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onSearchAllFinished
+   */
+  onSearchAllFinished: ((query: TextQuery, found: boolean) => void) | undefined;
+
+  /**
+   * What was typed when the tab's search started, waiting to be remembered: the recent queries are
+   * the searches that found something, whichever tab is in front when it ends.
+   *
+   * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.noteSearchStarted
+   * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.recordFoundCodeSearch
+   */
+  searchToRecord: TextQuery | undefined;
+
+  /**
+   * Searches what the tab's places take in — every function's C — for `query` and lists what it
+   * finds. The functions whose code has not been read yet are read first.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.searchAllFunctions
+   */
+  searchAllFunctions(query: TextQuery): void {
+    this.showSearchTab(true);
+    this.startSearchAll(query);
+  }
+
+  /**
+   * The search itself, the tab left in front or not.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.startSearchAll
+   */
+  private startSearchAll(query: TextQuery): void {
+    const run = ++this.searchAllRun;
+    this.searchAllPending = false;
+    if (query.text === "") {
+      this.searchedAll = undefined;
+      this.searchItems = [];
+      this.searchSummary = "";
+      this.changed();
+      return;
+    }
+    this.searchedAll = query;
+    const inCode = (this.places & (CodeSearchPlaces.code | CodeSearchPlaces.comments)) !== 0;
+    if (!this.hasCodeToRead || !inCode) {
+      this.runSearchAll(query, run);
+      return;
+    }
+    this.searchAllPending = true;
+    this.searchSummary = L("Reading all functions…");
+    this.changed();
+    // A read that fails leaves those functions out; the rest is searched.
+    const go = () => {
+      if (run === this.searchAllRun && sameQuery(this.searchedAll, query)) {
+        this.runSearchAll(query, run);
+      }
+    };
+    void this.whenRead(undefined, true, go, go);
+  }
+
+  /**
+   * Searches the corpus and lists what it finds, off the click that asked: the line says it is
+   * searching meanwhile.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.runSearchAll
+   * @upstream-differs the search runs on the page's thread after the line is drawn, where upstream's
+   * runs detached; a newer search lets it go before it starts
+   */
+  private runSearchAll(query: TextQuery, run: number): void {
+    // Nothing ticked: no search, and the line says so, not that the pattern was not found.
+    if (this.places === 0) {
+      this.searchAllPending = false;
+      this.searchItems = [];
+      this.searchSummary = L("Tick where to search");
+      this.changed();
+      return;
+    }
+    const corpus = this.searchCorpus;
+    const keeping = CodePaneController.keeping(this.places);
+    this.searchAllPending = true;
+    this.searchSummary = L("Searching…");
+    this.changed();
+    setTimeout(() => {
+      if (this.disposed || run !== this.searchAllRun) return;
+      let result: TextCorpusResult<CodeSearchTarget>;
+      try {
+        result = TextCorpusSearch.search(query, corpus, {
+          shouldCancel: () => run !== this.searchAllRun,
+          keeping,
+        });
+      } catch {
+        return;
+      }
+      const items = result.groups.map((group): CodeSearchGroup => {
+        const target = group.id;
+        if (target.kind === "node") {
+          const node = this.state.nodes.nodes[target.index];
+          return {
+            target,
+            name: node === undefined ? "" : CodePaneController.shownName(node),
+            mark: this.nodeMark(target.index),
+            group: this.groupName({ node: target.index }),
+            hits: group.hits,
+          };
+        }
+        return {
+          target,
+          name: this.navigatorName(target.index),
+          mark: this.navigatorMark(target.index),
+          group: this.groupName({ function: target.index }),
+          hits: group.hits,
+        };
+      });
+      this.searchAllPending = false;
+      this.searchItems = items;
+      this.searchSummary = CodeSearchResult.summary(
+        items.reduce((sum, item) => sum + item.hits.length, 0),
+        items.length,
+        false,
+        result.isTruncated
+      );
+      this.changed();
+      const toRecord = this.searchToRecord;
+      if (items.length > 0 && toRecord !== undefined && sameQuery(toRecord, query)) {
+        this.searchToRecord = undefined;
+        recordCodeQuery({
+          pattern: query.text,
+          caseSensitive: query.caseSensitive,
+          wholeWord: query.wholeWord,
+        });
+      }
+      this.onSearchAllFinished?.(query, items.length > 0);
+    }, 0);
+  }
+
+  /**
+   * What the Search tab searches in the places ticked: every node's C — a type, a table, the
+   * variables — then every function's C by its place in the artifact, whole, for the code and its
+   * comments alike: which of its matches count is the search's (`keeping`). A function whose code
+   * is not here yet is not in it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.searchCorpus
+   * @upstream-differs no module description in the pane yet (8g), so none in the corpus
+   */
+  get searchCorpus(): { id: CodeSearchTarget; text: string }[] {
+    if ((this.places & (CodeSearchPlaces.code | CodeSearchPlaces.comments)) === 0) return [];
+    const corpus: { id: CodeSearchTarget; text: string }[] = this.state.nodes.nodes.map(
+      (node, index) => ({ id: { kind: "node", index }, text: node.c })
+    );
+    this.model.functions.forEach((fn, index) => {
+      if (fn.c !== undefined) corpus.push({ id: { kind: "function", index }, text: fn.c });
+    });
+    return corpus;
+  }
+
+  /**
+   * Which matches of a text of the code count when the search looks in the code or in its
+   * comments only: those outside the comments, or those in them. Undefined — every one — when it
+   * looks in both.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.keeping
+   */
+  static keeping(
+    places: number
+  ):
+    | ((id: CodeSearchTarget, text: string) => ((range: FindRange) => boolean) | undefined)
+    | undefined {
+    const code = (places & CodeSearchPlaces.code) !== 0;
+    const comments = (places & CodeSearchPlaces.comments) !== 0;
+    if (code === comments) return undefined;
+    return (_id, text) => CodePaneController.codeMatchFilter(places, text);
+  }
+
+  /**
+   * Which matches in a text of C count for the places ticked: those outside its comments for the
+   * code alone, those in them for the comments alone, undefined — every one — for both. A match is
+   * where it starts.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.codeMatchFilter
+   */
+  static codeMatchFilter(
+    places: number,
+    text: string
+  ): ((range: FindRange) => boolean) | undefined {
+    const comments = (places & CodeSearchPlaces.comments) !== 0;
+    if (((places & CodeSearchPlaces.code) !== 0) === comments) return undefined;
+    const ranges = CodeUsages.commentRanges(text);
+    return (match) =>
+      ranges.some((range) => match.start >= range.start && match.start < range.end) === comments;
+  }
+
+  /** A row the tab opened last, so a read that ends later marks only the newest. */
+  private searchHitsOpened = 0;
+
+  /**
+   * Opens a row of the tab: the function or the node on its C, and — for an occurrence — the
+   * occurrence selected, scrolled to and flashed.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.openSearchHit
+   * @upstream-differs no description to open yet (8g)
+   */
+  openSearchHit(target: CodeSearchTarget, hit: TextSearchHit | undefined): void {
+    if (target.kind === "function") {
+      this.selectFunction(target.index);
+    } else {
+      this.selectNode(target.index);
+    }
+    this.showDecompiledC(true);
+    if (hit === undefined) return;
+    const opened = ++this.searchHitsOpened;
+    // An occurrence in a function not read yet is marked once its C is in, if the reader is still
+    // there and has opened no other row since.
+    if (target.kind === "function" && this.model.isPending(target.index)) {
+      void this.whenRead(new Set([target.index]), true, undefined, () => {
+        if (
+          this.searchHitsOpened !== opened ||
+          this.state.function !== target.index ||
+          this.state.node !== undefined
+        ) {
+          return;
+        }
+        this.markSearchHit(hit);
+      });
+      return;
+    }
+    this.markSearchHit(hit);
+  }
+
+  /**
+   * Selects, scrolls to and flashes a row's occurrence in the C.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.markSearchHit
+   * @upstream-differs no revision diff yet (8h)
+   */
+  private markSearchHit(hit: TextSearchHit): void {
+    const match = { start: hit.range.start, length: hit.range.end - hit.range.start };
+    if (match.start + match.length > this.cText().text.length) return;
+    this.cSelection = match;
+    this.findPlate = match;
+    this.lastFlash = { kind: "c", range: match, serial: ++this.flashes };
+    this.changed();
+  }
+
+  /**
+   * The Search tab's occurrences in the C on screen. None while no result stands.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.searchTabMatches
+   */
+  private searchTabMatches(text: string): FindRange[] {
+    const query = this.searchedAll;
+    if (query === undefined) return [];
+    // Only what the tab looks in: the places ticked agree with the list.
+    if ((this.places & (CodeSearchPlaces.code | CodeSearchPlaces.comments)) === 0) return [];
+    if (this.cText().kind !== "code") return [];
+    // Worked out again only when the text, the search or the places change: the C is drawn at
+    // every scroll, and upstream paints them once, as they change.
+    const cached = this.tabMatches;
+    if (
+      cached !== undefined &&
+      cached.text === text &&
+      cached.query === query &&
+      cached.places === this.places
+    ) {
+      return cached.ranges;
+    }
+    const matches = new TextFindContent(text).allMatches(query);
+    const keep = CodePaneController.codeMatchFilter(this.places, text);
+    const ranges = keep === undefined ? matches : matches.filter(keep);
+    this.tabMatches = { text, query, places: this.places, ranges };
+    return ranges;
+  }
+
+  /** The tab's occurrences last worked out, and what they were worked out for. */
+  private tabMatches:
+    | { text: string; query: TextQuery; places: number; ranges: FindRange[] }
+    | undefined;
+
+  /**
+   * A function's mark as the Functions list draws it: how far its review has got, or the library
+   * it is from.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorMark
+   */
+  navigatorMark(index: number): NavigatorMarkSpec {
+    return functionMark(this.state.group(index), this.state.librarySection(index));
+  }
+
+  /**
+   * A node's mark as the list draws it: its kind's sign at its level.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Usages.swift#CodePaneView.nodeMark
+   */
+  nodeMark(index: number): NavigatorMarkSpec | undefined {
+    const node = this.state.nodes.nodes[index];
+    return node === undefined ? undefined : CodeNavigatorIcon.node(node.kind, node.level);
+  }
+
+  /**
+   * The review's group a function or a node is in.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.groupName
+   */
+  groupName(of: { readonly function: number } | { readonly node: number }): string | undefined {
+    if ("node" in of) return this.state.nodes.nodes[of.node]?.group;
+    const group = this.state.reviewGroup(of.function);
+    return group === undefined ? undefined : this.state.nodes.groups[group]?.name;
+  }
+
+  /**
+   * Whether some function's code still has to be read from the store.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.hasCodeToRead
+   */
+  get hasCodeToRead(): boolean {
+    return this.model.pendingFunctions.size > 0 && this.seams.loadFunctions !== undefined;
   }
 
   // MARK: - The context menus

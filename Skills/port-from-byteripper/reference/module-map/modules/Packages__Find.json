@@ -12,7 +12,8 @@
     "Sources/Find/FindIndexer.swift": "src/core/find/findIndexer.ts",
     "Sources/Find/MatchSet.swift": "src/core/find/matchSet.ts",
     "Packages/Find/Tests/FindTests/FindIndexerTests.swift": "src/core/find/findIndexer.test.ts",
-    "Sources/Find/TextFindContent.swift": "src/core/find/textFindContent.ts"
+    "Sources/Find/TextFindContent.swift": "src/core/find/textFindContent.ts",
+    "Sources/Find/TextCorpusSearch.swift": "src/core/find/textCorpusSearch.ts"
   },
   "unported": {
     "Packages/Find/Sources/Find/FindContent.swift#MatchBatch.init": "n/a — an object literal; there is nothing to construct",
@@ -27,6 +28,8 @@
     "Packages/Find/Tests/FindTests/FindIndexerTests.swift#TextContent.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
     "Packages/Find/Tests/FindTests/FindIndexerTests.swift#Gate.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
     "Packages/Find/Tests/FindTests/FindIndexerTests.swift#Activity.*": "n/a — the test's fixture, written out member for member in findIndexer.test.ts",
-    "Packages/Find/Sources/Find/TextCorpusSearch.swift#*": "later — the code-analysis client, desktop shell only (G141)"
+    "Packages/Find/Sources/Find/TextCorpusSearch.swift#TextCorpusResult.init": "n/a — an object literal; there is nothing to construct",
+    "Packages/Find/Sources/Find/TextCorpusSearch.swift#TextSearchGroup.init": "n/a — an object literal; there is nothing to construct",
+    "Packages/Find/Sources/Find/TextCorpusSearch.swift#TextSearchHit.init": "n/a — an object literal; there is nothing to construct"
   }
 }

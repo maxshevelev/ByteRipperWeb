@@ -28,6 +28,7 @@ import {
   type NavigatorRowModel,
   type NavigatorSelectionStyle,
 } from "@/ui/code/CodeNavigatorTable";
+import { CodeSearchPanel } from "@/ui/code/CodeSearchPanel";
 import { Segments } from "@/ui/code/CodeSegments";
 import {
   emptyListText,
@@ -460,7 +461,9 @@ function CodeNavigator({
   return (
     <div className="code-navigator">
       <NavigatorSwitch controller={controller} />
-      {controller.showsInterfacesTab ? (
+      {controller.showsSearchTab ? (
+        <CodeSearchPanel controller={controller} version={version} />
+      ) : controller.showsInterfacesTab ? (
         <CodeInterfacesPanel controller={controller} version={version} />
       ) : (
         // help: panel.code.lists
@@ -503,7 +506,11 @@ function CodeNavigator({
       {/* The filter bar goes while a tab stands over the lists. */}
       <div
         className="code-navigator-foot"
-        style={controller.showsInterfacesTab ? { display: "none" } : undefined}
+        style={
+          controller.showsInterfacesTab || controller.showsSearchTab
+            ? { display: "none" }
+            : undefined
+        }
       >
         <input
           type="search"
@@ -946,7 +953,30 @@ function NavigatorSwitch({ controller }: { readonly controller: CodePaneControll
             </button>
           );
         }
-        const chosen = !controller.showsInterfacesTab && controller.state.list === tab.list;
+        if (tab.kind === "search") {
+          const chosen = controller.showsSearchTab;
+          return (
+            // help: panel.code.search-all
+            // The Search tab is a glyph, not a word: the four lists keep their room.
+            <button
+              key="search"
+              type="button"
+              role="tab"
+              className="code-lists-glyph"
+              aria-selected={chosen}
+              aria-label={L("Find in All Functions")}
+              title={L("Find in All Functions")}
+              data-chosen={chosen ? "" : undefined}
+              onClick={() => controller.chooseSearchTab()}
+            >
+              <SearchGlyph />
+            </button>
+          );
+        }
+        const chosen =
+          !controller.showsInterfacesTab &&
+          !controller.showsSearchTab &&
+          controller.state.list === tab.list;
         return (
           <button
             key={tab.list}
@@ -956,6 +986,7 @@ function NavigatorSwitch({ controller }: { readonly controller: CodePaneControll
             data-chosen={chosen ? "" : undefined}
             onClick={() => {
               controller.showInterfacesTab(false);
+              controller.showSearchTab(false);
               controller.selectList(tab.list);
             }}
           >
@@ -964,6 +995,16 @@ function NavigatorSwitch({ controller }: { readonly controller: CodePaneControll
         );
       })}
     </div>
+  );
+}
+
+/** The Search tab's glyph: a magnifier. */
+function SearchGlyph() {
+  return (
+    <svg className="code-lists-svg" viewBox="0 0 14 12" aria-hidden="true">
+      <circle cx="5.75" cy="5" r="3.75" />
+      <path d="M8.5 7.75 11.5 10.75" />
+    </svg>
   );
 }
 

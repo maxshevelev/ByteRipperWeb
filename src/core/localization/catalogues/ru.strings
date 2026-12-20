@@ -2288,3 +2288,21 @@
 "No code index: the analysis server and this app are of different versions. Update the older of the two." = "Индекса кода нет: версии сервера анализа и приложения различаются. Обновите то из них, у которого версия более ранняя.";
 "The code index could not be read: %1$@" = "Не удалось прочитать индекс кода: %1$@";
 "Other variables" = "Прочие переменные";
+
+/* The Code panel's Search tab: the search of every function (CodeSearchPanel, CodeSearchResult, CodePaneView+SearchTab, M14 stage 8e3b, G141), copied word for word from upstream. */
+"%1$@ results in %2$@ functions" = "Совпадений: %1$@, функций: %2$@";
+"%1$@ results in %2$@ functions and the description" = "Совпадений: %1$@, функций: %2$@, а также в описании";
+"%1$@ results in 1 function" = "Совпадений: %1$@, функций: 1";
+"%1$@ results in 1 function and the description" = "Совпадений: %1$@, функций: 1, а также в описании";
+"%1$@ results in the description" = "Совпадений в описании: %1$@";
+"1 result in 1 function" = "Совпадений: 1, функций: 1";
+"1 result in the description" = "Совпадений в описании: 1";
+"Find in All Functions" = "Найти во всех функциях";
+"In Code" = "В коде";
+"In Comments" = "В комментариях";
+"No results" = "Ничего не найдено";
+"Tick where to search" = "Отметьте, где искать";
+"The first %1$@ results in 1 function — refine the pattern" = "Показаны не все совпадения: %1$@, функций: 1. Уточните шаблон.";
+"The first %1$@ results in %2$@ functions — refine the pattern" = "Показаны не все совпадения: %1$@, функций: %2$@. Уточните шаблон.";
+"Search the C of functions, types, tables and variables, outside its comments" = "Искать в C-коде функций, типов, таблиц и переменных, кроме комментариев";
+"Search the comments in the C of functions, types, tables and variables" = "Искать в комментариях C-кода функций, типов, таблиц и переменных";

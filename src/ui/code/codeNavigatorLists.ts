@@ -18,11 +18,12 @@ import type { CodeList } from "@/ui/code/codeReaderState";
  * up and is notified of.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTabs.swift#CodeNavigatorTab
- * @upstream-differs the Search tab comes in 8e3, the record sections in 8f
+ * @upstream-differs the record sections come in 8f
  */
 export type CodeNavigatorTab =
   | { readonly kind: "list"; readonly list: CodeList }
-  | { readonly kind: "interfaces" };
+  | { readonly kind: "interfaces" }
+  | { readonly kind: "search" };
 
 /**
  * The built-in section of the profile a list is.
@@ -52,6 +53,8 @@ export function navigatorTabs(profile: AnalysisProfile | undefined): CodeNavigat
       .filter((list) => shows(builtInOf[list]))
       .map((list): CodeNavigatorTab => ({ kind: "list", list })),
     ...(shows("interfaces") ? [{ kind: "interfaces" } as const] : []),
+    // Search stays last, after the profile's own sections.
+    ...(shows("search") ? [{ kind: "search" } as const] : []),
   ];
 }
 

@@ -6,7 +6,11 @@ import {
   type SearchEncoding,
   supportsCaseFolding,
 } from "@/core/search/searchPattern";
-import { clearCodeFindHistory, codeFindHistoryStore } from "@/state/codeFindHistory";
+import {
+  type CodeQueryEntry,
+  clearCodeFindHistory,
+  codeFindHistoryStore,
+} from "@/state/codeFindHistory";
 import { favoritesStore, requestManageFavorites, syncProblem } from "@/state/favoritesStore";
 import { showNotice } from "@/state/noticeStore";
 import {
@@ -62,6 +66,16 @@ import { SearchField } from "@/ui/search/SearchField";
  * @upstream-differs a React component over the search store, the field uncontrolled so typing is
  * never rewritten under the caret
  */
+/** The rules of a set of controls their owner keeps. */
+export interface PatternRules {
+  readonly caseSensitive: boolean;
+  readonly wholeWord: boolean;
+  readonly onCase: (caseSensitive: boolean) => void;
+  readonly onWholeWord: (wholeWord: boolean) => void;
+  /** A recent code query picked: fill the field and both rules, and run. */
+  readonly onRecent: (entry: CodeQueryEntry) => void;
+}
+
 export function PatternQueryControls({
   id,
   inputRef,
@@ -74,6 +88,7 @@ export function PatternQueryControls({
   onEscape,
   onKeep,
   profile = "hexDump",
+  rules,
 }: {
   readonly id: string;
   readonly inputRef: React.RefObject<HTMLInputElement | null>;
@@ -101,6 +116,14 @@ export function PatternQueryControls({
    * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.applyProfile
    */
   readonly profile?: FindBarProfile | undefined;
+  /**
+   * The case and whole-word rules of controls that are neither a find bar's nor a tool's — the
+   * code panel's Search tab's — kept by their owner, with what a recent code query picked does.
+   *
+   * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.caseRule
+   * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wholeWordRule
+   */
+  readonly rules?: PatternRules | undefined;
 }) {
   const state = useStore(searchStore);
   // A find bar's own encoding and case rule; the standing ones for a tool's field.
@@ -108,9 +131,12 @@ export function PatternQueryControls({
   const chooseEncoding = (encoding: SearchEncoding) =>
     surface === undefined ? setToolEncoding(encoding) : setSearchEncoding(encoding, surface);
   const chooseCase = (caseSensitive: boolean) =>
-    surface === undefined
-      ? setStandingCaseSensitive(caseSensitive)
-      : setCaseSensitive(caseSensitive, surface);
+    rules !== undefined
+      ? rules.onCase(caseSensitive)
+      : surface === undefined
+        ? setStandingCaseSensitive(caseSensitive)
+        : setCaseSensitive(caseSensitive, surface);
+  const caseSensitive = rules?.caseSensitive ?? choices.caseSensitive;
   const favoriteState = useStore(favoritesStore);
   const favorites = favoriteState.favorites;
   const codeRecents = useStore(codeFindHistoryStore);
@@ -157,7 +183,11 @@ export function PatternQueryControls({
       // @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeRecentPicked
       // @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.clearCodeRecents
       const entry = row.kind === "entry" ? codeRecents[row.index] : undefined;
-      if (entry !== undefined && surface !== undefined) {
+      if (entry !== undefined && rules !== undefined) {
+        const input = inputRef.current;
+        if (input !== null) input.value = entry.pattern;
+        rules.onRecent(entry);
+      } else if (entry !== undefined && surface !== undefined) {
         const input = inputRef.current;
         if (input !== null) input.value = entry.pattern;
         pickCodeQuery(entry, surface);
@@ -192,7 +222,12 @@ export function PatternQueryControls({
   // the text encodings whatever the popup says.
   const caseFoldable =
     !choosesEncoding(profile) || state.smart || supportsCaseFolding(choices.encoding);
-  const wholeWord = surface === undefined ? false : barFor(state, surface).wholeWord;
+  const wholeWord =
+    rules?.wholeWord ?? (surface === undefined ? false : barFor(state, surface).wholeWord);
+  const toggleWholeWord = (on: boolean) => {
+    if (rules !== undefined) rules.onWholeWord(on);
+    else if (surface !== undefined) setWholeWord(on, surface);
+  };
 
   return (
     <>
@@ -248,21 +283,21 @@ export function PatternQueryControls({
       {caseFoldable ? (
         <button
           type="button"
-          className={`find-glyph${choices.caseSensitive ? " is-on" : ""}`}
-          aria-pressed={choices.caseSensitive}
+          className={`find-glyph${caseSensitive ? " is-on" : ""}`}
+          aria-pressed={caseSensitive}
           aria-label={L("Case Sensitive")}
           title={
-            choices.caseSensitive
+            caseSensitive
               ? L("Case Sensitive — matching exactly")
               : L("Case Sensitive — off, upper and lower case match")
           }
-          onClick={() => chooseCase(!choices.caseSensitive)}
+          onClick={() => chooseCase(!caseSensitive)}
         >
           <CaseGlyph />
         </button>
       ) : null}
       {/* The whole-word toggle: a name in C, not part of a longer one. */}
-      {offersWholeWord(profile) && surface !== undefined ? (
+      {offersWholeWord(profile) && (surface !== undefined || rules !== undefined) ? (
         <button
           type="button"
           className={`find-glyph${wholeWord ? " is-on" : ""}`}
@@ -277,7 +312,7 @@ export function PatternQueryControls({
           // @upstream ByteRipperApp/Search/FindBarView.swift#FindBarView.wordButton
           // @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wordButton
           // @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.setUpWordButton
-          onClick={() => setWholeWord(!wholeWord, surface)}
+          onClick={() => toggleWholeWord(!wholeWord)}
         >
           <WholeWordGlyph />
         </button>

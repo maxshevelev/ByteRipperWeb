@@ -8701,6 +8701,80 @@ body[data-pulling-panel] * {
   text-overflow: ellipsis;
 }
 
+/* The Search tab: the query controls, the places to look in, the line between rules saying what
+   was found, and the tree of occurrences. */
+.code-search {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.code-search-query {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px 0;
+}
+
+.code-search-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.code-search-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.code-search-summary {
+  min-height: 1.4em;
+  padding: 5px 8px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-search-group {
+  color: var(--text-muted);
+}
+
+.code-search-name {
+  font-weight: 600;
+}
+
+/* An occurrence's line: three lines at most, the last cut short; the match bold in the text's
+   colour, the rest in a grey darker than the muted one. */
+.code-search-hit {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+}
+
+.code-search-hit b {
+  color: var(--text);
+}
+
+.code-nav-row[data-selected] .code-search-hit,
+.code-nav-row[data-selected] .code-search-hit b,
+.code-nav-row[data-selected] .code-search-group {
+  color: inherit;
+}
+
 .code-navigator-foot {
   display: flex;
   align-items: center;

@@ -9,6 +9,7 @@ import {
   CodeAnalysisSchema,
   SHA256Digest,
 } from "@/core/codeAnalysis/models";
+import { textQuery } from "@/core/find/textFindContent";
 import { encodeUtf8 } from "@/core/text/utf";
 import { CodePaneController, type CodePaneSeams } from "@/ui/code/codePaneController";
 
@@ -398,6 +399,27 @@ describe("the code pane's reading", () => {
     expect(shownC(view)).toContain("void Alpha(void)");
     expect([...view.model.pendingFunctions]).toEqual([1]);
     expect(view.isReading).toBe(false);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneLazyReadingTests.swift#CodePaneLazyReadingTests.testTheSearchTabReadsEveryFunctionFirst
+  it("reads every function before the Search tab searches", async () => {
+    const loader = new Loader();
+    const view = lazyPane(loader);
+    await settle();
+    view.searchAllFunctions(textQuery("void"));
+    for (
+      let tries = 0;
+      tries < 400 && (view.isSearchingAll || view.searchItems.length === 0);
+      tries++
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(
+      loader.asked.some(
+        (asked) => asked === undefined || (asked.length === 1 && asked[0] === 0x330n)
+      )
+    ).toBe(true);
+    expect(view.searchItems.map((item) => item.name)).toEqual(["Alpha", "Beta"]);
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneLazyReadingTests.swift#CodePaneLazyReadingTests.testAReadForTheReadingBeforeIsLetGo

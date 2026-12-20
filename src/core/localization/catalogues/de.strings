@@ -2289,3 +2289,21 @@
 "No code index: the analysis server and this app are of different versions. Update the older of the two." = "Kein Code-Index: Analyseserver und App haben unterschiedliche Versionen. Aktualisieren Sie die ältere der beiden.";
 "The code index could not be read: %1$@" = "Der Code-Index konnte nicht gelesen werden: %1$@";
 "Other variables" = "Weitere Variablen";
+
+/* The Code panel's Search tab: the search of every function (CodeSearchPanel, CodeSearchResult, CodePaneView+SearchTab, M14 stage 8e3b, G141), copied word for word from upstream. */
+"%1$@ results in %2$@ functions" = "Treffer: %1$@, Funktionen: %2$@";
+"%1$@ results in %2$@ functions and the description" = "Treffer: %1$@, Funktionen: %2$@, dazu in der Beschreibung";
+"%1$@ results in 1 function" = "Treffer: %1$@, Funktionen: 1";
+"%1$@ results in 1 function and the description" = "Treffer: %1$@, Funktionen: 1, dazu in der Beschreibung";
+"%1$@ results in the description" = "Treffer in der Beschreibung: %1$@";
+"1 result in 1 function" = "Treffer: 1, Funktionen: 1";
+"1 result in the description" = "Treffer in der Beschreibung: 1";
+"Find in All Functions" = "In allen Funktionen suchen";
+"In Code" = "Im Code";
+"In Comments" = "In Kommentaren";
+"No results" = "Keine Ergebnisse";
+"Tick where to search" = "Ankreuzen, wo gesucht werden soll";
+"The first %1$@ results in 1 function — refine the pattern" = "Nicht alle Treffer angezeigt: %1$@, Funktionen: 1. Präzisieren Sie das Muster.";
+"The first %1$@ results in %2$@ functions — refine the pattern" = "Nicht alle Treffer angezeigt: %1$@, Funktionen: %2$@. Präzisieren Sie das Muster.";
+"Search the C of functions, types, tables and variables, outside its comments" = "Im C-Code der Funktionen, Typen, Tabellen und Variablen außerhalb der Kommentare suchen";
+"Search the comments in the C of functions, types, tables and variables" = "In den Kommentaren des C-Codes der Funktionen, Typen, Tabellen und Variablen suchen";

@@ -2288,3 +2288,21 @@
 "No code index: the analysis server and this app are of different versions. Update the older of the two." = "Індексу коду немає: версії сервера розборів і програми різні. Оновіть старішу з них.";
 "The code index could not be read: %1$@" = "Не вдалося прочитати індекс коду: %1$@";
 "Other variables" = "Інші змінні";
+
+/* The Code panel's Search tab: the search of every function (CodeSearchPanel, CodeSearchResult, CodePaneView+SearchTab, M14 stage 8e3b, G141), copied word for word from upstream. */
+"%1$@ results in %2$@ functions" = "Збігів: %1$@, функцій: %2$@";
+"%1$@ results in %2$@ functions and the description" = "Збігів: %1$@, функцій: %2$@, а також в описі";
+"%1$@ results in 1 function" = "Збігів: %1$@, функцій: 1";
+"%1$@ results in 1 function and the description" = "Збігів: %1$@, функцій: 1, а також в описі";
+"%1$@ results in the description" = "Збігів в описі: %1$@";
+"1 result in 1 function" = "Збігів: 1, функцій: 1";
+"1 result in the description" = "Збігів в описі: 1";
+"Find in All Functions" = "Знайти в усіх функціях";
+"In Code" = "У коді";
+"In Comments" = "У коментарях";
+"No results" = "Нічого не знайдено";
+"Tick where to search" = "Позначте, де шукати";
+"The first %1$@ results in 1 function — refine the pattern" = "Показано не всі збіги: %1$@, функцій: 1. Уточніть шаблон.";
+"The first %1$@ results in %2$@ functions — refine the pattern" = "Показано не всі збіги: %1$@, функцій: %2$@. Уточніть шаблон.";
+"Search the C of functions, types, tables and variables, outside its comments" = "Шукати в коді C функцій, типів, таблиць і змінних, крім коментарів";
+"Search the comments in the C of functions, types, tables and variables" = "Шукати в коментарях коду C функцій, типів, таблиць і змінних";
