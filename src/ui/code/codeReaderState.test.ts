@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
-import {
-  CodeAddress,
-  CodeArtifact,
-  LibraryKind,
-  ReviewLevel,
-} from "@/core/codeAnalysis/codeArtifact";
+import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
 import { type CodeNode, type CodeNodeKind, CodeNodes } from "@/core/codeAnalysis/codeNodes";
-import { CodeReaderState, FunctionRow } from "@/ui/code/codeReaderState";
+import {
+  LibraryBody,
+  LibraryIndex,
+  type LibraryIndexEntry,
+  type LibraryVariant,
+} from "@/core/codeAnalysis/libraryIndex";
+import { SHA256Digest } from "@/core/codeAnalysis/models";
+import { memoryStore, sortedJSON } from "@/core/codeAnalysis/storeTesting";
+import { encodeUtf8 } from "@/core/text/utf";
+import { CodeReaderState, FunctionRow, LibrarySection } from "@/ui/code/codeReaderState";
 
 /**
  * The code screen's rules without a window: a search narrows the lists, a function the search
@@ -21,26 +25,69 @@ const reader = (json: string, bytes?: Uint8Array, nodes?: CodeNodes) =>
 const fn = FunctionRow.function;
 
 /**
- * A library function as a reader gets it: `review_level: library`, with its `library_kind`.
+ * A library function reaches a reader through the registry and no other way: a test writes
+ * `review_level: library` on a row, with `library_kind` and `codes` when it needs them, and this
+ * makes it an entry and a link, in a store of its own, and reads the artifact back as the panel
+ * gets it.
  *
  * @upstream Packages/CodeView/Tests/CodeViewTests/RegistryFixture.swift#throughARegistry
- * @upstream-differs the level and the kind are set on the decoded rows: the web reads a library
- * function as published, not through the library registry (G141), and a row's own `library`
- * level is read as unrecorded, as upstream's decoder reads it
+ * @upstream-differs the app never writes the registry: the entries, their code and the index that
+ * names them are written as a mirror copies them, where upstream offers them through
+ * `putLibraryEntries`
  */
-function throughARegistry(json: string): CodeArtifact {
-  const artifact = CodeArtifact.fromData(json);
-  const rows = (
-    JSON.parse(json) as { functions: { review_level?: string; library_kind?: string }[] }
-  ).functions;
-  rows.forEach((row, at) => {
-    const decoded = artifact.functions[at];
-    if (decoded === undefined || row.review_level !== "library") return;
-    decoded.reviewLevel = ReviewLevel.of("library");
-    decoded.libraryKind =
-      row.library_kind === undefined ? undefined : LibraryKind.of(row.library_kind);
-  });
-  return artifact;
+async function throughARegistry(json: string): Promise<CodeArtifact> {
+  const store = await memoryStore();
+  const module = SHA256Digest.of(encodeUtf8("registry fixture"));
+  const object = JSON.parse(json) as { functions: Record<string, unknown>[] };
+  const entries: Record<string, LibraryIndexEntry> = {};
+  const bodies: Record<string, string> = {};
+  for (const [position, row] of object.functions.entries()) {
+    if (row.review_level !== "library") continue;
+    const name = typeof row.name === "string" ? row.name : "";
+    const kind = typeof row.library_kind === "string" ? row.library_kind : undefined;
+    const entry = await store.putObject(sortedJSON({ schema: 1, name, kind }));
+    const body = (salt: number) =>
+      LibraryBody.make(
+        0x10,
+        (position + 1).toString(16).padStart(16, "0"),
+        salt.toString(16).padStart(16, "0")
+      );
+    const first = body(0);
+    // The instructions are the registry's: the link holds none.
+    const code = await store.putObject(
+      sortedJSON({ base: row.entry ?? "0x0", instructions: row.instructions ?? [] })
+    );
+    const codes = Array.isArray(row.codes) ? (row.codes as string[]) : undefined;
+    const held = codes === undefined ? first : body(1);
+    const variants: LibraryVariant[] =
+      codes === undefined
+        ? [{ body: first, module, code }]
+        : [
+            { body: first, module },
+            { body: held, module, codes, code },
+          ];
+    entries[LibraryBody.key(first)] = {
+      version: 1,
+      entry,
+      name,
+      kind: kind ?? "edk2",
+      source: {
+        module,
+        address: typeof row.entry === "string" ? row.entry : "",
+        rev: 1,
+        by: "test",
+      },
+      variants,
+    };
+    for (const variant of variants) bodies[LibraryBody.key(variant.body)] = LibraryBody.key(first);
+    object.functions[position] = {
+      entry: row.entry ?? "",
+      registry: LibraryBody.key(first),
+      body: LibraryBody.key(held),
+    };
+  }
+  await store.mirrorLibrary({ ...LibraryIndex.make(), entries, bodies });
+  return store.throughRegistry(CodeArtifact.fromData(JSON.stringify(object)));
 }
 
 const node = (kind: CodeNodeKind, name: string, group?: string): CodeNode => ({
@@ -175,8 +222,8 @@ describe("the code reader's state", () => {
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testAnUndividedModulesNodesLeadItsFunctions
-  it("leads an undivided module's functions with its nodes", () => {
-    const artifact = throughARegistry(`
+  it("leads an undivided module's functions with its nodes", async () => {
+    const artifact = await throughARegistry(`
     {"script_version":7,
      "functions":[
       {"entry":"0x100","name":"Main","review_level":"full","instructions":[]},
@@ -202,7 +249,7 @@ describe("the code reader's state", () => {
       fn(0, 0),
       FunctionRow.group("stub"),
       FunctionRow.group("library"),
-      FunctionRow.section("unrecorded"),
+      FunctionRow.section(LibrarySection.unrecorded),
       fn(1, 2),
     ]);
     expect(s.selectNode(0)).toBe(false);
@@ -210,8 +257,8 @@ describe("the code reader's state", () => {
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testAReviewGroupHoldsItsFunctionsAndItsNodes
-  it("holds a review group's functions and nodes", () => {
-    const artifact = throughARegistry(`
+  it("holds a review group's functions and nodes", async () => {
+    const artifact = await throughARegistry(`
     {"script_version":7,
      "functions":[
       {"entry":"0x100","name":"FanSet","review_level":"full","instructions":[]},
@@ -245,7 +292,7 @@ describe("the code reader's state", () => {
       FunctionRow.other,
       FunctionRow.group("stub"),
       FunctionRow.group("library"),
-      FunctionRow.section("unrecorded"),
+      FunctionRow.section(LibrarySection.unrecorded),
       fn(3, 2),
     ]);
     expect(s.groupCount(0)).toBe(1);
@@ -289,8 +336,8 @@ describe("the code reader's state", () => {
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testLibraryFunctionsSitUnderTheirKinds
-  it("sets library functions under their kinds", () => {
-    const artifact = throughARegistry(`
+  it("sets library functions under their kinds", async () => {
+    const artifact = await throughARegistry(`
     {"script_version":8,
      "functions":[
       {"entry":"0x100","name":"IoWrite","review_level":"library","library_kind":"amd","instructions":[]},
@@ -308,7 +355,7 @@ describe("the code reader's state", () => {
       fn(1, 2),
       FunctionRow.section("amd"),
       fn(0, 2),
-      FunctionRow.section("unrecorded"),
+      FunctionRow.section(LibrarySection.unrecorded),
       fn(3, 2),
     ]);
     expect(s.groupCount(1)).toBe(4);
@@ -325,6 +372,72 @@ describe("the code reader's state", () => {
     expect(s.groupCount(2)).toBe(2);
     expect(s.reveal(1)).toBe(true);
     expect(s.isSectionExpanded("edk2")).toBe(true);
+  });
+
+  // TOOL_CONTRACTS §16.1 L4: Shared Libraries holds a library per node, its types first and then
+  // its functions; a vendor follows the known libraries and a board follows the vendors. By
+  // address only the types are there, after the module's own; choosing one opens its library.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testALibrarysTypesComeBeforeItsFunctions
+  it("lists a library's types before its functions", async () => {
+    const artifact = await throughARegistry(`
+    {"script_version":8,
+     "functions":[
+      {"entry":"0x100","name":"IoWrite","review_level":"library","library_kind":"amd","instructions":[]},
+      {"entry":"0x500","name":"Mine","review_level":"full","instructions":[]}]}`);
+    const s = new CodeReaderState(CodeModel.withModuleBytes(artifact, undefined));
+    const typeNode = (name: string, library?: string): CodeNode => ({
+      kind: "type",
+      name,
+      c: `typedef int ${name};`,
+      level: library === undefined ? "full" : "library",
+      gaps: [],
+      address: undefined,
+      library,
+    });
+    s.setNodes(
+      CodeNodes.make(
+        [
+          typeNode("OWN_T"),
+          typeNode("AMD_CPM", "amd"),
+          typeNode("EC_RAM", "board:NM-D562"),
+          typeNode("INSYDE_T", "insyde"),
+        ],
+        new Set()
+      )
+    );
+    s.showOrder("groups");
+    expect(s.functionRows).toEqual([
+      FunctionRow.node(0),
+      fn(1, 0),
+      FunctionRow.group("library"),
+      FunctionRow.section(LibrarySection.amd),
+      FunctionRow.node(1),
+      fn(0, 2),
+      FunctionRow.section("insyde"),
+      FunctionRow.node(3),
+      FunctionRow.section("board:NM-D562"),
+      FunctionRow.node(2),
+    ]);
+    expect(s.groupCount(2)).toBe(4);
+    // A library counts its types and its functions.
+    expect(s.groupCount(3)).toBe(2);
+
+    s.showOrder("address");
+    // By address the library types follow the module's own, without the functions.
+    expect(s.functionRows.slice(0, 4)).toEqual([
+      FunctionRow.nodeKind("type"),
+      FunctionRow.group("library"),
+      FunctionRow.section(LibrarySection.amd),
+      FunctionRow.node(1),
+    ]);
+    // The function stays in its place.
+    expect(s.functionRows.some((row) => FunctionRow.equals(row, fn(0, 0)))).toBe(true);
+
+    s.toggleSectionExpanded(LibrarySection.amd);
+    expect(s.functionRows.some((row) => FunctionRow.equals(row, FunctionRow.node(1)))).toBe(false);
+    // Choosing a library type opens its library.
+    expect(s.selectNode(1)).toBe(true);
+    expect(s.functionRows.some((row) => FunctionRow.equals(row, FunctionRow.node(1)))).toBe(true);
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testTheTreeHoldsTheWaysDownToTheSelectedFunction

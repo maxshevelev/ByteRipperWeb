@@ -6,6 +6,12 @@ import { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
 import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { readArray, readDictionary, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
+import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
+import {
+  functionsThroughRegistry,
+  type RegistryReader,
+  throughRegistry,
+} from "@/core/codeAnalysis/libraryView";
 import { AnalysisManifest, type SHA256Digest } from "@/core/codeAnalysis/models";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
@@ -22,6 +28,9 @@ import { type CodeIndexSource, installCodeAnalyses } from "@/tools/codeAnalysisS
  * @upstream-differs one index for the page, read over IPC from the main process's mirror, where
  * upstream's panel loads its own from the store's folder; the change feed is what reloads it, in
  * place of upstream's folder watch and its slow poll
+ * @upstream-differs an artifact and its functions cross as published text, and the page reads
+ * them through the library registry (`throughRegistry`) with the registry's index and objects
+ * asked over the same bridge, where upstream's store reads them so before handing them over
  */
 
 let stop: (() => void) | undefined;
@@ -44,10 +53,76 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   let wanted = false;
   const object = async (digest: SHA256Digest): Promise<Uint8Array> =>
     bridge.request({ op: "object", digest: digest.hex });
+  // The registry's entries and code, by digest: an object never changes under its digest, so the
+  // last few hundred read are kept across reads and mirror changes alike — a module of many
+  // library functions asks each once, not on every open.
+  // @web-only upstream reads them from the local disk; here each is a request to the main process
+  const registryObjects = new Map<string, Promise<Uint8Array>>();
+  const registryObject = (digest: SHA256Digest): Promise<Uint8Array> => {
+    const kept = registryObjects.get(digest.hex);
+    if (kept !== undefined) {
+      registryObjects.delete(digest.hex);
+      registryObjects.set(digest.hex, kept);
+      return kept;
+    }
+    const asked = object(digest);
+    registryObjects.set(digest.hex, asked);
+    asked.catch(() => {
+      if (registryObjects.get(digest.hex) === asked) registryObjects.delete(digest.hex);
+    });
+    while (registryObjects.size > 512) {
+      const oldest = registryObjects.keys().next().value;
+      if (oldest === undefined) break;
+      registryObjects.delete(oldest);
+    }
+    return asked;
+  };
+  // A library function reads through the registry (G141), as the store reads it: the page holds
+  // the text the main process sends, so it reads the registry's index and objects over the same
+  // bridge. The index is asked once until the mirror changes, as upstream keeps the last decoded
+  // one of its file.
+  let libraryIndex: Promise<LibraryIndex> | undefined;
+  const registry: RegistryReader = {
+    libraryIndex: () => {
+      if (libraryIndex !== undefined) return libraryIndex;
+      const asked = bridge
+        .request({ op: "libraryIndex" })
+        .then((told) => LibraryIndex.decode(readJSON(told), "$"));
+      libraryIndex = asked;
+      // A failed answer is asked again next time.
+      asked.catch(() => {
+        if (libraryIndex === asked) libraryIndex = undefined;
+      });
+      return asked;
+    },
+    object: registryObject,
+  };
+  // The artifacts as published, by digest: what a function read later is named against
+  // (`ContentStore.functions` reads the skeleton for it). The last few the page opened.
+  const published = new Map<string, Promise<CodeArtifact>>();
+  const publishedArtifact = (digest: SHA256Digest): Promise<CodeArtifact> => {
+    const held = published.get(digest.hex);
+    if (held !== undefined) return held;
+    const read = bridge
+      .request({ op: "artifact", digest: digest.hex })
+      .then((told) => CodeArtifact.fromData(told));
+    keep(digest, read);
+    return read;
+  };
+  const keep = (digest: SHA256Digest, read: Promise<CodeArtifact>): void => {
+    published.delete(digest.hex);
+    published.set(digest.hex, read);
+    read.catch(() => {
+      if (published.get(digest.hex) === read) published.delete(digest.hex);
+    });
+    while (published.size > 4) {
+      const oldest = published.keys().next().value;
+      if (oldest === undefined) break;
+      published.delete(oldest);
+    }
+  };
   const artifact = async (manifest: AnalysisManifest): Promise<CodeArtifact> =>
-    CodeArtifact.fromData(
-      await bridge.request({ op: "artifact", digest: manifest.artifact.sha256.hex })
-    );
+    throughRegistry(registry, await publishedArtifact(manifest.artifact.sha256));
   const functions = async (
     entries: ReadonlySet<bigint> | undefined,
     digest: SHA256Digest
@@ -61,7 +136,15 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
             entries: [...entries].map((entry) => new CodeAddress(entry).encode()),
           }
     );
-    return readArray(CodeFunction.decode)(readJSON(told), "$");
+    const read = readArray(CodeFunction.decode)(readJSON(told), "$");
+    let index: LibraryIndex;
+    try {
+      index = await registry.libraryIndex();
+    } catch {
+      return read;
+    }
+    if (Object.keys(index.entries).length === 0) return read;
+    return functionsThroughRegistry(registry, read, await publishedArtifact(digest), index);
   };
   // Asked of the main process, which reads the store itself: a restore at launch has no index
   // answered yet to read it from.
@@ -70,10 +153,10 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       op: "restoreCode",
       manifest: swiftJSONString(AnalysisManifest.encode(saved)),
     });
-    return {
-      manifest: AnalysisManifest.decode(readJSON(told.manifest), "$"),
-      artifact: CodeArtifact.fromData(told.artifact),
-    };
+    const manifest = AnalysisManifest.decode(readJSON(told.manifest), "$");
+    const opened = CodeArtifact.fromData(told.artifact);
+    keep(manifest.artifact.sha256, Promise.resolve(opened));
+    return { manifest, artifact: await throughRegistry(registry, opened) };
   };
   const guidRegistry = async (): Promise<GuidRegistry> =>
     GuidRegistry.decode(readJSON(await bridge.request({ op: "guidRegistry" })), "$");
@@ -167,6 +250,10 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     }
     seen = now;
     wanted = hasMirror;
+    // What the registry says, and what a revision holds, may have changed with the mirror.
+    libraryIndex = undefined;
+    // An artifact never changes under its digest: only another store's are let go.
+    if (!hasMirror) published.clear();
     if (!hasMirror) {
       queued = false;
       if (!held.isEmpty) install(CodeAnalysisIndex.empty);

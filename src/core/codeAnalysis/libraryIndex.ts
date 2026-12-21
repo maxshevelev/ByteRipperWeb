@@ -1,4 +1,5 @@
 import type { LibraryKind } from "@/core/codeAnalysis/codeArtifact";
+import { GuidName } from "@/core/codeAnalysis/guidRegistry";
 import {
   type Encoded,
   Keyed,
@@ -10,6 +11,7 @@ import {
 } from "@/core/codeAnalysis/json";
 import { LibraryGlobal } from "@/core/codeAnalysis/libraryGlobal";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
+import { decodeUtf8, decodeUtf16le } from "@/core/text/utf";
 
 /**
  * The library registry's index and histories as the store keeps them (`library/index.json`,
@@ -500,6 +502,10 @@ export interface LibraryIndex {
 const mapValues = <T, U>(record: Readonly<Record<string, T>>, map: (value: T) => U) =>
   Object.fromEntries(Object.entries(record).map(([key, value]) => [key, map(value)]));
 
+/** The entry of `id`, by the index's own keys alone. */
+const ownEntry = (index: LibraryIndex, id: string): LibraryIndexEntry | undefined =>
+  Object.hasOwn(index.entries, id) ? index.entries[id] : undefined;
+
 const STANDARD_LIBRARIES: Readonly<Record<LibraryKind, LibraryDefinition>> = {
   edk2: { dependsOn: [] },
   amd: { dependsOn: ["edk2"] },
@@ -568,6 +574,192 @@ export const LibraryIndex = {
     return entry === undefined ? undefined : { id, entry };
   },
 
+  /**
+   * Whether a body's data references point at other bytes than the entry holds for it. Either
+   * side not knowing says nothing.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndex.bytesDiffer
+   */
+  bytesDiffer(
+    index: LibraryIndex,
+    id: string,
+    body: string,
+    referenceBytes: string | undefined
+  ): boolean {
+    // An entry that has not learned them decides nothing yet; once it has, a function that says
+    // none is in doubt, and doubt stays the module's.
+    const held = ownEntry(index, id)?.variants.find(
+      (variant) => LibraryBody.key(variant.body) === body
+    )?.referenceBytes;
+    if (held === undefined) return false;
+    return held !== referenceBytes;
+  },
+
+  /**
+   * Why a function's globals are not the ones the entry's body reads, undefined when they are:
+   * each global of a shared type the entry reads must be, in this module, a global of the same
+   * type at the same instruction. An entry that records none decides nothing; once it does, a
+   * function that says nothing of its globals is in doubt, and doubt stays the module's.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndex.globalsDiffer
+   */
+  globalsDiffer(
+    index: LibraryIndex,
+    id: string,
+    body: string,
+    globals: readonly LibraryGlobal[] | undefined
+  ): string | undefined {
+    const held = ownEntry(index, id)?.variants.find(
+      (variant) => LibraryBody.key(variant.body) === body
+    )?.globals;
+    if (held === undefined || held.length === 0) return undefined;
+    const unknown = ", and this function's globals are not known: publish its module again";
+    for (const expected of held) {
+      // A string an `amd` or `intel` body reads is the entry's only with the same bytes
+      // (`LibraryProposal.admittingStrings`).
+      if (expected.text !== undefined && expected.guid === undefined) {
+        const text = expected.text;
+        const reads = `the entry reads the string ${LibraryIndex.quoted(text)} at +${expected.offset}`;
+        if (globals === undefined) return reads + unknown;
+        const here = globals.find((global) => global.offset === expected.offset);
+        if (here === undefined) return `${reads}, and this function reads no datum there`;
+        if (here.text !== text) {
+          return `${reads}: here it reads ${
+            here.text === undefined ? "no string" : `${LibraryIndex.quoted(here.text)}, other bytes`
+          }. Only the same string, byte for byte, is the entry's`;
+        }
+        continue;
+      }
+      // A GUID is the same constant only under the same registry name and value: its type says
+      // nothing (issue d92d6b88).
+      if (expected.guid !== undefined) {
+        const guid = expected.guid;
+        const name = expected.name ?? "?";
+        const reads = `the entry reads GUID ${name} (${guid}) at +${expected.offset}`;
+        if (globals === undefined) return reads + unknown;
+        const here = globals.find((global) => global.offset === expected.offset);
+        if (here === undefined) return `${reads}, and this function reads no global there`;
+        const otherValue =
+          here.guid === undefined
+            ? false
+            : GuidName.canonicalGUID(here.guid) !== GuidName.canonicalGUID(guid);
+        if (here.name !== expected.name || otherValue) {
+          return (
+            `${reads}: here it reads ${here.name ?? "an unnamed global"}` +
+            (here.guid === undefined ? ` (${here.type ?? "untyped"})` : ` (${here.guid})`) +
+            ", another GUID or not the registry's name for it. Only a global of the same GUID under " +
+            "the GUID registry's name is the entry's"
+          );
+        }
+        continue;
+      }
+      const type = expected.type ?? "?";
+      const reads =
+        `the entry reads a global of type ${type} at +${expected.offset}` +
+        (expected.name === undefined ? "" : ` (${expected.name} where it was reviewed)`);
+      if (globals === undefined) return reads + unknown;
+      const here = globals.find((global) => global.offset === expected.offset);
+      if (here === undefined) return `${reads}, and this function reads no global there`;
+      const named = here.name ?? "the global";
+      if (here.type === undefined) {
+        return `${reads}: ${named} here is untyped. Type ${named} as ${type} first`;
+      }
+      if (here.type !== expected.type || here.shared === false) {
+        return (
+          `${reads}: ${named} here is ${here.type}` +
+          (here.type === expected.type ? ", not the shared archive's type of that name" : "") +
+          `. Type ${named} as ${type} first`
+        );
+      }
+    }
+    return undefined;
+  },
+
+  /**
+   * A string's hex bytes as a reader sees them, quoted; the hex where they are not text.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndex.quoted
+   */
+  quoted(hex: string): string {
+    const bytes: number[] = [];
+    // Two digits at a time; an odd last digit is left out.
+    for (let at = 0; at + 2 <= hex.length; at += 2) {
+      const pair = hex.slice(at, at + 2);
+      if (!/^[+]?[0-9A-Fa-f]+$/u.test(pair)) return hex;
+      bytes.push(Number.parseInt(pair, 16));
+    }
+    const wide = bytes.length >= 4 && bytes[1] === 0;
+    const data = Uint8Array.from(bytes);
+    // A stray last byte of wide text is left out, as upstream's pairing leaves it.
+    const text = wide
+      ? decodeUtf16le(data.subarray(0, 2 * Math.floor(data.length / 2)))
+      : decodeUtf8(data);
+    return `"${text.replace(/^\0+|\0+$/gu, "")}"`;
+  },
+
+  /**
+   * Every entry holding a body: the first, then those calling other functions.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndex.holders
+   */
+  holders(index: LibraryIndex, key: string): string[] {
+    const first = Object.hasOwn(index.bodies, key) ? index.bodies[key] : undefined;
+    const others =
+      index.sameBody !== undefined && Object.hasOwn(index.sameBody, key)
+        ? (index.sameBody[key] ?? [])
+        : [];
+    return [...(first === undefined ? [] : [first]), ...others];
+  },
+
+  /**
+   * The body of entry `id` a function with body `key` reads through, whether the entry holds it
+   * or it was taken out. A short body's key keeps the entry's own identity, not the function's:
+   * its shape, the bytes, says it.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryCode.swift#LibraryIndex.variant
+   */
+  variant(index: LibraryIndex, id: string, key: string | undefined): LibraryVariant | undefined {
+    if (key === undefined) return undefined;
+    const held =
+      ownEntry(index, id)?.variants ??
+      Object.values(index.takenOut ?? {})
+        .filter((out) => out.id === id)
+        .map((out) => out.variant);
+    const exact = held.find((variant) => LibraryBody.key(variant.body) === key);
+    if (exact !== undefined) return exact;
+    if (!LibraryBody.isShortKey(key)) return undefined;
+    const shape = key
+      .split("-")
+      .filter((part) => part.length > 0)
+      .slice(0, 2)
+      .join("-");
+    return held.find((variant) => LibraryBody.shape(variant.body) === shape);
+  },
+
+  /**
+   * What was taken out, for a link still naming it: a short body by the number.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryCode.swift#LibraryIndex.takenOutRecord
+   */
+  takenOutRecord(
+    index: LibraryIndex,
+    fn: { readonly body?: string | undefined; readonly registryNumber?: string | undefined }
+  ): LibraryTakenOut | undefined {
+    const out = index.takenOut;
+    const of = (key: string | undefined) =>
+      key !== undefined && out !== undefined && Object.hasOwn(out, key) ? out[key] : undefined;
+    return of(fn.body) ?? of(fn.registryNumber);
+  },
+
+  /**
+   * The code the registry keeps for a body.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryCode.swift#LibraryIndex.code
+   */
+  code(index: LibraryIndex, body: string | undefined, id: string): SHA256Digest | undefined {
+    return LibraryIndex.variant(index, id, body)?.code;
+  },
+
   decode: ((value, path) => {
     const c = Keyed.of(value, path);
     return {
@@ -575,11 +767,11 @@ export const LibraryIndex = {
       libraries: c.decodeIfPresent("libraries", readDictionary(readDefinition)),
       entries: c.decode("entries", readDictionary(LibraryIndexEntry.decode)),
       bodies: c.decode("bodies", readDictionary(readString)),
-      sameBody: c.decodeIfPresent("sameBody", readDictionary(readArray(readString))),
-      takenOut: c.decodeIfPresent("takenOut", readDictionary(readTakenOut)),
+      sameBody: c.decodeIfPresent("same_body", readDictionary(readArray(readString))),
+      takenOut: c.decodeIfPresent("taken_out", readDictionary(readTakenOut)),
       sources: c.decodeIfPresent("sources", readDictionary(readCitation)),
       sourceChanges: c.decodeIfPresent(
-        "sourceChanges",
+        "source_changes",
         readDictionary(readArray(readCitationChange))
       ),
     };
@@ -594,11 +786,11 @@ export const LibraryIndex = {
           : mapValues(index.libraries, (each) => ({ depends_on: each.dependsOn })),
       entries: mapValues(index.entries, LibraryIndexEntry.encode),
       bodies: index.bodies,
-      sameBody: index.sameBody,
-      takenOut:
+      same_body: index.sameBody,
+      taken_out:
         index.takenOut === undefined ? undefined : mapValues(index.takenOut, encodeTakenOut),
       sources: index.sources === undefined ? undefined : mapValues(index.sources, encodeCitation),
-      sourceChanges:
+      source_changes:
         index.sourceChanges === undefined
           ? undefined
           : mapValues(index.sourceChanges, (changes) =>

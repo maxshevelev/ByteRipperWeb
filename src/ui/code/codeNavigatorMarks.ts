@@ -1,6 +1,7 @@
 import type { CodeNodeKind, CodeNodeLevel } from "@/core/codeAnalysis/codeNodes";
+import { characters } from "@/core/codeAnalysis/swiftStrings";
 import { L } from "@/core/localization/localization";
-import type { FunctionGroup, LibrarySection } from "@/ui/code/codeReaderState";
+import { type FunctionGroup, LibrarySection } from "@/ui/code/codeReaderState";
 
 /**
  * The navigator's marks, drawn as Xcode draws a symbol's kind: a glyph in white on a small
@@ -219,11 +220,13 @@ export const CodeNavigatorIcon = {
 };
 
 /**
- * A function's mark by where its review stands: a library routine's is its library's badge.
+ * A function's mark by its review: full, and every level without a mark of its own, the filled
+ * `f`; partial, the `f` in a frame; decompiler only, the same framed `f` in red; no body, the framed
+ * `f` in grey; a library function, which the library registry holds, the plain `f` as well.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.functionMark
  */
-export function functionMark(group: FunctionGroup, library?: LibrarySection): NavigatorMarkSpec {
+export function functionMark(group: FunctionGroup, _library?: LibrarySection): NavigatorMarkSpec {
   switch (group) {
     case "partial":
       return CodeNavigatorIcon.partialFunction;
@@ -232,31 +235,58 @@ export function functionMark(group: FunctionGroup, library?: LibrarySection): Na
     case "noBody":
     case "stub":
       return CodeNavigatorIcon.bodylessFunction;
-    case "library":
-      return CodeNavigatorIcon.library(libraryBadge(library ?? "unrecorded"));
     default:
       return CodeNavigatorIcon.function;
   }
 }
 
 /**
- * A library kind's badge: the short name a library routine wears.
+ * The short name on a library's badge.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.badge
  */
 export function libraryBadge(section: LibrarySection): string {
   switch (section) {
-    case "edk2":
+    case LibrarySection.edk2:
       return L("EDK2");
-    case "amd":
+    case LibrarySection.amd:
       return L("AMD");
-    case "intel":
+    case LibrarySection.intel:
       return L("Intel");
-    case "ite":
+    case LibrarySection.ite:
       return L("ITE");
-    case "toolchain":
+    case LibrarySection.toolchain:
       return L("RT");
-    case "unrecorded":
+    case LibrarySection.unrecorded:
       return L("LIB");
+    default:
+      return boardName(section) ?? vendorName(section);
   }
+}
+
+/**
+ * The board a `board:` library is named by; undefined for any other.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.boardName
+ */
+export function boardName(section: LibrarySection): string | undefined {
+  return section.startsWith("board:") ? section.slice("board:".length) : undefined;
+}
+
+/**
+ * A vendor as it writes its own name: `insyde` is Insyde, `ami` AMI.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.vendorName
+ */
+export function vendorName(name: string): string {
+  const spelled: Record<string, string> = {
+    ami: "AMI",
+    hp: "HP",
+    msi: "MSI",
+    ene: "ENE",
+    asus: "ASUS",
+  };
+  if (Object.hasOwn(spelled, name)) return spelled[name] ?? name;
+  const first = characters(name)[0] ?? "";
+  return first.toUpperCase() + name.slice(first.length);
 }

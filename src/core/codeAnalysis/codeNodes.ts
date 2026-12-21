@@ -14,6 +14,7 @@ import {
   Keyed,
   type Read,
   readArray,
+  readBool,
   readInt,
   readRaw,
   readString,
@@ -144,6 +145,20 @@ export interface CodeNode {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.Node.group
    */
   group?: string | undefined;
+  /**
+   * The library a library type belongs to — a shared type's, as the archive names it, or `edk2`
+   * for one of EDK2's headers. Undefined for the module's own nodes.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.Node.library
+   */
+  library?: string | undefined;
+  /**
+   * A shared type no agent has named the library of yet: listed with the module's own types,
+   * marked. Its level is the module's own reading.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.Node.unnamedLibrary
+   */
+  unnamedLibrary?: boolean | undefined;
 }
 
 /**
@@ -265,6 +280,15 @@ const byAddress = (a: CodeAddress | undefined, b: CodeAddress | undefined) => {
 const PLACEHOLDER_FIELD = new RegExp(String.raw`^field\p{Nd}*_0x[0-9a-f]+${ICU_END}`, "u");
 /** `^reg_[0-9a-f]+$` as ICU reads it. */
 const PLACEHOLDER_REGISTER = new RegExp(`^reg_[0-9a-f]+${ICU_END}`, "u");
+
+/** The category of a type kept under `/revisions/<library> <revision>/`; undefined for any other. */
+const revisionCategory = (type: CodeTypeDefinition): string | undefined => {
+  const path = type.path;
+  if (path === undefined || !path.startsWith("/revisions/")) return undefined;
+  const rest = path.slice("/revisions/".length);
+  const slash = rest.indexOf("/");
+  return slash < 0 ? rest : rest.slice(0, slash);
+};
 
 const headOf = (c: string) => {
   const open = c.indexOf("{");
@@ -396,9 +420,28 @@ export const CodeNodes = {
       const constant = CodeNodes.isEnum(type);
       const [level, gaps] = constant ? CodeNodes.enumLevel(type) : CodeNodes.typeLevel(type);
       typeLevels.set(type.name, level);
-      // Only the module's own types: a base type (`UINT32`, `BOOLEAN`) and a shared archive's
-      // are not the module's to review.
-      if (level === "library") continue;
+      // A library's type: a shared one with its library named, or one of EDK2's headers. Listed
+      // under its library, not reviewed here.
+      const library = CodeNodes.library(type);
+      if (library !== undefined) {
+        // A scalar — any type of ProcessorBind.h, `UINT32` and `BOOLEAN` too — is nobody's to
+        // read. A header's alias of one (`EFI_PHYSICAL_ADDRESS`) is a name the C uses, and stays.
+        if (!type.shared && type.path?.startsWith("/ProcessorBind.h/")) continue;
+        // A library's older revision says which, above its C.
+        const revision = CodeNodes.revision(type);
+        nodes.push({
+          kind: constant ? "constant" : "type",
+          name: type.name,
+          c: revision === undefined ? type.c : `/* ${library}, revision ${revision} */\n${type.c}`,
+          level: "library",
+          gaps: [],
+          address: undefined,
+          library,
+        });
+        continue;
+      }
+      // A base type (`UINT32`, `BOOLEAN`) is nobody's to review.
+      if (level === "library" && !type.shared) continue;
       // Ghidra names an enum by its tag (`_EFLASH_DATA_ADDR`), and the typedef that names it
       // stands for it here.
       const tag = CodeNodes.tag(type.c);
@@ -412,6 +455,7 @@ export const CodeNodes = {
         gaps,
         address: undefined,
         group,
+        ...(type.shared ? { unnamedLibrary: true } : {}),
       });
     }
     const functionEntries = new Set(artifact.functions.map((fn) => fn.entry.value));
@@ -634,6 +678,41 @@ export const CodeNodes = {
     return type === undefined || type.startsWith("undefined");
   },
 
+  /**
+   * The library a type is listed under: a shared type's as the archive names it, `edk2` for one
+   * of EDK2's headers; undefined for the module's own and for a shared type no agent named the
+   * library of.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.library
+   */
+  library(type: CodeTypeDefinition): string | undefined {
+    // A library's older revision, kept under `/revisions/<library> <revision>/`.
+    const category = revisionCategory(type);
+    if (category !== undefined) {
+      const library = splitOmittingEmpty(category, " ")[0];
+      if (library !== undefined) return library;
+    }
+    if (type.shared) return type.library;
+    return type.path?.includes(".h/") ? "edk2" : undefined;
+  },
+
+  /**
+   * The revision of a library's type kept as an older one; undefined for any other.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.revision
+   */
+  revision(type: CodeTypeDefinition): string | undefined {
+    const category = revisionCategory(type);
+    if (category === undefined) return undefined;
+    // Swift's `split(separator: " ", maxSplits: 1)`: the empty pieces before the first word are
+    // left out, and the rest is one piece whatever it holds.
+    const head = category.replace(/^ +/u, "");
+    const space = head.indexOf(" ");
+    if (space < 0) return undefined;
+    const rest = head.slice(space + 1);
+    return rest.length === 0 ? undefined : rest;
+  },
+
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.typeLevel */
   typeLevel(type: CodeTypeDefinition): [CodeNodeLevel, CodeNodeGap[]] {
     const fields = CodeNodes.fields(type.c);
@@ -703,6 +782,31 @@ export const CodeNodes = {
       gaps,
       address: symbol.address,
     };
+  },
+
+  /**
+   * How many bytes a datum of `type` takes — `T`, `T[N]` or a pointer — by the sizes the
+   * artifact's types give, as a table node reads them; undefined for a type it does not size.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.byteCount
+   */
+  byteCount(type: string, artifact: CodeArtifact): number | undefined {
+    let element = trimWhitespaces(type);
+    let count = 1;
+    const bracket = element.indexOf("[");
+    if (bracket >= 0 && element.endsWith("]")) {
+      const n = swiftInt(element.slice(bracket + 1, element.length - 1));
+      if (n === undefined || n <= 0) return undefined;
+      count = n;
+      element = trimWhitespaces(element.slice(0, bracket));
+    }
+    const context = tableContext(artifact);
+    const width =
+      element.endsWith("*") || element === "pointer"
+        ? context.pointerWidth
+        : (ECFlashDataDecoder.width(element, context.types) ?? context.sizes.get(element));
+    if (width === undefined || width <= 0) return undefined;
+    return width * count;
   },
 
   /**
@@ -1125,6 +1229,8 @@ export const CodeNodes = {
         declaration: node.declaration,
         grouping: node.grouping,
         group: node.group,
+        library: node.library,
+        unnamedLibrary: node.unnamedLibrary,
       })),
       groups: nodes.groups.map((group) => ({
         name: group.name,
@@ -1170,6 +1276,8 @@ const readNode: Read<CodeNode> = (value, path) => {
     declaration: c.decodeIfPresent("declaration", readString),
     grouping: c.decodeIfPresent("grouping", readRaw<CodeNodeGrouping>(["review", "rest"])),
     group: c.decodeIfPresent("group", readString),
+    library: c.decodeIfPresent("library", readString),
+    unnamedLibrary: c.decodeIfPresent("unnamedLibrary", readBool),
   };
 };
 

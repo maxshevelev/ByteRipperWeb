@@ -22,6 +22,7 @@ import {
   swiftJSONString,
 } from "@/core/codeAnalysis/json";
 import { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
+import { functionsThroughRegistry, throughRegistry } from "@/core/codeAnalysis/libraryView";
 import {
   AnalysisKey,
   AnalysisManifest,
@@ -643,18 +644,20 @@ export class ContentStore {
    * one way the app and an agent load an artifact, so a reader that refuses an exporter version
    * refuses it everywhere.
    *
+   * A function the library registry has reads as its entry (`LibraryView`).
+   *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.artifact
-   * @upstream-differs a function the library registry holds still reads as published, not as its
-   * entry: reading through the registry (`LibraryView`) comes with the library (G141)
    */
   async artifact(manifest: AnalysisManifest): Promise<CodeArtifact> {
     const data = await this.object(manifest.artifact.sha256);
+    let decoded: CodeArtifact;
     try {
-      return CodeArtifact.fromData(data);
+      decoded = CodeArtifact.fromData(data);
     } catch (error) {
       if (error instanceof CodeArtifactError) throw error;
       throw new CodeArtifactError({ kind: "invalid", text: errorText(error) });
     }
+    return this.throughRegistry(decoded);
   }
 
   /**
@@ -1167,17 +1170,20 @@ export class ContentStore {
    * them, the tables of the analysis as they are. A mirror fetches only what it lacks of those.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.artifact
-   * @upstream-differs read as published, not through the library registry (G141)
    */
   async artifactFunction(digest: SHA256Digest, entry: CodeAddress): Promise<CodeArtifact> {
     const indexed = await this.indexedRoot(digest);
-    if (indexed === undefined) return decodingOneFunction(await this.object(digest), entry);
+    if (indexed === undefined) {
+      return this.throughRegistry(decodingOneFunction(await this.object(digest), entry));
+    }
     const wanted = new Set(
       indexed.functions
         .filter((fn) => CodeAddress.fromHex(fn.entry)?.value === entry.value)
         .map((fn) => fn.part)
     );
-    return this.reduced(indexed.parts, indexed.functions, wanted, false);
+    return this.throughRegistry(
+      await this.reduced(indexed.parts, indexed.functions, wanted, false)
+    );
   }
 
   /**
@@ -1260,11 +1266,11 @@ export class ContentStore {
    * whole, read as `artifact` reads it.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.artifactToShow
-   * @upstream-differs read as published, not through the library registry (G141)
    */
   async artifactToShow(manifest: AnalysisManifest): Promise<CodeArtifact> {
     const skeleton = await this.skeleton(manifest.artifact.sha256);
-    return skeleton ?? this.artifact(manifest);
+    if (skeleton !== undefined) return this.throughRegistry(skeleton);
+    return this.artifact(manifest);
   }
 
   /**
@@ -1286,8 +1292,7 @@ export class ContentStore {
    * had.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.functions
-   * @upstream-differs read one after another, where upstream decodes them concurrently, and as
-   * published, not through the library registry (G141)
+   * @upstream-differs read one after another, where upstream decodes them concurrently
    * @upstream-differs a part a collection took between its fetch and its read is fetched again,
    * once (`partFile`)
    */
@@ -1295,9 +1300,29 @@ export class ContentStore {
     entries: ReadonlySet<bigint> | undefined,
     digest: SHA256Digest
   ): Promise<CodeFunction[]> {
-    return (await this.functionTexts(entries, digest)).map((text) =>
+    const read = (await this.functionTexts(entries, digest)).map((text) =>
       CodeFunction.decode(readJSON(text), "$")
     );
+    let index: LibraryIndex;
+    try {
+      index = await this.libraryIndex();
+    } catch {
+      return read;
+    }
+    if (Object.keys(index.entries).length === 0) return read;
+    const names = await this.skeleton(digest);
+    if (names === undefined) return read;
+    return functionsThroughRegistry(this, read, names, index);
+  }
+
+  /**
+   * The artifact as a reader sees it: every function the registry has reads as its entry. One
+   * with no registry, or an entry that cannot be read, stays as it was published.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryView.swift#ContentStore.throughRegistry
+   */
+  throughRegistry(artifact: CodeArtifact): Promise<CodeArtifact> {
+    return throughRegistry(this, artifact);
   }
 
   /**

@@ -50,10 +50,12 @@ import {
   stringColumnTitle,
 } from "@/ui/code/codeNavigatorLists";
 import {
+  boardName,
   CodeNavigatorIcon,
   functionMark,
   libraryBadge,
   type NavigatorMarkSpec,
+  vendorName,
 } from "@/ui/code/codeNavigatorMarks";
 import {
   clampNavigatorWidth,
@@ -71,7 +73,7 @@ import {
 import {
   type FunctionGroup,
   type FunctionOrder,
-  type LibrarySection,
+  LibrarySection,
   rowKey,
 } from "@/ui/code/codeReaderState";
 import { CodeRecordSection } from "@/ui/code/codeRecordSection";
@@ -131,7 +133,7 @@ export function groupTitle(group: FunctionGroup): string {
     case "decompiled":
       return L("Decompiler only");
     case "library":
-      return L("Library functions");
+      return L("Shared Libraries");
     case "noBody":
       return L("No body");
     case "stub":
@@ -141,22 +143,49 @@ export function groupTitle(group: FunctionGroup): string {
   }
 }
 
-/** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.title */
+/**
+ * A library's heading under Shared Libraries.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.title
+ */
 export function sectionTitle(section: LibrarySection): string {
   switch (section) {
-    case "edk2":
+    case LibrarySection.edk2:
       return L("EDK2");
-    case "amd":
+    case LibrarySection.amd:
       return L("AMD AGESA");
-    case "intel":
+    case LibrarySection.intel:
       return L("Intel FSP/RC");
-    case "ite":
+    case LibrarySection.ite:
       return L("ITE EC library");
-    case "toolchain":
+    case LibrarySection.toolchain:
       return L("Compiler runtime");
-    case "unrecorded":
+    case LibrarySection.unrecorded:
       return L("Kind not recorded");
+    default: {
+      const board = boardName(section);
+      if (board !== undefined) return L("Board %1$@", board);
+      return vendorName(section);
+    }
   }
+}
+
+/**
+ * What the library registry says of a function, for its hover; undefined for a function of the
+ * module.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.registryDetail
+ */
+export function registryDetail(fn: CodeFunction): string | undefined {
+  const entry = fn.libraryEntry;
+  if (entry === undefined) return undefined;
+  let line = L(
+    "Shared library function. Stored in the library registry, entry version %1$@",
+    String(entry.version)
+  );
+  if (entry.codes.length > 0)
+    line += `\n${L("A variant: assert codes %1$@", entry.codes.join(", "))}`;
+  return line;
 }
 
 /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.title */
@@ -801,6 +830,12 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
         if (fn === undefined) continue;
         let text = fn.name === "" ? model.displayAddress(fn.entry) : fn.name;
         title = fn.nameReason;
+        // help: panel.code.registry
+        // A function the library registry matched says so wherever it is listed.
+        const registry = registryDetail(fn);
+        if (registry !== undefined) {
+          title = [title, registry].filter((each) => each !== undefined).join("\n");
+        }
         let disclosure: NavigatorCellModel["disclosure"];
         let bold = false;
         if (path !== undefined) {
@@ -879,12 +914,23 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
         break;
       case "node": {
         const node = state.nodes.nodes[row.index];
+        // A library's type wears its kind's plain sign: its library's badge is on the heading it
+        // stands under, a step in as the functions are.
+        // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+        if (node?.library !== undefined) {
+          cell = {
+            indent: DISCLOSURE_ROOM + GROUP_MEMBER_INDENT * 2,
+            mark: CodeNavigatorIcon.node(node.kind, "full"),
+            text: CodePaneController.shownName(node),
+          };
+          address = node.address === undefined ? undefined : model.displayAddress(node.address);
+          break;
+        }
         cell = {
           // By groups a node stands where the functions beside it do: under its group, under
           // Other, or a peripheral under its kind's heading, past the heading's chevron as each of
           // them is; in a module listed as one group, in line with its functions.
           // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
-          // @upstream-differs no library types among the nodes yet (8g), so no library inset
           indent:
             state.listsOneGroup && node?.kind !== "peripheral"
               ? DISCLOSURE_ROOM

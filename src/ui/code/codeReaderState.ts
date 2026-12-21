@@ -34,21 +34,48 @@ export type FunctionGroup =
   | "unknown";
 
 /**
- * Whose library a library function is, as the grouped list sorts the Library functions group.
+ * A library under Shared Libraries, by the name the registry or the shared types give it: `edk2`,
+ * `amd`, `insyde`, `board:NM-D562`, …; empty for a library function whose kind was never recorded
+ * (TOOL_CONTRACTS §16.1 L4).
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.LibrarySection
+ * @upstream-differs the name itself, where upstream wraps it in a struct: a string is a value
+ * JavaScript's sets and maps compare by
  */
-export type LibrarySection = "edk2" | "amd" | "intel" | "unrecorded" | "ite" | "toolchain";
+export type LibrarySection = string;
 
-/** In upstream's raw values' order. */
-const librarySections: readonly LibrarySection[] = [
-  "edk2",
-  "amd",
-  "intel",
-  "unrecorded",
-  "ite",
-  "toolchain",
-];
+/** @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.LibrarySection */
+export const LibrarySection = {
+  edk2: "edk2" as LibrarySection,
+  amd: "amd" as LibrarySection,
+  intel: "intel" as LibrarySection,
+  ite: "ite" as LibrarySection,
+  toolchain: "toolchain" as LibrarySection,
+  unrecorded: "" as LibrarySection,
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.LibrarySection.description */
+  description(section: LibrarySection): string {
+    return section === "" ? "unrecorded" : section;
+  },
+
+  /**
+   * The order Shared Libraries lists them in: the specifications and reference code, the vendors
+   * by name, the boards, and a kind never recorded last.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.LibrarySection.ordered
+   */
+  ordered(a: LibrarySection, b: LibrarySection): number {
+    const rank = (section: LibrarySection) => {
+      const known = ["edk2", "amd", "intel", "ite", "toolchain"].indexOf(section);
+      if (known >= 0) return known;
+      if (section === "") return 7;
+      return section.startsWith("board:") ? 6 : 5;
+    };
+    const l = rank(a);
+    const r = rank(b);
+    return l !== r ? l - r : standardCompare(a, b);
+  },
+};
 
 /**
  * What the left navigator lists. One at a time, so every function stays visible when Functions
@@ -59,7 +86,7 @@ const librarySections: readonly LibrarySection[] = [
 export type CodeList = "functions" | "strings" | "postCodes" | "statusCodes";
 
 /**
- * One row of the Functions list: a heading, a library kind's heading inside the Library functions
+ * One row of the Functions list: a heading, a library kind's heading inside the Shared Libraries
  * group, or a function and how deep in the call tree or the groups it sits.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.FunctionRow
@@ -532,6 +559,7 @@ export class CodeReaderState {
     for (const kind of kinds) {
       const members = CodeNodes.nodesOf(this.nodes, kind).filter(
         (index) =>
+          this.nodes.nodes[index]?.library === undefined &&
           (this.functionOrder !== "groups" || this.nodes.nodes[index]?.group === undefined) &&
           this.nodeMatches(index, needle)
       );
@@ -541,6 +569,9 @@ export class CodeReaderState {
       if (needle === "" && this.collapsedKinds.has(kind)) continue;
       rows.push(...members.map(FunctionRow.node));
     }
+    // By address and by calls the library types follow the module's own; by groups they are with
+    // the library functions.
+    if (this.functionOrder !== "groups") rows.push(...this.libraryRows([], needle));
     if (rows.length === 0) return;
     const shift = rows.length;
     this.functionRows = [...rows, ...this.functionRows];
@@ -594,6 +625,16 @@ export class CodeReaderState {
   selectNode(index: number | undefined): boolean {
     this.node = index !== undefined && this.nodes.nodes[index] !== undefined ? index : undefined;
     const node = this.node === undefined ? undefined : this.nodes.nodes[this.node];
+    if (node?.library !== undefined) {
+      const section = node.library;
+      if (!this.collapsedGroups.has("library") && !this.collapsedSections.has(section)) {
+        return false;
+      }
+      this.collapsedGroups.delete("library");
+      this.collapsedSections.delete(section);
+      this.refilter();
+      return true;
+    }
     if (this.functionOrder !== "groups" || node === undefined) return false;
     if (node.group !== undefined) {
       if (this.openReviewGroups.has(node.group)) return false;
@@ -684,32 +725,57 @@ export class CodeReaderState {
     if (this.nodes.groups.length > 0) {
       rows.push(...this.otherRows(other, needle, searching, kindOrder));
     }
-    for (const group of ["stub", "library"] as const) {
-      const members = matching.filter((index) => this.group(index) === group).sort(this.byName);
-      if (members.length === 0) continue;
-      this.groupCounts.set(group, members.length);
-      rows.push(FunctionRow.group(group));
-      if (this.collapsedGroups.has(group)) continue;
-      if (group !== "library") {
-        rows.push(...members.map((index) => FunctionRow.function(index, 1)));
-        continue;
+    const stubs = matching.filter((index) => this.group(index) === "stub").sort(this.byName);
+    if (stubs.length > 0) {
+      this.groupCounts.set("stub", stubs.length);
+      rows.push(FunctionRow.group("stub"));
+      if (!this.collapsedGroups.has("stub")) {
+        rows.push(...stubs.map((index) => FunctionRow.function(index, 1)));
       }
-      // The library functions under their kinds; `unrecorded` last, though its raw value is
-      // older than ITE's.
-      const sections = [...librarySections].sort((a, b) => {
-        const left = a === "unrecorded" ? 1 : 0;
-        const right = b === "unrecorded" ? 1 : 0;
-        if (left !== right) return left - right;
-        return librarySections.indexOf(a) - librarySections.indexOf(b);
-      });
-      for (const section of sections) {
-        const kind = members.filter((index) => this.librarySection(index) === section);
-        if (kind.length === 0) continue;
-        this.sectionCounts.set(section, kind.length);
-        rows.push(FunctionRow.section(section));
-        if (this.collapsedSections.has(section)) continue;
-        rows.push(...kind.map((index) => FunctionRow.function(index, 2)));
-      }
+    }
+    rows.push(
+      ...this.libraryRows(
+        matching.filter((index) => this.group(index) === "library"),
+        needle
+      )
+    );
+    return rows;
+  }
+
+  /**
+   * Shared Libraries: each library the module uses, its types first, then its functions
+   * (TOOL_CONTRACTS §16.1 L4); a library with none the search finds is not shown. The other
+   * orders list the functions where they stand in the code, and only the types here.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.libraryRows
+   */
+  private libraryRows(functions: number[], needle: string): FunctionRow[] {
+    const types = this.nodes.nodes
+      .map((_, index) => index)
+      .filter(
+        (index) => this.nodes.nodes[index]?.library !== undefined && this.nodeMatches(index, needle)
+      )
+      .sort((a, b) => this.byKindAndName(a, b, ["type", "constant"]));
+    if (types.length === 0 && functions.length === 0) return [];
+    this.groupCounts.set("library", types.length + functions.length);
+    const rows: FunctionRow[] = [FunctionRow.group("library")];
+    if (this.collapsedGroups.has("library") && needle === "") return rows;
+    const sections = new Set<LibrarySection>();
+    for (const index of functions) {
+      const section = this.librarySection(index);
+      if (section !== undefined) sections.add(section);
+    }
+    for (const index of types) sections.add(this.nodes.nodes[index]?.library ?? "");
+    for (const section of [...sections].sort(LibrarySection.ordered)) {
+      const own = types.filter((index) => this.nodes.nodes[index]?.library === section);
+      const calls = functions
+        .filter((index) => this.librarySection(index) === section)
+        .sort(this.byName);
+      this.sectionCounts.set(section, own.length + calls.length);
+      rows.push(FunctionRow.section(section));
+      if (this.collapsedSections.has(section) && needle === "") continue;
+      rows.push(...own.map(FunctionRow.node));
+      rows.push(...calls.map((index) => FunctionRow.function(index, 2)));
     }
     return rows;
   }
@@ -733,7 +799,10 @@ export class CodeReaderState {
     const members = this.nodes.nodes
       .map((_, index) => index)
       .filter(
-        (index) => this.nodes.nodes[index]?.kind !== "peripheral" && this.nodeMatches(index, needle)
+        (index) =>
+          this.nodes.nodes[index]?.kind !== "peripheral" &&
+          this.nodes.nodes[index]?.library === undefined &&
+          this.nodeMatches(index, needle)
       )
       .sort((a, b) => this.byKindAndName(a, b, kindOrder));
     return [
@@ -765,6 +834,7 @@ export class CodeReaderState {
         return (
           node !== undefined &&
           node.group === undefined &&
+          node.library === undefined &&
           node.kind !== "peripheral" &&
           this.nodeMatches(index, needle)
         );
@@ -789,7 +859,7 @@ export class CodeReaderState {
   librarySection(index: number): LibrarySection | undefined {
     const fn = this.model.functions[index];
     if (fn?.reviewLevel !== "library") return undefined;
-    return fn.libraryKind ?? "unrecorded";
+    return fn.libraryKind ?? LibrarySection.unrecorded;
   }
 
   /** @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.isSectionExpanded */

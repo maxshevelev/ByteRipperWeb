@@ -209,6 +209,10 @@ describe("the code-analysis client in the shell", () => {
     expect(readJSON((await shell.request({ op: "index" })) as Uint8Array)).toEqual([]);
     // No store, no register registry: no pin for a GPIO row (G141).
     expect(readJSON((await shell.request({ op: "registerPins" })) as Uint8Array)).toEqual({});
+    // No store, no library registry: an index with no entry, which reads every function as
+    // published (G141).
+    const library = readJSON((await shell.request({ op: "libraryIndex" })) as Uint8Array);
+    expect((library as { entries: unknown }).entries).toEqual({});
     // A read of the copy says there is none, in words a page shows: a Code panel restored at
     // launch puts them in its warning.
     const manifest = await writeAnalysis(server.store, moduleOf("x"), recipe, artifact());

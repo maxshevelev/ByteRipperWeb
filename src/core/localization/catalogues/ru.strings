@@ -2163,7 +2163,6 @@
 "ITE EC library" = "Библиотека ITE для EC";
 "Intel FSP/RC" = "Intel FSP/RC";
 "Kind not recorded" = "Категория не записана";
-"Library functions" = "Библиотечные функции";
 "List the functions in the order they lie in the module" = "Перечислить функции в порядке их расположения в модуле";
 "No body" = "Без тела";
 "No decompiled C for this function." = "Для этой функции нет декомпилированного C.";
@@ -2412,3 +2411,9 @@
 "Search the module description" = "Искать в описании модуля";
 "Sections of the description" = "Разделы описания";
 "Show or hide the module's description" = "Показать или скрыть описание модуля";
+
+/* The library in the Code panel: Shared Libraries, a library by its vendor or board, a registry function's hover (CodeReaderState, CodePaneView, M14 stage 8g2, G141), copied word for word from upstream. */
+"A variant: assert codes %1$@" = "Вариант: коды assert %1$@";
+"Board %1$@" = "Плата %1$@";
+"Shared Libraries" = "Общие библиотеки";
+"Shared library function. Stored in the library registry, entry version %1$@" = "Общая библиотечная функция. Хранится в реестре библиотечных функций, версия записи %1$@";

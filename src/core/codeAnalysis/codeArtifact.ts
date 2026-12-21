@@ -585,6 +585,20 @@ export interface CodeTypeDefinition {
   readonly description?: string | undefined;
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.TypeDefinition.c */
   readonly c: string;
+  /**
+   * Taken from the shared review types: a library's type, not the module's. False in an artifact
+   * from before.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.TypeDefinition.shared
+   */
+  readonly shared: boolean;
+  /**
+   * The shared type's library (`edk2`, `amd`, `board:NM-D562`, …); undefined for one shared before
+   * every type had one.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.TypeDefinition.library
+   */
+  readonly library?: string | undefined;
 }
 
 const readTypeDefinition: Read<CodeTypeDefinition> = (value, path) => {
@@ -596,6 +610,8 @@ const readTypeDefinition: Read<CodeTypeDefinition> = (value, path) => {
     size: c.decodeIfPresent("size", readInt) ?? 0,
     description: c.decodeIfPresent("description", readString),
     c: c.decode("c", readString),
+    shared: c.decodeIfPresent("shared", readBool) ?? false,
+    library: c.decodeIfPresent("library", readString),
   };
 };
 
@@ -705,6 +721,17 @@ const readInstruction: Read<CodeInstruction> = (value, path) => {
     flow: c.decodeIfPresent("flow", readString),
     references: c.decodeIfPresent("references", readArray(readReference)) ?? [],
   };
+};
+
+/** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.Instruction */
+export const CodeInstruction = {
+  /**
+   * One instruction as the artifact's JSON holds it: what a library function's code gives at a
+   * module's addresses.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.Instruction
+   */
+  decode: readInstruction,
 };
 
 /**
@@ -855,7 +882,7 @@ const readStatusCodeCall: Read<CodeStatusCodeCall> = (value, path) => {
  * instructions in address order.
  *
  * The fields upstream sets later (`internal(set)`) are writable here; those `LibraryView` sets
- * are read as their defaults until it is ported.
+ * are read as their defaults and set when the function is read through the library registry.
  *
  * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.Function
  * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.Function.init

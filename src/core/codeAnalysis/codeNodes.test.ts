@@ -53,6 +53,97 @@ describe("the Code tab's nodes", () => {
     expect(nodes.nodes[1]?.gaps).toEqual(["memberComments"]);
   });
 
+  // A library's older revision is listed under its library, its revision said above its C
+  // (TOOL_CONTRACTS §16.1 L6).
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesTests.testALibrarysOlderRevisionIsListedUnderItsLibraryWithItsRevision
+  it("lists a library's older revision under its library, with its revision", () => {
+    const old = String.raw`
+      {"name": "PE_COFF_LOADER_IMAGE_CONTEXT", "path": "/revisions/edk2 before DllCharacteristics/PE_COFF_LOADER_IMAGE_CONTEXT",
+       "kind": "typedef", "size": 8, "c": "typedef struct _PE_COFF_LOADER_IMAGE_CONTEXT {\n    UINT32 ImageAddress;\n} PE_COFF_LOADER_IMAGE_CONTEXT;"}`;
+    const nodes = CodeNodes.of(artifact("[]", `[${old}]`)).nodes;
+    const node = nodes.find((each) => each.name === "PE_COFF_LOADER_IMAGE_CONTEXT");
+    expect(node?.library).toBe("edk2");
+    expect(node?.c.startsWith("/* edk2, revision before DllCharacteristics */\n"), node?.c).toBe(
+      true
+    );
+  });
+
+  // TOOL_CONTRACTS §16.1 L4: a shared type is its library's, an EDK2 header's type EDK2's; a
+  // shared type with no library named yet stays with the module's own, marked, at the module's own
+  // reading.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesTests.testALibrarysTypesAreItsAndAnUnnamedSharedTypeIsMarked
+  it("gives a library its types, and marks a shared type whose library is not named", () => {
+    const shared = String.raw`
+      {"name": "AMD_CPM_TABLE", "path": "/ByteRipper/AMD_CPM_TABLE", "kind": "typedef", "size": 4, "shared": true,
+       "library": "amd", "c": "typedef struct _AMD_CPM_TABLE {\n    UINT32 Signature; // 'CPM'\n} AMD_CPM_TABLE;"}`;
+    const unnamed = String.raw`
+      {"name": "PEI_CORE_INSTANCE", "path": "/ByteRipper/PEI_CORE_INSTANCE", "kind": "typedef", "size": 4,
+       "shared": true, "c": "typedef struct _PEI_CORE_INSTANCE {\n    UINT32 Unknown00;\n} PEI_CORE_INSTANCE;"}`;
+    const header = String.raw`
+      {"name": "EFI_PEI_SERVICES", "path": "/PiPeiCis.h/EFI_PEI_SERVICES", "kind": "typedef", "size": 4,
+       "c": "typedef struct _EFI_PEI_SERVICES {\n    UINT64 Hdr;\n} EFI_PEI_SERVICES;"}`;
+    const inner = String.raw`
+      {"name": "_struct_1336", "path": "/PiFirmwareFile.h/_struct_1336", "kind": "struct", "size": 2,
+       "c": "struct _struct_1336 {\n    /* 0x00 */ UINT8 Header;\n    /* 0x01 */ UINT8 File;\n} /* size 0x2 */;"}`;
+    const status = String.raw`
+      {"name": "EFI_STATUS", "path": "/UefiBaseType.h/EFI_STATUS", "kind": "enum", "size": 4,
+       "c": "enum EFI_STATUS {\n    EFI_SUCCESS = 0x0,\n    EFI_WARN_UNKNOWN_GLYPH = 0x1\n};"}`;
+    const base = `{"name": "UINT32", "path": "/ProcessorBind.h/UINT32", "kind": "typedef", "size": 4, "c": "typedef uint UINT32;"}`;
+    const boolean = String.raw`
+      {"name": "BOOLEAN", "path": "/ProcessorBind.h/BOOLEAN", "kind": "enum", "size": 1,
+       "c": "enum BOOLEAN {\n    FALSE = 0x0,\n    TRUE = 0x1\n};"}`;
+    const alias = `
+      {"name": "EFI_PHYSICAL_ADDRESS", "path": "/UefiBaseType.h/EFI_PHYSICAL_ADDRESS", "kind": "typedef", "size": 8,
+       "c": "typedef UINT64 EFI_PHYSICAL_ADDRESS;"}`;
+    const nodes = CodeNodes.of(
+      artifact(
+        "[]",
+        `[${shared}, ${unnamed}, ${header}, ${gpdrb}, ${inner}, ${status}, ${base}, ${boolean}, ${alias}]`
+      )
+    );
+    const node = (name: string) => {
+      const found = nodes.nodes.find((each) => each.name === name);
+      if (found === undefined) throw new Error(`no node ${name}`);
+      return found;
+    };
+    expect(node("AMD_CPM_TABLE").library).toBe("amd");
+    expect(node("AMD_CPM_TABLE").level).toBe("library");
+    expect(node("EFI_PEI_SERVICES").library).toBe("edk2");
+    expect(node("PEI_CORE_INSTANCE").library).toBeUndefined();
+    expect(node("PEI_CORE_INSTANCE").unnamedLibrary).toBe(true);
+    expect(node("PEI_CORE_INSTANCE").level, "the module's own reading").toBe("decompiled");
+    expect(node("GPDRB_X").library).toBeUndefined();
+    expect(node("GPDRB_X").unnamedLibrary).toBeUndefined();
+    expect(node("_struct_1336").library, "its parent's C names it").toBe("edk2");
+    expect(node("EFI_STATUS").library).toBe("edk2");
+    expect(node("EFI_STATUS").kind).toBe("constant");
+    expect(
+      nodes.nodes.find((each) => each.name === "UINT32"),
+      "a base typedef is nobody's to read"
+    ).toBeUndefined();
+    expect(
+      nodes.nodes.find((each) => each.name === "BOOLEAN"),
+      "a scalar, an enum or not"
+    ).toBeUndefined();
+    expect(node("EFI_PHYSICAL_ADDRESS").library, "a header's alias is a name the C uses").toBe(
+      "edk2"
+    );
+  });
+
+  // What the dump marks for a table or a variable: as many bytes as its type takes, a
+  // structure's by its size, a table's by its count.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesTests.testADatumIsAsWideAsItsTypeAndATableAsItsCount
+  it("makes a datum as wide as its type and a table as its count", () => {
+    const entry = String.raw`
+      {"name": "PWR_SEQ", "path": "/PWR_SEQ", "kind": "struct", "size": 6,
+       "c": "typedef struct _PWR_SEQ {\n    UINT32 Gpio;\n    UINT16 Delay;\n} PWR_SEQ;"}`;
+    const read = artifact("[]", `[${entry}]`);
+    expect(CodeNodes.byteCount("PWR_SEQ[12]", read)).toBe(72);
+    expect(CodeNodes.byteCount("UINT16", read)).toBe(2);
+    expect(CodeNodes.byteCount("UINT8[0x10]", read), "a count it cannot read").toBeUndefined();
+    expect(CodeNodes.byteCount("MYSTERY", read)).toBeUndefined();
+  });
+
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesTests.testAFieldWithAPlaceholderNameAndNoCommentKeepsAStructPartial
   it("keeps a struct partial for a field with a placeholder name and no comment", () => {
     const type = String.raw`

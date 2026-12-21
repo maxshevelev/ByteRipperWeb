@@ -15,6 +15,7 @@ import { ECRegisterChip, ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRe
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
+import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 import { RemoteStoreFailure, type StoreTransport } from "@/core/codeAnalysis/remoteStore";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
@@ -592,6 +593,13 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         const mirror = await store();
         const registry = mirror === undefined ? GuidRegistry.make() : await mirror.guidRegistry();
         return encodeUtf8(swiftJSONString(GuidRegistry.encode(registry)));
+      }
+      case "libraryIndex": {
+        // The library registry's index, for a page reading a module's library functions through
+        // the registry (G141): an empty one where there is no copy.
+        const mirror = await store();
+        const index = mirror === undefined ? LibraryIndex.make() : await mirror.libraryIndex();
+        return encodeUtf8(swiftJSONString(LibraryIndex.encode(index)));
       }
       case "registerPins": {
         // The package pins of the ITE EC chip's bits, for a Code panel's GPIO record (G141): an EC
