@@ -2398,3 +2398,6 @@
 "Writer" = "Schreibt";
 "Writers" = "Schreiber";
 "flash" = "Flash";
+
+/* The explanation's link to a GPIO pin's row (CodeExplanationPopover, M14 stage 8f2, G141), copied word for word from upstream. */
+"Pin %1$@ in GPIO" = "Pin %1$@ in GPIO";

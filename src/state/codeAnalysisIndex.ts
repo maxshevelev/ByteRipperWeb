@@ -3,6 +3,7 @@ import { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/cod
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
+import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { readArray, readDictionary, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { AnalysisManifest, type SHA256Digest } from "@/core/codeAnalysis/models";
@@ -76,6 +77,19 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   };
   const guidRegistry = async (): Promise<GuidRegistry> =>
     GuidRegistry.decode(readJSON(await bridge.request({ op: "guidRegistry" })), "$");
+  // The register registry's pins of the ITE EC chip, for a Code panel's GPIO record (G141).
+  const registerPins = async (): Promise<ReadonlyMap<string, ECRegisterPin>> => {
+    const told = readJSON(await bridge.request({ op: "registerPins" }));
+    const pins = new Map<string, ECRegisterPin>();
+    if (typeof told !== "object" || told === null) return pins;
+    for (const [bit, pin] of Object.entries(told as Record<string, unknown>)) {
+      if (typeof pin !== "object" || pin === null) continue;
+      const { pin: number, source } = pin as { pin?: unknown; source?: unknown };
+      if (typeof number !== "string") continue;
+      pins.set(bit, { pin: number, source: typeof source === "string" ? source : undefined });
+    }
+    return pins;
+  };
   // A Code panel's index, read where the store is; the main process says a failure in the words
   // the dump bar shows.
   const codeIndex: CodeIndexSource = {
@@ -118,6 +132,7 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       functions,
       restore,
       guidRegistry,
+      registerPins,
       codeIndex,
     });
   };

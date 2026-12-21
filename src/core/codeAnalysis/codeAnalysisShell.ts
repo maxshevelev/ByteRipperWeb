@@ -11,6 +11,7 @@ import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import { CodeIndexNodes, ContentStore } from "@/core/codeAnalysis/contentStore";
+import { ECRegisterChip, ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
@@ -23,6 +24,7 @@ import { isAppLanguage } from "@/core/localization/appLanguage";
 import { loadCatalogue } from "@/core/localization/bundledCatalogues";
 import { appLanguage, installCatalogue, L } from "@/core/localization/localization";
 import { encodeUtf8 } from "@/core/text/utf";
+import { ITE_NDS32 } from "@/firmware/ecImage/ecChipFamily";
 
 /**
  * The code-analysis client as the desktop shell's main process runs it: the app's one
@@ -174,6 +176,7 @@ export type CodeAnalysisRequest =
    * GUID, for a Code panel's Interfaces tab. An empty registry while there is no mirror.
    */
   | { readonly op: "guidRegistry" }
+  | { readonly op: "registerPins" }
   /**
    * The code index's record for an artifact of a module (hex digests), as the store writes it. A
    * failure is told in the words the Code panel's dump bar says it in (`indexProblemWords`).
@@ -589,6 +592,20 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         const mirror = await store();
         const registry = mirror === undefined ? GuidRegistry.make() : await mirror.guidRegistry();
         return encodeUtf8(swiftJSONString(GuidRegistry.encode(registry)));
+      }
+      case "registerPins": {
+        // The package pins of the ITE EC chip's bits, for a Code panel's GPIO record (G141): an EC
+        // module is told by its gpio record, so the chip is the registry's ITE one. None where
+        // the store holds no registry, or it cannot be read — upstream's `try?`.
+        try {
+          const mirror = await store();
+          const chip = ECRegisterChip.all.find((each) => each.family === ITE_NDS32);
+          if (mirror === undefined || chip === undefined) return encodeUtf8("{}");
+          const file = await mirror.registerFile(chip.id);
+          return encodeUtf8(JSON.stringify(ECRegisterFile.pins(file, chip.package)));
+        } catch {
+          return encodeUtf8("{}");
+        }
       }
       case "codeIndex":
       case "codeIndexNodes":

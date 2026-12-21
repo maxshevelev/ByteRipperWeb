@@ -21,8 +21,6 @@
     "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#DetailsLink": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
     "Packages/CodeView/Sources/CodeView/CodePaneView+Records.swift#CodePaneView.setChipRead": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
     "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testAChipReadsValuesStandInTheFlashAreaRows": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
-    "Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setRegisterPins": "later — a GPIO pin's package number from the register registry (M14 8f2, G141)",
-    "Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.onPin": "later — the explanation's link from a register's pin to its GPIO row (M14 8f2, G141)",
     "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testRenderPictures": "n/a — writes AppKit renders to a folder for a person to look at; the browser is looked at in the browser",
     "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testTheColumnAndItsLinesGrowWithThePanel": "n/a — an NSTableView's column, frames and fonts: the browser lays the one-column list out itself",
     "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testItFitsTheNarrowestNavigatorWithNoSidewaysScroll": "n/a — an NSTableView's column, frames and fonts: the browser lays the one-column list out itself",

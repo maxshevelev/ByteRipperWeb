@@ -4,6 +4,7 @@ import type { CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifac
 import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import type { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import type { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
+import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import type { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 
@@ -66,6 +67,14 @@ export interface CodeAnalyses {
    */
   readonly guidRegistry: () => Promise<GuidRegistry>;
   /**
+   * The package pins of the ITE EC chip's bits, by bit name, from the register registry the store
+   * holds; empty when it has none.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.registerPins
+   * @upstream-differs asked of the app, which asks the shell's main process
+   */
+  readonly registerPins: () => Promise<ReadonlyMap<string, ECRegisterPin>>;
+  /**
    * Where a Code panel reads its reading's code index: the store that holds the analysis made
    * it, and the panel builds nothing of it.
    *
@@ -111,6 +120,7 @@ const NONE: CodeAnalyses = {
   functions: () => Promise.reject(new Error("No code analyses are read here.")),
   restore: () => Promise.reject(new Error("No code analyses are read here.")),
   guidRegistry: () => Promise.resolve(GuidRegistry.make()),
+  registerPins: () => Promise.resolve(new Map()),
   codeIndex: {
     record: () => Promise.reject(new Error("No code analyses are read here.")),
     nodes: () => Promise.reject(new Error("No code analyses are read here.")),

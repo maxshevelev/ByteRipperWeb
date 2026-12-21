@@ -90,6 +90,7 @@ function shell(
     artifact,
     functions: () => Promise.reject(new Error("not asked")),
     guidRegistry: () => Promise.reject(new Error("not asked")),
+    registerPins: () => Promise.resolve(new Map()),
     codeIndex: {
       record: () => Promise.reject(new Error("not asked")),
       nodes: () => Promise.reject(new Error("not asked")),

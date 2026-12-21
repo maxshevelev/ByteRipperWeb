@@ -15,6 +15,7 @@ import {
 } from "@/core/codeAnalysis/codeAnalysisShell";
 import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
+import { ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import {
   AnalysisManifest,
@@ -206,6 +207,8 @@ describe("the code-analysis client in the shell", () => {
     expect(await shell.request({ op: "module", module: moduleOf("x").sha256.hex })).toBe(undefined);
     // No server, no mirror: an index with nothing in it, which hashes nothing.
     expect(readJSON((await shell.request({ op: "index" })) as Uint8Array)).toEqual([]);
+    // No store, no register registry: no pin for a GPIO row (G141).
+    expect(readJSON((await shell.request({ op: "registerPins" })) as Uint8Array)).toEqual({});
     // A read of the copy says there is none, in words a page shows: a Code panel restored at
     // launch puts them in its warning.
     const manifest = await writeAnalysis(server.store, moduleOf("x"), recipe, artifact());
@@ -228,6 +231,24 @@ describe("the code-analysis client in the shell", () => {
     const { server, token, shell, told, changed } = await setUp();
     const first = moduleOf("first");
     const manifest = await writeAnalysis(server.store, first, recipe, artifact());
+    // A GPIO bit's package pin in the register registry, copied with the store (G141).
+    const bits = [
+      { lsb: 0, width: 1, name: "GPF0", pin: "85", package: "TQFP128", source: "boardview" },
+    ];
+    await server.store.mirrorRegisters(
+      ECRegisterFile.make("it8227e", 1, {
+        "0x00F01606": {
+          current: {
+            name: "GPIO_GPDRF",
+            status: "firmware",
+            by: "agent",
+            at: "2026-12-01T00:00:00Z",
+            changedIn: 1,
+            bits,
+          },
+        },
+      })
+    );
 
     expect(await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET })).toEqual({
       ok: true,
@@ -252,6 +273,11 @@ describe("the code-analysis client in the shell", () => {
     const decoded = ServedModule.decode(readJSON(served as Uint8Array), "$");
     expect(decoded.module.equals(first.sha256)).toBe(true);
     expect(decoded.manifests.map((each) => each.recipe.id)).toEqual([recipe.id]);
+
+    // The pins of the ITE chip's package, as the page reads them.
+    expect(readJSON((await shell.request({ op: "registerPins" })) as Uint8Array)).toEqual({
+      GPF0: { pin: "85", source: "boardview" },
+    });
 
     // The index in one answer: the usable manifests, for the page to index.
     const index = readJSON((await shell.request({ op: "index" })) as Uint8Array) as unknown[];

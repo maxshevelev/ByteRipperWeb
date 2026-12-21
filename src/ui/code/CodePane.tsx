@@ -1789,6 +1789,7 @@ function CodePanePopover({
       onUse={(line) => controller.goToUse(line)}
       onShowUsages={controller.explanationUsages(popover.explanation)}
       onGoToDefinition={controller.explanationDefinition(popover.explanation)}
+      onPin={controller.explanationPin(popover.explanation)}
       onClose={close}
       keepsOn={keepsOn}
     />

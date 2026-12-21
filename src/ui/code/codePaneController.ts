@@ -37,6 +37,7 @@ import {
   CodeUsages,
   placeKey,
 } from "@/core/codeAnalysis/codeUsages";
+import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import type { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
@@ -879,22 +880,37 @@ export class CodePaneController {
    * pane has since left is let go.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView.loadModuleDescription
-   * @upstream-differs the records half alone: the description comes with 8g, the register
-   * registry's pins with 8f2
+   * @upstream-differs the records half alone: the description comes with 8g
    */
   loadModuleRecords(
-    read: (manifest: AnalysisManifest) => Promise<ModuleRecords | undefined>
+    read: (manifest: AnalysisManifest) => Promise<ModuleRecords | undefined>,
+    pins: () => Promise<ReadonlyMap<string, ECRegisterPin>> = () => Promise.resolve(new Map())
   ): void {
     if (!this.hasRecordSections) return;
     const manifest = this.manifest;
     const generation = this.readingGeneration;
+    const current = () => !this.disposed && this.readingGeneration === generation;
     void read(manifest).then(
-      (records) => {
-        if (this.disposed || this.readingGeneration !== generation) return;
+      async (records) => {
+        if (!current()) return;
         this.setModuleRecords(records);
+        // A GPIO record writes each bit's package pin, from the register registry.
+        if (!records?.records.has("gpio")) return;
+        const found = await pins();
+        if (current()) this.setRegisterPins(found);
       },
       () => undefined
     );
+  }
+
+  /**
+   * The chip's package pins by bit name, from the register registry: the GPIO list writes each
+   * bit's pin after its name.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setRegisterPins
+   */
+  setRegisterPins(pins: ReadonlyMap<string, ECRegisterPin>): void {
+    this.recordPanel.setPins(pins);
   }
 
   private dependenciesShown: DependencyOutline | undefined;
@@ -2944,8 +2960,7 @@ export class CodePaneController {
    * Opens what a name stands for off `at`, closing whatever was open.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
-   * @upstream-differs no pin of the GPIO record: it comes with the records (8f); and no earlier revision's
-   * model, which comes with the diff (8h)
+   * @upstream-differs no earlier revision's model, which comes with the diff (8h)
    */
   showExplanation(explanation: CodeExplanation, at: CodePopoverPlace): void {
     this.explainedInC = undefined;
@@ -3037,6 +3052,21 @@ export class CodePaneController {
         );
       }
     });
+  }
+
+  /**
+   * The explanation popover's link to a GPIO pin: a bit of a GPIO port opens the GPIO record's row
+   * of that pin, when the review has one.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
+   * @upstream-differs no earlier revision's model yet (8h), so upstream's `read == nil` always holds.
+   * The row is opened by the bare pin name, as upstream does: the GPIO tab is shown, though no row
+   * is selected, since a row's key reads `pin GPF0`
+   */
+  explanationPin(explanation: CodeExplanation): ((pin: string) => void) | undefined {
+    const pin = explanation.pin;
+    if (pin === undefined || !this.recordPanel.hasRow("gpio", pin)) return undefined;
+    return (key) => this.recordPanel.open("gpio", key);
   }
 
   /**

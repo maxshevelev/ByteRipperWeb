@@ -36,7 +36,9 @@ import {
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.scrolling
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.mostUses
  * @upstream-differs a React component over the shared `ToolPanelPopover`, rendered by the pane
- * while it is open; the GPIO pin's row comes with the records (8f)
+ * while it is open
+ * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.onPin
+ * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.goToPin
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.onGoToDefinition
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.goToDefinition
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.onShowUsages
@@ -50,6 +52,7 @@ export function CodeExplanationPopover({
   onUse,
   onShowUsages,
   onGoToDefinition,
+  onPin,
   onClose,
   keepsOn,
 }: {
@@ -64,6 +67,8 @@ export function CodeExplanationPopover({
   readonly onShowUsages?: (() => void) | undefined;
   /** Opens where the name is defined; none where the index does not say. */
   readonly onGoToDefinition?: (() => void) | undefined;
+  /** Opens the GPIO record's row of the pin a bit field is; none where the review has no row. */
+  readonly onPin?: ((pin: string) => void) | undefined;
   readonly onClose: () => void;
   /** A press outside that leaves it open: the double click's second. */
   readonly keepsOn?: ((event: Event) => boolean) | undefined;
@@ -108,6 +113,20 @@ export function CodeExplanationPopover({
           model={model}
           marked={explanationHighlight(explanation, explanation.c)}
         />
+      )}
+      {explanation.pin === undefined || onPin === undefined ? null : (
+        <button
+          type="button"
+          className="code-popover-link code-popover-pin"
+          onClick={() => {
+            const pin = explanation.pin;
+            if (pin === undefined) return;
+            onClose();
+            onPin(pin);
+          }}
+        >
+          {L("Pin %1$@ in GPIO", explanation.pin)}
+        </button>
       )}
       {/* The ways on from the name, side by side at the foot: its definition, and every place it is used. */}
       {onShowUsages === undefined && onGoToDefinition === undefined ? null : (

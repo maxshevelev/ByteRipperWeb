@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AnalysisProfile } from "@/core/codeAnalysis/analysisProfile";
 import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
 import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeExplanation } from "@/core/codeAnalysis/codeExplanation";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
 import {
   type AnalysisManifest,
@@ -331,6 +332,57 @@ describe("the navigator's tabs in the pane", () => {
       return undefined;
     });
     expect(asked).toBe(false);
+  });
+
+  // @web-only the register registry's pins, read once the GPIO record is there, and the
+  // explanation's link to a pin's row
+  it("writes a GPIO bit's pin from the registry and opens its row from a pin", async () => {
+    const view = ecPane();
+    let asked = 0;
+    view.loadModuleRecords(
+      async () =>
+        new ModuleRecords(
+          new Map([
+            [
+              "gpio",
+              moduleRecord("complete", { rows: [new Map([["pin", RecordValue.string("GPF0")]])] }),
+            ],
+          ])
+        ),
+      async () => {
+        asked += 1;
+        return new Map([["GPF0", { pin: "85", source: "boardview: pin 85" }]]);
+      }
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(asked).toBe(1);
+    view.showRecordSection("gpio");
+    const row = view.recordPanel.shownRows[0];
+    if (row === undefined) throw new Error("no row");
+    expect(view.recordPanel.listText({ kind: "row", row })).toContain("GPF0(85)");
+
+    // A bit of a GPIO port links to its pin's row; a pin the review has no row for, to nothing.
+    view.showRecordSection(undefined);
+    const explained = { name: "GPDRF", subject: { kind: "constant" }, pin: "GPF0" };
+    const open = view.explanationPin(explained as unknown as CodeExplanation);
+    expect(open).toBeTypeOf("function");
+    open?.("GPF0");
+    expect(view.shownRecordSection).toBe("gpio");
+    expect(
+      view.explanationPin({ ...explained, pin: "GPF1" } as unknown as CodeExplanation)
+    ).toBeUndefined();
+
+    // No GPIO record, no registry asked.
+    asked = 0;
+    ecPane().loadModuleRecords(
+      async () => new ModuleRecords(new Map()),
+      async () => {
+        asked += 1;
+        return new Map();
+      }
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(asked).toBe(0);
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testEachTabKeepsItsSelectionAcrossSwitches

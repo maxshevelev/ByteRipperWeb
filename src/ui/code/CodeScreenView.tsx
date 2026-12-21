@@ -100,7 +100,11 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
   pane.indexSource = codeAnalyses().codeIndex;
   // The rows of the record sections, from the reading's review document.
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
-  pane.loadModuleRecords(moduleRecords);
+  pane.loadModuleRecords(moduleRecords, () =>
+    codeAnalyses()
+      .registerPins()
+      .catch(() => new Map())
+  );
   panes.set(screen, pane);
   return pane;
 }

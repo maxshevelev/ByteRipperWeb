@@ -41,6 +41,7 @@ export interface CodeAnalysisBridge {
   }): Promise<Uint8Array>;
   /** The mirror's GUID registry, as the store writes it. */
   request(request: { readonly op: "guidRegistry" }): Promise<Uint8Array>;
+  request(request: { readonly op: "registerPins" }): Promise<Uint8Array>;
   /** The code index's record for an artifact of a module, as the store writes it. */
   request(request: {
     readonly op: "codeIndex";
