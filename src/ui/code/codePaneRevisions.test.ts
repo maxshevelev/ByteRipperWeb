@@ -15,7 +15,11 @@ import {
   REMOVED_MARK,
   tintedDescription,
 } from "@/ui/code/codeDescription";
-import { CodePaneController, type RevisionChoice } from "@/ui/code/codePaneController";
+import {
+  CodePaneController,
+  commentRanges,
+  type RevisionChoice,
+} from "@/ui/code/codePaneController";
 
 /**
  * The code compared with an earlier revision: the diff, the dump bar's picker, what a click in the
@@ -812,5 +816,64 @@ describe("the two descriptions as one text", () => {
       { range: { start: 3, length: 3 }, removed: true },
       { range: { start: 6, length: 3 }, removed: false },
     ]);
+  });
+});
+
+/** Whether one of `ranges` covers the character `into` past `word` in `text`. */
+const covered = (
+  ranges: readonly { readonly start: number; readonly length: number }[],
+  text: string,
+  word: string,
+  into: number
+): boolean => {
+  const at = text.indexOf(word);
+  expect(at, word).toBeGreaterThanOrEqual(0);
+  return ranges.some((range) => range.start <= at + into && at + into < range.start + range.length);
+};
+
+describe("the comments' font in the C and in the diff", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testALineCommentIsInTheCommentFont
+  it("sets a line comment in the comments' font, in the C and in the diff, as a block one", () => {
+    const artifact = (value: string) => {
+      const c = `void F(void)\n{\n  /* step */\n  Use(${value}); // why\n}\n`;
+      return artifactOf([
+        fn("0x220", "F", c, {
+          c_spans: [
+            [0, 4, "keyword"],
+            [c.indexOf("/* step */"), 10, "comment"],
+            [c.indexOf("// why"), 6, "comment"],
+          ],
+        }),
+      ]);
+    };
+    const view = pane(artifact("1"));
+    view.restore(undefined, 0, undefined, true);
+    const c = view.cText().text;
+    const comments = commentRanges(c);
+    expect(covered(comments, c, "// why", 3)).toBe(true);
+    expect(covered(comments, c, "/* step */", 3)).toBe(true);
+    expect(covered(comments, c, "Use", 1)).toBe(false);
+    view.setComparisonRevision(54, artifact("2"));
+    expect(view.showsRevisionDiff).toBe(true);
+    const diff = view.diffView.shownText;
+    expect(covered(view.diffView.shownComments, diff, "// why", 3)).toBe(true);
+    expect(covered(view.diffView.shownComments, diff, "/* step */", 3)).toBe(true);
+    expect(covered(view.diffView.shownComments, diff, "Use", 1)).toBe(false);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testEveryLineOfALongCommentIsInTheCommentFontInTheDiff
+  it("sets every line of a long comment in the comments' font in the diff", () => {
+    const artifact = (tail: string) =>
+      single(
+        `\n/* Line one of the plate.\n   Line two of the plate.\n   ${tail} */\n\nvoid F(void) {\n  return;\n}\n`
+      );
+    const view = pane(artifact("The new end."));
+    view.restore(undefined, 0, undefined, true);
+    view.setComparisonRevision(54, artifact("The old end."));
+    expect(view.showsRevisionDiff).toBe(true);
+    const diff = view.diffView.shownText;
+    for (const words of ["Line one", "Line two", "The new end", "The old end"]) {
+      expect(covered(view.diffView.shownComments, diff, words, 2), words).toBe(true);
+    }
   });
 });

@@ -2482,3 +2482,11 @@
 "no body" = "без тіла";
 "stub" = "заглушка";
 "review level not recorded" = "рівень розбору не записано";
+
+/* M14 8i (G141): the code's fonts and line spacing in Settings ▸ View (desktop shell). */
+"Dump Row Height:" = "Висота рядка дампу:";
+"Code Line Spacing:" = "Інтервал рядків коду:";
+"The font and its size are the dump's and the code panel's. A smaller Dump Row Height packs more rows of the dump onto the screen; Code Line Spacing sets how far apart the lines of the C and the ASM listing are, and Comment Font is the type of the C's comments, its size counted from the code's. Theme applies to the whole app." = "Шрифт і його розмір спільні для дампу та панелі коду. Що менша висота рядка дампу, то більше рядків уміщується на екрані. Інтервал рядків коду задає відстань між рядками C і лістингу ASM. Шрифт коментарів застосовується до коментарів у C, його розмір відраховується від розміру шрифту коду. Тема діє для всієї програми.";
+"Comment Font:" = "Шрифт коментарів:";
+"same size as the code" = "розмір як у коду";
+"%1$@ pt from the code" = "%1$@ пт відносно коду";

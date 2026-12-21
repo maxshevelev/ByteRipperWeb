@@ -2483,3 +2483,11 @@
 "no body" = "ohne Rumpf";
 "stub" = "Stub";
 "review level not recorded" = "Analysestand nicht erfasst";
+
+/* M14 8i (G141): the code's fonts and line spacing in Settings ▸ View (desktop shell). */
+"Dump Row Height:" = "Zeilenhöhe des Dumps:";
+"Code Line Spacing:" = "Zeilenabstand des Codes:";
+"The font and its size are the dump's and the code panel's. A smaller Dump Row Height packs more rows of the dump onto the screen; Code Line Spacing sets how far apart the lines of the C and the ASM listing are, and Comment Font is the type of the C's comments, its size counted from the code's. Theme applies to the whole app." = "Schrift und Schriftgröße gelten für den Dump und den Code-Bereich. Eine kleinere Zeilenhöhe des Dumps bringt mehr Zeilen des Dumps auf den Bildschirm; der Zeilenabstand des Codes bestimmt, wie weit die Zeilen des C und des ASM-Listings auseinanderliegen, und die Kommentarschrift ist die Schrift der Kommentare im C, deren Größe von der des Codes aus gezählt wird. Das Erscheinungsbild gilt für die ganze App.";
+"Comment Font:" = "Kommentarschrift:";
+"same size as the code" = "wie der Code";
+"%1$@ pt from the code" = "%1$@ pt gegenüber dem Code";

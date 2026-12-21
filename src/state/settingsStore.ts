@@ -160,6 +160,39 @@ export const FONT_SIZE_RANGE = { lower: 9, upper: 24 } as const;
  */
 export const FONT_SIZE_STEP = 1;
 
+/**
+ * Where the code panel's line spacing is kept — the C's and the listing's, apart from the dump's
+ * row height: the dump packs rows, the code is read. Upstream's own key (`ToolPanelFont`).
+ */
+export const CODE_LINE_SPACING_KEY = "CodeLineSpacing";
+
+/**
+ * The span the Settings slider offers: from tighter than the font's own line — more of a long
+ * function on screen — to well spaced.
+ *
+ * @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.codeLineSpacingRange
+ */
+export const CODE_LINE_SPACING_RANGE = { lower: 0.9, upper: 1.5 } as const;
+
+/** With nothing stored: 21 pixels of line for the 16 of a 13-pixel font. */
+export const DEFAULT_CODE_LINE_SPACING = 1.3;
+
+/** Where the family of the C's comments is kept; empty for the system font. Upstream's own key. */
+export const COMMENT_FONT_FAMILY_KEY = "CodeCommentFontFamily";
+
+/** Where the comments' size against the code's, in points, is kept. Upstream's own key. */
+export const COMMENT_SIZE_OFFSET_KEY = "CodeCommentFontSizeOffset";
+
+/**
+ * The span the Settings stepper offers for the comments' size against the code's.
+ *
+ * @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffsetRange
+ */
+export const COMMENT_SIZE_OFFSET_RANGE = { lower: -4, upper: 2 } as const;
+
+/** With nothing stored: a point under the code, so a comment reads as an aside. */
+export const DEFAULT_COMMENT_SIZE_OFFSET = -1;
+
 // MARK: - Theme
 
 /**
@@ -309,6 +342,26 @@ export function fontSizeFrom(stored: unknown): number {
   return typeof stored === "number" && stored > 0 ? stored : DEFAULT_FONT_SIZE;
 }
 
+/** @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.codeLineSpacing */
+export function codeLineSpacingFrom(stored: unknown): number {
+  if (typeof stored !== "number" || !(stored > 0)) return DEFAULT_CODE_LINE_SPACING;
+  return Math.min(Math.max(stored, CODE_LINE_SPACING_RANGE.lower), CODE_LINE_SPACING_RANGE.upper);
+}
+
+/** @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentFontFamily */
+export function commentFontFamilyFrom(stored: unknown): string {
+  return typeof stored === "string" ? stored : SYSTEM_FONT;
+}
+
+/** @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffset */
+export function commentSizeOffsetFrom(stored: unknown): number {
+  if (typeof stored !== "number" || !Number.isFinite(stored)) return DEFAULT_COMMENT_SIZE_OFFSET;
+  return Math.min(
+    Math.max(Math.trunc(stored), COMMENT_SIZE_OFFSET_RANGE.lower),
+    COMMENT_SIZE_OFFSET_RANGE.upper
+  );
+}
+
 /**
  * System is stored as the empty string, as upstream stores it, and anything
  * that is not a theme reads as System.
@@ -410,6 +463,12 @@ export interface SettingsState {
   readonly fontFamily: string;
   readonly rowHeightScale: number;
   readonly fontSize: number;
+  /** @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.codeLineSpacing */
+  readonly codeLineSpacing: number;
+  /** @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentFontFamily */
+  readonly commentFontFamily: string;
+  /** @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.commentSizeOffset */
+  readonly commentSizeOffset: number;
   readonly theme: AppTheme;
   /**
    * The language the app speaks, or the decision to follow the browser.
@@ -449,6 +508,9 @@ export const DEFAULT_SETTINGS: SettingsState = {
   fontFamily: SYSTEM_FONT,
   rowHeightScale: DEFAULT_ROW_HEIGHT_SCALE,
   fontSize: DEFAULT_FONT_SIZE,
+  codeLineSpacing: DEFAULT_CODE_LINE_SPACING,
+  commentFontFamily: SYSTEM_FONT,
+  commentSizeOffset: DEFAULT_COMMENT_SIZE_OFFSET,
   theme: "system",
   language: "system",
   textDecoding: DEFAULT_TEXT_DECODING,
@@ -504,6 +566,9 @@ export async function loadSettings(): Promise<WorkspaceSettings> {
     undoSteps,
     shortcutChoice,
     shortcutsCustom,
+    codeLineSpacing,
+    commentFontFamily,
+    commentSizeOffset,
   ] = await Promise.all(
     [
       FONT_FAMILY_KEY,
@@ -521,6 +586,9 @@ export async function loadSettings(): Promise<WorkspaceSettings> {
       UNDO_STEPS_KEY,
       SHORTCUT_CHOICE_KEY,
       SHORTCUTS_CUSTOM_KEY,
+      CODE_LINE_SPACING_KEY,
+      COMMENT_FONT_FAMILY_KEY,
+      COMMENT_SIZE_OFFSET_KEY,
     ].map((key) => store.get<unknown>(key))
   );
 
@@ -530,6 +598,9 @@ export async function loadSettings(): Promise<WorkspaceSettings> {
       fontFamily: fontFamilyFrom(fontFamily),
       rowHeightScale: rowHeightScaleFrom(rowHeightScale),
       fontSize: fontSizeFrom(fontSize),
+      codeLineSpacing: codeLineSpacingFrom(codeLineSpacing),
+      commentFontFamily: commentFontFamilyFrom(commentFontFamily),
+      commentSizeOffset: commentSizeOffsetFrom(commentSizeOffset),
       theme: themeFrom(theme),
       language: storedLanguageChoice(typeof language === "string" ? language : undefined),
       textDecoding: textDecodingFrom(identifier, placeholder),
@@ -587,14 +658,50 @@ export function setAppearance(
   applyAppearance(settingsStore.getSnapshot());
 }
 
+/**
+ * Stores the code's line spacing; the code panels lay their lines out again, as they do for the
+ * font.
+ *
+ * @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.set
+ */
+export function setCodeLineSpacing(codeLineSpacing: number): void {
+  remember(CODE_LINE_SPACING_KEY, codeLineSpacing);
+  settingsStore.update((state) => ({ ...state, codeLineSpacing }));
+}
+
+/**
+ * Stores the comment font — a family, empty for the system font, and its size against the code's;
+ * the code panels lay their C out again. The size defaults to the current one.
+ *
+ * @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.set
+ */
+export function setCommentFont(
+  commentFontFamily: string,
+  commentSizeOffset = settingsStore.getSnapshot().commentSizeOffset
+): void {
+  remember(COMMENT_FONT_FAMILY_KEY, commentFontFamily);
+  remember(COMMENT_SIZE_OFFSET_KEY, commentSizeOffset);
+  settingsStore.update((state) => ({ ...state, commentFontFamily, commentSizeOffset }));
+}
+
 /** @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.resetToDefaults */
 export function resetAppearance(): void {
-  forget(FONT_FAMILY_KEY, ROW_HEIGHT_SCALE_KEY, FONT_SIZE_KEY);
+  forget(
+    FONT_FAMILY_KEY,
+    ROW_HEIGHT_SCALE_KEY,
+    FONT_SIZE_KEY,
+    CODE_LINE_SPACING_KEY,
+    COMMENT_FONT_FAMILY_KEY,
+    COMMENT_SIZE_OFFSET_KEY
+  );
   settingsStore.update((state) => ({
     ...state,
     fontFamily: SYSTEM_FONT,
     rowHeightScale: DEFAULT_ROW_HEIGHT_SCALE,
     fontSize: DEFAULT_FONT_SIZE,
+    codeLineSpacing: DEFAULT_CODE_LINE_SPACING,
+    commentFontFamily: SYSTEM_FONT,
+    commentSizeOffset: DEFAULT_COMMENT_SIZE_OFFSET,
   }));
   applyAppearance(settingsStore.getSnapshot());
 }

@@ -61,6 +61,7 @@ import { ecRuntimeReport } from "@/firmware/ecRuntimeData/ecRuntimeReport";
 import { mostRecentCodeQuery, recordCodeQuery } from "@/state/codeFindHistory";
 import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
 import { DependencyOutline } from "@/tools/dependencyOutline";
+import { CodeCommentReflow, type ReflowPlan } from "@/ui/code/codeCommentReflow";
 import { CodeDescription, type DescriptionRange } from "@/ui/code/codeDescription";
 import { type CodeDiffLine, type CodeDiffToken, CodeDiffView } from "@/ui/code/codeDiff";
 import { CodeInterfacesOutline, type InterfacesGroup } from "@/ui/code/codeInterfacesOutline";
@@ -409,6 +410,30 @@ function diffLineStarts(text: string): number[] {
   }
   if (text.endsWith("\n")) starts.pop();
   return starts;
+}
+
+/**
+ * The comments of `c`, a block comment over several lines too, cut by the lines starting at
+ * `starts`: each line's pieces, its newline in them.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateDiff
+ */
+function commentsByLine(c: string, starts: readonly number[]): CRange[][] {
+  const byLine: CRange[][] = starts.map(() => []);
+  // The comments come in order: one walk down the lines.
+  let number = 0;
+  for (const comment of commentRanges(c)) {
+    while (number + 1 < starts.length && (starts[number + 1] ?? 0) <= comment.start) number += 1;
+    const commentEnd = comment.start + comment.length;
+    for (let line = number; line < starts.length && (starts[line] ?? 0) < commentEnd; line++) {
+      const lineStart = starts[line] ?? 0;
+      const lineEnd = line + 1 < starts.length ? (starts[line + 1] ?? c.length) : c.length;
+      const start = Math.max(comment.start, lineStart);
+      const end = Math.min(commentEnd, lineEnd);
+      if (end > start) byLine[line]?.push({ start, length: end - start });
+    }
+  }
+  return byLine;
 }
 
 /**
@@ -4881,8 +4906,6 @@ export class CodePaneController {
    * not as a diff of nothing.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateDiff
-   * @upstream-differs a comment is in the code's font, as in the C (the comment font comes with
-   * the code's fonts, G141)
    */
   // help: panel.code.diff
   private updateDiff(): boolean {
@@ -4949,6 +4972,9 @@ export class CodePaneController {
       this.diffBaselineIndex === undefined
         ? []
         : tokensByLine(cTokens(baselineModel, this.diffBaselineIndex), baselineLines);
+    // Each side's comments, a block comment over several lines too, cut by line.
+    const currentComments = commentsByLine(currentC, currentLines);
+    const baselineComments = commentsByLine(baselineC, baselineLines);
     const lines: CodeDiffLine[] = diff.rows.map((row) =>
       row.kind === "removed"
         ? {
@@ -4956,12 +4982,14 @@ export class CodePaneController {
             tokens: baselineTokens[row.old - 1] ?? [],
             lineStart: baselineLines[row.old - 1] ?? 0,
             currentSide: false,
+            comments: baselineComments[row.old - 1] ?? [],
           }
         : {
             row,
             tokens: currentTokens[row.new - 1] ?? [],
             lineStart: currentLines[row.new - 1] ?? 0,
             currentSide: true,
+            comments: currentComments[row.new - 1] ?? [],
           }
     );
     this.diffView.show(diff, lines);
@@ -7783,10 +7811,32 @@ export class CodePaneController {
     this.changed();
   }
 
-  /** The text of `range` of the C on screen. */
-  cTextOf(range: CRange): string {
-    const shown = this.cText();
-    return shown.kind === "code" ? shown.text.slice(range.start, range.start + range.length) : "";
+  /**
+   * The text of `range` of the C on screen as it is shown: a reflowed comment as one line. The C
+   * the view already holds is handed in, so a copy does not read the whole C again.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.copySelectedText
+   */
+  cTextOf(range: CRange, shown: CText = this.cText()): string {
+    return shown.kind === "code"
+      ? CodeCommentReflow.shown(shown.text, range, this.reflowFor(shown.text))
+      : "";
+  }
+
+  /** The plan last laid out, and the text it is of. */
+  private reflowOf: { readonly text: string; readonly plan: ReflowPlan } | undefined;
+
+  /**
+   * The layout of the long comments of `text`, a function's or a node's C: every `/* … *\/`
+   * comment read as one paragraph. Kept for the text it was made of.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.cCommentReflow
+   */
+  reflowFor(text: string): ReflowPlan {
+    if (this.reflowOf?.text !== text) {
+      this.reflowOf = { text, plan: CodeCommentReflow.plan(text, commentRanges(text)) };
+    }
+    return this.reflowOf.plan;
   }
 
   /**

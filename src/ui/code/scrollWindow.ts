@@ -32,11 +32,14 @@ export function rowsToDraw(
 export function useScrollWindow(scroller: React.RefObject<HTMLElement | null>): {
   readonly scrollTop: number;
   readonly height: number;
+  /** How wide the scroller's inside is; nothing until it is measured. */
+  readonly width: number;
   readonly setScrollTop: (top: number) => void;
   readonly onScroll: (event: React.UIEvent<HTMLElement>) => void;
 } {
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(400);
+  const [width, setWidth] = useState(0);
   const measured = useRef<{ element: HTMLElement; observer: ResizeObserver } | undefined>(
     undefined
   );
@@ -46,10 +49,14 @@ export function useScrollWindow(scroller: React.RefObject<HTMLElement | null>): 
     measured.current?.observer.disconnect();
     measured.current = undefined;
     if (element === null) return;
-    const observer = new ResizeObserver(() => setHeight(element.clientHeight));
+    const observer = new ResizeObserver(() => {
+      setHeight(element.clientHeight);
+      setWidth(element.clientWidth);
+    });
     observer.observe(element);
     measured.current = { element, observer };
     setHeight(element.clientHeight);
+    setWidth(element.clientWidth);
     setScrollTop(element.scrollTop);
   });
   useLayoutEffect(
@@ -62,6 +69,7 @@ export function useScrollWindow(scroller: React.RefObject<HTMLElement | null>): 
   return {
     scrollTop,
     height,
+    width,
     setScrollTop,
     // Drawn in the frame of the scroll itself, not in a later one.
     onScroll: (event) => {

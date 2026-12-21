@@ -16,6 +16,8 @@ import { agentService } from "@/state/agent/agentService";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   APP_THEMES,
+  CODE_LINE_SPACING_RANGE,
+  COMMENT_SIZE_OFFSET_RANGE,
   FONT_SIZE_RANGE,
   FONT_SIZE_STEP,
   GROUPING_GAP_CHOICES,
@@ -24,6 +26,8 @@ import {
   resetTextDecoding,
   SYSTEM_FONT,
   setAppearance,
+  setCodeLineSpacing,
+  setCommentFont,
   setLanguage,
   setRestoresWorkspace,
   setTextDecoding,
@@ -53,13 +57,16 @@ import { HelpButton } from "@/ui/help/HelpButton";
 import { AgentTab } from "@/ui/settings/AgentTab";
 import { CodeAnalysisTab } from "@/ui/settings/CodeAnalysisTab";
 import { FavoritesTab } from "@/ui/settings/FavoritesTab";
-import { monospacedFontFamilies } from "@/ui/settings/fontFamilies";
+import { allFontFamilies, monospacedFontFamilies } from "@/ui/settings/fontFamilies";
 import { ShortcutsTab } from "@/ui/settings/ShortcutsTab";
 import {
   formatFontSize,
   formatScale,
+  formatSizeOffset,
+  formatSpacing,
   groupingGapTitle,
   placeholderProblem,
+  snapCodeLineSpacing,
   snapRowHeightScale,
 } from "@/ui/settings/settingsText";
 
@@ -345,12 +352,43 @@ function WorkspaceSection() {
  * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.fontChanged
  * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.fontSizeChanged
  * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.themeChanged
- * @upstream-differs a React tab over the settings store; the stepper is two buttons beside the value
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingSlider
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingValueLabel
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingChanged
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontPopup
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeStepper
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeValueLabel
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentFontChanged
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.commentSizeChanged
+ * @upstream-differs a React tab over the settings store; the stepper is two buttons beside the value.
+ * Code Line Spacing and Comment Font, the row height named the dump's and the caption that speaks
+ * of the code panel are the desktop shell's: a browser has no code panel (the owner's decision,
+ * 2026-12-17)
  */
 // help: settings.appearance
 function AppearanceTab() {
-  const { fontFamily, fontSize, rowHeightScale, theme } = useStore(settingsStore);
+  const {
+    fontFamily,
+    fontSize,
+    rowHeightScale,
+    theme,
+    codeLineSpacing,
+    commentFontFamily,
+    commentSizeOffset,
+  } = useStore(settingsStore);
   const families = useMemo(() => monospacedFontFamilies(), []);
+  const code = inDesktopShell();
+  const commentFamilies = useMemo(() => (code ? allFontFamilies() : []), [code]);
+  // A comment family chosen on another machine stays chosen, as the dump's does.
+  const commentListed =
+    commentFontFamily === SYSTEM_FONT || commentFamilies.includes(commentFontFamily)
+      ? commentFamilies
+      : [...commentFamilies, commentFontFamily].sort();
+  const stepCommentTo = (offset: number) =>
+    setCommentFont(
+      commentFontFamily,
+      Math.min(COMMENT_SIZE_OFFSET_RANGE.upper, Math.max(COMMENT_SIZE_OFFSET_RANGE.lower, offset))
+    );
   // A family chosen on another machine stays chosen, even where this one does
   // not have it to list.
   const listed =
@@ -403,7 +441,9 @@ function AppearanceTab() {
           <span className="settings-value">{formatFontSize(fontSize)}</span>
         </div>
 
-        <label htmlFor="settings-row-height">{L("Row Height:")}</label>
+        <label htmlFor="settings-row-height">
+          {code ? L("Dump Row Height:") : L("Row Height:")}
+        </label>
         <div className="settings-row">
           <input
             id="settings-row-height"
@@ -420,6 +460,67 @@ function AppearanceTab() {
           <span className="settings-value">{formatScale(rowHeightScale)}</span>
         </div>
 
+        {code ? (
+          <>
+            {/* The code's line spacing: the C's and the listing's, apart from the dump's rows —
+                the dump packs rows, the code is read. 0.05 steps. */}
+            <label htmlFor="settings-code-spacing">{L("Code Line Spacing:")}</label>
+            <div className="settings-row">
+              <input
+                id="settings-code-spacing"
+                className="settings-slider"
+                type="range"
+                min={CODE_LINE_SPACING_RANGE.lower}
+                max={CODE_LINE_SPACING_RANGE.upper}
+                step={0.05}
+                value={codeLineSpacing}
+                onChange={(event) =>
+                  setCodeLineSpacing(snapCodeLineSpacing(Number(event.target.value)))
+                }
+              />
+              <span className="settings-value">{formatSpacing(codeLineSpacing)}</span>
+            </div>
+
+            {/* The C's comment font: any family, and its size against the code's, so it follows
+                the font size. */}
+            <label htmlFor="settings-comment-font">{L("Comment Font:")}</label>
+            <div className="settings-row">
+              <select
+                id="settings-comment-font"
+                className="settings-select"
+                value={commentFontFamily}
+                onChange={(event) => setCommentFont(event.target.value)}
+              >
+                <option value={SYSTEM_FONT}>{L("System")}</option>
+                {commentListed.map((family) => (
+                  <option key={family} value={family}>
+                    {family}
+                  </option>
+                ))}
+              </select>
+              <span className="settings-stepper">
+                <button
+                  type="button"
+                  aria-label={L("Larger")}
+                  disabled={commentSizeOffset >= COMMENT_SIZE_OFFSET_RANGE.upper}
+                  onClick={() => stepCommentTo(commentSizeOffset + 1)}
+                >
+                  ▴
+                </button>
+                <button
+                  type="button"
+                  aria-label={L("Smaller")}
+                  disabled={commentSizeOffset <= COMMENT_SIZE_OFFSET_RANGE.lower}
+                  onClick={() => stepCommentTo(commentSizeOffset - 1)}
+                >
+                  ▾
+                </button>
+              </span>
+              <span className="settings-value">{formatSizeOffset(commentSizeOffset)}</span>
+            </div>
+          </>
+        ) : null}
+
         <label htmlFor="settings-theme">{L("Theme:")}</label>
         <select
           id="settings-theme"
@@ -435,9 +536,13 @@ function AppearanceTab() {
         </select>
       </div>
       <p className="settings-caption">
-        {L(
-          "The hex dump's font and row pitch. A smaller Row Height packs more rows onto the screen. Theme applies to the whole app."
-        )}
+        {code
+          ? L(
+              "The font and its size are the dump's and the code panel's. A smaller Dump Row Height packs more rows of the dump onto the screen; Code Line Spacing sets how far apart the lines of the C and the ASM listing are, and Comment Font is the type of the C's comments, its size counted from the code's. Theme applies to the whole app."
+            )
+          : L(
+              "The hex dump's font and row pitch. A smaller Row Height packs more rows onto the screen. Theme applies to the whole app."
+            )}
       </p>
     </section>
   );

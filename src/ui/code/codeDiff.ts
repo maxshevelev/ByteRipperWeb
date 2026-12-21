@@ -8,14 +8,14 @@ import type { CRange } from "@/ui/code/codePaneController";
  * on screen or the one compared with.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffLine
- * @upstream-differs no comments' ranges: a comment is in the code's font in the diff as in the C,
- * the comment font coming with the code's fonts (G141)
  */
 export interface CodeDiffLine {
   readonly row: LineDiffRow;
   readonly tokens: readonly CodeToken[];
   readonly lineStart: number;
   readonly currentSide: boolean;
+  /** The line's comments in its function's C, a comment over several lines cut to the line. */
+  readonly comments?: readonly CRange[] | undefined;
 }
 
 /**
@@ -77,6 +77,14 @@ export class CodeDiffView {
   /** @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.shownCode */
   shownCode: CodeDiffCode[] = [];
   /**
+   * The comments of the diff's text, which are drawn in the comments' font, as in the C.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.show
+   * @upstream-differs ranges the page's style sets in the comments' font, in place of a font
+   * attribute
+   */
+  shownComments: CRange[] = [];
+  /**
    * The diff's text as drawn.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.shownText
@@ -136,6 +144,7 @@ export class CodeDiffView {
     this.rowStarts = [];
     this.shownTokens = [];
     this.shownCode = [];
+    this.shownComments = [];
     const oldWidth = Math.max(
       1,
       String(diff.rows.reduce((most, row) => Math.max(most, oldNumber(row) ?? 0), 0)).length
@@ -167,6 +176,14 @@ export class CodeDiffView {
         lineStart: line.lineStart,
         currentSide: line.currentSide,
       });
+      // A comment over several lines comes cut by line with each line's newline in it: the line
+      // here has none, and the piece is cut to it, not dropped.
+      for (const comment of line.comments ?? []) {
+        const location = comment.start - line.lineStart;
+        const length = Math.min(comment.length, row.text.length - location);
+        if (location < 0 || length <= 0) continue;
+        this.shownComments.push({ start: codeStart + location, length });
+      }
       const added = row.kind === "added";
       for (const token of line.tokens) {
         const range = { start: codeStart + token.start - line.lineStart, length: token.length };
@@ -194,6 +211,7 @@ export class CodeDiffView {
     this.shownDiff = undefined;
     this.shownTokens = [];
     this.shownCode = [];
+    this.shownComments = [];
     this.rowStarts = [];
     this.shownText = "";
     this.highlightedRanges = [];

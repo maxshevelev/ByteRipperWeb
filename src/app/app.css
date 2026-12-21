@@ -9241,8 +9241,9 @@ body[data-pulling-panel] * {
   min-height: 0;
   outline: none;
   font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
-  font-size: 12px;
-  line-height: 17px;
+  /* The code's type and line follow Settings (`CodePaneView.codeFont`, `codeLineHeight`). */
+  font-size: var(--code-font-size, 13px);
+  line-height: var(--code-line, 21px);
 }
 
 .code-c-spacer {
@@ -9262,9 +9263,17 @@ body[data-pulling-panel] * {
   position: absolute;
   left: 0;
   right: 0;
-  height: 17px;
+  height: var(--code-line, 21px);
   padding-left: 8px;
   white-space: pre;
+}
+
+/* A comment of the C, a line comment and a block comment alike, in the comments' font, its size
+   counted from the code's (Settings ▸ View ▸ Comment Font; `CodePaneView.reflowComments`), in the
+   diff too. */
+.code-token[data-marks~="comment"] {
+  font-family: var(--code-comment-family, system-ui, sans-serif);
+  font-size: var(--code-comment-size, 12px);
 }
 
 .code-listing-row {
@@ -9387,6 +9396,9 @@ body[data-pulling-panel] * {
 .code-c .help-popover,
 .code-listing .help-popover {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* The popover keeps its own size: the code's, which Settings sets, is not its. */
+  font-size: 12px;
+  line-height: 17px;
   white-space: normal;
 }
 

@@ -115,3 +115,32 @@ describe("the code pane as drawn", () => {
     expect(draw(pane)).not.toContain('class="code-clear-new-marks"');
   });
 });
+
+describe("a long comment of the C as drawn", () => {
+  const PLATE = `{"script_version":3,"program":{"image_base":"0x0"},
+   "functions":[{"entry":"0x220","name":"F",
+    "c":"/* First line of a plate\\n   goes on here. */\\nvoid F(void)\\n{\\n}\\n",
+    "instructions":[{"address":"0x220","bytes":"C3","mnemonic":"RET","text":"RET"}]}]}`;
+  const plate = () =>
+    new CodePaneController(
+      manifest(),
+      CodeModel.withModuleBytes(CodeArtifact.fromData(PLATE), MODULE)
+    );
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeCommentReflowTests.swift#CodeCommentReflowShownTests.testAPlateKeepsItsParagraphsAndCopiesAsShown
+  it("reads as one paragraph, in the comments' font, and copies as it is shown", () => {
+    const pane = plate();
+    const rows = drawnCLines(pane);
+    const first = rows[0]?.map((run) => run.text).join("");
+    expect(first).toBe("/* First line of a plate goes on here. */");
+    expect(rows[0]?.every((run) => run.marks.includes("comment"))).toBe(true);
+    expect(rows[1]?.map((run) => run.text).join("")).toBe("void F(void)");
+    const text = pane.cText().text;
+    expect(pane.cTextOf({ start: 0, length: text.indexOf("void") })).toBe(
+      "/* First line of a plate goes on here. */\n"
+    );
+    // A view narrower than the comment wraps it, every row after the first under its words.
+    const narrow = drawnCLines(pane, 120);
+    expect(narrow.length).toBeGreaterThan(rows.length);
+  });
+});

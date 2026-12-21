@@ -36,6 +36,18 @@ import { ReadinessStrip } from "@/ui/code/CodeReviewReadinessBar";
 import { CodeSearchPanel } from "@/ui/code/CodeSearchPanel";
 import { Segments } from "@/ui/code/CodeSegments";
 import {
+  CodeCommentReflow,
+  type CodeRow,
+  codeRows,
+  hangingComments,
+  movedLine,
+  type ReflowPlan,
+  reflowMarks,
+  rowOf,
+  rowsOfLine,
+} from "@/ui/code/codeCommentReflow";
+import { type CodeFonts, measureText, useCodeFonts } from "@/ui/code/codeFonts";
+import {
   emptyListText,
   POST_COLUMNS,
   postCellIsCode,
@@ -72,6 +84,8 @@ import {
   CodePaneController,
   type CodePress,
   type CRange,
+  type CText,
+  commentRanges,
 } from "@/ui/code/codePaneController";
 import { type FunctionOrder, LibrarySection, rowKey } from "@/ui/code/codeReaderState";
 import { CodeRecordSection } from "@/ui/code/codeRecordSection";
@@ -89,8 +103,6 @@ import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
 import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
 
-/** A line of the C, and a row of the listing. */
-const CODE_LINE = 17;
 /**
  * The bytes' height under the code.
  *
@@ -276,6 +288,7 @@ export function CodePane({
     () => controller.version
   );
   const pane = useRef<HTMLDivElement>(null);
+  const fonts = useCodeFonts();
   const [navigatorWidth, setNavigatorWidth] = useState(keptNavigatorWidth);
   const [showsDump, setShowsDump] = useState(true);
   const fn = controller.selectedFunction;
@@ -312,7 +325,16 @@ export function CodePane({
     <div
       ref={pane}
       className="code-pane"
-      style={{ "--code-navigator-width": `${navigatorWidth}px` } as React.CSSProperties}
+      style={
+        {
+          "--code-navigator-width": `${navigatorWidth}px`,
+          // The code's type and line, as Settings has them (`CodePaneView.codeFont`).
+          "--code-font-size": `${fonts.codeSize}px`,
+          "--code-line": `${fonts.line}px`,
+          "--code-comment-family": fonts.commentFamily,
+          "--code-comment-size": `${fonts.commentSize}px`,
+        } as React.CSSProperties
+      }
       onKeyDown={onKeyDown}
       onFocus={() => setFocusedCodePane(controller)}
       onBlur={(event) => {
@@ -1338,12 +1360,96 @@ function DumpBarWork({ controller }: { readonly controller: CodePaneController }
   );
 }
 
-/** Brings line `line` into view in a scroller of lines `CODE_LINE` high. */
-function revealLine(element: HTMLElement, line: number): void {
-  const top = line * CODE_LINE;
-  if (top < element.scrollTop) element.scrollTop = Math.max(0, top - CODE_LINE * 2);
-  else if (top + CODE_LINE > element.scrollTop + element.clientHeight) {
-    element.scrollTop = top + CODE_LINE * 3 - element.clientHeight;
+/** Whether two layouts cut the text at the same places. */
+function sameRowStarts(a: readonly CodeRow[], b: readonly CodeRow[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let at = 0; at < a.length; at++) {
+    if (a[at]?.start !== b[at]?.start || a[at]?.indent !== b[at]?.indent) return false;
+  }
+  return true;
+}
+
+/** How far the C's text stands in from the scroller's edges, as the rows' padding has it. */
+const C_INSET = 8;
+
+/**
+ * The reflow of the C on screen: its plan and the marks it lays over the text — the hidden
+ * indents, the joined breaks, every comment in the comments' font — and whether a comment hangs,
+ * without which the rows do not depend on the view's width. A message is not code.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.reflowComments
+ */
+function cReflow(
+  controller: CodePaneController,
+  shown: CText
+): { readonly plan: ReflowPlan; readonly marks: CodeMark[]; readonly hangs: boolean } {
+  if (shown.kind !== "code") return { plan: CodeCommentReflow.empty, marks: [], hangs: false };
+  const plan = controller.reflowFor(shown.text);
+  return {
+    plan,
+    marks: reflowMarks(plan, commentRanges(shown.text)),
+    hangs: hangingComments(shown.text, plan).length > 0,
+  };
+}
+
+/**
+ * The C's rows in a view `width` wide: a long comment read as one paragraph and wrapped.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.reflowComments
+ */
+function cRows(text: string, plan: ReflowPlan, fonts: CodeFonts, width: number): CodeRow[] {
+  const widths = new Map<string, number>();
+  return codeRows(text, plan, {
+    column: fonts.column,
+    commentWidth: (character) => {
+      let measured = widths.get(character);
+      if (measured === undefined) {
+        measured = measureText(character, fonts.comment, fonts.commentSize);
+        widths.set(character, measured);
+      }
+      return measured;
+    },
+    available: width,
+  });
+}
+
+/** Where in the C the point `(x, y)` is: the character the browser's caret would stand before. */
+function characterAtPoint(x: number, y: number, within: HTMLElement | null): number | undefined {
+  if (within === null) return undefined;
+  const at = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+  };
+  const position = at.caretPositionFromPoint?.(x, y);
+  if (position != null) return textOffset(position.offsetNode, position.offset, within);
+  const range = document.caretRangeFromPoint?.(x, y);
+  if (range != null) return textOffset(range.startContainer, range.startOffset, within);
+  return undefined;
+}
+
+/**
+ * The runs of a row as they are shown: a hidden indent drawn as nothing, a joined line break as a
+ * space. Each run keeps its place in the text, so a click and a selection read the decompiler's
+ * offsets.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeCommentReflow.swift#CodeCommentReflowLayout
+ */
+function shownSegments(segments: readonly CodeSegment[]): CodeSegment[] {
+  return segments.flatMap((segment) => {
+    if (segment.marks.includes("hidden")) return [];
+    const marks = segment.marks.filter((mark) => mark !== "joined");
+    return segment.marks.includes("joined")
+      ? [{ ...segment, text: " ".repeat(segment.text.length), marks }]
+      : [segment];
+  });
+}
+
+/** Brings line `line` into view in a scroller of lines `lineHeight` high. */
+function revealLine(element: HTMLElement, line: number, lineHeight: number): void {
+  const top = line * lineHeight;
+  if (top < element.scrollTop) element.scrollTop = Math.max(0, top - lineHeight * 2);
+  else if (top + lineHeight > element.scrollTop + element.clientHeight) {
+    element.scrollTop = top + lineHeight * 3 - element.clientHeight;
   }
 }
 
@@ -1410,8 +1516,8 @@ const flashMark = (flash: CodeFlash | undefined): CodeMark | undefined =>
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateC
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC
- * @upstream-differs a long comment is drawn as the decompiler wrote it: its reflow into one
- * paragraph comes with the code fonts (G141)
+ * @upstream-differs drawn a row at a time while on screen: a row is a line of the code, or a line
+ * of a long comment read as one paragraph and wrapped (`codeRows`)
  */
 function CodeCText({
   controller,
@@ -1421,7 +1527,9 @@ function CodeCText({
   readonly version: number;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
-  const { scrollTop, height, setScrollTop, onScroll } = useScrollWindow(scroller);
+  const { scrollTop, height, width, setScrollTop, onScroll } = useScrollWindow(scroller);
+  const fonts = useCodeFonts();
+  const lineHeight = fonts.line;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the text changes with the version
   const shown = useMemo(() => controller.cText(), [controller, version]);
   const text = shown.text;
@@ -1430,13 +1538,26 @@ function CodeCText({
     [shown, controller]
   );
   const starts = useMemo(() => lineStarts(text), [text]);
+  // The reflow is the text's; only the rows are laid out again for another width, and only while
+  // a comment hangs.
+  const reflow = useMemo(() => cReflow(controller, shown), [controller, shown]);
+  const rowWidth = reflow.hangs ? width - 2 * C_INSET : 0;
+  const rowFonts = reflow.hangs ? fonts : undefined;
+  // The C's rows: its lines, a long comment read as one paragraph and wrapped to the width.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the fonts matter only while a comment hangs
+  const rows = useMemo(
+    () => cRows(text, reflow.plan, rowFonts ?? fonts, rowWidth),
+    [text, reflow, rowFonts, rowWidth]
+  );
+  const rowStarts = useMemo(() => rows.map((row) => row.start), [rows]);
+  // A joined row's hidden indents are counted too: the spacer is a little wider, never narrower.
   const widest = useMemo(
     () =>
-      starts.reduce(
-        (most, start, at) => Math.max(most, (starts[at + 1] ?? text.length + 1) - start),
+      rows.reduce(
+        (most, row) => (row.indent > 0 ? most : Math.max(most, row.end - row.start + 1)),
         0
       ),
-    [starts, text]
+    [rows]
   );
   const flash = controller.lastFlash?.kind === "c" ? controller.lastFlash : undefined;
   const playing = usePlayingFlash(flash);
@@ -1464,15 +1585,30 @@ function CodeCText({
   // help: panel.code.current-line
   // @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.currentLine
   // @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.showsCurrentLine
+  // The line is the C's own, as the text view keeps the range of the string's line: a line a long
+  // comment wraps is marked on every row it is drawn in, and a change of width keeps it.
   const [reading, setReading] = useState<{ readonly text: string; readonly line: number }>();
   const currentLine = reading?.text === text ? reading.line : undefined;
   const showsCurrentLine =
     currentLine !== undefined && (selection === undefined || selection.length === 0);
-  const lineAtPointer = (clientY: number): number | undefined => {
+  const currentRows =
+    showsCurrentLine && currentLine !== undefined
+      ? rowsOfLine(rows, starts, text.length, currentLine)
+      : undefined;
+  /**
+   * The line of the C under the pointer: the one holding the character there, or the first of the
+   * row where the pointer is past every character.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.setCurrentLine
+   */
+  const lineAtPointer = (clientX: number, clientY: number): number | undefined => {
     const element = scroller.current;
-    if (element === null || starts.length === 0) return undefined;
+    if (element === null || rows.length === 0) return undefined;
+    const character = characterAtPoint(clientX, clientY, element);
+    if (character !== undefined) return lineOf(starts, character);
     const y = clientY - element.getBoundingClientRect().top + element.scrollTop;
-    return Math.min(Math.max(Math.floor(y / CODE_LINE), 0), starts.length - 1);
+    const row = rows[Math.min(Math.max(Math.floor(y / lineHeight), 0), rows.length - 1)];
+    return row === undefined ? undefined : lineOf(starts, row.start);
   };
   /**
    * Moves the current line `by` lines, or to the first or the last, and brings it into view.
@@ -1483,23 +1619,20 @@ function CodeCText({
   const moveCurrentLine = (by: number | "first" | "last") => {
     const element = scroller.current;
     if (element === null || starts.length === 0) return;
-    const here = currentLine ?? Math.floor(element.scrollTop / CODE_LINE);
-    const target =
-      by === "first"
-        ? 0
-        : by === "last"
-          ? starts.length - 1
-          : Math.min(Math.max(here + by, 0), starts.length - 1);
+    // With no current line, the line of the row at the top of what is shown.
+    const here =
+      currentLine ?? lineOf(starts, rows[Math.floor(element.scrollTop / lineHeight)]?.start ?? 0);
+    const target = movedLine(starts.length, here, by);
     setReading({ text, line: target });
     // The caret goes to the line's start: a stretch selected before no longer hides the band.
     if (selection !== undefined && selection.length > 0) {
       controller.selectInC({ start: starts[target] ?? 0, length: 0 });
     }
-    revealLine(element, target);
+    revealLine(element, rowOf(rows, starts[target] ?? 0), lineHeight);
     setScrollTop(element.scrollTop);
   };
   /** @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.linesPerPage */
-  const linesPerPage = Math.max(1, Math.floor(height / CODE_LINE) - 1);
+  const linesPerPage = Math.max(1, Math.floor(height / lineHeight) - 1);
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const by =
@@ -1534,11 +1667,19 @@ function CodeCText({
     };
   }, [controller]);
 
-  // The line at the top of the C, which the workspace keeps for each function.
+  // The line at the top of the C, which the workspace keeps for each function: the line of the
+  // code the row at the top is on. Kept and put back by the C's line, as upstream keeps it, so a
+  // place in a line a comment joins to the one before comes back at the row that line starts in —
+  // the paragraph's first, a row or so above where it was left.
+  const topRows = useRef({ rowStarts, starts, lineHeight });
+  topRows.current = { rowStarts, starts, lineHeight };
   useEffect(() => {
     controller.readTopLine = () => {
       const element = scroller.current;
-      return element === null ? undefined : Math.floor(element.scrollTop / CODE_LINE);
+      if (element === null) return undefined;
+      const now = topRows.current;
+      const row = Math.floor(element.scrollTop / now.lineHeight);
+      return lineOf(now.starts, now.rowStarts[row] ?? now.rowStarts.at(-1) ?? 0);
     };
     return () => {
       controller.readTopLine = undefined;
@@ -1551,29 +1692,51 @@ function CodeCText({
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element === null) return;
-    element.scrollTop = (controller.topLineOfShownFunction ?? 0) * CODE_LINE;
+    const line = controller.topLineOfShownFunction ?? 0;
+    const at = starts[line];
+    element.scrollTop =
+      line === 0 ? 0 : (at === undefined ? rows.length : rowOf(rows, at)) * lineHeight;
     setScrollTop(element.scrollTop);
   }, [fn, shown.kind]);
+  // The same text at another size, or in rows of another width: the reader stays where they were
+  // in the row at the top. The place is the one the scroll last stood at — the view's own may
+  // already be cut short by the new height.
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.zoomChanged
+  const laidOut = useRef({ rows, lineHeight, text });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on another layout of the same text
+  useLayoutEffect(() => {
+    const before = laidOut.current;
+    laidOut.current = { rows, lineHeight, text };
+    const element = scroller.current;
+    if (element === null || before.text !== text) return;
+    if (before.lineHeight === lineHeight && sameRowStarts(before.rows, rows)) return;
+    const row = Math.floor(scrollTop / before.lineHeight);
+    const top = before.rows[row];
+    if (top === undefined) return;
+    const into = (scrollTop - row * before.lineHeight) / before.lineHeight;
+    element.scrollTop = (rowOf(rows, top.start) + into) * lineHeight;
+    setScrollTop(element.scrollTop);
+  }, [rows, lineHeight]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a new flash or selection
   useLayoutEffect(() => {
     const element = scroller.current;
     const range = flash?.range ?? selection;
     if (element === null || range === undefined) return;
-    revealLine(element, lineOf(starts, range.start));
+    revealLine(element, rowOf(rows, range.start), lineHeight);
     setScrollTop(element.scrollTop);
   }, [flash?.serial, selection?.start, fn]);
 
   if (shown.kind === "message") {
     return <div className="code-message">{text}</div>;
   }
-  const { first, last } = rowsToDraw(scrollTop, height, CODE_LINE, starts.length);
+  const { first, last } = rowsToDraw(scrollTop, height, lineHeight, rows.length);
   // Only what touches the lines drawn, so a long function costs a scroll no more than a short one.
-  const from = starts[first] ?? text.length;
-  const to = starts[last] ?? text.length;
+  const from = rows[first]?.start ?? text.length;
+  const to = rows[last]?.start ?? text.length;
   const touches = (range: { readonly start: number; readonly length: number }) =>
     range.start < to && range.start + range.length > from;
   const drawnTokens = tokens.filter(touches);
-  const drawnMarks = marks.filter(touches);
+  const drawnMarks = [...marks, ...reflow.marks].filter(touches);
   // A click on a name highlights it; with ⌘ or Ctrl it goes where the name leads; a name that
   // explains itself opens what it stands for.
   const press = (segment: CodeSegment, event: React.MouseEvent) => {
@@ -1586,7 +1749,8 @@ function CodeCText({
   const menuAt = (segment: CodeSegment, event: React.MouseEvent) => {
     event.stopPropagation();
     const character = characterAt(segment, event);
-    // A selection drawn with the pointer is copied as it stands, when the click is on it.
+    // A selection drawn with the pointer is copied as it stands — a reflowed comment as it is
+    // shown — when the click is on it.
     const native = window.getSelection();
     const onNative =
       native !== null &&
@@ -1595,7 +1759,12 @@ function CodeCText({
       native.containsNode(event.currentTarget, true);
     const menu = controller.cMenu(character, onNative ? undefined : controller.cSelection);
     if (menu === undefined && !onNative) return;
-    const copied = onNative ? (native?.toString() ?? "") : undefined;
+    const nativeRange = onNative ? nativeCSelection(scroller.current) : undefined;
+    const copied = onNative
+      ? nativeRange === undefined
+        ? (native?.toString() ?? "")
+        : controller.cTextOf(nativeRange, shown)
+      : undefined;
     if (!onNative) controller.selectInC(menu?.select);
     const jump = menu?.jump;
     const showInDump = menu?.showInDump;
@@ -1626,7 +1795,7 @@ function CodeCText({
             label: L("Copy"),
             onSelect: () =>
               void writePlainText(
-                copied ?? (select === undefined ? "" : controller.cTextOf(select))
+                copied ?? (select === undefined ? "" : controller.cTextOf(select, shown))
               ),
           }
         : undefined,
@@ -1642,6 +1811,14 @@ function CodeCText({
       tabIndex={0}
       onScroll={onScroll}
       onKeyDown={onKeyDown}
+      // Copy takes the text as it is shown: a reflowed comment as one line, not cut at its rows.
+      // @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.copy
+      onCopy={(event) => {
+        const range = nativeCSelection(scroller.current);
+        if (range === undefined || range.length === 0) return;
+        event.preventDefault();
+        event.clipboardData.setData("text/plain", controller.cTextOf(range, shown));
+      }}
       onMouseDown={(event) => {
         down.current = {
           x: event.clientX,
@@ -1652,7 +1829,7 @@ function CodeCText({
         // the line's end — and whatever it does next. A control-click is the menu's.
         // @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.mouseDown
         if (event.button !== 0 || event.ctrlKey) return;
-        const line = lineAtPointer(event.clientY);
+        const line = lineAtPointer(event.clientX, event.clientY);
         if (line !== undefined) setReading({ text, line });
       }}
       // A click past the end of a line is on no name: it clears the highlight.
@@ -1661,11 +1838,11 @@ function CodeCText({
       <CodePanePopover controller={controller} anchor={popoverAnchor} />
       <div
         className="code-c-spacer"
-        style={{ height: starts.length * CODE_LINE, width: `calc(${widest}ch + 24px)` }}
+        style={{ height: rows.length * lineHeight, width: `calc(${widest}ch + 24px)` }}
       >
-        {starts.slice(first, last).map((start, offset) => {
+        {rows.slice(first, last).map((row, offset) => {
           const line = first + offset;
-          const end = (starts[line + 1] ?? text.length + 1) - 1;
+          const { start, end } = row;
           const flashedHere =
             flashed !== undefined &&
             flashed.start < end + 1 &&
@@ -1674,11 +1851,20 @@ function CodeCText({
             <div
               key={flashedHere ? `${line}:${flash?.serial}` : line}
               className="code-c-line"
-              data-current={showsCurrentLine && currentLine === line ? "" : undefined}
-              style={{ top: line * CODE_LINE }}
+              data-current={
+                currentRows !== undefined && line >= currentRows.first && line <= currentRows.last
+                  ? ""
+                  : undefined
+              }
+              style={{
+                top: line * lineHeight,
+                paddingLeft: row.indent > 0 ? C_INSET + row.indent : undefined,
+              }}
             >
               <Segments
-                segments={lineSegments(text, start, end, drawnTokens, drawnMarks, true)}
+                segments={shownSegments(
+                  lineSegments(text, start, end, drawnTokens, drawnMarks, true)
+                )}
                 onPress={press}
                 onMenu={menuAt}
               />
@@ -1712,6 +1898,9 @@ function CodeRevisionDiff({
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const { scrollTop, height, setScrollTop, onScroll } = useScrollWindow(scroller);
+  const lineHeight = useCodeFonts().line;
+  const lineHeightNow = useRef(lineHeight);
+  lineHeightNow.current = lineHeight;
   const view = controller.diffView;
   const text = view.shownText;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the diff changes with the version
@@ -1732,6 +1921,8 @@ function CodeRevisionDiff({
   if (selection.length > 0) marks.push({ name: "selected", ...selection });
   for (const range of view.highlightedRanges) marks.push({ name: "highlight", ...range });
   for (const range of view.explainable) marks.push({ name: "explainable", ...range });
+  // A comment is in the comments' font, as in the C.
+  for (const range of view.shownComments) marks.push({ name: "comment", ...range });
   const flashed = flashMark(playing);
   if (flashed !== undefined) marks.push(flashed);
   const down = useRef<PressStart | undefined>(undefined);
@@ -1744,7 +1935,7 @@ function CodeRevisionDiff({
       const element = scroller.current;
       return element === null
         ? undefined
-        : controller.diffView.topNewLine(Math.floor(element.scrollTop / CODE_LINE));
+        : controller.diffView.topNewLine(Math.floor(element.scrollTop / lineHeightNow.current));
     };
     return () => {
       controller.readTopLine = undefined;
@@ -1762,11 +1953,11 @@ function CodeRevisionDiff({
     const row = Math.min(request.row, last);
     if (request.row === 0 || request.row > last) {
       element.scrollTop =
-        request.row === 0 ? 0 : Math.max(0, starts.length * CODE_LINE - element.clientHeight);
+        request.row === 0 ? 0 : Math.max(0, starts.length * lineHeight - element.clientHeight);
     } else if (selection.length > 0 && view.rowOf(selection.start) === row) {
-      revealLine(element, row);
+      revealLine(element, row, lineHeight);
     } else {
-      element.scrollTop = row * CODE_LINE;
+      element.scrollTop = row * lineHeight;
     }
     setScrollTop(element.scrollTop);
   }, [request?.serial]);
@@ -1774,14 +1965,14 @@ function CodeRevisionDiff({
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element === null || flash === undefined) return;
-    revealLine(element, view.rowOf(flash.range.start));
+    revealLine(element, view.rowOf(flash.range.start), lineHeight);
     setScrollTop(element.scrollTop);
   }, [flash?.serial]);
 
   const placeholder = view.placeholderText;
   if (placeholder !== undefined) return <div className="code-message">{placeholder}</div>;
   const rows = view.shownDiff?.rows ?? [];
-  const { first, last } = rowsToDraw(scrollTop, height, CODE_LINE, starts.length);
+  const { first, last } = rowsToDraw(scrollTop, height, lineHeight, starts.length);
   const press = (segment: CodeSegment, event: React.MouseEvent) => {
     event.stopPropagation();
     const how = pressOf(event, down.current, scroller.current);
@@ -1813,7 +2004,7 @@ function CodeRevisionDiff({
       <CodePanePopover controller={controller} anchor={popoverAnchor} />
       <div
         className="code-c-spacer"
-        style={{ height: starts.length * CODE_LINE, width: `calc(${widest}ch + 24px)` }}
+        style={{ height: starts.length * lineHeight, width: `calc(${widest}ch + 24px)` }}
       >
         {starts.slice(first, last).map((start, offset) => {
           const row = first + offset;
@@ -1830,7 +2021,7 @@ function CodeRevisionDiff({
               key={flashedHere ? `${row}:${flash?.serial}` : row}
               className="code-c-line code-diff-line"
               data-diff={kind === "same" ? undefined : kind}
-              style={{ top: row * CODE_LINE }}
+              style={{ top: row * lineHeight }}
             >
               {kind === "same" ? (
                 <span className="code-diff-gutter">{text.slice(start, codeStart)}</span>
@@ -1953,6 +2144,7 @@ function CodeListing({
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const { scrollTop, height, setScrollTop, onScroll } = useScrollWindow(scroller);
+  const lineHeight = useCodeFonts().line;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
   const rows = useMemo(() => controller.listing(), [controller, version]);
   const selectedRow = controller.state.selectedRow;
@@ -1967,7 +2159,7 @@ function CodeListing({
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element === null || selectedRow === undefined) return;
-    revealLine(element, selectedRow);
+    revealLine(element, selectedRow, lineHeight);
     setScrollTop(element.scrollTop);
   }, [selectedRow, flash?.serial, controller.state.function]);
 
@@ -1981,7 +2173,7 @@ function CodeListing({
     const line = rows[Math.min(Math.max(row, 0), rows.length - 1)];
     if (line !== undefined) controller.selectInstruction(line.global);
   };
-  const page = Math.max(1, Math.floor(height / CODE_LINE) - 1);
+  const page = Math.max(1, Math.floor(height / lineHeight) - 1);
   const onKeyDown = (event: React.KeyboardEvent) => {
     const at = selectedRow ?? 0;
     const to =
@@ -2003,7 +2195,7 @@ function CodeListing({
     move(to);
   };
 
-  const { first, last } = rowsToDraw(scrollTop, height, CODE_LINE, rows.length);
+  const { first, last } = rowsToDraw(scrollTop, height, lineHeight, rows.length);
   return (
     // help: panel.code.current-line
     <div
@@ -2021,7 +2213,7 @@ function CodeListing({
       <CodePanePopover controller={controller} anchor={popoverAnchor} />
       <div
         className="code-c-spacer"
-        style={{ height: rows.length * CODE_LINE, width: `calc(${widest}ch + 24px)` }}
+        style={{ height: rows.length * lineHeight, width: `calc(${widest}ch + 24px)` }}
       >
         {rows.slice(first, last).map((row, offset) => {
           const index = first + offset;
@@ -2037,7 +2229,7 @@ function CodeListing({
               data-selected={selectedRow === index ? "" : undefined}
               data-flash={flashed ? "" : undefined}
               data-global={row.global}
-              style={{ top: index * CODE_LINE }}
+              style={{ top: index * lineHeight }}
               onClick={(event) => {
                 if (controller.clickListing(undefined, isJump(event), row.global)) return;
                 move(index);
@@ -2182,20 +2374,18 @@ function CodePanePopover({
   );
 }
 
-/** For a test: the runs of the C's every line, as the pane would draw them. */
-export function drawnCLines(controller: CodePaneController): CodeSegment[][] {
+/**
+ * For a test: the runs of the C's every row, as the pane would draw them in a view `width` wide —
+ * the code in columns 8 wide, a character of a comment 6.
+ */
+export function drawnCLines(controller: CodePaneController, width = 0): CodeSegment[][] {
   const shown = controller.cText();
   if (shown.kind !== "code") return [];
   const tokens = controller.drawnCTokens(shown.tokens);
-  const starts = lineStarts(shown.text);
-  return starts.map((start, line) =>
-    lineSegments(
-      shown.text,
-      start,
-      (starts[line + 1] ?? shown.text.length + 1) - 1,
-      tokens,
-      [],
-      true
-    )
+  const plan = controller.reflowFor(shown.text);
+  const rows = codeRows(shown.text, plan, { column: 8, commentWidth: () => 6, available: width });
+  const marks = reflowMarks(plan, commentRanges(shown.text));
+  return rows.map((row) =>
+    shownSegments(lineSegments(shown.text, row.start, row.end, tokens, marks, true))
   );
 }
