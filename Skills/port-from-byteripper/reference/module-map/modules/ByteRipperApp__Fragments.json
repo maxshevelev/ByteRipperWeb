@@ -50,7 +50,6 @@
     "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentPillView.layout": "n/a — AppKit layer drawing: the dock's and the pills' shadows, places and theme colours are the stylesheet's (.fragment-dock, .fragment-pill, --pill-folded), which a theme switch cannot zero",
     "ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentPillView.viewDidChangeEffectiveAppearance": "n/a — AppKit layer drawing: the dock's and the pills' shadows, places and theme colours are the stylesheet's (.fragment-dock, .fragment-pill, --pill-folded), which a theme switch cannot zero",
     "ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelView.shadowOpacity": "n/a — the stylesheet's box-shadow on .fragment-panel",
-    "ByteRipperApp/Fragments/FragmentPanels+ChipRead.swift#*": "later — the code-analysis client, desktop shell only (G141)",
     "ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelHost.coverToolTips": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
     "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
     "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip.*": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",

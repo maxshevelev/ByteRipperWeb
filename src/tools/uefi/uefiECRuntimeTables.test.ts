@@ -67,6 +67,7 @@ describe("the EC run-time data tables", () => {
     expect(tables[1]?.note).toBe("2 of 32 records written");
     expect(tables[1]?.infoColumn).toBe(1);
     expect(tables[1]?.rowInfo?.[1]?.text).toContain("The EC resets itself.");
+    expect(tables[1]?.rowInfo?.every((info) => info?.links?.length === 0)).toBe(true);
   });
 
   // @upstream Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.testOneAreaAndTheReviewsLinks

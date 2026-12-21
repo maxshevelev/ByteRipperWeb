@@ -14,6 +14,7 @@ import type { CodePaneController } from "@/ui/code/codePaneController";
 import type { CodeRecordGroup } from "@/ui/code/codeRecordSection";
 import {
   type CodeRecordSectionState,
+  type DetailsLink,
   groupHasInfo,
   groupInfoText,
   type RecordDetails,
@@ -95,7 +96,10 @@ export function CodeRecordPanel({
       ),
     [state, version]
   );
-  const details = state.details;
+  // Built once a change: the event log's rows stay the same object between changes, so an (i)
+  // opened on one stays open as the pane redraws for anything else.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the details change with the version
+  const details = useMemo(() => state.details, [state, version]);
   const detail = useMemo(() => nodeDetailOf(details), [details]);
 
   // The labels start in one column, past the widest key and its mark.
@@ -208,6 +212,7 @@ export function CodeRecordPanel({
             placeholder={L("Select a row to see its details.")}
             onFocusTable={() => list.current?.querySelector<HTMLElement>(".code-nav-tree")?.focus()}
             after={details === undefined ? null : <DetailTables details={details} />}
+            onFollowLink={(target) => state.followLink(target as DetailsLink)}
           />
         </div>
       )}
@@ -376,9 +381,12 @@ function rowCell(
   };
 }
 
-/** A row's line: key, tag and mark in the key's column, the label past it. */
+/**
+ * A row's line: key, tag and mark in the key's column, then a chip read's value in bold — never
+ * cut — and the label past it.
+ */
 function RecordLine({ drawing }: { readonly drawing: RecordRowDrawing }) {
-  const { label, net } = drawing;
+  const { label, net, dumped } = drawing;
   return (
     <span className="code-record-line" data-inference={drawing.inference ? "" : undefined}>
       <span className="code-record-key">
@@ -397,6 +405,7 @@ function RecordLine({ drawing }: { readonly drawing: RecordRowDrawing }) {
           )}
         </span>
       </span>
+      {dumped === undefined ? null : <b className="code-record-value">{dumped}</b>}
       {label === "" ? null : (
         <span className="code-record-label">
           {net === undefined ? (
@@ -425,7 +434,12 @@ function nodeDetailOf(details: RecordDetails | undefined): NodeDetail {
       links: entry.links,
       linkSeparator: entry.separator,
     }));
-  return { title: details.title, fields, tables: [] };
+  // A chip read's event log, the table the UEFI tree's EC run-time data node shows.
+  return {
+    title: details.title,
+    fields,
+    tables: details.eventLog === undefined ? [] : [details.eventLog],
+  };
 }
 
 /**

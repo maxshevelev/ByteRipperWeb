@@ -7079,6 +7079,27 @@ button.uefi-title {
   margin-top: 8px;
 }
 
+/* The places a detail row's (i) links to, under its words: one under another from the leading
+   edge, in the code font and the link colour (upstream's FieldHelpPopover.footer). */
+.field-help-links {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.field-help-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
 /* The book's blocks brought to the popover's size: every size and spacing the
    panel's rules give them, in `em` of the popover's type, so the text keeps its
    proportions (upstream's HelpPopoverLayout.fitted). */
@@ -8798,10 +8819,21 @@ body[data-pulling-panel] * {
   stroke-width: 1.4;
 }
 
+/* A chip read's value, first after the key and in bold: the label after it may be cut, the value
+   not. Two spaces' room before the label, as upstream's line writes them. */
+.code-record-value {
+  flex: none;
+  font-weight: 700;
+}
+
 .code-record-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.code-record-value + .code-record-label {
+  padding-left: 0.6em;
 }
 
 /* On the selection's fill the tag and the mark take the selection's text colour. */

@@ -2,9 +2,16 @@ import { describe, expect, it } from "vitest";
 import { AnalysisProfile, ProfileRecord } from "@/core/codeAnalysis/analysisProfile";
 import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
 import { ModuleRecords, type RecordRow, RecordValue } from "@/core/codeAnalysis/moduleRecords";
+import { LEGION_NM_D562 } from "@/firmware/ecRuntimeData/ecEventTable";
+import { ECRuntimeLayout, readECRuntimeData } from "@/firmware/ecRuntimeData/ecRuntimeData";
+import { ecRuntimeReport } from "@/firmware/ecRuntimeData/ecRuntimeReport";
 import { groupCell } from "@/ui/code/CodeRecordPanel";
 import { CodeRecordSection } from "@/ui/code/codeRecordSection";
-import { CodeRecordSectionState, type RecordListItem } from "@/ui/code/codeRecordSectionState";
+import {
+  CodeRecordSectionState,
+  type DetailsLink,
+  type RecordListItem,
+} from "@/ui/code/codeRecordSectionState";
 
 /**
  * A record section: a narrow list of key and label, branches where the record groups its rows,
@@ -347,6 +354,86 @@ describe("a record section's list", () => {
     const flashPanel = panel({ eflash_area: flash }, "eflash_area");
     expect(lines(flashPanel)).toEqual(["0x2A600  Shipping flag"]);
     expect(flashPanel.shownGroups).toEqual([]);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testAChipReadsValuesStandInTheFlashAreaRows
+  it("stands a chip read's values in the flash area rows, and lists the log's records", () => {
+    const bytes = new Uint8Array(ECRuntimeLayout.chipSize).fill(0xff);
+    bytes[ECRuntimeLayout.bootRetries] = 3;
+    bytes.set([0, 0xfc, 0, 0, 4, 0x20, 0x41, 0], 0x2b800);
+    const runtime = readECRuntimeData(bytes, LEGION_NM_D562);
+    if (runtime === undefined) throw new Error("no run-time data read");
+    const rows = {
+      status: "complete",
+      rows: [
+        {
+          address: "0x2A600",
+          size: "0x1",
+          format: "UINT8",
+          writers: ["0x5000"],
+          label: "Boot retries",
+          meaning: "Retry counter.",
+          confidence: "established",
+        },
+        {
+          address: "0x2B800",
+          size: "0x80",
+          format: "EFLASH_EVENT_LOG_RECORD[32]",
+          writers: ["0x5000"],
+          label: "Event log",
+          meaning: "The log.",
+          confidence: "established",
+        },
+      ],
+    };
+    const state = panel({ eflash_area: rows }, "eflash_area");
+    // No chip read, no values.
+    expect(lines(state)).toEqual(["0x2A600  Boot retries", "0x2B800  Event log"]);
+    state.setRuntime(ecRuntimeReport(runtime, true, "en"));
+    expect(lines(state)).toEqual([
+      "0x2A600  3  Boot retries",
+      "0x2B800  2 of 32 records written  Event log",
+    ]);
+    select(state, "0x2A600  3  Boot retries");
+    expect(state.shownDetails[0]?.name).toBe("In this dump");
+    expect(state.shownDetails[0]?.value).toBe("3");
+    expect(
+      state.shownDetails[1]?.value.startsWith("The BIOS did not confirm the last power-ons.")
+    ).toBe(true);
+    select(state, "0x2B800  2 of 32 records written  Event log");
+    expect(state.shownEvents.length).toBe(2);
+    expect(state.shownEvents[1]?.startsWith("2. 0x20 The GPU stopped answering")).toBe(true);
+    // The UEFI tree's table: its columns, its rows, its note, and each event's (i) linking to the
+    // code that writes the log.
+    const log = state.shownEventLog;
+    expect(log?.columns).toEqual(["#", "Event", "Meaning", "Data"]);
+    expect(log?.rows[1]?.map((cell) => cell.text)).toEqual([
+      "2.",
+      "0x20",
+      "The GPU stopped answering temperature reads in S0",
+      "Processor 65 °C",
+    ]);
+    expect(log?.note).toBe("2 of 32 records written");
+    expect(log?.rowInfo?.[0]?.links?.length).toBe(1);
+    // The note says it once.
+    expect(state.shownDetails.some((each) => each.name === "What it means")).toBe(false);
+    expect(log?.rows[0]?.map((cell) => cell.text)).toEqual([
+      "1.",
+      "0xFC",
+      "EC start after power reached the EC, or the second record of one start (probably)",
+      "",
+    ]);
+    // @web-only an event's link opens the code that writes the log, as the field's own link does;
+    // and a dump that is not a chip read takes it all away again
+    const opened: bigint[] = [];
+    state.onOpenAddress = (address) => opened.push(address.value);
+    const link = log?.rowInfo?.[0]?.links?.[0];
+    expect(link?.text).toBe(`${CodeRecordSection.columnTitle("Writers")}: 0x5000`);
+    state.followLink(link?.target as DetailsLink);
+    expect(opened).toEqual([0x5000n]);
+    state.setRuntime(undefined);
+    expect(lines(state)).toEqual(["0x2A600  Boot retries", "0x2B800  Event log"]);
+    expect(state.shownEventLog).toBeUndefined();
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testAnEcRamFieldShowsItsUsagesFromTheMenu

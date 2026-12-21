@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
+import { ECRuntimeLayout } from "@/firmware/ecRuntimeData/ecRuntimeData";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   type CodeScreen,
@@ -35,6 +36,8 @@ const panes = new WeakMap<CodeScreen, CodePaneController>();
 /** What the pane asks of the panel holding it: its bytes selected and shown. */
 interface ScreenSeams {
   readonly pane: PaneId;
+  /** Where the part's bytes came from: the dump a chip read's run-time data is read from. */
+  readonly origin: DocumentOrigin | undefined;
   readonly onSelectRange: (range: ModuleRange) => void;
   /** The dump brought to a range, the selection left as it is. */
   readonly onRevealRange: (range: ModuleRange) => void;
@@ -105,8 +108,38 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
       .registerPins()
       .catch(() => new Map())
   );
+  // The run-time data of the chip read the module was opened from, for the Data tab: read
+  // wherever the pane is made — opened from the tree, by the agent, restored — so every route
+  // shows the same.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  pane.readChipRead(() => chipReadAfterModule(seams.origin));
   panes.set(screen, pane);
   return pane;
+}
+
+/**
+ * The bytes of the dump a Code panel's pane was taken out of, from where its module starts, as
+ * long as a chip read: what the panel's Data tab reads an EC chip read's run-time data from.
+ * Undefined without a parent, or where its bytes cannot be read.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+ChipRead.swift#PaneViewModel.chipReadAfterModule
+ * @upstream-differs read from the parent's session in the session host, so asynchronously
+ */
+// help: panel.uefi.ec-runtime-data
+export async function chipReadAfterModule(
+  origin: DocumentOrigin | undefined
+): Promise<Uint8Array | undefined> {
+  const parent = origin?.parentView;
+  if (origin === undefined || parent === undefined) return undefined;
+  const start = origin.sourceRange[0];
+  if (start >= parent.size) return undefined;
+  const length = Math.min(ECRuntimeLayout.chipSize, parent.size - start);
+  try {
+    return await parent.read(start, length);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -165,7 +198,9 @@ export function CodeScreenView({
     let current = true;
     read(0, size).then(
       (bytes) => {
-        if (current) setController(paneFor(screen, bytes, { pane, onSelectRange, onRevealRange }));
+        if (current) {
+          setController(paneFor(screen, bytes, { pane, origin, onSelectRange, onRevealRange }));
+        }
       },
       () => {
         if (current) setFailed(true);
@@ -174,7 +209,7 @@ export function CodeScreenView({
     return () => {
       current = false;
     };
-  }, [controller, read, size, screen, pane, onSelectRange, onRevealRange]);
+  }, [controller, read, size, screen, pane, origin, onSelectRange, onRevealRange]);
 
   // The panel shown on a function marks it as the dump's zone, with no click.
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open

@@ -15,7 +15,7 @@ import { type ECRuntimeReport, ecRuntimeReport } from "@/firmware/ecRuntimeData/
 import type { ImageReader } from "@/firmware/imageReader";
 import type { UEFIImage } from "@/firmware/uefi/uefiImage";
 import type { UEFINode } from "@/firmware/uefi/uefiNode";
-import type { DetailTable } from "@/tools/toolDetail";
+import type { DetailTable, DetailTableLink } from "@/tools/toolDetail";
 
 /**
  * An EC chip read's run-time data as the detail shows it, read by the built-in parser
@@ -30,8 +30,9 @@ import type { DetailTable } from "@/tools/toolDetail";
  *
  * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables
  * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.tables
- * @upstream-differs no `links`: they are the code a published review names, which the web has no
- * analysis for
+ * @upstream-differs no `links` for the UEFI tree: they are the code a published review names, which
+ * the tree has no analysis for; the Code panel's Data tab hands the event log its own
+ * (`ecRuntimeLogTable`)
  */
 // help: panel.uefi.ec-runtime-data
 export function ecRuntimeTables(
@@ -70,18 +71,23 @@ export function ecRuntimeTables(
     });
   }
   if (only === undefined || only === ECAreaKind.eventLog)
-    tables.push(ecRuntimeLogTable(report, language));
+    tables.push(ecRuntimeLogTable(report, [], language));
   return tables;
 }
 
 /**
  * The event log, a row per written record, oldest first: its number, the event's code
  * in bold with its (i), what it means in grey, and the temperatures recorded with it.
- * The note under it says how full the log is and what is wrong with it.
+ * The note under it says how full the log is and what is wrong with it. Each event's (i) lists
+ * `links`: the code that writes and reads the log.
  *
  * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.logTable
  */
-export function ecRuntimeLogTable(report: ECRuntimeReport, language: AppLanguage): DetailTable {
+export function ecRuntimeLogTable(
+  report: ECRuntimeReport,
+  links: readonly DetailTableLink[],
+  language: AppLanguage
+): DetailTable {
   // @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.hex
   const eventLog = `0x${ECRuntimeLayout.eventLog.toString(16).toUpperCase()}`;
   return {
@@ -100,6 +106,7 @@ export function ecRuntimeLogTable(report: ECRuntimeReport, language: AppLanguage
       identifier: event.code,
       text: event.explanation.join("\n\n"),
       buttonName: LIn("What the event means", language),
+      links,
     })),
     infoColumn: 1,
     // What an event means can run to a sentence: it wraps, and the table stays within

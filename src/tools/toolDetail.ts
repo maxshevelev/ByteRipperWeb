@@ -153,9 +153,10 @@ export interface DetailTable {
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo.help
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo.init
-   * @upstream-differs the help itself per row, where upstream wraps it in a struct of one field
+   * @upstream-differs the help itself per row, its links beside its words (`DetailTableRowInfo`),
+   * where upstream wraps the two in a struct
    */
-  readonly rowInfo?: readonly (FieldHelp | undefined)[] | undefined;
+  readonly rowInfo?: readonly (DetailTableRowInfo | undefined)[] | undefined;
   /**
    * The column whose text a row's (i) follows. Absent means the first.
    *
@@ -216,6 +217,32 @@ export interface FieldHelp {
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.buttonTooltip
    */
   readonly buttonTooltip?: string | undefined;
+}
+
+/**
+ * A place an (i)'s popover links to, under its words: the code that writes and reads a value.
+ * `target` is the panel's own kind of place, which the panel drawing the table follows.
+ *
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Link
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Link.init
+ * @upstream-differs the target is any value its panel knows, where upstream's table is generic over
+ * it: the web's table is one type for every panel
+ */
+export interface DetailTableLink {
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Link.text */
+  readonly text: string;
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Link.target */
+  readonly target: unknown;
+}
+
+/**
+ * What a row's (i) opens: the words, and the places they link to — none where the panel has no
+ * code to name.
+ *
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.RowInfo.links
+ */
+export interface DetailTableRowInfo extends FieldHelp {
+  readonly links?: readonly DetailTableLink[] | undefined;
 }
 
 /**

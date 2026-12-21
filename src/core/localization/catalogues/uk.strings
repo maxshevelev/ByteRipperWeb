@@ -2400,3 +2400,7 @@
 
 /* The explanation's link to a GPIO pin's row (CodeExplanationPopover, M14 stage 8f2, G141), copied word for word from upstream. */
 "Pin %1$@ in GPIO" = "Вивід %1$@ у розділі GPIO";
+
+/* A chip read's values in the Code panel's Data tab (CodeRecordSectionView, M14 stage 8f3, G141), copied word for word from upstream. */
+"In this dump" = "У цьому дампі";
+"What it means" = "Що це означає";

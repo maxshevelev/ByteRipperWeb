@@ -5,6 +5,6 @@
   ],
   "status": "ported",
   "note": [
-    "An EC chip read's run-time data as a detail list shows it. Upstream moved it here from UEFITool's UEFIECRuntimeTables (2e33f020) so the UEFI tree and the Code panel's Data tab draw the same tables; the web has the UEFI tree's use only until the shell's Code panel (G141), and no `links` (a review's code) until then. Part of the deterministic EC parser the web must carry (the owner's decision, 2026-12-10)."
+    "An EC chip read's run-time data as a detail list shows it. Upstream moved it here from UEFITool's UEFIECRuntimeTables (2e33f020) so the UEFI tree and the Code panel's Data tab draw the same tables; the Code panel's Data tab (G141 8f3) imports ecRuntimeLogTable from src/tools/uefi and hands it the event log's links. The UEFI tree's tables carry no `links` (a review's code) until the tree decodes through a review (UEFIECRuntimeDetail, G141). Part of the deterministic EC parser the web must carry (the owner's decision, 2026-12-10)."
   ]
 }

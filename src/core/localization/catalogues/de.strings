@@ -2401,3 +2401,7 @@
 
 /* The explanation's link to a GPIO pin's row (CodeExplanationPopover, M14 stage 8f2, G141), copied word for word from upstream. */
 "Pin %1$@ in GPIO" = "Pin %1$@ in GPIO";
+
+/* A chip read's values in the Code panel's Data tab (CodeRecordSectionView, M14 stage 8f3, G141), copied word for word from upstream. */
+"In this dump" = "In diesem Dump";
+"What it means" = "Was es bedeutet";

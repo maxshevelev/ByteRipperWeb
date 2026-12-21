@@ -48,8 +48,14 @@ import {
   type TextSearchHit,
 } from "@/core/find/textCorpusSearch";
 import { TextFindContent, type TextQuery, textFindIndexer } from "@/core/find/textFindContent";
-import { L } from "@/core/localization/localization";
+import { currentLanguage, L } from "@/core/localization/localization";
 import type { CodeScreenSearch, CodeScreenState } from "@/core/workspace/workspace";
+import {
+  type ECRuntimeData,
+  ecHasStarted,
+  readECRuntimeDataSlice,
+} from "@/firmware/ecRuntimeData/ecRuntimeData";
+import { ecRuntimeReport } from "@/firmware/ecRuntimeData/ecRuntimeReport";
 import { mostRecentCodeQuery, recordCodeQuery } from "@/state/codeFindHistory";
 import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
 import { DependencyOutline } from "@/tools/dependencyOutline";
@@ -911,6 +917,53 @@ export class CodePaneController {
    */
   setRegisterPins(pins: ReadonlyMap<string, ECRegisterPin>): void {
     this.recordPanel.setPins(pins);
+  }
+
+  /**
+   * The dump's run-time data, when the module was opened from a chip read this build can read:
+   * the Data tab shows its values.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.chipReadRuntime
+   */
+  chipReadRuntime: ECRuntimeData | undefined;
+
+  /**
+   * Takes the bytes the module stands at the start of in the dump it was opened from: when they
+   * are a chip read of this module whose run-time data this build can read, the Data tab shows
+   * the values after the rows' keys, and in the details what they mean, as the UEFI tree does.
+   * Anything else — another firmware, a BIOS copy — shows nothing more.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Records.swift#CodePaneView.setChipRead
+   */
+  // help: panel.uefi.ec-runtime-data
+  setChipRead(bytes: Uint8Array): void {
+    const runtime = readECRuntimeDataSlice(bytes, this.manifest.module.sha256.hex);
+    this.chipReadRuntime = runtime;
+    this.recordPanel.setRuntime(
+      runtime === undefined
+        ? undefined
+        : ecRuntimeReport(runtime, ecHasStarted(bytes), currentLanguage())
+    );
+  }
+
+  /**
+   * Reads the run-time data of the chip read the pane's part was taken out of, when it is one
+   * (`setChipRead`): `read` gives the parent dump's bytes from where the module starts, nothing
+   * without a parent. An answer that comes after the pane has gone is let go.
+   *
+   * @upstream ByteRipperApp/Fragments/FragmentPanels+ChipRead.swift#CodePaneView.readChipRead
+   * @upstream-differs the bytes come from the session host, so they arrive later: the pane is
+   * shown first and the values join it when read. Not held to the reading generation — the bytes
+   * are the module's, the same for every revision, as upstream's synchronous read never misses
+   * one
+   */
+  readChipRead(read: () => Promise<Uint8Array | undefined>): void {
+    void read().then(
+      (bytes) => {
+        if (bytes !== undefined && !this.disposed) this.setChipRead(bytes);
+      },
+      () => undefined
+    );
   }
 
   private dependenciesShown: DependencyOutline | undefined;

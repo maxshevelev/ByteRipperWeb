@@ -7,7 +7,11 @@ import {
 import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
 import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { ModuleRecords, type RecordRow, RecordValue } from "@/core/codeAnalysis/moduleRecords";
-import { L } from "@/core/localization/localization";
+import { currentLanguage, L } from "@/core/localization/localization";
+import { ECRuntimeLayout } from "@/firmware/ecRuntimeData/ecRuntimeData";
+import type { ECRuntimeReport, ECRuntimeValue } from "@/firmware/ecRuntimeData/ecRuntimeReport";
+import type { DetailTable, DetailTableLink } from "@/tools/toolDetail";
+import { ecRuntimeLogTable } from "@/tools/uefi/uefiECRuntimeTables";
 import type {
   NavigatorColor,
   NavigatorMarkSpec,
@@ -72,6 +76,31 @@ export interface RecordDetails {
   /** The main text, whole, as one of the fields says it; empty where there is none. */
   readonly sentence: string;
   readonly entries: readonly RecordDetailEntry[];
+  /**
+   * A chip read's event log, after the fields: the table the UEFI tree's EC run-time data node
+   * shows, each event's (i) linking to the code that writes and reads the log.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.addEventLog
+   */
+  readonly eventLog: DetailTable | undefined;
+  /**
+   * What each link of the details does, by the index a `DetailsLink` carries: the fields' links
+   * and the back-references', in order.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.linkActions
+   */
+  readonly linkActions: readonly (() => void)[];
+}
+
+/**
+ * A place a table in the details links to: one of the details' links, by its index in
+ * `linkActions`.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#DetailsLink
+ * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#DetailsLink.index
+ */
+export interface DetailsLink {
+  readonly index: number;
 }
 
 /**
@@ -89,6 +118,11 @@ export interface RecordRowDrawing {
   readonly label: string;
   /** The start of the label that is the pin's net, drawn bold. */
   readonly net: string | undefined;
+  /**
+   * A chip read's value, standing first after the key in bold: the label after it may be cut at
+   * the list's width, the value not.
+   */
+  readonly dumped: string | undefined;
   readonly inference: boolean;
   readonly off: boolean;
   /** No pointer words that repeat the line: the note only, or what the mark says. */
@@ -131,8 +165,7 @@ export function recordSymbol(name: string): NavigatorSymbol | undefined {
  * match.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView
- * @upstream-differs a model the React panel draws, where upstream's is one view; the chip read's
- * run-time data (`setRuntime`, `runtimeValue`, the event log) comes with G141's 8f3
+ * @upstream-differs a model the React panel draws, where upstream's is one view
  */
 // help: panel.code.record-sections
 export class CodeRecordSectionState {
@@ -180,6 +213,14 @@ export class CodeRecordSectionState {
   private records = new ModuleRecords();
   /** The chip's package pins by bit name, from the register registry. */
   private pins: ReadonlyMap<string, ECRegisterPin> = new Map();
+  /**
+   * What a chip read of the module holds in its flash data area, read by the built-in parser: a
+   * flash area row shows its value after its key, and its details what the value means — the
+   * event log its records. Undefined where the dump is not a chip read this build can read.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.runtime
+   */
+  private runtimeReport: ECRuntimeReport | undefined;
   /** The manifest's statuses, while the document is not read. */
   private statuses: Readonly<Record<string, string>> = {};
   private record: ProfileRecord | undefined;
@@ -282,6 +323,51 @@ export class CodeRecordSectionState {
     if (samePins(pins, this.pins)) return;
     this.pins = pins;
     if (this.recordID !== undefined) this.show(this.recordID, this.fallbackTitle);
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.runtime */
+  get runtime(): ECRuntimeReport | undefined {
+    return this.runtimeReport;
+  }
+
+  /**
+   * The chip read's run-time data, as `runtime` says; undefined for a dump that is not one.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.setRuntime
+   */
+  setRuntime(report: ECRuntimeReport | undefined): void {
+    if (sameReport(report, this.runtimeReport)) return;
+    this.runtimeReport = report;
+    if (this.recordID !== undefined) this.show(this.recordID, this.fallbackTitle);
+  }
+
+  /**
+   * The dump's value for a flash area row, by the row's address; the event log's is how full it
+   * is.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.runtimeValue
+   */
+  runtimeValue(
+    row: RecordRow
+  ): { readonly contents: string; readonly value: ECRuntimeValue | undefined } | undefined {
+    const runtime = this.runtimeReport;
+    const raw = row.get("address");
+    const address = raw === undefined ? undefined : CodeRecordSection.number(raw);
+    if (this.record?.id !== "eflash_area" || runtime === undefined || address === undefined) {
+      return undefined;
+    }
+    if (address === ECRuntimeLayout.eventLog) {
+      return {
+        contents: L(
+          "%1$@ of %2$@ records written",
+          String(runtime.recordsWritten),
+          String(runtime.logRecords)
+        ),
+        value: undefined,
+      };
+    }
+    const value = runtime.values.find((each) => each.address === address);
+    return value === undefined ? undefined : { contents: value.contents, value };
   }
 
   /**
@@ -590,15 +676,18 @@ export class CodeRecordSectionState {
   }
 
   /**
-   * The list's line of an item: a row's key and label; empty on a branch.
+   * The list's line of an item: a row's key, a chip read's value, and its label; empty on a
+   * branch.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.listText
-   * @upstream-differs no chip read's value between them until 8f3
    */
   listText(item: RecordListItem): string {
     if (item.kind === "group") return "";
     const section = this.section;
-    return CodeRecordSection.line(section.keyDisplay(item.row), section.label(item.row));
+    const label = [this.runtimeValue(item.row)?.contents, section.label(item.row)]
+      .filter((each): each is string => each !== undefined && each !== "")
+      .join("  ");
+    return CodeRecordSection.line(section.keyDisplay(item.row), label);
   }
 
   /**
@@ -673,6 +762,7 @@ export class CodeRecordSectionState {
       mark,
       label,
       net: net !== undefined && net !== "" && label.startsWith(net) ? net : undefined,
+      dumped: this.runtimeValue(row)?.contents,
       inference: CodeRecordSection.isInference(row),
       // An interrupt the firmware leaves off reads in grey.
       off: id === "irq_map" && enabled?.kind === "bool" && !enabled.value,
@@ -817,7 +907,6 @@ export class CodeRecordSectionState {
    * stands in.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.showDetails
-   * @upstream-differs no chip read's value and no event log until 8f3
    */
   get details(): RecordDetails | undefined {
     const values = this.selectedRow;
@@ -825,10 +914,28 @@ export class CodeRecordSectionState {
     const section = this.section;
     const record = this.record;
     const entries: RecordDetailEntry[] = [];
+    const linkActions: (() => void)[] = [];
     let sentence = "";
     const label = RecordValue.stringOf(values.get("label")) ?? "";
     const title =
       label === "" ? section.keyDisplay(values) : `${section.keyDisplay(values)} · ${label}`;
+    // First what the dump holds there, as the UEFI tree's detail says it. The event log is its
+    // table, after the fields, and its note says how full it is.
+    let eventLog: ECRuntimeReport | undefined;
+    const dumped = this.runtimeValue(values);
+    if (dumped !== undefined) {
+      if (dumped.value !== undefined) {
+        entries.push({ name: CodeRecordSectionState.inThisDumpTitle, value: dumped.contents });
+        entries.push({
+          name: CodeRecordSectionState.dumpMeaningTitle,
+          value: [`${dumped.value.meaning}.`, ...dumped.value.explanation].join("\n\n"),
+        });
+      } else {
+        eventLog = this.runtimeReport;
+      }
+    }
+    // The code that writes and reads the log, under each event's (i).
+    const logLinks: DetailTableLink[] = [];
     const titled = new Set(
       (record?.key ?? []).filter((id) => id !== record?.groupBy && id !== "mode")
     );
@@ -868,10 +975,23 @@ export class CodeRecordSectionState {
       }
       const places = this.placesOf(values, column);
       if (places.length === 0) continue;
+      // The field's links are the event log's too, by the same indices.
+      const first = linkActions.length;
+      linkActions.push(...places.map((place) => place.follow));
       entries.push(linked(CodeRecordSection.columnTitle(column.title), places, ", "));
+      if (eventLog !== undefined) {
+        places.forEach((place, offset) => {
+          logLinks.push({
+            text: `${CodeRecordSection.columnTitle(column.title)}: ${place.title}`,
+            target: { index: first + offset } satisfies DetailsLink,
+          });
+        });
+      }
     }
     for (const [name, places] of this.backReferences(values)) {
-      if (places.length > 0) entries.push(linked(name, places, "\n"));
+      if (places.length === 0) continue;
+      linkActions.push(...places.map((place) => place.follow));
+      entries.push(linked(name, places, "\n"));
     }
     entries.push({
       name: CodeRecordSectionState.confidenceTitle,
@@ -883,7 +1003,57 @@ export class CodeRecordSectionState {
     if (note !== undefined && note !== "") {
       entries.push({ name: CodeRecordSectionState.noteTitle, value: note });
     }
-    return { subject: section.keyText(values), title, sentence, entries };
+    return {
+      subject: section.keyText(values),
+      title,
+      sentence,
+      entries,
+      eventLog:
+        eventLog === undefined
+          ? undefined
+          : ecRuntimeLogTable(eventLog, logLinks, currentLanguage()),
+      linkActions,
+    };
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.inThisDumpTitle */
+  static get inThisDumpTitle(): string {
+    return L("In this dump");
+  }
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.dumpMeaningTitle */
+  static get dumpMeaningTitle(): string {
+    return L("What it means");
+  }
+
+  /**
+   * Follows one of the details' links, as a link under an event's (i) does.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.followLink
+   */
+  followLink(link: DetailsLink): void {
+    this.details?.linkActions[link.index]?.();
+  }
+
+  /**
+   * The event log's table in the details, for the tests.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.shownEventLog
+   */
+  get shownEventLog(): DetailTable | undefined {
+    return this.details?.eventLog;
+  }
+
+  /**
+   * The event log's lines in the details, for the tests.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.shownEvents
+   */
+  get shownEvents(): string[] {
+    const details = this.details;
+    if (details?.eventLog === undefined) return [];
+    return (this.runtimeReport?.events ?? []).map(
+      (event) => `${event.number}. ${event.code} ${event.meaning}`
+    );
   }
 
   /**
@@ -1218,6 +1388,16 @@ export function groupInfoText(group: CodeRecordGroup): string {
   return [group.summary, group.note]
     .filter((each): each is string => each !== undefined)
     .join("\n\n");
+}
+
+/**
+ * Whether two reports say the same: upstream's `ECRuntimeReport` is `Equatable`, and a report
+ * made again from the same bytes redraws nothing.
+ */
+function sameReport(a: ECRuntimeReport | undefined, b: ECRuntimeReport | undefined): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Whether two pin maps hold the same pins. */
