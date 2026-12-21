@@ -42,12 +42,15 @@ class FakeWorker {
 const {
   analyzePaneMe,
   askFirmwarePart,
+  askUefiAgent,
+  closeFirmware,
   expandFirmwareNode,
   expandFirmwareNodeAndWait,
   firmwareStore,
   heldPaneFit,
   noteFirmwareOperations,
   openFirmware,
+  readCodeDependencies,
   readPaneFit,
   readSpaceBytes,
 } = await import("@/state/firmwareStore");
@@ -299,5 +302,51 @@ describe("a branch being read", () => {
     expandFirmwareNode("a", [0]);
     expandFirmwareNode("a", [0]);
     expect(sent("firmwareChildren")).toHaveLength(1);
+  });
+});
+
+describe("a module's dependency expression asked of the parent's tree", () => {
+  const module = { digest: "00", size: 16, source: {} };
+  /** Lets the ask get past the tree's readiness. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+  it("is answered with nothing when the parent's tree is closed meanwhile", async () => {
+    await readyPane();
+    const asked = readCodeDependencies("a", module, "dump.bin");
+    await settle();
+    expect(sent("firmwareCodeDependencies")).toHaveLength(1);
+    closeFirmware("a");
+    await expect(asked).resolves.toBeUndefined();
+  });
+
+  // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+  it("is not looked for once the panel no longer wants it, nor taken when it comes", async () => {
+    await readyPane();
+    await expect(
+      readCodeDependencies("a", module, "dump.bin", () => false)
+    ).resolves.toBeUndefined();
+    expect(sent("firmwareCodeDependencies")).toHaveLength(0);
+
+    let wanted = true;
+    const asked = readCodeDependencies("a", module, "dump.bin", () => wanted);
+    await settle();
+    const ask = sent("firmwareCodeDependencies")[0];
+    if (ask === undefined) throw new Error("the ask should have been sent");
+    wanted = false;
+    reply({ kind: "firmwareCodeDependencies", id: ask.id, dependencies: { conditions: [] } });
+    await expect(asked).resolves.toBeUndefined();
+  });
+
+  it("leaves an agent's question to a closed tree answered", async () => {
+    await readyPane();
+    const asked = askUefiAgent("a", {
+      query: "uefi_tree",
+      values: {},
+      answerBound: 0,
+      contentVersion: 0,
+    });
+    closeFirmware("a");
+    await expect(asked).resolves.toMatchObject({ kind: "agentUefi", error: expect.any(String) });
   });
 });

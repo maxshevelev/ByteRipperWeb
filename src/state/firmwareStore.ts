@@ -14,10 +14,12 @@ import { applyTransaction } from "@/state/toolEdits";
 import { type PaneId, paneState } from "@/state/workspaceStore";
 import { ConfigRecordPaths } from "@/tools/configRecordPaths";
 import { changeOfOperations, mergedWith, type ToolContentChange } from "@/tools/contentChange";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 import { EFSFileNames } from "@/tools/efsFileNames";
 import { type MeData, type MeReading, readMe, textsFor } from "@/tools/meReads";
 import { MFSFileNames } from "@/tools/mfsFileNames";
 import type { ChecksumField } from "@/tools/uefi/uefiChecksumCheck";
+import type { CodeImageModule } from "@/tools/uefi/uefiCodeOpening";
 import { dvarSettingsFromWire } from "@/workers/dvarWire";
 import type {
   AgentUefiRequest,
@@ -333,8 +335,13 @@ function ensureWorker(pane: PaneId): PaneWorker {
     // ME…" that never finished on a dump whose names are fetched.
     // An agent's question has an id of its own and is never superseded by the pane's jobs.
     if (response.kind === "agentUefi") {
-      agentAsks.get(response.id)?.(response);
+      agentAsks.get(response.id)?.resolve(response);
       agentAsks.delete(response.id);
+      return;
+    }
+    if (response.kind === "firmwareCodeDependencies") {
+      dependencyAsks.get(response.id)?.resolve(response.dependencies);
+      dependencyAsks.delete(response.id);
       return;
     }
     if (response.kind === "firmwareHeldBytes") {
@@ -581,6 +588,8 @@ function dropAsks(pane: PaneId, failure?: { readonly id: number; readonly proble
   checksumWaiters.delete(pane);
   meFileNamesWaiters.get(pane)?.(undefined);
   meFileNamesWaiters.delete(pane);
+  // A module's dependency expression was looked for in the tree being replaced.
+  settleDependencyAsks(pane);
 }
 
 /**
@@ -2079,6 +2088,17 @@ export function closeFirmware(pane: PaneId): void {
   forgetFitTable(pane);
   codeScanModules.delete(pane);
   codeSourcesReached.delete(pane);
+  // The worker is gone: whatever was asked of it is answered now, or never.
+  settleDependencyAsks(pane);
+  for (const [id, ask] of agentAsks) {
+    if (ask.pane !== pane) continue;
+    agentAsks.delete(id);
+    ask.resolve({
+      kind: "agentUefi",
+      id,
+      error: "The document was closed before the tree answered.",
+    });
+  }
   firmwareStore.update((state) => ({ panes: { ...state.panes, [pane]: undefined } }));
 }
 
@@ -2153,7 +2173,58 @@ export function heldFirmwareBytes(pane: PaneId): Promise<number> {
   });
 }
 
-const agentAsks = new Map<number, (response: AgentUefiResponse) => void>();
+/** The dependency asks under way, by id, with the pane whose worker was asked. */
+const dependencyAsks = new Map<
+  number,
+  { readonly pane: PaneId; readonly resolve: (outline: DependencyOutline | undefined) => void }
+>();
+let dependencyAskId = 0;
+
+/** Answers the pane's dependency asks with nothing: its tree went, or was replaced. */
+function settleDependencyAsks(pane: PaneId): void {
+  for (const [id, ask] of dependencyAsks) {
+    if (ask.pane !== pane) continue;
+    dependencyAsks.delete(id);
+    ask.resolve(undefined);
+  }
+}
+
+/**
+ * The dependency expression of `module`'s image in the pane's tree, once the tree is ready —
+ * read first when nothing has read it: the module found in it as a Code panel that did not come
+ * from the tree finds it (`imageNode`). Nothing where the pane's bytes are no UEFI image, or the
+ * tree has no such module, nothing once `wanted` says it is no longer wanted — asked when the tree
+ * is ready, before the module is looked for, and again on the answer — and nothing when the pane's
+ * tree is closed or replaced meanwhile.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+ * @upstream-differs asked of the worker that holds the tree
+ */
+export async function readCodeDependencies(
+  pane: PaneId,
+  module: CodeImageModule,
+  fileName: string,
+  wanted: () => boolean = () => true
+): Promise<DependencyOutline | undefined> {
+  if (!(await firmwareReady(pane))) return undefined;
+  // The panel may have been given the expression, or gone, while the tree was read.
+  if (!wanted()) return undefined;
+  const held = workers[pane];
+  if (held === undefined) return undefined;
+  dependencyAskId += 1;
+  const id = dependencyAskId;
+  const outline = await new Promise<DependencyOutline | undefined>((resolve) => {
+    dependencyAsks.set(id, { pane, resolve });
+    held.worker.postMessage({ kind: "firmwareCodeDependencies", id, module, fileName });
+  });
+  return wanted() ? outline : undefined;
+}
+
+/** The agent's asks under way, by id, with the pane whose worker was asked. */
+const agentAsks = new Map<
+  number,
+  { readonly pane: PaneId; readonly resolve: (response: AgentUefiResponse) => void }
+>();
 let agentAskId = 0;
 
 /**
@@ -2170,7 +2241,7 @@ export function askUefiAgent(
   agentAskId += 1;
   const id = agentAskId;
   return new Promise((resolve) => {
-    agentAsks.set(id, resolve);
+    agentAsks.set(id, { pane, resolve });
     held.worker.postMessage({ kind: "agentUefi", id, ...request });
   });
 }

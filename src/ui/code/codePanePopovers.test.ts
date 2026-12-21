@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
 import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { CodeExplanation as Explanation } from "@/core/codeAnalysis/codeExplanation";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
 import {
   type AnalysisManifest,
@@ -235,6 +236,87 @@ describe("what a name stands for", () => {
     expect(found === undefined ? undefined : e.slice(found.start, found.start + found.length)).toBe(
       "    EFI_LOAD_ERROR = 0x1,"
     );
+  });
+});
+
+describe("a click on a global", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAClickOnAGlobalSaysWhatItIs
+  it("says what it is, and a Ctrl-click points at its bytes without moving Back", () => {
+    const c = "void F(void)\n{\n  Port = mPort;\n}\n";
+    const json = {
+      script_version: 5,
+      program: { image_base: "0x0" },
+      functions: [
+        {
+          entry: "0x220",
+          name: "F",
+          c,
+          c_spans: [[c.indexOf("mPort"), 5, "global", "0x230"]],
+          instructions: [
+            {
+              address: "0x220",
+              bytes: "66 A1",
+              mnemonic: "MOV",
+              text: "MOV AX,[0x220]",
+              references: [{ to: "0x230", type: "READ" }],
+            },
+          ],
+        },
+      ],
+      symbols: [
+        {
+          address: "0x230",
+          name: "mPort",
+          type: "UINT16",
+          source: "USER_DEFINED",
+          comment: "The port the board's EC answers on. Source: the board's schematic.",
+        },
+      ],
+    };
+    const module = teModule();
+    module[0x78] = 0x56;
+    module[0x79] = 0x57;
+    const artifact = CodeArtifact.fromData(JSON.stringify(json));
+    let selected: { start: number; end: number } | undefined;
+    const view = new CodePaneController(manifest(), CodeModel.withModuleBytes(artifact, module), {
+      selectRange: (range) => {
+        selected = range;
+      },
+    });
+    view.restore(undefined, 0, undefined, true);
+    const at = shownText(view).indexOf("mPort");
+    expect(slices(view, view.explainableInC())).toEqual(["mPort"]);
+    expect(view.clickC(at + 1, false)).toBe(false);
+    const global = view.shownExplanation;
+    expect(global?.subject).toMatchObject({ kind: "global" });
+    expect(global?.value).toBe("0x5756 = 22358");
+    expect(global?.uses).toEqual([]);
+    if (global !== undefined) {
+      expect(explanationFacts(global, CodeModel.withModuleBytes(artifact, module))).toBe(
+        "UINT16 at address 0x78\nIn the image: 0x5756 = 22358"
+      );
+      const words = explanationWords(global);
+      expect(words === undefined ? undefined : Explanation.splitSource(words).source).toBe(
+        "Source: the board's schematic."
+      );
+    }
+    view.closePopover();
+
+    // A double click on a name that explains itself asks it, as a click does — it does not move
+    // to the name's bytes.
+    expect(view.clickC(at + 1, false, { count: 2, dragged: false })).toBe(false);
+    expect(view.shownExplanation?.subject).toMatchObject({ kind: "global" });
+    expect(selected).toBeUndefined();
+    view.closePopover();
+
+    // Ctrl/⌘ is how the global's bytes are asked for: both of a UINT16, not its first.
+    expect(view.clickC(at + 1, true)).toBe(true);
+    expect(selected).toEqual({ start: 0x78, end: 0x7a });
+    // The bytes moved, the code did not: the function on screen is the one the reader was on, no
+    // place was added, and the place the reader stays on keeps no mark of the global's name.
+    expect(view.selectedFunction?.name).toBe("F");
+    expect(view.canGoBack).toBe(false);
+    expect(view.carriedHistory.views.at(-1)?.cMark).toBeUndefined();
   });
 });
 

@@ -122,6 +122,47 @@ describe("the code pane", () => {
     expect(view.state.line).toBe(2);
   });
 
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAPaneTakesOverAnotherPanesHistory
+  it("takes over another pane's history by address", () => {
+    const first = pane(ARTIFACT);
+    first.restore(undefined, 0, undefined, false);
+    first.goTo({ address: new CodeAddress(0x355n) });
+    expect(first.canGoBack).toBe(true);
+    const carried = first.carriedHistory;
+    expect(carried.places.length).toBe(2);
+
+    const second = pane(ARTIFACT);
+    second.restore(first.selectedLocation, undefined, undefined, false);
+    second.adoptHistory(carried);
+    expect(second.canGoBack).toBe(true);
+    second.goBack();
+    expect(second.state.function).toBe(0);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheCarriedHistoryKeepsWhereEachPlaceWasScrolled
+  it("carries each place's mark in the C over to another pane", () => {
+    const first = pane(LINKED);
+    first.restore(undefined, 0, undefined, true);
+    const shown = first.cText();
+    if (shown.kind !== "code") throw new Error("no C");
+    const at = shown.text.indexOf("entry");
+    const call = first
+      .drawnCTokens(shown.tokens)
+      .find((token) => token.start === at && token.link !== undefined);
+    if (call?.link === undefined) throw new Error("no call");
+    first.follow(call.link, false, { start: call.start, length: call.length });
+    const carried = first.carriedHistory;
+
+    const second = pane(LINKED);
+    second.restore(first.selectedLocation, undefined, undefined, true);
+    second.adoptHistory(carried);
+    expect(second.selectedFunction?.name).toBe("entry");
+    second.goBack();
+    expect(second.selectedFunction?.name).toBe("FUN_00000220");
+    // The same C, so the same mark.
+    expect(second.lastFlash).toMatchObject({ kind: "c", range: { start: at, length: 5 } });
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testACallInTheCLeadsToItsFunctionAndBackReturns
   it("follows a call in the C to its function, and Back returns", () => {
     const view = pane(LINKED);

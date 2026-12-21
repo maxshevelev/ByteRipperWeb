@@ -346,6 +346,33 @@ describe("the code index", () => {
     expect(view.state.nodes.nodes[node ?? -1]?.kind).toBe("variable");
   });
 
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneIndexTests.swift#CodePaneIndexTests.testAReaderOnANodeStaysOnItInTheNextReading
+  it("keeps a reader on a node on it in the next reading, Back leading where it led", () => {
+    const view = pane();
+    view.indexNowForTests();
+    const nodes = view.state.nodes;
+    const variables = nodes.nodes.findIndex((node) => node.kind === "variable");
+    view.state.toggleKindExpanded("variable");
+    view.selectFunction(1);
+    view.chooseRow(view.state.rowOfFunction(0) ?? -1);
+    view.chooseRow(view.state.rowOfNode(variables) ?? -1);
+    expect(view.state.node).toBe(variables);
+    const history = view.carriedHistory;
+    const second = indexArtifact("void Off(void)\n{\n  return;\n}\n");
+    view.adoptReading(manifest("b"), CodeModel.withModuleBytes(second, new Uint8Array(0x1000)));
+    view.selectFunction(0);
+    view.adoptHistory(history);
+    view.indexNowForTests(
+      CodeNodes.make([added, ...nodes.nodes], nodes.registerNames, nodes.groups)
+    );
+    const node = view.state.node;
+    expect(node, "still on the node").toBeDefined();
+    expect(view.state.nodes.nodes[node ?? -1]?.name).toBe(nodes.nodes[variables]?.name);
+    view.goBack();
+    expect(view.state.node).toBeUndefined();
+    expect(view.state.function).toBe(0);
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneIndexTests.swift#CodePaneIndexTests.testUsagesOnScreenWaitForTheNextReadingsIndex
   it("lists usages on screen again from the next reading's index", async () => {
     const first = indexArtifact();

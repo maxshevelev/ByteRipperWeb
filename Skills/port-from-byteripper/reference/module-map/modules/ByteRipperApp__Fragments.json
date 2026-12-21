@@ -65,8 +65,7 @@
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.codePane": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "later — the screen is the pane's (`PaneState.code`) until the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
-    "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.openCalls": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
-    "ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#*": "later — a Code panel that did not come from the UEFI tree (one brought back with the workspace) reading its module's dependency expression from the parent dump's tree; one opened from the tree has it (G141)"
+    "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.openCalls": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)"
   },
   "files": {
     "FragmentDock.swift": "src/state/fragmentDock.ts",
@@ -78,6 +77,11 @@
     "PanelContent.swift": [
       "src/state/codeScreen.ts",
       "src/state/workspaceStore.ts"
+    ],
+    "FragmentPanels+Dependencies.swift": [
+      "src/ui/code/CodeScreenView.tsx",
+      "src/state/firmwareStore.ts",
+      "src/workers/firmware.worker.ts"
     ]
   }
 }

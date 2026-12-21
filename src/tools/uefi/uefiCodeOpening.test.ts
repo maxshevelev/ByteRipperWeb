@@ -10,15 +10,20 @@ import {
 } from "@/core/codeAnalysis/models";
 import { ReadOnlyPartCodec } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
+import * as Test from "@/firmware/testing/testImage";
 import { guid, guidBytes, guidText } from "@/firmware/uefi/efiGuid";
 import { DependencyOutline } from "@/tools/dependencyOutline";
+import { agentTreeOver } from "@/tools/uefi/agent/uefiAgentTree";
+import { UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
 import {
   type CodeOpeningNode,
   codeOpeningCodec,
   dependencyOutline,
   ecPartName,
+  imageNode,
   prepareCodeOpening,
   summaryCode,
+  treeDependencyOutline,
   type UEFICodeOpening,
   UEFICodeOpeningError,
 } from "@/tools/uefi/uefiCodeOpening";
@@ -230,5 +235,45 @@ describe("the Code panel's dependency expression", () => {
     expect(await dependencyOutline([0, 1, 0], roots, read, names)).toEqual(DependencyOutline.none);
     // An image in no file has no expression to show.
     expect(await dependencyOutline([0], roots, read, names)).toBeUndefined();
+  });
+});
+
+describe("a Code panel that did not come from the tree", () => {
+  const first = guid("11111111-1111-1111-1111-111111111111");
+  /** A PEIM holding `module` as its TE image, after a dependency expression on `first`. */
+  const image = (module: Uint8Array) => {
+    const peim = Test.sectionedFile({
+      type: 0x06,
+      sections: [
+        Test.section({ type: 0x1b, body: Uint8Array.from([0x02, ...guidBytes(first), 0x08]) }),
+        Test.section({ type: 0x12, body: module }),
+      ],
+    });
+    return Test.image({ volume: Test.volume({ files: [peim] }) });
+  };
+  const moduleOf = (bytes: Uint8Array, node?: string) => {
+    const found = UEFICodeCandidates.module(bytes);
+    if (found === undefined) throw new Error("not a module");
+    return { digest: found.digest, size: bytes.length, source: { document: "dump.bin", node } };
+  };
+
+  // @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.imageNode
+  it("finds its module's image in the parent's tree and reads the file's expression", async () => {
+    const module = teModule();
+    const tree = agentTreeOver(image(module));
+    const node = imageNode(moduleOf(module), tree, "dump.bin");
+    expect(node).toBeDefined();
+    if (node === undefined) return;
+    const outline = await treeDependencyOutline(node, tree);
+    expect(outline?.conditions).toEqual([
+      { kind: "interface", guid: guidText(first), name: undefined },
+    ]);
+  });
+
+  it("finds nothing for a module the tree does not have", () => {
+    const tree = agentTreeOver(image(teModule()));
+    const other = Uint8Array.from(teModule());
+    other[15] = 0x77;
+    expect(imageNode(moduleOf(other), tree, "dump.bin")).toBeUndefined();
   });
 });

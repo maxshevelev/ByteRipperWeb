@@ -29,12 +29,14 @@ import type { UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import type { NameText } from "@/firmware/uefi/uefiNode";
 import type { RebuildCaution } from "@/firmware/uefi/uefiRebuild";
 import type { ConfigRecordPaths } from "@/tools/configRecordPaths";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 import type { EFSFileNames } from "@/tools/efsFileNames";
 import type { MFSFileNames } from "@/tools/mfsFileNames";
 import type { NodeDetail } from "@/tools/toolDetail";
 import type { RowRole } from "@/tools/toolRowMarks";
 import type { VariableRow } from "@/tools/uefi/agent/uefiAgentVariables";
 import type { ChecksumField } from "@/tools/uefi/uefiChecksumCheck";
+import type { CodeImageModule } from "@/tools/uefi/uefiCodeOpening";
 
 /** A job number. Monotonic per worker client; never reused. */
 export type JobId = number;
@@ -743,9 +745,33 @@ export interface FirmwareHeldBytesResponse {
   readonly bytes: number;
 }
 
+/**
+ * The dependency expression of the module an analysis was made from, looked for in the tree: what
+ * a Code panel that did not come by way of the UEFI tree — one brought back with the workspace —
+ * shows in its Interfaces tab. The analysis's module and source as plain data.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+ * @upstream-differs a question to the worker that holds the tree, upstream's tree being in-process
+ */
+export interface FirmwareCodeDependenciesRequest {
+  readonly kind: "firmwareCodeDependencies";
+  readonly id: JobId;
+  readonly module: CodeImageModule;
+  /** The name of the file the tree is of: a source node is a hint only for its own document. */
+  readonly fileName: string;
+}
+
+export interface FirmwareCodeDependenciesResponse {
+  readonly kind: "firmwareCodeDependencies";
+  readonly id: JobId;
+  /** Nothing where the tree has no such module, or it sits in no file. */
+  readonly dependencies?: DependencyOutline | undefined;
+}
+
 export type FirmwareWorkerRequest =
   | AgentUefiRequest
   | FirmwareHeldBytesRequest
+  | FirmwareCodeDependenciesRequest
   | FirmwareOpenRequest
   | SpeakLanguageRequest
   | FirmwareDetailRequest
@@ -1265,6 +1291,7 @@ export interface MeChecksumsResponse {
 export type FirmwareWorkerResponse =
   | AgentUefiResponse
   | FirmwareHeldBytesResponse
+  | FirmwareCodeDependenciesResponse
   | FitEditResponse
   | FitReportResponse
   | FirmwareRootsResponse

@@ -1074,6 +1074,12 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
         if (fn === undefined) continue;
         let text = fn.name === "" ? model.displayAddress(fn.entry) : fn.name;
         title = fn.nameReason;
+        // In the grouped order the hover also says where the review stands: its level, and what
+        // still keeps it from full.
+        // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+        if (grouped) {
+          title = [title, reviewDetail(fn)].filter((each) => each !== undefined).join("\n");
+        }
         // help: panel.code.registry
         // A function the library registry matched says so wherever it is listed.
         const registry = registryDetail(fn);
@@ -1165,6 +1171,8 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
         // A library's type wears its kind's plain sign: its library's badge is on the heading it
         // stands under, a step in as the functions are.
         // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+        // The hover says what keeps the node from full.
+        title = node === undefined ? undefined : nodeDetail(node);
         if (node?.library !== undefined) {
           cell = {
             indent: DISCLOSURE_ROOM + GROUP_MEMBER_INDENT * 2,

@@ -66,6 +66,7 @@ import {
 } from "@/firmware/uefi/uefiNode";
 import { planRebuild, targetForFileRange } from "@/firmware/uefi/uefiRebuild";
 import { installBundledMapsInWorker } from "@/platform/mapData/bundledMaps";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 import { editReport } from "@/tools/fit/agent/fitAgentAnswers";
 import {
   addOrReplaceMicrocode,
@@ -102,6 +103,7 @@ import {
   volumeRevisionOf,
 } from "@/tools/uefi/uefiChecksumCheck";
 import { UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
+import { imageNode, treeDependencyOutline } from "@/tools/uefi/uefiCodeOpening";
 import { type CodeScanIndex, UEFICodeScan } from "@/tools/uefi/uefiCodeScan";
 import { type ContentSearchResult, runContentSearch } from "@/tools/uefi/uefiContentSearch";
 import { hpDMIRowText } from "@/tools/uefi/uefiHPDMIDetail";
@@ -1233,6 +1235,26 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
       case "firmwareHeldBytes":
         post({ kind: "firmwareHeldBytes", id: request.id, bytes: buffers.byteCount });
         return;
+
+      // The dependency expression of an analysed module, for a Code panel that did not come by
+      // way of the tree: the module's image found in it, then its file's expression.
+      // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+      case "firmwareCodeDependencies": {
+        const answer = (dependencies?: DependencyOutline) =>
+          post({ kind: "firmwareCodeDependencies", id: request.id, dependencies });
+        if (reader === undefined) {
+          answer();
+          return;
+        }
+        const tree = agentTreeHere(reader, []);
+        const node = imageNode(request.module, tree, request.fileName);
+        if (node === undefined) {
+          answer();
+          return;
+        }
+        void treeDependencyOutline(node, tree).then(answer, () => answer());
+        return;
+      }
 
       // A question an agent asked of the tree, answered here where the tree is and in English
       // (`Design/PORT_AGENT.md`).

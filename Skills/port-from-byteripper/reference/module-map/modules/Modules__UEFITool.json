@@ -259,7 +259,6 @@
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.isShown": "n/a — a test seam; the popover is rendered while its owner's state holds it",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.popoverDidClose": "n/a — AppKit lets go of the content when the popover closes; React drops the component",
     "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.followHint": "n/a — the link's words are chosen by the table that draws it (`ToolDetail.tsx`), from the target's kind",
-    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.code": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.imageNode": "later — a Code panel that did not come from the UEFI tree (one brought back with the workspace) reading its module's dependency expression from the parent dump's tree; one opened from the tree has it (G141)"
+    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.code": "later — the code-analysis client, desktop shell only (G135–G144)"
   }
 }

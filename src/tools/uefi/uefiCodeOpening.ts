@@ -10,8 +10,11 @@ import {
   operationName,
 } from "@/firmware/uefi/dependencyExpression";
 import { type EFIGUID, guidText } from "@/firmware/uefi/efiGuid";
+import type { NodeID, UEFINode } from "@/firmware/uefi/uefiNode";
 import { DependencyOutline, type DependencyOutlineCondition } from "@/tools/dependencyOutline";
+import { type AgentTree, openEverything, reachable } from "@/tools/uefi/agent/uefiAgentTree";
 import { type CandidateNode, UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
+import { type CodeScanIndex, nodeIDOf, UEFICodeScan } from "@/tools/uefi/uefiCodeScan";
 import {
   codePartName,
   nodeOpen,
@@ -194,6 +197,100 @@ export async function prepareCodeOpening(options: {
     artifact,
     dependencies: await dependencyOutline(node.id, roots, options.read, options.names),
   };
+}
+
+/**
+ * What `imageNode` reads of an analysis: its module's digest, in hex, and size, and where the
+ * analysis says it was made from.
+ *
+ * @upstream-differs upstream's `AnalysisManifest`, as plain data for the worker that holds the tree
+ */
+export interface CodeImageModule {
+  readonly digest: string;
+  readonly size: number;
+  readonly source: { readonly document?: string | undefined; readonly node?: string | undefined };
+}
+
+/** @web-only the part of a manifest `imageNode` reads */
+export function codeImageModule(manifest: AnalysisManifest): CodeImageModule {
+  return {
+    digest: manifest.module.sha256.hex,
+    size: manifest.module.size,
+    source: { document: manifest.source.document, node: manifest.source.node },
+  };
+}
+
+/**
+ * The image node in `tree` whose bytes `module`'s analysis was made from: the node the analysis
+ * names first, when this is its file, then every node the tree has open, then — the last resort
+ * — the tree with every compressed section opened. How a Code panel that did not come from the
+ * tree — one a session brings back — finds its file.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.imageNode
+ * @upstream-differs synchronous, in the worker that holds the tree; every container opened as the
+ * agent's queries open them (`openEverything`)
+ */
+export function imageNode(
+  module: CodeImageModule,
+  tree: AgentTree,
+  fileName: string
+): NodeID | undefined {
+  for (const id of UEFICodeScan.sourceNodeIDs({ manifests: [module] }, fileName)) {
+    reachable(tree, id);
+  }
+  const index: CodeScanIndex<string> = {
+    isEmpty: false,
+    analyzedSizes: new Set([module.size]),
+    newest: (digest) => (digest === module.digest ? digest : undefined),
+  };
+  for (let pass = 0; pass < 2; pass++) {
+    if (pass === 1) openEverything(tree);
+    const readers = tree.spaceReaders;
+    const found = UEFICodeScan.scan(tree.image(), index, {
+      bytesOf: (node) => readers.readerFor(node.space)?.bytes(node.body),
+    });
+    const ids = [...found.keys()].map(nodeIDOf).filter((id): id is NodeID => id !== undefined);
+    ids.sort(comparePaths);
+    const first = ids[0];
+    if (first !== undefined) return first;
+  }
+  return undefined;
+}
+
+/** The order of two paths, lexicographic, as upstream's `lexicographicallyPrecedes`. */
+function comparePaths(left: readonly number[], right: readonly number[]): number {
+  for (let at = 0; at < Math.min(left.length, right.length); at++) {
+    const difference = (left[at] ?? 0) - (right[at] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return left.length - right.length;
+}
+
+/**
+ * The dependency expression of the FFS file holding module image `node` in `tree`, the GUIDs
+ * unnamed; `none` where the file has none, nothing where the image sits in no file.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.dependencyOutline
+ * @upstream-differs the tree's nodes read as `dependencyOutline` reads the panel's, each section's
+ * bytes from its own space
+ */
+export function treeDependencyOutline(
+  node: NodeID,
+  tree: AgentTree
+): Promise<DependencyOutline | undefined> {
+  const view = (one: UEFINode): DependencyNode => ({
+    kind: one.kind,
+    subtype: one.subtype,
+    body: [one.body.start, one.body.end],
+    space: one.space,
+    get children() {
+      return one.children.map(view);
+    },
+  });
+  const readers = tree.spaceReaders;
+  return dependencyOutline(node, tree.roots.map(view), async (space, range) =>
+    readers.readerFor(space)?.bytes({ start: range[0], end: range[1] })
+  );
 }
 
 /** A node of the tree as the dependency expression is looked for in it. */

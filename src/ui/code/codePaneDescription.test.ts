@@ -193,6 +193,22 @@ describe("the module's description", () => {
     expect(view.selectedFunction?.name).toBe("FUN_00000220");
   });
 
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheCarriedHistoryKeepsTheDescriptionOnScreen
+  it("is kept on screen by a carried history, scrolled where it was, when its text comes later", () => {
+    const long = `${SAMPLE}${"\n\nMore words.".repeat(60)}`;
+    const { view: first, scroll } = describedPane();
+    first.setModuleDescription(long);
+    first.showDescription(true);
+    scroll.y = 40;
+    const carried = first.carriedHistory;
+
+    const { view: second } = describedPane();
+    second.adoptHistory(carried);
+    expect(second.showsDescription).toBe(true);
+    second.setModuleDescription(long);
+    expect(second.descriptionScroll).toMatchObject({ kind: "offset", y: 40 });
+  });
+
   // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.takeKeyboard
   it("hands the keyboard to the code a link opened, once it is drawn", () => {
     const { view } = describedPane();

@@ -11,20 +11,27 @@ import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   type CodeScreen,
   codeScreenDependencies,
+  giveCodeScreenDependencies,
   onCodeScreenDependencies,
   readCodeScreenFrom,
   showsCode,
   storedReading,
 } from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
+import { readCodeDependencies } from "@/state/firmwareStore";
 import { showWrapNotice } from "@/state/noticeStore";
 import { setSearchedCode } from "@/state/searchStore";
 import { type PaneId, paneState, setPaneCode, surfaceOf } from "@/state/workspaceStore";
 import { publishZones } from "@/state/zoneStore";
 import { codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
+import { codeImageModule } from "@/tools/uefi/uefiCodeOpening";
 import { CodePane } from "@/ui/code/CodePane";
 import { keptFunctionOrder, keptOnlyOpenWay } from "@/ui/code/codeNavigatorSettings";
-import { CodePaneController, type RevisionChoice } from "@/ui/code/codePaneController";
+import {
+  type CodeHistory,
+  CodePaneController,
+  type RevisionChoice,
+} from "@/ui/code/codePaneController";
 import { CodeRevisionSeen } from "@/ui/code/codeRevisionSeen";
 import { revisionDescription, revisions } from "@/ui/code/codeStoreRevisions";
 
@@ -116,7 +123,45 @@ export function paneFor(
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
   pane.readChipRead(() => chipReadAfterModule(seams.origin));
+  // A Code panel that did not come by way of the UEFI tree — one the workspace brings back —
+  // reads its module's dependency expression from the parent dump's tree.
+  const parent = seams.origin?.parent;
+  if (codeScreenDependencies(screen) === undefined && parent !== undefined) {
+    readDependencies(pane, screen, seams.pane, parent);
+  }
   return pane;
+}
+
+/**
+ * Reads the module's dependency expression from the parent dump's tree once that is ready, so the
+ * Interfaces tab of a Code panel that did not come by way of the tree shows it as one opened from
+ * the tree does. The panel opens at once; the expression follows. A parent with no UEFI image, or
+ * a module the tree does not find, leaves the tab as it is.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+ * @upstream-differs given to the screen the pane draws by then (`giveCodeScreenDependencies`), which
+ * a redraw carries on: the web's redraw draws the pane from its screen
+ */
+function readDependencies(
+  pane: CodePaneController,
+  screen: CodeScreen,
+  shownIn: PaneId,
+  parent: PaneId
+): void {
+  const fileName = paneState(parent)?.file.name ?? "";
+  // Wanted only while the pane has none and is still drawn: asked once the tree is ready, before
+  // the module is looked for in it, and again on the answer.
+  const wanted = () => pane.dependencies === undefined && !pane.isDisposed;
+  void readCodeDependencies(parent, codeImageModule(screen.manifest), fileName, wanted).then(
+    (outline) => {
+      if (outline === undefined || !wanted()) return;
+      const now = paneState(shownIn)?.code;
+      const shown = showsCode(now) && panes.get(now.screen) === pane ? now.screen : screen;
+      giveCodeScreenDependencies(shown, outline);
+      pane.dependencies = outline;
+    },
+    () => undefined
+  );
 }
 
 /**
@@ -336,8 +381,7 @@ function loadRecords(pane: CodePaneController): void {
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis
  * @upstream-differs each screen on screen follows the page's index, where upstream's window
- * follows the store's folder for every screen and panel of its tab; Back and Forward start again
- * with the new reading, a carried history (`adoptHistory`) not being ported
+ * follows the store's folder for every screen and panel of its tab
  */
 export async function codeStoreChanged(pane: PaneId): Promise<void> {
   const held = redrawing.get(pane);
@@ -372,6 +416,8 @@ async function redrawFromStore(pane: PaneId): Promise<void> {
   // The place — the function, the instruction, ASM or C, the lines each function was left at —
   // is taken before the store is asked (`captureCodeScreenState`, `drawAnalysis`).
   const taken = controller.record();
+  // Back and Forward, by address, carried over to the new reading.
+  const history = controller.carriedHistory;
   // Whether the screen is still the one asked for, after the store answered: the pane may have
   // gone, or taken another screen.
   const stillShown = (): boolean => {
@@ -392,7 +438,7 @@ async function redrawFromStore(pane: PaneId): Promise<void> {
   // A tab's screen takes its Search tab as it stands now, not as it stood when the store was
   // asked (`redrawCodeScreen`); a panel's was taken with the place (`drawAnalysis`).
   const kept = isTabPane(pane) ? { ...taken, search: controller.record().search } : taken;
-  redrawCodeScreen(pane, shown, controller, manifest, artifact, kept);
+  redrawCodeScreen(pane, shown, controller, manifest, artifact, kept, history);
 }
 
 /** Whether `pane` is one of the tab's own, whose code screen is the tab's: not a panel's part. */
@@ -414,7 +460,8 @@ function redrawCodeScreen(
   controller: CodePaneController,
   manifest: AnalysisManifest,
   artifact: CodeArtifact,
-  kept: Omit<CodeScreenState, "manifest">
+  kept: Omit<CodeScreenState, "manifest">,
+  history: CodeHistory
 ): void {
   const next: CodeScreen = {
     manifest,
@@ -454,6 +501,7 @@ function redrawCodeScreen(
   controller.restoreComparisons(next.comparisons ?? new Map(), next.newMarks);
   controller.present(next.kept);
   controller.focusSelectedFunction();
+  controller.adoptHistory(history);
 }
 
 /**

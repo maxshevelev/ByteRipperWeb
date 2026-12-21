@@ -197,15 +197,67 @@ export interface CRange {
 export interface CodePlace {
   readonly function: number;
   readonly line: number | undefined;
-  /** The range in the C flashed on the way back, and the function's C it is a range of. */
+  /**
+   * The range in the C flashed on the way back.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.cMark
+   */
   readonly cMark?: CRange | undefined;
+  /**
+   * The function's C the mark is in; a mark into other text is dropped.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.cText
+   */
   readonly cText?: string | undefined;
   /** The node whose C was on screen there; undefined for the function's. */
   readonly node?: number | undefined;
-  /** How far the description was scrolled, when the place is in it; undefined in the code. */
+  /**
+   * How far the description was scrolled, when the place is in it; undefined in the code.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.description
+   */
   readonly description?: number | undefined;
-  /** The link in the description the reader followed from it, which Back flashes. */
+  /**
+   * The link in the description the reader followed from it, which Back flashes.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.descriptionMark
+   */
   readonly descriptionMark?: DescriptionRange | undefined;
+}
+
+/**
+ * How one place in the code was on screen when the reader left it: in the C the call they
+ * followed, and where the description was scrolled and the link followed in it.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition
+ * @upstream-differs no listing's or C's scroll position: the view's (`CodePlace`)
+ */
+export type CodeViewPosition = Pick<
+  CodePlace,
+  "cMark" | "cText" | "description" | "descriptionMark"
+>;
+
+/**
+ * Back and Forward, carried from one Code panel to another drawing the same module — a
+ * republished review, another recipe: each place by address, which one is current, and how each
+ * was on screen.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeHistory
+ */
+export interface CodeHistory {
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeHistory.places */
+  readonly places: readonly CodeLocation[];
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeHistory.index */
+  readonly index: number;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeHistory.views */
+  readonly views: readonly CodeViewPosition[];
+  /**
+   * The node each place showed, as `kind:name`: indices of another artifact's nodes mean nothing
+   * here.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeHistory.nodes
+   */
+  readonly nodes: readonly (string | undefined)[];
 }
 
 /**
@@ -579,6 +631,13 @@ export class CodePaneController {
   /** How far the description was scrolled when last on screen: where it opens again. */
   keptDescriptionScroll = 0;
   /**
+   * Where the description is to be scrolled once its text arrives: a place adopted before the
+   * store answered.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.pendingDescriptionScroll
+   */
+  private pendingDescriptionScroll: number | undefined;
+  /**
    * Where the description is to be scrolled, for the view to do: to an offset, or to a section's
    * heading; a new serial for each ask.
    *
@@ -641,6 +700,11 @@ export class CodePaneController {
   private readonly kept: Omit<CodeScreenState, "manifest">;
   private readonly listeners = new Set<() => void>();
   private disposed = false;
+
+  /** Whether the pane has been let go: what it waits for is let go with it. */
+  get isDisposed(): boolean {
+    return this.disposed;
+  }
   /**
    * Reads the line at the top of the C on screen, counted from zero: the view's, once it is
    * drawn.
@@ -979,8 +1043,6 @@ export class CodePaneController {
    * app reads it from the store after the pane is made, so the code is never kept waiting for it.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setModuleDescription
-   * @upstream-differs no scroll waiting for the text: a history carried from another pane
-   * (`adoptHistory`), which leaves one, is not ported
    */
   setModuleDescription(markdown: string | undefined): void {
     this.description.show(markdown);
@@ -990,6 +1052,11 @@ export class CodePaneController {
     this.hasDescription = (markdown ?? "").trim() !== "";
     if (this.opensOnDescription && this.hasDescription) this.showDescription(true);
     this.opensOnDescription = false;
+    const origin = this.pendingDescriptionScroll;
+    if (origin !== undefined) {
+      this.pendingDescriptionScroll = undefined;
+      this.scrollDescription(origin);
+    }
     this.changed();
   }
 
@@ -2417,6 +2484,125 @@ export class CodePaneController {
   private resetHistory(): void {
     const place = this.currentPlace;
     this.navigation = new CodeNavigationHistory(place === undefined ? [] : [place]);
+  }
+
+  /**
+   * Back and forward by address, where in it the reader is, and how each place was on screen:
+   * what a pane drawing another artifact of the same module — a republished review, another
+   * recipe — takes over with `adoptHistory`.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.carriedHistory
+   */
+  get carriedHistory(): CodeHistory {
+    this.recordCurrentPlace();
+    const places = this.navigation.places;
+    return {
+      places: places.map((place) => ({
+        function: this.artifact.functions[place.function]?.entry,
+        address:
+          place.line === undefined ? undefined : this.model.lines[place.line]?.instruction.address,
+      })),
+      index: this.navigation.index,
+      views: places.map((place) => ({
+        cMark: place.cMark,
+        cText: place.cText,
+        description: place.description,
+        descriptionMark: place.descriptionMark,
+      })),
+      nodes: places.map((place) => {
+        const node = place.node === undefined ? undefined : this.state.nodes.nodes[place.node];
+        return node === undefined ? undefined : CodeNodes.key(node);
+      }),
+    };
+  }
+
+  /**
+   * Takes over another pane's history, place by place, through this artifact's own numbering; a
+   * place this artifact no longer has drops out. The current place stays where `restore` put it.
+   * A place keeps its scroll positions; its mark in the C only while the function's C is the same
+   * text, since a renamed local moves every offset after it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.adoptHistory
+   */
+  adoptHistory(carried: CodeHistory): void {
+    const adopted: CodePlace[] = [];
+    let current = -1;
+    carried.places.forEach((location, position) => {
+      const found = this.model.indices(location);
+      const fn = found.function;
+      if (fn === undefined) return;
+      if (position === carried.index) current = adopted.length;
+      let view: CodeViewPosition = carried.views[position] ?? {};
+      const c = this.model.functions[fn]?.c;
+      if (view.cText !== c) view = { ...view, cMark: undefined, cText: c };
+      // A node this artifact still has keeps its place, by kind and name.
+      const key = carried.nodes[position];
+      const index =
+        key === undefined
+          ? -1
+          : this.state.nodes.nodes.findIndex((node) => CodeNodes.key(node) === key);
+      const node = index < 0 ? undefined : index;
+      // A place in the description is a place of its own beside the C.
+      const previous = adopted.at(-1);
+      if (
+        previous !== undefined &&
+        previous.function === fn &&
+        previous.line === found.line &&
+        previous.node === node &&
+        (previous.description === undefined) === (view.description === undefined)
+      ) {
+        if (position === carried.index) current = adopted.length - 1;
+        return;
+      }
+      adopted.push({ ...view, function: fn, line: found.line, node });
+    });
+    const here = this.currentPlace;
+    const there = adopted[current];
+    if (current < 0 || here === undefined || there === undefined) return;
+    let place: CodePlace = here;
+    // The place on screen stays scrolled as it was in the other pane.
+    if (here.function === there.function) {
+      // A reader on a node stays on it: the place by address gives the function only.
+      let node = here.node;
+      if (there.node !== undefined && here.node === undefined) {
+        this.selectNode(there.node);
+        node = there.node;
+      }
+      place = {
+        ...here,
+        node,
+        cMark: there.cMark,
+        cText: there.cText,
+        description: there.description,
+        descriptionMark: there.descriptionMark,
+      };
+      this.showView(place);
+      const origin = place.description;
+      if (origin !== undefined) {
+        this.showDescription(true);
+        if (this.description.hasDescription) this.scrollDescription(origin);
+        else this.pendingDescriptionScroll = origin;
+      }
+    }
+    adopted[current] = place;
+    this.navigation = new CodeNavigationHistory(adopted, current);
+    this.changed();
+  }
+
+  /**
+   * Shows a place as it was on screen: its mark in the C, while the C is the text it was taken
+   * from.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.show
+   * @upstream-differs the listing's and the C's scroll positions are the view's, which the record's
+   * top lines put back (`present`): a place keeps only its mark
+   */
+  private showView(place: CodePlace): void {
+    const mark = this.cMarkHere(place);
+    if (mark !== undefined) {
+      this.cSelection = mark;
+      this.changed();
+    }
   }
 
   /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.canGoBack */
