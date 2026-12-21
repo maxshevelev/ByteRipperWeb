@@ -31,7 +31,13 @@ export type NavigatorSymbol =
   | "square.and.arrow.up"
   | "magnifyingglass"
   | "bell"
-  | "flowchart";
+  | "flowchart"
+  | "bolt"
+  | "arrow.left.arrow.right"
+  | "memorychip"
+  | "point.3.connected.trianglepath.dotted"
+  | "cable.connector"
+  | "internaldrive";
 
 /**
  * What the square holds.
@@ -61,6 +67,8 @@ export type NavigatorColor =
   | "purple"
   | "indigo"
   | "teal"
+  | "brown"
+  | "ecRam"
   | "type"
   | "register"
   | "global"

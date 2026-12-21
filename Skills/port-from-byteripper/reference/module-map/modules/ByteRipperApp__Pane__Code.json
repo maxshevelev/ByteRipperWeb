@@ -33,8 +33,6 @@
     "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.description": "later — the reader's revisions, descriptions and records (G141)",
     "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode": "later — the reader's revisions, descriptions and records (G141)",
     "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.moduleDescription": "later — the reader's revisions, descriptions and records (G141)",
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.moduleRecords": "later — the reader's revisions, descriptions and records (G141)",
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.registerPins": "later — the reader's revisions, descriptions and records (G141)",
     "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView*": "later — the reader's revisions, descriptions and records (G141)",
     "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testARevisionChangedTheDescriptionWhenItHoldsAnotherOne": "later — tests CodeAnalysisStore.descriptionChanges, which comes with the reader's revisions (G141)",
     "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheReviewAgentsShowWhenTheServerGivesTheirRoles": "later — the Settings ▸ Code Analysis tab's review commands, from the review kit (G143)",
@@ -42,6 +40,7 @@
     "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhenTheReviewAgentsShow": "later — the Settings ▸ Code Analysis tab's review commands (G143)",
     "ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.analysisLocation": "n/a — the toolbars read the page's one view of the shell's client (`codeAnalysisStore`), which a test fills itself",
     "ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.localRoot": "n/a — the shell keeps no store of its own: without a token it reads the copy of the store last read from a server, or nothing (Design/CODE_ANALYSIS_CLIENT.md)",
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.analysisCode": "later — the Code pane's reads of the store, through the IPC bridge (G141)\n(in ByteRipperApp/Pane/Code)"
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.analysisCode": "later — the Code pane's reads of the store, through the IPC bridge (G141)\n(in ByteRipperApp/Pane/Code)",
+    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.registerPins": "later — a GPIO pin's package number from the register registry (M14 8f2, G141)"
   }
 }

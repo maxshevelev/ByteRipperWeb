@@ -14,16 +14,23 @@ import type { CodeList } from "@/ui/code/codeReaderState";
  */
 
 /**
- * A tab of the navigator's switch: one of the reader's lists, or what the module installs, looks
- * up and is notified of.
+ * A tab of the navigator's switch: one of the reader's lists, what the module installs, looks up
+ * and is notified of, the search of every function, or a section of records the profile declares —
+ * its id, the profile's English title (the fallback when the app has no words for the id) and its
+ * SF Symbol.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTabs.swift#CodeNavigatorTab
- * @upstream-differs the record sections come in 8f
  */
 export type CodeNavigatorTab =
   | { readonly kind: "list"; readonly list: CodeList }
   | { readonly kind: "interfaces" }
-  | { readonly kind: "search" };
+  | { readonly kind: "search" }
+  | {
+      readonly kind: "record";
+      readonly id: string;
+      readonly title: string;
+      readonly symbol: string;
+    };
 
 /**
  * The built-in section of the profile a list is.
@@ -38,8 +45,10 @@ const builtInOf: Record<CodeList, BuiltInSection> = {
 };
 
 /**
- * The switch's tabs for a module of `profile`, in the switch's order: the built-in lists the
- * profile shows. A module the profiles do not cover gets every one.
+ * The switch's tabs for a module of `profile`, in the switch's order: the built-in tabs the
+ * profile shows — Functions, Strings, POST, Status, Interfaces — then a tab for each record the
+ * profile adds a section for, in the record's `order`, and Search last. A module the profiles do
+ * not cover, and a UEFI module, get exactly the built-in six.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTabs.swift#CodeNavigatorTab.builtInTabs
  * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTabs.swift#CodeNavigatorTab.tabs
@@ -48,14 +57,39 @@ export function navigatorTabs(profile: AnalysisProfile | undefined): CodeNavigat
   const lists: CodeList[] = ["functions", "strings", "postCodes", "statusCodes"];
   const shows = (section: BuiltInSection) =>
     profile === undefined || AnalysisProfile.shows(profile, section);
+  const added: CodeNavigatorTab[] =
+    profile === undefined
+      ? []
+      : AnalysisProfile.addedPanelRecords(profile).flatMap((record): CodeNavigatorTab[] =>
+          record.panel === undefined
+            ? []
+            : [{ kind: "record", id: record.id, title: record.title, symbol: record.panel.symbol }]
+        );
   return [
     ...lists
       .filter((list) => shows(builtInOf[list]))
       .map((list): CodeNavigatorTab => ({ kind: "list", list })),
     ...(shows("interfaces") ? [{ kind: "interfaces" } as const] : []),
+    ...added,
     // Search stays last, after the profile's own sections.
     ...(shows("search") ? [{ kind: "search" } as const] : []),
   ];
+}
+
+/**
+ * Whether two tabs are the same tab.
+ *
+ * @web-only upstream's enum is `Equatable` by synthesis
+ */
+export function sameTab(a: CodeNavigatorTab, b: CodeNavigatorTab): boolean {
+  switch (a.kind) {
+    case "list":
+      return b.kind === "list" && a.list === b.list;
+    case "record":
+      return b.kind === "record" && a.id === b.id && a.title === b.title && a.symbol === b.symbol;
+    default:
+      return a.kind === b.kind;
+  }
 }
 
 /**

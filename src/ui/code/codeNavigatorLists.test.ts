@@ -9,6 +9,7 @@ import {
   CodeAnalysisSchema,
   SHA256Digest,
 } from "@/core/codeAnalysis/models";
+import { ModuleRecords, moduleRecord, RecordValue } from "@/core/codeAnalysis/moduleRecords";
 import { encodeUtf8 } from "@/core/text/utf";
 import {
   emptyListText,
@@ -24,6 +25,8 @@ import {
   stringText,
 } from "@/ui/code/codeNavigatorLists";
 import { CodePaneController } from "@/ui/code/codePaneController";
+import { CodeRecordSection } from "@/ui/code/codeRecordSection";
+import { CodeRecordSectionState } from "@/ui/code/codeRecordSectionState";
 
 /**
  * The navigator's Strings, POST and Status lists: the switch over them, what a row says, and
@@ -125,14 +128,294 @@ describe("the navigator's switch", () => {
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testAnITEECImageHasItsRecordSectionsInPlaceOfInterfacesAndPOST
-  it("leaves out the lists an ITE EC image's profile hides", () => {
-    const tabs = navigatorTabs(AnalysisProfile.derive("EC", "ite-nds32")).map((tab) =>
-      tab.kind === "list" ? tab.list : tab.kind
-    );
+  it("puts an ITE EC image's record sections in place of Interfaces and POST", () => {
+    const all = navigatorTabs(AnalysisProfile.derive("EC", "ite-nds32"));
+    const tabs = all.map((tab) => (tab.kind === "list" ? tab.list : tab.kind));
     expect(tabs[0]).toBe("functions");
     expect(tabs).not.toContain("strings");
     expect(tabs).not.toContain("statusCodes");
+    // Search stays last.
+    expect(tabs.at(-1)).toBe("search");
     expect(tabs).not.toContain("interfaces");
+    expect(tabs).not.toContain("postCodes");
+    const records = all.slice(1, -1).map((tab) => (tab.kind === "record" ? tab.id : "?"));
+    expect(records).toEqual([
+      "irq_map",
+      "host_commands",
+      "ec_ram",
+      "smbus_peers",
+      "gpio",
+      "eflash_area",
+    ]);
+    expect(all[1]).toEqual({ kind: "record", id: "irq_map", title: "Interrupts", symbol: "bolt" });
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testRecordTitlesAreTheAppsAndAnUnknownIdFallsBack
+  it("titles every record in the app's words, and an unknown id in the profile's", () => {
+    for (const record of AnalysisProfile.catalogue.flatMap((profile) =>
+      AnalysisProfile.addedPanelRecords(profile)
+    )) {
+      expect(CodeRecordSection.title(record.id, "-"), record.id).toBe(record.title);
+    }
+    expect(CodeRecordSection.title("future_kind", "Future kind")).toBe("Future kind");
+  });
+});
+
+describe("the navigator's tabs in the pane", () => {
+  const ecManifest = (): AnalysisManifest => {
+    const base = manifest("EC");
+    return {
+      ...base,
+      module: {
+        ...base.module,
+        ec: {
+          family: "ite-nds32",
+          extent: 16,
+          extentSource: "crt0",
+          sliceSize: 16,
+          rawSHA256: "",
+          masked: [],
+          chipRead: false,
+        },
+      },
+    };
+  };
+  const ecPane = () =>
+    new CodePaneController(
+      ecManifest(),
+      CodeModel.withModuleBytes(CodeArtifact.fromData(JSON.stringify(ARTIFACT)), teModule()),
+      { selectRange: () => undefined }
+    );
+  const words = (view: CodePaneController) =>
+    view.navigatorTabs.map((tab) =>
+      tab.kind === "list" ? tab.list : tab.kind === "record" ? tab.id : tab.kind
+    );
+  const sectionLine = (view: CodePaneController) => {
+    const selected = view.recordPanel.selected;
+    return selected === undefined
+      ? undefined
+      : view.recordPanel.listText({ kind: "row", row: selected });
+  };
+  const pick = (view: CodePaneController, text: string) => {
+    const section = view.recordPanel;
+    const found = section.tableRows.find(
+      (item) => item.kind === "row" && section.listText(item) === text
+    );
+    if (found?.kind !== "row") throw new Error(text);
+    section.choose(found.row);
+  };
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testAUEFIPaneDrawsTodaysSwitch
+  it("draws a UEFI pane's switch as before", () => {
+    const view = pane(ARTIFACT);
+    expect(words(view)).toEqual([
+      "functions",
+      "strings",
+      "postCodes",
+      "statusCodes",
+      "interfaces",
+      "search",
+    ]);
+    expect(view.shownSegment).toBe(0);
+    expect(view.hasRecordSections).toBe(false);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testAnECPaneShowsARecordSectionsHonestEmptyState
+  it("shows an EC pane's record section, honestly empty", () => {
+    const view = ecPane();
+    expect(view.navigatorTabs.length).toBe(8);
+    view.showRecordSection("ec_ram");
+    expect(view.shownRecordSection).toBe("ec_ram");
+    expect(view.shownSegment).toBe(3);
+    expect(view.showsNavigatorTab).toBe(true);
+    expect(view.recordPanel.shownTitle).toBe("EC RAM");
+    expect(view.recordPanel.shownEmptyText).toBe(CodeRecordSectionState.emptyText);
+    // The Search tab takes its place, and the lists come back after.
+    view.showSearchTab(true);
+    expect(view.shownRecordSection).toBeUndefined();
+    view.showSearchTab(false);
+    view.selectList("functions");
+    expect(view.shownSegment).toBe(0);
+    // Interfaces hides a record, and a record hides Interfaces and Search.
+    view.chooseNavigatorTab(1);
+    expect(view.shownRecordSection).toBe("irq_map");
+    view.showInterfacesTab(true);
+    expect(view.shownRecordSection).toBeUndefined();
+    view.showRecordSection("gpio");
+    expect(view.showsInterfacesTab).toBe(false);
+    expect(view.showsSearchTab).toBe(false);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testAnECSwitchNamesItsRecordTabsInWords
+  it("names an EC switch's record tabs in words", () => {
+    const view = ecPane();
+    const tabs = view.navigatorTabs.slice(1, -1);
+    expect(
+      tabs.map((tab) => (tab.kind === "record" ? CodeRecordSection.tabWord(tab.id) : "?"))
+    ).toEqual(["IRQ", "Host", "RAM", "SMBus", "GPIO", "Data"]);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testANewRevisionKeepsTheRecordTabInFront
+  it("keeps the record tab in front through a new revision, with the new rows", () => {
+    const view = ecPane();
+    view.showRecordSection("irq_map");
+    const segment = view.shownSegment;
+    const section = view.recordPanel;
+    const next: AnalysisManifest = {
+      ...view.manifest,
+      reading: { project: "p", rev: 2, records: { irq_map: "complete" } },
+    };
+    view.adoptReading(next, view.model);
+    view.setModuleRecords(
+      new ModuleRecords(
+        new Map([
+          [
+            "irq_map",
+            moduleRecord("complete", { rows: [new Map([["irq", RecordValue.string("4")]])] }),
+          ],
+        ])
+      )
+    );
+    // The tab the reader chose stays.
+    expect(view.shownRecordSection).toBe("irq_map");
+    expect(view.shownSegment).toBe(segment);
+    // The section is not rebuilt.
+    expect(view.recordPanel).toBe(section);
+    expect(view.manifest.reading?.rev).toBe(2);
+    expect(section.shownRows.length).toBe(1);
+  });
+
+  // @web-only the app's read of the rows: a reading the pane has left is let go
+  it("reads the records for the reading on screen only", async () => {
+    const view = ecPane();
+    let answer: (records: ModuleRecords | undefined) => void = () => undefined;
+    view.loadModuleRecords(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    view.adoptReading({ ...view.manifest }, view.model);
+    answer(
+      new ModuleRecords(
+        new Map([
+          [
+            "gpio",
+            moduleRecord("complete", { rows: [new Map([["pin", RecordValue.string("GPA3")]])] }),
+          ],
+        ])
+      )
+    );
+    await Promise.resolve();
+    view.showRecordSection("gpio");
+    expect(view.recordPanel.shownRows.length).toBe(0);
+
+    view.loadModuleRecords(
+      async () =>
+        new ModuleRecords(
+          new Map([
+            [
+              "gpio",
+              moduleRecord("complete", { rows: [new Map([["pin", RecordValue.string("GPA3")]])] }),
+            ],
+          ])
+        )
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(view.recordPanel.shownRows.length).toBe(1);
+
+    // A UEFI pane has no record tables to read.
+    let asked = false;
+    pane(ARTIFACT).loadModuleRecords(async () => {
+      asked = true;
+      return undefined;
+    });
+    expect(asked).toBe(false);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testEachTabKeepsItsSelectionAcrossSwitches
+  it("keeps each tab's selection across switches", () => {
+    const view = ecPane();
+    const row = (entries: [string, string][]) =>
+      new Map(entries.map(([key, value]) => [key, RecordValue.string(value)]));
+    view.setModuleRecords(
+      new ModuleRecords(
+        new Map([
+          [
+            "irq_map",
+            moduleRecord("complete", {
+              rows: [
+                row([
+                  ["irq", "4"],
+                  ["purpose", "tick"],
+                ]),
+                row([
+                  ["irq", "5"],
+                  ["purpose", "kbc"],
+                ]),
+              ],
+            }),
+          ],
+          [
+            "gpio",
+            moduleRecord("complete", {
+              rows: [
+                row([
+                  ["pin", "GPA3"],
+                  ["function", "LED"],
+                ]),
+                row([
+                  ["pin", "GPJ5"],
+                  ["function", "Lid"],
+                ]),
+              ],
+            }),
+          ],
+        ])
+      )
+    );
+    view.selectFunction(0);
+    const chosen = view.selectedFunction;
+    view.showRecordSection("irq_map");
+    pick(view, "IRQ 5  kbc");
+    view.showRecordSection("gpio");
+    pick(view, "GPJ5  Lid");
+    view.showRecordSection(undefined);
+    view.selectList("functions");
+    expect(view.selectedFunction).toBe(chosen);
+    view.showRecordSection("irq_map");
+    expect(sectionLine(view)).toBe("IRQ 5  kbc");
+    view.showRecordSection("gpio");
+    expect(sectionLine(view)).toBe("GPJ5  Lid");
+    // Its details too.
+    expect(view.recordPanel.shownDetails.length).toBeGreaterThan(0);
+    view.showRecordSection(undefined);
+    expect(view.selectedFunction).toBe(chosen);
+    view.showRecordSection("irq_map");
+    expect(sectionLine(view)).toBe("IRQ 5  kbc");
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorTabsTests.swift#CodeNavigatorTabsTests.testTheFunctionsListIsHiddenUnderEveryTab
+  it("hides the functions list under every tab", () => {
+    const view = ecPane();
+    expect(view.showsNavigatorTab).toBe(false);
+    view.showRecordSection("irq_map");
+    expect(view.showsNavigatorTab).toBe(true);
+    view.showSearchTab(true);
+    expect(view.showsNavigatorTab).toBe(true);
+    view.showSearchTab(false);
+    // Back to the list.
+    expect(view.showsNavigatorTab).toBe(false);
+    view.showRecordSection("gpio");
+    expect(view.showsNavigatorTab).toBe(true);
+    view.showRecordSection(undefined);
+    expect(view.showsNavigatorTab).toBe(false);
+
+    const uefi = pane(ARTIFACT);
+    uefi.showInterfacesTab(true);
+    expect(uefi.showsNavigatorTab).toBe(true);
+    uefi.showInterfacesTab(false);
+    expect(uefi.showsNavigatorTab).toBe(false);
   });
 });
 

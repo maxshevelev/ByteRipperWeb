@@ -843,6 +843,17 @@ export interface ListedField extends DetailField {
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldList.Field.help
    */
   readonly help?: FieldHelp | undefined;
+  /**
+   * The places the value names, each a link in the value: its words, and what following it does,
+   * `linkSeparator` between them. The value's text is still what a copy takes.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldList.link
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldList.onLink
+   * @upstream-differs each link carries what it does, where upstream's run carries a target the
+   * list hands to `onLink`
+   */
+  readonly links?: readonly { readonly title: string; readonly follow: () => void }[] | undefined;
+  readonly linkSeparator?: string | undefined;
 }
 
 /**
@@ -924,7 +935,7 @@ export function DetailFields({
             }
           >
             {one.tone === "good" && one.muted !== true ? <DoneMark /> : null}
-            {one.value}
+            {one.links === undefined ? one.value : <FieldLinks field={one} />}
             {
               // What the verdict was read from, in brackets, in the ordinary weight and colour.
               one.evidence === undefined || one.evidence === "" ? null : (
@@ -944,6 +955,29 @@ export function DetailFields({
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * A value made of links: each place in the link colour, a click on it following it, the separator
+ * between them — a line break for a list of rows.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldList.link
+ */
+function FieldLinks({ field }: { readonly field: ListedField }) {
+  const separator = field.linkSeparator ?? ", ";
+  return (
+    <>
+      {(field.links ?? []).map((link, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a link is its place in the value
+        <span key={at}>
+          {at === 0 ? null : separator === "\n" ? <br /> : separator}
+          <button type="button" className="tool-detail-link" onClick={link.follow}>
+            {link.title}
+          </button>
+        </span>
+      ))}
+    </>
   );
 }
 

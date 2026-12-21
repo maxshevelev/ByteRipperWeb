@@ -8333,6 +8333,8 @@ body[data-pulling-panel] * {
   --nav-color-purple: var(--nav-mark-purple);
   --nav-color-indigo: var(--nav-mark-indigo);
   --nav-color-teal: var(--nav-mark-teal);
+  --nav-color-brown: var(--nav-mark-brown);
+  --nav-color-ecRam: var(--nav-mark-ec-ram);
   --nav-color-type: var(--code-type);
   --nav-color-register: var(--code-register);
   --nav-color-global: var(--code-global);
@@ -8699,6 +8701,171 @@ body[data-pulling-panel] * {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A record section (`CodeRecordSectionView`): the line with the record's name and status, the
+   rows over the selected row's details, and the filter at the foot. */
+.code-records {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.code-records-legend {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 8px 6px;
+}
+
+.code-records-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: default;
+}
+
+.code-records-name {
+  font-weight: 600;
+}
+
+.code-records-status {
+  color: var(--text-muted);
+}
+
+.code-records-info {
+  flex: none;
+  display: inline-flex;
+}
+
+.code-records-split {
+  min-height: 0;
+}
+
+.code-records-list {
+  grid-area: a;
+  display: grid;
+  min-height: 0;
+}
+
+/* A row's line: the key in the code font, its tag in bold orange and its mark in grey, then the
+   label in one column past the widest key. */
+.code-record-line {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.code-record-line[data-inference] {
+  font-style: italic;
+}
+
+.code-record-key {
+  flex: none;
+  min-width: var(--record-key-width, auto);
+  padding-right: 8px;
+  box-sizing: border-box;
+}
+
+.code-record-code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.code-record-tag {
+  font-size: 10px;
+  font-weight: 700;
+  font-style: normal;
+  color: var(--nav-mark-orange);
+}
+
+.code-record-mark-glyph {
+  width: 10px;
+  height: 10px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.4;
+}
+
+.code-record-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On the selection's fill the tag and the mark take the selection's text colour. */
+.code-nav-row[data-selected] .code-record-tag {
+  color: inherit;
+}
+
+.code-nav-row[data-selected] .code-record-mark-glyph {
+  stroke: currentColor;
+}
+
+/* The warning over what the review has not checked: an orange triangle, a white sign in it. */
+.code-records-open-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.code-records-warning {
+  width: 1.1em;
+  height: 1.1em;
+  fill: var(--nav-mark-orange);
+}
+
+.code-records-warning [data-ink] {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* An SMBus device's commands under the details' fields. */
+.code-records-table {
+  margin-top: 8px;
+}
+
+.code-records-table-name {
+  margin: 0 0 2px;
+  color: var(--text-muted);
+}
+
+.code-records-grid {
+  display: grid;
+  column-gap: 8px;
+  row-gap: 2px;
+  justify-content: start;
+  user-select: text;
+}
+
+.code-records-grid > [data-code] {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* A record's tab with no word of its own: the profile's glyph. */
+.code-lists-symbol {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* The Search tab: the query controls, the places to look in, the line between rules saying what

@@ -27,7 +27,9 @@ import {
   type NavigatorColumn,
   type NavigatorRowModel,
   type NavigatorSelectionStyle,
+  NavigatorSymbolGlyph,
 } from "@/ui/code/CodeNavigatorTable";
+import { CodeRecordPanel } from "@/ui/code/CodeRecordPanel";
 import { CodeSearchPanel } from "@/ui/code/CodeSearchPanel";
 import { Segments } from "@/ui/code/CodeSegments";
 import {
@@ -71,6 +73,8 @@ import {
   type LibrarySection,
   rowKey,
 } from "@/ui/code/codeReaderState";
+import { CodeRecordSection } from "@/ui/code/codeRecordSection";
+import { recordSymbol } from "@/ui/code/codeRecordSectionState";
 import {
   type CodeMark,
   type CodeSegment,
@@ -476,6 +480,8 @@ function CodeNavigator({
         <CodeSearchPanel controller={controller} version={version} />
       ) : controller.showsInterfacesTab ? (
         <CodeInterfacesPanel controller={controller} version={version} />
+      ) : controller.shownRecordSection !== undefined ? (
+        <CodeRecordPanel controller={controller} version={version} />
       ) : (
         // help: panel.code.lists
         <CodeNavigatorTable
@@ -517,11 +523,7 @@ function CodeNavigator({
       {/* The filter bar goes while a tab stands over the lists. */}
       <div
         className="code-navigator-foot"
-        style={
-          controller.showsInterfacesTab || controller.showsSearchTab
-            ? { display: "none" }
-            : undefined
-        }
+        style={controller.showsNavigatorTab ? { display: "none" } : undefined}
       >
         <input
           type="search"
@@ -945,20 +947,25 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
 }
 
 /**
- * The switch over the navigator: one segment per list the module's profile shows.
+ * The switch over the navigator: one segment per tab the module's profile shows — a list's word,
+ * Interfaces' and Search's glyphs, a record's short word, or the profile's glyph for a record the
+ * app has no word for, its full name on the pointer.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.configureListSegments
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.segmentLabels
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.listChanged
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.segment
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.shownSegment
  */
 function NavigatorSwitch({ controller }: { readonly controller: CodePaneController }) {
   const tabs = controller.navigatorTabs;
+  const shown = controller.shownSegment;
   return (
     <div className="code-lists" role="tablist">
-      {tabs.map((tab) => {
+      {tabs.map((tab, index) => {
+        const chosen = index === shown;
+        const choose = () => controller.chooseNavigatorTab(index);
         if (tab.kind === "interfaces") {
-          const chosen = controller.showsInterfacesTab;
           return (
             // help: panel.code.interfaces
             <button
@@ -970,14 +977,13 @@ function NavigatorSwitch({ controller }: { readonly controller: CodePaneControll
               aria-label={L("Interfaces")}
               title={L("Interfaces: what the module installs, looks up and is notified of")}
               data-chosen={chosen ? "" : undefined}
-              onClick={() => controller.showInterfacesTab(true)}
+              onClick={choose}
             >
               <InterfacesGlyph />
             </button>
           );
         }
         if (tab.kind === "search") {
-          const chosen = controller.showsSearchTab;
           return (
             // help: panel.code.search-all
             // The Search tab is a glyph, not a word: the four lists keep their room.
@@ -990,16 +996,38 @@ function NavigatorSwitch({ controller }: { readonly controller: CodePaneControll
               aria-label={L("Find in All Functions")}
               title={L("Find in All Functions")}
               data-chosen={chosen ? "" : undefined}
-              onClick={() => controller.chooseSearchTab()}
+              onClick={choose}
             >
               <SearchGlyph />
             </button>
           );
         }
-        const chosen =
-          !controller.showsInterfacesTab &&
-          !controller.showsSearchTab &&
-          controller.state.list === tab.list;
+        if (tab.kind === "record") {
+          // help: panel.code.record-sections
+          // A record's tab is a short word, as the lists are; the profile's glyph only for a
+          // record the app has no word for.
+          const word = CodeRecordSection.tabWord(tab.id);
+          const symbol = recordSymbol(tab.symbol);
+          const title = CodeRecordSection.title(tab.id, tab.title);
+          return (
+            <button
+              key={`record:${tab.id}`}
+              type="button"
+              role="tab"
+              className={word === undefined ? "code-lists-glyph" : undefined}
+              aria-selected={chosen}
+              aria-label={word === undefined ? title : undefined}
+              title={title}
+              data-chosen={chosen ? "" : undefined}
+              onClick={choose}
+            >
+              {word ??
+                (symbol === undefined ? null : (
+                  <NavigatorSymbolGlyph symbol={symbol} className="code-lists-symbol" />
+                ))}
+            </button>
+          );
+        }
         return (
           <button
             key={tab.list}
@@ -1007,11 +1035,7 @@ function NavigatorSwitch({ controller }: { readonly controller: CodePaneControll
             role="tab"
             aria-selected={chosen}
             data-chosen={chosen ? "" : undefined}
-            onClick={() => {
-              controller.showInterfacesTab(false);
-              controller.showSearchTab(false);
-              controller.selectList(tab.list);
-            }}
+            onClick={choose}
           >
             {segmentLabel(tab.list)}
           </button>

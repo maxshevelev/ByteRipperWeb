@@ -5,6 +5,46 @@
   ],
   "status": "in-progress",
   "note": [
-    "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
-  ]
+    "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). In progress: the pane, the navigator's lists and tabs, find, the popovers, the Search tab, usages and definitions, and the EC record sections (G141 8a–8f1); what is left is in Design/GAPS.md, G141."
+  ],
+  "unported": {
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.setRuntime": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.runtimeValue": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.runtime": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.inThisDumpTitle": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.dumpMeaningTitle": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.addEventLog": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.followLink": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.fieldHelpPopover": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.shownEventLog": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.shownEvents": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#DetailsLink": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodePaneView+Records.swift#CodePaneView.setChipRead": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testAChipReadsValuesStandInTheFlashAreaRows": "later — the chip read's run-time data in the flash area rows, and the event log (M14 8f3, G141)",
+    "Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setRegisterPins": "later — a GPIO pin's package number from the register registry (M14 8f2, G141)",
+    "Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.onPin": "later — the explanation's link from a register's pin to its GPIO row (M14 8f2, G141)",
+    "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testRenderPictures": "n/a — writes AppKit renders to a folder for a person to look at; the browser is looked at in the browser",
+    "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testTheColumnAndItsLinesGrowWithThePanel": "n/a — an NSTableView's column, frames and fonts: the browser lays the one-column list out itself",
+    "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testItFitsTheNarrowestNavigatorWithNoSidewaysScroll": "n/a — an NSTableView's column, frames and fonts: the browser lays the one-column list out itself",
+    "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testAFontStaysAsABranchClosesAndOpens": "n/a — an NSTableView's column, frames and fonts: the browser lays the one-column list out itself",
+    "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testASelectedRowInvertsItsTagAndMark": "n/a — an NSTableCellView's background style; the selected row's colour is a CSS rule here",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.cell": "n/a — a test's reach into the outline's cell view; the panel's cells are the models `rowCell` and `groupCell` make, which the tests read",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.details": "n/a — the AppKit detail scroll; the details are `CodeRecordSectionState.details`, drawn by ToolDetail",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.tableScroll": "n/a — the outline's scroll view; the tree scrolls itself (`CodeNavigatorTree`)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.usagesItem": "n/a — an NSMenuItem kept to hide; the row menu is built when it opens, with Show Usages only where `offersUsages` says",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#DetailsLink*": "later — the event log's links come with the chip read's run-time data (8f3)",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#RecordGroupCell*": "n/a — an AppKit cell; a branch's row is the cell model `groupCell` in CodeRecordPanel.tsx",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#RecordRowCell*": "n/a — an AppKit cell; a row's line is the cell model `rowCell` in CodeRecordPanel.tsx",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#RecordGroupItem*": "n/a — the outline's item object; a branch is `CodeRecordGroup` in the state's `listItems`",
+    "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#RecordRowItem*": "n/a — the outline's item object; a row is its `RecordRow` in the state's `listItems`"
+  },
+  "files": {
+    "Sources/CodeView/CodeRecordSection.swift": "src/ui/code/codeRecordSection.ts",
+    "Sources/CodeView/CodeRecordSectionView.swift": [
+      "src/ui/code/codeRecordSectionState.ts",
+      "src/ui/code/CodeRecordPanel.tsx"
+    ],
+    "Tests/CodeViewTests/CodeRecordSectionTests.swift": "src/ui/code/codeRecordSection.test.ts",
+    "Tests/CodeViewTests/CodeRecordSectionViewTests.swift": "src/ui/code/codeRecordSectionState.test.ts"
+  }
 }

@@ -16,7 +16,7 @@ import {
   widthOfType,
 } from "@/core/codeAnalysis/codeExplanation";
 import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
-import { CodeLocation } from "@/core/codeAnalysis/codeLocation";
+import { CodeLocation, placeText } from "@/core/codeAnalysis/codeLocation";
 import type { CodeModel, ModuleRange } from "@/core/codeAnalysis/codeModel";
 import { type CodeNode, CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import {
@@ -39,6 +39,7 @@ import {
 } from "@/core/codeAnalysis/codeUsages";
 import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
+import type { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
 import type { FindRange, SearchDirection } from "@/core/find/findContent";
 import {
   type TextCorpusResult,
@@ -60,7 +61,7 @@ import {
   symbolOf,
   symbolRanges,
 } from "@/ui/code/codeNavigationRules";
-import { type CodeNavigatorTab, navigatorTabs } from "@/ui/code/codeNavigatorLists";
+import { type CodeNavigatorTab, navigatorTabs, sameTab } from "@/ui/code/codeNavigatorLists";
 import {
   CodeNavigatorIcon,
   functionMark,
@@ -72,6 +73,7 @@ import {
   type FunctionOrder,
   FunctionRow,
 } from "@/ui/code/codeReaderState";
+import { CodeRecordSectionState } from "@/ui/code/codeRecordSectionState";
 import { CodeSearchResult } from "@/ui/code/codeSearchResult";
 
 /**
@@ -389,6 +391,15 @@ export class CodePaneController {
     this.readSelectedFunction();
     this.finder.onAppearanceChanged = () => this.changed();
     this.finder.onFilled = () => this.changed();
+    // A record section's tab stands where the lists do.
+    // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.build
+    const records = this.recordPanel;
+    records.onOpenAddress = (address) => this.openInterfaceAddress(address);
+    records.onShowRecord = (id) => this.showRecordSection(id);
+    records.onShowUsages = (address, width, name) => this.showUsagesOfDataAt(address, width, name);
+    records.placeText = (address) => placeText(this.artifact, address);
+    records.setRecords(undefined, manifest.reading?.records, deriveProfile(manifest.module));
+    records.onChange = () => this.changed();
   }
 
   get model(): CodeModel {
@@ -531,7 +542,17 @@ export class CodePaneController {
    */
   adoptReading(manifest: AnalysisManifest, model: CodeModel): void {
     this.readingGeneration += 1;
+    const before = this.navigatorTabs;
     this.manifest = manifest;
+    const tabs = this.navigatorTabs;
+    if (tabs.length !== before.length || tabs.some((tab, at) => !sameTab(tab, before[at] ?? tab))) {
+      this.showRecordSection(undefined);
+      if (this.showsInterfacesTab && this.segmentOf({ kind: "interfaces" }) === undefined) {
+        this.showInterfacesTab(false);
+      }
+    }
+    // Another revision's rows are read again (`setModuleRecords`).
+    this.setModuleRecords(undefined);
     this.state = this.state.carried(model);
     this.functionsBeingRead = new Set();
     this.functionsNotRead = new Set();
@@ -714,9 +735,166 @@ export class CodePaneController {
       this.showsSearchTab = false;
       this.changed();
     }
+    if (shows && this.shownRecordSection !== undefined) {
+      this.shownRecordSection = undefined;
+      this.changed();
+    }
     if (this.showsInterfacesTab === shows) return;
     this.showsInterfacesTab = shows;
     this.changed();
+  }
+
+  // MARK: - Record sections
+
+  /**
+   * A record section's tab: the records of one kind the profile declares.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.recordPanel
+   */
+  readonly recordPanel = new CodeRecordSectionState();
+
+  /**
+   * The record section in front of the lists, undefined when none is.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.shownRecordSection
+   */
+  shownRecordSection: string | undefined;
+
+  /**
+   * Whether a tab stands over the lists: Search, Interfaces or a record.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showsNavigatorTab
+   */
+  get showsNavigatorTab(): boolean {
+    return this.showsSearchTab || this.showsInterfacesTab || this.shownRecordSection !== undefined;
+  }
+
+  /**
+   * The segment of `tab` in the switch, undefined when the profile leaves it out.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.segment
+   */
+  segmentOf(tab: CodeNavigatorTab): number | undefined {
+    const at = this.navigatorTabs.findIndex((each) => sameTab(each, tab));
+    return at < 0 ? undefined : at;
+  }
+
+  /** The segment of a record section's tab. */
+  private segmentOfRecord(id: string): number | undefined {
+    const at = this.navigatorTabs.findIndex((each) => each.kind === "record" && each.id === id);
+    return at < 0 ? undefined : at;
+  }
+
+  /**
+   * The segment of the tab in front, -1 when its tab is not in the switch.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.shownSegment
+   */
+  get shownSegment(): number {
+    const segment = this.showsSearchTab
+      ? this.segmentOf({ kind: "search" })
+      : this.showsInterfacesTab
+        ? this.segmentOf({ kind: "interfaces" })
+        : this.shownRecordSection !== undefined
+          ? this.segmentOfRecord(this.shownRecordSection)
+          : this.segmentOf({ kind: "list", list: this.state.list });
+    return segment ?? -1;
+  }
+
+  /**
+   * A segment of the switch chosen: its tab in front.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.listChanged
+   */
+  chooseNavigatorTab(index: number): void {
+    const tab = this.navigatorTabs[index];
+    if (tab === undefined) return;
+    switch (tab.kind) {
+      case "search":
+        // The tab is chosen to search: the keyboard goes to its field.
+        this.chooseSearchTab();
+        return;
+      case "interfaces":
+        this.showInterfacesTab(true);
+        return;
+      case "record":
+        this.showRecordSection(tab.id);
+        return;
+      case "list":
+        this.showSearchTab(false);
+        this.showInterfacesTab(false);
+        this.showRecordSection(undefined);
+        this.selectList(tab.list);
+        return;
+    }
+  }
+
+  /**
+   * Whether the module's profile gives the navigator record sections: only then has the review
+   * document rows worth reading.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.hasRecordSections
+   */
+  get hasRecordSections(): boolean {
+    return this.navigatorTabs.some((tab) => tab.kind === "record");
+  }
+
+  /**
+   * The records of the revision on screen, read from its review document: the rows of each record
+   * section. The app reads them after the pane is made, as it does the description; until then the
+   * sections show the manifest's statuses.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setModuleRecords
+   */
+  setModuleRecords(records: ModuleRecords | undefined): void {
+    if (!this.hasRecordSections && records !== undefined) return;
+    this.recordPanel.setRecords(
+      records,
+      this.manifest.reading?.records,
+      deriveProfile(this.manifest.module)
+    );
+  }
+
+  /**
+   * Puts a record section's tab in front of the lists — undefined puts the lists back.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showRecordSection
+   */
+  showRecordSection(id: string | undefined): void {
+    if (id !== undefined) {
+      const at = this.segmentOfRecord(id);
+      const tab = at === undefined ? undefined : this.navigatorTabs[at];
+      if (tab?.kind !== "record") return;
+      this.showsSearchTab = false;
+      this.showsInterfacesTab = false;
+      this.recordPanel.show(id, tab.title);
+    }
+    this.shownRecordSection = id;
+    this.changed();
+  }
+
+  /**
+   * Reads the rows of the record sections from the same revision's review document, after the
+   * pane is made; only a profile with record tables has any to show. An answer for a reading the
+   * pane has since left is let go.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView.loadModuleDescription
+   * @upstream-differs the records half alone: the description comes with 8g, the register
+   * registry's pins with 8f2
+   */
+  loadModuleRecords(
+    read: (manifest: AnalysisManifest) => Promise<ModuleRecords | undefined>
+  ): void {
+    if (!this.hasRecordSections) return;
+    const manifest = this.manifest;
+    const generation = this.readingGeneration;
+    void read(manifest).then(
+      (records) => {
+        if (this.disposed || this.readingGeneration !== generation) return;
+        this.setModuleRecords(records);
+      },
+      () => undefined
+    );
   }
 
   private dependenciesShown: DependencyOutline | undefined;
@@ -3185,6 +3363,10 @@ export class CodePaneController {
    */
   showSearchTab(shows: boolean): void {
     if (shows) this.showsInterfacesTab = false;
+    if (shows && this.shownRecordSection !== undefined) {
+      this.shownRecordSection = undefined;
+      this.changed();
+    }
     if (this.showsSearchTab === shows) return;
     this.showsSearchTab = shows;
     this.changed();

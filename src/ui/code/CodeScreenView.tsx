@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
+import type { AnalysisManifest } from "@/core/codeAnalysis/models";
+import { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   type CodeScreen,
@@ -96,8 +98,27 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
   // The reading's code index, which the store made: read as soon as the reading is open.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
   pane.indexSource = codeAnalyses().codeIndex;
+  // The rows of the record sections, from the reading's review document.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  pane.loadModuleRecords(moduleRecords);
   panes.set(screen, pane);
   return pane;
+}
+
+/**
+ * The records of the review document the manifest's reading names; undefined when it names none,
+ * or the document cannot be read.
+ *
+ * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.moduleRecords
+ */
+async function moduleRecords(manifest: AnalysisManifest): Promise<ModuleRecords | undefined> {
+  const digest = manifest.reading?.review;
+  if (digest === undefined) return undefined;
+  try {
+    return ModuleRecords.of(await codeAnalyses().object(digest));
+  } catch {
+    return undefined;
+  }
 }
 
 /**

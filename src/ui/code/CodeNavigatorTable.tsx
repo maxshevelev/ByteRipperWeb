@@ -129,10 +129,21 @@ export function CodeNavigatorMark({ mark }: { readonly mark: NavigatorMarkSpec }
  *
  * @upstream-differs a browser has no SF Symbols: an inline drawing, stroked in the mark's ink
  */
-function NavigatorSymbolGlyph({ symbol }: { readonly symbol: NavigatorSymbol }) {
+export function NavigatorSymbolGlyph({
+  symbol,
+  className,
+}: {
+  readonly symbol: NavigatorSymbol;
+  readonly className?: string | undefined;
+}) {
   const filled = symbol === "folder.fill" || symbol === "questionmark.folder.fill";
   return (
-    <svg viewBox="0 0 12 12" aria-hidden="true" data-filled={filled ? "" : undefined}>
+    <svg
+      className={className}
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+      data-filled={filled ? "" : undefined}
+    >
       {symbolPath(symbol)}
     </svg>
   );
@@ -188,6 +199,25 @@ function symbolPath(symbol: NavigatorSymbol): ReactNode {
       return (
         <path d="M4 1.5h4v2.5H4zM6 4v2M2 6h8M2 6v2M10 6v2M0.8 8h2.4v2.5H0.8zM8.8 8h2.4v2.5H8.8z" />
       );
+    case "bolt":
+      return <path d="M6.8 1.2 2.8 6.6h3l-.6 4.2 4-5.4h-3Z" />;
+    case "arrow.left.arrow.right":
+      return <path d="M1.5 4h8.5M8 2l2 2-2 2M10.5 8H2M4 6 2 8l2 2" />;
+    case "memorychip":
+      return <path d="M3 2.5h6v7H3ZM1.2 4h1.8M1.2 6h1.8M1.2 8h1.8M9 4h1.8M9 6h1.8M9 8h1.8" />;
+    case "point.3.connected.trianglepath.dotted":
+      return (
+        <>
+          <circle cx="6" cy="2.4" r="1.2" />
+          <circle cx="2.4" cy="9.2" r="1.2" />
+          <circle cx="9.6" cy="9.2" r="1.2" />
+          <path d="M5.4 3.5 3 8.1M6.6 3.5 9 8.1M3.7 9.2h4.6" strokeDasharray="1 1" />
+        </>
+      );
+    case "cable.connector":
+      return <path d="M3.5 1.5h5v4.5h-5ZM4.8 1.5V0.6M7.2 1.5V0.6M6 6v5" />;
+    case "internaldrive":
+      return <path d="M1.5 3.5h9v5h-9ZM1.5 6h9M8.4 7.3h.6" />;
   }
 }
 
@@ -467,11 +497,17 @@ export function CodeNavigatorTree({
   open,
   onOpenChange,
   label,
+  onOtherKey,
+  keyTable = false,
 }: {
   readonly roots: readonly NavigatorTreeNode[];
   readonly open: ReadonlySet<string>;
   readonly onOpenChange: (open: Set<string>, node: NavigatorTreeNode) => void;
   readonly label: string;
+  /** A key the tree does not answer itself, as Space for the large details: whether it was taken. */
+  readonly onOtherKey?: ((event: React.KeyboardEvent<HTMLDivElement>) => boolean) | undefined;
+  /** Whether the tree is the table its panel's details belong to (`data-key-table`). */
+  readonly keyTable?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -510,7 +546,7 @@ export function CodeNavigatorTree({
    * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTreePanel.swift#CodeNavigatorTreePanel.outlineViewSelectionDidChange
    * @upstream-differs AppKit's outline answers the keys itself; here the tree does
    */
-  const onKeyDown = (event: React.KeyboardEvent) => {
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const here = shown.findIndex((row) => row.selected === true);
     const choose = (at: number) => {
@@ -541,7 +577,7 @@ export function CodeNavigatorTree({
         else if (place.parent !== undefined) choose(place.parent);
         break;
       default:
-        return;
+        if (onOtherKey?.(event) !== true) return;
     }
     event.preventDefault();
   };
@@ -553,6 +589,7 @@ export function CodeNavigatorTree({
         role="tree"
         aria-label={label}
         tabIndex={0}
+        data-key-table={keyTable ? "" : undefined}
         onKeyDown={onKeyDown}
       >
         {shown.map((row) => (
