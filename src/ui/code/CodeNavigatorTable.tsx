@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
 } from "react";
+import { useCodeFonts } from "@/ui/code/codeFonts";
 import type { NavigatorMarkSpec, NavigatorSymbol } from "@/ui/code/codeNavigatorMarks";
 import { rowsToDraw, useScrollWindow } from "@/ui/code/scrollWindow";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
@@ -21,8 +22,34 @@ import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/
  * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.dress
  */
 
-/** A row's height: the navigator's. */
-export const NAVIGATOR_ROW = 19;
+/**
+ * A row's height: the navigator's, which follows the code's size (`navigatorRowHeight`) — 19 at the
+ * default 13.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorRowHeight
+ */
+function useNavigatorRow(): number {
+  return useCodeFonts().navigatorRow;
+}
+
+/**
+ * How tall the header over a table with columns is: a row's height, and never under 17.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorHeader.swift#CodeNavigatorHeader.frame
+ */
+export function navigatorHeaderHeight(rowHeight: number): number {
+  return Math.max(rowHeight, 17);
+}
+
+/**
+ * Where a list scrolled to `scrollTop` stands once its rows, `before` high, are `rowHeight` high:
+ * the same row at the top, and the same part of it.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.zoomChanged
+ */
+export function scrollTopAtRowHeight(scrollTop: number, before: number, rowHeight: number): number {
+  return (scrollTop / before) * rowHeight;
+}
 
 /**
  * The room the chevron and its gap take before a row's mark.
@@ -368,25 +395,38 @@ export function CodeNavigatorTable({
   const scroller = scrollerRef ?? ownScroller;
   const spacer = useRef<HTMLDivElement>(null);
   const { scrollTop, height, onScroll } = useScrollWindow(scroller);
-  const motion = useTreeMotion(rows, navigatorRowKey, spacer, NAVIGATOR_ROW, scroller);
+  const rowHeight = useNavigatorRow();
+  const motion = useTreeMotion(rows, navigatorRowKey, spacer, rowHeight, scroller);
   const headed = columns !== undefined && columns.length > 0;
-  const header = headed ? NAVIGATOR_ROW : 0;
+  const header = headed ? navigatorHeaderHeight(rowHeight) : 0;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on another row, not on a scroll
+  // A new size: the row at the top stays there, at the part of it that showed. From the scroll last
+  // heard of, the element's own being cut already where the rows got shorter.
+  const heightBefore = useRef(rowHeight);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on a new row height alone
+  useLayoutEffect(() => {
+    const before = heightBefore.current;
+    heightBefore.current = rowHeight;
+    const element = scroller.current;
+    if (element === null || before === rowHeight) return;
+    element.scrollTop = scrollTopAtRowHeight(scrollTop, before, rowHeight);
+  }, [rowHeight]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on another row, not on a scroll or a size
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element === null || keepVisible === undefined) return;
-    const top = keepVisible * NAVIGATOR_ROW;
+    const top = keepVisible * rowHeight;
     if (top < element.scrollTop) element.scrollTop = top;
-    else if (top + NAVIGATOR_ROW > element.scrollTop + element.clientHeight - header) {
-      element.scrollTop = top + NAVIGATOR_ROW - element.clientHeight + header;
+    else if (top + rowHeight > element.scrollTop + element.clientHeight - header) {
+      element.scrollTop = top + rowHeight - element.clientHeight + header;
     }
   }, [keepVisible]);
 
   if (rows.length === 0 && empty !== undefined) {
     return <div className="code-navigator-empty">{empty}</div>;
   }
-  const { first, last } = rowsToDraw(scrollTop, height, NAVIGATOR_ROW, rows.length);
+  const { first, last } = rowsToDraw(scrollTop, height, rowHeight, rows.length);
   const template = headed
     ? columns
         .map((column) => (column.width === undefined ? "minmax(0, 1fr)" : `${column.width}px`))
@@ -434,10 +474,7 @@ export function CodeNavigatorTable({
         ref={spacer}
         className="code-nav-spacer"
         style={{
-          height: Math.max(
-            rows.length * NAVIGATOR_ROW,
-            exitingExtent(motion.exiting, NAVIGATOR_ROW)
-          ),
+          height: Math.max(rows.length * rowHeight, exitingExtent(motion.exiting, rowHeight)),
           minWidth,
         }}
       >
@@ -445,7 +482,7 @@ export function CodeNavigatorTable({
           <NavigatorRow
             key={`exit:${gone.key}`}
             row={gone.row}
-            top={gone.index * NAVIGATOR_ROW}
+            top={gone.index * rowHeight}
             exiting={{ index: gone.index }}
             columns={headed}
           />
@@ -454,7 +491,7 @@ export function CodeNavigatorTable({
           <NavigatorRow
             key={row.key}
             row={row}
-            top={(first + offset) * NAVIGATOR_ROW}
+            top={(first + offset) * rowHeight}
             columns={headed}
           />
         ))}
@@ -542,7 +579,7 @@ export function CodeNavigatorTree({
     for (const root of roots) walk(root, undefined);
     return { shown: rows, places: where };
   }, [roots, open]);
-  const motion = useTreeMotion(shown, navigatorRowKey, list, NAVIGATOR_ROW, scroller);
+  const motion = useTreeMotion(shown, navigatorRowKey, list, useNavigatorRow(), scroller);
   /**
    * The keys an outline answers: ↑ and ↓ walk the rows, each chosen as a click chooses it; → opens
    * the row chosen and ← closes it, or goes up to the row it is under.

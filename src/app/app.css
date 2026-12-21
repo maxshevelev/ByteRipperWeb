@@ -8394,14 +8394,16 @@ body[data-pulling-panel] * {
 
 /* A row of the inset list: the selection is the system's rounded block, clear of the panel's
    edges (`NSTableView.Style.inset`). Opaque on the panel's ground, so a row sliding to its place
-   as a branch opens or shuts passes over the rows coming and going rather than through them. */
+   as a branch opens or shuts passes over the rows coming and going rather than through them.
+   Its type a step and a half under the code's and its height measured from it, both set on the
+   pane (`--code-nav-size`, `--code-nav-row`), so the lists follow the code's size. */
 .code-nav-row {
   display: flex;
   align-items: center;
-  min-height: 19px;
+  min-height: var(--code-nav-row, 19px);
   margin: 0 8px;
   border-radius: 5px;
-  font-size: 12px;
+  font-size: var(--code-nav-size, 11.5px);
   white-space: nowrap;
   cursor: default;
   outline: none;
@@ -8413,7 +8415,7 @@ body[data-pulling-panel] * {
   position: absolute;
   left: 0;
   right: 0;
-  height: 19px;
+  height: var(--code-nav-row, 19px);
 }
 
 .code-nav-row[data-motion="under"] {
@@ -8475,7 +8477,7 @@ body[data-pulling-panel] * {
   display: inline-flex;
   align-items: center;
   min-width: 0;
-  height: 17px;
+  height: calc(var(--code-nav-row, 19px) - 2px);
   padding: 0 3px;
   margin-left: -3px;
   border-radius: 4px;
@@ -8510,14 +8512,16 @@ body[data-pulling-panel] * {
   color: var(--text-muted);
 }
 
+/* An address or a code in the navigator's code font, at the navigator's size; a detail of a tab
+   a size under it (`navigatorCodeFont`, `CodeNavigatorTreePanel`'s mono). */
 .code-nav-cell[data-code] {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: var(--code-nav-size, 11.5px);
 }
 
 .code-nav-cell [data-tone="mono"] {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: calc(var(--code-nav-size, 11.5px) - 1px);
   color: var(--text-muted);
 }
 
@@ -8563,13 +8567,13 @@ body[data-pulling-panel] * {
   z-index: 1;
   display: grid;
   grid-template-columns: var(--code-nav-columns);
-  height: 19px;
+  height: var(--code-nav-header, 19px);
   align-items: center;
   padding: 0 8px;
   border-bottom: 1px solid var(--border);
   background: var(--window-background);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--code-nav-size, 11.5px);
 }
 
 .code-nav-title {
@@ -8585,15 +8589,17 @@ body[data-pulling-panel] * {
 
 /* A mark of the navigator (`CodeNavigatorIcon`): a glyph in white on a small coloured square with
    rounded corners, a letter framed in its colour, a bare symbol, or a library's name in a frame of
-   its own width. On a selected row it keeps its colours on a light plate. */
+   its own width. On a selected row it keeps its colours on a light plate. Its side is measured
+   from the navigator's size (`--code-nav-mark`, `CodeNavigatorIcon.side`), what it holds a share
+   of the side. */
 .code-mark {
   flex: none;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 15px;
-  min-width: 15px;
+  height: var(--code-nav-mark, 15px);
+  min-width: var(--code-nav-mark, 15px);
   margin-right: 5px;
   border-radius: 4px;
   color: #fff;
@@ -8612,31 +8618,31 @@ body[data-pulling-panel] * {
 }
 
 .code-mark[data-glyph="badge"] {
-  height: 13px;
+  height: calc(var(--code-nav-mark, 15px) - 2px);
   padding: 0 4px;
   border-radius: 3px;
 }
 
 .code-mark-letter {
   font-family: ui-rounded, system-ui, sans-serif;
-  font-size: 11px;
+  font-size: calc(var(--code-nav-mark, 15px) * 11 / 15);
   font-weight: 700;
   line-height: 1;
 }
 
 .code-mark-letter[data-long] {
-  font-size: 7px;
+  font-size: calc(var(--code-nav-mark, 15px) * 7 / 15);
 }
 
 .code-mark-label {
-  font-size: 8px;
+  font-size: calc(var(--code-nav-mark, 15px) * 8 / 15);
   font-weight: 600;
   line-height: 1;
 }
 
 .code-navigator .code-mark > svg {
-  width: 10px;
-  height: 10px;
+  width: calc(var(--code-nav-mark, 15px) * 2 / 3);
+  height: calc(var(--code-nav-mark, 15px) * 2 / 3);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.4;
@@ -8645,8 +8651,8 @@ body[data-pulling-panel] * {
 }
 
 .code-navigator .code-mark[data-glyph="bareSymbol"] > svg {
-  width: 15px;
-  height: 15px;
+  width: var(--code-nav-mark, 15px);
+  height: var(--code-nav-mark, 15px);
 }
 
 .code-mark > svg[data-filled] > path:first-child,
@@ -8799,21 +8805,23 @@ body[data-pulling-panel] * {
   box-sizing: border-box;
 }
 
+/* A record's key in the navigator's code font; its tag two sizes under the navigator's, never
+   under 9; its mark as tall (`CodeRecordSectionView.outlineView`). */
 .code-record-code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: var(--code-nav-size, 11.5px);
 }
 
 .code-record-tag {
-  font-size: 10px;
+  font-size: max(calc(var(--code-nav-size, 11.5px) - 2px), 9px);
   font-weight: 700;
   font-style: normal;
   color: var(--nav-mark-orange);
 }
 
 .code-record-mark-glyph {
-  width: 10px;
-  height: 10px;
+  width: calc(var(--code-nav-size, 11.5px) - 2px);
+  height: calc(var(--code-nav-size, 11.5px) - 2px);
   vertical-align: -1px;
   fill: none;
   stroke: var(--text-muted);
@@ -9081,7 +9089,7 @@ body[data-pulling-panel] * {
   align-self: center;
   padding: 12px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--code-nav-size, 11.5px);
   text-align: center;
 }
 
@@ -9124,7 +9132,9 @@ body[data-pulling-panel] * {
 
 .code-main {
   display: grid;
-  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+  /* The bytes take the room left at most: a find bar or a banner coming up, or a window made
+     shorter, takes from them once the code has none (`ALSplitView.paneSizes`). */
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto minmax(0, auto);
   grid-template-areas: "find" "header" "stale" "banner" "code" "bar" "dump";
   min-height: 0;
   min-width: 0;
@@ -9227,6 +9237,8 @@ body[data-pulling-panel] * {
 /* The review's mark before the function's name, as the list draws it; a library function's
    badge beside its plain mark. */
 .code-function-mark {
+  /* The header's own line, which does not follow the navigator's size. */
+  --code-nav-mark: 15px;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -9405,13 +9417,13 @@ body[data-pulling-panel] * {
 }
 
 /* A popover over the code stands in the code's markup, but reads as every information popover
-   does: in the interface's type, the code in its own. */
+   does: in the interface's type at the panels' size, which follows the code's
+   (`ToolPanelPopover.size`), the code in its own. */
 .code-c .help-popover,
 .code-listing .help-popover {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* The popover keeps its own size: the code's, which Settings sets, is not its. */
-  font-size: 12px;
-  line-height: 17px;
+  font-size: var(--hex-font-size, 13px);
+  line-height: 1.4;
   white-space: normal;
 }
 
@@ -9553,6 +9565,15 @@ body[data-pulling-panel] * {
   background: var(--surface-raised);
   font-size: 11px;
   color: var(--text-muted);
+  /* The handle of the divider above the bytes, less its controls (`CodeDumpBar.handleRects`). */
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.code-dump-bar :is(button, select, input, a) {
+  cursor: default;
 }
 
 .code-dump-bar-work {
@@ -9693,8 +9714,21 @@ body[data-pulling-panel] * {
 .code-dump {
   grid-area: dump;
   min-height: 0;
+  max-height: 100%;
   overflow: hidden;
   display: grid;
+}
+
+/* Folded away or brought back by the bar's button, on the split's own animation; a drag sets the
+   height at once (`HEX_DUMP_FOLD_MS`). */
+.code-dump[data-folding] {
+  transition: height 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-dump[data-folding] {
+    transition: none;
+  }
 }
 
 /* The ways on from a name at the foot of its popover: links, side by side. */

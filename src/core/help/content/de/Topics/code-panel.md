@@ -1,4 +1,4 @@
-@source-sha 0ceaa55cee56baad5cf9c53147fb22dc34a9c7abc7537ec7eadd9315cafb3328
+@source-sha 6ef86ea4dbbcd44fb42c95a0738c0d5904e05b539be5d5395ca6e9b2b06a1f33
 # Code-Bereich
 
 > Ein Modul als Code gelesen: seine Funktionen, das ASM-Listing, der dekompilierte C und die Bytes, auf die eine Instruktion zeigt.
@@ -19,7 +19,7 @@ Im Code-Bereich sind die Namen Links zu dem, was sie bezeichnen. Ein Klick auf e
 
 Solange ein Name hervorgehoben ist, führen **Bearbeiten ▸ Weitersuchen** (**[[key:findNext]]**) und **Bearbeiten ▸ Rückwärts suchen** (**[[key:findPrevious]]**) von einer Stelle, an der er vorkommt, zur nächsten — im C oder im ASM-Listing, je nachdem, was gezeigt wird: Die Stelle wird ausgewählt, in den sichtbaren Bereich gebracht und kurz markiert. Der Zähler neben **ASM** und **C** gibt an, wie viele Stellen es gibt und bei welcher man ist — der angeklickten oder der zuletzt angesprungenen; seine beiden Pfeile tun dasselbe wie die Tasten. Nach der letzten Stelle geht es reihum zur ersten, und der Bereich zeigt dasselbe Zeichen wie eine Suche, die von vorn beginnt. Ist nichts hervorgehoben, suchen die Tasten wie gewohnt im Dump.
 
-Ein Rechtsklick in den C-Code öffnet das eigene Menü des Bereichs: an einem Aufruf **Gehe zu Definition**, das wie ein Klick mit **Strg** die aufgerufene Funktion öffnet; auf einer globalen Variablen, einem String oder einer GUID **Im Dump zeigen**; und in jedem Fall **Kopieren**. Der Klick wählt den Namen oder das Wort unter dem Zeiger aus, und **Kopieren** kopiert es; ein bereits ausgewählter Text, auf den geklickt wird, bleibt ausgewählt und wird vollständig kopiert. Außerhalb eines Wortes öffnet sich kein Menü.
+Wählen **Strg**-Klick oder **Im Dump zeigen** die Bytes aus, für die ein Name steht — einer globalen Variablen, eines Strings, einer GUID —, so erhält die Auswahl im Dump die gelbe Blase des aktuellen Suchtreffers, damit sie leicht zu finden ist; die Blase verschwindet, sobald sich die Auswahl bewegt. Ein Rechtsklick in den C-Code öffnet das eigene Menü des Bereichs: an einem Aufruf **Gehe zu Definition**, das wie ein Klick mit **Strg** die aufgerufene Funktion öffnet; auf einer globalen Variablen, einem String oder einer GUID **Im Dump zeigen**; und in jedem Fall **Kopieren**. Der Klick wählt den Namen oder das Wort unter dem Zeiger aus, und **Kopieren** kopiert es; ein bereits ausgewählter Text, auf den geklickt wird, bleibt ausgewählt und wird vollständig kopiert. Außerhalb eines Wortes öffnet sich kein Menü.
 
 Der Kopf über dem Code nennt die gezeigte Funktion mit dem Analysezeichen vor ihrem Namen. Der Name des Moduls und der Name der Funktion lassen sich markieren und kopieren. Der Zeiger über dem Zeichen nennt die Stufe und was fehlt, bei einer Bibliotheksfunktion die Angaben des Registers. Der eigene Name der Funktion in ihrer Signatur ist kein Link: Diese Funktion ist bereits geöffnet.
 

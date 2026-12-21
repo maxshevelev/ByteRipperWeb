@@ -90,6 +90,9 @@ export function useTreeMotion<R>(
 } {
   const previous = useRef<Snapshot<R> | undefined>(undefined);
   const skip = useRef(false);
+  // The change whose motion has played: the effect runs again for it when the row height moves —
+  // the zoom changed — and then only takes the rows' new places, playing nothing a second time.
+  const played = useRef<Change<R> | undefined>(undefined);
   const [change, setChange] = useState<Change<R>>({ rows, from: undefined, exiting: [] });
   const [fading, setFading] = useState<readonly ExitingRow<R>[]>([]);
 
@@ -140,7 +143,9 @@ export function useTreeMotion<R>(
     };
     skip.current = false;
     const was = change.from;
-    if (was === undefined || element === null) return;
+    const again = played.current === change;
+    played.current = change;
+    if (was === undefined || element === null || again) return;
 
     const timing = { duration: TREE_MOTION_MS, easing: EASING };
     for (const row of rendered) {

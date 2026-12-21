@@ -154,6 +154,7 @@ async function openPanel(manifest: AnalysisManifest, data: string) {
     pane: part,
     origin: undefined,
     onSelectRange: () => undefined,
+    onPointBytes: () => undefined,
     onRevealRange: () => undefined,
   });
   return { part: part as PartId, pane };
@@ -169,6 +170,7 @@ async function openTab(manifest: AnalysisManifest, data: string) {
     pane: "a",
     origin: undefined,
     onSelectRange: () => undefined,
+    onPointBytes: () => undefined,
     onRevealRange: () => undefined,
   });
   return { pane };
@@ -233,6 +235,7 @@ describe("a Code panel following the store", () => {
         pane: part,
         origin: undefined,
         onSelectRange: () => undefined,
+        onPointBytes: () => undefined,
         onRevealRange: () => undefined,
       })
     ).toBe(pane);
@@ -280,6 +283,7 @@ describe("a Code panel following the store", () => {
         pane: "a",
         origin: undefined,
         onSelectRange: () => undefined,
+        onPointBytes: () => undefined,
         onRevealRange: () => undefined,
       })
     ).toBe(pane);

@@ -32,6 +32,7 @@ import {
   type NavigatorRowModel,
   type NavigatorSelectionStyle,
   NavigatorSymbolGlyph,
+  navigatorHeaderHeight,
 } from "@/ui/code/CodeNavigatorTable";
 import { CodeNewMarkBanner } from "@/ui/code/CodeNewMarkBanner";
 import { CodeRecordPanel } from "@/ui/code/CodeRecordPanel";
@@ -49,7 +50,22 @@ import {
   rowOf,
   rowsOfLine,
 } from "@/ui/code/codeCommentReflow";
-import { type CodeFonts, measureText, useCodeFonts } from "@/ui/code/codeFonts";
+import {
+  HEX_DUMP_FOLD_MS,
+  HEX_DUMP_HEIGHT,
+  hexDumpHeightDragged,
+  hexDumpHeightFor,
+  isHexDumpVisible,
+  startsHexDumpDrag,
+} from "@/ui/code/codeDumpSplit";
+import {
+  type CodeFonts,
+  measureText,
+  NAVIGATOR_CODE_FAMILY,
+  NAVIGATOR_FAMILY,
+  navigatorMarkSide,
+  useCodeFonts,
+} from "@/ui/code/codeFonts";
 import {
   emptyListText,
   POST_COLUMNS,
@@ -105,15 +121,9 @@ import { rowsToDraw, useScrollWindow } from "@/ui/code/scrollWindow";
 import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
 import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
+import { usePointerDrag } from "@/ui/shell/pointerDrag";
 import { CodeBadgeIcon } from "@/ui/toolPanel/RowMarkIcon";
 import { ToolPanelOriginBadge } from "@/ui/toolPanel/ToolPanelOriginBadge";
-
-/**
- * The bytes' height under the code.
- *
- * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.hexDumpHeight
- */
-const DUMP_HEIGHT = 220;
 
 /**
  * The indent of a level of the call tree, and the deepest level indented.
@@ -480,7 +490,41 @@ export function CodePane({
   const pane = useRef<HTMLDivElement>(null);
   const fonts = useCodeFonts();
   const [navigatorWidth, setNavigatorWidth] = useState(keptNavigatorWidth);
-  const [showsDump, setShowsDump] = useState(true);
+  // How tall the bytes stand: the bar's button folds them and brings them back at their own
+  // height, a drag on the bar sets any; the button follows whether any is left.
+  const [dumpHeight, setDumpHeight] = useState(HEX_DUMP_HEIGHT);
+  // Which fold is playing, by number, so that a second press plays its own whole; 0 for none.
+  const [dumpFolding, setDumpFolding] = useState(0);
+  const showsDump = isHexDumpVisible(dumpHeight);
+  const main = useRef<HTMLDivElement>(null);
+  const dumpBox = useRef<HTMLDivElement>(null);
+  const dumpBegan = useRef({ height: 0, most: 0 });
+  const dumpDrag = usePointerDrag<HTMLDivElement>(
+    (start, event) =>
+      setDumpHeight(
+        hexDumpHeightDragged(
+          dumpBegan.current.height,
+          start.clientY - event.clientY,
+          dumpBegan.current.most
+        )
+      ),
+    () => {
+      const height = dumpBox.current?.getBoundingClientRect().height ?? dumpHeight;
+      const area = main.current?.querySelector<HTMLElement>(".code-area");
+      dumpBegan.current = { height, most: height + (area?.offsetHeight ?? 0) };
+      // A fold still playing stops where the divider is (`ALSplitView.stopAnimation`).
+      if (dumpFolding !== 0) {
+        setDumpFolding(0);
+        setDumpHeight(height);
+      }
+    }
+  );
+  // The fold played, the next height is a drag's again.
+  useEffect(() => {
+    if (dumpFolding === 0) return;
+    const timer = setTimeout(() => setDumpFolding(0), HEX_DUMP_FOLD_MS);
+    return () => clearTimeout(timer);
+  }, [dumpFolding]);
   const fn = controller.selectedFunction;
   const node =
     controller.state.node === undefined
@@ -523,6 +567,12 @@ export function CodePane({
           "--code-line": `${fonts.line}px`,
           "--code-comment-family": fonts.commentFamily,
           "--code-comment-size": `${fonts.commentSize}px`,
+          // The navigator's lists, a step and a half under the code, their rows, the header over
+          // a table and a row's mark measured from it (`navigatorSize`, `navigatorRowHeight`).
+          "--code-nav-size": `${fonts.navigatorSize}px`,
+          "--code-nav-row": `${fonts.navigatorRow}px`,
+          "--code-nav-header": `${navigatorHeaderHeight(fonts.navigatorRow)}px`,
+          "--code-nav-mark": `${navigatorMarkSide(fonts.navigatorSize)}px`,
         } as React.CSSProperties
       }
       onKeyDown={onKeyDown}
@@ -541,7 +591,7 @@ export function CodePane({
         onResize={setNavigatorWidth}
         onDone={(width) => keepNavigatorWidth(width)}
       />
-      <div className="code-main">
+      <div className="code-main" ref={main}>
         {/* The Find bar takes the top of the code area: over the code, never over the
             navigator. */}
         {controller.isFindBarShown && surface !== undefined ? (
@@ -630,7 +680,20 @@ export function CodePane({
             <CodeListing controller={controller} version={version} />
           )}
         </div>
-        <div className="code-dump-bar">
+        {/* The bar under the code is a handle of the divider above the bytes, as Xcode's debug bar
+            is: a drag on its empty part moves the divider, and pulls the bytes up when they were
+            hidden; its buttons keep their clicks.
+            @upstream Packages/CodeView/Sources/CodeView/CodeListingViews.swift#CodeDumpBar
+            @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.rightSplit */}
+        <div
+          className="code-dump-bar"
+          {...dumpDrag}
+          onPointerDown={(event) => {
+            if (startsHexDumpDrag(event.target as Element, event.currentTarget)) {
+              dumpDrag.onPointerDown(event);
+            }
+          }}
+        >
           {/* help: panel.code.work */}
           {/* What the reader is waiting for, on the bar's left: a strip, and its words; what went
               wrong, in red, while nothing is under way. */}
@@ -642,7 +705,11 @@ export function CodePane({
             aria-pressed={showsDump}
             title={showsDump ? L("Hide hex dump") : L("Show hex dump")}
             aria-label={showsDump ? L("Hide hex dump") : L("Show hex dump")}
-            onClick={() => setShowsDump(!showsDump)}
+            // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.toggleHexDump
+            onClick={() => {
+              setDumpFolding((fold) => fold + 1);
+              setDumpHeight(hexDumpHeightFor(!showsDump));
+            }}
           >
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" />
@@ -651,8 +718,10 @@ export function CodePane({
           </button>
         </div>
         <div
+          ref={dumpBox}
           className="code-dump"
-          style={{ height: showsDump ? DUMP_HEIGHT : 0 }}
+          data-folding={dumpFolding === 0 ? undefined : ""}
+          style={{ height: dumpHeight }}
           aria-hidden={showsDump ? undefined : true}
           inert={showsDump ? undefined : true}
         >
@@ -725,8 +794,9 @@ function CodeNavigator({
   const state = controller.state;
   const scroller = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState(state.searchText);
+  const size = useCodeFonts().navigatorSize;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
-  const table = useMemo(() => navigatorTable(controller), [controller, version]);
+  const table = useMemo(() => navigatorTable(controller, size), [controller, version, size]);
   // The strip's counts, taken as the list is drawn.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the counts change with the version
   const readiness = useMemo(() => controller.navigatorReadiness, [controller, version]);
@@ -876,15 +946,15 @@ interface NavigatorTableModel {
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawEmptyList
  * @upstream-differs the columns are not dragged wider: each is as wide as what it holds
  */
-function navigatorTable(controller: CodePaneController): NavigatorTableModel {
+function navigatorTable(controller: CodePaneController, size: number): NavigatorTableModel {
   const state = controller.state;
   switch (state.list) {
     case "functions":
-      return functionTable(controller);
+      return functionTable(controller, size);
     case "strings":
-      return stringTable(controller);
+      return stringTable(controller, size);
     case "postCodes":
-      return postTable(controller);
+      return postTable(controller, size);
     case "statusCodes":
       return {
         selection: "band",
@@ -916,26 +986,30 @@ function listRow(
   };
 }
 
-/** A column as wide as its title and the widest of what it holds. */
+/**
+ * A column as wide as its title and the widest of what it holds, in the navigator's fonts at
+ * `size`.
+ */
 function fitWidth(
+  size: number,
   title: string,
   cells: readonly { readonly text: string; readonly code: boolean }[],
   limit = Infinity
 ): number {
+  const font = navigatorFont(size);
+  const code = navigatorCodeFont(size);
   return Math.min(
     limit,
     Math.ceil(
       Math.max(
-        textWidth(title, NAVIGATOR_FONT),
-        ...cells.map((each) =>
-          textWidth(each.text, each.code ? NAVIGATOR_CODE_FONT : NAVIGATOR_FONT)
-        )
+        textWidth(title, font),
+        ...cells.map((each) => textWidth(each.text, each.code ? code : font))
       )
     ) + CELL_PADDING
   );
 }
 
-function stringTable(controller: CodePaneController): NavigatorTableModel {
+function stringTable(controller: CodePaneController, size: number): NavigatorTableModel {
   const { state, model, artifact } = controller;
   const longest = state.listedStrings.reduce((most, at) => {
     const entry = artifact.strings[at];
@@ -949,7 +1023,7 @@ function stringTable(controller: CodePaneController): NavigatorTableModel {
       title: stringColumnTitle(column),
       width:
         column === "address"
-          ? fitWidth(stringColumnTitle(column), [{ text: longest, code: true }])
+          ? fitWidth(size, stringColumnTitle(column), [{ text: longest, code: true }])
           : undefined,
     })),
     rows: state.listedStrings.map((at, row) => {
@@ -965,7 +1039,7 @@ function stringTable(controller: CodePaneController): NavigatorTableModel {
   };
 }
 
-function postTable(controller: CodePaneController): NavigatorTableModel {
+function postTable(controller: CodePaneController, size: number): NavigatorTableModel {
   const { state, model, artifact } = controller;
   const entries = state.listedPostCodes.flatMap((at) => {
     const entry = artifact.postCodes[at];
@@ -987,12 +1061,13 @@ function postTable(controller: CodePaneController): NavigatorTableModel {
     columns: POST_COLUMNS.map((column) => ({
       title: postColumnTitle(column),
       width: fitWidth(
+        size,
         postColumnTitle(column),
         entries.map(({ entry }) => ({
           text: postCodeCell(model, entry, column),
           code: postCellIsCode(entry, column),
         })),
-        POST_COLUMN_LIMIT
+        postColumnLimit(size)
       ),
     })),
     rows: entries.map(({ at, entry }, row) =>
@@ -1026,7 +1101,7 @@ function postTable(controller: CodePaneController): NavigatorTableModel {
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.nodeCell
  * @upstream-differs no review's (i) yet: it comes with the groups' descriptions (G141)
  */
-function functionTable(controller: CodePaneController): NavigatorTableModel {
+function functionTable(controller: CodePaneController, size: number): NavigatorTableModel {
   const { state, model } = controller;
   const calls = state.functionOrder === "calls" && state.searchText === "";
   const grouped = state.functionOrder === "groups";
@@ -1242,13 +1317,13 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
   return {
     rows,
     selection: calls ? "node" : "band",
-    keepVisible: controller.chosenRows[0],
+    keepVisible: controller.chosenRow,
     // The order by address is a table: where each function is, and its name, which takes the rest.
     columns: byAddress
       ? [
           {
             title: L("Address"),
-            width: fitWidth(L("Address"), [{ text: longest, code: true }]),
+            width: fitWidth(size, L("Address"), [{ text: longest, code: true }]),
           },
           { title: L("Function") },
         ]
@@ -1494,12 +1569,18 @@ function textWidth(text: string, font: string): number {
   return measurer.measureText(text).width;
 }
 
-const NAVIGATOR_FONT = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
-const NAVIGATOR_CODE_FONT = '11px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+/**
+ * The navigator's font, and its code font, at `size`.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorFont
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorCodeFont
+ */
+const navigatorFont = (size: number): string => `${size}px ${NAVIGATOR_FAMILY}`;
+const navigatorCodeFont = (size: number): string => `${size}px ${NAVIGATOR_CODE_FAMILY}`;
 /** A column's width is its cell's, with the cell's own padding on either side. */
 const CELL_PADDING = 2 * 4 + 4;
-/** A long chain of routines is cut at this width. */
-const POST_COLUMN_LIMIT = 12 * 18;
+/** A long chain of routines is cut at this width: eighteen times the navigator's size. */
+const postColumnLimit = (size: number): number => size * 18;
 
 /**
  * The counter beside the ASM/C switch: "3 of 12" and the two arrows, while a name is highlighted

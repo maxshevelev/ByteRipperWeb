@@ -20,10 +20,54 @@ export interface CodeFonts {
   readonly line: number;
   /** A column of the code font. */
   readonly column: number;
+  /** The navigator's lists' size: a step and a half under the code's. */
+  readonly navigatorSize: number;
+  /** A navigator row's height: the line of its font, and a panel row's padding. */
+  readonly navigatorRow: number;
+}
+
+/** The smallest size the zoom goes to, and so the navigator's floor. */
+const SMALLEST_SIZE = 9;
+
+/**
+ * The navigator's lists read a step smaller than the code beside them: they are an index to the
+ * code, not the text being read. The step follows the zoom, which is the code's size.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorSize
+ */
+export function navigatorSize(codeSize: number): number {
+  return Math.max(SMALLEST_SIZE, codeSize - 1.5);
+}
+
+/**
+ * A navigator row's height: the line of its font, rounded up, and the padding a panel's row has.
+ * At the default 13 that is 19.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorRowHeight
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelFont.swift#ToolPanelFont.rowHeight
+ */
+export function navigatorRowHeight(fontLine: number): number {
+  return Math.ceil(fontLine) + 5;
+}
+
+/**
+ * A navigator mark's side for text of `fontSize`: a little over the text, so the mark stands level
+ * with the name after it. 15 at the navigator's default 11.5.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorIcons.swift#CodeNavigatorIcon.side
+ */
+export function navigatorMarkSide(fontSize: number): number {
+  return Math.round(fontSize + 3);
 }
 
 /** The family the comments are set in when Settings names none: the system's own. */
 const SYSTEM_TEXT_STACK = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+
+/** The navigator's family: the interface's, as the system font is upstream's. */
+export const NAVIGATOR_FAMILY = SYSTEM_TEXT_STACK;
+
+/** The navigator's code family: addresses and codes, digit under digit. */
+export const NAVIGATOR_CODE_FAMILY = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 /**
  * The comments' family: the one Settings names, or the system font when none is named or it is
@@ -108,6 +152,7 @@ export function codeFontsFor(
   const code = `${codeSize}px ${hexFontStack(settings.fontFamily)}`;
   const commentSize = commentFontSize(codeSize, settings.commentSizeOffset);
   const commentFamily = commentFontStack(settings.commentFontFamily);
+  const navigator = navigatorSize(codeSize);
   return {
     code,
     codeSize,
@@ -116,6 +161,8 @@ export function codeFontsFor(
     comment: `${commentSize}px ${commentFamily}`,
     line: codeLineHeight(fontLine(code, codeSize), settings.codeLineSpacing),
     column: measureText("M", code, codeSize),
+    navigatorSize: navigator,
+    navigatorRow: navigatorRowHeight(fontLine(`${navigator}px ${NAVIGATOR_FAMILY}`, navigator)),
   };
 }
 

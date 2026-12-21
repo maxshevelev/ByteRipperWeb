@@ -54,6 +54,8 @@ export interface ScreenSeams {
   /** Where the part's bytes came from: the dump a chip read's run-time data is read from. */
   readonly origin: DocumentOrigin | undefined;
   readonly onSelectRange: (range: ModuleRange) => void;
+  /** The bytes a name in the C stands for: selected, shown and plated in the dump. */
+  readonly onPointBytes: (range: ModuleRange) => void;
   /** The dump brought to a range, the selection left as it is. */
   readonly onRevealRange: (range: ModuleRange) => void;
 }
@@ -81,6 +83,10 @@ export function paneFor(
       loadFunctions: (entries) =>
         codeAnalyses().functions(entries, (made?.manifest ?? screen.manifest).artifact.sha256),
       selectRange: (range) => seams.onSelectRange(range),
+      // The bytes a name in the C stands for get the find indicator's yellow plate, so the eye
+      // finds them in the dump.
+      // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+      pointBytes: (range) => seams.onPointBytes(range),
       // A function is a stretch of the dump to look at, not a selection to replace: it becomes
       // the focused zone, the dump's main highlight, and the dump is brought to it — each time,
       // the zone being the same one from function to function.
@@ -568,8 +574,6 @@ async function moduleRecords(manifest: AnalysisManifest): Promise<ModuleRecords 
  * dump's main zone — and saying when the module no longer matches the analysis.
  *
  * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
- * @upstream-differs the bytes a name stands for are selected, without upstream's find-indicator
- * plate; the revisions are G141's
  */
 export function CodeScreenView({
   screen,
@@ -578,6 +582,7 @@ export function CodeScreenView({
   size,
   origin,
   onSelectRange,
+  onPointBytes,
   onRevealRange,
   dump,
 }: {
@@ -588,6 +593,8 @@ export function CodeScreenView({
   readonly size: number;
   readonly origin: DocumentOrigin | undefined;
   readonly onSelectRange: (range: ModuleRange) => void;
+  /** Selects and shows the bytes a name in the C stands for, with the find indicator's plate. */
+  readonly onPointBytes: (range: ModuleRange) => void;
   /** Brings the dump to a range without selecting it. */
   readonly onRevealRange: (range: ModuleRange) => void;
   /** The dump, told of each selection made in it. */
@@ -603,7 +610,9 @@ export function CodeScreenView({
     read(0, size).then(
       (bytes) => {
         if (current) {
-          setController(paneFor(screen, bytes, { pane, origin, onSelectRange, onRevealRange }));
+          setController(
+            paneFor(screen, bytes, { pane, origin, onSelectRange, onPointBytes, onRevealRange })
+          );
         }
       },
       () => {
@@ -613,7 +622,7 @@ export function CodeScreenView({
     return () => {
       current = false;
     };
-  }, [controller, read, size, screen, pane, origin, onSelectRange, onRevealRange]);
+  }, [controller, read, size, screen, pane, origin, onSelectRange, onPointBytes, onRevealRange]);
 
   // The panel shown on a function marks it as the dump's zone, with no click.
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open

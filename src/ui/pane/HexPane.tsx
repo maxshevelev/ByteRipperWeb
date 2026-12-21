@@ -384,7 +384,10 @@ export interface HexPaneProps {
   readonly resultsShown?: boolean | undefined;
   /** How far the pane's search has got, so an open panel can say "Searching…". */
   readonly searchStatus?: SearchStatus | undefined;
+  /** The search's current match, which its results table marks. */
   readonly currentMatch?: { start: number; end: number } | undefined;
+  /** What the dump draws the yellow plate on: the match, or the bytes the code pointed at. */
+  readonly plate?: { start: number; end: number } | undefined;
 }
 
 const platform = detectKeyboardPlatform();
@@ -499,6 +502,7 @@ export function HexPane({
   matches,
   listedMatches,
   currentMatch,
+  plate,
   resultsShown,
   searchStatus,
 }: HexPaneProps) {
@@ -1092,9 +1096,9 @@ export function HexPane({
   }, [peerSelection, scheduleDraw]);
 
   useEffect(() => {
-    rendererRef.current?.setMatches(matches, currentMatch);
+    rendererRef.current?.setMatches(matches, plate);
     scheduleDraw();
-  }, [matches, currentMatch, scheduleDraw]);
+  }, [matches, plate, scheduleDraw]);
 
   // Difference navigation asks the pane to show a range. The token makes a
   // repeat of the same range a fresh request — pressing Next twice on a file

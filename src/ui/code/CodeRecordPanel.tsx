@@ -10,6 +10,7 @@ import {
   type NavigatorCellModel,
   type NavigatorTreeNode,
 } from "@/ui/code/CodeNavigatorTable";
+import { useCodeFonts } from "@/ui/code/codeFonts";
 import type { CodePaneController } from "@/ui/code/codePaneController";
 import type { CodeRecordGroup } from "@/ui/code/codeRecordSection";
 import {
@@ -102,7 +103,9 @@ export function CodeRecordPanel({
   const details = useMemo(() => state.details, [state, version]);
   const detail = useMemo(() => nodeDetailOf(details), [details]);
 
-  // The labels start in one column, past the widest key and its mark.
+  // The labels start in one column, past the widest key and its mark: measured again as the rows
+  // change, and as the navigator's size follows the code's.
+  const size = useCodeFonts().navigatorSize;
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured again as the rows change
   useLayoutEffect(() => {
     const element = list.current;
@@ -113,7 +116,7 @@ export function CodeRecordPanel({
     }
     const next = widest > 0 ? Math.ceil(widest + 8) : undefined;
     if (next !== keyWidth) setKeyWidth(next);
-  }, [version, roots, open]);
+  }, [version, roots, open, size]);
 
   // A row selected from elsewhere — a ref followed — is brought on screen, on the state's ask.
   useLayoutEffect(() => {

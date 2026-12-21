@@ -440,6 +440,31 @@ export function resultsFor(state: SearchState, pane: PaneId): PaneResults {
   return state.results[pane] ?? NO_RESULTS;
 }
 
+/**
+ * The match the dump draws the yellow plate on: the bytes the code screen pointed at while they
+ * are still exactly the selection, else the find bar's current match. Bytes pointed at — a
+ * global's, a string's, a GUID's, reached from a name in the C — are seen at once, as a search's
+ * current match is; the plate goes when the selection moves, and nothing has to take it away.
+ *
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.hexCurrentMatch
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pointedRange
+ */
+export function plateMatch(
+  pointed: FindRange | undefined,
+  selection: { readonly start: number; readonly end: number } | undefined,
+  current: FindRange | undefined
+): FindRange | undefined {
+  if (
+    pointed !== undefined &&
+    selection !== undefined &&
+    selection.start === pointed.start &&
+    selection.end === pointed.end
+  ) {
+    return pointed;
+  }
+  return current;
+}
+
 /** Replaces part of one pane's results, leaving every other pane's alone. */
 function updateResults(pane: PaneId, patch: Partial<PaneResults>): void {
   // The results table coming up is counted where it comes up, whichever way it was asked for.

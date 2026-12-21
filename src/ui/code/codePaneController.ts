@@ -684,6 +684,13 @@ export class CodePaneController {
   }[] = [];
   /** Set while the pane selects bytes of its own, which say nothing about the code. */
   private selectingBytes = false;
+  /**
+   * The bytes a link to data last asked the dump to select.
+   *
+   * @web-only the dump answers through the session host, after `selectingBytes` has ended: its
+   * report of these bytes is the pane's own asking, as upstream's is within the call
+   */
+  private askedBytes: ModuleRange | undefined;
   /** The C the reader acted on last — the call they followed — which the place left keeps. */
   private leavingCMark: CRange | undefined;
   /**
@@ -2016,13 +2023,16 @@ export class CodePaneController {
       case "function": {
         const index = item.index;
         if (index === this.state.function && this.state.node === undefined) {
-          if (this.state.selectedFunctionRows.includes(row)) {
-            this.focusFunction(index);
-            return;
-          }
-          if (this.state.functionOrder === "calls" && this.state.searchText === "") {
+          // In the call tree every place of the function is chosen, and only the one its calls open
+          // at is the row clicked again: another place takes the calls and the way down.
+          const place = this.state.callPath(row);
+          if (place !== undefined && !this.state.isOpenPlace(row)) {
             this.state.chooseCallPlace(row);
             this.changed();
+            return;
+          }
+          if (this.state.selectedFunctionRows.includes(row)) {
+            this.focusFunction(index);
             return;
           }
         }
@@ -2069,6 +2079,20 @@ export class CodePaneController {
       if (FunctionRow.equals(state.functionRow(row), heading.row)) return row;
     }
     return undefined;
+  }
+
+  /**
+   * The one chosen row the list scrolls to and the arrows leave from: the heading's, the node's,
+   * or the function's place in front.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.chosenRow
+   */
+  get chosenRow(): number | undefined {
+    const heading = this.chosenHeadingRow;
+    if (heading !== undefined) return heading;
+    if (this.state.node !== undefined) return this.state.rowOfNode(this.state.node);
+    const fn = this.state.function;
+    return fn === undefined ? undefined : this.state.rowOfFunction(fn);
   }
 
   /**
@@ -2152,10 +2176,21 @@ export class CodePaneController {
     const state = this.state;
     const count = state.rowCount;
     if (count === 0) return;
-    const rows = this.chosenRows;
-    const here = step > 0 ? rows[rows.length - 1] : rows[0];
+    const here = this.chosenRow;
     let row = here === undefined ? (step > 0 ? 0 : count - 1) : here + step;
-    while (row >= 0 && row < count && state.functionRow(row)?.kind === "callsCut") row += step;
+    // Where a circle closes on the function being read is no place to stop at: nothing moves there,
+    // and the next press would start from the same row.
+    const passed = (at: number) => {
+      if (state.functionRow(at)?.kind === "callsCut") return true;
+      const path = state.callPath(at);
+      return (
+        path !== undefined &&
+        state.node === undefined &&
+        path[path.length - 1] === state.function &&
+        state.isRecursiveCall(path)
+      );
+    };
+    while (row >= 0 && row < count && passed(row)) row += step;
     if (row < 0 || row >= count) return;
     this.chooseRow(row);
   }
@@ -2169,7 +2204,7 @@ export class CodePaneController {
   navigatorSideArrow(right: boolean): boolean {
     const state = this.state;
     if (state.list !== "functions") return false;
-    const row = this.chosenRows[0];
+    const row = this.chosenRow;
     const item = row === undefined ? undefined : state.functionRow(row);
     if (row === undefined || item === undefined) return false;
     // ← on a closed heading goes on up, as on any row under one.
@@ -2312,11 +2347,22 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.selectModuleRange
    */
   selectModuleRange(range: ModuleRange): void {
-    // The selection the pane asked for itself, for a link to data, says nothing about the code.
+    // The selection the pane asked for itself, for a link to data, says nothing about the code:
+    // reported once more as the dump is drawn again, it still does not. Another selection ends it,
+    // and the same bytes selected after that are the reader's own.
+    if (this.askedBytes !== undefined) {
+      if (range.start === this.askedBytes.start && range.end === this.askedBytes.end) return;
+      this.askedBytes = undefined;
+    }
+    this.showInstruction(range);
+  }
+
+  /** Selects the instruction covering `range`, once its function is read. */
+  private showInstruction(range: ModuleRange): void {
     if (this.state.list !== "functions" || this.selectingBytes) return;
     const pending = this.model.pendingFunctionForModuleRange(range);
     if (pending !== undefined) {
-      this.whenRead(new Set([pending]), false, undefined, () => this.selectModuleRange(range));
+      this.whenRead(new Set([pending]), false, undefined, () => this.showInstruction(range));
       return;
     }
     const line = this.model.lineForModuleRange(range);
@@ -2363,6 +2409,7 @@ export class CodePaneController {
         const range = this.dataRange(link.address);
         if (range === undefined) return;
         this.selectingBytes = true;
+        this.askedBytes = range;
         try {
           if (this.seams.pointBytes !== undefined) this.seams.pointBytes(range);
           else this.seams.selectRange?.(range);

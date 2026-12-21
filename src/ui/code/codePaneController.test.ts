@@ -285,6 +285,65 @@ describe("the code pane", () => {
     view.follow(link);
     expect(selected).toEqual({ start: 0x88, end: 0x8a });
     expect(view.selectedFunction?.name).toBe("F");
+    // The dump's report comes through the session host, after the call: still the pane's asking.
+    view.selectModuleRange({ start: 0x88, end: 0x8a });
+    expect(view.selectedFunction?.name).toBe("F");
+    // Another selection ends the asking: the same bytes selected again are the reader's own.
+    view.selectModuleRange({ start: 0x68, end: 0x69 });
+    expect(view.selectedFunction?.name).toBe("F");
+    view.selectModuleRange({ start: 0x88, end: 0x8a });
+    expect(view.selectedFunction?.name).toBe("G");
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testANameOfDataHasThePanesMenuAndPointsAtItsBytes
+  // @upstream-differs the menu's titles and the click itself are the page's; what they hand the
+  // app is read here
+  it("points at the bytes of a name of data, not only selects them", () => {
+    const c = "void F(void)\n{\n  Port = mPort + 7;\n}\n";
+    const at = c.indexOf("mPort");
+    const pointed: ModuleRange[] = [];
+    const selected: ModuleRange[] = [];
+    const view = pane(
+      JSON.stringify({
+        script_version: 5,
+        program: { image_base: "0x0" },
+        functions: [
+          {
+            entry: "0x220",
+            name: "F",
+            c,
+            c_spans: [
+              [at, 5, "global", "0x230"],
+              [c.indexOf("7"), 1, "constant"],
+            ],
+            instructions: [
+              {
+                address: "0x220",
+                bytes: "66 A1",
+                mnemonic: "MOV",
+                text: "MOV AX,[0x220]",
+                references: [{ to: "0x230", type: "READ" }],
+              },
+            ],
+          },
+        ],
+        symbols: [{ address: "0x230", name: "mPort", type: "UINT16", source: "USER_DEFINED" }],
+      }),
+      teModule(),
+      {
+        pointBytes: (range) => pointed.push(range),
+        selectRange: (range) => selected.push(range),
+      }
+    );
+    view.restore(undefined, 0, undefined, true);
+    const shown = view.cText();
+    if (shown.kind !== "code") throw new Error("no C");
+    const link = shown.tokens.find((token) => token.start === at)?.link;
+    if (link === undefined) throw new Error("no link");
+    view.follow(link);
+    // Both bytes of the UINT16.
+    expect(pointed).toEqual([{ start: 0x78, end: 0x7a }]);
+    expect(selected).toEqual([]);
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheStaleBannerIsSaidOutLoud
@@ -350,6 +409,38 @@ describe("the code pane", () => {
     expect(view.chosenRows).toEqual([0]);
     view.selectFunction(1);
     expect(view.chosenHeadingRow).toBeUndefined();
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheCallTreeSelectsEveryPlaceOfTheFunction
+  // @upstream-differs the rows are read off the controller: no fonts, frames or zoom here; the
+  //   clicked way and the arrows are checked besides
+  it("moves to the place clicked in the call tree, on another way to the same function", () => {
+    const ret = (at: string) => `[{"address":"${at}","bytes":"C3","text":"RET"}]`;
+    const shared = `{"script_version":2,"functions":[
+      {"entry":"0x100","name":"A","callers":[],"callees":["0x300"],"instructions":${ret("0x100")}},
+      {"entry":"0x200","name":"B","callers":[],"callees":["0x300"],"instructions":${ret("0x200")}},
+      {"entry":"0x300","name":"Shared","callers":["0x100","0x200"],"callees":[],
+       "instructions":${ret("0x300")}}]}`;
+    const focused: ModuleRange[] = [];
+    const view = pane(shared, teModule(), { focusRange: (range) => focused.push(range) });
+    view.setFunctionOrder("calls");
+    view.selectFunction(2);
+    const way = () => [0, 1, 2, 3].filter((row) => view.state.isOnChosenWay(row));
+    expect(view.chosenRows).toEqual([1, 3]);
+    expect(way()).toEqual([0, 1]);
+    focused.length = 0;
+    view.chooseRow(3);
+    expect(view.chosenRow).toBe(3);
+    expect(view.chosenRows).toEqual([1, 3]);
+    expect(way()).toEqual([2, 3]);
+    expect(focused).toEqual([]);
+    view.chooseRow(1);
+    expect(view.chosenRow).toBe(1);
+    expect(way()).toEqual([0, 1]);
+    // The arrows leave from the place in front, not from the function's last place.
+    view.moveFunctionRow(1);
+    expect(view.state.function).toBe(1);
+    expect(view.chosenRow).toBe(view.state.rowOfFunction(1));
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAClickOnTheChosenFunctionMarksItsZoneAgain

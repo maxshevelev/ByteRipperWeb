@@ -81,6 +81,7 @@ import {
   noteSearchEdit,
   openSearch,
   type PaneResults,
+  plateMatch,
   resultsFor,
   type SearchState,
   searchStore,
@@ -320,6 +321,12 @@ function typesText(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type);
 }
 
+/** Bytes a pane's code screen pointed at, and the document they are bytes of. */
+interface PointedBytes {
+  readonly document: number;
+  readonly range: { readonly start: number; readonly end: number };
+}
+
 /** A reveal that leaves a range already on screen where it is: its last byte, with its first. */
 interface IfNeeded {
   readonly last: number;
@@ -418,6 +425,10 @@ export function AppShell() {
     b: { start: 0, end: 0 },
   });
   const [reveal, setReveal] = useState<Partial<Record<PaneId, RevealRequest>>>({});
+  // The bytes each pane's code screen pointed at, which the dump draws with the find indicator's
+  // plate while they stay selected.
+  // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pointedRange
+  const [pointed, setPointed] = useState<Partial<Record<PaneId, PointedBytes>>>({});
   const revealToken = useRef(0);
 
   /**
@@ -2463,6 +2474,7 @@ export function AppShell() {
    * bytes shows the instruction that holds it. One per pane and per code pane, so the dump is not
    * handed a new one on every render.
    *
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.onSelectionObserved
    * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
    */
   const codeReporters = useRef(
@@ -2507,6 +2519,52 @@ export function AppShell() {
     },
     [revealIn]
   );
+
+  /**
+   * What a Code panel's pane does with the bytes a name in the C stands for — reached by
+   * Ctrl-click or Show in Dump: selects them, shows them, and gives them the find
+   * indicator's yellow plate, so the eye finds them in the dump.
+   *
+   * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.point
+   * @upstream-differs no hop: the web's find indicator is flat (G9)
+   */
+  const codePointers = useRef(new Map<PaneId, (range: { start: number; end: number }) => void>());
+  const codePointer = useCallback(
+    (pane: PaneId) => {
+      const held = codePointers.current.get(pane);
+      if (held !== undefined) return held;
+      const select = codeSelector(pane);
+      const made = (range: { start: number; end: number }) => {
+        select(range);
+        setPointed((current) => {
+          const next = { ...current };
+          const document = paneState(pane)?.document;
+          if (range.end > range.start && document !== undefined) {
+            next[pane] = {
+              document: documentKey(document),
+              range: { start: range.start, end: range.end },
+            };
+          } else delete next[pane];
+          return next;
+        });
+      };
+      codePointers.current.set(pane, made);
+      return made;
+    },
+    [codeSelector]
+  );
+  /** The match a pane's dump plates: its pointed bytes while selected, else the search's. */
+  const plateFor = (pane: PaneId) => {
+    const held = pointed[pane];
+    const document = paneState(pane)?.document;
+    // Bytes pointed at in a document the pane has since given up are no longer its own.
+    const own =
+      held !== undefined && document !== undefined && held.document === documentKey(document)
+        ? held.range
+        : undefined;
+    return plateMatch(own, selections[pane], resultsFor(search, pane).current);
+  };
 
   // A function's body shown in the part's dump: brought there, centred, the selection the reader's.
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
@@ -2775,6 +2833,7 @@ export function AppShell() {
         matches={resultsFor(search, id).matches}
         listedMatches={resultsFor(search, id).listed}
         currentMatch={resultsFor(search, id).current}
+        plate={plateFor(id)}
         resultsShown={resultsFor(search, id).resultsShown}
         searchStatus={resultsFor(search, id).status}
         onGoToMatch={revealInBoth}
@@ -2815,6 +2874,7 @@ export function AppShell() {
           size={pane.document.size}
           origin={pane.origin}
           onSelectRange={codeSelector(id)}
+          onPointBytes={codePointer(id)}
           onRevealRange={codeRevealer(id)}
           dump={(code) => paneElement(id, undefined, { onSelection: selectionAlso(id, code) })}
         />
@@ -2879,6 +2939,7 @@ export function AppShell() {
         matches={resultsFor(search, pane).matches}
         listedMatches={resultsFor(search, pane).listed}
         currentMatch={resultsFor(search, pane).current}
+        plate={plateFor(pane)}
         resultsShown={resultsFor(search, pane).resultsShown}
         searchStatus={resultsFor(search, pane).status}
         onGoToMatch={(offset) => revealIn(pane, offset)}
@@ -2940,6 +3001,7 @@ export function AppShell() {
             size={part.document.size}
             origin={part.origin}
             onSelectRange={codeSelector(pane)}
+            onPointBytes={codePointer(pane)}
             onRevealRange={codeRevealer(pane)}
             dump={(code) => partDump(selectionAlso(pane, code))}
           />
