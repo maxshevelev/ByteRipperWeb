@@ -2405,3 +2405,11 @@
 /* A chip read's values in the Code panel's Data tab (CodeRecordSectionView, M14 stage 8f3, G141), copied word for word from upstream. */
 "In this dump" = "In diesem Dump";
 "What it means" = "Was es bedeutet";
+
+/* The module description in the Code panel (CodeDescriptionView, the book, In Description, M14 stage 8g1, G141), copied word for word from upstream. */
+"Close the description" = "Beschreibung schließen";
+"In Description" = "In der Beschreibung";
+"No description of this module yet. A review writes one — what the module is for, how it works and how it is built — and it appears here when the review is published." = "Für dieses Modul gibt es noch keine Beschreibung. Sie entsteht bei der Analyse – wozu das Modul dient, wie es arbeitet und wie es aufgebaut ist – und erscheint hier, sobald die Analyse veröffentlicht ist.";
+"Search the module description" = "In der Modulbeschreibung suchen";
+"Sections of the description" = "Abschnitte der Beschreibung";
+"Show or hide the module's description" = "Beschreibung des Moduls ein- oder ausblenden";

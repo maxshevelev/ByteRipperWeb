@@ -2404,3 +2404,11 @@
 /* A chip read's values in the Code panel's Data tab (CodeRecordSectionView, M14 stage 8f3, G141), copied word for word from upstream. */
 "In this dump" = "В этом дампе";
 "What it means" = "Что это означает";
+
+/* The module description in the Code panel (CodeDescriptionView, the book, In Description, M14 stage 8g1, G141), copied word for word from upstream. */
+"Close the description" = "Закрыть описание";
+"In Description" = "В описании";
+"No description of this module yet. A review writes one — what the module is for, how it works and how it is built — and it appears here when the review is published." = "Описания этого модуля пока нет. Его составляют при разборе — назначение модуля, логика работы и внутреннее устройство, — и оно появится здесь после публикации разбора.";
+"Search the module description" = "Искать в описании модуля";
+"Sections of the description" = "Разделы описания";
+"Show or hide the module's description" = "Показать или скрыть описание модуля";

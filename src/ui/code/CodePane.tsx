@@ -17,6 +17,7 @@ import { writePlainText } from "@/platform/clipboard/richClipboard";
 import { setFocusedCodePane } from "@/state/focusedCodePane";
 import { shortcutLabel } from "@/state/keyboardShortcuts";
 import type { SurfaceId } from "@/state/workspaceStore";
+import { CodeDescriptionView } from "@/ui/code/CodeDescriptionView";
 import { CodeExplanationPopover } from "@/ui/code/CodeExplanationPopover";
 import { CodeFunctionPopover } from "@/ui/code/CodeFunctionPopover";
 import { CodeInterfacesPanel } from "@/ui/code/CodeInterfacesPanel";
@@ -83,6 +84,7 @@ import {
   lineStarts,
 } from "@/ui/code/codeText";
 import { rowsToDraw, useScrollWindow } from "@/ui/code/scrollWindow";
+import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
 import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
 
@@ -228,8 +230,7 @@ function OrderGlyph({ order, onlyOpenWay }: { order: FunctionOrder; onlyOpenWay:
  * the dump bar, which folds them away.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView
- * @upstream-differs the revisions, the marks, the description, the Search tab, the other lists
- * and the bar's comparisons are G141's
+ * @upstream-differs the revisions, the marks and the bar's comparisons are G141's
  */
 export function CodePane({
   controller,
@@ -302,7 +303,8 @@ export function CodePane({
             <FindBar surface={surface} code={controller} />
           </div>
         ) : null}
-        <div className="code-header">
+        {/* Over the description the header names no function: it is about the whole module. */}
+        <div className="code-header" hidden={!controller.headerShowsFunction}>
           {/* A node on screen is named as its row is. */}
           {node !== undefined ? (
             <span className="code-title">{CodePaneController.shownName(node)}</span>
@@ -349,7 +351,7 @@ export function CodePane({
                     focused === null ||
                     focused === document.body ||
                     area?.contains(focused) === true;
-                  controller.showDecompiledC(showsC);
+                  controller.modeChanged(showsC);
                   if (!hadKeys) return;
                   requestAnimationFrame(() =>
                     pane.current
@@ -370,7 +372,9 @@ export function CodePane({
           </div>
         )}
         <div className="code-area">
-          {controller.showsC ? (
+          {controller.showsDescription ? (
+            <CodeDescriptionView controller={controller} version={version} />
+          ) : controller.showsC ? (
             <CodeCText controller={controller} version={version} />
           ) : (
             <CodeListing controller={controller} version={version} />
@@ -475,6 +479,7 @@ function CodeNavigator({
 
   return (
     <div className="code-navigator">
+      <NavigatorHead controller={controller} />
       <NavigatorSwitch controller={controller} />
       {controller.showsSearchTab ? (
         <CodeSearchPanel controller={controller} version={version} />
@@ -746,7 +751,7 @@ function postTable(controller: CodePaneController): NavigatorTableModel {
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.kindCell
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.nodeCell
  * @upstream-differs no New capsule and no review's (i) yet: they come with the revisions (8h) and
- * the description (8g)
+ * the groups' descriptions (G141)
  */
 function functionTable(controller: CodePaneController): NavigatorTableModel {
   const { state, model } = controller;
@@ -944,6 +949,67 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
         ]
       : undefined,
   };
+}
+
+/**
+ * The navigator's head: what is being read — the module and the revision of its review — and the
+ * book at its right, which shows the module's description in place of the code and hides it again.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.build
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionButton
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawModeControls
+ * @upstream-differs the module's name and revision alone: the readiness mark, the origin badge and
+ * the versions line under them are the readiness bar's and the recipes' (G141), the New badge
+ * beside the book the revisions' (8h)
+ */
+function NavigatorHead({ controller }: { readonly controller: CodePaneController }) {
+  const manifest = controller.manifest;
+  const name = manifest.module.name === "" ? manifest.recipe.id : manifest.module.name;
+  const reading = manifest.reading;
+  const symbol = controller.descriptionButtonSymbol;
+  return (
+    <div className="code-navigator-head">
+      <span className="code-module-name">{name}</span>
+      {reading === undefined ? null : (
+        <span className="code-module-revision">{`(r${reading.rev})`}</span>
+      )}
+      {/* help: panel.code.description */}
+      <button
+        type="button"
+        className="code-description-button"
+        aria-pressed={controller.showsDescription}
+        aria-label={L("Description")}
+        title={L("Show or hide the module's description")}
+        data-chosen={controller.showsDescription ? "" : undefined}
+        data-has-description={controller.hasDescription ? "" : undefined}
+        disabled={!controller.descriptionButtonIsEnabled}
+        onClick={() => controller.clickDescriptionButton()}
+      >
+        <BookGlyph symbol={symbol} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The book's three forms, drawn after the SF Symbols upstream's are: open, closed with lines of
+ * text on it, and closed and empty.
+ *
+ * @upstream-differs a browser has no SF Symbols: an inline drawing of each
+ */
+function BookGlyph({ symbol }: { readonly symbol: "book" | "text.book.closed" | "book.closed" }) {
+  return (
+    <svg viewBox="0 0 18 18" width="17" height="17" aria-hidden="true" className="code-book">
+      {symbol === "book" ? (
+        <path d="M9 4.6C7.4 3.4 5.2 3 2.6 3.1v10.6c2.6-.1 4.8.3 6.4 1.5 1.6-1.2 3.8-1.6 6.4-1.5V3.1C12.8 3 10.6 3.4 9 4.6Zm0 0v10.6" />
+      ) : (
+        <>
+          <path d="M4.6 2.6h9.4v12.8H4.6a1.4 1.4 0 0 1-1.4-1.4V4a1.4 1.4 0 0 1 1.4-1.4ZM5.8 2.6v12.8" />
+          {symbol === "text.book.closed" ? <path d="M8 6h4M8 8.4h4M8 10.8h2.6" /> : null}
+        </>
+      )}
+    </svg>
+  );
 }
 
 /**
@@ -1239,34 +1305,6 @@ function nativeCSelection(within: HTMLElement | null): CRange | undefined {
   return { start: Math.min(start, end), length: Math.abs(end - start) };
 }
 
-/** How long a flash plays: the `code-flash` animation's length. */
-const FLASH_MS = 900;
-
-/**
- * The flash while it plays, and nothing after. A flash is the place arrived at shown once, as the
- * find indicator is; the controller keeps the last one, and a row or a line drawn anew as the code
- * scrolls — or another function's code under the same range — would play it again wherever it
- * comes back into view.
- *
- * @upstream-differs a page draws only the rows on screen, each one anew as it scrolls in: the
- * flash is a mark the rows carry for its length, where upstream's is a view laid over them once
- */
-function usePlayingFlash<F extends CodeFlash>(flash: F | undefined): F | undefined {
-  const [playing, setPlaying] = useState<number | undefined>(undefined);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new flash is a new serial
-  useLayoutEffect(() => {
-    if (flash === undefined) return;
-    const serial = flash.serial;
-    setPlaying(serial);
-    const over = setTimeout(
-      () => setPlaying((now) => (now === serial ? undefined : now)),
-      FLASH_MS
-    );
-    return () => clearTimeout(over);
-  }, [flash?.serial]);
-  return flash !== undefined && playing === flash.serial ? flash : undefined;
-}
-
 /** The flash's mark over a range of the C, named by its serial so a new one plays again. */
 const flashMark = (flash: CodeFlash | undefined): CodeMark | undefined =>
   flash?.kind === "c"
@@ -1396,6 +1434,8 @@ function CodeCText({
       nativeSelection: () => nativeCSelection(scroller.current),
       focus: () => scroller.current?.focus(),
     };
+    // A link followed from the description hands the keyboard to the code it opened.
+    if (controller.claimsKeyboard()) scroller.current?.focus();
     return () => {
       controller.textView = undefined;
     };
@@ -1594,6 +1634,10 @@ function CodeListing({
 
   const down = useRef<PressStart | undefined>(undefined);
   const popoverAnchor = usePopoverAnchor(controller, "listing", scroller);
+  // A link followed from the description hands the keyboard to the code it opened.
+  useEffect(() => {
+    if (controller.claimsKeyboard()) scroller.current?.focus();
+  }, [controller]);
   const move = (row: number) => {
     const line = rows[Math.min(Math.max(row, 0), rows.length - 1)];
     if (line !== undefined) controller.selectInstruction(line.global);

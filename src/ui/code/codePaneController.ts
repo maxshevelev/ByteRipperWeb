@@ -39,7 +39,7 @@ import {
 } from "@/core/codeAnalysis/codeUsages";
 import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
-import type { AnalysisManifest } from "@/core/codeAnalysis/models";
+import type { AnalysisManifest, ModuleOrigin } from "@/core/codeAnalysis/models";
 import type { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
 import type { FindRange, SearchDirection } from "@/core/find/findContent";
 import {
@@ -59,6 +59,7 @@ import { ecRuntimeReport } from "@/firmware/ecRuntimeData/ecRuntimeReport";
 import { mostRecentCodeQuery, recordCodeQuery } from "@/state/codeFindHistory";
 import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
 import { DependencyOutline } from "@/tools/dependencyOutline";
+import { CodeDescription, type DescriptionRange } from "@/ui/code/codeDescription";
 import { CodeInterfacesOutline, type InterfacesGroup } from "@/ui/code/codeInterfacesOutline";
 import {
   CodeNavigationHistory,
@@ -101,10 +102,10 @@ export const CodeSearchPlaces = {
  * artifact, or a node's — a type, a constant, the variables — by its place in the nodes.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.Target
- * @upstream-differs no description yet (8g)
  */
 export type CodeSearchTarget =
   | { readonly kind: "function"; readonly index: number }
+  | { readonly kind: "description" }
   | { readonly kind: "node"; readonly index: number };
 
 /**
@@ -119,6 +120,10 @@ export interface CodeSearchGroup {
   readonly mark: NavigatorMarkSpec | undefined;
   /** Grey before the name: the review's group it is in, as the code's header writes it. */
   readonly group: string | undefined;
+  /** Grey after the name: what of the module the description's row is. */
+  readonly detail?: string | undefined;
+  /** The module's origin, framed before the description's name, when the review placed it. */
+  readonly origin?: ModuleOrigin | undefined;
   readonly hits: readonly TextSearchHit[];
 }
 
@@ -153,6 +158,15 @@ const sameQuery = (a: TextQuery | undefined, b: TextQuery): boolean =>
   a.caseSensitive === b.caseSensitive &&
   a.wholeWord === b.wholeWord;
 
+/**
+ * Which text a search of the panel reads: the decompiled C of the function on screen — the
+ * listing is not searched; a search with the listing on screen shows the C — or the module
+ * description, while it is open.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.FindSide
+ */
+export type CodeFindSide = "c" | "description";
+
 /** A stretch of the C on screen, in UTF-16 units. */
 export interface CRange {
   readonly start: number;
@@ -164,8 +178,10 @@ export interface CRange {
  * call the reader followed from it.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.Place
- * @upstream-differs the scroll positions of `CodeViewPosition` are the view's: the place keeps the
- * C's mark and the text it was taken from, which is all a return flashes
+ * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition
+ * @upstream-differs the scroll positions of the listing and the C are the view's: the place keeps
+ * the C's mark and the text it was taken from, which is all a return flashes; the description's
+ * scroll, which a place in it is, is kept
  */
 export interface CodePlace {
   readonly function: number;
@@ -175,6 +191,10 @@ export interface CodePlace {
   readonly cText?: string | undefined;
   /** The node whose C was on screen there; undefined for the function's. */
   readonly node?: number | undefined;
+  /** How far the description was scrolled, when the place is in it; undefined in the code. */
+  readonly description?: number | undefined;
+  /** The link in the description the reader followed from it, which Back flashes. */
+  readonly descriptionMark?: DescriptionRange | undefined;
 }
 
 /**
@@ -184,7 +204,8 @@ export interface CodePlace {
  */
 export type CodeFlash =
   | { readonly kind: "row"; readonly row: number; readonly serial: number }
-  | { readonly kind: "c"; readonly range: CRange; readonly serial: number };
+  | { readonly kind: "c"; readonly range: CRange; readonly serial: number }
+  | { readonly kind: "description"; readonly range: CRange; readonly serial: number };
 
 /**
  * The C as the pane shows it: the function's code and its tokens, or the words that stand in for
@@ -308,8 +329,7 @@ export interface CodeTextView {
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView
  * @upstream-differs a controller the React view draws, where upstream's view is one class; the
- * revisions, the marks, the description, the Search tab and the navigator's other lists are the
- * rest of the reader (G141)
+ * revisions, the marks and the library are the rest of the reader (G141)
  */
 export class CodePaneController {
   /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.manifest */
@@ -330,6 +350,78 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showsDecompiledC
    */
   showsC = true;
+  /**
+   * The module's description, set as a document: what the book shows in place of the code.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionView
+   */
+  readonly description = new CodeDescription();
+  /**
+   * The module's description is on screen in place of the code; `showsC` is the side the code
+   * goes back to.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showsDescription
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.mode
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.codeShowsC
+   * @upstream-differs a flag beside `showsC`, where upstream's is a third value of the mode
+   */
+  showsDescription = false;
+  /**
+   * Whether the description, once read, takes the code's place: a module opened afresh is read
+   * from what it is for, not from its first function. Set for a screen with no place to return
+   * to; the reader's own choice first — the switch, the book, a function chosen in the list, a
+   * place gone to — keeps the code.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.opensOnDescription
+   */
+  opensOnDescription = false;
+  /**
+   * Whether the module has a description to read. The book says which of three it is: closed and
+   * unavailable while there is none (or it is still being read), closed with text on it in the
+   * link colour once there is one, open while it is on screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.hasDescription
+   */
+  hasDescription = false;
+  /**
+   * The link in the description the reader just followed.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.leavingDescriptionMark
+   */
+  private leavingDescriptionMark: DescriptionRange | undefined;
+  /**
+   * Reads how far the description on screen is scrolled: the view's, once it is drawn.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.scrollOrigin
+   */
+  readDescriptionScroll: (() => number | undefined) | undefined;
+  /** How far the description was scrolled when last on screen: where it opens again. */
+  keptDescriptionScroll = 0;
+  /**
+   * Where the description is to be scrolled, for the view to do: to an offset, or to a section's
+   * heading; a new serial for each ask.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.scroll
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.goToSection
+   * @upstream-differs the view scrolls, which the controller asks of it
+   */
+  descriptionScroll:
+    | { readonly kind: "offset"; readonly y: number; readonly serial: number }
+    | {
+        readonly kind: "section";
+        readonly index: number;
+        readonly serial: number;
+        /** The flash of the heading gone to: the view scrolls to the heading, not to the flash. */
+        readonly flash: number | undefined;
+      }
+    | undefined;
+  /** The serial of the last ask the view carried out, so a view drawn again does not repeat it. */
+  appliedDescriptionScroll = 0;
+  /**
+   * The range of the description to select: a search's match or an occurrence the Search tab
+   * opened.
+   */
+  descriptionSelection: CRange | undefined;
   /**
    * The stale banner's words, while the module's bytes no longer match the analysis.
    *
@@ -398,6 +490,17 @@ export class CodePaneController {
     this.readSelectedFunction();
     this.finder.onAppearanceChanged = () => this.changed();
     this.finder.onFilled = () => this.changed();
+    // The description's links: to the code by a function's name or an address it holds.
+    // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.build
+    const description = this.description;
+    description.onFollow = (address, link) => this.followFromDescription(address, link);
+    description.resolveName = (name) => this.model.functions.find((fn) => fn.name === name)?.entry;
+    description.resolvesAddress = (address) =>
+      this.model.functionAt(address) !== undefined ||
+      this.model.lineAt(address) !== undefined ||
+      this.model.pendingFunction(address) !== undefined;
+    // Until the app has read it: nothing, not "no description".
+    description.show(undefined, false);
     // A record section's tab stands where the lists do.
     // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.build
     const records = this.recordPanel;
@@ -544,8 +647,8 @@ export class CodePaneController {
    * keeping what the reader had open by entry, and dropping what was drawn or read for the old.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.adoptReading
-   * @upstream-differs the revisions, the marks, the description and the index are the rest of the
-   * reader (G141)
+   * @upstream-differs the revisions and the marks are the rest of the reader (G141): the
+   * description's comparison and its mark among them
    */
   adoptReading(manifest: AnalysisManifest, model: CodeModel): void {
     this.readingGeneration += 1;
@@ -588,9 +691,10 @@ export class CodePaneController {
       this.panelShowUsages(shown.name, []);
       this.searchSummary = L("Loading index…");
     }
-    // A search of every function was of the old code.
+    // A search of every function was of the old code, and of the old description.
     this.searchAllRun += 1;
     this.searchAllPending = false;
+    this.searchedDescription = undefined;
     // What is open over the old code is about the old code.
     this.popover = undefined;
     this.explainedInC = undefined;
@@ -609,12 +713,25 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.showDecompiledC
    */
   showDecompiledC(showsC: boolean): void {
-    if (this.showsC === showsC) return;
+    if (this.showsC === showsC && !this.showsDescription) return;
+    const wasDescription = this.showsDescription;
     this.showsC = showsC;
-    this.cSelection = undefined;
+    this.showsDescription = false;
+    if (!wasDescription) this.cSelection = undefined;
     // The occurrences counted are the other side's.
     this.currentOccurrence = undefined;
     this.changed();
+  }
+
+  /**
+   * The ASM/C switch: the reader's choice, which keeps the code from giving way to the
+   * description when it arrives.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.modeChanged
+   */
+  modeChanged(showsC: boolean): void {
+    this.opensOnDescription = false;
+    this.showDecompiledC(showsC);
   }
 
   /**
@@ -626,6 +743,280 @@ export class CodePaneController {
     const text = stale ? (reason ?? L("The module changed after this analysis.")) : undefined;
     if (text === this.staleText) return;
     this.staleText = text;
+    this.changed();
+  }
+
+  // MARK: - The description
+
+  /**
+   * The module's description, Markdown, as the reading names it; undefined when it has none. The
+   * app reads it from the store after the pane is made, so the code is never kept waiting for it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setModuleDescription
+   * @upstream-differs no comparison with a revision to draw it against (8h), and no scroll waiting
+   * for the text: a history carried from another pane (`adoptHistory`), which leaves one, is not
+   * ported
+   */
+  setModuleDescription(markdown: string | undefined): void {
+    this.description.show(markdown);
+    this.findTextMayHaveChanged();
+    this.searchDescriptionAgainIfChanged();
+    this.hasDescription = (markdown ?? "").trim() !== "";
+    if (this.opensOnDescription && this.hasDescription) this.showDescription(true);
+    this.opensOnDescription = false;
+    this.changed();
+  }
+
+  /**
+   * Reads the description the pane's reading names and shows it: after the pane is drawn, so the
+   * code never waits for the store. A screen opened afresh, with no place to go back to, opens on
+   * the description when the module has one. An answer for a reading the pane has since left is
+   * let go.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView.loadModuleDescription
+   * @upstream-differs the description half, apart from the records' (`loadModuleRecords`), each
+   * read through a seam of its own
+   */
+  loadModuleDescription(
+    read: (manifest: AnalysisManifest) => Promise<string | undefined>,
+    screen?: Omit<CodeScreenState, "manifest">
+  ): void {
+    if (
+      screen !== undefined &&
+      screen.place === undefined &&
+      screen.selectedFunction === undefined
+    ) {
+      this.opensOnDescription = true;
+    }
+    const manifest = this.manifest;
+    const generation = this.readingGeneration;
+    void read(manifest).then(
+      (text) => {
+        if (this.disposed || this.readingGeneration !== generation) return;
+        this.setModuleDescription(text);
+      },
+      () => {
+        // A description the store cannot give reads as none.
+        if (this.disposed || this.readingGeneration !== generation) return;
+        this.setModuleDescription(undefined);
+      }
+    );
+  }
+
+  /**
+   * Shows the module's description in place of the code, or the code again — on the side it was
+   * left on.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showDescription
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.applyMode
+   * @upstream-differs no New mark to take and no comparison to draw on the way in or out (8h)
+   */
+  // help: panel.code.description
+  showDescription(shows: boolean): void {
+    if (shows === this.showsDescription) return;
+    this.showsDescription = shows;
+    // The occurrences counted are the code's.
+    this.currentOccurrence = undefined;
+    // The description's flash was shown once; drawn again, the description does not replay it.
+    if (!shows && this.lastFlash?.kind === "description") this.lastFlash = undefined;
+    this.changed();
+  }
+
+  /**
+   * Leaves the description for the code, on the side it was left on.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.leaveDescription
+   */
+  leaveDescription(): void {
+    if (!this.showsDescription) return;
+    this.showDescription(false);
+  }
+
+  /**
+   * The book at the head of the navigator: shows the description, or hides it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionButtonClicked
+   */
+  // help: panel.code.description
+  clickDescriptionButton(): void {
+    if (!this.descriptionButtonIsEnabled) return;
+    this.opensOnDescription = false;
+    this.showDescription(!this.showsDescription);
+  }
+
+  /**
+   * The book's symbol: open while the description is on screen, closed with text on it while
+   * there is one to read, closed and empty while there is none.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawDescriptionButton
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionButtonSymbol
+   */
+  get descriptionButtonSymbol(): "book" | "text.book.closed" | "book.closed" {
+    return this.showsDescription
+      ? "book"
+      : this.hasDescription
+        ? "text.book.closed"
+        : "book.closed";
+  }
+
+  /**
+   * Open, the book is what closes the description, text or not.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionButtonIsEnabled
+   */
+  get descriptionButtonIsEnabled(): boolean {
+    return this.hasDescription || this.showsDescription;
+  }
+
+  /**
+   * Whether the header names the function: not over the description, which is about the whole
+   * module.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.headerShowsFunction
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateHeaderForMode
+   */
+  get headerShowsFunction(): boolean {
+    return !this.showsDescription;
+  }
+
+  /**
+   * Whether the column of sections stands beside the description: only over a description with
+   * headings.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showsSectionColumn
+   */
+  get showsSectionColumn(): boolean {
+    return this.showsDescription && this.description.sections.length > 0;
+  }
+
+  /**
+   * The titles of the description's sections.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionSectionTitles
+   */
+  get descriptionSectionTitles(): string[] {
+    return this.description.sections.map((section) => section.title);
+  }
+
+  /** Counts the asks to scroll the description. */
+  private descriptionScrolls = 0;
+
+  /**
+   * Scrolls the description to `y`.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.scrollDescription
+   */
+  scrollDescription(y: number): void {
+    this.keptDescriptionScroll = y;
+    this.descriptionScroll = { kind: "offset", y, serial: ++this.descriptionScrolls };
+    this.changed();
+  }
+
+  /**
+   * A section chosen in the column: its heading at the top of the view, flashed — a jump, as a
+   * link is: Back returns to where the description stood.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.goToDescriptionSection
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.goToSection
+   */
+  // help: panel.code.description-sections
+  goToDescriptionSection(index: number): void {
+    const section = this.description.sections[index];
+    if (section === undefined) return;
+    this.jump(true, () => {
+      this.flashDescription(section.range);
+      const flash = this.lastFlash?.kind === "description" ? this.lastFlash.serial : undefined;
+      this.descriptionScroll = { kind: "section", index, serial: ++this.descriptionScrolls, flash };
+    });
+    this.changed();
+  }
+
+  /**
+   * Shows where the reader came back to in the description: the link they followed, or the
+   * section gone to.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.flash
+   */
+  private flashDescription(range: DescriptionRange): void {
+    if (range.start + range.length > this.description.shownText.length) return;
+    this.lastFlash = { kind: "description", range, serial: ++this.flashes };
+  }
+
+  /**
+   * Follows the link at `index` of the description, as a click does.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.followDescriptionLink
+   */
+  followDescriptionLink(index: number): boolean {
+    return this.description.followLink(index);
+  }
+
+  /**
+   * A link in the description: the function it names opens in the code, or the instruction with
+   * its function, as a click on a call would. The description is the place Back returns to.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.followFromDescription
+   * @upstream-differs no beep for an address the code does not hold: nothing happens
+   */
+  followFromDescription(address: CodeAddress, link: DescriptionRange): void {
+    const fn = this.model.functionAt(address);
+    const line = fn === undefined ? this.model.lineAt(address) : undefined;
+    if (fn === undefined && line === undefined) {
+      const pending = this.model.pendingFunction(address);
+      if (pending !== undefined) {
+        void this.whenRead(new Set([pending]), false, undefined, () =>
+          this.followFromDescription(address, link)
+        );
+      }
+      return;
+    }
+    // The jump keeps it with the place it leaves.
+    this.leavingDescriptionMark = link;
+    this.jump(false, () => {
+      this.leaveDescription();
+      if (fn !== undefined) {
+        this.selectFunction(fn);
+      } else if (line !== undefined) {
+        this.select(line);
+        this.notifyInstruction();
+      }
+    });
+    this.takeKeyboard();
+    this.flashArrival();
+  }
+
+  /** Whether the code drawn next takes the keyboard: it is not on screen yet when asked. */
+  private keyboardPending = false;
+
+  /**
+   * Gives the keyboard to the code on screen, so the keys of the reader go on working after a
+   * link followed from the description.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.takeKeyboard
+   * @upstream-differs the C or the listing the move puts on screen is drawn after it: the view
+   * that mounts next takes the keyboard (`claimsKeyboard`)
+   */
+  private takeKeyboard(): void {
+    this.keyboardPending = true;
+  }
+
+  /** Asked by the C or the listing as it mounts: whether it takes the keyboard now. */
+  claimsKeyboard(): boolean {
+    const pending = this.keyboardPending;
+    this.keyboardPending = false;
+    return pending;
+  }
+
+  /**
+   * A press in the description: the selection a search put there gives way to the reader's own,
+   * as a click in a text view moves its selection.
+   *
+   * @upstream-differs the page's selection is the reader's; the one a search makes is a mark the
+   * press clears
+   */
+  descriptionPressed(): void {
+    if (this.descriptionSelection === undefined) return;
+    this.descriptionSelection = undefined;
     this.changed();
   }
 
@@ -886,7 +1277,8 @@ export class CodePaneController {
    * pane has since left is let go.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView.loadModuleDescription
-   * @upstream-differs the records half alone: the description comes with 8g
+   * @upstream-differs the records half, apart from the description's (`loadModuleDescription`),
+   * each read through a seam of its own
    */
   loadModuleRecords(
     read: (manifest: AnalysisManifest) => Promise<ModuleRecords | undefined>,
@@ -1092,6 +1484,7 @@ export class CodePaneController {
    */
   openInterfaceAddress(recorded: CodeAddress): void {
     const address = this.interfaceInstruction(recorded);
+    if (this.showsDescription) this.showDescription(false);
     if (this.model.functionAt(address) !== undefined) {
       this.goTo({ function: address });
       return;
@@ -1277,6 +1670,10 @@ export class CodePaneController {
       this.chosenHeading = undefined;
       this.changed();
     }
+    // A function or a node chosen in the list leaves the description for its code.
+    // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableViewSelectionDidChange
+    this.opensOnDescription = false;
+    this.leaveDescription();
     switch (item.kind) {
       case "function": {
         const index = item.index;
@@ -1682,6 +2079,12 @@ export class CodePaneController {
       cMark: this.leavingCMark,
       cText: this.leavingCMark === undefined ? undefined : this.model.functions[fn]?.c,
       node: this.state.node,
+      // A place in the description is where it is scrolled, and the link followed from it.
+      // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.currentView
+      description: this.showsDescription
+        ? (this.readDescriptionScroll?.() ?? this.keptDescriptionScroll)
+        : undefined,
+      descriptionMark: this.showsDescription ? this.leavingDescriptionMark : undefined,
     };
   }
 
@@ -1701,16 +2104,20 @@ export class CodePaneController {
   private jump(even: boolean, move: () => void): void {
     this.recordCurrentPlace();
     this.leavingCMark = undefined;
+    this.leavingDescriptionMark = undefined;
     move();
     const place = this.currentPlace;
     if (place === undefined) return;
+    // Leaving the description for the function on screen is still a move: Back returns to the
+    // description.
     const moved = this.navigation.move(
       place,
       (here, there) =>
         !even &&
         here.function === there.function &&
         here.line === there.line &&
-        here.node === there.node
+        here.node === there.node &&
+        here.description === undefined
     );
     if (moved) this.changed();
   }
@@ -1740,6 +2147,7 @@ export class CodePaneController {
     if (!this.canGoBack) return;
     this.recordCurrentPlace();
     this.leavingCMark = undefined;
+    this.leavingDescriptionMark = undefined;
     const place = this.navigation.back();
     if (place !== undefined) this.goToPlace(place);
   }
@@ -1749,6 +2157,7 @@ export class CodePaneController {
     if (!this.canGoForward) return;
     this.recordCurrentPlace();
     this.leavingCMark = undefined;
+    this.leavingDescriptionMark = undefined;
     const place = this.navigation.forward();
     if (place !== undefined) this.goToPlace(place);
   }
@@ -1766,6 +2175,7 @@ export class CodePaneController {
       this.notifyInstruction();
     }
     if (place.node !== undefined) {
+      this.leaveDescription();
       this.selectNode(place.node);
       // A node's C is selected where the reader left it, without a flash, as upstream's `show`.
       const mark = this.cMarkHere(place);
@@ -1775,6 +2185,16 @@ export class CodePaneController {
       }
       return;
     }
+    // A place in the description: scrolled as it was, the link followed from it flashed.
+    if (place.description !== undefined) {
+      this.showDescription(true);
+      this.scrollDescription(place.description);
+      this.lastFlash = undefined;
+      if (place.descriptionMark !== undefined) this.flashDescription(place.descriptionMark);
+      this.changed();
+      return;
+    }
+    this.leaveDescription();
     const mark = this.cMarkHere(place);
     this.cSelection = mark;
     this.flashArrival(mark);
@@ -1803,6 +2223,7 @@ export class CodePaneController {
    * @upstream-differs no record's place: the records come with the code index (G141)
    */
   goTo(location: CodeLocation): void {
+    this.opensOnDescription = false;
     const place = this.model.indices(location);
     if (place.line !== undefined) {
       this.follow({ kind: "line", index: place.line });
@@ -2337,7 +2758,7 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.takeIndex
    * @upstream-differs no New on the nodes a revision changed, and no group in the header: they
-   * come with the revisions and the description (8g, 8h)
+   * come with the revisions (8h) and the groups (G141)
    */
   takeIndex(record: CodeIndexRecord, nodes: CodeNodes, usages: CodeUsages): void {
     // Back and Forward name a node by its number in the list it was chosen from: the new list may
@@ -3231,15 +3652,18 @@ export class CodePaneController {
   textView: CodeTextView | undefined;
   /** Whether the Find bar is up over this pane's code. */
   private findBarUp = false;
-  /** The text the finder holds, so another text is searched again. */
-  private findSearched: string | undefined;
+  /** The side and the text the finder holds, so another text is searched again. */
+  private findSearched: { readonly side: CodeFindSide; readonly text: string } | undefined;
   /** The match a search put the reader on, while it is selected. */
   private selectedFindMatch: CRange | undefined;
-  /** The match the yellow plate stands on, until the selection leaves it. */
+  /** The match the yellow plate stands on, and in which side, until the selection leaves it. */
   private findPlate: CRange | undefined;
+  private findPlateSide: CodeFindSide = "c";
+  /** The description as the page draws it, once it is drawn. */
+  descriptionTextView: CodeTextView | undefined;
 
   /**
-   * Puts the bar over the code area — over the code, never over the navigator.
+   * Puts the bar over the code area — over the code or the description, never over the navigator.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.showFindBar
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.wireFinder
@@ -3270,15 +3694,12 @@ export class CodePaneController {
   }
 
   /**
-   * The side a search reads: the C of the function on screen.
+   * The side a search reads now: the description while it is open, the C otherwise.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findSide
-   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.FindSide
-   * @upstream-differs the module description is not in the pane yet, so the C is the only side
-   * (G141)
    */
-  get findSide(): "c" {
-    return "c";
+  get findSide(): CodeFindSide {
+    return this.showsDescription ? "description" : "c";
   }
 
   /**
@@ -3287,12 +3708,29 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.prepareForFind
    */
   prepareForFind(): void {
-    if (!this.showsC) this.showDecompiledC(true);
+    if (!this.showsDescription && !this.showsC) this.showDecompiledC(true);
     this.findTextMayHaveChanged();
   }
 
-  /** The reader's selection in the C: drawn with the pointer, else the one a move put there. */
-  private cSelectedRange(): CRange {
+  /**
+   * The text of a side: the C on screen, or the description as drawn.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findTextView
+   * @upstream-differs the side's text, where upstream's is its text view
+   */
+  private findText(side: CodeFindSide): string {
+    return side === "c" ? this.cText().text : this.description.shownText;
+  }
+
+  /** The reader's selection in a side: drawn with the pointer, else the one a move put there. */
+  private selectedRange(side: CodeFindSide): CRange {
+    if (side === "description") {
+      // A press clears the selection a search made, so the reader's own follows it.
+      return (
+        this.descriptionSelection ??
+        this.descriptionTextView?.nativeSelection() ?? { start: 0, length: 0 }
+      );
+    }
     const native = this.textView?.nativeSelection();
     if (native !== undefined && native.length > 0) return native;
     if (this.cSelection !== undefined) return this.cSelection;
@@ -3306,7 +3744,7 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findAnchor
    */
   findAnchor(direction: SearchDirection): number {
-    const selection = this.cSelectedRange();
+    const selection = this.selectedRange(this.findSide);
     return Math.max(
       0,
       direction === "forward" ? selection.start + selection.length : selection.start
@@ -3314,13 +3752,14 @@ export class CodePaneController {
   }
 
   /**
-   * The selected text of the C — what ⌘E takes. Nothing with nothing selected.
+   * The selected text of the side on screen — what ⌘E takes. Nothing with nothing selected.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findSelection
    */
   get findSelection(): string | undefined {
-    const range = this.cSelectedRange();
-    const text = this.cText().text;
+    const side = this.findSide;
+    const range = this.selectedRange(side);
+    const text = this.findText(side);
     if (range.length === 0 || range.start + range.length > text.length) return undefined;
     return text.slice(range.start, range.start + range.length);
   }
@@ -3332,7 +3771,8 @@ export class CodePaneController {
    */
   get selectionIsFindMatch(): boolean {
     const match = this.selectedFindMatch;
-    return match !== undefined && sameCRange(this.cSelectedRange(), match);
+    const side = this.findSearched?.side;
+    return match !== undefined && side !== undefined && sameCRange(this.selectedRange(side), match);
   }
 
   /**
@@ -3341,22 +3781,25 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.focusFoundText
    */
   focusFoundText(): void {
-    this.textView?.focus();
+    if (this.findSide === "description") this.descriptionTextView?.focus();
+    else this.textView?.focus();
   }
 
   /**
-   * The text on screen may no longer be what the finder holds — another function, its code read.
-   * The set goes, and a search the reader is running is indexed again over the new text, so its
-   * matches show there too.
+   * The text on screen may no longer be what the finder holds — another function, the
+   * description opened or closed, the description read. The set goes, and a search the reader is
+   * running is indexed again over the new text, so its matches show there too.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findTextMayHaveChanged
    */
   private findTextMayHaveChanged(): void {
     if (!this.findBarUp) return;
-    const text = this.cText().text;
-    if (this.findSearched === text) return;
+    const side = this.findSide;
+    const text = this.findText(side);
+    const searched = this.findSearched;
+    if (searched !== undefined && searched.side === side && searched.text === text) return;
     const carried = this.finder.isHighlighting ? this.finder.matches?.query : undefined;
-    this.findSearched = text;
+    this.findSearched = { side, text };
     this.findPlate = undefined;
     this.selectedFindMatch = undefined;
     this.finder.invalidate();
@@ -3371,13 +3814,20 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.showFindPlate
    */
   showFindMatch(range: FindRange): void {
-    if (this.findSearched === undefined) return;
+    const searched = this.findSearched;
+    if (searched === undefined) return;
     const match = { start: range.start, length: range.end - range.start };
-    if (match.start + match.length > this.findSearched.length) return;
-    this.cSelection = match;
+    if (match.start + match.length > searched.text.length) return;
     this.selectedFindMatch = match;
     this.findPlate = match;
-    this.lastFlash = { kind: "c", range: match, serial: ++this.flashes };
+    this.findPlateSide = searched.side;
+    if (searched.side === "description") {
+      this.descriptionSelection = match;
+      this.lastFlash = { kind: "description", range: match, serial: ++this.flashes };
+    } else {
+      this.cSelection = match;
+      this.lastFlash = { kind: "c", range: match, serial: ++this.flashes };
+    }
     this.changed();
   }
 
@@ -3391,7 +3841,12 @@ export class CodePaneController {
     const match = this.selectedFindMatch;
     this.selectedFindMatch = undefined;
     this.findPlate = undefined;
-    if (match !== undefined && sameCRange(this.cSelection, match)) {
+    const side = this.findSearched?.side;
+    if (match !== undefined && side === "description") {
+      if (sameCRange(this.descriptionSelection, match)) {
+        this.descriptionSelection = { start: match.start, length: 0 };
+      }
+    } else if (match !== undefined && sameCRange(this.cSelection, match)) {
       this.cSelection = undefined;
       this.cCaret = match.start;
     }
@@ -3399,14 +3854,30 @@ export class CodePaneController {
   }
 
   /**
-   * The match the yellow plate stands on, while the selection is still on it.
+   * The match the yellow plate stands on in the C, while the selection is still on it.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findPlateRange
    * @upstream Packages/CodeView/Sources/CodeView/FindMatchPlate.swift#FindMatchPlate
    */
   get findPlateRange(): CRange | undefined {
     const plate = this.findPlate;
-    return plate !== undefined && sameCRange(this.cSelection, plate) ? plate : undefined;
+    return plate !== undefined && this.findPlateSide === "c" && sameCRange(this.cSelection, plate)
+      ? plate
+      : undefined;
+  }
+
+  /**
+   * The match the yellow plate stands on in the description, while the selection is still on it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.findPlateRange
+   */
+  get descriptionPlateRange(): CRange | undefined {
+    const plate = this.findPlate;
+    return plate !== undefined &&
+      this.findPlateSide === "description" &&
+      sameCRange(this.descriptionSelection, plate)
+      ? plate
+      : undefined;
   }
 
   /**
@@ -3419,12 +3890,34 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.searchTabMatches
    */
   findMatchRangesInC(): CRange[] {
-    const text = this.cText().text;
+    return this.paintedFindRanges("c");
+  }
+
+  /**
+   * The finder's matches in the description, under the dump's grey, or the Search tab's.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.paintFindMatches
+   */
+  findMatchRangesInDescription(): CRange[] {
+    return this.paintedFindRanges("description");
+  }
+
+  /**
+   * The grey of the dump's matches, behind every match of the side that was searched; none in the
+   * other. Where the bar has no matches of its own, the Search tab's stand.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.paintedFindRanges
+   */
+  private paintedFindRanges(side: CodeFindSide): CRange[] {
+    const text = this.findText(side);
+    const searched = this.findSearched;
     const bar =
-      this.findBarUp && this.findSearched === text ? this.finder.matchRanges(0, text.length) : [];
+      this.findBarUp && searched?.side === side && searched.text === text
+        ? this.finder.matchRanges(0, text.length)
+        : [];
     // The bar's own matches, else the Search tab's while its result stands.
-    const shown = bar.length > 0 ? bar : this.searchTabMatches(text);
-    const plate = this.findPlateRange;
+    const shown = bar.length > 0 ? bar : this.searchTabMatches(side, text);
+    const plate = side === "c" ? this.findPlateRange : this.descriptionPlateRange;
     return shown
       .map((range) => ({ start: range.start, length: range.end - range.start }))
       .filter((range) => range.start + range.length <= text.length && !sameCRange(range, plate));
@@ -3739,6 +4232,9 @@ export class CodePaneController {
       this.changed();
       return;
     }
+    this.searchedDescription = this.description.hasDescription
+      ? this.description.shownText
+      : undefined;
     const corpus = this.searchCorpus;
     const keeping = CodePaneController.keeping(this.places);
     this.searchAllPending = true;
@@ -3757,6 +4253,17 @@ export class CodePaneController {
       }
       const items = result.groups.map((group): CodeSearchGroup => {
         const target = group.id;
+        if (target.kind === "description") {
+          return {
+            target,
+            name: this.manifest.module.name,
+            mark: undefined,
+            group: undefined,
+            detail: L("Description"),
+            origin: this.manifest.reading?.origin,
+            hits: group.hits,
+          };
+        }
         if (target.kind === "node") {
           const node = this.state.nodes.nodes[target.index];
           return {
@@ -3777,10 +4284,11 @@ export class CodePaneController {
       });
       this.searchAllPending = false;
       this.searchItems = items;
+      // @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.summary
       this.searchSummary = CodeSearchResult.summary(
         items.reduce((sum, item) => sum + item.hits.length, 0),
-        items.length,
-        false,
+        items.filter((item) => item.target.kind !== "description").length,
+        items.some((item) => item.target.kind === "description"),
         result.isTruncated
       );
       this.changed();
@@ -3798,18 +4306,24 @@ export class CodePaneController {
   }
 
   /**
-   * What the Search tab searches in the places ticked: every node's C — a type, a table, the
-   * variables — then every function's C by its place in the artifact, whole, for the code and its
-   * comments alike: which of its matches count is the search's (`keeping`). A function whose code
-   * is not here yet is not in it.
+   * What the Search tab searches in the places ticked: the description as the pane shows it, then
+   * every node's C — a type, a table, the variables — then every function's C by its place in the
+   * artifact, whole, for the code and its comments alike: which of its matches count is the
+   * search's (`keeping`). A function whose code is not here yet is not in it.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.searchCorpus
-   * @upstream-differs no module description in the pane yet (8g), so none in the corpus
    */
   get searchCorpus(): { id: CodeSearchTarget; text: string }[] {
-    if ((this.places & (CodeSearchPlaces.code | CodeSearchPlaces.comments)) === 0) return [];
-    const corpus: { id: CodeSearchTarget; text: string }[] = this.state.nodes.nodes.map(
-      (node, index) => ({ id: { kind: "node", index }, text: node.c })
+    const corpus: { id: CodeSearchTarget; text: string }[] = [];
+    if ((this.places & CodeSearchPlaces.description) !== 0 && this.description.hasDescription) {
+      corpus.push({ id: { kind: "description" }, text: this.description.shownText });
+    }
+    if ((this.places & (CodeSearchPlaces.code | CodeSearchPlaces.comments)) === 0) return corpus;
+    corpus.push(
+      ...this.state.nodes.nodes.map((node, index) => ({
+        id: { kind: "node", index } as const,
+        text: node.c,
+      }))
     );
     this.model.functions.forEach((fn, index) => {
       if (fn.c !== undefined) corpus.push({ id: { kind: "function", index }, text: fn.c });
@@ -3832,7 +4346,8 @@ export class CodePaneController {
     const code = (places & CodeSearchPlaces.code) !== 0;
     const comments = (places & CodeSearchPlaces.comments) !== 0;
     if (code === comments) return undefined;
-    return (_id, text) => CodePaneController.codeMatchFilter(places, text);
+    return (id, text) =>
+      id.kind === "description" ? undefined : CodePaneController.codeMatchFilter(places, text);
   }
 
   /**
@@ -3857,19 +4372,20 @@ export class CodePaneController {
   private searchHitsOpened = 0;
 
   /**
-   * Opens a row of the tab: the function or the node on its C, and — for an occurrence — the
-   * occurrence selected, scrolled to and flashed.
+   * Opens a row of the tab: the function or the node on its C, or the description, and — for an
+   * occurrence — the occurrence selected, scrolled to and flashed.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.openSearchHit
-   * @upstream-differs no description to open yet (8g)
    */
   openSearchHit(target: CodeSearchTarget, hit: TextSearchHit | undefined): void {
-    if (target.kind === "function") {
-      this.selectFunction(target.index);
+    if (target.kind === "description") {
+      this.showDescription(true);
     } else {
-      this.selectNode(target.index);
+      if (this.showsDescription) this.showDescription(false);
+      if (target.kind === "function") this.selectFunction(target.index);
+      else this.selectNode(target.index);
+      this.showDecompiledC(true);
     }
-    this.showDecompiledC(true);
     if (hit === undefined) return;
     const opened = ++this.searchHitsOpened;
     // An occurrence in a function not read yet is marked once its C is in, if the reader is still
@@ -3879,46 +4395,58 @@ export class CodePaneController {
         if (
           this.searchHitsOpened !== opened ||
           this.state.function !== target.index ||
-          this.state.node !== undefined
+          this.state.node !== undefined ||
+          this.showsDescription
         ) {
           return;
         }
-        this.markSearchHit(hit);
+        this.markSearchHit("c", hit);
       });
       return;
     }
-    this.markSearchHit(hit);
+    this.markSearchHit(target.kind === "description" ? "description" : "c", hit);
   }
 
   /**
-   * Selects, scrolls to and flashes a row's occurrence in the C.
+   * Selects, scrolls to and flashes a row's occurrence in the text it lies in.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.markSearchHit
    * @upstream-differs no revision diff yet (8h)
    */
-  private markSearchHit(hit: TextSearchHit): void {
+  private markSearchHit(side: CodeFindSide, hit: TextSearchHit): void {
     const match = { start: hit.range.start, length: hit.range.end - hit.range.start };
-    if (match.start + match.length > this.cText().text.length) return;
-    this.cSelection = match;
+    if (match.start + match.length > this.findText(side).length) return;
     this.findPlate = match;
-    this.lastFlash = { kind: "c", range: match, serial: ++this.flashes };
+    this.findPlateSide = side;
+    if (side === "description") {
+      this.descriptionSelection = match;
+      this.lastFlash = { kind: "description", range: match, serial: ++this.flashes };
+    } else {
+      this.cSelection = match;
+      this.lastFlash = { kind: "c", range: match, serial: ++this.flashes };
+    }
     this.changed();
   }
 
   /**
-   * The Search tab's occurrences in the C on screen. None while no result stands.
+   * The Search tab's occurrences in the side's text: the C, the description as shown. None while
+   * no result stands.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.searchTabMatches
    */
-  private searchTabMatches(text: string): FindRange[] {
+  private searchTabMatches(side: CodeFindSide, text: string): FindRange[] {
     const query = this.searchedAll;
     if (query === undefined) return [];
     // Only what the tab looks in: the places ticked agree with the list.
-    if ((this.places & (CodeSearchPlaces.code | CodeSearchPlaces.comments)) === 0) return [];
-    if (this.cText().kind !== "code") return [];
+    if (side === "description" && (this.places & CodeSearchPlaces.description) === 0) return [];
+    if (side === "c" && (this.places & (CodeSearchPlaces.code | CodeSearchPlaces.comments)) === 0) {
+      return [];
+    }
+    if (side === "c" && this.cText().kind !== "code") return [];
+    if (side === "description" && !this.description.hasDescription) return [];
     // Worked out again only when the text, the search or the places change: the C is drawn at
     // every scroll, and upstream paints them once, as they change.
-    const cached = this.tabMatches;
+    const cached = this.tabMatches[side];
     if (
       cached !== undefined &&
       cached.text === text &&
@@ -3928,16 +4456,38 @@ export class CodePaneController {
       return cached.ranges;
     }
     const matches = new TextFindContent(text).allMatches(query);
-    const keep = CodePaneController.codeMatchFilter(this.places, text);
+    const keep = side === "c" ? CodePaneController.codeMatchFilter(this.places, text) : undefined;
     const ranges = keep === undefined ? matches : matches.filter(keep);
-    this.tabMatches = { text, query, places: this.places, ranges };
+    this.tabMatches[side] = { text, query, places: this.places, ranges };
     return ranges;
   }
 
-  /** The tab's occurrences last worked out, and what they were worked out for. */
-  private tabMatches:
-    | { text: string; query: TextQuery; places: number; ranges: FindRange[] }
-    | undefined;
+  /**
+   * The description's text the Search tab's result was searched in, so a description that
+   * arrives or changes is searched again.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.searchedDescription
+   */
+  private searchedDescription: string | undefined;
+
+  /**
+   * The description arrived, or changed, while a search stands: it is searched again so the
+   * description's occurrences are in the result.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.searchDescriptionAgainIfChanged
+   */
+  private searchDescriptionAgainIfChanged(): void {
+    const query = this.searchedAll;
+    if (query === undefined || (this.places & CodeSearchPlaces.description) === 0) return;
+    const text = this.description.hasDescription ? this.description.shownText : undefined;
+    if (text === this.searchedDescription) return;
+    this.startSearchAll(query);
+  }
+
+  /** The tab's occurrences last worked out in each side, and what they were worked out for. */
+  private tabMatches: Partial<
+    Record<CodeFindSide, { text: string; query: TextQuery; places: number; ranges: FindRange[] }>
+  > = {};
 
   /**
    * A function's mark as the Functions list draws it: how far its review has got, or the library

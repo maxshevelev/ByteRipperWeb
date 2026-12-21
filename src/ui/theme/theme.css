@@ -160,6 +160,9 @@
   --code-comment: #5d6c79;
   --code-current-line: #e8f2ff;
   --code-symbol-highlight: #eef1f9;
+  /* The description's code and its tables' header row (CodeColors.description…). */
+  --code-description-code: #f2f3f5;
+  --code-description-table-header: #f4f5f7;
   --origin-edk2: rgb(31 107 204);
   --origin-edk2-modified: rgb(28 138 153);
   --origin-amd: rgb(198 40 40);
@@ -289,6 +292,8 @@
     --code-comment: #6c7986;
     --code-current-line: #23252b;
     --code-symbol-highlight: #3a3e4a;
+    --code-description-code: #2c2d31;
+    --code-description-table-header: #303136;
     --origin-edk2: rgb(102 166 255);
     --origin-edk2-modified: rgb(94 204 217);
     --origin-amd: rgb(255 120 113);
@@ -407,6 +412,8 @@
   --code-comment: #6c7986;
   --code-current-line: #23252b;
   --code-symbol-highlight: #3a3e4a;
+  --code-description-code: #2c2d31;
+  --code-description-table-header: #303136;
   --origin-edk2: rgb(102 166 255);
   --origin-edk2-modified: rgb(94 204 217);
   --origin-amd: rgb(255 120 113);

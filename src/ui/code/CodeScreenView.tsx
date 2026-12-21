@@ -101,6 +101,10 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
   // The reading's code index, which the store made: read as soon as the reading is open.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
   pane.indexSource = codeAnalyses().codeIndex;
+  // The module's description, read after the pane is drawn; a screen opened afresh opens on it.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  pane.loadModuleDescription(moduleDescription, screen.kept);
   // The rows of the record sections, from the reading's review document.
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
   pane.loadModuleRecords(moduleRecords, () =>
@@ -143,6 +147,24 @@ export async function chipReadAfterModule(
 }
 
 /**
+ * The module description the manifest's reading names, as Markdown; undefined when it names none,
+ * or the store cannot give it as text.
+ *
+ * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.moduleDescription
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.moduleDescription
+ */
+async function moduleDescription(manifest: AnalysisManifest): Promise<string | undefined> {
+  const digest = manifest.reading?.description;
+  if (digest === undefined) return undefined;
+  try {
+    // Text that is not UTF-8 is an invalid object.
+    return new TextDecoder("utf-8", { fatal: true }).decode(await codeAnalyses().object(digest));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The records of the review document the manifest's reading names; undefined when it names none,
  * or the document cannot be read.
  *
@@ -165,7 +187,7 @@ async function moduleRecords(manifest: AnalysisManifest): Promise<ModuleRecords 
  *
  * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
  * @upstream-differs the bytes a name stands for are selected, without upstream's find-indicator
- * plate; the revisions and the code index are G141's
+ * plate; the revisions are G141's
  */
 export function CodeScreenView({
   screen,

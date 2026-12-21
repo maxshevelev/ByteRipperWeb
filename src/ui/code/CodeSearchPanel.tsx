@@ -3,6 +3,7 @@ import type { TextSearchHit } from "@/core/find/textCorpusSearch";
 import { textQuery } from "@/core/find/textFindContent";
 import { L } from "@/core/localization/localization";
 import { CodeNavigatorTree, type NavigatorTreeNode } from "@/ui/code/CodeNavigatorTable";
+import type { NavigatorMarkSpec } from "@/ui/code/codeNavigatorMarks";
 import {
   type CodePaneController,
   type CodeSearchGroup,
@@ -12,10 +13,21 @@ import {
 import { CodeSearchResult } from "@/ui/code/codeSearchResult";
 import { PartBadge } from "@/ui/parts/PartBadge";
 import { PatternQueryControls } from "@/ui/search/PatternQueryControls";
+import { ToolPanelOriginBadge } from "@/ui/toolPanel/ToolPanelOriginBadge";
 
 /** A group's key: what it is in, under the category it is listed in. */
 const groupKey = (group: CodeSearchGroup, category = ""): string =>
-  `${category}${group.target.kind}:${group.target.index}`;
+  `${category}${group.target.kind}:${group.target.kind === "description" ? "" : group.target.index}`;
+
+/**
+ * The description's row's mark: the book, in place of a function's mark.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.showsSymbol
+ */
+const BOOK_MARK: NavigatorMarkSpec = {
+  glyph: { kind: "bareSymbol", symbol: "book" },
+  color: "text",
+};
 
 /** A category's key. */
 const categoryKey = (category: CodeUsageCategory): string => `usages:${category.title}:`;
@@ -42,8 +54,7 @@ const LEVEL_INDENT = 14;
  * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.buildUsageRow
  * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.levelIndent
  * @upstream-differs the query controls are the panel's own, its rules kept by the pane, where
- * upstream's are the surface's one set handed to the pane in front; no In Description box until
- * the pane has the description (8g)
+ * upstream's are the surface's one set handed to the pane in front
  */
 export function CodeSearchPanel({
   controller,
@@ -129,13 +140,22 @@ export function CodeSearchPanel({
             {
               indent: inset === 0 ? undefined : inset,
               disclosure: { open: isOpen, label: group.name, onToggle: toggle },
-              mark: group.mark,
+              mark: group.target.kind === "description" ? BOOK_MARK : group.mark,
               text: (
                 <>
+                  {/* The module's origin, framed before the description's name. */}
+                  {group.origin === undefined ? null : (
+                    <>
+                      <ToolPanelOriginBadge origin={group.origin} />{" "}
+                    </>
+                  )}
                   {group.group === undefined ? null : (
                     <span className="code-search-group">{`${group.group} › `}</span>
                   )}
                   <span className="code-search-name">{group.name}</span>
+                  {group.detail === undefined ? null : (
+                    <span className="code-search-detail">{` ${group.detail}`}</span>
+                  )}
                 </>
               ),
             },
@@ -241,6 +261,11 @@ export function CodeSearchPanel({
       )}
       {usageName !== undefined ? null : (
         <div className="code-search-places">
+          {placeBox(
+            CodeSearchPlaces.description,
+            L("In Description"),
+            L("Search the module description")
+          )}
           {placeBox(
             CodeSearchPlaces.code,
             L("In Code"),

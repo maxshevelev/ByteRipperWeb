@@ -37,7 +37,8 @@ export type NavigatorSymbol =
   | "memorychip"
   | "point.3.connected.trianglepath.dotted"
   | "cable.connector"
-  | "internaldrive";
+  | "internaldrive"
+  | "book";
 
 /**
  * What the square holds.
@@ -72,7 +73,8 @@ export type NavigatorColor =
   | "type"
   | "register"
   | "global"
-  | "number";
+  | "number"
+  | "text";
 
 /** A mark: its glyph, in its colour. */
 export interface NavigatorMarkSpec {

@@ -586,10 +586,11 @@ const PAGE_PREFERENCES = {
  * launch it is to settle.
  */
 function preparePage(contents, window, launch) {
-  // A link out of the help — [[web:https://…]] — opens in the system's
-  // browser, never in a second app window.
+  // A link out of the help — [[web:https://…]] — or out of a module's
+  // description — http, https or mailto, as upstream's NSWorkspace opens —
+  // opens in the system's browser or mail, never in a second app window.
   contents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) void shell.openExternal(url);
+    if (/^(https?:\/\/|mailto:)/i.test(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
   // The window shows the app and nothing else: a link that would take it away —

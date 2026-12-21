@@ -218,6 +218,10 @@ function symbolPath(symbol: NavigatorSymbol): ReactNode {
       return <path d="M3.5 1.5h5v4.5h-5ZM4.8 1.5V0.6M7.2 1.5V0.6M6 6v5" />;
     case "internaldrive":
       return <path d="M1.5 3.5h9v5h-9ZM1.5 6h9M8.4 7.3h.6" />;
+    case "book":
+      return (
+        <path d="M6 3.2C4.8 2.3 3.2 2 1.5 2.1v7.3c1.7-.1 3.3.2 4.5 1.1 1.2-.9 2.8-1.2 4.5-1.1V2.1C8.8 2 7.2 2.3 6 3.2Zm0 0v7.3" />
+      );
   }
 }
 

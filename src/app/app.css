@@ -8340,7 +8340,7 @@ body[data-pulling-panel] * {
    `CodeNavigatorTreePanel.draw`, `CodeNavigatorBar`). */
 .code-navigator {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   min-height: 0;
   min-width: 0;
   border-right: 1px solid var(--border);
@@ -8360,6 +8360,7 @@ body[data-pulling-panel] * {
   --nav-color-register: var(--code-register);
   --nav-color-global: var(--code-global);
   --nav-color-number: var(--code-number);
+  --nav-color-text: var(--text);
   /* The selection's fill: the accent while the list has the keyboard, grey while another part
      of the window has it, as an inset table's is. */
   --nav-selection: var(--selection-unemphasized);
@@ -8980,7 +8981,8 @@ body[data-pulling-panel] * {
   text-overflow: ellipsis;
 }
 
-.code-search-group {
+.code-search-group,
+.code-search-detail {
   color: var(--text-muted);
 }
 
@@ -9006,7 +9008,8 @@ body[data-pulling-panel] * {
 
 .code-nav-row[data-selected] .code-search-hit,
 .code-nav-row[data-selected] .code-search-hit b,
-.code-nav-row[data-selected] .code-search-group {
+.code-nav-row[data-selected] .code-search-group,
+.code-nav-row[data-selected] .code-search-detail {
   color: inherit;
 }
 
@@ -9134,6 +9137,10 @@ body[data-pulling-panel] * {
   font-size: 12px;
   color: var(--semantic-caution);
   border-bottom: 1px solid var(--border);
+}
+
+.code-header[hidden] {
+  display: none;
 }
 
 .code-header {
@@ -9548,4 +9555,253 @@ body[data-pulling-panel] * {
 
 .code-popover-link:hover {
   text-decoration: underline;
+}
+
+/* The navigator's head: the module and the revision of its review, and the book at its right
+   (`CodePaneView.build`). */
+.code-navigator-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 8px 0 12px;
+  font-size: 13px;
+}
+
+.code-module-name {
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  user-select: text;
+}
+
+.code-module-revision {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* The book: grey while there is no description, in the link colour once there is one, in the
+   accent while the description is on screen; unavailable while there is nothing to open. */
+.code-description-button {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  padding: 1px 2px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.code-description-button[data-has-description] {
+  color: var(--accent);
+}
+
+.code-description-button[data-chosen] {
+  color: var(--accent);
+}
+
+.code-description-button:disabled {
+  opacity: 0.45;
+}
+
+.code-book {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* The description in place of the code: the column of sections at its left, set in from the
+   area's edges as far as the text is from its top (`CodePaneView.updateHeaderForMode`). */
+.code-description-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.code-description-area[data-column] {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+/* The column of sections: chrome beside the document, not part of it, and filled to say so
+   (`SectionColumnView`). */
+.code-description-sections {
+  margin: 8px 0 8px 8px;
+  min-height: 0;
+  display: grid;
+  border-radius: 6px;
+  background: var(--selection-unemphasized);
+  overflow: hidden;
+}
+
+.code-description {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+}
+
+.code-description-text {
+  --description-size: var(--hex-font-size, 13px);
+  overflow: auto;
+  min-height: 0;
+  position: relative;
+  outline: none;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: var(--description-size);
+  line-height: 1.3;
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.code-description-paragraph {
+  position: relative;
+}
+
+.code-description-content {
+  position: relative;
+}
+
+.code-description-paragraph[data-quoted] {
+  color: var(--text-muted);
+}
+
+/* An item's marker, hung in the margin before its first line. */
+.code-description-marker {
+  display: inline-block;
+  width: calc(var(--description-size) * 1.6);
+  margin-left: calc(var(--description-size) * -1.6);
+  color: var(--text-muted);
+}
+
+.code-description-marker[data-ordered] {
+  font-variant-numeric: tabular-nums;
+}
+
+.code-description-paragraph[data-kind="heading"] {
+  font-weight: 600;
+}
+
+.code-description-paragraph[data-kind="heading"][data-level="1"] {
+  font-size: calc(var(--description-size) + 8px);
+  font-weight: 700;
+}
+
+.code-description-paragraph[data-kind="heading"][data-level="2"] {
+  font-size: calc(var(--description-size) + 4px);
+}
+
+.code-description-paragraph[data-kind="heading"][data-level="3"] {
+  font-size: calc(var(--description-size) + 2px);
+}
+
+.code-description-paragraph[data-kind="heading"][data-level="4"] {
+  font-size: calc(var(--description-size) + 1px);
+}
+
+/* A code block: the code's typeface on its background, as wide as the text, broken anywhere. */
+.code-description-paragraph[data-kind="code"] > .code-description-content {
+  padding: calc(var(--description-size) * 0.6);
+  background: var(--code-description-code);
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.code-description-strong {
+  font-weight: 700;
+}
+
+.code-description-emphasized {
+  font-style: italic;
+}
+
+.code-description-struck {
+  text-decoration: line-through;
+}
+
+.code-description-code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  background: var(--code-description-code);
+}
+
+.code-description-strong.code-description-code {
+  font-weight: 600;
+}
+
+.code-description-link {
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.code-description-table {
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.code-description-cell {
+  border: 0.5px solid var(--border);
+  padding: calc(var(--description-size) * 0.35);
+  vertical-align: top;
+}
+
+.code-description-cell[data-header] {
+  background: var(--code-description-table-header);
+  font-weight: 600;
+}
+
+.code-description-run[data-marks~="selected"] {
+  background: var(--selection);
+}
+
+.code-description-run[data-marks~="found"] {
+  background-image: linear-gradient(var(--code-find-match), var(--code-find-match));
+}
+
+.code-description-run[data-marks~="plate"] {
+  background: var(--find-indicator);
+  color: var(--find-indicator-ink);
+}
+
+.code-description-run[data-marks~="flash"] {
+  animation: code-flash 0.9s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-description-run[data-marks~="flash"] {
+    animation: none;
+  }
+}
+
+/* What stands in the description's place while there is none. */
+.code-description-placeholder {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 20px);
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 40px));
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--hex-font-size, 13px);
+  pointer-events: none;
+}
+
+/* The close button over the text's corner: a grey circle with a cross. */
+.code-description-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: default;
 }
