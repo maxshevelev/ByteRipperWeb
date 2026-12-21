@@ -1,6 +1,7 @@
+import type { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
-import { AnalysisManifest } from "@/core/codeAnalysis/models";
+import { AnalysisManifest, AnalysisReading } from "@/core/codeAnalysis/models";
 import { L } from "@/core/localization/localization";
 import type { PartBadge } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
@@ -207,6 +208,49 @@ export function onCodeScreenDependencies(
   listener: (outline: DependencyOutline) => void
 ): void {
   dependencyListeners.set(screen, listener);
+}
+
+/**
+ * The analysis a screen showing `shown` is to be drawn from now that the store changed: the
+ * reading the store holds under its module and recipe, followed to the module's later revision
+ * under another recipe — a review published again, a re-run that replaced it. Undefined while
+ * that names the same artifact and reading, or the analysis is gone from the store: the screen
+ * stays as it is. A new reading over the same artifact — a description, a comment — is a new
+ * revision to show too.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+ * @upstream-differs read from the page's index of the mirror's usable analyses, where upstream
+ * opens the store's folder: an analysis the index lists is one whose artifact the store can read
+ */
+export function storedReading(
+  index: CodeAnalysisIndex,
+  shown: AnalysisManifest
+): AnalysisManifest | undefined {
+  if (AnalysisManifest.key(shown) === undefined) return undefined;
+  // The reading is followed, not the recipe: a publish through a newer exporter puts the next
+  // revision under another recipe and leaves this one where it was.
+  const current =
+    index.manifestsFor(shown.module.sha256).find((each) => each.recipe.id === shown.recipe.id) ??
+    shown;
+  const now = index.latestReading(current);
+  if (sameManifest(now, shown)) return undefined;
+  return now.artifact.sha256.hex !== shown.artifact.sha256.hex ||
+    !sameReading(now.reading, shown.reading)
+    ? now
+    : undefined;
+}
+
+/** Whether two manifests say the same, as Swift's synthesised `Equatable` compares them. */
+function sameManifest(a: AnalysisManifest, b: AnalysisManifest): boolean {
+  return (
+    swiftJSONString(AnalysisManifest.encode(a)) === swiftJSONString(AnalysisManifest.encode(b))
+  );
+}
+
+/** Whether two readings say the same, as Swift's synthesised `Equatable` compares them. */
+function sameReading(a: AnalysisReading | undefined, b: AnalysisReading | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return swiftJSONString(AnalysisReading.encode(a)) === swiftJSONString(AnalysisReading.encode(b));
 }
 
 /**

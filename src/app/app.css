@@ -8340,7 +8340,7 @@ body[data-pulling-panel] * {
    `CodeNavigatorTreePanel.draw`, `CodeNavigatorBar`). */
 .code-navigator {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   min-height: 0;
   min-width: 0;
   border-right: 1px solid var(--border);
@@ -9559,6 +9559,34 @@ body[data-pulling-panel] * {
 
 /* The navigator's head: the module and the revision of its review, and the book at its right
    (`CodePaneView.build`). */
+/* The readiness strip between the list's switch and the rows (`CodeReviewReadinessBar`): 4px
+   tall, with 3px above and below, its rounded ends the strip's own. */
+.code-readiness {
+  box-sizing: border-box;
+  height: calc(var(--readiness-strip, 4px) + 2 * var(--readiness-padding, 3px));
+  margin: -2px 8px 4px;
+  padding: var(--readiness-padding, 3px) 0;
+}
+
+/* Hidden, the band keeps its margins: only its height goes, so the switch and the rows stay as
+   far apart as with the strip. */
+.code-readiness[data-hidden] {
+  height: 0;
+  padding: 0;
+}
+
+.code-readiness-strip {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--readiness-strip, 4px) / 2);
+}
+
+.code-readiness-strip > span {
+  flex: none;
+  height: 100%;
+}
+
 .code-navigator-head {
   display: flex;
   align-items: center;

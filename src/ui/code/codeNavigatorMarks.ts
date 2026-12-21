@@ -220,6 +220,30 @@ export const CodeNavigatorIcon = {
 };
 
 /**
+ * A group's heading.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.title
+ */
+export function groupTitle(group: FunctionGroup): string {
+  switch (group) {
+    case "full":
+      return L("Fully reviewed");
+    case "partial":
+      return L("Partly reviewed");
+    case "decompiled":
+      return L("Decompiler only");
+    case "library":
+      return L("Shared Libraries");
+    case "noBody":
+      return L("No body");
+    case "stub":
+      return L("Stubs");
+    case "unknown":
+      return L("Review level not recorded");
+  }
+}
+
+/**
  * A function's mark by its review: full, and every level without a mark of its own, the filled
  * `f`; partial, the `f` in a frame; decompiler only, the same framed `f` in red; no body, the framed
  * `f` in grey; a library function, which the library registry holds, the plain `f` as well.

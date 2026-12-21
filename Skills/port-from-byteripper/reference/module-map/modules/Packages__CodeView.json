@@ -58,7 +58,8 @@
     "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.followingReading": "n/a — the NSOutlineView's data source and delegate; the column is a CodeNavigatorTree over sectionOutline",
     "Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.adoptHistory": "later — a history carried from another pane (adoptHistory) is not ported: a panel let go carries its screen by the record it writes (paneTransfer.ts) (G141)",
     "Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.pendingDescriptionScroll": "later — a history carried from another pane (adoptHistory) is not ported: a panel let go carries its screen by the record it writes (paneTransfer.ts) (G141)",
-    "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheCarriedHistoryKeepsTheDescriptionOnScreen": "later — a history carried from another pane (adoptHistory) is not ported: a panel let go carries its screen by the record it writes (paneTransfer.ts) (G141)"
+    "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheCarriedHistoryKeepsTheDescriptionOnScreen": "later — a history carried from another pane (adoptHistory) is not ported: a panel let go carries its screen by the record it writes (paneTransfer.ts) (G141)",
+    "Packages/CodeView/Sources/CodeView/CodeReviewReadinessBar.swift#CodeReviewReadinessBar.init": "n/a — the view's construction and its accessibility role: the strip is a React component (ReadinessStrip), its role on the element"
   },
   "files": {
     "Sources/CodeView/CodeRecordSection.swift": "src/ui/code/codeRecordSection.ts",
@@ -68,6 +69,10 @@
     ],
     "Tests/CodeViewTests/CodeRecordSectionTests.swift": "src/ui/code/codeRecordSection.test.ts",
     "Tests/CodeViewTests/CodeRecordSectionViewTests.swift": "src/ui/code/codeRecordSectionState.test.ts",
-    "Sources/CodeView/CodePaneView+Records.swift": "src/ui/code/codePaneController.ts"
+    "Sources/CodeView/CodePaneView+Records.swift": "src/ui/code/codePaneController.ts",
+    "Sources/CodeView/CodeReviewReadinessBar.swift": [
+      "src/ui/code/codeReviewReadiness.ts",
+      "src/ui/code/CodeReviewReadinessBar.tsx"
+    ]
   }
 }

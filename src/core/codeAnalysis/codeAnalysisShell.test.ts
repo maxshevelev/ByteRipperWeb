@@ -301,6 +301,12 @@ describe("the code-analysis client in the shell", () => {
     await expect(shell.request({ op: "artifact", digest: "../x" })).rejects.toThrow(
       "Not a SHA-256 digest."
     );
+    // One the store cannot give is refused in the words the Code panel's dump bar shows, never
+    // the store's own text.
+    // @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.analysisProblem
+    await expect(
+      shell.request({ op: "artifact", digest: SHA256Digest.of(encodeUtf8("absent")).hex })
+    ).rejects.toThrow(/^The server does not hold the code of this analysis\.$/);
 
     // A saved Code panel read again from the mirror, its manifest and its artifact's text.
     const restored = (await shell.request({

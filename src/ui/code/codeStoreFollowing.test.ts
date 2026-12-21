@@ -1,0 +1,432 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
+import { CodeAnalysisLocation } from "@/core/codeAnalysis/codeAnalysisLocation";
+import { ANALYSIS_UNREACHABLE } from "@/core/codeAnalysis/codeAnalysisShell";
+import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
+import {
+  type AnalysisManifest,
+  AnalysisStats,
+  CodeAnalysisSchema,
+  SHA256Digest,
+} from "@/core/codeAnalysis/models";
+import { RemoteStoreFailure } from "@/core/codeAnalysis/remoteStore";
+import { LocalizedText } from "@/core/localization/localization";
+import { ReadOnlyPartCodec } from "@/core/parts/partCodec";
+import { encodeUtf8 } from "@/core/text/utf";
+import { openedCodeScreen, showsCode, storedReading } from "@/state/codeScreen";
+import { EMPTY_DOCK } from "@/state/fragmentDock";
+import { openCodePart } from "@/state/openLinkedPart";
+import {
+  closePane,
+  closePart,
+  openEmptyInPane,
+  type PartId,
+  paneState,
+  setPaneCode,
+  workspaceStore,
+} from "@/state/workspaceStore";
+import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
+import { codeStoreChanged, paneFor } from "@/ui/code/CodeScreenView";
+
+/**
+ * A Code panel follows its analysis: published again, the panel open over the dump draws the new
+ * reading in the pane it has, where the reader was.
+ */
+
+const PARENT = Uint8Array.from({ length: 0x400 }, (_, index) => index & 0xff);
+const MODULE = Uint8Array.from({ length: 0x100 }, () => 0x90);
+
+const artifactData = (functions: readonly (readonly [string, string])[]): string =>
+  `{"script_version":2,"ghidra":"12.1.2","functions":[${functions
+    .map(
+      ([entry, name]) =>
+        `{"entry":"${entry}","name":"${name}","c":"return 0;","instructions":[{"address":"${entry}","bytes":"90","mnemonic":"NOP","text":"NOP"}]}`
+    )
+    .join(",")}]}`;
+
+const manifestOf = (
+  data: string,
+  rev?: number,
+  recipe = "code-v2-ghidra-12.1.2"
+): AnalysisManifest => ({
+  schema: CodeAnalysisSchema.current,
+  module: { sha256: SHA256Digest.of(MODULE), size: MODULE.length, name: "CpuPei", kind: "TE" },
+  recipe: { id: recipe, exporter: 2, ghidra: "12.1.2", script: "ExportCode.java" },
+  artifact: {
+    sha256: SHA256Digest.of(encodeUtf8(data)),
+    size: data.length,
+    mediaType: "application/json",
+  },
+  source: {},
+  analyzedAt: "2026-12-21T00:00:00Z",
+  stats: AnalysisStats.make(),
+  reading: rev === undefined ? undefined : { project: "p", rev },
+});
+
+/**
+ * The shell's client over a store holding `stored`, each artifact read from its text. An artifact
+ * it holds no text of is refused as the shell refuses it: the store's failure said through
+ * `analysisProblem`, or the marker of a server that could not be reached.
+ */
+function shell(
+  stored: readonly AnalysisManifest[],
+  texts: readonly string[],
+  options: {
+    readonly failure?: unknown;
+    readonly artifact?: (manifest: AnalysisManifest) => Promise<CodeArtifact>;
+  } = {}
+): CodeAnalyses {
+  const byDigest = new Map(texts.map((text) => [SHA256Digest.of(encodeUtf8(text)).hex, text]));
+  const failure =
+    options.failure ??
+    new RemoteStoreFailure({ kind: "refused", status: 404, message: "no such object", rights: [] });
+  return {
+    available: true,
+    index: new CodeAnalysisIndex([...stored]),
+    object: () => Promise.reject(new Error("not asked")),
+    artifact:
+      options.artifact ??
+      (async (manifest) => {
+        const text = byDigest.get(manifest.artifact.sha256.hex);
+        if (text === undefined) {
+          throw new Error(
+            CodeAnalysisLocation.analysisProblem(failure, true) ?? ANALYSIS_UNREACHABLE
+          );
+        }
+        return CodeArtifact.fromData(encodeUtf8(text));
+      }),
+    functions: () => Promise.reject(new Error("not asked")),
+    restore: () => Promise.reject(new Error("not asked")),
+    guidRegistry: () => Promise.resolve(GuidRegistry.make()),
+    registerPins: () => Promise.resolve(new Map()),
+    codeIndex: {
+      record: () => Promise.reject(new Error("not asked")),
+      nodes: () => Promise.reject(new Error("not asked")),
+      parts: () => Promise.reject(new Error("not asked")),
+    },
+  };
+}
+
+const codec = () =>
+  new ReadOnlyPartCodec(
+    MODULE,
+    LocalizedText.of("This cannot be put back"),
+    LocalizedText.of("A code analysis is a snapshot; edit the dump and analyze the module again.")
+  );
+
+beforeAll(() => {
+  vi.stubGlobal("requestAnimationFrame", (call: () => void) => setTimeout(call, 0));
+});
+
+afterEach(() => {
+  installCodeAnalyses();
+  for (const panel of workspaceStore.getSnapshot().dock.panels) closePart(`part:${panel}`);
+  for (const slot of ["a", "b"] as const) if (paneState(slot) !== undefined) closePane(slot);
+  workspaceStore.update((state) => ({
+    ...state,
+    panes: { a: undefined, b: undefined },
+    parts: {},
+    dock: EMPTY_DOCK,
+    alert: undefined,
+  }));
+});
+
+/** A Code panel open over a dump in pane A, its pane drawn as `CodeScreenView` draws it. */
+async function openPanel(manifest: AnalysisManifest, data: string) {
+  openEmptyInPane("a", "bios.bin");
+  await paneState("a")?.document.insert(0, PARENT);
+  const part = await openCodePart({
+    parent: "a",
+    name: "CpuPei body",
+    source: [0x100, 0x200],
+    manifest,
+    artifact: CodeArtifact.fromData(encodeUtf8(data)),
+    codec: codec(),
+  });
+  if (part === undefined) throw new Error("the Code panel should open");
+  const code = paneState(part)?.code;
+  if (!showsCode(code)) throw new Error("the panel should be Code");
+  const pane = paneFor(code.screen, MODULE, {
+    pane: part,
+    origin: undefined,
+    onSelectRange: () => undefined,
+    onRevealRange: () => undefined,
+  });
+  return { part: part as PartId, pane };
+}
+
+/** The tab as a module's code screen: its one pane, the module's bytes, drawn as Code. */
+async function openTab(manifest: AnalysisManifest, data: string) {
+  openEmptyInPane("a", "SecCore ▸ PE32");
+  await paneState("a")?.document.insert(0, MODULE);
+  const screen = openedCodeScreen(manifest, CodeArtifact.fromData(encodeUtf8(data)));
+  setPaneCode("a", { kind: "screen", screen });
+  const pane = paneFor(screen, MODULE, {
+    pane: "a",
+    origin: undefined,
+    onSelectRange: () => undefined,
+    onRevealRange: () => undefined,
+  });
+  return { pane };
+}
+
+/** An answer the test gives when it chooses. */
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (error: unknown) => void = () => undefined;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+describe("a Code panel following the store", () => {
+  // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading
+  it("draws a republished reading on the same function by address", async () => {
+    const before = artifactData([
+      ["0x0", "entry"],
+      ["0x10", "FUN_00000010"],
+    ]);
+    const after = artifactData([
+      ["0x0", "entry"],
+      ["0x8", "FUN_00000008"],
+      ["0x10", "LoadMicrocode"],
+    ]);
+    const first = manifestOf(before);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    pane.selectFunction(1);
+    expect(pane.selectedFunction?.name).toBe("FUN_00000010");
+
+    installCodeAnalyses(shell([manifestOf(after, 1)], [after]));
+    await codeStoreChanged(part);
+
+    // The panel drew the new reading, on the function it was on although its index moved.
+    expect(pane.selectedFunction?.name).toBe("LoadMicrocode");
+    const code = paneState(part)?.code;
+    expect(showsCode(code) && code.screen.manifest.reading?.rev).toBe(1);
+    // The New mark and its plate are 8h3's.
+  });
+
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen
+  it("changes only the data of a panel: the pane and the tab in front stay", async () => {
+    const before = artifactData([["0x0", "entry"]]);
+    const after = artifactData([["0x0", "SecStartup"]]);
+    const first = manifestOf(before, 24);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    pane.showInterfacesTab(true);
+
+    installCodeAnalyses(shell([manifestOf(after, 25)], [after]));
+    await codeStoreChanged(part);
+
+    const code = paneState(part)?.code;
+    if (!showsCode(code)) throw new Error("the panel should stay Code");
+    expect(code.screen.manifest.reading?.rev).toBe(25);
+    // The code pane is not rebuilt: the screen drawn next is drawn by the same one.
+    expect(
+      paneFor(code.screen, MODULE, {
+        pane: part,
+        origin: undefined,
+        onSelectRange: () => undefined,
+        onRevealRange: () => undefined,
+      })
+    ).toBe(pane);
+    expect(pane.selectedFunction?.name).toBe("SecStartup");
+    expect(pane.showsInterfacesTab).toBe(true);
+    expect(pane.manifest.reading?.rev).toBe(25);
+  });
+
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  it("leaves a screen whose analysis is unchanged, or gone, as it is", async () => {
+    const data = artifactData([["0x0", "entry"]]);
+    const first = manifestOf(data, 3);
+    installCodeAnalyses(shell([first], [data]));
+    const { part } = await openPanel(first, data);
+    const shown = paneState(part)?.code;
+
+    await codeStoreChanged(part);
+    expect(paneState(part)?.code).toBe(shown);
+
+    installCodeAnalyses(shell([], []));
+    await codeStoreChanged(part);
+    expect(paneState(part)?.code).toBe(shown);
+  });
+
+  // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabFollowsARepublishedReading
+  it("draws a tab that is a code screen from a republished reading", async () => {
+    const before = artifactData([["0x0", "entry"]]);
+    const after = artifactData([["0x0", "SecStartup"]]);
+    const first = manifestOf(before, 24);
+    installCodeAnalyses(shell([first], [before]));
+    const { pane } = await openTab(first, before);
+    // The reader's tab: a new revision is data, not a new screen.
+    pane.showInterfacesTab(true);
+
+    installCodeAnalyses(shell([manifestOf(after, 25)], [after]));
+    await codeStoreChanged("a");
+
+    const code = paneState("a")?.code;
+    if (!showsCode(code)) throw new Error("the tab should stay Code");
+    expect(code.screen.manifest.reading?.rev).toBe(25);
+    expect(pane.selectedFunction?.name).toBe("SecStartup");
+    // The code pane is not rebuilt.
+    expect(
+      paneFor(code.screen, MODULE, {
+        pane: "a",
+        origin: undefined,
+        onSelectRange: () => undefined,
+        onRevealRange: () => undefined,
+      })
+    ).toBe(pane);
+    expect(pane.showsInterfacesTab).toBe(true);
+  });
+
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.recipeLoadFailed
+  // @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.analysisProblem
+  it("keeps the analysis it has when the new one cannot be read, and says why", async () => {
+    const before = artifactData([["0x0", "entry"]]);
+    const after = artifactData([["0x0", "SecStartup"]]);
+    const first = manifestOf(before, 1);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    const shown = paneState(part)?.code;
+
+    // The store lists the new reading, and the server does not hold its code.
+    installCodeAnalyses(shell([manifestOf(after, 2)], [before]));
+    await codeStoreChanged(part);
+
+    expect(paneState(part)?.code).toBe(shown);
+    expect(pane.manifest.reading?.rev).toBe(1);
+    expect(pane.shownProblem).toBe("The server does not hold the code of this analysis.");
+
+    // A server that could not be reached says nothing in the dump bar: the cloud shows it.
+    installCodeAnalyses(
+      shell([manifestOf(after, 2)], [before], {
+        failure: new RemoteStoreFailure({ kind: "unreachable", text: "gone" }),
+      })
+    );
+    await codeStoreChanged(part);
+    expect(paneState(part)?.code).toBe(shown);
+    expect(pane.analysisProblem).toBeUndefined();
+  });
+
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
+  it("takes the place before the store is asked", async () => {
+    const before = artifactData([
+      ["0x0", "entry"],
+      ["0x10", "FUN_00000010"],
+    ]);
+    const after = artifactData([
+      ["0x0", "entry"],
+      ["0x10", "LoadMicrocode"],
+    ]);
+    const first = manifestOf(before, 1);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    pane.selectFunction(1);
+    const answer = deferred<CodeArtifact>();
+    installCodeAnalyses(shell([manifestOf(after, 2)], [], { artifact: () => answer.promise }));
+    const redraw = codeStoreChanged(part);
+    // The reader moves on while the store answers: the place taken before is the one drawn.
+    pane.selectFunction(0);
+    answer.resolve(CodeArtifact.fromData(encodeUtf8(after)));
+    await redraw;
+    expect(pane.manifest.reading?.rev).toBe(2);
+    expect(pane.selectedFunction?.name).toBe("LoadMicrocode");
+  });
+
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  it("redraws once for changes that come while the store answers, and looks again after", async () => {
+    const before = artifactData([["0x0", "entry"]]);
+    const after = artifactData([["0x0", "SecStartup"]]);
+    const first = manifestOf(before, 1);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    const answer = deferred<CodeArtifact>();
+    let asked = 0;
+    installCodeAnalyses(
+      shell([manifestOf(after, 2)], [], {
+        artifact: () => {
+          asked += 1;
+          return answer.promise;
+        },
+      })
+    );
+    const drawn: unknown[] = [];
+    const stop = workspaceStore.subscribe(() => {
+      const code = paneState(part)?.code;
+      if (drawn.at(-1) !== code) drawn.push(code);
+    });
+    const first_ = codeStoreChanged(part);
+    const second = codeStoreChanged(part);
+    const third = codeStoreChanged(part);
+    answer.resolve(CodeArtifact.fromData(encodeUtf8(after)));
+    await Promise.all([first_, second, third]);
+    stop();
+    // One read, one redraw; the look again finds the reading already drawn.
+    expect(asked).toBe(1);
+    expect(drawn.length).toBe(1);
+    expect(pane.manifest.reading?.rev).toBe(2);
+  });
+
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
+  it("draws nothing over a pane that went, or took another screen, while the store answered", async () => {
+    const before = artifactData([["0x0", "entry"]]);
+    const after = artifactData([["0x0", "SecStartup"]]);
+    const first = manifestOf(before, 1);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+
+    // Another screen given to the pane meanwhile.
+    const answer = deferred<CodeArtifact>();
+    installCodeAnalyses(shell([manifestOf(after, 2)], [], { artifact: () => answer.promise }));
+    const redraw = codeStoreChanged(part);
+    const other = openedCodeScreen(first, CodeArtifact.fromData(encodeUtf8(before)));
+    setPaneCode(part, { kind: "screen", screen: other });
+    answer.resolve(CodeArtifact.fromData(encodeUtf8(after)));
+    await redraw;
+    const code = paneState(part)?.code;
+    expect(showsCode(code) && code.screen).toBe(other);
+    expect(pane.manifest.reading?.rev).toBe(1);
+
+    // The pane closed meanwhile, the store failing: no throw, nothing said.
+    const { part: again, pane: second } = await openPanel(first, before);
+    const failing = deferred<CodeArtifact>();
+    installCodeAnalyses(shell([manifestOf(after, 2)], [], { artifact: () => failing.promise }));
+    const gone = codeStoreChanged(again);
+    closePart(again);
+    failing.reject(new Error("The server does not hold the code of this analysis."));
+    await expect(gone).resolves.toBeUndefined();
+    expect(second.analysisProblem).toBeUndefined();
+  });
+});
+
+describe("the reading a screen follows", () => {
+  const data = artifactData([["0x0", "entry"]]);
+  const other = artifactData([["0x0", "renamed"]]);
+
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  it("follows the reading to a later revision under another recipe", () => {
+    const shown = manifestOf(data, 4);
+    const newer = manifestOf(other, 5, "code-v3-ghidra-12.1.2");
+    const index = new CodeAnalysisIndex([shown, newer]);
+    expect(storedReading(index, shown)?.recipe.id).toBe("code-v3-ghidra-12.1.2");
+  });
+
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  it("takes a new reading over the same artifact as a revision to show", () => {
+    const shown = manifestOf(data, 4);
+    const described = manifestOf(data, 5);
+    expect(storedReading(new CodeAnalysisIndex([described]), shown)?.reading?.rev).toBe(5);
+  });
+
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  it("names nothing while the store holds the same analysis, or none", () => {
+    const shown = manifestOf(data, 4);
+    expect(storedReading(new CodeAnalysisIndex([shown]), shown)).toBeUndefined();
+    expect(storedReading(CodeAnalysisIndex.empty, shown)).toBeUndefined();
+  });
+});

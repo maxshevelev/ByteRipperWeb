@@ -1,7 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { analysisLoadProblem } from "@/core/codeAnalysis/codeAnalysisShell";
+import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
+import type { CodeScreenState } from "@/core/workspace/workspace";
 import { ECRuntimeLayout } from "@/firmware/ecRuntimeData/ecRuntimeData";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
@@ -9,13 +12,15 @@ import {
   codeScreenDependencies,
   onCodeScreenDependencies,
   readCodeScreenFrom,
+  showsCode,
+  storedReading,
 } from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
 import { showWrapNotice } from "@/state/noticeStore";
 import { setSearchedCode } from "@/state/searchStore";
-import { type PaneId, surfaceOf } from "@/state/workspaceStore";
+import { type PaneId, paneState, setPaneCode, surfaceOf } from "@/state/workspaceStore";
 import { publishZones } from "@/state/zoneStore";
-import { codeAnalyses } from "@/tools/codeAnalysisSource";
+import { codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { CodePane } from "@/ui/code/CodePane";
 import { keptFunctionOrder, keptOnlyOpenWay } from "@/ui/code/codeNavigatorSettings";
 import { CodePaneController } from "@/ui/code/codePaneController";
@@ -34,7 +39,7 @@ const CODE_RANGE_ZONE = "code-screen.function";
 const panes = new WeakMap<CodeScreen, CodePaneController>();
 
 /** What the pane asks of the panel holding it: its bytes selected and shown. */
-interface ScreenSeams {
+export interface ScreenSeams {
   readonly pane: PaneId;
   /** Where the part's bytes came from: the dump a chip read's run-time data is read from. */
   readonly origin: DocumentOrigin | undefined;
@@ -48,16 +53,23 @@ interface ScreenSeams {
  *
  * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#presentCodeScreen
  */
-function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): CodePaneController {
-  const made = panes.get(screen);
-  if (made !== undefined) return made;
-  const artifact = screen.manifest.artifact.sha256;
+export function paneFor(
+  screen: CodeScreen,
+  bytes: Uint8Array,
+  seams: ScreenSeams
+): CodePaneController {
+  const drawn = panes.get(screen);
+  if (drawn !== undefined) return drawn;
+  // The pane, once made: a later reading drawn in it reads its functions from its own artifact.
+  let made: CodePaneController | undefined;
   const pane = new CodePaneController(
     screen.manifest,
     CodeModel.withModuleBytes(screen.artifact, bytes),
     {
       // The code of a cut artifact's function, read as it is shown.
-      loadFunctions: (entries) => codeAnalyses().functions(entries, artifact),
+      // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeRevisions
+      loadFunctions: (entries) =>
+        codeAnalyses().functions(entries, (made?.manifest ?? screen.manifest).artifact.sha256),
       selectRange: (range) => seams.onSelectRange(range),
       // A function is a stretch of the dump to look at, not a selection to replace: it becomes
       // the focused zone, the dump's main highlight, and the dump is brought to it — each time,
@@ -76,10 +88,39 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
     screen.kept,
     { order: keptFunctionOrder(), onlyOpenWay: keptOnlyOpenWay() }
   );
+  made = pane;
   // A step through a name's occurrences that went round shows the plate a wrapped search shows.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
   pane.onWrapOccurrences = (forward) => showWrapNotice(forward ? "forward" : "backward");
   pane.present(screen.kept);
+  joinScreen(screen, pane);
+  // The module's description, read after the pane is drawn; a screen opened afresh opens on it.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  pane.loadModuleDescription(moduleDescription, screen.kept);
+  // The rows of the record sections, from the reading's review document.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  loadRecords(pane);
+  // The run-time data of the chip read the module was opened from, for the Data tab: read
+  // wherever the pane is made — opened from the tree, by the agent, restored — so every route
+  // shows the same.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  pane.readChipRead(() => chipReadAfterModule(seams.origin));
+  return pane;
+}
+
+/**
+ * Joins `screen` to the pane drawing it: the dependency expression the Interfaces tab shows, the
+ * names every review gives a GUID, the reader's choices the workspace reads, and the reading's
+ * code index — what a pane is given for each reading it draws.
+ *
+ * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeRevisions
+ * @upstream-differs the store's half of the seam for the reading alone: the revisions the bar
+ * offers and the New marks are the code diff's and the marks' (8h2, 8h3)
+ */
+function joinScreen(screen: CodeScreen, pane: CodePaneController): void {
+  panes.set(screen, pane);
   // The module's dependency expression, for the Interfaces tab: the one the screen opened with,
   // or one an opening from the tree gives it later.
   // @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.dependencies
@@ -87,39 +128,143 @@ function paneFor(screen: CodeScreen, bytes: Uint8Array, seams: ScreenSeams): Cod
   onCodeScreenDependencies(screen, (outline) => {
     pane.dependencies = outline;
   });
-  // The names every review gives a GUID, for the Interfaces tab.
-  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  // The names every review gives a GUID, for the Interfaces tab: an answer for a reading the pane
+  // has since left is let go.
+  const generation = pane.readingGeneration;
   void codeAnalyses()
     .guidRegistry()
     .then(
       (registry) => {
-        pane.guidRegistry = registry;
+        if (pane.readingGeneration === generation) pane.guidRegistry = registry;
       },
       () => undefined
     );
   readCodeScreenFrom(screen, () => pane.record());
   // The reading's code index, which the store made: read as soon as the reading is open.
-  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
   pane.indexSource = codeAnalyses().codeIndex;
-  // The module's description, read after the pane is drawn; a screen opened afresh opens on it.
-  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
-  pane.loadModuleDescription(moduleDescription, screen.kept);
-  // The rows of the record sections, from the reading's review document.
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+}
+
+/**
+ * Reads the rows of the record sections for the reading the pane shows, with the register
+ * registry's pins for a GPIO record.
+ *
+ * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView.loadModuleDescription
+ */
+function loadRecords(pane: CodePaneController): void {
   pane.loadModuleRecords(moduleRecords, () =>
     codeAnalyses()
       .registerPins()
       .catch(() => new Map())
   );
-  // The run-time data of the chip read the module was opened from, for the Data tab: read
-  // wherever the pane is made — opened from the tree, by the agent, restored — so every route
-  // shows the same.
-  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
-  pane.readChipRead(() => chipReadAfterModule(seams.origin));
-  panes.set(screen, pane);
-  return pane;
+}
+
+/**
+ * The store changed: the code screen `pane` shows, whose analysis now names another artifact or
+ * reading — a review published again, a re-run that replaced it — is drawn from it, where the
+ * reader was. A screen whose analysis is unchanged, or gone, stays as it is. One redraw at a time
+ * for a pane; a change while one is under way is looked at again when it is done.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis
+ * @upstream-differs each screen on screen follows the page's index, where upstream's window
+ * follows the store's folder for every screen and panel of its tab; Back and Forward start again
+ * with the new reading, a carried history (`adoptHistory`) not being ported
+ */
+export async function codeStoreChanged(pane: PaneId): Promise<void> {
+  const held = redrawing.get(pane);
+  if (held !== undefined) {
+    held.again = true;
+    return;
+  }
+  const run = { again: false };
+  redrawing.set(pane, run);
+  try {
+    do {
+      run.again = false;
+      await redrawFromStore(pane);
+    } while (run.again);
+  } finally {
+    redrawing.delete(pane);
+  }
+}
+
+/** The redraws under way, by pane, and whether the store changed again meanwhile. */
+const redrawing = new Map<PaneId, { again: boolean }>();
+
+async function redrawFromStore(pane: PaneId): Promise<void> {
+  const code = paneState(pane)?.code;
+  if (!showsCode(code)) return;
+  const shown = code.screen;
+  const controller = panes.get(shown);
+  if (controller === undefined) return;
+  const analyses = codeAnalyses();
+  const manifest = storedReading(analyses.index, shown.manifest);
+  if (manifest === undefined) return;
+  // The place — the function, the instruction, ASM or C, the lines each function was left at —
+  // is taken before the store is asked (`captureCodeScreenState`, `drawAnalysis`).
+  const taken = controller.record();
+  // Whether the screen is still the one asked for, after the store answered: the pane may have
+  // gone, or taken another screen.
+  const stillShown = (): boolean => {
+    const now = paneState(pane)?.code;
+    return showsCode(now) && now.screen === shown;
+  };
+  let artifact: CodeArtifact;
+  try {
+    artifact = await analyses.artifact(manifest);
+  } catch (error) {
+    if (!stillShown()) return;
+    // The pane keeps the analysis it has, and says why in the dump bar; a connection that failed
+    // says nothing there, the cloud shows it.
+    controller.recipeLoadFailed(analysisLoadProblem(error));
+    return;
+  }
+  if (!stillShown()) return;
+  // A tab's screen takes its Search tab as it stands now, not as it stood when the store was
+  // asked (`redrawCodeScreen`); a panel's was taken with the place (`drawAnalysis`).
+  const kept = isTabPane(pane) ? { ...taken, search: controller.record().search } : taken;
+  redrawCodeScreen(pane, shown, controller, manifest, artifact, kept);
+}
+
+/** Whether `pane` is one of the tab's own, whose code screen is the tab's: not a panel's part. */
+const isTabPane = (pane: PaneId): boolean => pane === "a" || pane === "b";
+
+/**
+ * Draws `manifest`'s artifact in the pane already drawing `shown`: only the data changes, never
+ * the views — the navigator's tab, its filter, the description open or not and the dump stay as
+ * the reader left them — at the place `kept` took, with the same ASM/C side.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen
+ * @upstream-differs the New marks a later revision of the same reading puts up, and the
+ * comparison with the revision it replaced, are 8h3's and 8h2's; the notes on the code are G142's
+ */
+function redrawCodeScreen(
+  pane: PaneId,
+  shown: CodeScreen,
+  controller: CodePaneController,
+  manifest: AnalysisManifest,
+  artifact: CodeArtifact,
+  kept: Omit<CodeScreenState, "manifest">
+): void {
+  const next: CodeScreen = {
+    manifest,
+    artifact,
+    kept,
+    dependencies: codeScreenDependencies(shown),
+  };
+  controller.adoptReading(
+    manifest,
+    CodeModel.withModuleBytes(artifact, controller.model.moduleBytes)
+  );
+  controller.loadModuleDescription(moduleDescription);
+  loadRecords(controller);
+  joinScreen(next, controller);
+  setPaneCode(pane, { kind: "screen", screen: next });
+  controller.present(next.kept);
+  controller.focusSelectedFunction();
 }
 
 /**
@@ -254,6 +399,18 @@ export function CodeScreenView({
       stop();
     };
   }, [controller, origin]);
+
+  // The store changed — a review published again, a re-run that replaced it: the screen is drawn
+  // from the reading it holds now, where the reader was.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.followCodeStore
+  // @upstream-differs also looked at as the pane is drawn: a panel folded into its pill is not on
+  // the page, so it hears nothing while folded — upstream's folded panel keeps its view and is
+  // drawn again with the rest of the tab
+  useEffect(() => {
+    if (controller === undefined) return;
+    void codeStoreChanged(pane);
+    return observeCodeAnalyses(() => void codeStoreChanged(pane));
+  }, [controller, pane]);
 
   // The analysis server back after the index could not be read: it is read again from it.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen

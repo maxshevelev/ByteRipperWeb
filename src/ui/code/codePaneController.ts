@@ -78,10 +78,12 @@ import {
 import {
   type CodeList,
   CodeReaderState,
+  type FunctionGroup,
   type FunctionOrder,
   FunctionRow,
 } from "@/ui/code/codeReaderState";
 import { CodeRecordSectionState } from "@/ui/code/codeRecordSectionState";
+import { CodeReviewReadinessBar, type ReadinessSegment } from "@/ui/code/codeReviewReadiness";
 import { CodeSearchResult } from "@/ui/code/codeSearchResult";
 
 /**
@@ -342,7 +344,7 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.readingGeneration
    */
-  private readingGeneration = 0;
+  readingGeneration = 0;
   private readonly seams: CodePaneSeams;
   /**
    * Whether the decompiled C is on screen rather than the listing.
@@ -647,8 +649,8 @@ export class CodePaneController {
    * keeping what the reader had open by entry, and dropping what was drawn or read for the old.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.adoptReading
-   * @upstream-differs the revisions and the marks are the rest of the reader (G141): the
-   * description's comparison and its mark among them
+   * @upstream-differs the revisions' comparisons and the New marks are the code diff's and the
+   * marks' (8h2, 8h3): the description's comparison and its mark among them
    */
   adoptReading(manifest: AnalysisManifest, model: CodeModel): void {
     this.readingGeneration += 1;
@@ -672,6 +674,8 @@ export class CodePaneController {
     this.cSelection = undefined;
     this.lastFlash = undefined;
     this.readingForInterfaces = false;
+    // What the dump bar said of the reading before.
+    this.analysisProblem = undefined;
     // Whatever was under way was for the reading before.
     this.works = [];
     this.updateWorkLine();
@@ -1165,6 +1169,33 @@ export class CodePaneController {
    */
   get showsNavigatorTab(): boolean {
     return this.showsSearchTab || this.showsInterfacesTab || this.shownRecordSection !== undefined;
+  }
+
+  /**
+   * The readiness strip's segments — the review's groups and how many functions each holds. The
+   * strip is the function list's: no other list counts.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorReadiness
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawNavigator
+   */
+  get navigatorReadiness(): ReadinessSegment[] {
+    const counts = new Map<FunctionGroup, number>();
+    for (const [index] of this.model.functions.entries()) {
+      const group = this.state.group(index);
+      counts.set(group, (counts.get(group) ?? 0) + 1);
+    }
+    return CodeReviewReadinessBar.segments(counts);
+  }
+
+  /**
+   * Whether the readiness strip is showing: it speaks about the functions, so another list in
+   * front — or a tab over the lists — takes it away.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorReadinessIsShown
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawListSwitch
+   */
+  get navigatorReadinessIsShown(): boolean {
+    return this.state.list === "functions" && !this.showsNavigatorTab;
   }
 
   /**
@@ -2598,11 +2629,30 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.shownProblem
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateProblemLine
-   * @upstream-differs only the index's problem: the revisions' and the analysis's come with the
-   * revisions (8h)
+   * @upstream-differs the analysis's and the index's problems: the revisions' come with the code
+   * diff (8h2)
    */
   get shownProblem(): string | undefined {
-    return this.workLineUp ? undefined : this.indexProblem;
+    return this.workLineUp ? undefined : (this.analysisProblem ?? this.indexProblem);
+  }
+
+  /**
+   * Why the analysis the app went to draw instead could not be read, until another is drawn.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.analysisProblem
+   */
+  analysisProblem: string | undefined;
+
+  /**
+   * The analysis the app went to draw instead could not be read: the pane keeps the one it has,
+   * and `problem` — undefined for a connection that failed, which the app shows elsewhere — stays
+   * in the dump bar until another analysis is drawn.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.recipeLoadFailed
+   */
+  recipeLoadFailed(problem?: string): void {
+    this.analysisProblem = problem;
+    this.changed();
   }
 
   // MARK: - The code index

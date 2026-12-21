@@ -330,6 +330,26 @@ class RequestRefused extends Error {
 }
 
 /**
+ * What the `artifact` request is refused with when the server could not be reached: no words of
+ * its own, the cloud says it (`CodeAnalysisLocation.analysisProblem` answers nil).
+ *
+ * @web-only upstream's nil crossing the bridge
+ */
+export const ANALYSIS_UNREACHABLE = "analysis-server-unreachable";
+
+/**
+ * The problem a Code panel's dump bar shows for an analysis the `artifact` request could not
+ * give: the words the shell answered, or none for a server that could not be reached.
+ *
+ * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.analysisProblem
+ * @upstream-differs said in the shell, where the store is: the page is told the words
+ */
+export function analysisLoadProblem(error: unknown): string | undefined {
+  const message = error instanceof Error ? error.message : undefined;
+  return message === ANALYSIS_UNREACHABLE ? undefined : message;
+}
+
+/**
  * The refusal of a read while there is no copy of the analyses on this machine: no server has been
  * read yet. A page shows it — a Code panel restored at launch says it in its warning.
  */
@@ -569,7 +589,16 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         const digest = digestOf(given.digest);
         const mirror = await store();
         if (mirror === undefined) throw noCopy();
-        return mirror.artifactDataToShow(digest);
+        try {
+          return await mirror.artifactDataToShow(digest);
+        } catch (error) {
+          // Said in the words the Code panel's dump bar shows; a connection that failed is told
+          // as such, which the panel leaves to the cloud.
+          throw new RequestRefused(
+            CodeAnalysisLocation.analysisProblem(error, location.remote !== undefined) ??
+              ANALYSIS_UNREACHABLE
+          );
+        }
       }
       case "functions": {
         // A Code panel reads a function's code when it is first shown (G140).

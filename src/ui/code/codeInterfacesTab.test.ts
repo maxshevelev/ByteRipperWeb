@@ -368,4 +368,37 @@ describe("the navigator's Interfaces tab", () => {
     view.openInterfaceAddress(new CodeAddress(0x355n));
     expect(view.selectedFunction?.name).toBe("Setup");
   });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testALaterRevisionIsDrawnInTheSamePane
+  it("draws a later revision in the same pane: only the data changes", () => {
+    const view = pane();
+    view.dependencies = {
+      conditions: [
+        {
+          kind: "interface",
+          guid: "F894643D-C449-42D1-8EA8-85BDD8C65BDE",
+          name: "gEfiPeiMemoryDiscoveredPpiGuid",
+        },
+      ],
+    };
+    view.showInterfacesTab(true);
+    const showsC = view.showsC;
+    const renamed = {
+      ...ARTIFACT,
+      functions: [{ ...ARTIFACT.functions[0], name: "ReadCpuId" }, ARTIFACT.functions[1]],
+    };
+    view.adoptReading(
+      { ...manifest(), reading: { project: "p", rev: 2 } },
+      CodeModel.withModuleBytes(CodeArtifact.fromData(JSON.stringify(renamed)), teModule())
+    );
+
+    // The tab in front stays, with the dependency expression first.
+    expect(view.showsInterfacesTab).toBe(true);
+    expect(view.shownSegment).toBe(view.segmentOf({ kind: "interfaces" }));
+    expect(lines(view.interfaceGroups())[0]).toBe("Dependency expression");
+    expect(view.showsC).toBe(showsC);
+    // The header names the new revision, and the code is the new artifact's.
+    expect(view.manifest.reading?.rev).toBe(2);
+    expect(view.model.functions.map((fn) => fn.name)).toEqual(["ReadCpuId", "entry"]);
+  });
 });

@@ -31,6 +31,7 @@ import {
   NavigatorSymbolGlyph,
 } from "@/ui/code/CodeNavigatorTable";
 import { CodeRecordPanel } from "@/ui/code/CodeRecordPanel";
+import { ReadinessStrip } from "@/ui/code/CodeReviewReadinessBar";
 import { CodeSearchPanel } from "@/ui/code/CodeSearchPanel";
 import { Segments } from "@/ui/code/CodeSegments";
 import {
@@ -53,6 +54,7 @@ import {
   boardName,
   CodeNavigatorIcon,
   functionMark,
+  groupTitle,
   libraryBadge,
   type NavigatorMarkSpec,
   vendorName,
@@ -70,12 +72,7 @@ import {
   type CodePress,
   type CRange,
 } from "@/ui/code/codePaneController";
-import {
-  type FunctionGroup,
-  type FunctionOrder,
-  LibrarySection,
-  rowKey,
-} from "@/ui/code/codeReaderState";
+import { type FunctionOrder, LibrarySection, rowKey } from "@/ui/code/codeReaderState";
 import { CodeRecordSection } from "@/ui/code/codeRecordSection";
 import { recordSymbol } from "@/ui/code/codeRecordSectionState";
 import {
@@ -118,30 +115,6 @@ const GROUP_MEMBER_INDENT = 13;
 /** Whether a click is the one that follows a link: ⌘ on a Mac, Ctrl elsewhere. */
 const isJump = (event: React.MouseEvent): boolean => event.metaKey || event.ctrlKey;
 const isJumpEvent = (event: MouseEvent): boolean => event.metaKey || event.ctrlKey;
-
-/**
- * A group's heading.
- *
- * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.title
- */
-export function groupTitle(group: FunctionGroup): string {
-  switch (group) {
-    case "full":
-      return L("Fully reviewed");
-    case "partial":
-      return L("Partly reviewed");
-    case "decompiled":
-      return L("Decompiler only");
-    case "library":
-      return L("Shared Libraries");
-    case "noBody":
-      return L("No body");
-    case "stub":
-      return L("Stubs");
-    case "unknown":
-      return L("Review level not recorded");
-  }
-}
 
 /**
  * A library's heading under Shared Libraries.
@@ -505,11 +478,20 @@ function CodeNavigator({
   const [filter, setFilter] = useState(state.searchText);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
   const table = useMemo(() => navigatorTable(controller), [controller, version]);
+  // The strip's counts, taken as the list is drawn.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the counts change with the version
+  const readiness = useMemo(() => controller.navigatorReadiness, [controller, version]);
 
   return (
     <div className="code-navigator">
       <NavigatorHead controller={controller} />
       <NavigatorSwitch controller={controller} />
+      {/* The readiness strip, between the switch and the rows: the function list's alone. */}
+      {controller.navigatorReadinessIsShown ? (
+        <ReadinessStrip segments={readiness} />
+      ) : (
+        <div className="code-readiness" data-hidden="" />
+      )}
       {controller.showsSearchTab ? (
         <CodeSearchPanel controller={controller} version={version} />
       ) : controller.showsInterfacesTab ? (
@@ -1004,9 +986,9 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.build
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionButton
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawModeControls
- * @upstream-differs the module's name and revision alone: the readiness mark, the origin badge and
- * the versions line under them are the readiness bar's and the recipes' (G141), the New badge
- * beside the book the revisions' (8h)
+ * @upstream-differs the module's name and revision alone: the readiness mark and the origin badge
+ * before them (`drawModuleMarks`) and the versions line under them are still to come with the
+ * recipes (G141), the New badge beside the book with the New marks (8h3)
  */
 function NavigatorHead({ controller }: { readonly controller: CodePaneController }) {
   const manifest = controller.manifest;
