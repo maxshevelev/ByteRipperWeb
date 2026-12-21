@@ -1,4 +1,4 @@
-@source-sha 8e4c1905b8f2ba520a5dcbb0dede35567bee793ebb53246d1d3998f886249fbd
+@source-sha b841b92e68d72cbec2bec91cbde39f1c254a2c5c29e1a26fd32de8ddd4fc42b1
 # Codeanalysen und der Analyseserver
 
 > Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines Embedded Controllers (EC) gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
@@ -36,11 +36,12 @@ Die Analysen entstehen und liegen auf einem Analyseserver: `byteripper-server`, 
 - **Mit Token** — ByteRipper verbindet sich mit dem Server und zeigt dessen Analysen.
 - **Ohne Token** — gezeigt werden nur die bereits vom Server gelesenen und auf diesen PC kopierten Analysen. Ein PC, der noch nie mit einem Server verbunden war, hat keine.
 
-## Analysestand
+## Analysestand und Neu-Kennzeichnung
 
-Eine Option am Ende von **Einstellungen ▸ Codeanalyse** legt fest, wie Analysen auf dem Bildschirm gekennzeichnet werden. An den Analysen selbst ändert sie nichts; sie wirkt sofort, auch in bereits geöffneten Bereichen.
+Zwei Optionen am Ende von **Einstellungen ▸ Codeanalyse** legen fest, wie Analysen auf dem Bildschirm gekennzeichnet werden. An den Analysen selbst ändern sie nichts; sie wirken sofort, auch in bereits geöffneten Bereichen.
 
 - **Analysestand der Module anzeigen** — eingeschaltet zeigt der UEFI-Baum den oben beschriebenen Kreis. Ausgeschaltet erscheint der Kreis nicht. Die Datei des Moduls hat dann kein Code-Zeichen; der Abschnitt mit dem Image des Moduls hat ein einfaches Code-Zeichen, das für jeden Analysestand gleich ist. Das Herkunftswort und **(i)** bleiben erhalten.
+- **Änderungen einer neuen Revision als „Neu“ kennzeichnen** — eingeschaltet kennzeichnet der Code-Bereich die Funktionen und die Beschreibung, die eine neuere Revision geändert hat (siehe [[topic:code-panel|Code-Bereich]]). Ausgeschaltet wird nichts gekennzeichnet, und über dem Code erscheint keine Erläuterung einer Änderung: Jede Änderung gilt als gelesen, sobald sie angezeigt wird, und bereits gesetzte Kennzeichnungen werden entfernt. Nach dem Wiedereinschalten werden nur Änderungen gekennzeichnet, die danach eintreffen; Revisionen, die bei ausgeschalteter Option eingetroffen sind, werden nicht nachträglich gekennzeichnet.
 
 ## Verbindung mit einem Server
 

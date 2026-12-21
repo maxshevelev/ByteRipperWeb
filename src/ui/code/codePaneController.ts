@@ -2,7 +2,7 @@ import { deriveProfile } from "@/core/codeAnalysis/analysisProfileModule";
 import {
   type CodeSymbol as ArtifactSymbol,
   CodeAddress,
-  type CodeArtifact,
+  CodeArtifact,
   CodeFunction,
   type CodeTypeDefinition,
 } from "@/core/codeAnalysis/codeArtifact";
@@ -49,6 +49,7 @@ import {
   type TextSearchHit,
 } from "@/core/find/textCorpusSearch";
 import { TextFindContent, type TextQuery, textFindIndexer } from "@/core/find/textFindContent";
+import type { AppLanguage } from "@/core/localization/appLanguage";
 import { currentLanguage, L } from "@/core/localization/localization";
 import type { CodeScreenSearch, CodeScreenState } from "@/core/workspace/workspace";
 import {
@@ -86,7 +87,9 @@ import {
 } from "@/ui/code/codeReaderState";
 import { CodeRecordSectionState } from "@/ui/code/codeRecordSectionState";
 import { CodeReviewReadinessBar, type ReadinessSegment } from "@/ui/code/codeReviewReadiness";
+import { CodeRevisionSeen, SeenRecord } from "@/ui/code/codeRevisionSeen";
 import { CodeSearchResult } from "@/ui/code/codeSearchResult";
+import { NewMarkChange } from "@/ui/code/newMarkChanges";
 
 /**
  * Where the Search tab looks: the module description, the code outside its comments, the comments
@@ -307,24 +310,71 @@ export interface RevisionChoice {
 }
 
 /**
+ * The revision a function is new against, or compared with: its number — undefined when the app
+ * could not name one — and its code. Undefined code names `revision` in the store, read when it is
+ * first needed; `readFor` is the one function the code was read for, when it was read for that
+ * function alone: no other function can be compared with it.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.Baseline
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.Baseline.init
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.Baseline.revision
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.Baseline.artifact
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.Baseline.readFor
+ */
+export interface NewMarkBaseline {
+  readonly revision: number | undefined;
+  readonly artifact: CodeArtifact | undefined;
+  readonly readFor?: bigint | undefined;
+}
+
+/**
+ * A function a revision changed and the reader has not looked at yet: its entry, and the revision
+ * it was new against with that revision's code.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.init
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.entry
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.baseline
+ */
+export interface NewMark {
+  readonly entry: CodeAddress;
+  readonly baseline: NewMarkBaseline;
+}
+
+/**
+ * Why a node wears New: the revision added it, or changed its C; and the revision it is New
+ * against, when that is known.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#NodeNewMark
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#NodeNewMark.added
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#NodeNewMark.revision
+ */
+interface NodeNewMark {
+  readonly added: boolean;
+  readonly revision: number | undefined;
+}
+
+/**
  * What a function is compared with, once it has been settled for it: the reader reset it, or a
- * revision with its code — read for that function alone when `readFor` names it.
+ * revision — a pick in the bar, or the one a New mark brought.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.FunctionComparison
- * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.Baseline
- * @upstream-differs the baseline always holds its code: one named by its revision alone is a New
- * mark's, which are 8h3's
  */
 export type FunctionComparison =
   | { readonly kind: "noComparison" }
-  | {
-      readonly kind: "against";
-      readonly baseline: {
-        readonly revision: number;
-        readonly artifact: CodeArtifact;
-        readonly readFor: bigint | undefined;
-      };
-    };
+  | { readonly kind: "against"; readonly baseline: NewMarkBaseline };
+
+/**
+ * The plate over the code that says why the function on screen wears **New**: a title and the
+ * changes, one a line.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.titleShown
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.bulletsShown
+ */
+export interface NewMarkBannerWords {
+  readonly title: string;
+  readonly bullets: readonly string[];
+}
 
 /** An item of the dump bar's picker, as the bar draws it. */
 export interface RevisionMenuChoice {
@@ -754,7 +804,6 @@ export class CodePaneController {
    * keeping what the reader had open by entry, and dropping what was drawn or read for the old.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.adoptReading
-   * @upstream-differs the New marks are 8h3's, and so is the description's mark
    */
   adoptReading(manifest: AnalysisManifest, model: CodeModel): void {
     this.readingGeneration += 1;
@@ -796,7 +845,8 @@ export class CodePaneController {
     this.unreadableFunction = undefined;
     this.readRevisions = new Map();
     this.readOrder = [];
-    // The reader's chosen comparison of the description stays: it names a revision, which
+    this.revisionsBeingRead = new Set();
+    // The description's mark. The reader's chosen comparison of the description stays: it names a revision, which
     // outlives the reading, and is drawn again over the new text when it arrives
     // (`setModuleDescription`). The text drawn against it goes, else the next revision's text is
     // drawn as a diff against a comparison the bar no longer shows.
@@ -806,6 +856,15 @@ export class CodePaneController {
     this.descriptionReads = new Map();
     this.descriptionBeingRead = undefined;
     this.descriptionChangedByCurrentRevision = undefined;
+    this.descriptionMark = undefined;
+    // New marks and what the reader has seen: the app gives them again.
+    this.marksWereCleared = false;
+    this.unopenedChanges = new Map();
+    this.seen = new Map();
+    this.seenLoaded = false;
+    this.unrecorded = [];
+    this.revisionsToSettle = [];
+    this.nodesBeforeRevision = undefined;
     // What the dump bar said of the reading before.
     this.analysisProblem = undefined;
     // Whatever was under way was for the reading before.
@@ -854,6 +913,8 @@ export class CodePaneController {
     this.showsC = showsC;
     this.showsDescription = false;
     if (!wasDescription) this.cSelection = undefined;
+    // Leaving the description takes its mark (`applyMode`).
+    else this.leaveDescriptionMark();
     // The occurrences counted are the other side's.
     this.currentOccurrence = undefined;
     this.changed();
@@ -945,13 +1006,17 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showDescription
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.applyMode
-   * @upstream-differs no New mark to take on the way in or out: the marks are 8h3's
    */
   // help: panel.code.description
   showDescription(shows: boolean): void {
     if (shows === this.showsDescription) return;
     this.showsDescription = shows;
-    if (shows) this.applyDescriptionComparison();
+    if (shows) {
+      this.noteDescriptionSeen();
+      this.applyDescriptionComparison();
+    } else {
+      this.leaveDescriptionMark();
+    }
     // The occurrences counted are the code's.
     this.currentOccurrence = undefined;
     // The description's flash was shown once; drawn again, the description does not replay it.
@@ -2050,13 +2115,31 @@ export class CodePaneController {
    */
   selectFunction(index: number, notify = true): void {
     if (this.model.functions[index] === undefined) return;
+    // Leaving a node on screen is having read it.
+    const node = this.state.node;
+    if (node !== undefined) this.leaveNode(node);
     const previous = this.state.function;
     // The function being left keeps the line it was read at.
     this.keepTopLine(previous, index);
     this.state.reveal(index);
     this.state.selectFunction(index);
     this.cSelection = undefined;
-    // What the function was left compared with comes back with it.
+    this.noteSeen(index);
+    // Arriving at a function a revision changed does not take its New mark: the reader sees which
+    // function changed while reading it, and the mark goes when they move on to another one.
+    // Leaving it is having seen it, and the next launch is told so.
+    if (previous !== undefined && previous !== index) {
+      this.noteSeen(previous);
+      const taken = this.unopenedChanges.get(previous);
+      if (taken !== undefined) {
+        this.unopenedChanges.delete(previous);
+        this.keepComparison(previous, taken);
+        this.marksChanged();
+      }
+    }
+    // The function's mark says which revision it is new against: opening it compares with that
+    // revision, so the reader sees the change the mark is about even after further revisions have
+    // arrived. What the function was left compared with comes back with it.
     this.applyOpenComparison(index);
     if (notify) this.focusFunction(index);
     this.readSelectedFunction();
@@ -2961,10 +3044,11 @@ export class CodePaneController {
    * Takes in an index: its nodes in the navigator, and the moves that waited for it made.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.takeIndex
-   * @upstream-differs no New on the nodes a revision changed, and no group in the header: they
-   * come with the New marks (8h3) and the groups (G141)
+   * @upstream-differs no group in the header: it comes with the groups (G141)
    */
   takeIndex(record: CodeIndexRecord, nodes: CodeNodes, usages: CodeUsages): void {
+    const before = this.nodesBeforeRevision;
+    this.nodesBeforeRevision = undefined;
     // Back and Forward name a node by its number in the list it was chosen from: the new list may
     // number it otherwise.
     const numbered = this.state.nodes.nodes;
@@ -2980,6 +3064,7 @@ export class CodePaneController {
     });
     this.chosenHeading = undefined;
     this.indexed = { record, usages, names: CodeUsageNames.of(this.artifact, nodes) };
+    if (before !== undefined) this.markNodeChanges(before);
     this.changed();
     // Usages listed from the index before were numbered by it.
     const shown = this.shownUsages;
@@ -3149,8 +3234,6 @@ export class CodePaneController {
    * writes it to a workspace.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.functionComparisons
-   * @upstream-differs no New mark's comparison kept when the function is left: the marks are
-   * 8h3's
    */
   private functionComparisons = new Map<bigint, FunctionComparison>();
   /**
@@ -3595,32 +3678,62 @@ export class CodePaneController {
   }
 
   /**
-   * Takes the comparisons of the pane before this one.
+   * Takes the comparisons of the pane before this one. `marks` are the marks that pane carried: a
+   * function wearing a mark it did not is new against a revision that came since, and that mark is
+   * what opening it shows.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.restoreComparisons
-   * @upstream-differs no marks the pane before carried to weigh them against: the New marks are
-   * 8h3's
    */
-  restoreComparisons(kept: ReadonlyMap<bigint, FunctionComparison>): void {
-    for (const [entry, comparison] of kept) this.functionComparisons.set(entry, comparison);
+  restoreComparisons(
+    kept: ReadonlyMap<bigint, FunctionComparison>,
+    marks: readonly NewMark[] = []
+  ): void {
+    const carried = new Set(marks.map((mark) => mark.entry.value));
+    const marked = new Set<bigint>();
+    for (const index of this.unopenedChanges.keys()) {
+      const fn = this.model.functions[index];
+      if (fn !== undefined) marked.add(fn.entry.value);
+    }
+    for (const [entry, comparison] of kept) {
+      if (!marked.has(entry) || carried.has(entry)) this.functionComparisons.set(entry, comparison);
+    }
     const index = this.state.function;
     if (index !== undefined) this.applyOpenComparison(index);
   }
 
   /**
-   * The comparison an open function stands for: what it was left with, or none.
+   * A function that loses its mark having been open keeps what the mark compared it with, unless
+   * the reader has chosen for it since.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.keepComparison
+   */
+  private keepComparison(index: number, mark: NewMarkBaseline): void {
+    const fn = this.model.functions[index];
+    if (mark.revision === undefined || fn === undefined) return;
+    const entry = fn.entry.value;
+    if (!this.functionComparisons.has(entry)) {
+      this.functionComparisons.set(entry, { kind: "against", baseline: mark });
+    }
+  }
+
+  /**
+   * The comparison an open function stands for: what it was left with, or the revision its New
+   * mark was made against, or none. A function the earlier revision did not have reads as all
+   * added, as the diff of a function it lacks is.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.applyOpenComparison
-   * @upstream-differs no New mark to compare a function with by itself, and so no revision read
-   * for one (`readRevision`) or a mark taken that turned out to be about nothing (`takeMark`):
-   * the marks are 8h3's
    */
   private applyOpenComparison(index: number): void {
     const fn = this.model.functions[index];
     if (fn === undefined) return;
     const entry = fn.entry.value;
     const kept = this.functionComparisons.get(entry);
-    const wanted = kept?.kind === "against" ? kept.baseline : undefined;
+    const wanted =
+      kept === undefined
+        ? this.unopenedChanges.get(index)
+        : kept.kind === "against"
+          ? kept.baseline
+          : undefined;
     const revision = wanted?.revision;
     if (wanted === undefined || revision === undefined) {
       if (this.comparisonRevision !== undefined) this.setComparisonRevision(undefined, undefined);
@@ -3633,12 +3746,1106 @@ export class CodePaneController {
     ) {
       return;
     }
-    const held = wanted.artifact;
+    const read =
+      wanted.artifact === undefined
+        ? this.readRevisions.get(revisionReadKey(revision, entry))
+        : undefined;
+    const held = wanted.artifact ?? read;
     if (held === undefined) {
+      // The code of that revision is read now, the first time something needs it. Until it comes
+      // the function reads as it is: another function's comparison would be with the wrong
+      // revision.
       if (this.comparisonRevision !== undefined) this.setComparisonRevision(undefined, undefined);
+      this.readRevision(revision, entry);
       return;
     }
-    this.setComparisonRevision(revision, held, false, undefined, wanted.readFor);
+    // Told apart only now that the code is here: a record made against another copy of that
+    // revision. Nothing changed, so a mark would be about the bookkeeping and not about the
+    // function.
+    if (
+      kept === undefined &&
+      wanted.artifact === undefined &&
+      CodePaneController.holdsTheSame(fn, held, this.artifact)
+    ) {
+      this.takeMark(index);
+      return;
+    }
+    this.setComparisonRevision(
+      revision,
+      held,
+      false,
+      undefined,
+      wanted.artifact === undefined ? entry : wanted.readFor
+    );
+  }
+
+  /**
+   * Reads a revision's code from the store for one function, for the comparison a mark puts up;
+   * undefined when the store has none. It may hold the other functions without their code. The
+   * app's half of the seam.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onReadRevision
+   */
+  onReadRevision:
+    | ((revision: number, fn: CodeAddress) => Promise<CodeArtifact | undefined>)
+    | undefined;
+  /**
+   * The reads of a revision for a function under way.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.revisionsBeingRead
+   */
+  private revisionsBeingRead = new Set<string>();
+  /**
+   * How many reads of a revision the marks have made, for a test.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.revisionReads
+   */
+  revisionReads = 0;
+
+  /**
+   * Names the read of a revision's code in the dump bar for as long as `body` takes.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.whileReadingRevision
+   */
+  async whileReadingRevision<T>(revision: number, body: () => Promise<T>): Promise<T> {
+    const work = this.beginRevisionWork(revision);
+    try {
+      return await body();
+    } finally {
+      this.endWork(work);
+    }
+  }
+
+  /**
+   * Reads a revision's code for the comparison of `fn`, and goes on with the function on screen
+   * when it comes.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.readRevision
+   */
+  private readRevision(revision: number, fn: bigint): void {
+    const wanted = revisionReadKey(revision, fn);
+    const read = this.onReadRevision;
+    if (read === undefined || this.revisionsBeingRead.has(wanted)) return;
+    this.revisionsBeingRead.add(wanted);
+    this.revisionReads += 1;
+    const generation = this.readingGeneration;
+    this.revisionRead = (async () => {
+      let artifact: CodeArtifact | undefined;
+      try {
+        artifact = await this.whileReadingRevision(revision, () =>
+          read(revision, new CodeAddress(fn))
+        );
+      } catch {
+        artifact = undefined;
+      }
+      if (this.disposed || this.readingGeneration !== generation) return;
+      this.revisionsBeingRead.delete(wanted);
+      if (artifact === undefined) return;
+      this.keepRead(artifact, revision, fn);
+      const index = this.state.function;
+      if (index !== undefined) this.applyOpenComparison(index);
+      this.changed();
+    })();
+  }
+
+  /** The last read `readRevision` began, for a test to wait on. */
+  revisionRead: Promise<void> | undefined;
+
+  /**
+   * Takes a mark that turned out to be about nothing: the reader is as far along as the code.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.takeMark
+   */
+  private takeMark(index: number): void {
+    this.unopenedChanges.delete(index);
+    const revision = this.manifest.reading?.rev;
+    const fn = this.artifact.functions[index];
+    if (revision !== undefined && fn !== undefined) {
+      this.seen.set(fn.entry.description, {
+        revision,
+        fingerprint: CodePaneController.fingerprint(fn),
+      });
+      if (this.seenLoaded) this.onSeenChanged?.(this.seen);
+    }
+    this.marksChanged();
+    this.applyOpenComparison(index);
+    this.changed();
+  }
+
+  // MARK: - New marks
+
+  /**
+   * The functions a revision the panel received changed that the reader has not yet left: they
+   * read bold, with a **New** badge, while they are open and until the reader moves to another
+   * function. Each keeps the revision it was new against and that revision's code, so opening it
+   * compares with the change the mark is about, not with whatever came after; a later revision adds
+   * marks and never takes one, so changes the reader has not looked at yet do not go unnoticed.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.unopenedChanges
+   */
+  private unopenedChanges = new Map<number, NewMarkBaseline>();
+  /**
+   * The nodes of the module's other code a revision changed or added and the reader has not yet
+   * left, by kind and name.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.unopenedNodes
+   */
+  private unopenedNodes = new Set<string>();
+  /**
+   * Why each of those nodes is New: added, or changed, against which revision — what the plate
+   * over a node says, since no comparison is drawn for a node.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.nodeNewMarks
+   */
+  private nodeNewMarks = new Map<string, NodeNewMark>();
+  /**
+   * The nodes the revision before listed, while the index of the one that replaced it is on its
+   * way: it is compared with them when it comes.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.nodesBeforeRevision
+   */
+  private nodesBeforeRevision: CodeNodes | undefined;
+  /**
+   * The revision `nodesBeforeRevision` is of, when the app named it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.nodesBeforeRevisionNumber
+   */
+  private nodesBeforeRevisionNumber: number | undefined;
+  /**
+   * For every function, the revision the reader last saw it at and the code it had then — kept
+   * between launches, so a revision that arrived while the app was closed still puts the functions
+   * it changed up as New.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.seen
+   */
+  private seen = new Map<string, SeenRecord>();
+  /**
+   * What the panel keeps between launches, through the app: the records as they change — a
+   * function opened, a module first read, unchanged functions moved on with the revision on
+   * screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onSeenChanged
+   */
+  onSeenChanged: ((records: ReadonlyMap<string, SeenRecord>) => void) | undefined;
+  /**
+   * Whether the records the last launch kept have been given to the pane. A note taken before that
+   * is not written over the store: the pane's own opening is noted while the records are still on
+   * their way, and saving then would erase the launch before it — the New marks with it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.seenLoaded
+   */
+  private seenLoaded = false;
+  /**
+   * Whether the reader has cleared the marks in this pane.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.marksWereCleared
+   */
+  private marksWereCleared = false;
+  /**
+   * The functions the records never had, and the revisions still to look for them in, newest
+   * first.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.unrecorded
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.revisionsToSettle
+   */
+  private unrecorded: number[] = [];
+  private revisionsToSettle: number[] = [];
+  /**
+   * The revision the description is new against: it reads otherwise than when the reader last
+   * had it open. Taken when they leave it, as a function's mark is.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionMark
+   */
+  private descriptionMark: number | undefined;
+  /**
+   * What the pane calls when its marks change — a revision's, a function left, marks carried in.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onNewMarksChanged
+   */
+  onNewMarksChanged: ((marks: readonly NewMark[]) => void) | undefined;
+
+  /**
+   * Takes the panel from `previous` — the artifact it showed before a new revision of the same
+   * reading arrived. The functions that revision added, renamed, re-signed or decompiled
+   * differently read bold, with a **New** badge, until the reader has opened one and moved off it;
+   * the artifact itself is kept, because it is what the comparison shows the code against.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.markRevisionChange
+   */
+  markRevisionChange(previous: CodeArtifact, revision?: number): void {
+    // An artifact shown from its index tells what changed, not what it was: that code is read
+    // from the revision when it is asked for.
+    const code = previous.functions.some((fn) => CodeFunction.codeIsPending(fn))
+      ? undefined
+      : previous;
+    // The nodes on screen are still the revision before's: the new index is compared with them
+    // when it comes.
+    this.nodesBeforeRevision = this.state.nodes.nodes.length === 0 ? undefined : this.state.nodes;
+    this.nodesBeforeRevisionNumber = revision;
+    this.revisionBaseline = code;
+    this.revisionCount += 1;
+    this.drawnDiff = undefined;
+    const before = new Map<bigint, CodeFunction>();
+    for (const fn of previous.functions) {
+      if (!before.has(fn.entry.value)) before.set(fn.entry.value, fn);
+    }
+    const changed: number[] = [];
+    this.artifact.functions.forEach((fn, index) => {
+      const old = before.get(fn.entry.value);
+      if (
+        old === undefined ||
+        CodeFunction.readingFingerprint(old) !== CodeFunction.readingFingerprint(fn) ||
+        CodePaneController.changedUnseen(old, fn, previous, this.artifact)
+      ) {
+        changed.push(index);
+      }
+    });
+    // With the marks switched off a revision marks nothing; the pane drawn for it records
+    // everything as seen (`restoreSeen`).
+    for (const index of changed) {
+      if (this.unopenedChanges.has(index) || !CodeRevisionSeen.tracksNewMarks()) continue;
+      this.unopenedChanges.set(index, { revision, artifact: code });
+      // New again: the comparison it was left with is about an older change.
+      const fn = this.artifact.functions[index];
+      if (fn !== undefined) this.functionComparisons.delete(fn.entry.value);
+    }
+    this.marksChanged();
+    this.changed();
+  }
+
+  /**
+   * The marks the reader has not taken yet, by the functions they name: what the app carries into
+   * the pane drawn after the next revision, so a change the reader has not looked at is not lost
+   * to the one after it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.newMarks
+   */
+  get newMarks(): NewMark[] {
+    const marks: NewMark[] = [];
+    for (const [index, baseline] of this.unopenedChanges) {
+      const fn = this.model.functions[index];
+      if (fn !== undefined) marks.push({ entry: fn.entry, baseline });
+    }
+    return marks;
+  }
+
+  /**
+   * Takes the marks of the pane before this one. A function still here keeps the earliest
+   * revision it is new against, whichever pane marked it: a change the reader has not looked at
+   * since then is the change the mark is about, even when the revisions after it changed the
+   * function again.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setNewMarks
+   */
+  setNewMarks(marks: readonly NewMark[]): void {
+    // Switched off, a mark carried from before is not put up.
+    if (!CodeRevisionSeen.tracksNewMarks()) return;
+    const byEntry = new Map<bigint, number>();
+    this.model.functions.forEach((fn, index) => {
+      if (!byEntry.has(fn.entry.value)) byEntry.set(fn.entry.value, index);
+    });
+    for (const mark of marks) {
+      const index = byEntry.get(mark.entry.value);
+      const fn = index === undefined ? undefined : this.artifact.functions[index];
+      if (index === undefined || fn === undefined) continue;
+      // Changed and changed back: the revision the mark began at reads as the code does now, and
+      // there is nothing to show against it.
+      const baseline = mark.baseline.artifact;
+      if (baseline !== undefined && CodePaneController.holdsTheSame(fn, baseline, this.artifact)) {
+        continue;
+      }
+      const existing = this.unopenedChanges.get(index);
+      if (existing !== undefined && existing.revision !== undefined) {
+        const carried = mark.baseline.revision;
+        if (carried === undefined || carried >= existing.revision) continue;
+      }
+      this.unopenedChanges.set(index, mark.baseline);
+    }
+    this.marksChanged();
+    this.changed();
+  }
+
+  /**
+   * The marks changed: the button that takes them follows, and the app is told.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.marksChanged
+   * @upstream-differs the button and the badge are drawn from the state (`clearNewMarksIsEnabled`,
+   * `descriptionIsNew`) when the pane is drawn again
+   */
+  private marksChanged(): void {
+    this.onNewMarksChanged?.(this.newMarks);
+  }
+
+  /**
+   * Whether the button that takes every New mark has something to take: a mark, or a comparison.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.clearNewMarksButton
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.marksChanged
+   */
+  get clearNewMarksIsEnabled(): boolean {
+    return (
+      this.unopenedChanges.size > 0 ||
+      this.unopenedNodes.size > 0 ||
+      this.descriptionMark !== undefined ||
+      this.functionComparisons.size > 0 ||
+      this.descriptionChoice !== undefined ||
+      this.comparisonRevision !== undefined
+    );
+  }
+
+  /**
+   * Takes the New mark off every function, as leaving each of them would: what they changed counts
+   * as read, so the next launch does not put it up again. Every comparison goes with the marks —
+   * the functions' and the description's: what was new has been read, and the code reads as it
+   * is. Whatever the revision picker holds stays comparable.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.clearNewMarks
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.clearNewMarksChosen
+   */
+  // help: panel.code.new-clear
+  clearNewMarks(): void {
+    if (!this.clearNewMarksIsEnabled) return;
+    this.unopenedChanges.clear();
+    this.unopenedNodes.clear();
+    this.nodeNewMarks.clear();
+    this.functionComparisons.clear();
+    this.descriptionMark = undefined;
+    this.descriptionChoice = undefined;
+    this.applyDescriptionComparison();
+    const revision = this.manifest.reading?.rev;
+    if (revision !== undefined) {
+      this.seen = this.allSeenRecords(revision);
+      // The last launch's records may still be on their way: they must not put the marks up again
+      // when they come.
+      this.marksWereCleared = true;
+      if (this.seenLoaded) this.onSeenChanged?.(this.seen);
+    }
+    const index = this.state.function;
+    if (index !== undefined) this.applyOpenComparison(index);
+    this.marksChanged();
+    this.changed();
+  }
+
+  /**
+   * Settings switched the New marks on or off. Off takes every mark in the pane as the bar's
+   * button does — what they were about counts as read — and records every function and the
+   * description as seen at the revision on screen, so nothing is left to put up when the marks
+   * come back. On puts nothing up: the marks start from the next revision that changes something.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.newMarkTrackingChanged
+   */
+  newMarkTrackingChanged(): void {
+    if (CodeRevisionSeen.tracksNewMarks()) return;
+    this.unrecorded = [];
+    this.revisionsToSettle = [];
+    const revision = this.manifest.reading?.rev;
+    if (this.unopenedChanges.size > 0 || this.descriptionMark !== undefined) {
+      this.clearNewMarks();
+    } else if (revision !== undefined) {
+      this.seen = this.allSeenRecords(revision);
+      this.marksWereCleared = true;
+      if (this.seenLoaded) this.onSeenChanged?.(this.seen);
+    }
+    this.changed();
+  }
+
+  /**
+   * The records as they stand, for a test.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.seenRecords
+   */
+  get seenRecords(): ReadonlyMap<string, SeenRecord> {
+    return this.seen;
+  }
+
+  /**
+   * Takes what the last launch left: every function that reads otherwise than it did when the
+   * reader last saw it goes up as New against the revision it was seen at. The record says so
+   * without the code of that revision, so the marks are up at once; the code is read when a
+   * function is opened. A function still reading the same is that much further seen; one the
+   * records never had is new against the newest kept revision that does not read as it does now,
+   * and one that reads the same in all of them is not new at all — that does take the code, and is
+   * finished through `nextRevisionToSettle`. A module the records know nothing of is seeded as seen
+   * now — a first open has nothing to be new against.
+   *
+   * `baselines` is the code already in hand, `available` the revisions the store holds code for,
+   * those included; the others cannot be compared, and their functions wait unseen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.restoreSeen
+   */
+  restoreSeen(
+    records: ReadonlyMap<string, SeenRecord>,
+    baselines: ReadonlyMap<number, CodeArtifact>,
+    available?: ReadonlySet<number>
+  ): void {
+    const revision = this.manifest.reading?.rev;
+    if (revision === undefined) return;
+    this.seenLoaded = true;
+    // Switched off, the pane is read as a first open: everything on screen counts as seen at this
+    // revision, and is recorded so — the marks start again from here when they are switched back
+    // on.
+    if (records.size === 0 || this.marksWereCleared || !CodeRevisionSeen.tracksNewMarks()) {
+      this.seen = this.allSeenRecords(revision);
+      this.onSeenChanged?.(this.seen);
+      this.changed();
+      return;
+    }
+    this.seen = new Map(records);
+    // The description is new as a function is: it reads otherwise than when the reader last had
+    // it open. A record from before it was recorded at all has nothing to be new against.
+    const description = this.descriptionFingerprint;
+    const record = records.get(CodePaneController.descriptionSeenKey);
+    if (
+      record !== undefined &&
+      record.fingerprint !== description &&
+      record.revision !== revision &&
+      description !== ""
+    ) {
+      this.descriptionMark = record.revision;
+      if (this.showsDescription) this.applyDescriptionComparison();
+      this.marksChanged();
+    } else {
+      this.seen.set(CodePaneController.descriptionSeenKey, { revision, fingerprint: description });
+    }
+    const holds = available ?? new Set(baselines.keys());
+    const marks: NewMark[] = [];
+    this.unrecorded = [];
+    this.artifact.functions.forEach((fn, index) => {
+      const key = fn.entry.description;
+      const fingerprint = CodePaneController.fingerprint(fn);
+      const kept = records.get(key);
+      if (kept === undefined) {
+        // Never opened: the review made it after the records began.
+        this.unrecorded.push(index);
+        return;
+      }
+      const baseline = baselines.get(kept.revision);
+      if (kept.fingerprint === fingerprint) {
+        this.seen.set(key, { revision, fingerprint });
+      } else if (
+        baseline !== undefined &&
+        CodePaneController.holdsTheSame(fn, baseline, this.artifact)
+      ) {
+        // The record was made against another copy of that revision: the store's code for it is
+        // the code on screen. Nothing changed, so a mark would be about the bookkeeping and not
+        // about the function; the reader is as far along as the code.
+        this.seen.set(key, { revision, fingerprint });
+      } else if (holds.has(kept.revision)) {
+        // The record stays where it is: the change is not seen until the reader opens the
+        // function.
+        marks.push({ entry: fn.entry, baseline: { revision: kept.revision, artifact: baseline } });
+      }
+    });
+    if (marks.length > 0) this.setNewMarks(marks);
+    this.restoreNodesSeen(records, revision);
+    this.revisionsToSettle = [...holds].sort((a, b) => b - a);
+    if (this.unrecorded.length === 0) this.revisionsToSettle = [];
+    for (;;) {
+      const next = this.nextRevisionToSettle;
+      const baseline = next === undefined ? undefined : baselines.get(next);
+      if (next === undefined || baseline === undefined) break;
+      this.settle(next, baseline, false);
+    }
+    // The function on screen is not a reader's choice — the pane opens on one of its own — so
+    // nothing is seen yet; a mark it carries still puts its comparison up, as opening it would.
+    const index = this.state.function;
+    if (index !== undefined) this.applyOpenComparison(index);
+    this.onSeenChanged?.(this.seen);
+    this.changed();
+  }
+
+  /**
+   * The revision whose code the functions with no record are waiting for; undefined when none are.
+   * The app reads it and hands it to `settleUnrecorded`.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.nextRevisionToSettle
+   */
+  get nextRevisionToSettle(): number | undefined {
+    return this.unrecorded.length === 0 ? undefined : this.revisionsToSettle[0];
+  }
+
+  /**
+   * The one function that revision is read for, when only one has no record; undefined when it
+   * takes the code of several.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.functionToSettle
+   */
+  get functionToSettle(): CodeAddress | undefined {
+    const [only] = this.unrecorded;
+    return this.unrecorded.length === 1 && only !== undefined
+      ? this.artifact.functions[only]?.entry
+      : undefined;
+  }
+
+  /**
+   * Compares the functions with no record against `revision`, the newest not yet looked at: a
+   * function that reads otherwise is new against it, with a record of what it read then, or the
+   * next pane — the panel opened in a tab, the next launch — would look only at the revisions the
+   * others' records name, which by then are this one. A function reading the same everywhere is
+   * seen. Undefined is a revision the store could not give.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.settleUnrecorded
+   */
+  settleUnrecorded(revision: number, read: CodeArtifact | undefined): void {
+    this.settle(revision, read, true);
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.settleUnrecorded */
+  private settle(revision: number, read: CodeArtifact | undefined, keeping: boolean): void {
+    this.revisionsToSettle = this.revisionsToSettle.filter((each) => each !== revision);
+    const readFor = this.functionToSettle?.value;
+    const marks: NewMark[] = [];
+    if (read !== undefined) {
+      const old = new Map<bigint, CodeFunction>();
+      for (const fn of read.functions) {
+        if (!old.has(fn.entry.value)) old.set(fn.entry.value, fn);
+      }
+      this.unrecorded = this.unrecorded.filter((index) => {
+        const fn = this.artifact.functions[index];
+        if (fn === undefined) return true;
+        const then = old.get(fn.entry.value);
+        if (
+          then !== undefined &&
+          CodeFunction.readingFingerprint(then) === CodeFunction.readingFingerprint(fn)
+        ) {
+          return true;
+        }
+        marks.push({ entry: fn.entry, baseline: { revision, artifact: read, readFor } });
+        this.seen.set(fn.entry.description, {
+          revision,
+          fingerprint: then === undefined ? "" : CodePaneController.fingerprint(then),
+        });
+        return false;
+      });
+    }
+    const current = this.manifest.reading?.rev;
+    if (this.revisionsToSettle.length === 0 && read !== undefined && current !== undefined) {
+      for (const index of this.unrecorded) {
+        const fn = this.artifact.functions[index];
+        if (fn === undefined) continue;
+        this.seen.set(fn.entry.description, {
+          revision: current,
+          fingerprint: CodePaneController.fingerprint(fn),
+        });
+      }
+      this.unrecorded = [];
+    }
+    if (marks.length > 0) this.setNewMarks(marks);
+    if (!keeping) return;
+    const index = this.state.function;
+    if (index !== undefined) this.applyOpenComparison(index);
+    this.onSeenChanged?.(this.seen);
+    this.changed();
+  }
+
+  /**
+   * Whether `revision` holds `fn` as it reads now: the name, the signature and the C the New mark
+   * is about, and nothing the C does not show changed either. A mark against such a revision
+   * would have nothing to compare and nothing to explain. `now` is the artifact `fn` is of.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.holdsTheSame
+   */
+  static holdsTheSame(fn: CodeFunction, revision: CodeArtifact, now: CodeArtifact): boolean {
+    const old = revision.functions.find((each) => each.entry.value === fn.entry.value);
+    if (old === undefined) return false;
+    return (
+      CodeFunction.readingFingerprint(old) === CodeFunction.readingFingerprint(fn) &&
+      !CodePaneController.changedUnseen(old, fn, revision, now)
+    );
+  }
+
+  /**
+   * Whether the function changed in a way its C does not show — a comment the decompiler does not
+   * print, the registry link, a constant's meaning — so that it is New although it reads the same.
+   * Only when both sides have their code at hand: an index entry says nothing of these.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.changedUnseen
+   */
+  private static changedUnseen(
+    old: CodeFunction,
+    now: CodeFunction,
+    before: CodeArtifact,
+    after: CodeArtifact
+  ): boolean {
+    if (CodeFunction.codeIsPending(old) || CodeFunction.codeIsPending(now)) return false;
+    return NewMarkChange.between(old, now, {
+      oldEquates: before.equates,
+      newEquates: after.equates,
+    }).some(NewMarkChange.marksNew);
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.seenRecords */
+  static seenRecords(artifact: CodeArtifact, revision: number): Map<string, SeenRecord> {
+    const records = new Map<string, SeenRecord>();
+    for (const fn of artifact.functions) {
+      records.set(fn.entry.description, {
+        revision,
+        fingerprint: CodePaneController.fingerprint(fn),
+      });
+    }
+    return records;
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.fingerprint */
+  static fingerprint(fn: CodeFunction): string {
+    return CodeFunction.readingFingerprint(fn);
+  }
+
+  /**
+   * Notes that the reader has the function in front of them now: the next launch must not put it
+   * up as New for what they have just read.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.noteSeen
+   */
+  private noteSeen(index: number): void {
+    const fn = this.artifact.functions[index];
+    const revision = this.manifest.reading?.rev;
+    if (fn === undefined || revision === undefined) return;
+    const record: SeenRecord = { revision, fingerprint: CodePaneController.fingerprint(fn) };
+    // Seen as it is already: nothing to keep.
+    if (SeenRecord.same(this.seen.get(fn.entry.description), record)) return;
+    this.seen.set(fn.entry.description, record);
+    if (!this.seenLoaded) return;
+    this.onSeenChanged?.(this.seen);
+  }
+
+  /**
+   * Whether the function at `index` wears **New**: its row reads bold with the badge.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+   */
+  functionIsNew(index: number): boolean {
+    return this.unopenedChanges.has(index);
+  }
+
+  /**
+   * Whether the node at `index` wears **New**: its row reads bold with the badge.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.nodeCell
+   */
+  nodeIsNew(index: number): boolean {
+    const node = this.state.nodes.nodes[index];
+    return node !== undefined && this.unopenedNodes.has(CodeNodes.key(node));
+  }
+
+  /**
+   * Says why the function on screen wears New, in the plate over the code: every change the
+   * comparison of the C cannot show (`NewMarkChange`) — a comment the decompiler does not print,
+   * the registry link, a constant's meaning — or a function this revision added; and, the code
+   * reading the same in both revisions, that the comparison has nothing to draw. A change the C
+   * shows — a rename, a type in a declaration — is the comparison's: a function with only such
+   * changes needs no plate. Undefined while there is no plate to put up.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateNewMarkBanner
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.newBannerIsShown
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.layOutBanner
+   * @upstream-differs the words the plate shows, worked out as the pane is drawn, where upstream
+   * fills its view whenever what it shows may have changed
+   */
+  // help: panel.code.new
+  get newBanner(): NewMarkBannerWords | undefined {
+    if (this.showsDescription) return undefined;
+    const node = this.state.node;
+    if (node !== undefined) return this.nodeNewBanner(node);
+    const index = this.state.function;
+    const fn = index === undefined ? undefined : this.model.functions[index];
+    const mark = index === undefined ? undefined : this.unopenedChanges.get(index);
+    if (index === undefined || fn === undefined || mark === undefined) return undefined;
+    // Its code is on the way when neither has it: the plate comes with it.
+    const read =
+      mark.revision === undefined
+        ? undefined
+        : this.readRevisions.get(revisionReadKey(mark.revision, fn.entry.value));
+    const baseline = mark.artifact ?? read;
+    if (baseline === undefined) return undefined;
+    // Said once the function's code is here.
+    if (CodeFunction.codeIsPending(fn)) return undefined;
+    // Worked out once for what it is worked out from, not on every draw: the pane asks for it
+    // more than once a draw.
+    const held = this.newBannerHeld;
+    if (
+      held !== undefined &&
+      held.index === index &&
+      held.fn === fn &&
+      held.mark === mark &&
+      held.baseline === baseline &&
+      held.artifact === this.artifact &&
+      held.generation === this.readingGeneration &&
+      held.language === currentLanguage()
+    ) {
+      return held.words;
+    }
+    const words = this.functionNewBanner(fn, mark, baseline);
+    this.newBannerHeld = {
+      index,
+      fn,
+      mark,
+      baseline,
+      artifact: this.artifact,
+      generation: this.readingGeneration,
+      language: currentLanguage(),
+      words,
+    };
+    return words;
+  }
+
+  /**
+   * The plate's words last worked out for a function, and what they were worked out from.
+   *
+   * @web-only the plate is asked for as the pane is drawn, several times a draw
+   */
+  private newBannerHeld:
+    | {
+        readonly index: number;
+        readonly fn: CodeFunction;
+        readonly mark: NewMarkBaseline;
+        readonly baseline: CodeArtifact;
+        readonly artifact: CodeArtifact;
+        readonly generation: number;
+        readonly language: AppLanguage;
+        readonly words: NewMarkBannerWords | undefined;
+      }
+    | undefined;
+
+  /**
+   * The plate over a function that wears New against `baseline`.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateNewMarkBanner
+   */
+  private functionNewBanner(
+    fn: CodeFunction,
+    mark: NewMarkBaseline,
+    baseline: CodeArtifact
+  ): NewMarkBannerWords | undefined {
+    const before = mark.revision === undefined ? undefined : `r${mark.revision}`;
+    const old = baseline.functions.find((each) => each.entry.value === fn.entry.value);
+    let bullets: string[] = [];
+    if (old !== undefined) {
+      // Only what the comparison cannot show: a rename or a changed declaration is in the C, and
+      // the diff draws it.
+      const changes = NewMarkChange.between(old, fn, {
+        oldEquates: baseline.equates,
+        newEquates: this.artifact.equates,
+        oldTypes: baseline.types,
+        newTypes: this.artifact.types,
+      });
+      bullets = changes.map(NewMarkChange.bullet);
+      // With nothing to draw, the reader is told not to look for it.
+      if (old.c === fn.c && old.c !== undefined && bullets.length > 0) {
+        bullets.push(
+          L("The code reads the same in both revisions, so the comparison has nothing to show.")
+        );
+      }
+    } else if (before !== undefined) {
+      bullets.push(L("The function is not in %1$@: this revision added it.", before));
+    }
+    if (bullets.length === 0) return undefined;
+    return {
+      title:
+        mark.revision === undefined
+          ? L("New against the revision before")
+          : L("New against %1$@", `r${mark.revision}`),
+      bullets,
+    };
+  }
+
+  /**
+   * The plate over a node that wears New: a node has no comparison, so the plate always says why
+   * — the revision added it, or its C reads otherwise than it did.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateNodeNewMarkBanner
+   */
+  private nodeNewBanner(index: number): NewMarkBannerWords | undefined {
+    const node = this.state.nodes.nodes[index];
+    if (node === undefined) return undefined;
+    const key = CodeNodes.key(node);
+    if (!this.unopenedNodes.has(key)) return undefined;
+    const mark = this.nodeNewMarks.get(key) ?? { added: false, revision: undefined };
+    const before = mark.revision === undefined ? undefined : `r${mark.revision}`;
+    let line: string;
+    if (mark.added) {
+      line =
+        before === undefined
+          ? L("The entry is not in the revision before: this revision added it.")
+          : L("The entry is not in %1$@: this revision added it.", before);
+    } else {
+      line =
+        before === undefined
+          ? L(
+              "Its C reads otherwise than in the revision before. A comparison is drawn for functions only."
+            )
+          : L(
+              "Its C reads otherwise than in %1$@. A comparison is drawn for functions only.",
+              before
+            );
+    }
+    return {
+      title:
+        before === undefined
+          ? L("New entry against the revision before")
+          : L("New entry against %1$@", before),
+      bullets: [line],
+    };
+  }
+
+  /**
+   * Whether the plate over the code is up: why the selected function wears New, when the
+   * comparison cannot say it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.newBannerIsShown
+   */
+  get newBannerIsShown(): boolean {
+    return this.newBanner !== undefined;
+  }
+
+  /**
+   * The plate's words, for a test.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.newBannerTitle
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.newBannerBullets
+   */
+  get newBannerTitle(): string {
+    return this.newBanner?.title ?? "";
+  }
+
+  get newBannerBullets(): readonly string[] {
+    return this.newBanner?.bullets ?? [];
+  }
+
+  // MARK: - The description's New mark
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.descriptionSeenKey */
+  static readonly descriptionSeenKey = "description";
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.descriptionFingerprint */
+  private get descriptionFingerprint(): string {
+    return this.manifest.reading?.description?.hex ?? "";
+  }
+
+  /**
+   * Every function, the description and every node seen at `revision`.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.allSeenRecords
+   */
+  private allSeenRecords(revision: number): Map<string, SeenRecord> {
+    const records = CodePaneController.seenRecords(this.artifact, revision);
+    records.set(CodePaneController.descriptionSeenKey, {
+      revision,
+      fingerprint: this.descriptionFingerprint,
+    });
+    for (const [key, record] of this.nodeSeenRecords(revision)) records.set(key, record);
+    return records;
+  }
+
+  /**
+   * The reader has the description in front of them: the next launch must not put it up as New
+   * for what they have just read.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.noteDescriptionSeen
+   */
+  private noteDescriptionSeen(): void {
+    const revision = this.manifest.reading?.rev;
+    if (revision === undefined) return;
+    this.seen.set(CodePaneController.descriptionSeenKey, {
+      revision,
+      fingerprint: this.descriptionFingerprint,
+    });
+    if (this.seenLoaded) this.onSeenChanged?.(this.seen);
+  }
+
+  /**
+   * Leaving the description takes its mark; what the mark compared it with stays, unless the
+   * reader has chosen since.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.leaveDescriptionMark
+   */
+  private leaveDescriptionMark(): void {
+    const mark = this.descriptionMark;
+    if (mark === undefined) return;
+    if (this.descriptionChoice === undefined) {
+      this.descriptionChoice = { kind: "against", revision: mark };
+    }
+    this.descriptionMark = undefined;
+    this.noteDescriptionSeen();
+    this.marksChanged();
+  }
+
+  /**
+   * Whether the description carries a New mark: the badge on the book's left.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.descriptionIsNew
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.descriptionBadgeIsShown
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.drawDescriptionBadge
+   */
+  get descriptionIsNew(): boolean {
+    return this.descriptionMark !== undefined;
+  }
+
+  // MARK: - The nodes' New marks
+
+  /**
+   * What a node's record is kept under among the functions' records.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.nodeSeenKey
+   */
+  static nodeSeenKey(node: CodeNode): string {
+    return `node:${CodeNodes.key(node)}`;
+  }
+
+  /**
+   * A node's C as a digest, for its record.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.nodeFingerprint
+   */
+  static nodeFingerprint(node: CodeNode): string {
+    return CodeArtifact.fingerprint(node.name, undefined, node.declaration ?? node.c);
+  }
+
+  /**
+   * The layout the app writes a node's C in: raised when that changes, so a new build does not
+   * mark every node New for its own rewriting.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.nodeFormat
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.nodeFormatKey
+   */
+  static readonly nodeFormat = "nodes-2";
+  static readonly nodeFormatKey = "node:format";
+
+  /**
+   * Every node seen at `revision`.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.nodeSeenRecords
+   */
+  private nodeSeenRecords(revision: number): Map<string, SeenRecord> {
+    const records = new Map<string, SeenRecord>();
+    if (this.state.nodes.nodes.length === 0) return records;
+    records.set(CodePaneController.nodeFormatKey, {
+      revision,
+      fingerprint: CodePaneController.nodeFormat,
+    });
+    for (const node of this.state.nodes.nodes) {
+      records.set(CodePaneController.nodeSeenKey(node), {
+        revision,
+        fingerprint: CodePaneController.nodeFingerprint(node),
+      });
+    }
+    return records;
+  }
+
+  /**
+   * The last launch's records, for the nodes: a node whose C reads otherwise is New, and so is one
+   * the records never had while they hold others. Records with no node at all are from before the
+   * tab listed nodes: that revision marks none, and they start from here.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.restoreNodesSeen
+   */
+  private restoreNodesSeen(records: ReadonlyMap<string, SeenRecord>, revision: number): void {
+    // Records of another layout of the nodes' C are from before this build wrote them as it does:
+    // they seed, and mark nothing.
+    if (this.state.nodes.nodes.length === 0) return;
+    const format = records.get(CodePaneController.nodeFormatKey);
+    const knewNodes = format?.fingerprint === CodePaneController.nodeFormat;
+    const lastSeen = format?.revision;
+    this.seen.set(CodePaneController.nodeFormatKey, {
+      revision,
+      fingerprint: CodePaneController.nodeFormat,
+    });
+    const holdsNodes = [...records.keys()].some(
+      (key) => key.startsWith("node:") && key !== CodePaneController.nodeFormatKey
+    );
+    const marked = new Set<string>();
+    for (const node of this.state.nodes.nodes) {
+      const key = CodePaneController.nodeSeenKey(node);
+      const fingerprint = CodePaneController.nodeFingerprint(node);
+      const record = records.get(key);
+      if (record !== undefined) {
+        if (record.fingerprint === fingerprint || !knewNodes) {
+          this.seen.set(key, { revision, fingerprint });
+        } else {
+          marked.add(CodeNodes.key(node));
+          this.nodeNewMarks.set(CodeNodes.key(node), { added: false, revision: record.revision });
+        }
+      } else if (knewNodes && holdsNodes) {
+        // Added since: unseen until the reader leaves it.
+        marked.add(CodeNodes.key(node));
+        this.nodeNewMarks.set(CodeNodes.key(node), { added: true, revision: lastSeen });
+      } else {
+        this.seen.set(key, { revision, fingerprint });
+      }
+    }
+    this.setUnopenedNodes(new Set([...this.unopenedNodes, ...marked]));
+  }
+
+  /**
+   * A revision came while the panel was open: the nodes whose C it changed, and those it added,
+   * are New — `before` is the index of the revision shown until then. One with no node at all
+   * marks none.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.markNodeChanges
+   */
+  markNodeChanges(before: CodeNodes): void {
+    if (before.nodes.length === 0) return;
+    const old = new Map<string, string>();
+    for (const node of before.nodes) old.set(CodeNodes.key(node), node.c);
+    const marked = this.state.nodes.nodes
+      .filter((node) => old.get(CodeNodes.key(node)) !== node.c)
+      .map((node) => CodeNodes.key(node));
+    if (marked.length === 0) return;
+    const known = new Set(before.nodes.map((node) => CodeNodes.key(node)));
+    for (const key of marked) {
+      this.nodeNewMarks.set(key, {
+        added: !known.has(key),
+        revision: this.nodesBeforeRevisionNumber,
+      });
+    }
+    this.setUnopenedNodes(new Set([...this.unopenedNodes, ...marked]));
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.setUnopenedNodes */
+  private setUnopenedNodes(marks: Set<string>): void {
+    if (
+      marks.size === this.unopenedNodes.size &&
+      [...marks].every((each) => this.unopenedNodes.has(each))
+    ) {
+      return;
+    }
+    this.unopenedNodes = marks;
+    this.marksChanged();
+    // A mark that comes or goes under the node on screen puts its plate up or takes it down.
+    this.changed();
+  }
+
+  /**
+   * The node in front has been read: leaving it takes its mark, and the next launch is told so.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.noteNodeSeen
+   */
+  private noteNodeSeen(index: number): void {
+    const node = this.state.nodes.nodes[index];
+    const revision = this.manifest.reading?.rev;
+    if (node === undefined || revision === undefined) return;
+    const record: SeenRecord = { revision, fingerprint: CodePaneController.nodeFingerprint(node) };
+    const key = CodePaneController.nodeSeenKey(node);
+    if (SeenRecord.same(this.seen.get(key), record)) return;
+    this.seen.set(key, record);
+    if (this.seenLoaded) this.onSeenChanged?.(this.seen);
+  }
+
+  /**
+   * Leaving a node: what it changed counts as read.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.leaveNode
+   */
+  private leaveNode(index: number): void {
+    this.noteNodeSeen(index);
+    const node = this.state.nodes.nodes[index];
+    if (node === undefined) return;
+    const key = CodeNodes.key(node);
+    if (this.unopenedNodes.has(key)) {
+      const rest = new Set(this.unopenedNodes);
+      rest.delete(key);
+      this.setUnopenedNodes(rest);
+    }
   }
 
   /**
@@ -4114,7 +5321,6 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.DescriptionChoice
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionChoice
-   * @upstream-differs no New mark's revision stands for it until then: the marks are 8h3's
    */
   private descriptionChoice:
     | { readonly kind: "noComparison" }
@@ -4159,14 +5365,19 @@ export class CodePaneController {
   }
 
   /**
-   * The comparison the description stands for: what the reader chose, or none.
+   * The comparison the description stands for: what the reader chose, or the revision its New
+   * mark is against, or none.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.applyDescriptionComparison
-   * @upstream-differs no New mark's revision stands for a choice not made: the marks are 8h3's
    */
   private applyDescriptionComparison(): void {
     const choice = this.descriptionChoice;
-    const wanted = choice?.kind === "against" ? choice.revision : undefined;
+    const wanted =
+      choice === undefined
+        ? this.descriptionMark
+        : choice.kind === "against"
+          ? choice.revision
+          : undefined;
     if (wanted === this.descriptionBaseline?.revision) return;
     this.compareDescription(wanted);
   }
@@ -4247,15 +5458,16 @@ export class CodePaneController {
    * no instructions of its own.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.selectNode
-   * @upstream-differs no New mark to take and no record of it seen: they come with the New marks
-   * (8h3)
    */
   selectNode(index: number): void {
     if (this.state.nodes.nodes[index] === undefined) return;
     this.chosenHeading = undefined;
+    const previous = this.state.node;
     // A node reached from outside the list — Back — may open its group: the rows change under
     // the selection, and the list is drawn again with them.
     this.state.selectNode(index);
+    if (previous !== undefined && previous !== index) this.leaveNode(previous);
+    this.noteNodeSeen(index);
     this.cSelection = undefined;
     this.currentOccurrence = undefined;
     this.changed();

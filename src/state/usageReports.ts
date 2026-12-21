@@ -7,6 +7,7 @@ import { settingsStore, themeAppearance } from "@/state/settingsStore";
 import { recordUsage } from "@/state/usageStatistics";
 import { currentProject } from "@/state/workspace/projectRecords";
 import { workspaceStore } from "@/state/workspaceStore";
+import { CodeRevisionSeen } from "@/ui/code/codeRevisionSeen";
 
 /**
  * The usage statistics' two reports a workspace's page makes on its own, rather than as the user
@@ -34,8 +35,8 @@ function firstOfLaunch(key: string): boolean {
 
 /**
  * The settings as the statistics send them. What this edition has not got is left out: the
- * browser has no session to restore, no agent and no project, and neither edition has the code
- * panel's display yet.
+ * browser has no session to restore, no agent, no project and no Code panel, so neither its New
+ * marks; the readiness circle's switch is not sent yet.
  *
  * @upstream ByteRipperApp/App/UsageStatistics.swift#UsageStatistics.sendSettingsState
  * @upstream-differs the settings the edition lacks are left out rather than sent made up
@@ -63,6 +64,7 @@ export function settingsStateNow(
           agentLaunchesApp: agent.launchesApp,
           agentKeptDumps: agent.backgroundFileLimit,
         }),
+    ...(shell ? { newMarks: CodeRevisionSeen.tracksNewMarks() } : {}),
     layout: workspace.layout === "sideBySide" ? "left_right" : "top_bottom",
     wordSize: workspace.wordSize,
     warnShiftingEdits: workspace.confirmShiftingEdits,

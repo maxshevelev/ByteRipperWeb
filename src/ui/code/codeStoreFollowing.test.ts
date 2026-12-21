@@ -28,6 +28,7 @@ import {
 } from "@/state/workspaceStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { codeStoreChanged, paneFor } from "@/ui/code/CodeScreenView";
+import { CodeRevisionSeen, SeenRecord } from "@/ui/code/codeRevisionSeen";
 
 /**
  * A Code panel follows its analysis: published again, the panel open over the dump draws the new
@@ -209,7 +210,6 @@ describe("a Code panel following the store", () => {
     expect(pane.selectedFunction?.name).toBe("LoadMicrocode");
     const code = paneState(part)?.code;
     expect(showsCode(code) && code.screen.manifest.reading?.rev).toBe(1);
-    // The New mark and its plate are 8h3's.
   });
 
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen
@@ -430,5 +430,136 @@ describe("the reading a screen follows", () => {
     const shown = manifestOf(data, 4);
     expect(storedReading(new CodeAnalysisIndex([shown]), shown)).toBeUndefined();
     expect(storedReading(CodeAnalysisIndex.empty, shown)).toBeUndefined();
+  });
+});
+
+describe("a Code panel's New marks, from the store", () => {
+  /** One function F at 0x100 named `name`, its C `c`. */
+  const oneFunction = (c: string, name = "F", signature?: string): string =>
+    JSON.stringify({
+      script_version: 2,
+      ghidra: "12.1.2",
+      functions: [
+        {
+          entry: "0x100",
+          name,
+          ...(signature === undefined ? {} : { signature }),
+          c,
+          instructions: [{ address: "0x100", bytes: "90", mnemonic: "NOP", text: "NOP" }],
+        },
+      ],
+    });
+
+  /** Waits for `ready`, a step of the event loop at a time, as long as a reader would. */
+  async function until(ready: () => boolean): Promise<void> {
+    for (let step = 0; step < 100 && !ready(); step += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
+
+  const held = new Map<string, string>();
+  beforeAll(() => {
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => held.get(key) ?? null,
+      setItem: (key: string, value: string) => void held.set(key, value),
+      removeItem: (key: string) => void held.delete(key),
+      key: (index: number) => [...held.keys()][index] ?? null,
+      get length() {
+        return held.size;
+      },
+    });
+  });
+  afterEach(() => held.clear());
+
+  // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAFunctionMarkedNewShowsTheComparisonItStandsFor
+  it("shows the comparison a function marked New stands for", async () => {
+    const before = oneFunction("void F(void)\n{\n  Old();\n}\n");
+    const after = oneFunction("void F(void)\n{\n  New();\n}\n");
+    const first = manifestOf(before, 1);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    pane.selectFunction(0);
+    pane.modeChanged(true);
+
+    installCodeAnalyses(shell([manifestOf(after, 2)], [after]));
+    await codeStoreChanged(part);
+
+    expect(pane.manifest.reading?.rev).toBe(2);
+    expect(pane.newMarks.map((mark) => mark.entry.value)).toEqual([0x100n]);
+    await until(() => pane.showsRevisionDiff);
+    expect(pane.showsRevisionDiff).toBe(true);
+  });
+
+  // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAPlateSaysWhyAFunctionIsNewWhenTheCodeDidNotChange
+  it("says on a plate why a function is New when its code did not change", async () => {
+    const body = "void F(void)\n\n{\n  A();\n}\n";
+    const before = oneFunction(body, "FUN_0012AB40", "void FUN_0012AB40(void)");
+    const after = oneFunction(body, "PspSmmFatalError", "void PspSmmFatalError(UINT32 ErrorCode)");
+    const first = manifestOf(before, 1);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    pane.selectFunction(0);
+    pane.modeChanged(true);
+
+    installCodeAnalyses(shell([manifestOf(after, 2)], [after]));
+    await codeStoreChanged(part);
+
+    await until(() => pane.newBannerIsShown);
+    expect(pane.newBannerIsShown).toBe(true);
+    expect(pane.showsRevisionDiff).toBe(false);
+  });
+
+  // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testNewMarksComeBackAfterARestart
+  it("puts the New marks back up after a restart", async () => {
+    const oldCode = "void Long(void)\n{\n  Old();\n}\n";
+    const newCode = "void Long(void)\n{\n  New();\n}\n";
+    const old = oneFunction(oldCode, "Long");
+    const now = oneFunction(newCode, "Long");
+    const manifest = manifestOf(now, 2);
+    const digest = (text: string) => SHA256Digest.of(encodeUtf8(text));
+    // Revision 1 is what the reader last saw, and 2 is what the store holds now.
+    const store = shell([manifest], [now]);
+    installCodeAnalyses({
+      ...store,
+      reviewHistory: () =>
+        Promise.resolve({
+          schema: 1,
+          module: manifest.module.sha256,
+          revisions: [
+            {
+              rev: 1,
+              review: digest("review"),
+              artifact: digest(old),
+              recordedAt: "2026-12-20T00:00:00Z",
+            },
+            {
+              rev: 2,
+              review: digest("review 2"),
+              artifact: manifest.artifact.sha256,
+              recordedAt: "2026-12-21T00:00:00Z",
+            },
+          ],
+        }),
+      revisionCode: (artifact) =>
+        artifact.hex === digest(old).hex
+          ? Promise.resolve(CodeArtifact.fromData(encodeUtf8(old)))
+          : Promise.reject(new Error("no such revision")),
+    });
+    // The records the last launch left: the function was seen at r1, as it read then.
+    CodeRevisionSeen.save(
+      new Map([
+        ["0x100", { revision: 1, fingerprint: SeenRecord.fingerprint("Long", undefined, oldCode) }],
+      ]),
+      manifest.module.sha256,
+      manifest.recipe.id
+    );
+    CodeRevisionSeen.write();
+
+    const { pane } = await openPanel(manifest, now);
+    pane.modeChanged(true);
+    await until(() => pane.newMarks.length > 0);
+    expect(pane.newMarks.map((mark) => mark.entry.value)).toEqual([0x100n]);
+    await until(() => pane.showsRevisionDiff);
+    expect(pane.showsRevisionDiff).toBe(true);
   });
 });

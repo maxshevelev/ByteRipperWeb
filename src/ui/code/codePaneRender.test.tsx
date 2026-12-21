@@ -105,4 +105,13 @@ describe("the code pane as drawn", () => {
     expect(html).toMatch(/aria-pressed="true" data-chosen="" aria-label="By address"/);
     expect(html).toContain('placeholder="Filter"');
   });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheClearButtonGoesWithTheFunctionsList
+  // @upstream-differs the button is in the markup or not, where upstream's is hidden
+  it("puts Clear New marks under the functions list only", () => {
+    const pane = controller();
+    expect(draw(pane)).toContain('class="code-clear-new-marks"');
+    pane.selectList("strings");
+    expect(draw(pane)).not.toContain('class="code-clear-new-marks"');
+  });
 });

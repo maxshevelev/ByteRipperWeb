@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { CodeAnalysisState } from "@/core/codeAnalysis/codeAnalysisLocation";
 import type {
   CodeAnalysisSettingsAnswer,
@@ -15,6 +15,7 @@ import { askConfirm } from "@/state/confirmStore";
 import { createStore } from "@/state/store";
 import { useStore } from "@/state/useStore";
 import { CodeReadinessDisplay, useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
+import { CodeRevisionSeen } from "@/ui/code/codeRevisionSeen";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { IdenticalGlyph } from "@/ui/shell/ToolbarIcons";
 
@@ -189,8 +190,8 @@ export async function askToRemoveToken(): Promise<void> {
  * address and token, and whether it is reached. A token the shell keeps is shown as kept, never
  * its text, and can be removed: the tab then says that only the copy on this machine is read.
  *
- * Under it the Display group's switch of the readiness circle; upstream's second, the New marks,
- * waits for what it changes (G141), and the review agents' block for the agent's tools (G143).
+ * Under it the Display group's two switches — the readiness circle and the New marks; the review
+ * agents' block waits for the agent's tools (G143).
  *
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.location
@@ -204,6 +205,11 @@ export function CodeAnalysisTab() {
   const snapshot = useStore(codeAnalysisStore);
   const draft = useStore(codeAnalysisTabDraft);
   const showsReadiness = useShowsCodeReadiness();
+  const tracksNewMarks = useSyncExternalStore(
+    CodeRevisionSeen.observeTracking,
+    CodeRevisionSeen.tracksNewMarks,
+    CodeRevisionSeen.tracksNewMarks
+  );
   const { settings, status } = snapshot;
   // The token typed stays in the field alone, never in a store; it goes once it is kept.
   const [token, setToken] = useState("");
@@ -292,22 +298,32 @@ export function CodeAnalysisTab() {
       <p className={bad ? "settings-caption settings-bad" : "settings-caption"} role="status">
         {statusLine}
       </p>
-      <CodeAnalysisDisplay showsReadiness={showsReadiness} />
+      <CodeAnalysisDisplay showsReadiness={showsReadiness} tracksNewMarks={tracksNewMarks} />
     </section>
   );
 }
 
 /**
- * The Display group: whether the UEFI tree draws the readiness circle after an analysed module.
- * Written where the tree reads it (`CodeReadinessDisplay`), and told to the panels on screen.
+ * The Display group: whether the UEFI tree draws the readiness circle after an analysed module,
+ * and whether the Code panel marks what a new revision changed as New. Each written where it is
+ * read (`CodeReadinessDisplay`, `CodeRevisionSeen`), and told to the panels on screen.
  *
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.readinessChanged
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.newMarksChanged
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsReadinessShown
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.tracksNewMarksShown
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.toggleReadinessForTesting
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.toggleNewMarksForTesting
  * @upstream-differs a component, read by its markup in a test rather than through a checkbox
- * property; no New marks switch yet (G141)
+ * property
  */
-function CodeAnalysisDisplay({ showsReadiness }: { readonly showsReadiness: boolean }) {
+function CodeAnalysisDisplay({
+  showsReadiness,
+  tracksNewMarks,
+}: {
+  readonly showsReadiness: boolean;
+  readonly tracksNewMarks: boolean;
+}) {
   return (
     <div className="settings-code-analysis-display">
       <p className="settings-group-label">{L("Display")}</p>
@@ -325,6 +341,21 @@ function CodeAnalysisDisplay({ showsReadiness }: { readonly showsReadiness: bool
           onChange={(event) => CodeReadinessDisplay.set(event.target.checked)}
         />
         {L("Show how far a module's review has got")}
+      </label>
+      {/* help: settings.code-analysis.new-marks */}
+      <label
+        className="settings-check"
+        title={L(
+          "The Code panel marks the functions and descriptions a newer revision changed until they are opened"
+        )}
+      >
+        <input
+          id="settings-code-analysis-new-marks"
+          type="checkbox"
+          checked={tracksNewMarks}
+          onChange={(event) => CodeRevisionSeen.set(event.target.checked)}
+        />
+        {L("Mark what a new revision changed as New")}
       </label>
     </div>
   );

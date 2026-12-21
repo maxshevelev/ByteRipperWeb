@@ -5,7 +5,7 @@
   ],
   "status": "in-progress",
   "note": [
-    "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). In progress: the pane, the navigator's lists and tabs, find, the popovers, the Search tab, usages and definitions, the EC record sections, a chip read's run-time data in the Data tab, the module's description and the comparison with a revision — the diff, the dump bar's picker, the description against a revision (G141 8a–8h2). CodeDiffView.swift is not claimed: the comments' font in the diff (the code's fonts), its right-click menu (diffMenu) and Find over it are left; the New marks are 8h3's; what is left is in Design/GAPS.md, G141."
+    "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). In progress: the pane, the navigator's lists and tabs, find, the popovers, the Search tab, usages and definitions, the EC record sections, a chip read's run-time data in the Data tab, the module's description, the comparison with a revision — the diff, the dump bar's picker, the description against a revision — and the New marks: the marks, their plate, the seen records kept between launches and the switch (G141 8a–8h3). CodeDiffView.swift is not claimed: the comments' font in the diff (the code's fonts), its right-click menu (diffMenu) and Find over it are left; what is left is in Design/GAPS.md, G141."
   ],
   "unported": {
     "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testRenderPictures": "n/a — writes AppKit renders to a folder for a person to look at; the browser is looked at in the browser",
@@ -64,7 +64,11 @@
     "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.selectedSectionTitle": "n/a — a test seam over the NSOutlineView; tests choose a section through goToDescriptionSection",
     "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheComparisonBarReadsAtOneSize": "n/a — the bar's fonts and the picker's colour are CSS (.code-comparison*), which no unit test reads",
     "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testEveryLineOfALongCommentIsInTheCommentFontInTheDiff": "later — the comment font in the diff comes with the code's fonts (G141)",
-    "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAnotherFunctionAgainstTheSameRevisionIsReadForItself": "later — driven by the New marks' comparison of a function a revision changed (G141, 8h3)"
+    "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.layout": "n/a — AppKit view plumbing: the plate is as tall as its words in CSS's flow",
+    "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.updateLayer": "n/a — AppKit view plumbing: the plate's ground and border are theme variables (--code-new-mark-banner)",
+    "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.wantsUpdateLayer": "n/a — AppKit view plumbing: the plate's ground and border are theme variables (--code-new-mark-banner)",
+    "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.wordFontPoints": "n/a — test scaffolding: a text view's font runs; the plate's words are one CSS font, and selecting them changes none",
+    "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.wordsAreSelectable": "n/a — test scaffolding: the text view's isSelectable; the plate's words are selectable by CSS (user-select: text)"
   },
   "files": {
     "Sources/CodeView/CodeRecordSection.swift": "src/ui/code/codeRecordSection.ts",
@@ -82,6 +86,10 @@
     "Sources/CodeView/CodeDescriptionView.swift": [
       "src/ui/code/codeDescription.ts",
       "src/ui/code/CodeDescriptionView.tsx"
-    ]
+    ],
+    "Sources/CodeView/NewMarkChanges.swift": "src/ui/code/newMarkChanges.ts",
+    "Tests/CodeViewTests/NewMarkChangesTests.swift": "src/ui/code/newMarkChanges.test.ts",
+    "Sources/CodeView/CodeRevisionSeen.swift": "src/ui/code/codeRevisionSeen.ts",
+    "Sources/CodeView/CodeNewMarkBanner.swift": "src/ui/code/CodeNewMarkBanner.tsx"
   }
 }

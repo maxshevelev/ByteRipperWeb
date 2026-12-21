@@ -20,6 +20,7 @@ import {
 } from "@/state/codeAnalysisStore";
 import { confirmStore } from "@/state/confirmStore";
 import { CodeReadinessDisplay } from "@/tools/codeReadinessDisplay";
+import { CodeRevisionSeen } from "@/ui/code/codeRevisionSeen";
 import {
   askToRemoveToken,
   CodeAnalysisTab,
@@ -371,44 +372,56 @@ describe("Settings ▸ Code Analysis", () => {
     ).toBe(`Сигнал сервера разборов запаздывает: ${ADDRESS}`);
   });
 
-  // The Display group's switch starts on, writes the setting the tree's badge reads, and says so
-  // to the panels on screen.
+  // The Display group's switches start on, write the settings the tree's badge and the Code panel
+  // read, and say so to the panels on screen.
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheDisplaySwitchesWriteTheSettingsThePanelsRead
-  // @upstream-differs the readiness switch alone, the New marks waiting for G141; the checkbox read
-  // off the markup and moved through the setting it writes
-  it("switches the readiness circle where the tree reads it", () => {
+  // @upstream-differs the checkboxes read off the markup and moved through the settings they write
+  it("switches the readiness circle and the New marks where they are read", () => {
     const held = new Map<string, string>();
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => held.get(key) ?? null,
       setItem: (key: string, value: string) => void held.set(key, value),
+      removeItem: (key: string) => void held.delete(key),
     });
     try {
       shellSays({ kind: "connected", store: "s1" });
-      const checked = () =>
-        attribute(
-          renderToStaticMarkup(<CodeAnalysisTab />),
-          "settings-code-analysis-readiness",
-          "checked"
-        );
-      expect(checked()).toBe("");
-      expect(renderToStaticMarkup(<CodeAnalysisTab />)).toContain(
-        "Show how far a module&#x27;s review has got"
-      );
+      const checked = (id: string) =>
+        attribute(renderToStaticMarkup(<CodeAnalysisTab />), id, "checked");
+      const readiness = () => checked("settings-code-analysis-readiness");
+      const marks = () => checked("settings-code-analysis-new-marks");
+      expect(readiness()).toBe("");
+      expect(marks()).toBe("");
+      const markup = renderToStaticMarkup(<CodeAnalysisTab />);
+      expect(markup).toContain("Show how far a module&#x27;s review has got");
+      expect(markup).toContain("Mark what a new revision changed as New");
 
-      let told = 0;
-      const stop = CodeReadinessDisplay.observe(() => {
-        told += 1;
+      let readinessTold = 0;
+      let marksTold = 0;
+      const stopReadiness = CodeReadinessDisplay.observe(() => {
+        readinessTold += 1;
+      });
+      const stopMarks = CodeRevisionSeen.observeTracking(() => {
+        marksTold += 1;
       });
       CodeReadinessDisplay.set(false);
+      CodeRevisionSeen.set(false);
       expect(CodeReadinessDisplay.showsReadiness()).toBe(false);
+      expect(CodeRevisionSeen.tracksNewMarks()).toBe(false);
       expect(held.get(CodeReadinessDisplay.showsReadinessKey)).toBe("false");
-      expect(told).toBe(1);
-      expect(checked()).toBeUndefined();
+      expect(held.get(CodeRevisionSeen.tracksNewMarksKey)).toBe("false");
+      expect(readinessTold).toBe(1);
+      expect(marksTold).toBe(1);
+      expect(readiness()).toBeUndefined();
+      expect(marks()).toBeUndefined();
 
       CodeReadinessDisplay.set(true);
+      CodeRevisionSeen.set(true);
       expect(CodeReadinessDisplay.showsReadiness()).toBe(true);
-      expect(checked()).toBe("");
-      stop();
+      expect(CodeRevisionSeen.tracksNewMarks()).toBe(true);
+      expect(readiness()).toBe("");
+      expect(marks()).toBe("");
+      stopReadiness();
+      stopMarks();
     } finally {
       vi.unstubAllGlobals();
     }

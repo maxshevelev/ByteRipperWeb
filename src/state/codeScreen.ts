@@ -15,7 +15,7 @@ import {
 } from "@/state/workspaceStore";
 import { type CodeAnalyses, codeAnalyses } from "@/tools/codeAnalysisSource";
 import type { DependencyOutline } from "@/tools/dependencyOutline";
-import type { FunctionComparison } from "@/ui/code/codePaneController";
+import type { FunctionComparison, NewMark } from "@/ui/code/codePaneController";
 
 /**
  * What a Code panel is beyond its pane: the analysis and the bytes it was opened on, and what the
@@ -31,8 +31,8 @@ import type { FunctionComparison } from "@/ui/code/codePaneController";
  * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.artifact
  * @upstream-differs no `bytes`: they are the part's own document and its read-only codec's; the
  * reader's choices are read from the pane drawing the screen (`readCodeScreenFrom`), and what it
- * does not draw yet — the search — is kept as the workspace wrote it; `dependencies`, the new
- * marks, the comparisons and the open calls come with what shows them (G141)
+ * does not draw yet — the search — is kept as the workspace wrote it; `dependencies`, the
+ * comparisons and the open calls come with what shows them (G141)
  */
 export interface CodeScreen {
   readonly manifest: AnalysisManifest;
@@ -54,6 +54,14 @@ export interface CodeScreen {
    * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.comparisons
    */
   readonly comparisons?: ReadonlyMap<bigint, FunctionComparison> | undefined;
+  /**
+   * The functions a revision changed that the reader has not opened yet: carried to the pane
+   * drawn next for a later reading, so a change not looked at is not lost to the one after it.
+   * Not written to a workspace: what was seen is kept between launches by `CodeRevisionSeen`.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.newMarks
+   */
+  readonly newMarks?: readonly NewMark[] | undefined;
 }
 
 /**

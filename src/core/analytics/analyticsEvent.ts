@@ -360,8 +360,9 @@ export function countBucket(count: number): string {
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#SettingsState
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#SettingsState.init
  * @upstream-differs a setting this edition does not have is left out rather than sent with a
- * made-up value: the browser has no session to restore, no agent and no project, and no edition
- * has the code panel's display yet (`settingsStateFor`, `src/state/usageStatistics.ts`)
+ * made-up value: the browser has no session to restore, no agent, no project and no Code panel's
+ * New marks, and the readiness circle's switch is not sent yet (`settingsStateNow`,
+ * `src/state/usageReports.ts`)
  */
 export interface SettingsState {
   readonly languageExplicit: boolean;

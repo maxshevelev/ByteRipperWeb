@@ -204,13 +204,12 @@ describe("the code against a revision", () => {
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAComparisonStaysNamedWhenTheRevisionListArrives
-  // @upstream-differs the comparison is put up before the list by a pick rather than a New mark,
-  // the marks being 8h3's
   it("keeps a comparison named when the revision list arrives", () => {
     const previous = single("void F(void)\n{\n  A();\n}\n");
     const view = pane(single("void F(void)\n{\n  B();\n}\n"));
+    // The mark puts the comparison up first; the history arrives after it.
+    view.markRevisionChange(previous, 54);
     view.selectFunction(0);
-    view.setComparisonRevision(54, previous, true);
     expect(view.showsRevisionDiff).toBe(true);
     view.setRevisionChoices([{ revision: 55, title: "r55", hasCode: true }], 56);
     expect(view.selectedRevisionTitle).toBe("r54");

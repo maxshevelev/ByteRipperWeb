@@ -174,8 +174,6 @@
     "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.startCommand": "later — the review agents' block, from the server's review kit (G143)",
     "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewCommand": "later — the review agents' block, from the server's review kit (G143)",
     "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsReviewAgents": "later — the review agents' block, from the server's review kit (G143)",
-    "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.tracksNewMarksShown": "later — the New marks' switch, with the reader's revisions (G141)",
-    "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.toggleNewMarksForTesting": "later — the New marks' switch, with the reader's revisions (G141)",
     "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.layout": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
     "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.updateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
     "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.wantsUpdateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",

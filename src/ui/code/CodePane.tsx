@@ -30,6 +30,7 @@ import {
   type NavigatorSelectionStyle,
   NavigatorSymbolGlyph,
 } from "@/ui/code/CodeNavigatorTable";
+import { CodeNewMarkBanner } from "@/ui/code/CodeNewMarkBanner";
 import { CodeRecordPanel } from "@/ui/code/CodeRecordPanel";
 import { ReadinessStrip } from "@/ui/code/CodeReviewReadinessBar";
 import { CodeSearchPanel } from "@/ui/code/CodeSearchPanel";
@@ -75,6 +76,7 @@ import {
 import { type FunctionOrder, LibrarySection, rowKey } from "@/ui/code/codeReaderState";
 import { CodeRecordSection } from "@/ui/code/codeRecordSection";
 import { recordSymbol } from "@/ui/code/codeRecordSectionState";
+import { CodeRevisionSeen } from "@/ui/code/codeRevisionSeen";
 import {
   type CodeMark,
   type CodeSegment,
@@ -209,6 +211,26 @@ function orderButton(
   }
 }
 
+/**
+ * The eye of Clear New marks: what was new has been seen.
+ *
+ * @upstream-differs a browser has no SF Symbols: an inline drawing of `eye`
+ */
+function EyeGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path
+        d="M1.5 8C3.2 5 5.4 3.5 8 3.5S12.8 5 14.5 8C12.8 11 10.6 12.5 8 12.5S3.2 11 1.5 8Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
 /** The order's symbol, drawn as the list it lays out. */
 function OrderGlyph({ order, onlyOpenWay }: { order: FunctionOrder; onlyOpenWay: boolean }) {
   const path =
@@ -232,7 +254,6 @@ function OrderGlyph({ order, onlyOpenWay }: { order: FunctionOrder; onlyOpenWay:
  * the dump bar, which folds them away.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView
- * @upstream-differs the revisions, the marks and the bar's comparisons are G141's
  */
 export function CodePane({
   controller,
@@ -264,6 +285,17 @@ export function CodePane({
       : controller.state.nodes.nodes[controller.state.node];
   // A pane taken away is no longer the menus' target.
   useEffect(() => () => setFocusedCodePane(undefined, controller), [controller]);
+  // Settings switched the New marks on or off: the pane on screen hears of it, and catches up on
+  // a move made while it was not drawn.
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.newMarkTrackingObserver
+  // @upstream-differs observed while the pane is drawn, where upstream's view observes from its
+  // making: a controller here is never disposed of, and an observer it kept would hold it. The
+  // `newMarkTrackingChanged()` the effect makes as it starts is the catch-up: a switch moved while
+  // the pane was not drawn reaches it then, as upstream's observer would have told it at the time.
+  useEffect(() => {
+    controller.newMarkTrackingChanged();
+    return CodeRevisionSeen.observeTracking(() => controller.newMarkTrackingChanged());
+  }, [controller]);
 
   // Esc clears a highlighted name before it folds the panel. Back and Forward are the window's
   // commands, which ask the pane with the keyboard first (`focusedCodePane`).
@@ -373,6 +405,7 @@ export function CodePane({
             {controller.staleText}
           </div>
         )}
+        <CodeNewMarkBanner words={controller.newBanner} />
         <div className="code-area">
           {controller.showsDescription ? (
             <CodeDescriptionView controller={controller} version={version} />
@@ -558,6 +591,20 @@ function CodeNavigator({
         {/* help: panel.code.function-view */}
         {/* The list of functions is the only one the buttons speak about: under Strings, POST
             and Status the filter has the bar to itself. */}
+        {state.list !== "functions" ? null : (
+          // help: panel.code.new-clear
+          // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.clearNewMarksButton
+          <button
+            type="button"
+            className="code-clear-new-marks"
+            aria-label={L("Clear New marks")}
+            title={L("Take the New mark off every function: what they changed counts as read")}
+            disabled={!controller.clearNewMarksIsEnabled}
+            onClick={() => controller.clearNewMarks()}
+          >
+            <EyeGlyph />
+          </button>
+        )}
         {state.list !== "functions" ? null : (
           <div className="code-order">
             {(["address", "calls", "groups"] as const).map((order) => {
@@ -764,8 +811,7 @@ function postTable(controller: CodePaneController): NavigatorTableModel {
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.sectionCell
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.kindCell
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.nodeCell
- * @upstream-differs no New capsule and no review's (i) yet: they come with the New marks (8h3) and
- * the groups' descriptions (G141)
+ * @upstream-differs no review's (i) yet: it comes with the groups' descriptions (G141)
  */
 function functionTable(controller: CodePaneController): NavigatorTableModel {
   const { state, model } = controller;
@@ -855,7 +901,11 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
           // A name the module's own evidence gave reads as a name; Ghidra's FUN_ placeholder
           // reads quieter.
           quiet: CodeFunction.hasPlaceholderName(fn),
-          weight: bold ? "bold" : undefined,
+          // A function a revision changed reads bold, with its New badge, until the reader has
+          // left it.
+          // help: panel.code.new
+          weight: bold || controller.functionIsNew(row.index) ? "bold" : undefined,
+          badge: controller.functionIsNew(row.index) ? L("New") : undefined,
         };
         address = model.displayAddress(fn.entry);
         break;
@@ -925,6 +975,9 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
           mark: node === undefined ? undefined : CodeNavigatorIcon.node(node.kind, node.level),
           text: node === undefined ? "" : CodePaneController.shownName(node),
           quiet: node?.level === "decompiled",
+          // An entry a revision changed or added reads bold, with its New badge.
+          weight: controller.nodeIsNew(row.index) ? "bold" : undefined,
+          badge: controller.nodeIsNew(row.index) ? L("New") : undefined,
         };
         address = node?.address === undefined ? undefined : model.displayAddress(node.address);
         break;
@@ -989,9 +1042,10 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.build
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionButton
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawModeControls
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.drawDescriptionBadge
  * @upstream-differs the module's name and revision alone: the readiness mark and the origin badge
  * before them (`drawModuleMarks`) and the versions line under them are still to come with the
- * recipes (G141), the New badge beside the book with the New marks (8h3)
+ * recipes (G141)
  */
 function NavigatorHead({ controller }: { readonly controller: CodePaneController }) {
   const manifest = controller.manifest;
@@ -1004,6 +1058,14 @@ function NavigatorHead({ controller }: { readonly controller: CodePaneController
       {reading === undefined ? null : (
         <span className="code-module-revision">{`(r${reading.rev})`}</span>
       )}
+      {/* A description that reads otherwise than when the reader last had it open: New, to the
+          left of the book. */}
+      {/* help: panel.code.new */}
+      {controller.descriptionIsNew ? (
+        <span className="code-nav-badge code-description-badge">
+          {L("New", { context: "description" })}
+        </span>
+      ) : null}
       {/* help: panel.code.description */}
       <button
         type="button"

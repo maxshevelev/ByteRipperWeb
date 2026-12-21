@@ -25,6 +25,7 @@ import { codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { CodePane } from "@/ui/code/CodePane";
 import { keptFunctionOrder, keptOnlyOpenWay } from "@/ui/code/codeNavigatorSettings";
 import { CodePaneController, type RevisionChoice } from "@/ui/code/codePaneController";
+import { CodeRevisionSeen } from "@/ui/code/codeRevisionSeen";
 import { revisionDescription, revisions } from "@/ui/code/codeStoreRevisions";
 
 /**
@@ -94,10 +95,14 @@ export function paneFor(
   // A step through a name's occurrences that went round shows the plate a wrapped search shows.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
   pane.onWrapOccurrences = (forward) => showWrapNotice(forward ? "forward" : "backward");
+  // The marks go first: the function the place opens on is open, and its mark goes with the
+  // selection. The pane is joined to the store before it is drawn: the records of the last launch
+  // are read before the pane's own opening can note anything.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#presentCodeScreen
-  if (screen.comparisons !== undefined) pane.restoreComparisons(screen.comparisons);
-  pane.present(screen.kept);
   joinScreen(screen, pane);
+  pane.setNewMarks(screen.newMarks ?? []);
+  pane.restoreComparisons(screen.comparisons ?? new Map(), screen.newMarks);
+  pane.present(screen.kept);
   // The module's description, read after the pane is drawn; a screen opened afresh opens on it.
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
@@ -120,7 +125,6 @@ export function paneFor(
  * code index — what a pane is given for each reading it draws.
  *
  * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeRevisions
- * @upstream-differs the New marks are 8h3's
  */
 function joinScreen(
   screen: CodeScreen,
@@ -157,9 +161,8 @@ function joinScreen(
  * revision chosen in it. `previous` is the revision this pane replaced when a later one arrived.
  *
  * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeRevisions
- * @upstream-differs the New marks (`onReadRevision`, the seen records) are 8h3's; a revision is
- * not told downloading from read (`noteRevisionDownload`): the main process fetches what the
- * mirror lacks and does not say when
+ * @upstream-differs a revision is not told downloading from read (`noteRevisionDownload`): the
+ * main process fetches what the mirror lacks and does not say when
  */
 function wireCodeRevisions(
   pane: CodePaneController,
@@ -173,8 +176,18 @@ function wireCodeRevisions(
   const manifest = pane.manifest;
   const generation = pane.readingGeneration;
   const analyses = codeAnalyses();
+  const module = manifest.module.sha256;
+  const recipe = manifest.recipe.id;
   let digests = new Map<number, SHA256Digest>();
   const failedPicks = new Map<number, unknown>();
+  // The records of the last launch, read before anything can write: the pane's own `present`
+  // notes the function it opens on, and that note — taken over a map the pane has not been given
+  // yet — would run ahead of this read and leave nothing to compare with.
+  const kept = CodeRevisionSeen.records(module, recipe);
+  // What the reader has had in front of them is kept function by function, so a revision that
+  // arrived while the app was closed still puts the functions it changed up as New — against the
+  // code they last saw.
+  pane.onSeenChanged = (records) => CodeRevisionSeen.save(records, module, recipe);
   pane.onChooseRevision = (revision) => {
     // The function it was picked for: the code may take long enough to read that the reader has
     // moved on.
@@ -226,7 +239,20 @@ function wireCodeRevisions(
     if (digest === undefined) return "";
     return revisionDescription(digest, analyses);
   };
-  void history.then((loaded) => {
+  // What a New mark compares with is read when a function asks for it, and for that function: a
+  // revision's code is the size of the whole analysis.
+  pane.onReadRevision = async (revision, fn) => {
+    if (previous !== undefined && previous.revision === revision) return previous.artifact;
+    const options = (await history).options;
+    const digest = options.find((option) => option.choice.revision === revision)?.artifact;
+    if (digest === undefined) return undefined;
+    try {
+      return await analyses.revisionCode(digest, revision, fn);
+    } catch {
+      return undefined;
+    }
+  };
+  void history.then(async (loaded) => {
     if (pane.readingGeneration !== generation) return;
     const options = loaded.options;
     digests = new Map();
@@ -252,6 +278,34 @@ function wireCodeRevisions(
       currentChanged: loaded.currentChanged,
       currentChangedDescription: loaded.currentChangedDescription,
     });
+
+    // The functions the last launch saw at another revision than the one on screen are New
+    // against the revision their record names, and the records say which without any code. A
+    // record whose revision the store holds no code for cannot be compared, and its function
+    // waits unseen.
+    const named = new Set([...kept.values()].map((record) => record.revision));
+    const available = new Set([...named].filter((revision) => digests.has(revision)));
+    const inHand = new Map<number, CodeArtifact>();
+    if (previous !== undefined && named.has(previous.revision)) {
+      available.add(previous.revision);
+      inHand.set(previous.revision, previous.artifact);
+    }
+    pane.restoreSeen(kept, inHand, available);
+    // Only a function with no record takes code to judge.
+    for (;;) {
+      const revision = pane.nextRevisionToSettle;
+      if (revision === undefined) break;
+      const digest = digests.get(revision);
+      let read: CodeArtifact | undefined;
+      if (digest !== undefined) {
+        const fn = pane.functionToSettle;
+        read = await pane.whileReadingRevision(revision, () =>
+          analyses.revisionCode(digest, revision, fn).catch(() => undefined)
+        );
+      }
+      if (pane.readingGeneration !== generation) return;
+      pane.settleUnrecorded(revision, read);
+    }
   });
 }
 
@@ -349,8 +403,8 @@ const isTabPane = (pane: PaneId): boolean => pane === "a" || pane === "b";
  *
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen
- * @upstream-differs the New marks a later revision of the same reading puts up are 8h3's; the
- * notes on the code are G142's
+ * @upstream-differs the notes on the code are G142's; the revision replaced is worked out here
+ * and held by nothing (`pendingCodeRevision`): the redraw is made in the pane that has it
  */
 function redrawCodeScreen(
   pane: PaneId,
@@ -365,8 +419,11 @@ function redrawCodeScreen(
     artifact,
     kept,
     dependencies: codeScreenDependencies(shown),
-    // What the screen holds as it stands now, not as it stood when the store was asked.
+    // What the screen holds as it stands now, not as it stood when the store was asked: the marks
+    // the reader has not opened yet stay with it, or a redraw of a reading that did not move would
+    // take them.
     comparisons: new Map(controller.keptComparisons),
+    newMarks: controller.newMarks,
   };
   // A later revision of the same reading: the pane drawn next compares with the one it replaced.
   // Another recipe is a different reading, not a revision.
@@ -385,11 +442,14 @@ function redrawCodeScreen(
   );
   controller.loadModuleDescription(moduleDescription);
   loadRecords(controller);
+  // A later revision of the same reading: the functions it changed wear New until opened.
+  if (previous !== undefined) controller.markRevisionChange(previous.artifact, previous.revision);
   joinScreen(next, controller, previous);
   setPaneCode(pane, { kind: "screen", screen: next });
-  // The comparisons go first: the function the place opens on is compared as it was left
-  // (`presentCodeScreen`).
-  controller.restoreComparisons(next.comparisons ?? new Map());
+  // The marks and the comparisons go first: the function the place opens on is open, and is
+  // compared as it was left (`presentCodeScreen`).
+  controller.setNewMarks(next.newMarks ?? []);
+  controller.restoreComparisons(next.comparisons ?? new Map(), next.newMarks);
   controller.present(next.kept);
   controller.focusSelectedFunction();
 }

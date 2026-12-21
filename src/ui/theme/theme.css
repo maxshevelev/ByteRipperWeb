@@ -104,6 +104,9 @@
   --bookmark-text-muted: rgb(255 255 255 / 0.4);
   --semantic-bad: #e41f1f;
   --semantic-caution: #da8600;
+  /* The plate over the code that says why a function wears New (CodeColors). */
+  --code-new-mark-banner: #fff8de;
+  --code-new-mark-banner-border: #e9d6a1;
   --semantic-good: #12af1f;
   --difference-fill: rgb(255 149 0 / 0.35);
   --zone-focused: #59adc4;
@@ -261,6 +264,8 @@
     --bookmark-text-muted: rgb(22 18 28 / 0.4);
     --semantic-bad: #ff6b66;
     --semantic-caution: #dba85c;
+    --code-new-mark-banner: #3a331a;
+    --code-new-mark-banner-border: #5e5226;
     --semantic-good: #8cd166;
     --difference-fill: rgb(255 159 10 / 0.45);
     --zone-focused: #6ac4dc;
@@ -386,6 +391,8 @@
   --bookmark-text-muted: rgb(22 18 28 / 0.4);
   --semantic-bad: #ff6b66;
   --semantic-caution: #dba85c;
+  --code-new-mark-banner: #3a331a;
+  --code-new-mark-banner-border: #5e5226;
   --semantic-good: #8cd166;
   --difference-fill: rgb(255 159 10 / 0.45);
   --zone-focused: #6ac4dc;
