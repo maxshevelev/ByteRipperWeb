@@ -68,7 +68,9 @@
     "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.updateLayer": "n/a — AppKit view plumbing: the plate's ground and border are theme variables (--code-new-mark-banner)",
     "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.wantsUpdateLayer": "n/a — AppKit view plumbing: the plate's ground and border are theme variables (--code-new-mark-banner)",
     "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.wordFontPoints": "n/a — test scaffolding: a text view's font runs; the plate's words are one CSS font, and selecting them changes none",
-    "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.wordsAreSelectable": "n/a — test scaffolding: the text view's isSelectable; the plate's words are selectable by CSS (user-select: text)"
+    "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.wordsAreSelectable": "n/a — test scaffolding: the text view's isSelectable; the plate's words are selectable by CSS (user-select: text)",
+    "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testFunctionsCarryTheFunctionMarkAndGroupsTheirLevels": "n/a — reads the marks off AppKit's navigator cells and redraws an NSImage on selection; the marks per row are the cell models' (`functionMark`, codeNavigatorMarks.test.ts), drawn by CSS",
+    "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testASelectedRowsMarkKeepsItsColourOnALightPlate": "n/a — samples an NSImage's pixels; a selected row's mark keeps its colour on a light plate in CSS (`.code-nav-row[data-selected]`)"
   },
   "files": {
     "Sources/CodeView/CodeRecordSection.swift": "src/ui/code/codeRecordSection.ts",
