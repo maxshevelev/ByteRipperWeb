@@ -5,7 +5,7 @@
   ],
   "status": "in-progress",
   "note": [
-    "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). In progress: the pane, the navigator's lists and tabs, find, the popovers, the Search tab, usages and definitions, the EC record sections, a chip read's run-time data in the Data tab, the module's description, the comparison with a revision — the diff, the dump bar's picker, the description against a revision — the New marks: the marks, their plate, the seen records kept between launches and the switch (G141 8a–8h3), and the code's fonts: the C, the listing and the diff in the dump's family and size at Settings' Code Line Spacing, the comments in Settings' Comment Font in the C and the diff, a long /* … */ comment of the C read as one paragraph (CodeCommentReflow; codeCommentReflow.ts lays the rows out itself, codeFonts.ts measures the fonts) (G141 8i). CodeDiffView.swift is not claimed: its right-click menu (diffMenu) and Find over it are left; what is left is in Design/GAPS.md, G141."
+    "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). In progress: the pane, the navigator's lists and tabs, find, the popovers, the Search tab, usages and definitions, the EC record sections, a chip read's run-time data in the Data tab, the module's description, the comparison with a revision — the diff, the dump bar's picker, the description against a revision — the New marks: the marks, their plate, the seen records kept between launches and the switch (G141 8a–8h3), the code's fonts: the C, the listing and the diff in the dump's family and size at Settings' Code Line Spacing, the comments in Settings' Comment Font in the C and the diff, a long /* … */ comment of the C read as one paragraph (CodeCommentReflow; codeCommentReflow.ts lays the rows out itself, codeFonts.ts measures the fonts) (G141 8i), and the readiness circle and origin badge in the navigator's head (drawModuleMarks), the review's mark and a library's badge before the function's name in the header (updateFunctionMark), the diff's right-click menu (diffMenu) with the find plate on a search hit in it, and a revision's download in the dump bar's work line (noteRevisionDownload; the main process answers whether to fetch and fetches as two questions, IPC revisionFetch) (G141 8j1). CodeDiffView.swift is claimed whole. What is left is in Design/GAPS.md, G141."
   ],
   "unported": {
     "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testRenderPictures": "n/a — writes AppKit renders to a folder for a person to look at; the browser is looked at in the browser",
@@ -70,7 +70,21 @@
     "Packages/CodeView/Sources/CodeView/CodeNewMarkBanner.swift#CodeNewMarkBanner.wordsAreSelectable": "n/a — test scaffolding: the text view's isSelectable; the plate's words are selectable by CSS (user-select: text)",
     "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testFunctionsCarryTheFunctionMarkAndGroupsTheirLevels": "n/a — reads the marks off AppKit's navigator cells and redraws an NSImage on selection; the marks per row are the cell models' (`functionMark`, codeNavigatorMarks.test.ts), drawn by CSS",
     "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testASelectedRowsMarkKeepsItsColourOnALightPlate": "n/a — samples an NSImage's pixels; a selected row's mark keeps its colour on a light plate in CSS (`.code-nav-row[data-selected]`)",
-    "Packages/CodeView/Sources/CodeView/CodeCommentReflow.swift#CodeCommentReflowLayout.layoutManager": "n/a — NSLayoutManager's delegate: a joined break laid out as whitespace, a hidden indent as a null glyph; the page cuts the C into rows itself (codeRows) and draws a joined break as a space and a hidden indent as nothing (shownSegments)"
+    "Packages/CodeView/Sources/CodeView/CodeCommentReflow.swift#CodeCommentReflowLayout.layoutManager": "n/a — NSLayoutManager's delegate: a joined break laid out as whitespace, a hidden indent as a null glyph; the page cuts the C into rows itself (codeRows) and draws a joined break as a space and a hidden indent as nothing (shownSegments)",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffLine.*": "n/a — a field of a plain record (`CodeDiffLine`, `CodeDiffToken`, `CodeDiffCode` in codeDiff.ts)",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffToken.*": "n/a — a field of a plain record (`CodeDiffLine`, `CodeDiffToken`, `CodeDiffCode` in codeDiff.ts); the link is the token's own, not an index (`linkIndex`)",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffCode.*": "n/a — a field of a plain record (`CodeDiffLine`, `CodeDiffToken`, `CodeDiffCode` in codeDiff.ts)",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.shownLinks": "n/a — the text view's table of links; a token carries its own link (`CodeDiffToken.token.link`)",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.textView": "n/a — the AppKit text view handed out; the diff is drawn by `CodeRevisionDiff` from the view's state",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.focus": "n/a — the window's first responder; the diff's element takes the keyboard itself (`tabIndex`)",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.onEscape": "n/a — the text view's Escape; `CodeRevisionDiff`'s own key handler calls `clearDiffHighlight`",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.flash": "n/a — the AppKit find indicator; a flash is the pane's `lastFlash` of kind `diff`, which the diff plays and scrolls to",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.anchor": "n/a — a range's rect in the AppKit text view for a popover; the page anchors the diff's popover itself (`usePopoverAnchor`)",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.rect": "n/a — a range's rect in the AppKit text view for a popover; the page anchors the diff's popover itself (`usePopoverAnchor`)",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.scrollOrigin": "n/a — the scroll view's origin, for a test; the page scrolls by the view's `scrollRequest` and reads the top line back (`topNewLine`)",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.shownAttributedText": "n/a — a test's reach into the attributed string; the rows' tints and marks are the view's state, which the tests read",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.background": "n/a — a test's reach into the attributed string; the rows' tints and marks are the view's state, which the tests read",
+    "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.ink": "n/a — a test's reach into the attributed string; the rows' tints and marks are the view's state, which the tests read"
   },
   "files": {
     "Sources/CodeView/CodeRecordSection.swift": "src/ui/code/codeRecordSection.ts",
@@ -94,6 +108,10 @@
     "Sources/CodeView/CodeRevisionSeen.swift": "src/ui/code/codeRevisionSeen.ts",
     "Sources/CodeView/CodeNewMarkBanner.swift": "src/ui/code/CodeNewMarkBanner.tsx",
     "Sources/CodeView/CodeCommentReflow.swift": "src/ui/code/codeCommentReflow.ts",
-    "Tests/CodeViewTests/CodeCommentReflowTests.swift": "src/ui/code/codeCommentReflow.test.ts"
+    "Tests/CodeViewTests/CodeCommentReflowTests.swift": "src/ui/code/codeCommentReflow.test.ts",
+    "Sources/CodeView/CodeDiffView.swift": [
+      "src/ui/code/codeDiff.ts",
+      "src/ui/code/CodePane.tsx"
+    ]
   }
 }

@@ -716,7 +716,7 @@ describe("Show Usages", () => {
 
 /** The Code tab's other code ahead of the functions. */
 
-function nodesArtifact(): CodeArtifact {
+function nodesArtifact(body = "x = GPIO_GPDRB.ACIN;"): CodeArtifact {
   return CodeArtifact.fromData(
     encodeUtf8(`{"script_version": 13, "ghidra": "12.2",
  "blocks": [{"name": "flash", "start": "0x0", "end": "0xFFF", "executable": true, "initialized": true},
@@ -727,15 +727,15 @@ function nodesArtifact(): CodeArtifact {
  "types": [{"name": "GPDRB_X", "path": "/GPDRB_X", "kind": "typedef", "size": 1,
             "c": "typedef struct _GPDRB_X {\\n    UINT8 ACIN : 1; // adapter present\\n} GPDRB_X;"}],
  "functions": [
-  {"entry": "0x220", "name": "ReadLid", "c": "void ReadLid(void)\\n{\\n    x = GPIO_GPDRB.ACIN;\\n}\\n",
+  {"entry": "0x220", "name": "ReadLid", "c": "void ReadLid(void)\\n{\\n    ${body}\\n}\\n",
    "instructions": [{"address": "0x220", "bytes": "56", "text": "PUSH ESI"}]}]}`)
   );
 }
 
-function nodesPane(): CodePaneController {
+function nodesPane(artifact = nodesArtifact()): CodePaneController {
   const view = new CodePaneController(
     manifest("a"),
-    CodeModel.withModuleBytes(nodesArtifact(), new Uint8Array(0x1000))
+    CodeModel.withModuleBytes(artifact, new Uint8Array(0x1000))
   );
   view.indexNowForTests();
   view.state.toggleKindExpanded("type");
@@ -809,6 +809,68 @@ describe("the module's other code", () => {
     view.chooseRow(view.state.rowOfFunction(0) ?? -1);
     expect(view.state.node).toBeUndefined();
     expect(view.cText().text).toContain("ReadLid");
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodesNavigatorTests.testAHitIsSelectedInTheComparison
+  it("selects a hit in a function shown as a comparison in the comparison's current side", () => {
+    const view = nodesPane(nodesArtifact("y = 1;\\n    gPowerState = 2;"));
+    view.selectFunction(0);
+    view.markRevisionChange(nodesArtifact(), 7);
+    view.setComparisonRevision(7, nodesArtifact());
+    expect(view.showsRevisionDiff).toBe(true);
+    const c = view.model.functions[0]?.c ?? "";
+    const word = c.indexOf("gPowerState");
+    view.openSearchHit(
+      { kind: "function", index: 0 },
+      {
+        range: { start: word, end: word + 11 },
+        line: 3,
+        lineText: "gPowerState = 2;",
+        rangeInLine: { start: 0, end: 11 },
+      }
+    );
+    // The comparison stays.
+    expect(view.showsRevisionDiff).toBe(true);
+    const selected = view.diffView.selectedRange;
+    const shown = view.diffView.shownText;
+    expect(shown.slice(selected.start, selected.start + selected.length)).toBe("gPowerState");
+    // The yellow stays on it while the selection does, as on a hit in the C.
+    expect(view.diffPlateRange).toEqual(selected);
+    view.diffView.select({ start: selected.start, length: 0 });
+    expect(view.diffPlateRange).toBeUndefined();
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodesNavigatorTests.testTheComparisonHasThePanesMenu
+  it("gives the comparison the pane's menu", () => {
+    const view = nodesPane(nodesArtifact("y = 1;\\n    gPowerState = 2;"));
+    view.selectFunction(0);
+    view.markRevisionChange(nodesArtifact(), 7);
+    view.setComparisonRevision(7, nodesArtifact());
+    view.indexNowForTests();
+    expect(view.showsRevisionDiff).toBe(true);
+    const shown = view.diffView.shownText;
+    const text = (range: { start: number; length: number } | undefined) =>
+      range === undefined ? undefined : shown.slice(range.start, range.start + range.length);
+    // The function's own name in its signature: an indexed name of the revision on screen.
+    const name = shown.indexOf("ReadLid");
+    const menu = view.diffMenu(name + 1);
+    expect(menu?.usages).toBeDefined();
+    expect(text(menu?.select)).toBe("ReadLid");
+    const old = shown.indexOf("x = GPIO_GPDRB.ACIN");
+    expect(view.diffMenu(old, { start: old, length: 4 })).toEqual({
+      select: { start: old, length: 4 },
+      copy: true,
+    });
+    // Nothing to offer, no menu at all.
+    expect(view.diffMenu(old + 1)).toBeUndefined();
+    // Right-clicked, a word is selected, on either revision's lines.
+    expect(view.diffMenu(old + 5)).toEqual({ select: { start: old + 4, length: 10 }, copy: true });
+    expect(text(view.diffMenu(old + 5)?.select)).toBe("GPIO_GPDRB");
+    // The word is selected in the diff, then the name a menu opened on.
+    view.selectInDiff(view.diffMenu(old + 5)?.select);
+    expect(text(view.diffView.selectedRange)).toBe("GPIO_GPDRB");
+    view.selectInDiff(view.diffMenu(name + 1)?.select);
+    expect(text(view.diffView.selectedRange)).toBe("ReadLid");
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodesNavigatorTests.testAGroupsVariablesAreCalledVariables

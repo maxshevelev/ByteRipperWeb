@@ -2491,3 +2491,25 @@
 "Comment Font:" = "Kommentarschrift:";
 "same size as the code" = "wie der Code";
 "%1$@ pt from the code" = "%1$@ pt gegenüber dem Code";
+
+/* M14 8j1 (G141): the review's mark before the function's name in the header, a revision downloaded in the dump bar; copied word for word from upstream. */
+"Downloading revision r%1$@…" = "Revision r%1$@ wird vom Server geladen…";
+"library function: %1$@" = "Bibliotheksfunktion: %1$@";
+"stub, unused" = "Stub, nicht verwendet";
+"the name is a placeholder" = "der Name ist ein Platzhalter";
+"missing plate comment" = "kein Kommentar zur Funktion";
+"missing step comments" = "keine Kommentare zu den Schritten";
+"unnamed parameters" = "unbenannte Parameter";
+"unnamed locals" = "unbenannte lokale Variablen";
+"did not decompile" = "wurde nicht dekompiliert";
+"Review: %1$@" = "Analyse: %1$@";
+"Review: %1$@ — %2$@" = "Analyse: %1$@ — %2$@";
+"library type" = "Bibliothekstyp";
+"library type: %1$@" = "Bibliothekstyp: %1$@";
+"fields without a name or a comment" = "Felder ohne Namen und Kommentar";
+"members without a comment" = "Elemente ohne Kommentar";
+"the type is undefined" = "der Typ ist nicht festgelegt";
+"unnamed registers" = "Register ohne Namen";
+"a register's bits are not all named" = "nicht alle Bits eines Registers sind benannt";
+"A shared type: its library is not named yet" = "Gemeinsamer Typ: Seine Bibliothek ist noch nicht benannt";
+"Variables in no group." = "Variablen, die zu keiner Gruppe gehören.";

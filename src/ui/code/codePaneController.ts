@@ -40,7 +40,7 @@ import {
 import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
 import { LineDiff } from "@/core/codeAnalysis/lineDiff";
-import type { AnalysisManifest, ModuleOrigin } from "@/core/codeAnalysis/models";
+import { AnalysisManifest, type ModuleOrigin } from "@/core/codeAnalysis/models";
 import type { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
 import type { FindRange, SearchDirection } from "@/core/find/findContent";
 import {
@@ -60,7 +60,9 @@ import {
 import { ecRuntimeReport } from "@/firmware/ecRuntimeData/ecRuntimeReport";
 import { mostRecentCodeQuery, recordCodeQuery } from "@/state/codeFindHistory";
 import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
+import { CodeReadinessDisplay } from "@/tools/codeReadinessDisplay";
 import { DependencyOutline } from "@/tools/dependencyOutline";
+import { type CodeReadiness, codeReadinessOf, codeReadinessWords } from "@/tools/toolRowMarks";
 import { CodeCommentReflow, type ReflowPlan } from "@/ui/code/codeCommentReflow";
 import { CodeDescription, type DescriptionRange } from "@/ui/code/codeDescription";
 import { type CodeDiffLine, type CodeDiffToken, CodeDiffView } from "@/ui/code/codeDiff";
@@ -91,6 +93,7 @@ import { CodeReviewReadinessBar, type ReadinessSegment } from "@/ui/code/codeRev
 import { CodeRevisionSeen, SeenRecord } from "@/ui/code/codeRevisionSeen";
 import { CodeSearchResult } from "@/ui/code/codeSearchResult";
 import { NewMarkChange } from "@/ui/code/newMarkChanges";
+import { originBadgeWord } from "@/ui/toolPanel/ToolPanelOriginBadge";
 
 /**
  * Where the Search tab looks: the module description, the code outside its comments, the comments
@@ -894,6 +897,7 @@ export class CodePaneController {
     this.analysisProblem = undefined;
     // Whatever was under way was for the reading before.
     this.works = [];
+    this.revisionDownloads.clear();
     this.updateWorkLine();
     // The index was the reading's before: the next is asked for when the source is given again
     // (`indexSource`). Its parts stay — a function this revision did not change reads the same
@@ -2807,8 +2811,19 @@ export class CodePaneController {
 
   // MARK: - What is under way, and what went wrong, in the dump bar
 
-  /** The works under way, the last begun in front. */
-  private works: { readonly id: number; readonly words: string; fraction?: number }[] = [];
+  /** The works under way, the last begun in front; a read of a revision names it. */
+  private works: {
+    readonly id: number;
+    readonly words: string;
+    readonly revision?: number;
+    fraction?: number;
+  }[] = [];
+  /**
+   * The revisions whose code is coming from the server now, and how many reads wait on each.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.revisionDownloads
+   */
+  private revisionDownloads = new Map<number, number>();
   private worksBegun = 0;
   /** Whether the work line is up: it comes a moment after the work, so a quick one never shows. */
   private workLineUp = false;
@@ -2821,9 +2836,13 @@ export class CodePaneController {
   workShownAfter = 300;
 
   /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.beginWork */
-  private beginWork(words: string): number {
+  private beginWork(words: string, revision?: number): number {
     this.worksBegun += 1;
-    this.works.push({ id: this.worksBegun, words });
+    this.works.push(
+      revision === undefined
+        ? { id: this.worksBegun, words }
+        : { id: this.worksBegun, words, revision }
+    );
     this.updateWorkLine();
     return this.worksBegun;
   }
@@ -2881,9 +2900,24 @@ export class CodePaneController {
   get shownWork(): { readonly words: string; readonly fraction?: number } | undefined {
     const work = this.works.at(-1);
     if (!this.workLineUp || work === undefined) return undefined;
-    return work.fraction === undefined
-      ? { words: work.words }
-      : { words: work.words, fraction: work.fraction };
+    // A read of a revision whose code is coming from the server says so.
+    const words =
+      work.revision !== undefined && this.revisionDownloads.has(work.revision)
+        ? L("Downloading revision r%1$@…", String(work.revision))
+        : work.words;
+    return work.fraction === undefined ? { words } : { words, fraction: work.fraction };
+  }
+
+  /**
+   * The code of `revision` has started or finished coming from the server.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.noteRevisionDownload
+   */
+  noteRevisionDownload(revision: number, underWay: boolean): void {
+    const count = (this.revisionDownloads.get(revision) ?? 0) + (underWay ? 1 : -1);
+    if (count > 0) this.revisionDownloads.set(revision, count);
+    else this.revisionDownloads.delete(revision);
+    this.updateWorkLine();
   }
 
   /**
@@ -3509,13 +3543,9 @@ export class CodePaneController {
     }
   }
 
-  /**
-   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.beginRevisionWork
-   * @upstream-differs a read is named as a read: the main process fetches what the mirror lacks,
-   * and does not say when it downloads (`noteRevisionDownload`)
-   */
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.beginRevisionWork */
   private beginRevisionWork(revision: number): number {
-    return this.beginWork(L("Reading revision r%1$@…", String(revision)));
+    return this.beginWork(L("Reading revision r%1$@…", String(revision)), revision);
   }
 
   /**
@@ -6305,9 +6335,12 @@ export class CodePaneController {
   private findSearched: { readonly side: CodeFindSide; readonly text: string } | undefined;
   /** The match a search put the reader on, while it is selected. */
   private selectedFindMatch: CRange | undefined;
-  /** The match the yellow plate stands on, and in which side, until the selection leaves it. */
+  /**
+   * The match the yellow plate stands on, and in which text — a side, or the comparison a search
+   * hit was shown in — until the selection leaves it.
+   */
   private findPlate: CRange | undefined;
-  private findPlateSide: CodeFindSide = "c";
+  private findPlateSide: CodeFindSide | "diff" = "c";
   /** The description as the page draws it, once it is drawn. */
   descriptionTextView: CodeTextView | undefined;
 
@@ -6511,6 +6544,22 @@ export class CodePaneController {
   get findPlateRange(): CRange | undefined {
     const plate = this.findPlate;
     return plate !== undefined && this.findPlateSide === "c" && sameCRange(this.cSelection, plate)
+      ? plate
+      : undefined;
+  }
+
+  /**
+   * The match the yellow plate stands on in the comparison, while the diff's selection is still on
+   * it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Find.swift#CodePaneView.showFindPlate
+   */
+  get diffPlateRange(): CRange | undefined {
+    const plate = this.findPlate;
+    return plate !== undefined &&
+      this.findPlateSide === "diff" &&
+      this.showsRevisionDiff &&
+      sameCRange(this.diffView.selectedRange, plate)
       ? plate
       : undefined;
   }
@@ -7060,8 +7109,6 @@ export class CodePaneController {
    * Selects, scrolls to and flashes a row's occurrence in the text it lies in.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.markSearchHit
-   * @upstream-differs in the diff the occurrence is selected and flashed, with no find plate: Find
-   * over the diff is not ported (G141)
    */
   private markSearchHit(side: CodeFindSide, hit: TextSearchHit): void {
     const match = { start: hit.range.start, length: hit.range.end - hit.range.start };
@@ -7073,6 +7120,9 @@ export class CodePaneController {
       if (shown === undefined) return;
       this.diffView.select(shown);
       this.lastFlash = { kind: "diff", range: shown, serial: ++this.flashes };
+      // The yellow stays on it until the selection leaves it, as in the C.
+      this.findPlate = shown;
+      this.findPlateSide = "diff";
       this.changed();
       return;
     }
@@ -7149,6 +7199,32 @@ export class CodePaneController {
   private tabMatches: Partial<
     Record<CodeFindSide, { text: string; query: TextQuery; places: number; ranges: FindRange[] }>
   > = {};
+
+  /**
+   * How far the module's review has got, for the circle before its name in the navigator's head;
+   * undefined while Settings ▸ Code Analysis has the circle switched off.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawModuleMarks
+   */
+  get moduleReadiness(): CodeReadiness | undefined {
+    if (!CodeReadinessDisplay.showsReadiness()) return undefined;
+    return codeReadinessOf(AnalysisManifest.reviewProgress(this.manifest));
+  }
+
+  /**
+   * What the title's marks show, for the tests: the circle's words and the origin badge's word.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.moduleMarks
+   */
+  get moduleMarks(): { readonly readiness?: string; readonly origin?: string } {
+    const readiness = this.moduleReadiness;
+    const origin = this.manifest.reading?.origin;
+    const word = origin === undefined ? undefined : originBadgeWord(origin);
+    return {
+      ...(readiness === undefined ? {} : { readiness: codeReadinessWords(readiness) }),
+      ...(word === undefined ? {} : { origin: word }),
+    };
+  }
 
   /**
    * A function's mark as the Functions list draws it: how far its review has got, or the library
@@ -7741,19 +7817,16 @@ export class CodePaneController {
    */
   cMenu(
     character: number,
-    selection?: CRange
-  ):
-    | {
-        readonly select: CRange | undefined;
-        readonly jump?: { readonly function: number; readonly range: CRange } | undefined;
-        readonly showInDump?: CodeLink | undefined;
-        readonly usages?: CodeUsageChoice | undefined;
-        readonly copy: boolean;
-      }
-    | undefined {
+    selection?: CRange,
+    clicked?: { readonly text: string; readonly character: number }
+  ): CodeMenuChoices | undefined {
     const shown = this.cText();
     if (shown.kind !== "code") return undefined;
-    const { text, tokens } = shown;
+    const { tokens } = shown;
+    // Opened in another text that shows this C — the comparison — the selection and Copy are that
+    // text's, at the place clicked there; what is offered is the C's.
+    const text = clicked?.text ?? shown.text;
+    const place = clicked?.character ?? character;
     const token = tokens
       .filter((each) => each.start <= character && character < each.start + each.length)
       .reduce<CodeToken | undefined>(
@@ -7762,42 +7835,73 @@ export class CodePaneController {
       );
     // A comment is words: the one under the pointer is meant, not all.
     const prose = new Set(["comment", "note", "personNote"]);
-    const name =
-      token !== undefined && (token.link !== undefined || !prose.has(token.kind))
-        ? { start: token.start, length: token.length }
-        : undefined;
-    const within = (range: CRange | undefined) =>
-      range !== undefined && range.start <= character && character < range.start + range.length;
-    let select = within(selection) ? selection : name;
-    if (select === undefined) {
-      const isWord = (at: number) =>
-        at >= 0 && at < text.length && /[\p{L}\p{N}_]/u.test(text[at] ?? "");
-      if (isWord(character)) {
-        let start = character;
-        let end = character + 1;
-        while (isWord(start - 1)) start -= 1;
-        while (isWord(end)) end += 1;
-        select = { start, length: end - start };
+    let name: CRange | undefined;
+    if (token !== undefined && (token.link !== undefined || !prose.has(token.kind))) {
+      const range = { start: place - (character - token.start), length: token.length };
+      const words = shown.text.slice(token.start, token.start + token.length);
+      if (range.start >= 0 && text.slice(range.start, range.start + range.length) === words) {
+        name = range;
       }
     }
+    const within = (range: CRange | undefined) =>
+      range !== undefined && range.start <= place && place < range.start + range.length;
+    let select = within(selection) ? selection : name;
+    if (select === undefined) select = wordAt(text, place);
     const link = token?.link;
+    const inC = token === undefined ? undefined : { start: token.start, length: token.length };
     // On a call, Jump to Definition, what ⌘-click on it does; the signature's own name has none.
     const jump =
       link?.kind === "function" &&
-      name !== undefined &&
-      !sameCRange(name, this.signatureName()?.range)
-        ? { function: link.index, range: name }
+      inC !== undefined &&
+      !sameCRange(inC, this.signatureName()?.range)
+        ? { function: link.index, range: inC }
         : undefined;
     const showInDump = link?.kind === "bytes" ? link : undefined;
     // On a function's name, what stands at the name; elsewhere, at the click.
     const usages = this.usageChoiceAt(
-      link?.kind === "function" && name !== undefined ? name.start : character
+      link?.kind === "function" && inC !== undefined ? inC.start : character
     );
     const copy = within(select);
     if (jump === undefined && showInDump === undefined && usages === undefined && !copy) {
       return undefined;
     }
     return { select, jump, showInDump, usages, copy };
+  }
+
+  // help: panel.code.c-menu
+  /**
+   * The comparison's right-click menu at `character` of the diff, the pane's own as in the C: on a
+   * line of the revision on screen, the C's menu for the same place; on a line only the earlier
+   * revision has, Copy alone. A click off `selection` selects the word under it first. Nothing to
+   * offer, and then no menu opens.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.diffMenu
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.onMenu
+   */
+  diffMenu(character: number | undefined, selection?: CRange): CodeMenuChoices | undefined {
+    if (character === undefined) return undefined;
+    const text = this.diffView.shownText;
+    if (this.state.node === undefined) {
+      const place = this.diffView.placeInC(character);
+      if (place?.currentSide === true) {
+        return this.cMenu(place.offset, selection, { text, character });
+      }
+    }
+    const within = (range: CRange | undefined) =>
+      range !== undefined && range.start <= character && character < range.start + range.length;
+    const select = within(selection) ? selection : wordAt(text, character);
+    return within(select) ? { select, copy: true } : undefined;
+  }
+
+  /**
+   * Selects a range of the diff: what a right click is about, which Copy then takes.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.selectWord
+   */
+  selectInDiff(range: CRange | undefined): void {
+    if (range === undefined) return;
+    this.diffView.select(range);
+    this.changed();
   }
 
   /**
@@ -7876,6 +7980,36 @@ export class CodePaneController {
       ? undefined
       : { function: index, range: { start: own.start, length: own.length } };
   }
+}
+
+/**
+ * What a right click in the C or in the comparison offers: the range it selects first, which Copy
+ * takes, and the commands on the name under it.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.cMenu
+ */
+export interface CodeMenuChoices {
+  readonly select: CRange | undefined;
+  readonly jump?: { readonly function: number; readonly range: CRange } | undefined;
+  readonly showInDump?: CodeLink | undefined;
+  readonly usages?: CodeUsageChoice | undefined;
+  readonly copy: boolean;
+}
+
+/**
+ * The word — letters, digits and `_` — at `character` of `text`; undefined off a word.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.selectWord
+ */
+function wordAt(text: string, character: number): CRange | undefined {
+  const isWord = (at: number) =>
+    at >= 0 && at < text.length && /[\p{L}\p{N}_]/u.test(text[at] ?? "");
+  if (!isWord(character)) return undefined;
+  let start = character;
+  let end = character + 1;
+  while (isWord(start - 1)) start -= 1;
+  while (isWord(end)) end += 1;
+  return { start, length: end - start };
 }
 
 /** Whether two ranges of the C are the same stretch; either may be missing. */

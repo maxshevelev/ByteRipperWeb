@@ -167,8 +167,24 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   const revisionCode = async (
     digest: SHA256Digest,
     revision: number,
-    entry: CodeAddress | undefined
+    entry: CodeAddress | undefined,
+    downloading?: (underWay: boolean) => void
   ): Promise<CodeArtifact> => {
+    // What the mirror lacks is fetched first, told as a download while it comes.
+    const fetch = (check: boolean) =>
+      bridge.request(
+        entry === undefined
+          ? { op: "revisionFetch", digest: digest.hex, revision, check }
+          : { op: "revisionFetch", digest: digest.hex, revision, entry: entry.encode(), check }
+      );
+    if (await fetch(true)) {
+      downloading?.(true);
+      try {
+        await fetch(false);
+      } finally {
+        downloading?.(false);
+      }
+    }
     const told = await bridge.request(
       entry === undefined
         ? { op: "revisionCode", digest: digest.hex, revision }

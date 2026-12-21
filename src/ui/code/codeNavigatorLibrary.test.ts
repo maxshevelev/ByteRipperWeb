@@ -7,7 +7,7 @@ import { LibrarySection } from "@/ui/code/codeReaderState";
 describe("the library in the navigator", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheLibraryRegistryShowsOnTheBadgeTheHoverAndTheHeader
   // @upstream-differs without a window: the heading's badge, the plain mark and the hover are read
-  // from what the list draws them by; the header over the code carries no library badge here
+  // from what the list draws them by; the header's badge is in codePaneMarks.test.ts
   it("shows the library on the heading's badge and the registry in the hover", () => {
     expect(libraryBadge(LibrarySection.edk2)).toBe("EDK2");
     // A library function the plain mark.

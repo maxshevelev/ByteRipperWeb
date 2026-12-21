@@ -69,6 +69,17 @@ export interface CodeAnalysisBridge {
     readonly revision: number;
     readonly entry?: string;
   }): Promise<{ readonly data: Uint8Array; readonly whole: boolean; readonly damaged: string }>;
+  /**
+   * With `check`, whether the mirror lacks a revision's code for `revisionCode` to fetch first;
+   * without, that fetch.
+   */
+  request(request: {
+    readonly op: "revisionFetch";
+    readonly digest: string;
+    readonly revision: number;
+    readonly entry?: string;
+    readonly check: boolean;
+  }): Promise<boolean>;
   /** The text of the artifact a Code panel opens on: a cut artifact's skeleton, or the whole. */
   request(request: { readonly op: "artifact"; readonly digest: string }): Promise<Uint8Array>;
   /**

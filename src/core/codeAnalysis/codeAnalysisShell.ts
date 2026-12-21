@@ -205,6 +205,19 @@ export type CodeAnalysisRequest =
       readonly entry?: string;
     }
   /**
+   * What `revisionCode` would fetch first, asked apart so the page can say a download is under
+   * way: with `check`, whether the mirror lacks the revision's code (`mustFetch`); without, the
+   * fetch itself. A failure of the fetch is told as `revisionCode` tells one; with no copy there
+   * is nothing to fetch, and `revisionCode` then says why.
+   */
+  | {
+      readonly op: "revisionFetch";
+      readonly digest: string;
+      readonly revision: number;
+      readonly entry?: string;
+      readonly check: boolean;
+    }
+  /**
    * The language the page draws in (`AppLanguage`): the reasons the client gives are said in it
    * from now on, and the state is told again in it.
    */
@@ -686,8 +699,10 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
           history === undefined ? "null" : swiftJSONString(ReviewHistory.encode(history))
         );
       }
+      case "revisionFetch":
       case "revisionCode": {
-        // A revision's code, for the comparison a Code panel draws (G141).
+        // A revision's code, for the comparison a Code panel draws (G141); `revisionFetch` is its
+        // fetch on its own, so the page can tell a download from a read (`noteRevisionDownload`).
         const digest = digestOf(given.digest);
         const revision = given.revision;
         if (typeof revision !== "number" || !Number.isInteger(revision)) {
@@ -711,6 +726,18 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         // upstream's store says of an artifact it cannot decode.
         const damaged = problem(new Error("damaged")).message;
         const mirror = await store();
+        if (given.op === "revisionFetch") {
+          // Asked whether to fetch, or to fetch: nothing else is a request.
+          if (typeof given.check !== "boolean") throw new RequestRefused("Not a request.");
+          if (mirror === undefined) return false;
+          try {
+            if (given.check === true) return await mirror.mustFetch(digest, entry);
+            await mirror.fetch(digest, entry);
+            return true;
+          } catch (error) {
+            throw problem(error);
+          }
+        }
         // No copy read yet: upstream's store, opened without creating it, holds no such object.
         if (mirror === undefined) {
           throw problem(new CodeAnalysisError({ kind: "objectMissing", text: digest.hex }));

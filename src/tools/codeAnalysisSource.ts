@@ -62,14 +62,19 @@ export interface CodeAnalyses {
    * others without their code; the whole artifact without it. Rejects with the words the dump bar
    * says a failure in, or `ANALYSIS_UNREACHABLE` for a server that could not be reached.
    *
+   * `downloading` is told `true` before the code has to come from the server and `false` once it
+   * has, or has failed to.
+   *
    * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode
-   * @upstream-differs asked of the app, which asks the shell's main process; nothing says that
-   * the code has to be downloaded first (`downloading`), the main process fetching it
+   * @upstream-differs asked of the app, which asks the shell's main process: whether to fetch,
+   * the fetch and the read are three questions, so the page hears when the download starts and
+   * ends
    */
   readonly revisionCode: (
     digest: SHA256Digest,
     revision: number,
-    entry: CodeAddress | undefined
+    entry: CodeAddress | undefined,
+    downloading?: (underWay: boolean) => void
   ) => Promise<CodeArtifact>;
   /**
    * A saved Code panel's analysis as the store holds it now: the one under `saved`'s module and

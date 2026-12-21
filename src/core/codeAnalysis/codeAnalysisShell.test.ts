@@ -332,6 +332,23 @@ describe("the code-analysis client in the shell", () => {
         revision: 2,
       })
     ).rejects.toThrow(/^The server does not hold the code of revision r2\.$/);
+    // Whether to fetch and the fetch, asked apart so the page tells a download from the read:
+    // what the mirror holds is not fetched again; what the server lacks fails in the same words.
+    expect(
+      await shell.request({
+        op: "revisionFetch",
+        digest: manifest.artifact.sha256.hex,
+        revision: 2,
+        check: true,
+      })
+    ).toBe(false);
+    const absent = SHA256Digest.of(encodeUtf8("absent")).hex;
+    expect(
+      await shell.request({ op: "revisionFetch", digest: absent, revision: 2, check: true })
+    ).toBe(true);
+    await expect(
+      shell.request({ op: "revisionFetch", digest: absent, revision: 2, check: false })
+    ).rejects.toThrow(/^The server does not hold the code of revision r2\.$/);
 
     // A saved Code panel read again from the mirror, its manifest and its artifact's text.
     const restored = (await shell.request({

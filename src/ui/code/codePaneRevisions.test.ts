@@ -416,6 +416,37 @@ describe("the code against a revision", () => {
   });
 });
 
+describe("a revision's download in the dump bar", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheDumpBarTellsADownloadFromTheRead
+  it("tells a download from the read, and another revision's download is not the read's", async () => {
+    const view = pane(single("void F(void)\n{\n}\n"));
+    view.workShownAfter = 0;
+    let open: () => void = () => {};
+    const reading = view.whileReadingRevision(
+      54,
+      () =>
+        new Promise<void>((resolve) => {
+          open = resolve;
+        })
+    );
+    expect(view.shownWork?.words).toBe("Reading revision r54…");
+    view.noteRevisionDownload(53, true);
+    expect(view.shownWork?.words).toBe("Reading revision r54…");
+    view.noteRevisionDownload(53, false);
+    view.noteRevisionDownload(54, true);
+    expect(view.shownWork?.words).toBe("Downloading revision r54…");
+    // Two reads of one revision wait on one object: both have to have it.
+    view.noteRevisionDownload(54, true);
+    view.noteRevisionDownload(54, false);
+    expect(view.shownWork?.words).toBe("Downloading revision r54…");
+    view.noteRevisionDownload(54, false);
+    expect(view.shownWork?.words).toBe("Reading revision r54…");
+    open();
+    await reading;
+    expect(view.shownWork).toBeUndefined();
+  });
+});
+
 describe("a click in the diff", () => {
   const ported = (call: string): CodeArtifact => {
     const c = `void F(void)\n{\n  Port = mPort + ${call};\n}\n`;

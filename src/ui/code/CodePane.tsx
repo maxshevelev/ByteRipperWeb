@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { CodeFunction } from "@/core/codeAnalysis/codeArtifact";
-import type { CodeNodeKind } from "@/core/codeAnalysis/codeNodes";
+import type { CodeNode, CodeNodeKind } from "@/core/codeAnalysis/codeNodes";
 import type { CodeToken } from "@/core/codeAnalysis/codeSyntax";
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
@@ -17,11 +17,14 @@ import { writePlainText } from "@/platform/clipboard/richClipboard";
 import { setFocusedCodePane } from "@/state/focusedCodePane";
 import { shortcutLabel } from "@/state/keyboardShortcuts";
 import type { SurfaceId } from "@/state/workspaceStore";
+import { useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
+import { CODE_READINESS_SYMBOL, codeReadinessWords } from "@/tools/toolRowMarks";
 import { CodeDescriptionView } from "@/ui/code/CodeDescriptionView";
 import { CodeExplanationPopover } from "@/ui/code/CodeExplanationPopover";
 import { CodeFunctionPopover } from "@/ui/code/CodeFunctionPopover";
 import { CodeInterfacesPanel } from "@/ui/code/CodeInterfacesPanel";
 import {
+  CodeNavigatorMark,
   CodeNavigatorTable,
   DISCLOSURE_ROOM,
   type NavigatorCellModel,
@@ -102,6 +105,8 @@ import { rowsToDraw, useScrollWindow } from "@/ui/code/scrollWindow";
 import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
 import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
+import { CodeBadgeIcon } from "@/ui/toolPanel/RowMarkIcon";
+import { ToolPanelOriginBadge } from "@/ui/toolPanel/ToolPanelOriginBadge";
 
 /**
  * The bytes' height under the code.
@@ -173,6 +178,191 @@ export function registryDetail(fn: CodeFunction): string | undefined {
   if (entry.codes.length > 0)
     line += `\n${L("A variant: assert codes %1$@", entry.codes.join(", "))}`;
   return line;
+}
+
+/**
+ * A function's mark by its own review level, as the header draws it.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.reviewMark
+ */
+export function reviewMark(fn: CodeFunction): NavigatorMarkSpec {
+  switch (fn.reviewLevel) {
+    case "partial":
+      return CodeNavigatorIcon.partialFunction;
+    case "decompiled":
+      return CodeNavigatorIcon.decompiledFunction;
+    case "no_body":
+    case "stub":
+      return CodeNavigatorIcon.bodylessFunction;
+    default:
+      return CodeNavigatorIcon.function;
+  }
+}
+
+/**
+ * Where a function's review stands, for its hover: its level, and what still keeps it from full.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.reviewDetail
+ */
+export function reviewDetail(fn: CodeFunction): string {
+  let level: string;
+  switch (fn.reviewLevel) {
+    case "full":
+      level = L("fully reviewed");
+      break;
+    case "partial":
+      level = L("partly reviewed");
+      break;
+    case "decompiled":
+      level = L("decompiler only");
+      break;
+    case "library":
+      level = L(
+        "library function: %1$@",
+        sectionTitle(fn.libraryKind ?? LibrarySection.unrecorded)
+      );
+      break;
+    case "no_body":
+      level = L("no body");
+      break;
+    case "stub":
+      level = fn.unused === true ? L("stub, unused") : L("stub");
+      break;
+    default:
+      level = L("review level not recorded");
+  }
+  const gaps = fn.reviewGaps.flatMap((gap) => {
+    switch (gap) {
+      case "name":
+        return [L("the name is a placeholder")];
+      case "plate":
+        return [L("missing plate comment")];
+      case "comments":
+        return [L("missing step comments")];
+      case "params":
+        return [L("unnamed parameters")];
+      case "locals":
+        return [L("unnamed locals")];
+      case "c":
+        return [L("did not decompile")];
+      default:
+        return [];
+    }
+  });
+  return gaps.length === 0
+    ? L("Review: %1$@", level)
+    : L("Review: %1$@ — %2$@", level, gaps.join(", "));
+}
+
+/**
+ * Where a node's review stands, for its hover: what a review's group of variables is for, its
+ * level and what keeps it from full.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.nodeDetail
+ */
+export function nodeDetail(node: CodeNode): string {
+  let level: string;
+  switch (node.level) {
+    case "full":
+      level = L("fully reviewed");
+      break;
+    case "partial":
+      level = L("partly reviewed");
+      break;
+    case "decompiled":
+      level = L("decompiler only");
+      break;
+    case "library":
+      level =
+        node.library === undefined
+          ? L("library type")
+          : L("library type: %1$@", sectionTitle(node.library));
+      break;
+  }
+  const gaps = node.gaps.map((gap): string => {
+    switch (gap) {
+      case "fieldNames":
+        return L("fields without a name or a comment");
+      case "memberComments":
+        return L("members without a comment");
+      case "name":
+        return L("the name is a placeholder");
+      case "type":
+        return L("the type is undefined");
+      case "registerNames":
+        return L("unnamed registers");
+      default:
+        return L("a register's bits are not all named");
+    }
+  });
+  let review =
+    gaps.length === 0 ? L("Review: %1$@", level) : L("Review: %1$@ — %2$@", level, gaps.join(", "));
+  // A shared type no agent has named the library of is listed with the module's own until one
+  // does.
+  if (node.unnamedLibrary === true) {
+    review += `\n${L("A shared type: its library is not named yet")}`;
+  }
+  const grouping = groupingDetail(node);
+  return grouping === undefined ? review : `${grouping}\n${review}`;
+}
+
+/**
+ * What a group of variables is: the review's words for a group it made, which open its C; the
+ * variables no group took said as such.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.groupingDetail
+ */
+export function groupingDetail(node: CodeNode): string | undefined {
+  switch (node.grouping) {
+    case "review": {
+      if (!node.c.startsWith("/* ")) return undefined;
+      const end = node.c.indexOf(" */");
+      return end < 0 ? undefined : node.c.slice(3, end);
+    }
+    case "rest":
+      return L("Variables in no group.");
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The mark before the function's name in the header, as the list draws it: how far the review
+ * has got; for a library function, its library's badge beside the plain mark. A node wears its
+ * kind's sign, as its row in the list does. Its hover says the level and what is missing, or what
+ * the registry says. Undefined while the header names nothing.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateFunctionMark
+ * @upstream-differs the marks are a list the header draws side by side, where upstream paints the
+ * pair into one image (`CodeNavigatorIcon.pair`)
+ */
+export function headerMark(
+  controller: CodePaneController
+): { readonly marks: readonly NavigatorMarkSpec[]; readonly detail: string } | undefined {
+  const state = controller.state;
+  if (state.node !== undefined) {
+    const shown = state.nodes.nodes[state.node];
+    if (shown === undefined) return undefined;
+    const marks =
+      shown.library !== undefined
+        ? [
+            CodeNavigatorIcon.library(libraryBadge(shown.library)),
+            CodeNavigatorIcon.node(shown.kind, "full"),
+          ]
+        : [CodeNavigatorIcon.node(shown.kind, shown.level)];
+    return { marks, detail: nodeDetail(shown) };
+  }
+  const index = state.function;
+  const fn = index === undefined ? undefined : controller.model.functions[index];
+  if (index === undefined || fn === undefined) return undefined;
+  if (state.group(index) === "library") {
+    const section = state.librarySection(index) ?? LibrarySection.unrecorded;
+    return {
+      marks: [CodeNavigatorIcon.library(libraryBadge(section)), CodeNavigatorIcon.function],
+      detail: registryDetail(fn) ?? sectionTitle(section),
+    };
+  }
+  return { marks: [reviewMark(fn)], detail: reviewDetail(fn) };
 }
 
 /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.title */
@@ -361,6 +551,7 @@ export function CodePane({
         ) : null}
         {/* Over the description the header names no function: it is about the whole module. */}
         <div className="code-header" hidden={!controller.headerShowsFunction}>
+          <FunctionHeaderMark controller={controller} />
           {/* A node on screen is named as its row is. */}
           {node !== undefined ? (
             <span className="code-title">{CodePaneController.shownName(node)}</span>
@@ -1058,24 +1249,60 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
 }
 
 /**
- * The navigator's head: what is being read — the module and the revision of its review — and the
- * book at its right, which shows the module's description in place of the code and hides it again.
+ * The mark before the function's name in the header (`headerMark`), its hover the review's words
+ * or the registry's.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateFunctionMark
+ */
+function FunctionHeaderMark({ controller }: { readonly controller: CodePaneController }) {
+  const mark = headerMark(controller);
+  if (mark === undefined) return null;
+  return (
+    // help: panel.code.registry
+    <span className="code-function-mark" role="img" aria-label={mark.detail} title={mark.detail}>
+      {mark.marks.map((each, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a fixed pair, in its order
+        <CodeNavigatorMark key={at} mark={each} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The navigator's head: what is being read — the readiness circle and the origin badge, the
+ * module and the revision of its review — and the book at its right, which shows the module's
+ * description in place of the code and hides it again.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.build
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawModuleMarks
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawReadingHeader
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionButton
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawModeControls
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.drawDescriptionBadge
- * @upstream-differs the module's name and revision alone: the readiness mark and the origin badge
- * before them (`drawModuleMarks`) and the versions line under them are still to come with the
- * recipes (G141)
+ * @upstream-differs the versions line under the name is still to come with the recipes (G141)
  */
 function NavigatorHead({ controller }: { readonly controller: CodePaneController }) {
   const manifest = controller.manifest;
   const name = manifest.module.name === "" ? manifest.recipe.id : manifest.module.name;
   const reading = manifest.reading;
   const symbol = controller.descriptionButtonSymbol;
+  // Settings ▸ Code Analysis can switch the circle off, here as in the tree: drawn again when it
+  // moves.
+  useShowsCodeReadiness();
+  const readiness = controller.moduleReadiness;
   return (
     <div className="code-navigator-head">
+      {/* help: panel.uefi.module-origin */}
+      {readiness === undefined ? null : (
+        <span className="code-module-readiness">
+          <CodeBadgeIcon
+            symbol={CODE_READINESS_SYMBOL[readiness]}
+            size={10}
+            label={codeReadinessWords(readiness)}
+          />
+        </span>
+      )}
+      <ToolPanelOriginBadge origin={reading?.origin} />
       <span className="code-module-name">{name}</span>
       {reading === undefined ? null : (
         <span className="code-module-revision">{`(r${reading.rev})`}</span>
@@ -1885,8 +2112,8 @@ function CodeCText({
  * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView
  * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.init
  * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.onClick
- * @upstream-differs the rows are drawn while on screen, as the C's are; no right-click menu on the
- * diff (`diffMenu`) and no Find over it (G141)
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.onMenu
+ * @upstream-differs the rows are drawn while on screen, as the C's are
  */
 // help: panel.code.diff
 function CodeRevisionDiff({
@@ -1919,6 +2146,9 @@ function CodeRevisionDiff({
   const marks: CodeMark[] = [];
   const selection = view.selectedRange;
   if (selection.length > 0) marks.push({ name: "selected", ...selection });
+  // A search hit shown in the comparison keeps the yellow until the selection leaves it.
+  const plate = controller.diffPlateRange;
+  if (plate !== undefined) marks.push({ name: "plate", ...plate });
   for (const range of view.highlightedRanges) marks.push({ name: "highlight", ...range });
   for (const range of view.explainable) marks.push({ name: "explainable", ...range });
   // A comment is in the comments' font, as in the C.
@@ -1980,6 +2210,65 @@ function CodeRevisionDiff({
       event.preventDefault();
     }
   };
+  // The right-click menu, the pane's own as in the C: on a line of the revision on screen the
+  // C's, on a line only the earlier revision has Copy alone; a word is selected first.
+  // help: panel.code.c-menu
+  const menuAt = (segment: CodeSegment, event: React.MouseEvent) => {
+    event.stopPropagation();
+    const character = characterAt(segment, event);
+    // A selection drawn with the pointer is copied as it stands when the click is on it.
+    const native = window.getSelection();
+    const onNative =
+      native !== null &&
+      !native.isCollapsed &&
+      scroller.current?.contains(native.anchorNode) === true &&
+      native.containsNode(event.currentTarget, true);
+    const menu = controller.diffMenu(
+      character,
+      onNative || selection.length === 0 ? undefined : selection
+    );
+    if (menu === undefined && !onNative) return;
+    const copied = onNative ? (native?.toString() ?? "") : undefined;
+    if (!onNative) controller.selectInDiff(menu?.select);
+    const jump = menu?.jump;
+    const showInDump = menu?.showInDump;
+    const usages = menu?.usages;
+    const select = menu?.select;
+    const copies = copied !== undefined || (menu?.copy === true && select !== undefined);
+    openContextMenu(event, [
+      jump === undefined
+        ? undefined
+        : {
+            label: L("Jump to Definition"),
+            onSelect: () => controller.jumpToDefinition(jump.function, jump.range),
+          },
+      showInDump === undefined
+        ? undefined
+        : { label: L("Show in Dump"), onSelect: () => controller.follow(showInDump) },
+      usages !== undefined && jump === undefined && showInDump !== undefined
+        ? { kind: "separator" }
+        : undefined,
+      usages === undefined
+        ? undefined
+        : // help: panel.code.usages
+          { label: L("Show Usages"), onSelect: () => controller.chooseUsages(usages) },
+      copies && (jump !== undefined || showInDump !== undefined || usages !== undefined)
+        ? { kind: "separator" }
+        : undefined,
+      copies
+        ? {
+            label: L("Copy"),
+            onSelect: () =>
+              void writePlainText(
+                copied ??
+                  (select === undefined
+                    ? ""
+                    : text.slice(select.start, select.start + select.length))
+              ),
+          }
+        : undefined,
+    ]);
+  };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click in the code, as in an editor
     <div
@@ -2037,6 +2326,7 @@ function CodeRevisionDiff({
               <Segments
                 segments={lineSegments(text, codeStart, end, tokens, marks, true)}
                 onPress={press}
+                onMenu={menuAt}
               />
             </div>
           );

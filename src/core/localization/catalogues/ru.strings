@@ -2490,3 +2490,25 @@
 "Comment Font:" = "Шрифт комментариев:";
 "same size as the code" = "как у кода";
 "%1$@ pt from the code" = "%1$@ пт от кода";
+
+/* M14 8j1 (G141): the review's mark before the function's name in the header, a revision downloaded in the dump bar; copied word for word from upstream. */
+"Downloading revision r%1$@…" = "Загрузка ревизии r%1$@ с сервера…";
+"library function: %1$@" = "библиотечная функция: %1$@";
+"stub, unused" = "заглушка, не используется";
+"the name is a placeholder" = "имя — заготовка";
+"missing plate comment" = "нет комментария к функции";
+"missing step comments" = "нет комментариев к шагам";
+"unnamed parameters" = "безымянные параметры";
+"unnamed locals" = "безымянные локальные переменные";
+"did not decompile" = "не декомпилируется";
+"Review: %1$@" = "Разбор: %1$@";
+"Review: %1$@ — %2$@" = "Разбор: %1$@ — %2$@";
+"library type" = "библиотечный тип";
+"library type: %1$@" = "библиотечный тип: %1$@";
+"fields without a name or a comment" = "поля без имени и комментария";
+"members without a comment" = "члены без комментария";
+"the type is undefined" = "тип не задан";
+"unnamed registers" = "регистры без имени";
+"a register's bits are not all named" = "не все биты регистра названы";
+"A shared type: its library is not named yet" = "Общий тип: его библиотека ещё не названа";
+"Variables in no group." = "Переменные, не вошедшие ни в одну группу.";

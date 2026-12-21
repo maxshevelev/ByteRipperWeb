@@ -2,9 +2,9 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Whether the readiness circle (empty, half filled, filled: how far the module's review has got)
- * is drawn on a tree row with a stored code analysis. Switched off, an image row wears the plain
- * code-analysis mark it wore before the review was graded, and a module's row wears no code mark
- * at all.
+ * is drawn on a tree row with a stored code analysis and in a Code panel's title. Switched off,
+ * an image row wears the plain code-analysis mark it wore before the review was graded, and a
+ * module's row and the title wear no code mark at all.
  *
  * The switch is in Settings ▸ Code Analysis. A tool-module never links the app, so the key is
  * spelled here and the settings tab writes through `set`. The value is read live, as a row is
@@ -12,7 +12,6 @@ import { useSyncExternalStore } from "react";
  * by `set`, in another of the app's pages by the browser's `storage` event.
  *
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/CodeReadinessDisplay.swift#CodeReadinessDisplay
- * @upstream-differs no Code panel title yet (G140): the tree is all it changes
  */
 export const CodeReadinessDisplay = {
   /**

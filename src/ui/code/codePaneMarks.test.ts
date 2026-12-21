@@ -1,0 +1,155 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
+import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { CodeModel } from "@/core/codeAnalysis/codeModel";
+import {
+  AnalysisManifest,
+  AnalysisStats,
+  CodeAnalysisSchema,
+  SHA256Digest,
+} from "@/core/codeAnalysis/models";
+import { encodeUtf8 } from "@/core/text/utf";
+import { CodeReadinessDisplay } from "@/tools/codeReadinessDisplay";
+import { codeReadinessOf, codeReadinessWords } from "@/tools/toolRowMarks";
+import { headerMark, reviewDetail } from "@/ui/code/CodePane";
+import { CodeNavigatorIcon } from "@/ui/code/codeNavigatorMarks";
+import { CodePaneController } from "@/ui/code/codePaneController";
+
+/**
+ * The marks before the module's name in the navigator's head and before the function's name in
+ * the header over the code.
+ */
+
+/** The page's storage, kept in memory: Node has none of its own. */
+function memoryStorage(): Storage {
+  const held = new Map<string, string>();
+  return {
+    get length() {
+      return held.size;
+    },
+    clear: () => held.clear(),
+    getItem: (key) => held.get(key) ?? null,
+    key: (index) => [...held.keys()][index] ?? null,
+    removeItem: (key) => void held.delete(key),
+    setItem: (key, value) => void held.set(key, value),
+  };
+}
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", memoryStorage());
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const manifest = (reading?: AnalysisManifest["reading"]): AnalysisManifest => ({
+  schema: CodeAnalysisSchema.current,
+  module: { sha256: SHA256Digest.of(teModule()), size: 16, name: "CpuPei", kind: "TE" },
+  recipe: { id: "code-v2-ghidra-12.1.2", exporter: 2, ghidra: "12.1.2", script: "ExportCode.java" },
+  artifact: { sha256: SHA256Digest.of(encodeUtf8("a")), size: 1, mediaType: "application/json" },
+  source: {},
+  analyzedAt: "2026-10-25T15:00:00+00:00",
+  stats: AnalysisStats.make(),
+  ...(reading === undefined ? {} : { reading }),
+});
+
+const artifact = (functions: Record<string, unknown>[]): CodeArtifact =>
+  CodeArtifact.fromData(
+    JSON.stringify({ script_version: 9, program: { image_base: "0x0" }, functions })
+  );
+
+const pane = (shown: AnalysisManifest, code: CodeArtifact): CodePaneController =>
+  new CodePaneController(shown, CodeModel.withModuleBytes(code, teModule()));
+
+const own = artifact([
+  {
+    entry: "0x220",
+    name: "FUN_00000220",
+    review_level: "partial",
+    review_gaps: ["name", "plate"],
+    instructions: [],
+  },
+]);
+
+describe("the module's marks", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheTitleShowsReadinessAndOriginBeforeTheName
+  // @upstream-differs without a window: what the marks say is read from the pane, not their
+  // places, which the stylesheet lays out
+  it("shows how far the review has got and whose code it is before the name", () => {
+    const reviewed = manifest({ rev: 3, origin: { category: "amd", confidence: "inferred" } });
+    const view = pane(reviewed, own);
+    expect(view.moduleMarks.origin).toBe("AMD");
+    expect(view.moduleMarks.readiness).toBe(
+      codeReadinessWords(codeReadinessOf(AnalysisManifest.reviewProgress(reviewed)))
+    );
+
+    // No review: the empty circle, no origin.
+    const plain = pane(manifest(), own);
+    expect(plain.moduleMarks.readiness).toBe(codeReadinessWords("mechanical"));
+    expect(plain.moduleMarks.origin).toBeUndefined();
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheTitleCircleFollowsTheSetting
+  it("takes the circle away while Settings has it switched off, and keeps the origin", () => {
+    const reviewed = manifest({ rev: 3, origin: { category: "amd", confidence: "inferred" } });
+    const view = pane(reviewed, own);
+    const words = codeReadinessWords(codeReadinessOf(AnalysisManifest.reviewProgress(reviewed)));
+    expect(view.moduleMarks.readiness).toBe(words);
+
+    CodeReadinessDisplay.set(false);
+    expect(view.moduleMarks.readiness).toBeUndefined();
+    expect(view.moduleMarks.origin).toBe("AMD");
+    const opened = pane(reviewed, own);
+    expect(opened.moduleMarks.readiness).toBeUndefined();
+
+    CodeReadinessDisplay.set(true);
+    expect(view.moduleMarks.readiness).toBe(words);
+  });
+});
+
+describe("the function's mark in the header", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheHeaderReadsModuleRevisionAndFunction
+  // @upstream-differs the mark and its hover alone: the header's layout is the stylesheet's
+  it("stands before the function's name and says where its review stands", () => {
+    const view = pane(manifest({ rev: 14 }), own);
+    view.selectFunction(0);
+    const fn = view.model.functions[0];
+    if (fn === undefined) throw new Error("no function");
+    const mark = headerMark(view);
+    expect(mark?.marks).toEqual([CodeNavigatorIcon.partialFunction]);
+    expect(mark?.detail).toBe(reviewDetail(fn));
+    expect(mark?.detail).toBe(
+      "Review: partly reviewed — the name is a placeholder, missing plate comment"
+    );
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheLibraryRegistryShowsOnTheBadgeTheHoverAndTheHeader
+  // @upstream-differs the header's half; the list's is in codeNavigatorLibrary.test.ts
+  it("carries the badge of a library function, with what the registry says", () => {
+    const code = artifact([
+      { entry: "0x100", name: "CopyGuid", instructions: [] },
+      { entry: "0x500", name: "OwnWork", review_level: "full", instructions: [] },
+    ]);
+    const linked = code.functions[0];
+    if (linked === undefined) throw new Error("no function");
+    // What the library registry's view sets on a function it holds.
+    code.functions[0] = {
+      ...linked,
+      reviewLevel: "library",
+      libraryKind: "edk2",
+      libraryEntry: { id: "10-a-b", version: 1, codes: [] },
+    } as typeof linked;
+    const view = pane(manifest(), code);
+    const at = view.model.functions.findIndex((fn) => fn.name === "CopyGuid");
+    view.selectFunction(at);
+    const mark = headerMark(view);
+    expect(mark?.marks).toEqual([CodeNavigatorIcon.library("EDK2"), CodeNavigatorIcon.function]);
+    expect(mark?.detail).toBe(
+      "Shared library function. Stored in the library registry, entry version 1"
+    );
+    view.selectFunction(view.model.functions.findIndex((fn) => fn.name === "OwnWork"));
+    expect(headerMark(view)?.marks).toEqual([CodeNavigatorIcon.function]);
+    expect(headerMark(view)?.detail).toBe("Review: fully reviewed");
+  });
+});

@@ -161,8 +161,6 @@ function joinScreen(
  * revision chosen in it. `previous` is the revision this pane replaced when a later one arrived.
  *
  * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeRevisions
- * @upstream-differs a revision is not told downloading from read (`noteRevisionDownload`): the
- * main process fetches what the mirror lacks and does not say when
  */
 function wireCodeRevisions(
   pane: CodePaneController,
@@ -180,6 +178,9 @@ function wireCodeRevisions(
   const recipe = manifest.recipe.id;
   let digests = new Map<number, SHA256Digest>();
   const failedPicks = new Map<number, unknown>();
+  // The dump bar tells a download from this machine's own work.
+  const downloading = (revision: number) => (underWay: boolean) =>
+    pane.noteRevisionDownload(revision, underWay);
   // The records of the last launch, read before anything can write: the pane's own `present`
   // notes the function it opens on, and that note — taken over a map the pane has not been given
   // yet — would run ahead of this read and leave nothing to compare with.
@@ -210,7 +211,8 @@ function wireCodeRevisions(
         return await analyses.revisionCode(
           digest,
           revision,
-          fn === undefined ? undefined : new CodeAddress(fn)
+          fn === undefined ? undefined : new CodeAddress(fn),
+          downloading(revision)
         );
       } catch (error) {
         failedPicks.set(revision, error);
@@ -247,7 +249,7 @@ function wireCodeRevisions(
     const digest = options.find((option) => option.choice.revision === revision)?.artifact;
     if (digest === undefined) return undefined;
     try {
-      return await analyses.revisionCode(digest, revision, fn);
+      return await analyses.revisionCode(digest, revision, fn, downloading(revision));
     } catch {
       return undefined;
     }
@@ -300,7 +302,7 @@ function wireCodeRevisions(
       if (digest !== undefined) {
         const fn = pane.functionToSettle;
         read = await pane.whileReadingRevision(revision, () =>
-          analyses.revisionCode(digest, revision, fn).catch(() => undefined)
+          analyses.revisionCode(digest, revision, fn, downloading(revision)).catch(() => undefined)
         );
       }
       if (pane.readingGeneration !== generation) return;

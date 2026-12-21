@@ -184,9 +184,11 @@ describe("the page's index of code analyses", () => {
       request: (request: { readonly op: string }) =>
         request.op === "index"
           ? Promise.resolve(encodeUtf8("[]"))
-          : request.op === "revisionCode"
-            ? Promise.resolve({ data: encodeUtf8("{ not json"), whole: true, damaged })
-            : Promise.reject(new Error(`not asked here: ${request.op}`)),
+          : request.op === "revisionFetch"
+            ? Promise.resolve(false)
+            : request.op === "revisionCode"
+              ? Promise.resolve({ data: encodeUtf8("{ not json"), whole: true, damaged })
+              : Promise.reject(new Error(`not asked here: ${request.op}`)),
     } as unknown as CodeAnalysisBridge;
     says(true);
     followCodeAnalysisIndex(bridge);
@@ -198,5 +200,52 @@ describe("the page's index of code analyses", () => {
     await expect(
       codeAnalyses().revisionCode(digest, 2, CodeAddress.fromHex("0x10"))
     ).rejects.toThrow(/^The code of revision r2 on the server is damaged\.$/);
+  });
+
+  // @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode
+  it("says a download is under way while the code the mirror lacks is fetched, and only then", async () => {
+    const asked: string[] = [];
+    let lacks = true;
+    let fails = false;
+    const bridge = {
+      request: (request: { readonly op: string; readonly check?: boolean }) => {
+        if (request.op === "index") return Promise.resolve(encodeUtf8("[]"));
+        if (request.op === "revisionFetch") {
+          asked.push(request.check === true ? "check" : "fetch");
+          if (request.check === true) return Promise.resolve(lacks);
+          return fails ? Promise.reject(new Error("not held")) : Promise.resolve(true);
+        }
+        // The library registry the read goes through has nothing to say here.
+        if (request.op !== "revisionCode") return Promise.reject(new Error("none"));
+        asked.push(request.op);
+        return Promise.resolve({
+          data: encodeUtf8(`{"script_version":5,"functions":[]}`),
+          whole: true,
+          damaged: "damaged",
+        });
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    const digest = SHA256Digest.of(encodeUtf8("a"));
+    const told = (underWay: boolean) => asked.push(underWay ? "downloading" : "downloaded");
+    await codeAnalyses().revisionCode(digest, 2, undefined, told);
+    expect(asked).toEqual(["check", "downloading", "fetch", "downloaded", "revisionCode"]);
+
+    // Held already: no download is said.
+    asked.length = 0;
+    lacks = false;
+    await codeAnalyses().revisionCode(digest, 2, undefined, told);
+    expect(asked).toEqual(["check", "revisionCode"]);
+
+    // A fetch that fails ends the download too, and the read fails with it.
+    asked.length = 0;
+    lacks = true;
+    fails = true;
+    await expect(codeAnalyses().revisionCode(digest, 2, undefined, told)).rejects.toThrow(
+      "not held"
+    );
+    expect(asked).toEqual(["check", "downloading", "fetch", "downloaded"]);
   });
 });
