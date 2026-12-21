@@ -97,6 +97,8 @@ function shell(
         return CodeArtifact.fromData(encodeUtf8(text));
       }),
     functions: () => Promise.reject(new Error("not asked")),
+    reviewHistory: () => Promise.resolve(undefined),
+    revisionCode: () => Promise.reject(new Error("not asked")),
     restore: () => Promise.reject(new Error("not asked")),
     guidRegistry: () => Promise.resolve(GuidRegistry.make()),
     registerPins: () => Promise.resolve(new Map()),

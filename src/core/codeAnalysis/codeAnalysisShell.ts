@@ -16,7 +16,7 @@ import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
-import { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
+import { AnalysisManifest, ReviewHistory, SHA256Digest } from "@/core/codeAnalysis/models";
 import { RemoteStoreFailure, type StoreTransport } from "@/core/codeAnalysis/remoteStore";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, type StoreCodec } from "@/core/codeAnalysis/storeCodec";
@@ -187,6 +187,23 @@ export type CodeAnalysisRequest =
   | { readonly op: "codeIndexNodes"; readonly record: string }
   /** Functions' usages by the objects' names (hex): a JSON object of each name's part. */
   | { readonly op: "usageParts"; readonly names: readonly string[] }
+  /**
+   * A module's review history (hex digest), as the store writes it, or `null` where it has none:
+   * the revisions a Code panel's dump bar offers to compare with (G141).
+   */
+  | { readonly op: "reviewHistory"; readonly module: string }
+  /**
+   * A revision's code (`digest`, hex) for one function (`entry`, hex), or whole when left out: the
+   * text and whether it is the whole object, which the page cuts to the function. A failure is told
+   * in the words the Code panel's dump bar says it in (`CodeAnalysisLocation.revisionProblem`),
+   * or as `ANALYSIS_UNREACHABLE` for a server that could not be reached.
+   */
+  | {
+      readonly op: "revisionCode";
+      readonly digest: string;
+      readonly revision: number;
+      readonly entry?: string;
+    }
   /**
    * The language the page draws in (`AppLanguage`): the reasons the client gives are said in it
    * from now on, and the state is told again in it.
@@ -656,6 +673,56 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         } catch (error) {
           if (error instanceof RequestRefused) throw error;
           throw new RequestRefused(indexProblemWords(error));
+        }
+      }
+      case "reviewHistory": {
+        // The revisions a Code panel's dump bar offers (G141). Upstream works out a local store's
+        // changed functions first (`backfillChangedFunctions`); a mirror's are the server's.
+        const module = digestOf(given.module);
+        const mirror = await store();
+        if (mirror === undefined) return encodeUtf8("null");
+        const history = await mirror.reviewHistory(module);
+        return encodeUtf8(
+          history === undefined ? "null" : swiftJSONString(ReviewHistory.encode(history))
+        );
+      }
+      case "revisionCode": {
+        // A revision's code, for the comparison a Code panel draws (G141).
+        const digest = digestOf(given.digest);
+        const revision = given.revision;
+        if (typeof revision !== "number" || !Number.isInteger(revision)) {
+          throw new RequestRefused("Not a revision.");
+        }
+        let entry: CodeAddress | undefined;
+        if (given.entry !== undefined) {
+          entry = typeof given.entry === "string" ? CodeAddress.fromHex(given.entry) : undefined;
+          if (entry === undefined) throw new RequestRefused("Not an address.");
+        }
+        // The two refusals above are the request's own, which a page never sends malformed:
+        // upstream's revision and function are typed. Everything after is said in the words the
+        // Code panel's dump bar shows (`revisionProblem`); a connection that failed is told as
+        // such, which the panel leaves to the cloud.
+        const onServer = location.remote !== undefined;
+        const problem = (error: unknown): RequestRefused =>
+          new RequestRefused(
+            CodeAnalysisLocation.revisionProblem(revision, error, onServer) ?? ANALYSIS_UNREACHABLE
+          );
+        // What the page says when the text it is given does not decode: the object is damaged, as
+        // upstream's store says of an artifact it cannot decode.
+        const damaged = problem(new Error("damaged")).message;
+        const mirror = await store();
+        // No copy read yet: upstream's store, opened without creating it, holds no such object.
+        if (mirror === undefined) {
+          throw problem(new CodeAnalysisError({ kind: "objectMissing", text: digest.hex }));
+        }
+        try {
+          if (await mirror.mustFetch(digest, entry)) await mirror.fetch(digest, entry);
+          if (entry === undefined) {
+            return { data: await mirror.object(digest), whole: true, damaged };
+          }
+          return { ...(await mirror.artifactFunctionData(digest, entry)), damaged };
+        } catch (error) {
+          throw problem(error);
         }
       }
       case "restoreCode": {

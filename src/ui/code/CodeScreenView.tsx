@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { analysisLoadProblem } from "@/core/codeAnalysis/codeAnalysisShell";
-import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { CodeAddress, type CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
-import type { AnalysisManifest } from "@/core/codeAnalysis/models";
+import type { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 import { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
+import { L } from "@/core/localization/localization";
 import type { CodeScreenState } from "@/core/workspace/workspace";
 import { ECRuntimeLayout } from "@/firmware/ecRuntimeData/ecRuntimeData";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
@@ -23,7 +24,8 @@ import { publishZones } from "@/state/zoneStore";
 import { codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { CodePane } from "@/ui/code/CodePane";
 import { keptFunctionOrder, keptOnlyOpenWay } from "@/ui/code/codeNavigatorSettings";
-import { CodePaneController } from "@/ui/code/codePaneController";
+import { CodePaneController, type RevisionChoice } from "@/ui/code/codePaneController";
+import { revisionDescription, revisions } from "@/ui/code/codeStoreRevisions";
 
 /**
  * The zone a function's bytes make in the dump: the dump's main one.
@@ -92,6 +94,8 @@ export function paneFor(
   // A step through a name's occurrences that went round shows the plate a wrapped search shows.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
   pane.onWrapOccurrences = (forward) => showWrapNotice(forward ? "forward" : "backward");
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#presentCodeScreen
+  if (screen.comparisons !== undefined) pane.restoreComparisons(screen.comparisons);
   pane.present(screen.kept);
   joinScreen(screen, pane);
   // The module's description, read after the pane is drawn; a screen opened afresh opens on it.
@@ -116,10 +120,13 @@ export function paneFor(
  * code index — what a pane is given for each reading it draws.
  *
  * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeRevisions
- * @upstream-differs the store's half of the seam for the reading alone: the revisions the bar
- * offers and the New marks are the code diff's and the marks' (8h2, 8h3)
+ * @upstream-differs the New marks are 8h3's
  */
-function joinScreen(screen: CodeScreen, pane: CodePaneController): void {
+function joinScreen(
+  screen: CodeScreen,
+  pane: CodePaneController,
+  previous?: { readonly revision: number; readonly artifact: CodeArtifact }
+): void {
   panes.set(screen, pane);
   // The module's dependency expression, for the Interfaces tab: the one the screen opened with,
   // or one an opening from the tree gives it later.
@@ -142,6 +149,110 @@ function joinScreen(screen: CodeScreen, pane: CodePaneController): void {
   readCodeScreenFrom(screen, () => pane.record());
   // The reading's code index, which the store made: read as soon as the reading is open.
   pane.indexSource = codeAnalyses().codeIndex;
+  wireCodeRevisions(pane, previous);
+}
+
+/**
+ * The dump bar's revision picker: the module's history read from the store, and the code of the
+ * revision chosen in it. `previous` is the revision this pane replaced when a later one arrived.
+ *
+ * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeRevisions
+ * @upstream-differs the New marks (`onReadRevision`, the seen records) are 8h3's; a revision is
+ * not told downloading from read (`noteRevisionDownload`): the main process fetches what the
+ * mirror lacks and does not say when
+ */
+function wireCodeRevisions(
+  pane: CodePaneController,
+  given?: { readonly revision: number; readonly artifact: CodeArtifact }
+): void {
+  // An artifact shown from its index holds no code to compare with: that revision is read from
+  // the store like any other.
+  const previous = given?.artifact.functions.some((fn) => CodeFunction.codeIsPending(fn))
+    ? undefined
+    : given;
+  const manifest = pane.manifest;
+  const generation = pane.readingGeneration;
+  const analyses = codeAnalyses();
+  let digests = new Map<number, SHA256Digest>();
+  const failedPicks = new Map<number, unknown>();
+  pane.onChooseRevision = (revision) => {
+    // The function it was picked for: the code may take long enough to read that the reader has
+    // moved on.
+    const fn = pane.openFunctionEntry;
+    if (revision === undefined) {
+      pane.setComparisonRevision(undefined, undefined, true, fn);
+      return;
+    }
+    if (previous !== undefined && previous.revision === revision) {
+      pane.setComparisonRevision(revision, previous.artifact, true, fn);
+      return;
+    }
+    const digest = digests.get(revision);
+    if (digest === undefined) {
+      pane.setComparisonRevision(undefined, undefined, true, fn);
+      return;
+    }
+    void pane.compareWithPickedRevision(revision, async () => {
+      try {
+        return await analyses.revisionCode(
+          digest,
+          revision,
+          fn === undefined ? undefined : new CodeAddress(fn)
+        );
+      } catch (error) {
+        failedPicks.set(revision, error);
+        return undefined;
+      }
+    });
+  };
+  // What a store answered stays in the dump bar; a connection that failed answered nothing, and
+  // the cloud shows it.
+  pane.onRevisionUnreadable = (revision) => {
+    if (!failedPicks.has(revision)) return;
+    const failure = failedPicks.get(revision);
+    failedPicks.delete(revision);
+    const words = analysisLoadProblem(failure);
+    if (words !== undefined) pane.showRevisionProblem(words);
+  };
+  const history = pane.whileWorking(L("Reading the module's revisions…"), () =>
+    revisions(manifest, analyses)
+  );
+  // The description at a revision, for the description's comparison: "" for a revision that had
+  // none.
+  pane.onReadDescription = async (revision) => {
+    const descriptions = (await history).descriptions;
+    if (!descriptions.has(revision)) return undefined;
+    const digest = descriptions.get(revision);
+    if (digest === undefined) return "";
+    return revisionDescription(digest, analyses);
+  };
+  void history.then((loaded) => {
+    if (pane.readingGeneration !== generation) return;
+    const options = loaded.options;
+    digests = new Map();
+    for (const option of options) {
+      if (!digests.has(option.choice.revision)) {
+        digests.set(option.choice.revision, option.artifact);
+      }
+    }
+    const choices: RevisionChoice[] = options.map((option) => option.choice);
+    if (previous !== undefined) {
+      const at = choices.findIndex((choice) => choice.revision === previous.revision);
+      const found = choices[at];
+      if (found !== undefined) choices[at] = { ...found, hasCode: true };
+      else
+        choices.unshift({
+          revision: previous.revision,
+          title: `r${previous.revision}`,
+          hasCode: true,
+        });
+    }
+    pane.setRevisionChoices(choices, manifest.reading?.rev, {
+      knowsRevisions: loaded.hasHistory,
+      currentChanged: loaded.currentChanged,
+      currentChangedDescription: loaded.currentChangedDescription,
+    });
+  });
 }
 
 /**
@@ -238,8 +349,8 @@ const isTabPane = (pane: PaneId): boolean => pane === "a" || pane === "b";
  *
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen
- * @upstream-differs the New marks a later revision of the same reading puts up, and the
- * comparison with the revision it replaced, are 8h3's and 8h2's; the notes on the code are G142's
+ * @upstream-differs the New marks a later revision of the same reading puts up are 8h3's; the
+ * notes on the code are G142's
  */
 function redrawCodeScreen(
   pane: PaneId,
@@ -254,15 +365,31 @@ function redrawCodeScreen(
     artifact,
     kept,
     dependencies: codeScreenDependencies(shown),
+    // What the screen holds as it stands now, not as it stood when the store was asked.
+    comparisons: new Map(controller.keptComparisons),
   };
+  // A later revision of the same reading: the pane drawn next compares with the one it replaced.
+  // Another recipe is a different reading, not a revision.
+  const before = shown.manifest.reading?.rev;
+  const now = manifest.reading?.rev;
+  const previous =
+    shown.manifest.recipe.id === manifest.recipe.id &&
+    before !== undefined &&
+    now !== undefined &&
+    now > before
+      ? { revision: before, artifact: controller.model.artifact }
+      : undefined;
   controller.adoptReading(
     manifest,
     CodeModel.withModuleBytes(artifact, controller.model.moduleBytes)
   );
   controller.loadModuleDescription(moduleDescription);
   loadRecords(controller);
-  joinScreen(next, controller);
+  joinScreen(next, controller, previous);
   setPaneCode(pane, { kind: "screen", screen: next });
+  // The comparisons go first: the function the place opens on is compared as it was left
+  // (`presentCodeScreen`).
+  controller.restoreComparisons(next.comparisons ?? new Map());
   controller.present(next.kept);
   controller.focusSelectedFunction();
 }

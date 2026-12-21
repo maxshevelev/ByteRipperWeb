@@ -24,7 +24,7 @@ import {
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.goChosen
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.descriptionText
  * @upstream-differs a React component over the shared `ToolPanelPopover`, rendered by the pane
- * while it is open; the review's mark before the name comes with the navigator's marks (8h)
+ * while it is open; the review's mark before the name comes with the navigator's marks (G141)
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.usagesChosen
  */
 // help: panel.code.function-popover

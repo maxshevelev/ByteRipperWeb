@@ -17,7 +17,7 @@ import {
 } from "@/core/codeAnalysis/codeExplanation";
 import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeLocation, placeText } from "@/core/codeAnalysis/codeLocation";
-import type { CodeModel, ModuleRange } from "@/core/codeAnalysis/codeModel";
+import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
 import { type CodeNode, CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import {
   type CodeLink,
@@ -39,6 +39,7 @@ import {
 } from "@/core/codeAnalysis/codeUsages";
 import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
+import { LineDiff } from "@/core/codeAnalysis/lineDiff";
 import type { AnalysisManifest, ModuleOrigin } from "@/core/codeAnalysis/models";
 import type { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
 import type { FindRange, SearchDirection } from "@/core/find/findContent";
@@ -60,6 +61,7 @@ import { mostRecentCodeQuery, recordCodeQuery } from "@/state/codeFindHistory";
 import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
 import { DependencyOutline } from "@/tools/dependencyOutline";
 import { CodeDescription, type DescriptionRange } from "@/ui/code/codeDescription";
+import { type CodeDiffLine, type CodeDiffToken, CodeDiffView } from "@/ui/code/codeDiff";
 import { CodeInterfacesOutline, type InterfacesGroup } from "@/ui/code/codeInterfacesOutline";
 import {
   CodeNavigationHistory,
@@ -207,7 +209,9 @@ export interface CodePlace {
 export type CodeFlash =
   | { readonly kind: "row"; readonly row: number; readonly serial: number }
   | { readonly kind: "c"; readonly range: CRange; readonly serial: number }
-  | { readonly kind: "description"; readonly range: CRange; readonly serial: number };
+  | { readonly kind: "description"; readonly range: CRange; readonly serial: number }
+  /** A range of the diff's text, while the C is compared with a revision. */
+  | { readonly kind: "diff"; readonly range: CRange; readonly serial: number };
 
 /**
  * The C as the pane shows it: the function's code and its tokens, or the words that stand in for
@@ -257,6 +261,8 @@ export type CodePopover =
   | {
       readonly kind: "explanation";
       readonly explanation: CodeExplanation;
+      /** The earlier revision's model a name of the diff is explained from; this one's for none. */
+      readonly read?: CodeModel | undefined;
       readonly at: CodePopoverPlace;
       readonly serial: number;
     }
@@ -270,6 +276,8 @@ export type CodePopover =
 /** Where a popover hangs: a range of the C, or a range of a listing row. */
 export type CodePopoverPlace =
   | { readonly side: "c"; readonly range: CRange }
+  /** A range of the diff's text, while the C is compared with a revision. */
+  | { readonly side: "diff"; readonly range: CRange }
   | { readonly side: "listing"; readonly line: number; readonly range: CRange };
 
 /**
@@ -281,6 +289,99 @@ export type CodePopoverPlace =
 export interface CodeOccurrence {
   readonly row?: number | undefined;
   readonly range: CRange;
+}
+
+/**
+ * A revision the dump bar's picker offers: its number, its title, whether the store has its code,
+ * the functions whose C it changed and whether it changed the description — undefined when nobody
+ * knows.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.RevisionChoice
+ */
+export interface RevisionChoice {
+  readonly revision: number;
+  readonly title: string;
+  readonly hasCode: boolean;
+  readonly changed?: ReadonlySet<bigint> | undefined;
+  readonly changedDescription?: boolean | undefined;
+}
+
+/**
+ * What a function is compared with, once it has been settled for it: the reader reset it, or a
+ * revision with its code — read for that function alone when `readFor` names it.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.FunctionComparison
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.NewMark.Baseline
+ * @upstream-differs the baseline always holds its code: one named by its revision alone is a New
+ * mark's, which are 8h3's
+ */
+export type FunctionComparison =
+  | { readonly kind: "noComparison" }
+  | {
+      readonly kind: "against";
+      readonly baseline: {
+        readonly revision: number;
+        readonly artifact: CodeArtifact;
+        readonly readFor: bigint | undefined;
+      };
+    };
+
+/** An item of the dump bar's picker, as the bar draws it. */
+export interface RevisionMenuChoice {
+  readonly title: string;
+  readonly tag: number;
+  readonly isEnabled: boolean;
+  /** The first revision, under "No comparison" and a separator. */
+  readonly startsGroup: boolean;
+}
+
+/** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.noComparisonTag */
+export const NO_COMPARISON = -1;
+
+/**
+ * A read of a revision's code for one function.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.RevisionRead
+ */
+function revisionReadKey(revision: number, fn: bigint): string {
+  return `${revision}:${fn}`;
+}
+
+/**
+ * The starts of a text's lines, as UTF-16 offsets; a closing newline starts no line.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.lines
+ */
+function diffLineStarts(text: string): number[] {
+  const starts = [0];
+  for (let offset = 0; offset < text.length; offset++) {
+    if (text.charCodeAt(offset) === 0x0a) starts.push(offset + 1);
+  }
+  if (text.endsWith("\n")) starts.pop();
+  return starts;
+}
+
+/**
+ * A function's tokens, by the line each begins on.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.tokensByLine
+ */
+function tokensByLine(tokens: readonly CodeToken[], starts: readonly number[]): CodeToken[][] {
+  const byLine: CodeToken[][] = starts.map(() => []);
+  for (const token of tokens) {
+    // The last line starting at or before the token, as `lastIndex(where:)` finds it; the starts
+    // ascend, so a binary search finds the same line.
+    let low = 0;
+    let high = starts.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if ((starts[middle] ?? 0) <= token.start) low = middle + 1;
+      else high = middle;
+    }
+    const line = low - 1;
+    if (line >= 0) byLine[line]?.push(token);
+  }
+  return byLine;
 }
 
 /**
@@ -539,6 +640,10 @@ export class CodePaneController {
   }
 
   private changed(): void {
+    // The C side follows the comparison: the diff where the revisions differ, the code where they
+    // do not (`applyMode`, `drawSelection`). Drawn again only when the function or the revision
+    // changed (`drawnDiff`).
+    this.refreshDiffVisibility();
     this.followHighlight();
     this.findTextMayHaveChanged();
     this.version += 1;
@@ -649,8 +754,7 @@ export class CodePaneController {
    * keeping what the reader had open by entry, and dropping what was drawn or read for the old.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.adoptReading
-   * @upstream-differs the revisions' comparisons and the New marks are the code diff's and the
-   * marks' (8h2, 8h3): the description's comparison and its mark among them
+   * @upstream-differs the New marks are 8h3's, and so is the description's mark
    */
   adoptReading(manifest: AnalysisManifest, model: CodeModel): void {
     this.readingGeneration += 1;
@@ -674,6 +778,34 @@ export class CodePaneController {
     this.cSelection = undefined;
     this.lastFlash = undefined;
     this.readingForInterfaces = false;
+    // The revisions and what the code was compared with.
+    this.revisionBaseline = undefined;
+    this.baselineReadFor = undefined;
+    this.drawnDiff = undefined;
+    this.diffFunction = undefined;
+    this.diffBaselineModel = undefined;
+    this.diffBaselineIndex = undefined;
+    this.revisionHasChanges = false;
+    this.revisionChoices = [];
+    this.changedByCurrentRevision = undefined;
+    this.hasRevisionHistory = false;
+    this.comparisonRevision = undefined;
+    this.functionComparisons = new Map();
+    this.picksBeingRead = new Map();
+    this.barProblems = new Map();
+    this.unreadableFunction = undefined;
+    this.readRevisions = new Map();
+    this.readOrder = [];
+    // The reader's chosen comparison of the description stays: it names a revision, which
+    // outlives the reading, and is drawn again over the new text when it arrives
+    // (`setModuleDescription`). The text drawn against it goes, else the next revision's text is
+    // drawn as a diff against a comparison the bar no longer shows.
+    this.descriptionRead = undefined;
+    this.descriptionBaseline = undefined;
+    this.description.compare(undefined);
+    this.descriptionReads = new Map();
+    this.descriptionBeingRead = undefined;
+    this.descriptionChangedByCurrentRevision = undefined;
     // What the dump bar said of the reading before.
     this.analysisProblem = undefined;
     // Whatever was under way was for the reading before.
@@ -757,12 +889,12 @@ export class CodePaneController {
    * app reads it from the store after the pane is made, so the code is never kept waiting for it.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setModuleDescription
-   * @upstream-differs no comparison with a revision to draw it against (8h), and no scroll waiting
-   * for the text: a history carried from another pane (`adoptHistory`), which leaves one, is not
-   * ported
+   * @upstream-differs no scroll waiting for the text: a history carried from another pane
+   * (`adoptHistory`), which leaves one, is not ported
    */
   setModuleDescription(markdown: string | undefined): void {
     this.description.show(markdown);
+    if (this.descriptionChoice !== undefined) this.applyDescriptionComparison();
     this.findTextMayHaveChanged();
     this.searchDescriptionAgainIfChanged();
     this.hasDescription = (markdown ?? "").trim() !== "";
@@ -813,12 +945,13 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showDescription
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.applyMode
-   * @upstream-differs no New mark to take and no comparison to draw on the way in or out (8h)
+   * @upstream-differs no New mark to take on the way in or out: the marks are 8h3's
    */
   // help: panel.code.description
   showDescription(shows: boolean): void {
     if (shows === this.showsDescription) return;
     this.showsDescription = shows;
+    if (shows) this.applyDescriptionComparison();
     // The occurrences counted are the code's.
     this.currentOccurrence = undefined;
     // The description's flash was shown once; drawn again, the description does not replay it.
@@ -1511,7 +1644,6 @@ export class CodePaneController {
    * instruction holds selects its bytes.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.openInterfaceAddress
-   * @upstream-differs no revision comparison to select the statement in: the diff comes with 8h
    */
   openInterfaceAddress(recorded: CodeAddress): void {
     const address = this.interfaceInstruction(recorded);
@@ -1541,6 +1673,20 @@ export class CodePaneController {
       if (moved) this.cSelection = undefined;
       this.readSelectedFunction();
     });
+    // A comparison on screen in place of the C: the statement is selected and flashed in the
+    // current revision's side of it.
+    this.refreshDiffVisibility();
+    if (this.showsRevisionDiff) {
+      const range = this.statementInC(address);
+      const shown = range === undefined ? undefined : this.diffRange(range);
+      if (shown !== undefined) {
+        this.diffView.select(shown);
+        this.lastFlash = { kind: "diff", range: shown, serial: ++this.flashes };
+      }
+      this.notifyInstruction();
+      this.changed();
+      return;
+    }
     // The arrival's flash marks the statement too, not the function's name, which it marks for an
     // instruction the C does not place.
     const range = this.statementInC(address);
@@ -1910,6 +2056,8 @@ export class CodePaneController {
     this.state.reveal(index);
     this.state.selectFunction(index);
     this.cSelection = undefined;
+    // What the function was left compared with comes back with it.
+    this.applyOpenComparison(index);
     if (notify) this.focusFunction(index);
     this.readSelectedFunction();
     this.changed();
@@ -2392,6 +2540,12 @@ export class CodePaneController {
   /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.restoreTopLines */
   restoreTopLines(lines: Readonly<Record<string, number>>): void {
     this.topLines = { ...lines };
+    // The comparison on screen is read from the line restored; the C reads its own through
+    // `topLineOfShownFunction`.
+    const line = this.selectedFunction && lines[this.selectedFunction.entry.description];
+    if (this.showsC && line !== undefined && this.showsRevisionDiff) {
+      this.diffView.scrollToNewLine(line);
+    }
     this.changed();
   }
 
@@ -2629,11 +2783,11 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.shownProblem
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateProblemLine
-   * @upstream-differs the analysis's and the index's problems: the revisions' come with the code
-   * diff (8h2)
    */
   get shownProblem(): string | undefined {
-    return this.workLineUp ? undefined : (this.analysisProblem ?? this.indexProblem);
+    return this.workLineUp
+      ? undefined
+      : (this.barProblems.get(this.openFunctionEntry) ?? this.analysisProblem ?? this.indexProblem);
   }
 
   /**
@@ -2808,7 +2962,7 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Index.swift#CodePaneView.takeIndex
    * @upstream-differs no New on the nodes a revision changed, and no group in the header: they
-   * come with the revisions (8h) and the groups (G141)
+   * come with the New marks (8h3) and the groups (G141)
    */
   takeIndex(record: CodeIndexRecord, nodes: CodeNodes, usages: CodeUsages): void {
     // Back and Forward name a node by its number in the list it was chosen from: the new list may
@@ -2902,6 +3056,1190 @@ export class CodePaneController {
     );
   }
 
+  // MARK: - The comparison with a revision
+
+  /**
+   * The C of the function against the same function in a revision, as the diff draws it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.diffView
+   */
+  readonly diffView = new CodeDiffView();
+  /**
+   * The code of the revision compared with: what the diff compares the code against, undefined
+   * while there is none.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.revisionBaseline
+   */
+  private revisionBaseline: CodeArtifact | undefined;
+  /**
+   * The function `revisionBaseline` holds the code of, when it was read for one; undefined when
+   * it holds them all.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.baselineReadFor
+   */
+  private baselineReadFor: bigint | undefined;
+  /**
+   * What the diff on screen was drawn from, so a redraw is made only when the function or the
+   * revision changed.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawnDiff
+   */
+  private drawnDiff: { readonly function: number; readonly revision: number } | undefined;
+  /**
+   * The function whose diff the view holds. Kept when `drawnDiff` is dropped for another
+   * comparison: the same function redrawn keeps the reader's place, another function's is read
+   * from the line that function was left at.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.diffFunction
+   */
+  private diffFunction: number | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.revisionCount */
+  private revisionCount = 0;
+  /**
+   * The revision's model, for the tokens and explanations of removed lines.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.diffBaselineModel
+   */
+  diffBaselineModel: CodeModel | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.diffBaselineIndex */
+  private diffBaselineIndex: number | undefined;
+  /**
+   * Whether the two revisions' C differs for the function on screen: the diff is shown only when
+   * it does.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.revisionHasChanges
+   */
+  revisionHasChanges = false;
+  /**
+   * The C against a revision, while one is compared against, the C side is the one on screen and
+   * the two revisions' C differs there: a function the revision did not change is shown as the
+   * code, not as a diff of nothing.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showsRevisionDiff
+   */
+  showsRevisionDiff = false;
+  /**
+   * What the picker offers; empty until the app has read the module's history.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.revisionChoices
+   */
+  private revisionChoices: RevisionChoice[] = [];
+  /**
+   * The functions the revision on screen changed; undefined when nobody knows.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.changedByCurrentRevision
+   */
+  private changedByCurrentRevision: ReadonlySet<bigint> | undefined;
+  /**
+   * Whether the module has a history at all, so the bar holds its place while nothing in it is
+   * comparable yet.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.hasRevisionHistory
+   */
+  private hasRevisionHistory = false;
+  /**
+   * The revision the diff compares against; undefined for none.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.comparisonRevision
+   */
+  comparisonRevision: number | undefined;
+  /**
+   * What each function was left compared with: what the reader picked in the bar for it. A
+   * function not listed here is not compared. The panel's, and gone with the session: nothing
+   * writes it to a workspace.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.functionComparisons
+   * @upstream-differs no New mark's comparison kept when the function is left: the marks are
+   * 8h3's
+   */
+  private functionComparisons = new Map<bigint, FunctionComparison>();
+  /**
+   * The last pick in the bar each function is still waiting on the code of. A later pick for the
+   * function replaces it, so what comes last from the store cannot overwrite what the reader chose
+   * last.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.picksBeingRead
+   */
+  private picksBeingRead = new Map<bigint | undefined, number>();
+  /**
+   * What a read the reader asked for answered, for the function it was asked for. It stays until
+   * they pick again.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.barProblems
+   */
+  private barProblems = new Map<bigint | undefined, string>();
+  /**
+   * The function the last `onRevisionUnreadable` was about: the reader may have moved on since
+   * asking.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.unreadableFunction
+   */
+  private unreadableFunction: bigint | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.readRevisions */
+  private readRevisions = new Map<string, CodeArtifact>();
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.readOrder */
+  private readOrder: string[] = [];
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.readsKept */
+  private static readonly readsKept = 8;
+  /**
+   * The bar's metalabel: the revision on screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.compareLabel
+   */
+  compareLabelText = "";
+  /**
+   * The app asks for a revision when the reader picks one — the artifact is loaded off the pane's
+   * hands — and for none when Reset is pressed.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onChooseRevision
+   */
+  onChooseRevision: ((revision: number | undefined) => void) | undefined;
+  /**
+   * The code of a revision the reader picked could not be read. The comparison stays as it was;
+   * the app says why, with `showRevisionProblem`.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onRevisionUnreadable
+   */
+  onRevisionUnreadable: ((revision: number) => void) | undefined;
+
+  /**
+   * Whether the pane has a revision to compare the code against.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.canShowRevisionDiff
+   */
+  get canShowRevisionDiff(): boolean {
+    return this.revisionBaseline !== undefined;
+  }
+
+  /**
+   * Whether the dump bar shows the comparison — the metalabel, the arrows, the picker and Reset:
+   * only when the app found a history to offer.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.comparisonIsShown
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.layOutComparison
+   */
+  get comparisonIsShown(): boolean {
+    return this.hasRevisionHistory;
+  }
+
+  /**
+   * Where the diff shows a range of the current revision's C.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.diffRange
+   */
+  diffRange(range: CRange): CRange | undefined {
+    const start = this.diffView.rangeOfC(range.start, 0, true);
+    const end = this.diffView.rangeOfC(range.start + range.length, 0, true);
+    if (start === undefined || end === undefined || end.start < start.start) return undefined;
+    return { start: start.start, length: end.start - start.start };
+  }
+
+  /**
+   * The function on screen, by the entry that outlives a revision.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.openFunctionEntry
+   */
+  get openFunctionEntry(): bigint | undefined {
+    const index = this.state.function;
+    return index === undefined ? undefined : this.model.functions[index]?.entry.value;
+  }
+
+  /**
+   * The revision the bar shows as compared with: the description's while it is on screen, the
+   * function's otherwise.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.barRevision
+   */
+  get barRevision(): number | undefined {
+    return this.showsDescription ? this.descriptionBaseline?.revision : this.comparisonRevision;
+  }
+
+  /**
+   * What the dump bar's picker offers and which revision is on screen: the app reads the module's
+   * history and says so here. With nothing to offer the whole comparison stays out of the bar.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setRevisionChoices
+   */
+  setRevisionChoices(
+    choices: readonly RevisionChoice[],
+    current: number | undefined,
+    options: {
+      readonly knowsRevisions?: boolean;
+      readonly currentChanged?: ReadonlySet<bigint> | undefined;
+      readonly currentChangedDescription?: boolean | undefined;
+    } = {}
+  ): void {
+    this.revisionChoices = [...choices];
+    this.changedByCurrentRevision = options.currentChanged;
+    this.descriptionChangedByCurrentRevision = options.currentChangedDescription;
+    this.hasRevisionHistory = options.knowsRevisions === true || choices.length > 0;
+    this.compareLabelText =
+      current === undefined ? L("This revision") : L("This revision (r%1$@)", String(current));
+    // A comparison put up before the list arrived keeps its place in the bar.
+    this.keepComparisonChoice();
+    this.changed();
+  }
+
+  /**
+   * The revision the diff compares against, its code loaded by the app; undefined clears the
+   * comparison. `pinned` is the reader's pick in the bar, which that function keeps until another
+   * pick or Reset. `fn` is the function it was picked for, when the code took long enough to read
+   * that the reader may have moved on; the open one when undefined. `readFor`: the one function
+   * `artifact` holds the code of, when it was read for that function alone.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setComparisonRevision
+   */
+  setComparisonRevision(
+    revision: number | undefined,
+    artifact: CodeArtifact | undefined,
+    pinned = false,
+    fn?: bigint,
+    readFor?: bigint
+  ): void {
+    const entry = fn ?? this.openFunctionEntry;
+    if (pinned) {
+      const pick = this.picksBeingRead.get(entry);
+      if (pick !== undefined) {
+        this.picksBeingRead.delete(entry);
+        this.endWork(pick);
+      }
+    }
+    if (pinned && entry !== undefined) {
+      this.functionComparisons.set(
+        entry,
+        revision !== undefined && artifact !== undefined
+          ? { kind: "against", baseline: { revision, artifact, readFor } }
+          : { kind: "noComparison" }
+      );
+      if (entry !== this.openFunctionEntry) return;
+    }
+    this.comparisonRevision = artifact === undefined ? undefined : revision;
+    this.revisionBaseline = artifact;
+    this.baselineReadFor = artifact === undefined ? undefined : readFor;
+    this.revisionCount += 1;
+    this.drawnDiff = undefined;
+    this.keepComparisonChoice();
+    this.refreshDiffVisibility();
+    this.changed();
+  }
+
+  /**
+   * The reader's pick in the bar, for the function on screen, whose code has to be read first, by
+   * `read`, for that function alone. It may take long: the reader may move on to another
+   * function, which keeps the pick, or pick again, which replaces it. A read this pane still holds
+   * is not made again.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.compareWithPickedRevision
+   */
+  // help: panel.code.diff
+  async compareWithPickedRevision(
+    revision: number,
+    read: () => Promise<CodeArtifact | undefined>
+  ): Promise<void> {
+    const fn = this.openFunctionEntry;
+    this.barProblems.delete(fn);
+    if (fn !== undefined) {
+      const held = this.readRevisions.get(revisionReadKey(revision, fn));
+      if (held !== undefined) {
+        this.setComparisonRevision(revision, held, true, fn, fn);
+        return;
+      }
+    }
+    const replaced = this.picksBeingRead.get(fn);
+    if (replaced !== undefined) this.endWork(replaced);
+    const pick = this.beginRevisionWork(revision);
+    this.picksBeingRead.set(fn, pick);
+    this.changed();
+    const generation = this.readingGeneration;
+    let artifact: CodeArtifact | undefined;
+    try {
+      artifact = await read();
+    } catch {
+      artifact = undefined;
+    }
+    if (
+      this.disposed ||
+      this.readingGeneration !== generation ||
+      this.picksBeingRead.get(fn) !== pick
+    ) {
+      return;
+    }
+    this.picksBeingRead.delete(fn);
+    this.endWork(pick);
+    if (artifact !== undefined) {
+      if (fn !== undefined) this.keepRead(artifact, revision, fn);
+      this.setComparisonRevision(revision, artifact, true, fn, fn);
+    } else {
+      this.unreadableFunction = fn;
+      this.onRevisionUnreadable?.(revision);
+      this.changed();
+    }
+  }
+
+  /**
+   * Says in the dump bar, until the reader picks again, why the revision `onRevisionUnreadable`
+   * just reported did not come.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showRevisionProblem
+   */
+  showRevisionProblem(words: string): void {
+    this.barProblems.set(this.unreadableFunction, words);
+    this.changed();
+  }
+
+  /**
+   * Names a long read in the dump bar for as long as `body` takes.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.whileWorking
+   */
+  async whileWorking<T>(words: string, body: () => Promise<T>): Promise<T> {
+    const work = this.beginWork(words);
+    try {
+      return await body();
+    } finally {
+      this.endWork(work);
+    }
+  }
+
+  /**
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.beginRevisionWork
+   * @upstream-differs a read is named as a read: the main process fetches what the mirror lacks,
+   * and does not say when it downloads (`noteRevisionDownload`)
+   */
+  private beginRevisionWork(revision: number): number {
+    return this.beginWork(L("Reading revision r%1$@…", String(revision)));
+  }
+
+  /**
+   * Keeps the reads made last. Each holds one function's code and the tables of its revision, so
+   * they are not all held.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.keepRead
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.RevisionRead
+   */
+  private keepRead(read: CodeArtifact, revision: number, fn: bigint): void {
+    const key = revisionReadKey(revision, fn);
+    this.readRevisions.set(key, read);
+    this.readOrder = this.readOrder.filter((each) => each !== key);
+    this.readOrder.push(key);
+    while (this.readOrder.length > CodePaneController.readsKept) {
+      const oldest = this.readOrder.shift();
+      if (oldest !== undefined) this.readRevisions.delete(oldest);
+    }
+  }
+
+  /**
+   * A comparison the picker does not list — one compared with before the store's list came, or
+   * one the list leaves out — is named in the picker as `rN`: the bar has to say what the code is
+   * compared with.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.keepComparisonChoice
+   */
+  private keepComparisonChoice(): boolean {
+    const revision = this.comparisonRevision;
+    if (revision === undefined || this.revisionChoices.some((each) => each.revision === revision)) {
+      return false;
+    }
+    this.revisionChoices.unshift({ revision, title: `r${revision}`, hasCode: true });
+    this.hasRevisionHistory = true;
+    return true;
+  }
+
+  /**
+   * The revisions worth comparing the open function with: those that changed its C, whose
+   * comparison is not empty. The newest of them reads as the code on screen unless the revision on
+   * screen changed it itself, so it is left out. A revision nobody knows about stays, and so does
+   * the one compared with now: the bar has to say what the diff is against.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.offeredRevisionChoices
+   */
+  private offeredRevisionChoices(): RevisionChoice[] {
+    const entry = this.openFunctionEntry;
+    if (entry === undefined) return this.revisionChoices;
+    let newestReadsAsShown =
+      this.changedByCurrentRevision === undefined
+        ? false
+        : !this.changedByCurrentRevision.has(entry);
+    return this.revisionChoices.filter((choice) => {
+      let offered = true;
+      if (choice.changed !== undefined) {
+        offered = choice.changed.has(entry) && !newestReadsAsShown;
+        if (choice.changed.has(entry)) newestReadsAsShown = false;
+      }
+      return offered || choice.revision === this.comparisonRevision;
+    });
+  }
+
+  /**
+   * The revisions worth comparing the description with: those that changed it, as the code's are
+   * those that changed the function. The newest of them reads as the description on screen unless
+   * the revision on screen changed it itself.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.offeredDescriptionChoices
+   */
+  private offeredDescriptionChoices(): RevisionChoice[] {
+    let newestReadsAsShown =
+      this.descriptionChangedByCurrentRevision === undefined
+        ? false
+        : !this.descriptionChangedByCurrentRevision;
+    return this.revisionChoices.filter((choice) => {
+      let offered = true;
+      if (choice.changedDescription !== undefined) {
+        offered = choice.changedDescription && !newestReadsAsShown;
+        if (choice.changedDescription) newestReadsAsShown = false;
+      }
+      return offered || choice.revision === this.descriptionBaseline?.revision;
+    });
+  }
+
+  /**
+   * What the picker offers, "No comparison" first; a revision the store has no code for is listed
+   * greyed. The line shows the revision compared with, or "No comparison" in the bar's grey.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.rebuildRevisionMenu
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.selectRevisionItem
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.noComparisonTag
+   * @upstream-differs a value the bar draws, where upstream's builds the pop-up's menu
+   */
+  get revisionMenu(): {
+    readonly choices: readonly RevisionMenuChoice[];
+    readonly chosen: number;
+    readonly isEnabled: boolean;
+  } {
+    const offered = this.showsDescription
+      ? this.offeredDescriptionChoices()
+      : this.offeredRevisionChoices();
+    const choices: RevisionMenuChoice[] = [
+      { title: L("No comparison"), tag: NO_COMPARISON, isEnabled: true, startsGroup: false },
+      ...offered.map((choice, index) => ({
+        title: choice.title,
+        tag: choice.revision,
+        isEnabled: this.showsDescription || choice.hasCode,
+        startsGroup: index === 0,
+      })),
+    ];
+    return { choices, chosen: this.barRevision ?? NO_COMPARISON, isEnabled: choices.length > 1 };
+  }
+
+  /**
+   * For a test: what the picker offers, by title.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.revisionChoiceTitles
+   */
+  get revisionChoiceTitles(): string[] {
+    return this.revisionMenu.choices.map((choice) => choice.title);
+  }
+
+  /**
+   * The title the picker shows as chosen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.selectedRevisionTitle
+   */
+  get selectedRevisionTitle(): string | undefined {
+    const menu = this.revisionMenu;
+    return (menu.choices.find((choice) => choice.tag === menu.chosen) ?? menu.choices[0])?.title;
+  }
+
+  /**
+   * Reset stays beside the picker always, enabled while there is something to reset: a control
+   * that comes and goes moves the picker under the pointer.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateResetButton
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.comparisonResetIsEnabled
+   */
+  get comparisonResetIsEnabled(): boolean {
+    return this.barRevision !== undefined;
+  }
+
+  /**
+   * Picks a revision in the bar as the reader would; `NO_COMPARISON` is "No comparison".
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.chooseRevisionMenuTag
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.chooseRevision
+   */
+  // help: panel.code.diff
+  chooseRevisionMenuTag(tag: number): void {
+    if (this.showsDescription) {
+      this.chooseDescriptionRevision(tag < 0 ? undefined : tag);
+      return;
+    }
+    // Reset is a choice too.
+    const entry = this.openFunctionEntry;
+    if (tag < 0 && entry !== undefined) {
+      this.functionComparisons.set(entry, { kind: "noComparison" });
+    }
+    this.onChooseRevision?.(tag < 0 ? undefined : tag);
+  }
+
+  /**
+   * Reset in the bar: no comparison for what is on screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.resetComparison
+   */
+  // help: panel.code.diff
+  resetComparison(): void {
+    if (this.showsDescription) {
+      this.chooseDescriptionRevision(undefined);
+      return;
+    }
+    this.onChooseRevision?.(undefined);
+  }
+
+  /**
+   * The comparison each function was left with, for the pane drawn next.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.keptComparisons
+   */
+  get keptComparisons(): ReadonlyMap<bigint, FunctionComparison> {
+    return this.functionComparisons;
+  }
+
+  /**
+   * Takes the comparisons of the pane before this one.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.restoreComparisons
+   * @upstream-differs no marks the pane before carried to weigh them against: the New marks are
+   * 8h3's
+   */
+  restoreComparisons(kept: ReadonlyMap<bigint, FunctionComparison>): void {
+    for (const [entry, comparison] of kept) this.functionComparisons.set(entry, comparison);
+    const index = this.state.function;
+    if (index !== undefined) this.applyOpenComparison(index);
+  }
+
+  /**
+   * The comparison an open function stands for: what it was left with, or none.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.applyOpenComparison
+   * @upstream-differs no New mark to compare a function with by itself, and so no revision read
+   * for one (`readRevision`) or a mark taken that turned out to be about nothing (`takeMark`):
+   * the marks are 8h3's
+   */
+  private applyOpenComparison(index: number): void {
+    const fn = this.model.functions[index];
+    if (fn === undefined) return;
+    const entry = fn.entry.value;
+    const kept = this.functionComparisons.get(entry);
+    const wanted = kept?.kind === "against" ? kept.baseline : undefined;
+    const revision = wanted?.revision;
+    if (wanted === undefined || revision === undefined) {
+      if (this.comparisonRevision !== undefined) this.setComparisonRevision(undefined, undefined);
+      return;
+    }
+    // The same revision still has to be read again for another function.
+    if (
+      this.comparisonRevision === revision &&
+      (this.baselineReadFor === undefined || this.baselineReadFor === entry)
+    ) {
+      return;
+    }
+    const held = wanted.artifact;
+    if (held === undefined) {
+      if (this.comparisonRevision !== undefined) this.setComparisonRevision(undefined, undefined);
+      return;
+    }
+    this.setComparisonRevision(revision, held, false, undefined, wanted.readFor);
+  }
+
+  /**
+   * Sizes the C side to the comparison: the diff where the revisions differ, the code where they
+   * do not, and the code whenever the side on screen is not the C.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.refreshDiffVisibility
+   */
+  private refreshDiffVisibility(): void {
+    this.showsRevisionDiff = this.updateDiff();
+  }
+
+  /**
+   * What the comparison would show if the function differed. A node on screen is never compared:
+   * the comparison is a function's.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.wantsRevisionDiff
+   */
+  private get wantsRevisionDiff(): boolean {
+    return (
+      this.comparisonRevision !== undefined &&
+      this.showsC &&
+      !this.showsDescription &&
+      this.state.node === undefined
+    );
+  }
+
+  /**
+   * The C of the function on screen against the same function in the revision the pane compares
+   * with: what the revision took and what it brought, line by line, as an editor shows a change,
+   * with each line's code drawn by the tokens of the revision it came from. Answers whether there
+   * is a change to show at all — a function the two revisions hold the same is shown as the code,
+   * not as a diff of nothing.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateDiff
+   * @upstream-differs a comment is in the code's font, as in the C (the comment font comes with
+   * the code's fonts, G141)
+   */
+  // help: panel.code.diff
+  private updateDiff(): boolean {
+    // A node in front sets the comparison aside: the function's comes back where it was.
+    if (this.state.node !== undefined) return false;
+    if (!this.wantsRevisionDiff) {
+      this.drawnDiff = undefined;
+      this.diffFunction = undefined;
+      this.revisionHasChanges = false;
+      return false;
+    }
+    const baseline = this.revisionBaseline;
+    if (baseline === undefined) {
+      this.diffView.showMessage(L("No earlier revision of this reading is open to compare with."));
+      this.drawnDiff = undefined;
+      this.diffFunction = undefined;
+      return false;
+    }
+    const index = this.state.function;
+    if (index === undefined) {
+      this.diffView.showMessage(L("The analysis holds no functions."));
+      this.drawnDiff = undefined;
+      this.diffFunction = undefined;
+      return false;
+    }
+    const drawn = this.drawnDiff;
+    if (drawn !== undefined && drawn.function === index && drawn.revision === this.revisionCount) {
+      return this.revisionHasChanges;
+    }
+    // Drawn again when the function's code comes.
+    if (this.model.isPending(index)) return false;
+    const fn = this.model.functions[index];
+    if (fn === undefined) return false;
+    const old = baseline.functions.find((each) => each.entry.value === fn.entry.value)?.c;
+    if (old === undefined && fn.c === undefined) {
+      this.diffView.showMessage(L("No decompiled C for this function in either revision."));
+      this.drawnDiff = { function: index, revision: this.revisionCount };
+      this.diffFunction = index;
+      this.revisionHasChanges = false;
+      return false;
+    }
+    const baselineC = old ?? "";
+    const currentC = fn.c ?? "";
+    const diff = LineDiff.between(baselineC, currentC);
+    this.revisionHasChanges = diff.added > 0 || diff.removed > 0;
+    // Whether this is the function whose diff is already on screen. Its own redrawing keeps the
+    // reader's place; another function's is read from the line it was left at, or — a short
+    // function — from its last part, never scrolled past its end into an empty view.
+    const stays = this.diffFunction === index;
+    this.drawnDiff = { function: index, revision: this.revisionCount };
+    this.diffFunction = index;
+    if (!this.revisionHasChanges) return false;
+    // Each side's tokens, by the line of its C they sit on.
+    const baselineModel = new CodeModel(baseline, undefined);
+    this.diffBaselineModel = baselineModel;
+    const baselineIndex = baselineModel.functions.findIndex(
+      (each) => each.entry.value === fn.entry.value
+    );
+    this.diffBaselineIndex = baselineIndex < 0 ? undefined : baselineIndex;
+    const currentLines = diffLineStarts(currentC);
+    const baselineLines = diffLineStarts(baselineC);
+    const currentTokens = tokensByLine(cTokens(this.model, index), currentLines);
+    const baselineTokens =
+      this.diffBaselineIndex === undefined
+        ? []
+        : tokensByLine(cTokens(baselineModel, this.diffBaselineIndex), baselineLines);
+    const lines: CodeDiffLine[] = diff.rows.map((row) =>
+      row.kind === "removed"
+        ? {
+            row,
+            tokens: baselineTokens[row.old - 1] ?? [],
+            lineStart: baselineLines[row.old - 1] ?? 0,
+            currentSide: false,
+          }
+        : {
+            row,
+            tokens: currentTokens[row.new - 1] ?? [],
+            lineStart: currentLines[row.new - 1] ?? 0,
+            currentSide: true,
+          }
+    );
+    this.diffView.show(diff, lines);
+    this.diffView.explainable = [
+      ...this.diffView.shownTokens
+        .filter(
+          (token) =>
+            CodePaneController.explainedInC.has(token.token.kind) &&
+            this.explanationOfDiff(token) !== undefined
+        )
+        .map((token) => token.range),
+      ...this.explainableFieldsInDiff(baselineModel),
+    ];
+    // Another function's diff is read from the line it was left at; the same function's, drawn
+    // again, stays where the reader was.
+    if (!stays) this.diffView.scrollToNewLine(this.topLines[fn.entry.description] ?? 0);
+    return true;
+  }
+
+  /**
+   * What a click on a diff token names — by the word, since the two sides number their functions
+   * and instructions for themselves.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.diffSymbol
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.DiffSymbol
+   */
+  private diffSymbol(token: CodeDiffToken): string | undefined {
+    const text = this.diffView.shownText;
+    const { start, length } = token.range;
+    if (start + length > text.length) return undefined;
+    switch (token.token.kind) {
+      case "keyword":
+      case "type":
+      case "comment":
+      case "mnemonic":
+      case "address":
+      case "bytes":
+      case "note":
+      case "personNote":
+        return undefined;
+      default:
+        return `${token.token.kind}:${text.slice(start, start + length)}`;
+    }
+  }
+
+  /**
+   * What a name of the diff stands for, as the C's rules read it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.diffCodeSymbol
+   */
+  private diffCodeSymbol(token: CodeDiffToken): CodeSymbol | undefined {
+    const text = this.diffView.shownText;
+    const { start, length } = token.range;
+    if (start + length > text.length) return undefined;
+    const local: CodeToken =
+      token.token.link === undefined
+        ? { start: 0, length, kind: token.token.kind }
+        : { start: 0, length, kind: token.token.kind, link: token.token.link };
+    return symbolOf(local, text.slice(start, start + length));
+  }
+
+  /** Every token of the diff naming what `token` names. */
+  private highlightDiffSymbol(token: CodeDiffToken): void {
+    const symbol = this.diffSymbol(token);
+    if (symbol === undefined) return;
+    this.diffView.highlight(
+      this.diffView.shownTokens
+        .filter((each) => this.diffSymbol(each) === symbol)
+        .map((each) => each.range)
+    );
+  }
+
+  /**
+   * A click in the diff, as in the C: a name highlights its every occurrence in the diff, ⌘-click
+   * goes to what it names or where it is defined, and a click on a name that explains itself
+   * opens its popover. A field of a structure is found by its place in the C. Answers whether the
+   * click went somewhere.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.clickDiff
+   */
+  // help: panel.code.diff
+  clickDiff(character: number | undefined, jump: boolean, press: CodePress = CLICK): boolean {
+    if (this.secondClickKeepsPopover(press, jump)) return false;
+    this.clicksInCode += 1;
+    if (character === undefined) {
+      this.clearDiffHighlight();
+      return false;
+    }
+    const token = this.diffView.token(character);
+    // help: panel.code.highlight
+    // A variable, a type, a constant or a field goes to where it is defined, as in the C —
+    // waiting for the index while it is read.
+    if (
+      jump &&
+      this.indexed === undefined &&
+      this.isIndexing &&
+      !CodePaneController.needsNoIndex(
+        token === undefined ? undefined : this.diffCodeSymbol(token),
+        token?.token.link
+      )
+    ) {
+      const fn = this.state.function;
+      const revision = this.comparisonRevision;
+      this.whenIndexed(() => {
+        if (
+          this.state.function !== fn ||
+          !this.showsRevisionDiff ||
+          this.comparisonRevision !== revision
+        ) {
+          return;
+        }
+        this.clickDiff(character, jump, press);
+      });
+      return true;
+    }
+    if (jump) {
+      const definition = this.definitionInDiff(character, token);
+      if (definition !== undefined) {
+        if (token !== undefined) this.highlightDiffSymbol(token);
+        this.goToDefinition(definition);
+        return true;
+      }
+    }
+    if (token === undefined) {
+      this.clearDiffHighlight();
+    } else {
+      this.highlightDiffSymbol(token);
+      this.changed();
+      const link = token.token.link;
+      if (jump && link !== undefined) {
+        this.followDiff(link, token);
+        return true;
+      }
+      if (jump) {
+        const definition = this.diffView.definition(token);
+        if (definition !== undefined) {
+          this.diffView.select(definition);
+          this.changed();
+          return true;
+        }
+      }
+      if (!jump && link?.kind === "function") {
+        const index = this.functionHere(link.index, token.currentSide);
+        if (index !== undefined) {
+          if (!press.dragged) this.offerFunctionPopover(index, token.range, "diff");
+          return false;
+        }
+      }
+      if (!jump) {
+        const explained = this.explanationOfDiff(token);
+        if (explained !== undefined) {
+          if (!press.dragged) this.explainInDiff(explained, token.range, token.currentSide);
+          return false;
+        }
+      }
+    }
+    if (!jump) {
+      const field = this.fieldInDiff(character);
+      if (field !== undefined && !press.dragged) {
+        this.explainInDiff(field.explained, field.range, field.currentSide);
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Where the name clicked in the diff is defined, from this revision's index: a line this
+   * revision has is read by its place in the C, as a click in the C is; a line only the earlier
+   * revision has, by its name — a type, a constant or a global as this revision names it, so one
+   * renamed since leads nowhere, and a field on such a line too.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.definitionInDiff
+   */
+  private definitionInDiff(
+    character: number,
+    token: CodeDiffToken | undefined
+  ): CodeUsage | undefined {
+    const index = this.state.function;
+    const fn = index === undefined ? undefined : this.model.functions[index];
+    if (fn === undefined) return undefined;
+    const place: CodeUsagePlace = { kind: "function", entry: fn.entry };
+    const inC = this.diffView.placeInC(character);
+    if (inC?.currentSide === true) {
+      return this.definitionOf(this.usageIndex().subject(inC.offset, place), place, inC.offset);
+    }
+    const names = this.indexed?.names;
+    if (token === undefined || names === undefined) return undefined;
+    const text = this.diffView.shownText;
+    const { start, length } = token.range;
+    if (start + length > text.length) return undefined;
+    const word = text.slice(start, start + length);
+    let subject: CodeUsageSubject | undefined;
+    switch (token.token.kind) {
+      case "type":
+        subject = names.types.has(word) ? { kind: "type", name: word } : undefined;
+        break;
+      case "constant":
+        subject = names.constants.has(word) ? { kind: "constant", name: word } : undefined;
+        break;
+      case "global": {
+        const address = names.globals.get(word);
+        subject = address === undefined ? undefined : { kind: "global", address };
+        break;
+      }
+      default:
+        subject = undefined;
+    }
+    return this.definitionOf(subject, undefined, 0);
+  }
+
+  /**
+   * A function a line of the diff names, in this revision: one the earlier revision's line names
+   * is found by its entry, if it is still here.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.functionHere
+   */
+  private functionHere(index: number, currentSide: boolean): number | undefined {
+    if (currentSide) return index;
+    const old = this.revisionBaseline?.functions[index];
+    return old === undefined ? undefined : this.model.functionAt(old.entry);
+  }
+
+  /**
+   * The popover over a name of the diff. A line of the earlier revision explains itself from that
+   * revision's model: its uses name its functions and its lines.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.explainInDiff
+   */
+  private explainInDiff(explained: CodeExplanation, range: CRange, currentSide: boolean): void {
+    this.showExplanation(
+      explained,
+      { side: "diff", range },
+      currentSide ? undefined : this.diffBaselineModel
+    );
+  }
+
+  /**
+   * The field of a structure under a character of the diff, if it explains itself: from the
+   * revision whose line it is.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.fieldInDiff
+   */
+  private fieldInDiff(
+    character: number
+  ): { explained: CodeExplanation; range: CRange; currentSide: boolean } | undefined {
+    const place = this.diffView.placeInC(character);
+    if (place === undefined) return undefined;
+    const read = place.currentSide ? this.model : this.diffBaselineModel;
+    const index = place.currentSide ? this.state.function : this.diffBaselineIndex;
+    if (read === undefined || index === undefined) return undefined;
+    const field = fieldAtC(read, place.offset, index);
+    if (field === undefined) return undefined;
+    const explained = explanationOfField(read, field, index);
+    const range = this.diffView.rangeOfC(field.start, field.length, place.currentSide);
+    if (explained === undefined || range === undefined) return undefined;
+    return { explained, range, currentSide: place.currentSide };
+  }
+
+  /**
+   * The fields of both revisions' C that the diff shows and a click explains.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.explainableFieldsInDiff
+   */
+  private explainableFieldsInDiff(baseline: CodeModel): CRange[] {
+    const ranges = (read: CodeModel, index: number | undefined, currentSide: boolean): CRange[] => {
+      if (index === undefined) return [];
+      const fn = read.functions[index];
+      if (fn === undefined) return [];
+      return fn.cFields.flatMap((field) => {
+        if (explanationOfField(read, field, index) === undefined) return [];
+        const range = this.diffView.rangeOfC(field.start, field.length, currentSide);
+        return range === undefined ? [] : [range];
+      });
+    };
+    return [
+      ...ranges(this.model, this.state.function, true),
+      ...ranges(baseline, this.diffBaselineIndex, false),
+    ];
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.clearDiffHighlight */
+  clearDiffHighlight(): void {
+    this.diffView.highlight([]);
+    this.changed();
+  }
+
+  /**
+   * A use the earlier revision's popover names: its line there, followed by address into the code
+   * on screen — the two revisions number their instructions for themselves.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.goToDiffUse
+   * @upstream-differs no beep where the line is not in this revision: nothing happens
+   */
+  goToDiffUse(line: number): void {
+    const old = this.diffBaselineModel?.lines[line];
+    const here = old === undefined ? undefined : this.model.lineAt(old.instruction.address);
+    if (here === undefined) return;
+    this.closePopover();
+    this.follow({ kind: "line", index: here }, true);
+  }
+
+  /**
+   * The explanation of a diff token, from the revision whose line it is.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.explanation
+   */
+  private explanationOfDiff(token: CodeDiffToken): CodeExplanation | undefined {
+    if (token.currentSide) {
+      const index = this.state.function;
+      return index === undefined ? undefined : explanationOfC(this.model, token.token, index);
+    }
+    const read = this.diffBaselineModel;
+    const index = this.diffBaselineIndex;
+    if (read === undefined || index === undefined) return undefined;
+    return explanationOfC(read, token.token, index);
+  }
+
+  /**
+   * Follows what a link of the diff names. The current revision's links go where the C's go; the
+   * earlier revision's are looked up here by the address they name, since the two revisions number
+   * their functions and instructions for themselves.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.followDiff
+   * @upstream-differs no beep where the earlier revision's place is not in this one: nothing
+   * happens
+   */
+  private followDiff(link: CodeLink, token: CodeDiffToken): void {
+    if (token.currentSide) {
+      this.follow(link);
+      return;
+    }
+    switch (link.kind) {
+      case "function": {
+        const here = this.functionHere(link.index, false);
+        if (here !== undefined) this.follow({ kind: "function", index: here });
+        return;
+      }
+      case "line": {
+        const old = this.diffBaselineModel?.lines[link.index];
+        const here = old === undefined ? undefined : this.model.lineAt(old.instruction.address);
+        if (here !== undefined) this.follow({ kind: "line", index: here });
+        return;
+      }
+      case "bytes":
+        this.follow(link);
+        return;
+      case "label":
+        return;
+    }
+  }
+
+  // MARK: - The description against a revision
+
+  /**
+   * What the description is compared with once the reader has chosen: nothing, or a revision.
+   * Undefined until they choose.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.DescriptionChoice
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionChoice
+   * @upstream-differs no New mark's revision stands for it until then: the marks are 8h3's
+   */
+  private descriptionChoice:
+    | { readonly kind: "noComparison" }
+    | { readonly kind: "against"; readonly revision: number }
+    | undefined;
+  /**
+   * The revision the description is compared with now, and its text then ("" when it had none).
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionBaseline
+   */
+  private descriptionBaseline: { readonly revision: number; readonly text: string } | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionReads */
+  private descriptionReads = new Map<number, string>();
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionBeingRead */
+  private descriptionBeingRead: number | undefined;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionChangedByCurrentRevision */
+  private descriptionChangedByCurrentRevision: boolean | undefined;
+  /**
+   * The read a comparison waits on, for a test.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionRead
+   */
+  descriptionRead: Promise<void> | undefined;
+  /**
+   * Reads the module's description at a revision: "" when it had none, undefined when the store
+   * could not give it. The app's half of the seam.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onReadDescription
+   */
+  onReadDescription: ((revision: number) => Promise<string | undefined>) | undefined;
+
+  /**
+   * The reader's pick in the bar while the description is on screen.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.chooseDescriptionRevision
+   */
+  // help: panel.code.diff
+  chooseDescriptionRevision(revision: number | undefined): void {
+    this.descriptionChoice =
+      revision === undefined ? { kind: "noComparison" } : { kind: "against", revision };
+    this.compareDescription(revision);
+  }
+
+  /**
+   * The comparison the description stands for: what the reader chose, or none.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.applyDescriptionComparison
+   * @upstream-differs no New mark's revision stands for a choice not made: the marks are 8h3's
+   */
+  private applyDescriptionComparison(): void {
+    const choice = this.descriptionChoice;
+    const wanted = choice?.kind === "against" ? choice.revision : undefined;
+    if (wanted === this.descriptionBaseline?.revision) return;
+    this.compareDescription(wanted);
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.compareDescription */
+  private compareDescription(revision: number | undefined): void {
+    if (revision === undefined) {
+      this.descriptionBeingRead = undefined;
+      this.setDescriptionBaseline(undefined);
+      return;
+    }
+    const held = this.descriptionReads.get(revision);
+    if (held !== undefined) {
+      this.descriptionBeingRead = undefined;
+      this.setDescriptionBaseline({ revision, text: held });
+      return;
+    }
+    const read = this.onReadDescription;
+    if (read === undefined) return;
+    this.descriptionBeingRead = revision;
+    const work = this.beginRevisionWork(revision);
+    const generation = this.readingGeneration;
+    this.descriptionRead = (async () => {
+      let text: string | undefined;
+      try {
+        text = await read(revision);
+      } catch {
+        text = undefined;
+      }
+      if (this.disposed || this.readingGeneration !== generation) return;
+      this.endWork(work);
+      if (this.descriptionBeingRead !== revision) return;
+      this.descriptionBeingRead = undefined;
+      if (text !== undefined) {
+        this.descriptionReads.set(revision, text);
+        this.setDescriptionBaseline({ revision, text });
+      } else {
+        this.unreadableFunction = this.openFunctionEntry;
+        this.onRevisionUnreadable?.(revision);
+        this.changed();
+      }
+    })();
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.setDescriptionBaseline */
+  private setDescriptionBaseline(
+    baseline: { readonly revision: number; readonly text: string } | undefined
+  ): void {
+    this.descriptionBaseline = baseline;
+    this.description.compare(baseline?.text);
+    this.findTextMayHaveChanged();
+    this.changed();
+  }
+
+  /**
+   * For a test: what the description is compared with.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.descriptionComparisonRevision
+   */
+  get descriptionComparisonRevision(): number | undefined {
+    return this.descriptionBaseline?.revision;
+  }
+
+  /**
+   * For a test: the diff the description shows.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.descriptionDiffCounts
+   */
+  get descriptionDiffCounts(): { readonly added: number; readonly removed: number } | undefined {
+    const diff = this.description.shownDiff;
+    return diff === undefined ? undefined : { added: diff.added, removed: diff.removed };
+  }
+
   // MARK: - The module's other code
 
   /**
@@ -2909,8 +4247,8 @@ export class CodePaneController {
    * no instructions of its own.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.selectNode
-   * @upstream-differs no New mark to take and no record of it seen: they come with the revisions
-   * (8h)
+   * @upstream-differs no New mark to take and no record of it seen: they come with the New marks
+   * (8h3)
    */
   selectNode(index: number): void {
     if (this.state.nodes.nodes[index] === undefined) return;
@@ -3333,7 +4671,7 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.offerFunctionPopover
    */
   // help: panel.code.function-popover
-  offerFunctionPopover(index: number, range: CRange): void {
+  offerFunctionPopover(index: number, range: CRange, side: "c" | "diff" = "c"): void {
     if (this.model.functions[index] === undefined) return;
     const click = this.clicksInCode;
     void this.whenRead(new Set([index]), false, undefined, () => {
@@ -3342,7 +4680,7 @@ export class CodePaneController {
       this.popover = {
         kind: "function",
         index,
-        at: { side: "c", range },
+        at: { side, range },
         serial: ++this.popovers,
       };
       this.changed();
@@ -3483,12 +4821,14 @@ export class CodePaneController {
   /**
    * Opens what a name stands for off `at`, closing whatever was open.
    *
+   * `read` is the earlier revision's model a name of the diff is explained from: its uses are that
+   * revision's lines (`goToDiffUse`).
+   *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
-   * @upstream-differs no earlier revision's model, which comes with the diff (8h)
    */
-  showExplanation(explanation: CodeExplanation, at: CodePopoverPlace): void {
+  showExplanation(explanation: CodeExplanation, at: CodePopoverPlace, read?: CodeModel): void {
     this.explainedInC = undefined;
-    this.popover = { kind: "explanation", explanation, at, serial: ++this.popovers };
+    this.popover = { kind: "explanation", explanation, read, at, serial: ++this.popovers };
     this.changed();
   }
 
@@ -3583,13 +4923,17 @@ export class CodePaneController {
    * of that pin, when the review has one.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
-   * @upstream-differs no earlier revision's model yet (8h), so upstream's `read == nil` always holds.
-   * The row is opened by the bare pin name, as upstream does: the GPIO tab is shown, though no row
-   * is selected, since a row's key reads `pin GPF0`
+   * @upstream-differs the row is opened by the bare pin name, as upstream does: the GPIO tab is
+   * shown, though no row is selected, since a row's key reads `pin GPF0`
    */
-  explanationPin(explanation: CodeExplanation): ((pin: string) => void) | undefined {
+  explanationPin(
+    explanation: CodeExplanation,
+    read?: CodeModel
+  ): ((pin: string) => void) | undefined {
     const pin = explanation.pin;
-    if (pin === undefined || !this.recordPanel.hasRow("gpio", pin)) return undefined;
+    if (read !== undefined || pin === undefined || !this.recordPanel.hasRow("gpio", pin)) {
+      return undefined;
+    }
     return (key) => this.recordPanel.open("gpio", key);
   }
 
@@ -3599,8 +4943,8 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
    */
-  explanationDefinition(explanation: CodeExplanation): (() => void) | undefined {
-    const subject = CodePaneController.usageSubject(explanation.subject);
+  explanationDefinition(explanation: CodeExplanation, read?: CodeModel): (() => void) | undefined {
+    const subject = this.explainedSubject(explanation, read);
     if (subject === undefined) return undefined;
     const definition = this.definitionOf(subject, undefined, -1);
     if (definition === undefined) return undefined;
@@ -3611,13 +4955,28 @@ export class CodePaneController {
    * The explanation popover's Show Usages: for a name the usages know.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
-   * @upstream-differs no earlier revision's model yet (8h), so no name of one
    */
-  explanationUsages(explanation: CodeExplanation): (() => void) | undefined {
-    const subject = CodePaneController.usageSubject(explanation.subject);
+  explanationUsages(explanation: CodeExplanation, read?: CodeModel): (() => void) | undefined {
+    const subject = this.explainedSubject(explanation, read);
     if (subject === undefined) return undefined;
     const name = explanation.name;
     return () => this.showUsages([subject], name);
+  }
+
+  /**
+   * What the popover's usages and definition are of: a name of an earlier revision has them while
+   * this one still uses it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
+   */
+  private explainedSubject(
+    explanation: CodeExplanation,
+    read: CodeModel | undefined
+  ): CodeUsageSubject | undefined {
+    const subject = CodePaneController.usageSubject(explanation.subject);
+    if (subject === undefined) return undefined;
+    if (read !== undefined && this.usageIndex().usages(subject).length === 0) return undefined;
+    return subject;
   }
 
   /**
@@ -4461,10 +5820,22 @@ export class CodePaneController {
    * Selects, scrolls to and flashes a row's occurrence in the text it lies in.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.markSearchHit
-   * @upstream-differs no revision diff yet (8h)
+   * @upstream-differs in the diff the occurrence is selected and flashed, with no find plate: Find
+   * over the diff is not ported (G141)
    */
   private markSearchHit(side: CodeFindSide, hit: TextSearchHit): void {
     const match = { start: hit.range.start, length: hit.range.end - hit.range.start };
+    // A function compared with a revision shows the occurrence in the current side of the
+    // comparison, where its line is.
+    this.refreshDiffVisibility();
+    if (side === "c" && this.state.node === undefined && this.showsRevisionDiff) {
+      const shown = this.diffRange(match);
+      if (shown === undefined) return;
+      this.diffView.select(shown);
+      this.lastFlash = { kind: "diff", range: shown, serial: ++this.flashes };
+      this.changed();
+      return;
+    }
     if (match.start + match.length > this.findText(side).length) return;
     this.findPlate = match;
     this.findPlateSide = side;

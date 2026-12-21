@@ -25,6 +25,8 @@ import { openContextMenu } from "@/ui/shell/ContextMenu";
 
 /** How far the text stands in from the view's sides, and from its top and bottom. */
 const TEXT_INSET = { x: 20, y: 8 };
+/** Where the diff's + and − stand: in the text's left margin. */
+const DIFF_MARK_INSET = 6;
 
 /**
  * Where a point of the page's selection is in the description's text: the run it falls in, and
@@ -239,6 +241,35 @@ export function CodeDescriptionView({
   const plate = controller.descriptionPlateRange;
   if (plate !== undefined) marks.push({ name: "plate", ...plate });
   if (playing !== undefined) marks.push({ name: "flash", ...playing.range });
+  // A line of a code block against a revision: coloured in its own box, as a cell is.
+  for (const tint of description.tints) {
+    marks.push({ name: tint.removed ? "diff-removed" : "diff-added", ...tint.range });
+  }
+  /** The tint over a paragraph drawn against a revision, if one is. */
+  const tintOf = (paragraph: DescriptionParagraph) => {
+    const last = paragraph.runs.at(-1);
+    const end = last === undefined ? paragraph.start + 1 : last.start + last.text.length + 1;
+    return description.tintAt(paragraph.start, end);
+  };
+  /**
+   * The mark the code's diff puts before a line, in the margin before the paragraph's first
+   * line: - what only the revision compared with had, + what only this one has.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.drawTints
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.markInset
+   */
+  const diffMark = (paragraph: DescriptionParagraph, removed: boolean): ReactNode => (
+    <span
+      className="code-description-diff-mark"
+      data-removed={removed ? "" : undefined}
+      style={{
+        left: `calc(${DIFF_MARK_INSET - TEXT_INSET.x}px - var(--description-size) * ${paragraph.indent})`,
+      }}
+      aria-hidden="true"
+    >
+      {removed ? "-" : "+"}
+    </span>
+  );
 
   const drawRun = (run: DescriptionRun): ReactNode =>
     pieces(run, marks).map((piece) => {
@@ -305,10 +336,13 @@ export function CodeDescriptionView({
   });
   const drawParagraph = (paragraph: DescriptionParagraph, index: number): ReactNode => {
     const section = sections.findIndex((each) => each.range.start === paragraph.runs[0]?.start);
+    // A code block's lines are coloured one by one (the marks above).
+    const tint = paragraph.kind === "code" ? undefined : tintOf(paragraph);
     return (
       <div
         key={paragraph.start}
         className="code-description-paragraph"
+        data-diff={tint === undefined ? undefined : tint.removed ? "removed" : "added"}
         data-kind={paragraph.kind}
         data-level={paragraph.level}
         data-quoted={paragraph.quoted ? "" : undefined}
@@ -317,6 +351,7 @@ export function CodeDescriptionView({
         style={paragraphStyle(paragraph)}
       >
         <div className="code-description-content">
+          {tint === undefined ? null : diffMark(paragraph, tint.removed)}
           {/* An item's marker, hung in the margin before its first line. */}
           {paragraph.marker === undefined ? null : (
             <span
@@ -360,10 +395,12 @@ export function CodeDescriptionView({
                 const shown = cells.find(
                   (each) => each.cell?.row === row && each.cell.column === column
                 );
+                const tint = shown === undefined ? undefined : tintOf(shown);
                 return (
                   <td
                     key={`cell:${column}`}
                     className="code-description-cell"
+                    data-diff={tint === undefined ? undefined : tint.removed ? "removed" : "added"}
                     data-header={row === 0 ? "" : undefined}
                   >
                     {shown === undefined ? null : (

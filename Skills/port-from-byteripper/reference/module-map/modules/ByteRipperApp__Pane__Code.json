@@ -26,13 +26,6 @@
     "ByteRipperApp/Pane/CodeBadge.swift": "src/state/codeScreen.ts"
   },
   "unported": {
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.RevisionOption*": "later — the reader's revisions, descriptions and records (G141)",
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.Revisions*": "later — the reader's revisions, descriptions and records (G141)",
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisions": "later — the reader's revisions, descriptions and records (G141)",
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.descriptionChanges": "later — the reader's revisions, descriptions and records (G141)",
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.description": "later — the reader's revisions, descriptions and records (G141)",
-    "ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode": "later — the reader's revisions, descriptions and records (G141)",
-    "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testARevisionChangedTheDescriptionWhenItHoldsAnotherOne": "later — tests CodeAnalysisStore.descriptionChanges, which comes with the reader's revisions (G141)",
     "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheReviewAgentsShowWhenTheServerGivesTheirRoles": "later — the Settings ▸ Code Analysis tab's review commands, from the review kit (G143)",
     "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabFitsTheScreenWithTheReviewAgentsUnfolded": "later — the Settings ▸ Code Analysis tab's layout with the review agents' block (G143)",
     "ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhenTheReviewAgentsShow": "later — the Settings ▸ Code Analysis tab's review commands (G143)",

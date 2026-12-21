@@ -87,8 +87,12 @@ describe("the description's Markdown", () => {
     return performance.now() - start;
   };
 
-  it("reads a pathological text of 20 000 characters quickly", () => {
-    const n = 20_000;
+  // A scan that is quadratic takes seconds at this length, a linear one milliseconds: the budget
+  // sits between the two, wide enough for a machine running the whole suite at once.
+  const budget = 2000;
+
+  it("reads a pathological text of 80 000 characters in linear time", () => {
+    const n = 80_000;
     const texts = {
       closingHashes: `# a${" ".repeat(n)}#a`,
       spacesBeforeABreak: `a${" ".repeat(n)}b\nc`,
@@ -104,7 +108,7 @@ describe("the description's Markdown", () => {
       nestedLinks: `${"[".repeat(n / 5)}a${"](x)".repeat(n / 5)}`,
     };
     for (const [name, text] of Object.entries(texts)) {
-      expect([name, timed(text) < 200]).toEqual([name, true]);
+      expect([name, timed(text) < budget]).toEqual([name, true]);
     }
   });
 
@@ -115,8 +119,8 @@ describe("the description's Markdown", () => {
     const items = `${"- ".repeat(5000)}deep`;
     expect(() => parseMarkdown(items)).not.toThrow();
     expect(words(parseMarkdown(items))).toContain("deep");
-    expect(timed(quotes)).toBeLessThan(200);
-    expect(timed(items)).toBeLessThan(200);
+    expect(timed(quotes)).toBeLessThan(budget);
+    expect(timed(items)).toBeLessThan(budget);
     // A quote a few levels deep is still a quote.
     expect(parseMarkdown("> > > a")[0]?.kind).toBe("blockQuote");
   });

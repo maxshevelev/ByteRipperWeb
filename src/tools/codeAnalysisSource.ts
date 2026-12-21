@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
-import type { CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import type { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import type { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
 import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
-import type { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
+import type { AnalysisManifest, ReviewHistory, SHA256Digest } from "@/core/codeAnalysis/models";
 
 /**
  * Where a tool-module reads the stored code analyses from: the index of the usable ones, and an
@@ -49,6 +49,28 @@ export interface CodeAnalyses {
     entries: ReadonlySet<bigint> | undefined,
     artifact: SHA256Digest
   ) => Promise<CodeFunction[]>;
+  /**
+   * A module's review history, undefined where the store holds none: the revisions a Code panel's
+   * dump bar offers to compare with.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.reviewHistory
+   * @upstream-differs asked of the app, which reads it from the shell's mirror over IPC
+   */
+  readonly reviewHistory: (module: SHA256Digest) => Promise<ReviewHistory | undefined>;
+  /**
+   * Revision `revision`'s code, artifact `digest`: with `entry`, that function whole and the
+   * others without their code; the whole artifact without it. Rejects with the words the dump bar
+   * says a failure in, or `ANALYSIS_UNREACHABLE` for a server that could not be reached.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode
+   * @upstream-differs asked of the app, which asks the shell's main process; nothing says that
+   * the code has to be downloaded first (`downloading`), the main process fetching it
+   */
+  readonly revisionCode: (
+    digest: SHA256Digest,
+    revision: number,
+    entry: CodeAddress | undefined
+  ) => Promise<CodeArtifact>;
   /**
    * A saved Code panel's analysis as the store holds it now: the one under `saved`'s module and
    * recipe, else `saved`, followed to a later reading under another recipe — read where the store
@@ -118,6 +140,8 @@ const NONE: CodeAnalyses = {
   object: () => Promise.reject(new Error("No code analyses are read here.")),
   artifact: () => Promise.reject(new Error("No code analyses are read here.")),
   functions: () => Promise.reject(new Error("No code analyses are read here.")),
+  reviewHistory: () => Promise.resolve(undefined),
+  revisionCode: () => Promise.reject(new Error("No code analyses are read here.")),
   restore: () => Promise.reject(new Error("No code analyses are read here.")),
   guidRegistry: () => Promise.resolve(GuidRegistry.make()),
   registerPins: () => Promise.resolve(new Map()),

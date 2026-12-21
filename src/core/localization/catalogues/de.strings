@@ -2418,3 +2418,15 @@
 "Board %1$@" = "Platine %1$@";
 "Shared Libraries" = "Gemeinsame Bibliotheken";
 "Shared library function. Stored in the library registry, entry version %1$@" = "Gemeinsame Bibliotheksfunktion. Im Bibliotheksregister gespeichert, Eintragsversion %1$@";
+
+/* The comparison with a revision in the Code panel: the dump bar's picker, the diff and its messages (CodePaneView, CodeDiffView, M14 stage 8h2, G141), copied word for word from upstream. */
+"Compare the code with a revision" = "Den Code mit einer Revision vergleichen";
+"Compare with a revision" = "Vergleich mit einer Revision";
+"No comparison" = "Kein Vergleich";
+"No decompiled C for this function in either revision." = "In keiner der beiden Revisionen hat die Funktion dekompilierten C.";
+"No earlier revision of this reading is open to compare with." = "Die vorige Revision dieser Analyse ist nicht geöffnet — nichts zum Vergleichen.";
+"Reading revision r%1$@…" = "Revision r%1$@ wird gelesen…";
+"Reading the module's revisions…" = "Revisionen des Moduls werden gelesen…";
+"Reset" = "Zurücksetzen";
+"This revision" = "Diese Revision";
+"This revision (r%1$@)" = "Diese Revision (r%1$@)";

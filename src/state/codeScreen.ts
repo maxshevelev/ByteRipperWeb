@@ -15,6 +15,7 @@ import {
 } from "@/state/workspaceStore";
 import { type CodeAnalyses, codeAnalyses } from "@/tools/codeAnalysisSource";
 import type { DependencyOutline } from "@/tools/dependencyOutline";
+import type { FunctionComparison } from "@/ui/code/codePaneController";
 
 /**
  * What a Code panel is beyond its pane: the analysis and the bytes it was opened on, and what the
@@ -46,6 +47,13 @@ export interface CodeScreen {
    * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.dependencies
    */
   readonly dependencies?: DependencyOutline | undefined;
+  /**
+   * What each function was left compared with, by its entry: carried to the pane drawn next for
+   * a later reading. Not written to a workspace: a comparison is the session's.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.comparisons
+   */
+  readonly comparisons?: ReadonlyMap<bigint, FunctionComparison> | undefined;
 }
 
 /**

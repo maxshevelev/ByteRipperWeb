@@ -681,15 +681,30 @@ function scanInline(text: string, depth = 0): InlineNode[] {
 
 /** CommonMark's matching of the emphasis delimiters, the runs between them wrapped. */
 function matchEmphasis(nodes: InlineNode[]): InlineNode[] {
-  const list = [...nodes];
-  // CommonMark's openers bottom: for each kind of closer, below where no opener can be found,
-  // so a text of delimiters that never match is not searched again from each.
+  // The nodes as a doubly linked list over their indices, as cmark keeps its delimiters: a match
+  // takes what stands between its delimiters out of the chain in one step, so a text of many
+  // emphases is matched in time linear in its length, not by moving the rest of an array along.
+  const slots: InlineNode[] = [...nodes];
+  const prev: number[] = slots.map((_, index) => index - 1);
+  const next: number[] = slots.map((_, index) => (index + 1 < slots.length ? index + 1 : -1));
+  const removed: boolean[] = slots.map(() => false);
+  let head = slots.length > 0 ? 0 : -1;
+  const unlink = (index: number): void => {
+    removed[index] = true;
+    const before = prev[index] ?? -1;
+    const after = next[index] ?? -1;
+    if (before === -1) head = after;
+    else next[before] = after;
+    if (after !== -1) prev[after] = before;
+  };
+  // CommonMark's openers bottom: for each kind of closer, the node at and below which no opener
+  // can be found, so a text of delimiters that never match is not searched again from each.
   const bottoms = new Map<string, number>();
-  let closer = 0;
-  while (closer < list.length) {
-    const close = list[closer];
+  let closer = head;
+  while (closer !== -1) {
+    const close = slots[closer];
     if (close?.kind !== "delimiter" || !close.canClose) {
-      closer += 1;
+      closer = next[closer] ?? -1;
       continue;
     }
     const key =
@@ -698,45 +713,73 @@ function matchEmphasis(nodes: InlineNode[]): InlineNode[] {
         : `${close.char}${close.canOpen ? 1 : 0}${close.original % 3}`;
     const bottom = bottoms.get(key) ?? -1;
     let found = -1;
-    for (let opener = closer - 1; opener > bottom; opener -= 1) {
-      const open = list[opener];
-      if (open?.kind !== "delimiter" || open.char !== close.char || !open.canOpen) continue;
-      if (close.char === "~") {
-        if (open.count !== close.count) continue;
-      } else if (
-        (open.canClose || close.canOpen) &&
-        (open.original + close.original) % 3 === 0 &&
-        !(open.original % 3 === 0 && close.original % 3 === 0)
-      ) {
-        continue;
+    for (let opener = prev[closer] ?? -1; opener !== -1 && opener !== bottom; ) {
+      const open = slots[opener];
+      if (open?.kind === "delimiter" && open.char === close.char && open.canOpen) {
+        const fits =
+          close.char === "~"
+            ? open.count === close.count
+            : !(
+                (open.canClose || close.canOpen) &&
+                (open.original + close.original) % 3 === 0 &&
+                !(open.original % 3 === 0 && close.original % 3 === 0)
+              );
+        if (fits) {
+          found = opener;
+          break;
+        }
       }
-      found = opener;
-      break;
+      opener = prev[opener] ?? -1;
     }
     if (found === -1) {
-      bottoms.set(key, closer - 1);
-      closer += 1;
+      bottoms.set(key, prev[closer] ?? -1);
+      closer = next[closer] ?? -1;
       continue;
     }
-    const open = list[found] as Extract<InlineNode, { kind: "delimiter" }>;
+    const open = slots[found] as Extract<InlineNode, { kind: "delimiter" }>;
     const use = close.char === "~" ? close.count : open.count >= 2 && close.count >= 2 ? 2 : 1;
     const kind = close.char === "~" ? "strikethrough" : use === 2 ? "strong" : "emphasis";
     // What stands between them is wrapped; delimiters left there are text.
-    const inner = list.slice(found + 1, closer);
-    const wrapped: InlineNode = { kind, children: inner };
+    const inner: InlineNode[] = [];
+    for (let at = next[found] ?? -1; at !== -1 && at !== closer; ) {
+      const node = slots[at];
+      if (node !== undefined) inner.push(node);
+      const following = next[at] ?? -1;
+      unlink(at);
+      at = following;
+    }
+    const wrapped = slots.length;
+    slots.push({ kind, children: inner.map(delimiterAsText) });
+    removed.push(false);
+    prev.push(found);
+    next.push(closer);
+    next[found] = wrapped;
+    prev[closer] = wrapped;
     open.count -= use;
     close.count -= use;
-    list.splice(found + 1, closer - found - 1, wrapped);
-    closer = found + 2;
-    if (open.count === 0) {
-      list.splice(found, 1);
-      closer -= 1;
+    if (open.count === 0) unlink(found);
+    // A bottom that was taken out of the chain stands at the match instead: nothing below the
+    // match was found for its kind, and the match itself holds no opener any more.
+    for (const [each, at] of bottoms) {
+      if (at !== -1 && removed[at]) bottoms.set(each, prev[wrapped] ?? -1);
     }
-    if (close.count === 0) list.splice(closer, 1);
+    if (close.count === 0) {
+      const following = next[closer] ?? -1;
+      unlink(closer);
+      closer = following;
+    }
   }
-  return list.map((node) =>
-    node.kind === "delimiter" ? { kind: "text", text: node.char.repeat(node.count) } : node
-  );
+  const out: InlineNode[] = [];
+  for (let at = head; at !== -1; at = next[at] ?? -1) {
+    const node = slots[at];
+    if (node !== undefined) out.push(delimiterAsText(node));
+  }
+  return out;
+}
+
+/** A delimiter no match took, as the text it was. */
+function delimiterAsText(node: InlineNode): InlineNode {
+  return node.kind === "delimiter" ? { kind: "text", text: node.char.repeat(node.count) } : node;
 }
 
 /** What is laid over the runs being flattened. */

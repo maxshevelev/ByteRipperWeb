@@ -5,7 +5,7 @@
   ],
   "status": "in-progress",
   "note": [
-    "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). In progress: the pane, the navigator's lists and tabs, find, the popovers, the Search tab, usages and definitions, the EC record sections, a chip read's run-time data in the Data tab and the module's description (G141 8a–8g1); CodeDescriptionView.swift is not claimed while its comparison with a revision (8h) is left; what is left is in Design/GAPS.md, G141."
+    "The Code panel's code pane (G140) and the rest of the reader (G141). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). In progress: the pane, the navigator's lists and tabs, find, the popovers, the Search tab, usages and definitions, the EC record sections, a chip read's run-time data in the Data tab, the module's description and the comparison with a revision — the diff, the dump bar's picker, the description against a revision (G141 8a–8h2). CodeDiffView.swift is not claimed: the comments' font in the diff (the code's fonts), its right-click menu (diffMenu) and Find over it are left; the New marks are 8h3's; what is left is in Design/GAPS.md, G141."
   ],
   "unported": {
     "Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testRenderPictures": "n/a — writes AppKit renders to a folder for a person to look at; the browser is looked at in the browser",
@@ -22,19 +22,6 @@
     "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#RecordGroupItem*": "n/a — the outline's item object; a branch is `CodeRecordGroup` in the state's `listItems`",
     "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#RecordRowItem*": "n/a — the outline's item object; a row is its `RecordRow` in the state's `listItems`",
     "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#DetailsLink.followHint": "n/a — the pointer's words over a link cell of a table; the event log's links stand under its (i), which shows their text alone",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.compare": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.baseline": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.tints": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.addedMark": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.removedMark": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.merged": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.marked": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.markCells": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.tinted": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.Tint*": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.tints": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.drawTints": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.markInset": "later — the description's comparison with an earlier revision comes with the revisions (G141)",
     "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.overlay": "n/a — NSTextView's cursor, frame and table-row repairs: the page lays out the text and its tables itself (CodeDescriptionView.tsx)",
     "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.isOverOverlay": "n/a — NSTextView's cursor, frame and table-row repairs: the page lays out the text and its tables itself (CodeDescriptionView.tsx)",
     "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.mouseMoved": "n/a — NSTextView's cursor, frame and table-row repairs: the page lays out the text and its tables itself (CodeDescriptionView.tsx)",
@@ -59,7 +46,25 @@
     "Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.adoptHistory": "later — a history carried from another pane (adoptHistory) is not ported: a panel let go carries its screen by the record it writes (paneTransfer.ts) (G141)",
     "Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.pendingDescriptionScroll": "later — a history carried from another pane (adoptHistory) is not ported: a panel let go carries its screen by the record it writes (paneTransfer.ts) (G141)",
     "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheCarriedHistoryKeepsTheDescriptionOnScreen": "later — a history carried from another pane (adoptHistory) is not ported: a panel let go carries its screen by the record it writes (paneTransfer.ts) (G141)",
-    "Packages/CodeView/Sources/CodeView/CodeReviewReadinessBar.swift#CodeReviewReadinessBar.init": "n/a — the view's construction and its accessibility role: the strip is a React component (ReadinessStrip), its role on the element"
+    "Packages/CodeView/Sources/CodeView/CodeReviewReadinessBar.swift#CodeReviewReadinessBar.init": "n/a — the view's construction and its accessibility role: the strip is a React component (ReadinessStrip), its role on the element",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionCloseButton.cursorUpdate": "n/a — AppKit's cursor and tracking areas; the button's cursor and hover are CSS",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionCloseButton.mouseMoved": "n/a — AppKit's cursor and tracking areas; the button's cursor and hover are CSS",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionCloseButton.resetCursorRects": "n/a — AppKit's cursor and tracking areas; the button's cursor and hover are CSS",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionCloseButton.updateTrackingAreas": "n/a — AppKit's cursor and tracking areas; the button's cursor and hover are CSS",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#SectionRow.init": "n/a — a row is an object literal; there is nothing to construct",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#SectionColumnView.fill": "n/a — AppKit drawing of the column's ground; CodeDescriptionView.tsx draws the column with CSS",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#SectionColumnView.init": "n/a — AppKit drawing of the column's ground; CodeDescriptionView.tsx draws the column with CSS",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.onChooseSection": "n/a — the view's callbacks to the pane; CodeDescriptionView.tsx calls the controller itself",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.onClose": "n/a — the view's callbacks to the pane; CodeDescriptionView.tsx calls the controller itself",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.onSectionsChanged": "n/a — the view's callbacks to the pane; CodeDescriptionView.tsx calls the controller itself",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.sectionColumn": "n/a — an AppKit subview the pane places; CodeDescriptionView.tsx lays out the column, the text and the close button",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.closeButton": "n/a — an AppKit subview the pane places; CodeDescriptionView.tsx lays out the column, the text and the close button",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.textView": "n/a — an AppKit subview the pane places; CodeDescriptionView.tsx lays out the column, the text and the close button",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.clickSection": "n/a — a test seam over the NSOutlineView; tests choose a section through goToDescriptionSection",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.selectedSectionTitle": "n/a — a test seam over the NSOutlineView; tests choose a section through goToDescriptionSection",
+    "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheComparisonBarReadsAtOneSize": "n/a — the bar's fonts and the picker's colour are CSS (.code-comparison*), which no unit test reads",
+    "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testEveryLineOfALongCommentIsInTheCommentFontInTheDiff": "later — the comment font in the diff comes with the code's fonts (G141)",
+    "Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAnotherFunctionAgainstTheSameRevisionIsReadForItself": "later — driven by the New marks' comparison of a function a revision changed (G141, 8h3)"
   },
   "files": {
     "Sources/CodeView/CodeRecordSection.swift": "src/ui/code/codeRecordSection.ts",
@@ -73,6 +78,10 @@
     "Sources/CodeView/CodeReviewReadinessBar.swift": [
       "src/ui/code/codeReviewReadiness.ts",
       "src/ui/code/CodeReviewReadinessBar.tsx"
+    ],
+    "Sources/CodeView/CodeDescriptionView.swift": [
+      "src/ui/code/codeDescription.ts",
+      "src/ui/code/CodeDescriptionView.tsx"
     ]
   }
 }

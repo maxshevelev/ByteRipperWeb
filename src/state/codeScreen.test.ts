@@ -89,6 +89,8 @@ function shell(
     object: () => Promise.reject(new Error("not asked")),
     artifact,
     functions: () => Promise.reject(new Error("not asked")),
+    reviewHistory: () => Promise.resolve(undefined),
+    revisionCode: () => Promise.reject(new Error("not asked")),
     guidRegistry: () => Promise.reject(new Error("not asked")),
     registerPins: () => Promise.resolve(new Map()),
     codeIndex: {

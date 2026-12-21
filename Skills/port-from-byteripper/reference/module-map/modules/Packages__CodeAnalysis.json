@@ -82,7 +82,9 @@
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/RemoteStoreBlockingTests.swift": "src/core/codeAnalysis/remoteStore.test.ts",
     "Sources/CodeAnalysis/LibraryView.swift": "src/core/codeAnalysis/libraryView.ts",
     "Sources/CodeAnalysis/LibraryCode.swift": "src/core/codeAnalysis/libraryCode.ts",
-    "Tests/CodeAnalysisTests/LibraryViewTests.swift": "src/core/codeAnalysis/libraryView.test.ts"
+    "Tests/CodeAnalysisTests/LibraryViewTests.swift": "src/core/codeAnalysis/libraryView.test.ts",
+    "Sources/CodeAnalysis/LineDiff.swift": "src/core/codeAnalysis/lineDiff.ts",
+    "Tests/CodeAnalysisTests/LineDiffTests.swift": "src/core/codeAnalysis/lineDiff.test.ts"
   },
   "unported": {
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisPaths.defaultRoot": "n/a — the store on this Mac that a skill writes; the shell keeps no store of its own, and its mirror's place is the main process's (codeAnalysisPaths.mirrorsRoot)",

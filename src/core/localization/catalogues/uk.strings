@@ -2417,3 +2417,15 @@
 "Board %1$@" = "Плата %1$@";
 "Shared Libraries" = "Спільні бібліотеки";
 "Shared library function. Stored in the library registry, entry version %1$@" = "Спільна бібліотечна функція. Зберігається в реєстрі бібліотечних функцій, версія запису %1$@";
+
+/* The comparison with a revision in the Code panel: the dump bar's picker, the diff and its messages (CodePaneView, CodeDiffView, M14 stage 8h2, G141), copied word for word from upstream. */
+"Compare the code with a revision" = "Порівняти код із ревізією";
+"Compare with a revision" = "Порівняння з ревізією";
+"No comparison" = "Без порівняння";
+"No decompiled C for this function in either revision." = "Декомпільованого C цієї функції немає в жодній із двох ревізій.";
+"No earlier revision of this reading is open to compare with." = "Жодної попередньої ревізії цього розбору не відкрито, порівнювати немає з чим.";
+"Reading revision r%1$@…" = "Читання ревізії r%1$@…";
+"Reading the module's revisions…" = "Читання ревізій модуля…";
+"Reset" = "Скинути";
+"This revision" = "Ця ревізія";
+"This revision (r%1$@)" = "Ця ревізія (r%1$@)";

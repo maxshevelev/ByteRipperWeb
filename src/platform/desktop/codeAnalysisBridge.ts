@@ -57,6 +57,18 @@ export interface CodeAnalysisBridge {
     readonly op: "usageParts";
     readonly names: readonly string[];
   }): Promise<Uint8Array>;
+  /** A module's review history, as the store writes it; `null` where it has none. */
+  request(request: { readonly op: "reviewHistory"; readonly module: string }): Promise<Uint8Array>;
+  /**
+   * A revision's code for one function (`entry`), or whole: the text, whether it is the whole
+   * object, which the page cuts to the function, and the words to say if the text does not decode.
+   */
+  request(request: {
+    readonly op: "revisionCode";
+    readonly digest: string;
+    readonly revision: number;
+    readonly entry?: string;
+  }): Promise<{ readonly data: Uint8Array; readonly whole: boolean; readonly damaged: string }>;
   /** The text of the artifact a Code panel opens on: a cut artifact's skeleton, or the whole. */
   request(request: { readonly op: "artifact"; readonly digest: string }): Promise<Uint8Array>;
   /**

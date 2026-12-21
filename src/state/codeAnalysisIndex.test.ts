@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
 import { swiftJSONString } from "@/core/codeAnalysis/json";
 import {
   AnalysisManifest,
@@ -174,5 +175,28 @@ describe("the page's index of code analyses", () => {
     answers.shift()?.();
     await settle();
     expect(codeAnalyses().index.isEmpty).toBe(true);
+  });
+
+  // @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode
+  it("says a revision's code that does not decode is damaged, never the parser's words", async () => {
+    const damaged = "The code of revision r2 on the server is damaged.";
+    const bridge = {
+      request: (request: { readonly op: string }) =>
+        request.op === "index"
+          ? Promise.resolve(encodeUtf8("[]"))
+          : request.op === "revisionCode"
+            ? Promise.resolve({ data: encodeUtf8("{ not json"), whole: true, damaged })
+            : Promise.reject(new Error(`not asked here: ${request.op}`)),
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    const digest = SHA256Digest.of(encodeUtf8("a"));
+    await expect(codeAnalyses().revisionCode(digest, 2, undefined)).rejects.toThrow(
+      /^The code of revision r2 on the server is damaged\.$/
+    );
+    await expect(
+      codeAnalyses().revisionCode(digest, 2, CodeAddress.fromHex("0x10"))
+    ).rejects.toThrow(/^The code of revision r2 on the server is damaged\.$/);
   });
 });

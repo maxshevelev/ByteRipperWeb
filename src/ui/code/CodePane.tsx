@@ -376,6 +376,8 @@ export function CodePane({
         <div className="code-area">
           {controller.showsDescription ? (
             <CodeDescriptionView controller={controller} version={version} />
+          ) : controller.showsC && controller.showsRevisionDiff ? (
+            <CodeRevisionDiff controller={controller} version={version} />
           ) : controller.showsC ? (
             <CodeCText controller={controller} version={version} />
           ) : (
@@ -387,6 +389,7 @@ export function CodePane({
           {/* What the reader is waiting for, on the bar's left: a strip, and its words; what went
               wrong, in red, while nothing is under way. */}
           <DumpBarWork controller={controller} />
+          <DumpBarComparison controller={controller} />
           <button
             type="button"
             className="code-dump-button"
@@ -761,7 +764,7 @@ function postTable(controller: CodePaneController): NavigatorTableModel {
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.sectionCell
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.kindCell
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.nodeCell
- * @upstream-differs no New capsule and no review's (i) yet: they come with the revisions (8h) and
+ * @upstream-differs no New capsule and no review's (i) yet: they come with the New marks (8h3) and
  * the groups' descriptions (G141)
  */
 function functionTable(controller: CodePaneController): NavigatorTableModel {
@@ -1335,7 +1338,7 @@ function nativeCSelection(within: HTMLElement | null): CRange | undefined {
 
 /** The flash's mark over a range of the C, named by its serial so a new one plays again. */
 const flashMark = (flash: CodeFlash | undefined): CodeMark | undefined =>
-  flash?.kind === "c"
+  flash?.kind === "c" || flash?.kind === "diff"
     ? { name: "flash", start: flash.range.start, length: flash.range.length }
     : undefined;
 
@@ -1626,6 +1629,252 @@ function CodeCText({
 }
 
 /**
+ * The C of the function open against the same function in the revision compared with, as GitHub
+ * shows a file's diff: the old line number, the new one, a mark and the line — what only the
+ * earlier revision had on red, what only this one has on green. Its names answer a click as the
+ * C's do.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.init
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.onClick
+ * @upstream-differs the rows are drawn while on screen, as the C's are; no right-click menu on the
+ * diff (`diffMenu`) and no Find over it (G141)
+ */
+// help: panel.code.diff
+function CodeRevisionDiff({
+  controller,
+  version,
+}: {
+  readonly controller: CodePaneController;
+  readonly version: number;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const { scrollTop, height, setScrollTop, onScroll } = useScrollWindow(scroller);
+  const view = controller.diffView;
+  const text = view.shownText;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the diff changes with the version
+  const tokens = useMemo(() => view.drawnTokens(), [view, version, text]);
+  const starts = view.rowStarts;
+  const widest = useMemo(
+    () =>
+      starts.reduce(
+        (most, start, at) => Math.max(most, (starts[at + 1] ?? text.length + 1) - start),
+        0
+      ),
+    [starts, text]
+  );
+  const flash = controller.lastFlash?.kind === "diff" ? controller.lastFlash : undefined;
+  const playing = usePlayingFlash(flash);
+  const marks: CodeMark[] = [];
+  const selection = view.selectedRange;
+  if (selection.length > 0) marks.push({ name: "selected", ...selection });
+  for (const range of view.highlightedRanges) marks.push({ name: "highlight", ...range });
+  for (const range of view.explainable) marks.push({ name: "explainable", ...range });
+  const flashed = flashMark(playing);
+  if (flashed !== undefined) marks.push(flashed);
+  const down = useRef<PressStart | undefined>(undefined);
+  const popoverAnchor = usePopoverAnchor(controller, "diff", scroller);
+
+  // The new revision's line at the top: the line the C would call its own, which the workspace
+  // keeps for the function.
+  useEffect(() => {
+    controller.readTopLine = () => {
+      const element = scroller.current;
+      return element === null
+        ? undefined
+        : controller.diffView.topNewLine(Math.floor(element.scrollTop / CODE_LINE));
+    };
+    return () => {
+      controller.readTopLine = undefined;
+    };
+  }, [controller]);
+
+  // Scrolled where the pane asks: another function's diff from the line it was left at, a
+  // definition gone to.
+  const request = view.scrollRequest;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on each ask
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null || request === undefined) return;
+    const last = Math.max(0, starts.length - 1);
+    const row = Math.min(request.row, last);
+    if (request.row === 0 || request.row > last) {
+      element.scrollTop =
+        request.row === 0 ? 0 : Math.max(0, starts.length * CODE_LINE - element.clientHeight);
+    } else if (selection.length > 0 && view.rowOf(selection.start) === row) {
+      revealLine(element, row);
+    } else {
+      element.scrollTop = row * CODE_LINE;
+    }
+    setScrollTop(element.scrollTop);
+  }, [request?.serial]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on a new flash
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null || flash === undefined) return;
+    revealLine(element, view.rowOf(flash.range.start));
+    setScrollTop(element.scrollTop);
+  }, [flash?.serial]);
+
+  const placeholder = view.placeholderText;
+  if (placeholder !== undefined) return <div className="code-message">{placeholder}</div>;
+  const rows = view.shownDiff?.rows ?? [];
+  const { first, last } = rowsToDraw(scrollTop, height, CODE_LINE, starts.length);
+  const press = (segment: CodeSegment, event: React.MouseEvent) => {
+    event.stopPropagation();
+    const how = pressOf(event, down.current, scroller.current);
+    if (controller.clickDiff(characterAt(segment, event), isJump(event), how)) {
+      event.preventDefault();
+    }
+  };
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a click in the code, as in an editor
+    <div
+      ref={scroller}
+      className="code-c code-diff"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the diff is read with the keyboard
+      tabIndex={0}
+      onScroll={onScroll}
+      onMouseDown={(event) => {
+        down.current = {
+          x: event.clientX,
+          y: event.clientY,
+          selection: nativeCSelection(scroller.current),
+        };
+      }}
+      // A click on no name clears the highlight.
+      onClick={(event) => controller.clickDiff(undefined, isJump(event))}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") controller.clearDiffHighlight();
+      }}
+    >
+      <CodePanePopover controller={controller} anchor={popoverAnchor} />
+      <div
+        className="code-c-spacer"
+        style={{ height: starts.length * CODE_LINE, width: `calc(${widest}ch + 24px)` }}
+      >
+        {starts.slice(first, last).map((start, offset) => {
+          const row = first + offset;
+          const end = (starts[row + 1] ?? text.length + 1) - 1;
+          const code = view.shownCode[row];
+          const codeStart = code?.range.start ?? start;
+          const kind = rows[row]?.kind;
+          const flashedHere =
+            flashed !== undefined &&
+            flashed.start < end + 1 &&
+            flashed.start + flashed.length > start;
+          return (
+            <div
+              key={flashedHere ? `${row}:${flash?.serial}` : row}
+              className="code-c-line code-diff-line"
+              data-diff={kind === "same" ? undefined : kind}
+              style={{ top: row * CODE_LINE }}
+            >
+              {kind === "same" ? (
+                <span className="code-diff-gutter">{text.slice(start, codeStart)}</span>
+              ) : (
+                // The gutter in the panel's grey, the − or + two characters before the code in
+                // its side's colour, as `show` colours `start + prefix.count - 2`.
+                <span className="code-diff-gutter">
+                  {text.slice(start, codeStart - 2)}
+                  <span className="code-diff-mark">{text.slice(codeStart - 2, codeStart - 1)}</span>
+                  {text.slice(codeStart - 1, codeStart)}
+                </span>
+              )}
+              <Segments
+                segments={lineSegments(text, codeStart, end, tokens, marks, true)}
+                onPress={press}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The comparison on the dump bar's right, as Xcode keeps one: the revision on screen, the arrows,
+ * the revision compared with — a line that opens the choices — and Reset. It is there only while
+ * the module has a history to offer.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.layOutComparison
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.rebuildRevisionMenu
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.selectRevisionItem
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateResetButton
+ * @upstream Packages/CodeView/Sources/CodeView/CodeMenuLine.swift#CodeMenuLine
+ * @upstream-differs the choices open as the page's menu, the chosen one checked
+ */
+// help: panel.code.diff
+function DumpBarComparison({ controller }: { readonly controller: CodePaneController }) {
+  if (!controller.comparisonIsShown) return null;
+  const menu = controller.revisionMenu;
+  const chosen = menu.choices.find((choice) => choice.tag === menu.chosen) ?? menu.choices[0];
+  const compared = controller.barRevision !== undefined;
+  return (
+    <span className="code-comparison">
+      <span className="code-comparison-label">{controller.compareLabelText}</span>
+      <svg
+        className="code-comparison-arrows"
+        viewBox="0 0 16 16"
+        width="11"
+        height="11"
+        role="img"
+        aria-label={L("Compare with a revision")}
+      >
+        <path
+          d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <button
+        type="button"
+        className="code-comparison-line"
+        data-compared={compared ? "" : undefined}
+        disabled={!menu.isEnabled}
+        title={L("Compare the code with a revision")}
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          openContextMenu({ clientX: box.left, clientY: box.top, preventDefault: () => {} }, [
+            ...menu.choices.flatMap((choice) => [
+              choice.startsGroup ? { kind: "separator" as const } : undefined,
+              {
+                label: choice.title,
+                disabled: !choice.isEnabled,
+                checked: choice.tag === menu.chosen,
+                onSelect: () => controller.chooseRevisionMenuTag(choice.tag),
+              },
+            ]),
+          ]);
+        }}
+      >
+        {chosen?.title}
+        <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true">
+          <path
+            d="M2.5 4 5 1.5 7.5 4M2.5 6 5 8.5 7.5 6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+          />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className="code-comparison-reset"
+        disabled={!controller.comparisonResetIsEnabled}
+        onClick={() => controller.resetComparison()}
+      >
+        {L("Reset")}
+      </button>
+    </span>
+  );
+}
+
+/**
  * The assembly of the function open, a row an instruction: where it is in the module, its bytes,
  * its mnemonic and operands. A click selects the instruction and its bytes; ⌘-click on an
  * operand follows it; the arrows move the instruction.
@@ -1793,7 +2042,7 @@ function pressOf(
  */
 function usePopoverAnchor(
   controller: CodePaneController,
-  side: "c" | "listing",
+  side: "c" | "listing" | "diff",
   scroller: React.RefObject<HTMLDivElement | null>
 ): HTMLElement | null {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -1856,12 +2105,15 @@ function CodePanePopover({
     <CodeExplanationPopover
       key={popover.serial}
       explanation={popover.explanation}
-      model={controller.model}
+      model={popover.read ?? controller.model}
       anchor={anchor}
-      onUse={(line) => controller.goToUse(line)}
-      onShowUsages={controller.explanationUsages(popover.explanation)}
-      onGoToDefinition={controller.explanationDefinition(popover.explanation)}
-      onPin={controller.explanationPin(popover.explanation)}
+      // A name of the earlier revision's lines: its uses are that revision's lines.
+      onUse={(line) =>
+        popover.read === undefined ? controller.goToUse(line) : controller.goToDiffUse(line)
+      }
+      onShowUsages={controller.explanationUsages(popover.explanation, popover.read)}
+      onGoToDefinition={controller.explanationDefinition(popover.explanation, popover.read)}
+      onPin={controller.explanationPin(popover.explanation, popover.read)}
       onClose={close}
       keepsOn={keepsOn}
     />

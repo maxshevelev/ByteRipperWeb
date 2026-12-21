@@ -1187,6 +1187,31 @@ export class ContentStore {
   }
 
   /**
+   * The text `artifactFunction` reads its artifact from: a cut artifact reduced to that function
+   * whole and the others as the index has them (`whole` false), or the whole object, which the
+   * reader cuts to the one function (`decodingOneFunction`). What crosses from the desktop shell's
+   * main process to a page.
+   *
+   * @web-only the artifact crosses an IPC bridge as text; upstream's panel reads the store itself
+   */
+  async artifactFunctionData(
+    digest: SHA256Digest,
+    entry: CodeAddress
+  ): Promise<{ readonly data: Uint8Array; readonly whole: boolean }> {
+    const indexed = await this.indexedRoot(digest);
+    if (indexed === undefined) return { data: await this.object(digest), whole: true };
+    const wanted = new Set(
+      indexed.functions
+        .filter((fn) => CodeAddress.fromHex(fn.entry)?.value === entry.value)
+        .map((fn) => fn.part)
+    );
+    return {
+      data: await this.reducedData(indexed.parts, indexed.functions, wanted, false),
+      whole: false,
+    };
+  }
+
+  /**
    * Whether reading this object, or with `entry` that function alone, has to fetch: the store is
    * a mirror lacking the object or a part of it.
    *

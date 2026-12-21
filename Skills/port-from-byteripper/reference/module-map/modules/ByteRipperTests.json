@@ -2348,7 +2348,6 @@
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAFunctionMarkedNewShowsTheComparisonItStandsFor": "later — new marks and the code diff (G141)",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAPlateSaysWhyAFunctionIsNewWhenTheCodeDidNotChange": "later — new marks and the code diff (G141)",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testNewMarksComeBackAfterARestart": "later — new marks (G141)",
-    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelInTheDockOffersTheComparisonsATabDoes": "later — the code diff (G141)",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabsSearchesComeBack": "later — find in the code (G141)",
     "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnotherRecipeRedrawsTheSamePanel": "later — the recipes (G141)",
     "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the panel's own marks (G142)",
@@ -2373,6 +2372,7 @@
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAWorkspaceKeepsWhereEachFunctionWasLeft": "later — where each function was left is the code pane's to keep (G141); the record is written back as it came meanwhile\n(in ByteRipperTests)",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testCodePanelComesBackAsCode": "later — what it checks is the function and the ASM/C side coming back, the code pane's (G141); a Code panel coming back as Code is codeScreen.test.ts's\n(in ByteRipperTests)",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabComesBackAsCode": "later — a tab that is a code screen, shown with the rest of the reader (G141); its record is written back meanwhile\n(in ByteRipperTests)",
-    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testBackFromAUseInAnotherFunctionReturns": "later — Back and Forward in the rest of the code panel (G141)\n(in ByteRipperTests)"
+    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testBackFromAUseInAnotherFunctionReturns": "later — Back and Forward in the rest of the code panel (G141)\n(in ByteRipperTests)",
+    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodePanelInTheDockOffersTheComparisonsATabDoes": "later — an app flow test; the port has no component or end-to-end test for it yet. Every code pane, a tab's or a panel's, is wired by joinScreen (CodeScreenView.tsx), which reads the revisions"
   }
 }

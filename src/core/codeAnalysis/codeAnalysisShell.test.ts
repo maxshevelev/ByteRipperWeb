@@ -220,6 +220,12 @@ describe("the code-analysis client in the shell", () => {
     const digest = manifest.artifact.sha256.hex;
     await expect(shell.request({ op: "object", digest })).rejects.toThrow(none);
     await expect(shell.request({ op: "artifact", digest })).rejects.toThrow(none);
+    // A revision's code with no copy is one the store does not hold, said as the Code panel's
+    // dump bar says it (G141).
+    // @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode
+    await expect(shell.request({ op: "revisionCode", digest, revision: 3 })).rejects.toThrow(
+      /^The (server|analysis store on this PC) does not hold the code of revision r3\.$/
+    );
     const restore = {
       op: "restoreCode",
       manifest: swiftJSONString(AnalysisManifest.encode(manifest)),
@@ -307,6 +313,25 @@ describe("the code-analysis client in the shell", () => {
     await expect(
       shell.request({ op: "artifact", digest: SHA256Digest.of(encodeUtf8("absent")).hex })
     ).rejects.toThrow(/^The server does not hold the code of this analysis\.$/);
+
+    // A revision's code, and with it the words to say should its text not decode; one the store
+    // cannot give is refused in the dump bar's words (G141).
+    // @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode
+    const revisionCode = (await shell.request({
+      op: "revisionCode",
+      digest: manifest.artifact.sha256.hex,
+      revision: 2,
+    })) as { data: Uint8Array; whole: boolean; damaged: string };
+    expect(revisionCode.whole).toBe(true);
+    expect(CodeArtifact.fromData(revisionCode.data).functions[0]?.name).toBe("FUN_0");
+    expect(revisionCode.damaged).toBe("The code of revision r2 on the server is damaged.");
+    await expect(
+      shell.request({
+        op: "revisionCode",
+        digest: SHA256Digest.of(encodeUtf8("absent")).hex,
+        revision: 2,
+      })
+    ).rejects.toThrow(/^The server does not hold the code of revision r2\.$/);
 
     // A saved Code panel read again from the mirror, its manifest and its artifact's text.
     const restored = (await shell.request({

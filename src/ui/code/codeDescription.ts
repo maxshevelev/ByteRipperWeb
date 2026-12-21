@@ -1,4 +1,5 @@
 import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
+import { LineDiff } from "@/core/codeAnalysis/lineDiff";
 import { L } from "@/core/localization/localization";
 import { type MarkdownBlock, type MarkdownRun, parseMarkdown } from "@/ui/code/descriptionMarkdown";
 
@@ -69,8 +70,11 @@ export interface DescriptionParagraph {
  * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.Section
  */
 export interface DescriptionSection {
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.Section.title */
   readonly title: string;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.Section.level */
   readonly level: number;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.Section.range */
   readonly range: DescriptionRange;
 }
 
@@ -374,10 +378,14 @@ export function plainDescription(markdown: string): DescriptionDocument {
  * The headings of a drawn description. A heading alone at the top of the document is its title,
  * the module's name: the sections are what stands under it.
  *
+ * A heading the compared revision had and this one has not is not a section of the description.
+ *
  * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.readSections
- * @upstream-differs no heading only a compared revision had to leave out: the comparison is 8h's
  */
-export function descriptionSections(document: DescriptionDocument): DescriptionSection[] {
+export function descriptionSections(
+  document: DescriptionDocument,
+  tints: readonly DescriptionTint[] = []
+): DescriptionSection[] {
   const found: DescriptionSection[] = [];
   for (const paragraph of document.paragraphs) {
     if (paragraph.kind !== "heading" || paragraph.runs.length === 0) continue;
@@ -386,7 +394,13 @@ export function descriptionSections(document: DescriptionDocument): DescriptionS
     if (first === undefined || last === undefined) continue;
     const range = { start: first.start, length: last.start + last.text.length - first.start };
     const title = document.text.slice(range.start, range.start + range.length).trim();
-    if (title !== "") found.push({ title, level: paragraph.level ?? 1, range });
+    const removed = tints.some(
+      (tint) =>
+        tint.removed &&
+        tint.range.start < range.start + range.length &&
+        range.start < tint.range.start + tint.range.length
+    );
+    if (title !== "" && !removed) found.push({ title, level: paragraph.level ?? 1, range });
   }
   const first = found[0];
   if (first !== undefined && !found.slice(1).some((each) => each.level <= first.level)) {
@@ -418,9 +432,13 @@ export function sectionAt(tops: readonly number[], y: number): number | undefine
  * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#SectionRow
  */
 export interface SectionRow {
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#SectionRow.index */
   readonly index: number;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#SectionRow.title */
   readonly title: string;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#SectionRow.level */
   readonly level: number;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#SectionRow.children */
   readonly children: SectionRow[];
 }
 
@@ -443,6 +461,144 @@ export function sectionOutline(sections: readonly DescriptionSection[]): Section
   return roots;
 }
 
+// MARK: - Against a revision
+
+/**
+ * A paragraph of the description drawn against a revision: what only that revision had, or what
+ * only this one has.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.Tint
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.Tint.range
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.Tint.removed
+ */
+export interface DescriptionTint {
+  readonly range: DescriptionRange;
+  readonly removed: boolean;
+}
+
+/**
+ * What marks a source line as one only the new text has, or only the old: characters no
+ * description holds, taken out once drawn.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.addedMark
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.removedMark
+ */
+export const ADDED_MARK = "\uE000";
+export const REMOVED_MARK = "\uE001";
+
+/**
+ * The two descriptions as one Markdown text, line by line in the order of their diff, each line
+ * one of them lacks marked. A marked line of running text stands as a paragraph of its own, so its
+ * colour does not spread over the lines both share; a line of a table or of a code block stays
+ * where it is, as the table or the block would end otherwise.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.merged
+ */
+export function mergedDescriptions(
+  old: string,
+  now: string
+): { readonly markdown: string; readonly diff: LineDiff } {
+  const diff = LineDiff.between(old, now);
+  const lines: string[] = [];
+  let inFence = false;
+  for (const row of diff.rows) {
+    const text = row.text;
+    const mark =
+      row.kind === "removed" ? REMOVED_MARK : row.kind === "added" ? ADDED_MARK : undefined;
+    const trimmed = text.trim();
+    const fence = trimmed.startsWith("```") || trimmed.startsWith("~~~");
+    if (mark === undefined || trimmed === "" || fence) {
+      lines.push(text);
+    } else if (inFence) {
+      lines.push(mark + text);
+    } else if (trimmed.startsWith("|")) {
+      lines.push(markCells(text, mark));
+    } else {
+      lines.push("", marked(text, mark), "");
+    }
+    if (fence) inFence = !inFence;
+  }
+  return { markdown: lines.join("\n"), diff };
+}
+
+/**
+ * The mark after what makes the line a heading, an item or a quote.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.marked
+ */
+function marked(line: string, mark: string): string {
+  const lead =
+    /^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?(?:#{1,6}\s+)?/.exec(line)?.[0] ?? "";
+  return lead + mark + line.slice(lead.length);
+}
+
+/**
+ * The mark in every cell of a table row, so the whole row reads coloured. The row under the
+ * header says where the columns lie: a mark would make it a row of text, and the table would be
+ * no table.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.markCells
+ */
+function markCells(line: string, mark: string): string {
+  const cells = line.split("|");
+  if (cells.length <= 2) return line;
+  const inner = cells.slice(1, -1);
+  if (inner.every((cell) => /^\s*:?-+:?\s*$/.test(cell))) return line;
+  for (let index = 1; index < cells.length - 1; index++) {
+    const cell = cells[index] ?? "";
+    const lead = /^ */.exec(cell)?.[0] ?? "";
+    cells[index] = lead + mark + cell.slice(lead.length);
+  }
+  return cells.join("|");
+}
+
+/**
+ * Takes the marks out of the drawn document, and names the paragraphs they stood in: the rows the
+ * view colours.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.tinted
+ * @upstream-differs the document's paragraphs and runs moved back over the marks taken out, where
+ * upstream's deletes them from an attributed string
+ */
+export function tintedDescription(drawn: DescriptionDocument): {
+  readonly document: DescriptionDocument;
+  readonly tints: DescriptionTint[];
+} {
+  const marks: { readonly location: number; readonly removed: boolean }[] = [];
+  for (let index = 0; index < drawn.text.length; index++) {
+    const character = drawn.text[index];
+    if (character === ADDED_MARK || character === REMOVED_MARK) {
+      marks.push({ location: index, removed: character === REMOVED_MARK });
+    }
+  }
+  const strip = (text: string) => text.replaceAll(ADDED_MARK, "").replaceAll(REMOVED_MARK, "");
+  /** Where `at` of the drawn text stands once the marks before it are out. */
+  const moved = (at: number): number => at - marks.filter((mark) => mark.location < at).length;
+  const plain = strip(drawn.text);
+  const paragraphs = drawn.paragraphs.map((paragraph) => ({
+    ...paragraph,
+    start: moved(paragraph.start),
+    runs: paragraph.runs
+      .map((run) => ({ ...run, start: moved(run.start), text: strip(run.text) }))
+      .filter((run) => run.text !== ""),
+  }));
+  const tints: DescriptionTint[] = [];
+  marks.forEach((mark, shift) => {
+    if (plain.length === 0) return;
+    const location = Math.min(mark.location - shift, Math.max(0, plain.length - 1));
+    // The paragraph's range: its line, with the newline that ends it.
+    const start = location === 0 ? 0 : plain.lastIndexOf("\n", location - 1) + 1;
+    const newline = plain.indexOf("\n", location);
+    const end = newline < 0 ? plain.length : newline + 1;
+    const last = tints.at(-1);
+    if (last !== undefined && last.range.start === start && last.range.length === end - start) {
+      return;
+    }
+    tints.push({ range: { start, length: end - start }, removed: mark.removed });
+  });
+  return { document: { paragraphs, text: plain }, tints };
+}
+
 /**
  * The module's description, apart from how it is drawn: the Markdown a review wrote set as a
  * document, its sections, and its links. A link to a function — `[Name](0x…)`, or a function's
@@ -450,8 +606,7 @@ export function sectionOutline(sections: readonly DescriptionSection[]): Section
  * browser; anything else is text.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView
- * @upstream-differs the view's state, which `CodeDescriptionView.tsx` draws; the revision's
- * comparison (`compare(with:)`, `shownDiff`, `tints`) is 8h's
+ * @upstream-differs the view's state, which `CodeDescriptionView.tsx` draws
  */
 export class CodeDescription {
   /**
@@ -468,7 +623,32 @@ export class CodeDescription {
 
   private markdown: string | undefined;
   private loaded = false;
-  /** The description as drawn. */
+  /**
+   * The description of the revision compared with, while there is one: "" when it had none. The
+   * text is then drawn as the code's diff is, what only that revision had on red and what only
+   * this one has on green.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.baseline
+   */
+  private baseline: string | undefined;
+  /**
+   * The diff as drawn, while the text differs from the baseline.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.shownDiff
+   */
+  shownDiff: LineDiff | undefined;
+  /**
+   * The paragraphs drawn on the diff's colours.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.tints
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.tints
+   */
+  tints: DescriptionTint[] = [];
+  /**
+   * The description as drawn.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.attributedText
+   */
   document: DescriptionDocument = EMPTY;
   /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.sections */
   sections: DescriptionSection[] = [];
@@ -485,20 +665,55 @@ export class CodeDescription {
   }
 
   /**
-   * Drawn again: after the code's names changed.
+   * The revision to compare with, by its description; undefined shows the description as it is.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.compare
+   */
+  compare(baseline: string | undefined): void {
+    if (baseline === this.baseline) return;
+    this.baseline = baseline;
+    this.redraw();
+  }
+
+  /**
+   * Drawn again: after the code's names changed, or against another revision.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.redraw
    */
   redraw(): void {
     const markdown = this.markdown;
-    this.document =
-      markdown !== undefined && markdown !== ""
-        ? renderDescription(markdown, {
-            resolveName: this.resolveName,
-            resolvesAddress: this.resolvesAddress,
-          })
-        : EMPTY;
-    this.sections = descriptionSections(this.document);
+    const resolvers = { resolveName: this.resolveName, resolvesAddress: this.resolvesAddress };
+    this.tints = [];
+    this.shownDiff = undefined;
+    const baseline = this.baseline;
+    if (
+      markdown !== undefined &&
+      markdown !== "" &&
+      baseline !== undefined &&
+      baseline !== markdown
+    ) {
+      const merged = mergedDescriptions(baseline, markdown);
+      const drawn = tintedDescription(renderDescription(merged.markdown, resolvers));
+      this.document = drawn.document;
+      this.tints = drawn.tints;
+      this.shownDiff = merged.diff;
+    } else {
+      this.document =
+        markdown !== undefined && markdown !== "" ? renderDescription(markdown, resolvers) : EMPTY;
+    }
+    this.sections = descriptionSections(this.document, this.tints);
+  }
+
+  /**
+   * The tint over the paragraph or line that starts at `start` of the text, if one is.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.drawTints
+   * @upstream-differs a paragraph is tinted by the view as a whole, a line of a code block as a line
+   */
+  tintAt(start: number, end: number): DescriptionTint | undefined {
+    return this.tints.find(
+      (tint) => tint.range.start < end && start < tint.range.start + tint.range.length
+    );
   }
 
   /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.hasDescription */

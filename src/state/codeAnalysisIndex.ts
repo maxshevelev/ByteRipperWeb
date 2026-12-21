@@ -1,5 +1,6 @@
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import { decodingOneFunction } from "@/core/codeAnalysis/codeArtifactOneFunction";
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
@@ -12,7 +13,7 @@ import {
   type RegistryReader,
   throughRegistry,
 } from "@/core/codeAnalysis/libraryView";
-import { AnalysisManifest, type SHA256Digest } from "@/core/codeAnalysis/models";
+import { AnalysisManifest, ReviewHistory, type SHA256Digest } from "@/core/codeAnalysis/models";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
 import { type CodeIndexSource, installCodeAnalyses } from "@/tools/codeAnalysisSource";
@@ -158,6 +159,34 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     keep(manifest.artifact.sha256, Promise.resolve(opened));
     return { manifest, artifact: await throughRegistry(registry, opened) };
   };
+  // A module's history and a revision's code, for a Code panel's comparison (G141).
+  const reviewHistory = async (module: SHA256Digest): Promise<ReviewHistory | undefined> => {
+    const told = readJSON(await bridge.request({ op: "reviewHistory", module: module.hex }));
+    return told === null ? undefined : ReviewHistory.decode(told, "$");
+  };
+  const revisionCode = async (
+    digest: SHA256Digest,
+    revision: number,
+    entry: CodeAddress | undefined
+  ): Promise<CodeArtifact> => {
+    const told = await bridge.request(
+      entry === undefined
+        ? { op: "revisionCode", digest: digest.hex, revision }
+        : { op: "revisionCode", digest: digest.hex, revision, entry: entry.encode() }
+    );
+    // Upstream's store decodes inside the read, so a text that does not decode is a damaged
+    // object (`revisionProblem`), never the parser's own words.
+    let read: CodeArtifact;
+    try {
+      read =
+        told.whole && entry !== undefined
+          ? decodingOneFunction(told.data, entry)
+          : CodeArtifact.fromData(told.data);
+    } catch {
+      throw new Error(told.damaged);
+    }
+    return throughRegistry(registry, read);
+  };
   const guidRegistry = async (): Promise<GuidRegistry> =>
     GuidRegistry.decode(readJSON(await bridge.request({ op: "guidRegistry" })), "$");
   // The register registry's pins of the ITE EC chip, for a Code panel's GPIO record (G141).
@@ -213,6 +242,8 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       object,
       artifact,
       functions,
+      reviewHistory,
+      revisionCode,
       restore,
       guidRegistry,
       registerPins,
