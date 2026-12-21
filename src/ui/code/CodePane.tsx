@@ -873,7 +873,17 @@ function functionTable(controller: CodePaneController): NavigatorTableModel {
       case "node": {
         const node = state.nodes.nodes[row.index];
         cell = {
-          indent: DISCLOSURE_ROOM,
+          // By groups a node stands where the functions beside it do: under its group, under
+          // Other, or a peripheral under its kind's heading, past the heading's chevron as each of
+          // them is; in a module listed as one group, in line with its functions.
+          // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
+          // @upstream-differs no library types among the nodes yet (8g), so no library inset
+          indent:
+            state.listsOneGroup && node?.kind !== "peripheral"
+              ? DISCLOSURE_ROOM
+              : grouped
+                ? DISCLOSURE_ROOM + GROUP_MEMBER_INDENT
+                : NAVIGATOR_INDENT,
           mark: node === undefined ? undefined : CodeNavigatorIcon.node(node.kind, node.level),
           text: node === undefined ? "" : CodePaneController.shownName(node),
           quiet: node?.level === "decompiled",
