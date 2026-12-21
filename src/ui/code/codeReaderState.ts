@@ -549,9 +549,16 @@ export class CodeReaderState {
   /**
    * The module's other code ahead of the functions, in the orders by address and by calls: a
    * heading per kind that has nodes the search finds, and its nodes by name while it is open. By
-   * groups only the peripherals; the rest are the groups' and Other's.
+   * groups only the peripherals; the rest are the groups' and Other's. The call tree lists
+   * functions alone.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.layOutNodes
+   * @upstream-differs the call tree holds no types, constants, variables or peripherals — upstream
+   *   heads it with them as it heads the order by address (the owner's decision, 2026-12-21: a
+   *   call tree is calls; a fix for upstream first).
    */
   private layOutNodes(needle: string): void {
+    if (this.functionOrder === "calls") return;
     const rows: FunctionRow[] = [];
     // By groups only the peripherals head the list: the chip's, never a subsystem's.
     const kinds: readonly CodeNodeKind[] =

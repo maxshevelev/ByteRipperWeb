@@ -433,6 +433,17 @@ describe("the code reader's state", () => {
     // The function stays in its place.
     expect(s.functionRows.some((row) => FunctionRow.equals(row, fn(0, 0)))).toBe(true);
 
+    // @web-only the call tree lists functions alone (the owner's decision, 2026-12-21): no kind's
+    // heading, no node and no library type, whether the search is empty or not.
+    s.showOrder("calls");
+    const onlyFunctions = () =>
+      s.functionRows.every((row) => row.kind !== "node" && row.kind !== "nodeKind");
+    expect(onlyFunctions()).toBe(true);
+    s.search("a");
+    expect(onlyFunctions()).toBe(true);
+    s.search("");
+    s.showOrder("address");
+
     s.toggleSectionExpanded(LibrarySection.amd);
     expect(s.functionRows.some((row) => FunctionRow.equals(row, FunctionRow.node(1)))).toBe(false);
     // Choosing a library type opens its library.
