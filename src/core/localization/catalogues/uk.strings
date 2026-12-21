@@ -2322,3 +2322,6 @@
 "No usages" = "Місць використання немає";
 "1 usage" = "Місць використання: 1";
 "%1$@ usages" = "Місць використання: %1$@";
+
+/* Jump to Definition from the code index (CodeExplanationPopover, M14 stage 8e3d, G141), copied word for word from upstream. */
+"Opens the place where this is defined" = "Відкриває місце визначення";

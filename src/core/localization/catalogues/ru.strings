@@ -2322,3 +2322,6 @@
 "No usages" = "Мест использования нет";
 "1 usage" = "Мест использования: 1";
 "%1$@ usages" = "Мест использования: %1$@";
+
+/* Jump to Definition from the code index (CodeExplanationPopover, M14 stage 8e3d, G141), copied word for word from upstream. */
+"Opens the place where this is defined" = "Открывает место, где это определено";

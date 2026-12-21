@@ -2323,3 +2323,6 @@
 "No usages" = "Keine Verwendungen";
 "1 usage" = "1 Verwendung";
 "%1$@ usages" = "%1$@ Verwendungen";
+
+/* Jump to Definition from the code index (CodeExplanationPopover, M14 stage 8e3d, G141), copied word for word from upstream. */
+"Opens the place where this is defined" = "Öffnet die Stelle, an der dies definiert ist";

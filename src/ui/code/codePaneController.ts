@@ -1520,18 +1520,33 @@ export class CodePaneController {
     }
     if (place.node !== undefined) {
       this.selectNode(place.node);
+      // A node's C is selected where the reader left it, without a flash, as upstream's `show`.
+      const mark = this.cMarkHere(place);
+      if (mark !== undefined) {
+        this.cSelection = mark;
+        this.changed();
+      }
       return;
     }
-    // A place's mark is a range of the C it was taken from: in any other text it would select
-    // whatever came to stand there.
-    const fn = this.model.functions[place.function];
-    const mark =
-      place.cMark !== undefined && fn?.c !== undefined && place.cText === fn.c
-        ? place.cMark
-        : undefined;
+    const mark = this.cMarkHere(place);
     this.cSelection = mark;
     this.flashArrival(mark);
     this.changed();
+  }
+
+  /**
+   * A place's mark, when it still stands in the C on screen: a range of the C it was taken from,
+   * which in any other text would select whatever came to stand there.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.cMarkHere
+   */
+  private cMarkHere(place: CodePlace): CRange | undefined {
+    const mark = place.cMark;
+    const fn = this.model.functions[place.function];
+    if (mark === undefined || fn?.c === undefined || place.cText !== fn.c) return undefined;
+    const shown = this.cText();
+    if (shown.kind !== "code" || mark.start + mark.length > shown.text.length) return undefined;
+    return mark;
   }
 
   /**
@@ -2413,8 +2428,7 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.selectDefinition
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.isJump
-   * @upstream-differs the definitions the code index finds come with Jump to Definition (8e3d);
-   * `jump` is ⌘ or Ctrl, which the view reads off the event
+   * @upstream-differs `jump` is ⌘ or Ctrl, which the view reads off the event
    */
   // help: panel.code.highlight
   clickC(character: number | undefined, jump: boolean, press: CodePress = CLICK): boolean {
@@ -2436,6 +2450,35 @@ export class CodePaneController {
       this.cCaret = character;
       // The caret moved: the yellow stays on a match only until the selection leaves it.
       this.findPlate = undefined;
+    }
+    // A variable, a type, a constant or a field: ⌘-click goes to where it is defined — a node, a
+    // declaration. The index says where; while it is being read the click waits for it, and is
+    // made then if the reader is still on the same code. A call and a local need no index.
+    if (
+      jump &&
+      character !== undefined &&
+      this.indexed === undefined &&
+      this.isIndexing &&
+      !CodePaneController.needsNoIndex(
+        token === undefined ? undefined : symbolOf(token, text),
+        token?.link
+      )
+    ) {
+      const stamp = this.placeStamp();
+      this.whenIndexed(() => {
+        if (this.placeStamp() === stamp) this.clickC(character, jump, press);
+      });
+      return true;
+    }
+    if (jump && character !== undefined) {
+      const definition = this.definitionAt(character);
+      if (definition !== undefined) {
+        // As a call's: Back returns to the name clicked, and flashes it.
+        this.leavingCMark =
+          token === undefined ? undefined : { start: token.start, length: token.length };
+        this.goToDefinition(definition);
+        return true;
+      }
     }
     const link = token?.link;
     if (token !== undefined && link !== undefined && jump) {
@@ -2723,7 +2766,7 @@ export class CodePaneController {
    * Opens what a name stands for off `at`, closing whatever was open.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
-   * @upstream-differs no Jump to Definition yet (8e3d); no pin of the GPIO record: it comes with the records (8f); and no earlier revision's
+   * @upstream-differs no pin of the GPIO record: it comes with the records (8f); and no earlier revision's
    * model, which comes with the diff (8h)
    */
   showExplanation(explanation: CodeExplanation, at: CodePopoverPlace): void {
@@ -2733,11 +2776,110 @@ export class CodePaneController {
   }
 
   /**
+   * Whether a jump on this name is made without the code index: a call goes to its function, a
+   * label or a line to its place, a local to its declaration.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.needsNoIndex
+   */
+  static needsNoIndex(symbol: CodeSymbol | undefined, link: CodeLink | undefined): boolean {
+    if (link !== undefined && link.kind !== "bytes") return true;
+    return symbol?.kind === "variable";
+  }
+
+  /**
+   * Where the variable, type, constant or field at `character` of the C on screen is defined,
+   * when the code holds its definition and it is not that place itself. A function and a local
+   * have moves of their own.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.definition
+   * @upstream-differs no annotations head the C yet (G142), so the C on screen is the place's own
+   * from its start
+   */
+  definitionAt(character: number): CodeUsage | undefined {
+    let place: CodeUsagePlace;
+    const node = this.state.node;
+    const fn =
+      this.state.function === undefined ? undefined : this.model.functions[this.state.function];
+    if (node !== undefined) {
+      place = { kind: "node", index: node };
+    } else if (fn !== undefined) {
+      place = { kind: "function", entry: fn.entry };
+    } else {
+      return undefined;
+    }
+    if (character < 0) return undefined;
+    return this.definitionOf(this.usageIndex().subject(character, place), place, character);
+  }
+
+  /**
+   * Where a variable, a type, a constant or a field is defined, unless that is the place clicked
+   * itself. A function and a local have moves of their own.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.definition
+   */
+  definitionOf(
+    subject: CodeUsageSubject | undefined,
+    from: CodeUsagePlace | undefined,
+    at: number
+  ): CodeUsage | undefined {
+    if (subject === undefined || subject.kind === "function" || subject.kind === "local") {
+      return undefined;
+    }
+    const found = this.usageIndex()
+      .usages(subject)
+      .find((usage) => usage.kind === "definition");
+    if (found === undefined) return undefined;
+    if (
+      from !== undefined &&
+      placeKey(found.place) === placeKey(from) &&
+      at >= found.range.start &&
+      at < found.range.end
+    ) {
+      return undefined;
+    }
+    return found;
+  }
+
+  /**
+   * Goes to a definition the index gave: a node, or a place in a function.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.go
+   */
+  goToDefinition(definition: CodeUsage): void {
+    this.jump(false, () => {
+      const place = definition.place;
+      if (place.kind === "function") {
+        const index = this.model.functionAt(place.entry);
+        if (index === undefined) return;
+        this.openSearchHit({ kind: "function", index }, CodePaneController.usageHit(definition));
+      } else {
+        this.openSearchHit(
+          { kind: "node", index: place.index },
+          CodePaneController.usageHit(definition)
+        );
+      }
+    });
+  }
+
+  /**
+   * The explanation popover's Jump to Definition: where the name is defined, when the index has
+   * it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
+   */
+  explanationDefinition(explanation: CodeExplanation): (() => void) | undefined {
+    const subject = CodePaneController.usageSubject(explanation.subject);
+    if (subject === undefined) return undefined;
+    const definition = this.definitionOf(subject, undefined, -1);
+    if (definition === undefined) return undefined;
+    return () => this.goToDefinition(definition);
+  }
+
+  /**
    * The explanation popover's Show Usages: for a name the usages know.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
-   * @upstream-differs no earlier revision's model yet (8h), so no name of one; Jump to Definition
-   * comes with 8e3d
+   * @upstream-differs no earlier revision's model yet (8h), so no name of one
    */
   explanationUsages(explanation: CodeExplanation): (() => void) | undefined {
     const subject = CodePaneController.usageSubject(explanation.subject);

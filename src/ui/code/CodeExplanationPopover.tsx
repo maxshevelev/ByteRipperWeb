@@ -36,7 +36,9 @@ import {
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.scrolling
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.mostUses
  * @upstream-differs a React component over the shared `ToolPanelPopover`, rendered by the pane
- * while it is open; Jump to Definition comes with 8e3d, the GPIO pin's row with the records (8f)
+ * while it is open; the GPIO pin's row comes with the records (8f)
+ * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.onGoToDefinition
+ * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.goToDefinition
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.onShowUsages
  * @upstream Packages/CodeView/Sources/CodeView/CodeExplanationPopover.swift#CodeExplanationPopover.showUsages
  */
@@ -47,6 +49,7 @@ export function CodeExplanationPopover({
   anchor,
   onUse,
   onShowUsages,
+  onGoToDefinition,
   onClose,
   keepsOn,
 }: {
@@ -59,6 +62,8 @@ export function CodeExplanationPopover({
   readonly onUse: (line: number) => void;
   /** Lists the name's usages in the Search tab; none for what the usages do not know. */
   readonly onShowUsages?: (() => void) | undefined;
+  /** Opens where the name is defined; none where the index does not say. */
+  readonly onGoToDefinition?: (() => void) | undefined;
   readonly onClose: () => void;
   /** A press outside that leaves it open: the double click's second. */
   readonly keepsOn?: ((event: Event) => boolean) | undefined;
@@ -104,21 +109,37 @@ export function CodeExplanationPopover({
           marked={explanationHighlight(explanation, explanation.c)}
         />
       )}
-      {/* The ways on from the name, at the foot: every place it is used. */}
-      {onShowUsages === undefined ? null : (
-        // help: panel.code.usages
+      {/* The ways on from the name, side by side at the foot: its definition, and every place it is used. */}
+      {onShowUsages === undefined && onGoToDefinition === undefined ? null : (
         <div className="code-popover-foot">
-          <button
-            type="button"
-            className="code-popover-link"
-            title={L("Lists where this is defined, read, written or used, in the Search tab")}
-            onClick={() => {
-              onClose();
-              onShowUsages();
-            }}
-          >
-            {L("Show Usages")}
-          </button>
+          {onGoToDefinition === undefined ? null : (
+            // help: panel.code.highlight
+            <button
+              type="button"
+              className="code-popover-link"
+              title={L("Opens the place where this is defined")}
+              onClick={() => {
+                onClose();
+                onGoToDefinition();
+              }}
+            >
+              {L("Jump to Definition")}
+            </button>
+          )}
+          {onShowUsages === undefined ? null : (
+            // help: panel.code.usages
+            <button
+              type="button"
+              className="code-popover-link"
+              title={L("Lists where this is defined, read, written or used, in the Search tab")}
+              onClick={() => {
+                onClose();
+                onShowUsages();
+              }}
+            >
+              {L("Show Usages")}
+            </button>
+          )}
         </div>
       )}
       {removed ? (

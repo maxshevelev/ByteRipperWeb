@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { indexProblemWords } from "@/core/codeAnalysis/codeAnalysisShell";
 import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { explanationOfGlobal, explanationOfName } from "@/core/codeAnalysis/codeExplanation";
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
 import { type CodeNode, CodeNodes } from "@/core/codeAnalysis/codeNodes";
@@ -844,5 +845,122 @@ describe("the module's other code", () => {
       address: undefined,
     };
     expect(CodePaneController.shownName(type)).toBe("HOST_CMD");
+  });
+});
+
+describe("a definition from the code index", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodeNavigationTests.testATablesNamesLeadWhereAFunctionsDo
+  // @upstream-differs no annotations yet (G142): the part that heads a record's C with one is left;
+  // the usage marks, the popover's foot order and the row menus are the components', tested there
+  it("leads a table's names where a function's do", () => {
+    const artifact = CodeArtifact.fromData(
+      encodeUtf8(
+        JSON.stringify({
+          script_version: 13,
+          ghidra: "12.2",
+          program: { language: "NDS32:LE:32:default" },
+          blocks: [
+            { name: "flash", start: "0x0", end: "0xFFF", executable: true, initialized: true },
+          ],
+          symbols: [
+            { address: "0x800", name: "PwrSeqTable", type: "PWR_STEP[2]", source: "USER_DEFINED" },
+          ],
+          types: [
+            {
+              name: "PWR_STEP",
+              path: "/PWR_STEP",
+              kind: "struct",
+              size: 8,
+              c: "typedef struct _PWR_STEP {\n    /* 0x00 */ PWR_FN * Step;\n    /* 0x04 */ UINT32 Delay;\n} /* size 0x8 */ PWR_STEP;",
+            },
+          ],
+          functions: [
+            {
+              entry: "0x220",
+              name: "GpioEnableSyson",
+              c: "void GpioEnableSyson(void)\n{\n}\n",
+              instructions: [{ address: "0x220", bytes: "C3", text: "RET" }],
+            },
+          ],
+        })
+      )
+    );
+    const view = pane(artifact);
+    view.indexNowForTests(
+      CodeNodes.of(artifact, (address, count) =>
+        address.value === 0x800n && count === 16
+          ? new Uint8Array([0x20, 0x02, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+          : undefined
+      )
+    );
+    const nodes = view.state.nodes.nodes;
+    const table = nodes.findIndex((node) => node.c.includes("GpioEnableSyson"));
+    expect(table).toBeGreaterThanOrEqual(0);
+    view.selectNode(table);
+    // The header names the node.
+    expect(view.state.nodes.nodes[view.state.node ?? -1]?.name).toBe("PwrSeqTable");
+    const shown = view.cText();
+    if (shown.kind !== "code") throw new Error("no C");
+    const fn = shown.text.indexOf("GpioEnableSyson");
+    // The table's entry is a link.
+    expect(shown.tokens.find((token) => token.start === fn)?.link).toEqual({
+      kind: "function",
+      index: 0,
+    });
+
+    // ⌘-click on the type goes to its definition, as on a call; Back returns.
+    const type = shown.text.indexOf("PWR_STEP");
+    expect(view.clickC(type + 1, true)).toBe(true);
+    const typeNode = nodes.findIndex((node) => node.kind === "type" && node.name === "PWR_STEP");
+    expect(view.state.node).toBe(typeNode);
+    // The definition's name is selected.
+    const selected = view.cSelection;
+    expect(selected === undefined ? undefined : view.cTextOf(selected)).toBe("PWR_STEP");
+    // The definition's own name leads nowhere further: it is the place clicked.
+    const own = view.cText().text.lastIndexOf("PWR_STEP");
+    expect(view.definitionAt(own)).toBeUndefined();
+    view.goBack();
+    expect(view.state.node).toBe(table);
+    // Back returns to the name clicked.
+    const back = view.cSelection;
+    expect(back === undefined ? undefined : view.cTextOf(back)).toBe("PWR_STEP");
+
+    view.showUsages([{ kind: "function", address: new CodeAddress(0x220n) }], "GpioEnableSyson");
+    const results = usageResults(view);
+    expect(results.map((each) => each.category)).toEqual(["Defined", "Referenced by"]);
+    expect(results[1]?.places[0]?.name).toBe(nodes[table]?.name);
+
+    // The table's popover leads to where it is defined, beside its usages.
+    view.selectFunction(0);
+    const explained = explanationOfGlobal(view.model, new CodeAddress(0x800n));
+    if (explained === undefined) throw new Error("not explained");
+    const go = view.explanationDefinition(explained);
+    expect(go).toBeTypeOf("function");
+    expect(view.explanationUsages(explained)).toBeTypeOf("function");
+    go?.();
+    // The table's node, where its first line defines it.
+    expect(view.state.node).toBe(table);
+
+    // A type's popover lists its usages too.
+    const ofType = explanationOfName(view.model, "PWR_STEP", "type", undefined);
+    if (ofType === undefined) throw new Error("type not explained");
+    expect(view.explanationUsages(ofType)).toBeTypeOf("function");
+  });
+
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC
+  it("waits for the index to make a ⌘-click on a name it has to place", async () => {
+    const artifact = indexArtifact();
+    const view = pane(artifact);
+    view.selectFunction(0);
+    const gate = new Gate();
+    view.indexSource = source(artifact, gate);
+    const at = view.cText().text.indexOf("gPowerState");
+    expect(view.clickC(at, true)).toBe(true);
+    expect(view.state.node).toBeUndefined();
+    gate.release();
+    await settled(view);
+    // The global's definition: the Variables node.
+    const node = view.state.node;
+    expect(view.state.nodes.nodes[node ?? -1]?.kind).toBe("variable");
   });
 });
