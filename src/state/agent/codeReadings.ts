@@ -5,6 +5,7 @@ import {
   type AgentTool,
   AgentToolError,
   agentTool,
+  type CancelSignal,
   jsonAnswer,
 } from "@/core/agent/agentTool";
 import { isObject, type Json } from "@/core/agent/json";
@@ -16,7 +17,9 @@ import {
   ReviewLevel,
 } from "@/core/codeAnalysis/codeArtifact";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
+import type { CPatternAlternative, CPatternFunction } from "@/core/codeAnalysis/cPatternSearch";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
+import { translateICUPattern } from "@/core/codeAnalysis/icuPattern";
 import { LibraryEntryReview } from "@/core/codeAnalysis/libraryEntryReview";
 import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import {
@@ -37,6 +40,7 @@ import { withEnglish } from "@/core/localization/localization";
 import { guidFromText, guidKey } from "@/firmware/uefi/efiGuid";
 import { GuidsCatalogue } from "@/firmware/uefi/guidsCatalogue";
 import type { AgentDesk, AgentPlace } from "@/state/agent/agentDesk";
+import { searchInWorker } from "@/state/agent/codePatternWorker";
 import { showsCode } from "@/state/codeScreen";
 import { readyFirmware } from "@/state/firmwareReady";
 import {
@@ -47,7 +51,7 @@ import {
   readSpaceBytes,
 } from "@/state/firmwareStore";
 import { paneState } from "@/state/workspaceStore";
-import { codeAnalyses } from "@/tools/codeAnalysisSource";
+import { type CodeAnalyses, codeAnalyses } from "@/tools/codeAnalysisSource";
 import type { CodeModuleNode } from "@/tools/uefi/agent/uefiAgentCode";
 import { namedDependencies } from "@/tools/uefi/agent/uefiAgentQueries";
 import { parseNodeId } from "@/tools/uefi/agent/uefiAgentTree";
@@ -258,7 +262,7 @@ export class CodeReadings {
           "The `next` of the page before; a list too long for one answer says one."
         ),
       }),
-      run: (call) => this.answer(call.arguments),
+      run: (call) => this.answer(call.arguments, call.signal),
     });
   }
 
@@ -284,9 +288,10 @@ export class CodeReadings {
    * from the store alone.
    *
    * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.source
-   * @upstream-differs by `module`, the artifact is read as a Code panel reads it and its code then
-   * filled in (`whole`), where upstream reads the whole artifact: the store is the shell's, and
-   * the page asks it through the app's reader
+   * @upstream-differs the artifact is read as a Code panel reads it — a cut artifact's skeleton —
+   * and each question asks for the code it needs (`withCode`), where upstream reads the whole
+   * artifact: the store is the shell's, the page asks it through the app's reader, and a module's
+   * whole code read and decoded at once held the page's one thread for seconds
    */
   async source(args: AgentArguments): Promise<CodeReadingsSource> {
     const text = args.optionalString("module");
@@ -324,13 +329,7 @@ export class CodeReadings {
             "."
         );
       }
-      return this.whole({
-        manifest,
-        artifact,
-        bytes: undefined,
-        document: undefined,
-        node: undefined,
-      });
+      return { manifest, artifact, bytes: undefined, document: undefined, node: undefined };
     }
     if (args.has("recipe")) {
       throw new AgentToolError(
@@ -339,46 +338,114 @@ export class CodeReadings {
     }
     const place = this.desk.placeNamed(args.optionalString("document"));
     const code = await this.screen(place);
-    if (code !== undefined) return this.whole(code);
+    if (code !== undefined) return code;
     const node = args.optionalString("node");
     if (node === undefined) throw new AgentToolError(this.wording.missingNode(place.named));
     const opening = await this.opening(node, place);
-    return this.whole({
+    return {
       manifest: opening.manifest,
       artifact: opening.artifact,
       bytes: opening.bytes,
       document: place.id,
       node,
-    });
+    };
+  }
+
+  /** How many functions one read of their code asks for: what one decoding holds the page for. */
+  static readonly functionsPerRead = 32;
+
+  /**
+   * The code of the functions the analysis read last has been asked for, by entry: a list read
+   * page by page, or question after question of one module, reads each once.
+   */
+  private held:
+    | {
+        readonly analyses: CodeAnalyses;
+        readonly digest: string;
+        readonly byEntry: Map<bigint, CodeFunction>;
+        /** The artifact with every function's code, once a question needed it. */
+        every?: CodeArtifact;
+        /** The model over `every`, with the module's bytes or without. */
+        models: Map<boolean, CodeModel>;
+      }
+    | undefined;
+
+  /**
+   * The model a question reads `source` through: built again only for an artifact with other
+   * code in it, since a module's whole code takes the page a while to lay out.
+   */
+  model(source: CodeReadingsSource): CodeModel {
+    const held = this.held;
+    if (held === undefined || held.every !== source.artifact) {
+      return CodeModel.withModuleBytes(source.artifact, source.bytes);
+    }
+    const withBytes = source.bytes !== undefined;
+    const kept = held.models.get(withBytes);
+    if (kept !== undefined) return kept;
+    const made = CodeModel.withModuleBytes(source.artifact, source.bytes);
+    held.models.set(withBytes, made);
+    return made;
   }
 
   /**
-   * A source with all its code: what a panel shows may be an artifact's index, and an agent's
-   * question can be about any function.
+   * A source with the code of the functions `wanted` — their entries, or every one — filled in:
+   * what a panel shows may be an artifact's index, and an agent's question can be about any
+   * function. Asked a few functions at a time, so that no one decoding holds the page long.
    *
    * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.whole
-   * @upstream-differs the functions yet to be read are asked of the app's reader and put in their
-   * places, where upstream reads the whole artifact again
+   * @upstream-differs only the functions a question needs, read in batches and kept for the
+   * module read last, where upstream reads the whole artifact again: here the page's one thread
+   * decodes them
    */
-  private async whole(source: CodeReadingsSource): Promise<CodeReadingsSource> {
-    if (!source.artifact.functions.some(CodeFunction.codeIsPending)) return source;
-    const manifest = source.manifest;
-    let read: CodeFunction[] | undefined;
-    try {
-      read = await codeAnalyses().functions(undefined, manifest.artifact.sha256);
-    } catch {
-      read = undefined;
+  async withCode(
+    source: CodeReadingsSource,
+    wanted: "every" | readonly CodeAddress[]
+  ): Promise<CodeReadingsSource> {
+    const entries = wanted === "every" ? undefined : new Set(wanted.map((one) => one.value));
+    const wants = (fn: CodeFunction) =>
+      CodeFunction.codeIsPending(fn) && (entries === undefined || entries.has(fn.entry.value));
+    if (!source.artifact.functions.some(wants)) return source;
+    const analyses = codeAnalyses();
+    const digest = source.manifest.artifact.sha256;
+    if (this.held?.analyses !== analyses || this.held.digest !== digest.hex) {
+      this.held = { analyses, digest: digest.hex, byEntry: new Map(), models: new Map() };
     }
-    const byEntry = new Map((read ?? []).map((fn) => [fn.entry.value, fn]));
-    const functions = source.artifact.functions.map((fn) =>
-      CodeFunction.codeIsPending(fn) ? (byEntry.get(fn.entry.value) ?? fn) : fn
-    );
-    if (read === undefined || functions.some(CodeFunction.codeIsPending)) {
-      throw new AgentToolError(
-        `The store cannot give the code of module ${manifest.module.sha256.hex}.`
+    // Held apart from `this.held`: another module's question may replace it meanwhile.
+    const holder = this.held;
+    if (wanted === "every" && holder.every !== undefined) {
+      return { ...source, artifact: holder.every };
+    }
+    const held = holder.byEntry;
+    const lacking = [
+      ...new Set(
+        source.artifact.functions
+          .filter((fn) => wants(fn) && !held.has(fn.entry.value))
+          .map((fn) => fn.entry.value)
+      ),
+    ];
+    const cannot = () =>
+      new AgentToolError(
+        `The store cannot give the code of module ${source.manifest.module.sha256.hex}.`
       );
+    for (let at = 0; at < lacking.length; at += CodeReadings.functionsPerRead) {
+      let read: CodeFunction[];
+      try {
+        read = await analyses.functions(
+          new Set(lacking.slice(at, at + CodeReadings.functionsPerRead)),
+          digest
+        );
+      } catch {
+        throw cannot();
+      }
+      for (const fn of read) if (!held.has(fn.entry.value)) held.set(fn.entry.value, fn);
     }
-    return { ...source, artifact: { ...source.artifact, functions } };
+    const functions = source.artifact.functions.map((fn) =>
+      wants(fn) ? (held.get(fn.entry.value) ?? fn) : fn
+    );
+    if (functions.some(wants)) throw cannot();
+    const artifact = { ...source.artifact, functions };
+    if (wanted === "every") holder.every = artifact;
+    return { ...source, artifact };
   }
 
   /**
@@ -473,7 +540,10 @@ export class CodeReadings {
   indexAnswer: ((args: AgentArguments, what: string) => Promise<AgentAnswer>) | undefined;
 
   /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.answer */
-  async answer(args: AgentArguments): Promise<AgentAnswer> {
+  async answer(
+    args: AgentArguments,
+    signal: CancelSignal = { aborted: false }
+  ): Promise<AgentAnswer> {
     const what = args.choice("what", CodeReadings.lists, "functions");
     if (CodeReadings.indexLists.includes(what)) {
       if (this.indexAnswer === undefined) {
@@ -484,7 +554,7 @@ export class CodeReadings {
     if (args.has("name")) {
       throw new AgentToolError('`name` is for "usages", "definition" and "nodes".');
     }
-    const source = await this.source(args);
+    let source = await this.source(args);
     const search = args.optionalString("search")?.toLowerCase();
     if (args.has("pattern") && (what !== "c" || args.has("function"))) {
       throw new AgentToolError(
@@ -495,10 +565,22 @@ export class CodeReadings {
       throw new AgentToolError("`summary` counts the matches of a `pattern`.");
     }
     const limit = args.limit(200, 500);
-    const model = CodeModel.withModuleBytes(source.artifact, source.bytes);
+    // Laid out when a question reads through it: a module's whole code takes a while.
+    let built: CodeModel | undefined;
+    const model = (): CodeModel => {
+      built ??= this.model(source);
+      return built;
+    };
+    // The code a question needs, read in: the skeleton answers the rest.
+    const withCode = async (wanted: "every" | readonly CodeAddress[]): Promise<void> => {
+      const read = await this.withCode(source, wanted);
+      if (read === source) return;
+      source = read;
+      built = undefined;
+    };
 
     const offsetText = (address: CodeAddress): Json => {
-      const offset = model.moduleOffset(address);
+      const offset = model().moduleOffset(address);
       return offset === undefined ? null : `0x${offset.toString(16).toUpperCase()}`;
     };
     const reference = (address: CodeAddress): Json => {
@@ -506,23 +588,27 @@ export class CodeReadings {
         entry: address.description,
         offset: offsetText(address),
       };
-      const index = model.functionAt(address);
-      const name = index === undefined ? undefined : model.functions[index]?.name;
+      const index = model().functionAt(address);
+      const name = index === undefined ? undefined : model().functions[index]?.name;
       if (name !== undefined && name !== "") members.name = name;
       return members;
     };
-    const namedFunction = (): CodeFunction => {
+    const namedFunction = async (): Promise<CodeFunction> => {
       const name = args.optionalString("function");
       if (name === undefined) {
         throw new AgentToolError("Argument `function` is required for this `what`.");
       }
-      const index = model.functionNamed(name);
-      const named = index === undefined ? undefined : model.functions[index];
-      if (named !== undefined) return named;
+      const index = model().functionNamed(name);
+      const named = index === undefined ? undefined : model().functions[index];
+      if (index !== undefined && named !== undefined) {
+        await withCode([named.entry]);
+        return source.artifact.functions[index] ?? named;
+      }
       // An address inside a body means the function around it, as `ghidra_function` takes it.
       const address = CodeAddress.fromHex(trimWhitespacesAndNewlines(name));
       if (address !== undefined) {
-        const holder = model.functions.find((fn) =>
+        await withCode("every");
+        const holder = source.artifact.functions.find((fn) =>
           fn.instructions.some((instruction) => instruction.address.equals(address))
         );
         if (holder !== undefined) return holder;
@@ -549,6 +635,25 @@ export class CodeReadings {
         items: items.slice(paging.first, paging.first + limit),
       };
     };
+    // A page of a list whose items are built for the page alone: what they need is read for them.
+    const pageOf = async <Item>(
+      key: string,
+      list: readonly Item[],
+      question: readonly (Json | undefined)[],
+      build: (shown: readonly Item[]) => Promise<Json[]>
+    ): Promise<Listed> => {
+      const paging = new AgentPage(
+        args,
+        AgentPage.fingerprint([source.manifest.artifact.sha256.hex, what, ...question]),
+        "The analysis changed since that page, or the question did; ask again without `after`."
+      );
+      return {
+        key,
+        page: paging,
+        total: list.length,
+        items: await build(list.slice(paging.first, paging.first + limit)),
+      };
+    };
     let listed: Listed | undefined;
     const body: { [key: string]: Json } = {
       what,
@@ -564,9 +669,12 @@ export class CodeReadings {
 
     switch (what) {
       case "functions": {
-        const matching = model
+        // A search reads every function's instructions; a page of the list, its own functions'
+        // code, for their temporaries.
+        if (search !== undefined && search !== "") await withCode("every");
+        const matching = model()
           .functionsMatching(search ?? "")
-          .map((index) => model.functions[index])
+          .map((index) => model().functions[index])
           .filter((fn): fn is CodeFunction => fn !== undefined);
         let functions = matching;
         const levelText = args.optionalString("level");
@@ -588,16 +696,19 @@ export class CodeReadings {
         }
         if (unrecorded > 0) levels.unrecorded = unrecorded;
         body.review_levels = levels;
-        listed = page(
-          "functions",
-          functions.map((fn) => functionItem(fn, offsetText)),
-          [search, levelText]
-        );
+        listed = await pageOf("functions", functions, [search, levelText], async (shown) => {
+          await withCode(shown.map((fn) => fn.entry));
+          const byEntry = new Map<bigint, CodeFunction>();
+          for (const fn of source.artifact.functions) {
+            if (!byEntry.has(fn.entry.value)) byEntry.set(fn.entry.value, fn);
+          }
+          return shown.map((fn) => functionItem(byEntry.get(fn.entry.value) ?? fn, offsetText));
+        });
         break;
       }
 
       case "instructions": {
-        const fn = namedFunction();
+        const fn = await namedFunction();
         body.function = fn.name;
         body.entry = fn.entry.description;
         // `search`, as the other lists take it: the text of the instruction, any case.
@@ -631,52 +742,37 @@ export class CodeReadings {
         if (pattern !== undefined && args.optionalString("function") === undefined) {
           if (search !== undefined)
             throw new AgentToolError("Give `pattern` or `search`, not both.");
-          const alternatives = CodeReadings.alternatives(pattern);
-          let expressions: { readonly name: string; readonly regex: RegExp }[];
-          try {
-            // @upstream-differs JavaScript's regular expressions, where upstream's are ICU's
-            // (`NSRegularExpression`): the same syntax for what a review searches C for
-            expressions = alternatives.map((name) => ({ name, regex: new RegExp(name, "i") }));
-          } catch {
-            throw new AgentToolError(`\`pattern\` is not a regular expression: ${pattern}`);
+          const alternatives: CPatternAlternative[] = [];
+          for (const name of CodeReadings.alternatives(pattern)) {
+            const read = translateICUPattern(name);
+            if (read.kind === "invalid") {
+              throw new AgentToolError(`\`pattern\` is not a regular expression: ${pattern}`);
+            }
+            if (read.kind === "unsupported") {
+              throw new AgentToolError(
+                `\`pattern\` uses ${read.what}, which is not supported here: ${pattern}`
+              );
+            }
+            alternatives.push({ name, source: read.source });
           }
           const summary = args.bool("summary", false);
-          const matches: Json[] = [];
-          let holding = 0;
-          for (const fn of model.functions) {
-            if (fn.c === undefined) continue;
-            const counts = new Map<string, { count: number; line: number; text: string }>();
-            let held = false;
-            splitKeepingEmpty(fn.c, "\n").forEach((text, number) => {
-              const hits = expressions.filter((one) => one.regex.test(text));
-              if (hits.length === 0) return;
-              held = true;
-              const shown = prefixCharacters(trimWhitespaces(text), summary ? 160 : 300);
-              if (summary) {
-                for (const hit of hits) {
-                  const seen = counts.get(hit.name);
-                  if (seen !== undefined) seen.count += 1;
-                  else counts.set(hit.name, { count: 1, line: number + 1, text: shown });
-                }
-              } else {
-                matches.push({
-                  function: fn.name,
-                  entry: fn.entry.description,
-                  line: number + 1,
-                  text: shown,
-                });
-              }
-            });
-            if (!held) continue;
-            holding += 1;
-            if (summary) {
-              const patterns: { [key: string]: Json } = {};
-              for (const [name, found] of counts) {
-                patterns[name] = { count: found.count, line: found.line, text: found.text };
-              }
-              matches.push({ function: fn.name, entry: fn.entry.description, patterns });
+          await withCode("every");
+          const functions: CPatternFunction[] = [];
+          for (const fn of source.artifact.functions) {
+            if (fn.c !== undefined) {
+              functions.push({ name: fn.name, entry: fn.entry.description, c: fn.c });
             }
           }
+          const document = source.document;
+          const { matches, holding } = await searchInWorker(
+            { alternatives, functions, summary },
+            pattern,
+            {
+              signal,
+              wanted: () =>
+                document === undefined || this.desk.places().some((one) => one.id === document),
+            }
+          );
           body.pattern = pattern;
           body.functions_matched = holding;
           listed = page(summary ? "functions" : "matches", matches, [
@@ -690,9 +786,10 @@ export class CodeReadings {
           search !== "" &&
           args.optionalString("function") === undefined
         ) {
+          await withCode("every");
           const matches: Json[] = [];
           let holding = 0;
-          for (const fn of model.functions) {
+          for (const fn of source.artifact.functions) {
             if (fn.c === undefined) continue;
             let held = false;
             splitKeepingEmpty(fn.c, "\n").forEach((line, number) => {
@@ -720,7 +817,7 @@ export class CodeReadings {
           listed = page("matches", matches, [search]);
           break;
         }
-        const fn = namedFunction();
+        const fn = await namedFunction();
         body.function = fn.name;
         body.entry = fn.entry.description;
         body.signature = fn.signature ?? null;
@@ -754,7 +851,8 @@ export class CodeReadings {
             'Argument `address` is required for "uses": a Ghidra address such as 0x4BF.'
           );
         }
-        const uses = model.uses(address);
+        await withCode("every");
+        const uses = model().uses(address);
         body.address = address.description;
         body.offset = offsetText(address);
         listed = page(
@@ -763,8 +861,8 @@ export class CodeReadings {
             from: use.from.description,
             offset: offsetText(use.from),
             type: use.type,
-            function: model.functions[use.function]?.name ?? "",
-            text: model.lines[use.line]?.instruction.text ?? "",
+            function: model().functions[use.function]?.name ?? "",
+            text: model().lines[use.line]?.instruction.text ?? "",
           })),
           [address.description]
         );
@@ -850,11 +948,11 @@ export class CodeReadings {
         listed = page(
           "post_codes",
           codes.map((code) => {
-            const at = code.function === undefined ? undefined : model.functionAt(code.function);
+            const at = code.function === undefined ? undefined : model().functionAt(code.function);
             const entry: { [key: string]: Json } = {
               address: code.address.description,
               offset: offsetText(code.address),
-              function: at === undefined ? null : (model.functions[at]?.name ?? null),
+              function: at === undefined ? null : (model().functions[at]?.name ?? null),
               port: code.port,
               value: code.value === undefined ? null : `0x${code.value.toString(16).toUpperCase()}`,
               via: code.via.map((one) => one.name ?? one.function.description),
@@ -870,7 +968,7 @@ export class CodeReadings {
       }
 
       default: {
-        const fn = namedFunction();
+        const fn = await namedFunction();
         body.function = fn.name;
         body.callers = fn.callers.map(reference);
         body.callees = fn.callees.map(reference);

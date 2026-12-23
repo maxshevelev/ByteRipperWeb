@@ -5,6 +5,7 @@ import { type Json, member } from "@/core/agent/json";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
 import type { ContentStore } from "@/core/codeAnalysis/contentStore";
+import { cPatternSearch } from "@/core/codeAnalysis/cPatternSearch";
 import { type GuidEntry, GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { LibraryBody, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import { type ModuleIdentity, SHA256Digest } from "@/core/codeAnalysis/models";
@@ -14,6 +15,7 @@ import { compress } from "@/firmware/compression/firmwareCompression";
 import * as Test from "@/firmware/testing/testImage";
 import { type EFIGUID, guidBytes, guidFromText, guidKey } from "@/firmware/uefi/efiGuid";
 import { GuidsCatalogue } from "@/firmware/uefi/guidsCatalogue";
+import { type PatternWorker, patternWorkers } from "@/state/agent/codePatternWorker";
 import { CodeReadings, INDEX_WAIT_MILLISECONDS } from "@/state/agent/codeReadings";
 import { readyFirmware } from "@/state/firmwareReady";
 import { firmwareFor } from "@/state/firmwareStore";
@@ -103,6 +105,26 @@ async function readerOver(store: ContentStore): Promise<CodeAnalyses> {
     codeIndex: { record: refused, nodes: refused, parts: refused },
   };
 }
+
+// The pattern's worker, here in this thread: the search is the worker's own (`cPatternSearch`).
+patternWorkers.make = () => {
+  let ended = false;
+  const worker: PatternWorker = {
+    onmessage: null,
+    onerror: null,
+    postMessage: (request) =>
+      setTimeout(() => {
+        if (ended) return;
+        worker.onmessage?.({
+          data: cPatternSearch(request.alternatives, request.functions, request.summary),
+        });
+      }, 0),
+    terminate: () => {
+      ended = true;
+    },
+  };
+  return worker;
+};
 
 afterEach(() => {
   installCodeAnalyses();
@@ -202,6 +224,35 @@ describe("a module read from the store alone", () => {
 
     // Where a pattern does nothing, it is refused.
     await refusal(query({ module: sha, what: "functions", pattern: "x" }));
+  });
+
+  // A pattern is ICU's, as upstream compiles it: what means the same is read so, what ICU refuses
+  // is refused in upstream's words, and what JavaScript cannot say is refused by name rather than
+  // finding nothing.
+  // @web-only upstream's engine is ICU
+  it("reads a pattern as ICU does", async () => {
+    await storeWith(`{"script_version": 4, "ghidra": "12.1.2", "functions": [
+        {"entry": "0x1000", "name": "entry", "size": 1, "signature": "void entry(void)",
+         "c": "void entry(void)\\n{\\n  Log(\\"L\\tx\\");\\n  pcVar1 = (char *)0;\\n}\\n",
+         "instructions": [{"address": "0x1000", "text": "RET"}]}
+      ], "strings": [], "post_codes": [], "status_code_calls": []}`);
+    const sha = module.sha256.hex;
+    const lines = async (pattern: string) =>
+      list(field(await query({ module: sha, what: "c", pattern }), "matches")).map((row) =>
+        field(row, "line")
+      );
+    // A blank that is a space or a tab, a character by its code, text quoted as it is, and a
+    // leading `(?i)`, which the search does already.
+    expect(await lines("Log\\(\\h*\\x{22}\\x{4C}\\h")).toEqual([3]);
+    expect(await lines("\\Q(char *)\\E")).toEqual([4]);
+    expect(await lines("(?i)PCVAR\\d")).toEqual([4]);
+    expect(await lines("\\p{Lu}og")).toEqual([3]);
+    expect(await refusal(query({ module: sha, what: "c", pattern: "(?>pc)Var" }))).toBe(
+      "`pattern` uses an atomic group, `(?>…)`, which is not supported here: (?>pc)Var"
+    );
+    expect(await refusal(query({ module: sha, what: "c", pattern: "Log|x{" }))).toBe(
+      "`pattern` is not a regular expression: Log|x{"
+    );
   });
 
   // @upstream Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#CodeReadingsTests.testALongFunctionsInstructionsAreReadToTheEnd

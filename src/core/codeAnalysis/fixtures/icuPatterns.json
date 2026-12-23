@@ -1,0 +1,1748 @@
+{
+ "about": "What ICU's NSRegularExpression (case-insensitive, as CodeReadings compiles a code_query pattern) says of each pattern: whether it compiles, and whether it finds a match in the text (firstMatch). sets: the code points below 0x530 each class matches alone, where the Unicode versions of ICU and of the JavaScript engine agree. Written on macOS 15 (Swift 6.2) by the probe in generator; never edited by hand.",
+ "generator": "import Foundation\n// Reads [[pattern, text], ...] as JSON on stdin; writes [[pattern, text, compiles, matches], ...].\nlet data = FileHandle.standardInput.readDataToEndOfFile()\nlet cases = try! JSONSerialization.jsonObject(with: data) as! [[String]]\nvar out: [[Any]] = []\nfor c in cases {\n    let pattern = c[0], text = c[1]\n    if let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) {\n        let ns = text as NSString\n        let hit = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) != nil\n        out.append([pattern, text, true, hit])\n    } else {\n        out.append([pattern, text, false, false])\n    }\n}\nlet json = try! JSONSerialization.data(withJSONObject: out, options: [.sortedKeys])\nFileHandle.standardOutput.write(json)\n\n// sets: the same, each pattern as ^(?:pattern)$ over every code point.\n",
+ "cases": [
+  {
+   "pattern": "{",
+   "text": "{",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "}",
+   "text": "}",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "a{",
+   "text": "a{",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "a{2",
+   "text": "a{2",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "a{,2}",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "x}",
+   "text": "x}",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\_",
+   "text": "_",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\h",
+   "text": "a b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\Q(.)\\E",
+   "text": "(.)",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\x{4C}",
+   "text": "L",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[a-z&&[^u]]",
+   "text": "u",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "[a-z&&[^u]]",
+   "text": "b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?i)abc",
+   "text": "ABC",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?x) a b",
+   "text": "ab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\d++",
+   "text": "12",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?>a)",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{Lu}",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\pL",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "[[:alpha:]]",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\y",
+   "text": "y",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\G",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[]a]",
+   "text": "]",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[a-]",
+   "text": "-",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\w]",
+   "text": "_",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "$",
+   "text": "x\r",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "x$",
+   "text": "x\r",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "x$",
+   "text": "x\u000b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "x\\Z",
+   "text": "x\r",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a.b",
+   "text": "a\u000bb",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "a.b",
+   "text": "ab",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\s",
+   "text": "\u000b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\s",
+   "text": "",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\d",
+   "text": "٣",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\w",
+   "text": "é",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\bé",
+   "text": "é",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{Latin}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{script=Latin}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{InBasicLatin}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<=a+)b",
+   "text": "aab",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\N{LATIN SMALL LETTER A}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\v",
+   "text": "\n",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\R",
+   "text": "\r\n",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\X",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\e",
+   "text": "\u001b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\0101",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\1",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(a)\\2",
+   "text": "aa",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\k<n>",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(?<n>a)\\k<n>",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?#c)a",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?i:a)",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?-i)a",
+   "text": "A",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(?s).",
+   "text": "\n",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a{2}",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\cA",
+   "text": "\u0001",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\p{Lu}]",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\W]",
+   "text": "!",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[a-z--[aeiou]]",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "[a[bc]]",
+   "text": "c",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[^]a]",
+   "text": "b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\",
+   "text": "x",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(",
+   "text": "x",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "a**",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "*a",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "a{3,2}",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\U00000041",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\u0041",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\x41",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\x4",
+   "text": "\u0004",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\Q]\\E]",
+   "text": "]",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\-",
+   "text": "-",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\#",
+   "text": "#",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\ ",
+   "text": "x x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\/",
+   "text": "/",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\:",
+   "text": "/:",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\Z",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\z",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\A",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\d-z]",
+   "text": "-",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a{2}+",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a?+",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "x\\b",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\B",
+   "text": "ab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a]",
+   "text": "a]",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\b]",
+   "text": "\b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "[\\b]",
+   "text": "b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\0",
+   "text": "\u0000",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\08",
+   "text": "\u00008",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\01",
+   "text": "\u0001",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(a)\\10",
+   "text": "aa0",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(a)(?<=\\1)",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(?=a)*",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\cx",
+   "text": "\u0018",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\c1",
+   "text": "q",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "[a-\\d]",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "[--z]",
+   "text": "-",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "[a--b]",
+   "text": "-",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\p{Lu}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\P{Lu}",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "[\\P{Lu}]",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\be",
+   "text": "é",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "e\\b",
+   "text": "é",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "e\\b",
+   "text": "éx",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "é\\b",
+   "text": "é ",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<=ab|c)d",
+   "text": "cd",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<=a{2,3})b",
+   "text": "aab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<=a?)b",
+   "text": "b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<=(a|bc))d",
+   "text": "bcd",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<=a{2,})b",
+   "text": "aab",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\x{110000}",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\x{}",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\u00e9",
+   "text": "É",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "ß",
+   "text": "SS",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "ß",
+   "text": "ss",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "ss",
+   "text": "ß",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\x{DF}",
+   "text": "SS",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[ß]",
+   "text": "ss",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "K",
+   "text": "K",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{L&}",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\p{Letter}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{letter}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{Uppercase_Letter}",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{gc=Lu}",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{Alphabetic}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{alpha}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{Any}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{ASCII}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{Script_Extensions=Latin}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{sc=Grek}",
+   "text": "α",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<n1>a)",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<1n>a)",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(?P<n>a)",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(?'n'a)",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\k<x>",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "a{2,3}?",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a{1}{2}",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(a)|\\1",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\Qab",
+   "text": "ab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\Qa-z\\E]",
+   "text": "-",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\Qa-z\\E]",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "[a\\-z]",
+   "text": "-",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\x{41}-\\x{43}]",
+   "text": "b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\N{latin small letter a}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "x\\z",
+   "text": "x\r",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "x\\Z",
+   "text": "x\n",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "^x",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\Ax",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a\\Gb",
+   "text": "ab",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\Ga",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[^\\d]",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\D]",
+   "text": "1",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "[\\s\\S]",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\x{4C}\\x{4c}",
+   "text": "Ll",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?ix)a b",
+   "text": "AB",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?s:.)",
+   "text": "\n",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?m)^a",
+   "text": "b\na",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?w)\\b",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?i-i)a",
+   "text": "A",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(?-i:a)",
+   "text": "A",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(?i)(?i)a",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?#x",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(?#a(b)c)d",
+   "text": "c)d",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "a(?#x)*",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "()",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?:)",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a||b",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "|",
+   "text": "x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[]",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "[^]",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\v",
+   "text": "\u000b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\v]",
+   "text": "\u000b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\V",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\H",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\R",
+   "text": "\r",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\R]",
+   "text": "\r",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "[\\X]",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "[\\h]",
+   "text": " ",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\u004",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\U0010FFFF",
+   "text": "􏿿",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\U00110000",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\$",
+   "text": "$",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\^",
+   "text": "^",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a{0}",
+   "text": "b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a{2147483648}",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "a{1001}",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "undefined|LAB_|[ui]Var\\d|param_|local_",
+   "text": "uVar3 = 0;",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[ui]Var\\d",
+   "text": "iVar12",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\bparam_\\d+\\b",
+   "text": "f(param_1)",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(\\w+)\\(",
+   "text": "foo(",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "DAT_[0-9a-f]+",
+   "text": "DAT_00401a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "0x[0-9A-F]{4,}",
+   "text": "0x8000",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\(\\*\\w+\\)",
+   "text": "(*pcVar1)",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "^\\s*return",
+   "text": "  return 0;",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\breturn\\b",
+   "text": "returned",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "LAB_\\w+:",
+   "text": "LAB_0040:",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a$",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a$",
+   "text": "a\r",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a$",
+   "text": "ab",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\ba",
+   "text": "ba",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "a\\B",
+   "text": "ab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "é",
+   "text": "É",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\w+",
+   "text": "é",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[^a]",
+   "text": "b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[^a]",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\x{1F600}",
+   "text": "😀",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\x{1F600}-\\x{1F64F}]",
+   "text": "😁",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": ".",
+   "text": "😀",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "^.$",
+   "text": "😀",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{Nd}",
+   "text": "5",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{L}",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?i)ABC|def",
+   "text": "DEF",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a{2,}",
+   "text": "aaa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a{,}",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "a{2,1}",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "x(?=y)",
+   "text": "xy",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "x(?!y)",
+   "text": "xy",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(?<!a)b",
+   "text": "cb",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<=a*)b",
+   "text": "ab",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(?<=a+)b",
+   "text": "ab",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\Q\\E",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\Qa\\Eb",
+   "text": "ab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\d\\s]",
+   "text": " ",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\w-]",
+   "text": "-",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[a-z]",
+   "text": "M",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[A-Z]",
+   "text": "m",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "ı",
+   "text": "I",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "İ",
+   "text": "i",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "K",
+   "text": "k",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "K",
+   "text": "k",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "σ",
+   "text": "ς",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\a",
+   "text": "\u0007",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\$x",
+   "text": "$x",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\.",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\.",
+   "text": ".",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a|",
+   "text": "b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(a|b)+c",
+   "text": "abc",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?:a|b){2}",
+   "text": "ab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\d{2,3}",
+   "text": "12",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\u0041-\\u005A]",
+   "text": "q",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[\\0101]",
+   "text": "A",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\t",
+   "text": "\t",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\f",
+   "text": "\f",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\n",
+   "text": "\n",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\r",
+   "text": "\r",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\-",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\@",
+   "text": "@",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\~",
+   "text": "~",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\%",
+   "text": "%",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\&",
+   "text": "&",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\'",
+   "text": "'",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\\"",
+   "text": "\"",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\,",
+   "text": ",",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\;",
+   "text": ";",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\=",
+   "text": "=",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\!",
+   "text": "!",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\<",
+   "text": "<",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\>",
+   "text": ">",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\`",
+   "text": "`",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\\\",
+   "text": "\\",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a\\s+=",
+   "text": "a =",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(\\w+)+\\{",
+   "text": "aaaa{",
+   "compiles": true,
+   "matches": true
+  }
+ ],
+ "sets": {
+  ".": [
+   [
+    0,
+    10
+   ],
+   [
+    14,
+    133
+   ],
+   [
+    134,
+    1328
+   ]
+  ],
+  "\\d": [
+   [
+    48,
+    58
+   ]
+  ],
+  "\\h": [
+   [
+    9,
+    10
+   ],
+   [
+    32,
+    33
+   ],
+   [
+    160,
+    161
+   ]
+  ],
+  "\\R": [
+   [
+    10,
+    14
+   ],
+   [
+    133,
+    134
+   ]
+  ],
+  "\\s": [
+   [
+    9,
+    14
+   ],
+   [
+    32,
+    33
+   ],
+   [
+    133,
+    134
+   ],
+   [
+    160,
+    161
+   ]
+  ],
+  "\\v": [
+   [
+    10,
+    14
+   ],
+   [
+    133,
+    134
+   ]
+  ],
+  "\\w": [
+   [
+    48,
+    58
+   ],
+   [
+    65,
+    91
+   ],
+   [
+    95,
+    96
+   ],
+   [
+    97,
+    123
+   ],
+   [
+    170,
+    171
+   ],
+   [
+    181,
+    182
+   ],
+   [
+    186,
+    187
+   ],
+   [
+    192,
+    215
+   ],
+   [
+    216,
+    247
+   ],
+   [
+    248,
+    706
+   ],
+   [
+    710,
+    722
+   ],
+   [
+    736,
+    741
+   ],
+   [
+    748,
+    749
+   ],
+   [
+    750,
+    751
+   ],
+   [
+    768,
+    885
+   ],
+   [
+    886,
+    888
+   ],
+   [
+    890,
+    894
+   ],
+   [
+    895,
+    896
+   ],
+   [
+    902,
+    903
+   ],
+   [
+    904,
+    907
+   ],
+   [
+    908,
+    909
+   ],
+   [
+    910,
+    930
+   ],
+   [
+    931,
+    1014
+   ],
+   [
+    1015,
+    1154
+   ],
+   [
+    1155,
+    1328
+   ]
+  ]
+ }
+}

@@ -127,34 +127,35 @@ each is ported.
   a row's `label` is the panel's name for the node
   (`nameAfterParent` over the catalogue with the registry's names, in English) —
   done 2026-12-23.
-- [ ] **10a-2** — `code_query`'s questions of the code index (`CodeReadings+Index`:
-  usages, definition, nodes), and `code_query` served. Before it is served, two
-  faults of 10a-1's `code_query` are fixed:
-  - *The `c` pattern.* Upstream's patterns are ICU's (`NSRegularExpression`), and
-    some mean something else in JavaScript and silently find nothing — `\h`,
-    `\p{Lu}`, `\Q…\E`, `\x{4C}`, `[a-z&&[^u]]` — which an agent reads as "nothing
-    left in the module"; others ICU takes are refused as "is not a regular
-    expression": a leading `(?i)`, `(?x)`, `\d++`, `(?>…)`; and a single `{` or `}`
-    JavaScript takes, ICU refuses. A leading `(?i)` is stripped (the search ignores
-    case already); `\p{…}` is supported; what translates exactly is translated
-    (`\h`, `\Q…\E`, `\x{…}`); what is left — an unknown letter escape, `[[:…:]]`,
-    `&&`, inline flags, possessive and atomic groups — is refused with a sentence
-    naming what is not supported. The `u` flag alone is not enough: it refuses
-    `\_`, which ICU takes. The comment "the same syntax for what a review searches
-    C for" goes. A pathological pattern (`(\w+)+\{` over 29 characters: 20.7 s in
-    JavaScript, 15.3 s in ICU, so upstream hangs too) must not freeze the window:
-    the search runs in a worker with a time bound, terminated when it runs over,
-    and is refused with a sentence saying the pattern took too long —
-    `@upstream-differs`, the page's one thread.
-  - *`whole` on the main thread.* Every call and every page of a list fills the
-    whole artifact in on the page's thread: 4000 functions of 120 instructions
-    hold it 2.5–2.7 s in one piece, for strings and symbols too, which need no
-    function code. `whole` is not called for strings, symbols and POST codes (the
-    skeleton is enough — functions and references to be checked; temporaries reads
-    the code); one function's instructions, C or references ask for that one
-    through `functions(entries)`; the rest is parsed in a worker, or the last
-    artifact read is kept by its digest, whichever is simpler and keeps the page
-    alive.
+- [x] **10a-2a** — the two faults of 10a-1's `code_query` that kept it from being
+  served:
+  - *The `c` pattern* is read as ICU reads it (`translateICUPattern`,
+    `src/core/codeAnalysis/icuPattern.ts`): ICU's `\w`, `\d`, `\s`, `\b`, `.` and `$`
+    are Unicode's and its own, `\h`, `\v`, `\R`, `\Q…\E`, `\x{…}`, `\0ooo`, `\cX`,
+    `\U…`, a comment and `(?i)` are translated, a `\p{…}` JavaScript names is kept;
+    what ICU refuses (a single `{` or `}`, `\pL`, an unbounded lookbehind) is refused
+    in upstream's words; what ICU takes and JavaScript cannot say — an unknown
+    letter escape, `[[:…:]]`, `&&`, `--`, a set in a set, inline flags other than
+    `i`, possessive quantifiers, atomic groups, `\N{…}`, `\X`, a property JavaScript
+    does not name — is refused by name. Checked against `NSRegularExpression`
+    itself: `fixtures/icuPatterns.json`, 261 patterns and the classes' code points.
+    What stays different is not syntax: the engines' Unicode versions, and full
+    case folding in ICU (`ß` and `ss`). The search runs in a worker of its own
+    (`codePattern.worker.ts`), stopped after 10 s, when the call is withdrawn, or
+    when the document it reads closes.
+  - *`whole` off the page's thread.* A question reads the skeleton and asks for the
+    code it needs (`withCode`), 32 functions a read, kept for the module read last:
+    strings, symbols and POST codes none; references, instructions and C of one
+    function that one; a page of `functions` its own functions (their temporaries);
+    a search of the functions, the C and `uses` every one; the model of a module's
+    whole code is laid out once. Measured over 4000 functions of 120
+    instructions (in vitest, an answer over the bridge in a task of its own): the
+    longest block of the page's thread was 4.2–4.9 s on every call before; after,
+    43 ms at most, and 259 ms once, laying out the model for the first `uses` —
+    done 2026-12-23.
+- [ ] **10a-2b** — `code_query`'s questions of the code index (`CodeReadings+Index`:
+  usages, definition, nodes), the main process telling `objectMissing` from other
+  failures, and `code_query` served.
 - [ ] **10b** — the registries: `library_registry`, `guid_registry`,
   `register_registry`.
 - [ ] **10c** — `AgentCodeTools`' `open_code`; a Code panel answered as a document.
