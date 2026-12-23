@@ -2580,17 +2580,44 @@ textarea,
   flex: none;
 }
 
+/* Every field of the app that searches or filters is one size: 22 tall, in the system's font at
+   13, as AppKit's `NSSearchField` stands at its regular size. A height of its own,
+   not one that its text and padding add up to: that stood half as tall again. */
 .find-input,
-.tool-pattern-input {
-  width: 100%;
+.tool-pattern-input,
+.uefi-search-field,
+.microcode-search,
+.settings-shortcuts-filter,
+.help-search,
+.code-navigator-filter {
+  box-sizing: border-box;
+  height: 22px;
   min-width: 0;
-  font: inherit;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  padding: 0.25rem 0.45rem;
+  padding: 0 7px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--surface);
   color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* The ring close round the field, where the page's own stands 2 clear of it. */
+:is(
+  .find-input,
+  .tool-pattern-input,
+  .uefi-search-field,
+  .microcode-search,
+  .settings-shortcuts-filter,
+  .help-search,
+  .code-navigator-filter
+):focus-visible {
+  outline-offset: -1px;
+}
+
+.find-input,
+.tool-pattern-input {
+  width: 100%;
 }
 
 /* The pattern field with its magnifier, which drops the recent queries. */
@@ -2604,7 +2631,7 @@ textarea,
 
 .search-field .find-input,
 .search-field .tool-pattern-input {
-  padding-left: 1.75rem;
+  padding-left: 26px;
 }
 
 .search-field-menu {
@@ -2686,8 +2713,11 @@ textarea,
 }
 
 .find-encoding {
-  font: inherit;
-  padding: 0.2rem 0.3rem;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 13px;
   border: 1px solid var(--border-strong);
   border-radius: 5px;
   background: var(--surface);
@@ -2759,7 +2789,7 @@ textarea,
   display: inline-grid;
   place-items: center;
   width: 26px;
-  height: 22px;
+  height: 20px;
   padding: 0;
   border: 0;
   background: var(--surface);
@@ -5360,13 +5390,6 @@ button.uefi-title {
 
 .microcode-search {
   flex: 1;
-  min-width: 0;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -5956,7 +5979,6 @@ button.uefi-title {
 }
 
 .settings-shortcuts-filter {
-  box-sizing: border-box;
   width: 100%;
   margin: 8px 0 6px;
 }
@@ -6660,14 +6682,6 @@ button.uefi-title {
 .help-search {
   flex: none;
   margin: 8px 8px 0;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
 }
 
 /* The book's controls in the dock's header, sized to its one height (`DockPanelHeader`). */
@@ -9003,6 +9017,13 @@ body[data-pulling-panel] * {
   white-space: nowrap;
 }
 
+/* AppKit's small box, as the words beside it are its small size. */
+.code-search-place > input[type="checkbox"] {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
 .code-search-summary {
   min-height: 1.4em;
   padding: 5px 8px;
@@ -9058,8 +9079,6 @@ body[data-pulling-panel] * {
 
 .code-navigator-filter {
   flex: 1;
-  min-width: 0;
-  font-size: 12px;
 }
 
 /* The switch over the navigator: one segment per list, as wide as the navigator. */
