@@ -565,7 +565,7 @@ export class CodeReaderState {
     for (const kind of kinds) {
       const members = CodeNodes.nodesOf(this.nodes, kind).filter(
         (index) =>
-          this.nodes.nodes[index]?.library === undefined &&
+          !this.isSharedLibraryNode(index) &&
           (this.functionOrder !== "groups" || this.nodes.nodes[index]?.group === undefined) &&
           this.nodeMatches(index, needle)
       );
@@ -638,6 +638,12 @@ export class CodeReaderState {
       }
       this.collapsedGroups.delete("library");
       this.collapsedSections.delete(section);
+      this.refilter();
+      return true;
+    }
+    if (node?.unnamedLibrary === true) {
+      if (!this.collapsedGroups.has("library")) return false;
+      this.collapsedGroups.delete("library");
       this.refilter();
       return true;
     }
@@ -762,10 +768,24 @@ export class CodeReaderState {
         (index) => this.nodes.nodes[index]?.library !== undefined && this.nodeMatches(index, needle)
       )
       .sort((a, b) => this.byKindAndName(a, b, ["type", "constant"]));
-    if (types.length === 0 && functions.length === 0) return [];
-    this.groupCounts.set("library", types.length + functions.length);
+    // A held type no agent named the library of stands in Shared Libraries itself, above the named
+    // ones (§16.1 L4).
+    const unnamed = this.nodes.nodes
+      .map((_, index) => index)
+      .filter((index) => {
+        const node = this.nodes.nodes[index];
+        return (
+          node?.library === undefined &&
+          node?.unnamedLibrary === true &&
+          this.nodeMatches(index, needle)
+        );
+      })
+      .sort((a, b) => this.byKindAndName(a, b, ["type", "constant"]));
+    if (types.length === 0 && unnamed.length === 0 && functions.length === 0) return [];
+    this.groupCounts.set("library", types.length + unnamed.length + functions.length);
     const rows: FunctionRow[] = [FunctionRow.group("library")];
     if (this.collapsedGroups.has("library") && needle === "") return rows;
+    rows.push(...unnamed.map(FunctionRow.node));
     const sections = new Set<LibrarySection>();
     for (const index of functions) {
       const section = this.librarySection(index);
@@ -784,6 +804,17 @@ export class CodeReaderState {
       rows.push(...calls.map((index) => FunctionRow.function(index, 2)));
     }
     return rows;
+  }
+
+  /**
+   * Whether a node is a library's — its library named or not yet — and so listed in Shared
+   * Libraries, never among the module's own (§16.1 L4).
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.isSharedLibraryNode
+   */
+  isSharedLibraryNode(index: number): boolean {
+    const node = this.nodes.nodes[index];
+    return node !== undefined && (node.library !== undefined || node.unnamedLibrary === true);
   }
 
   /** Nodes by their kinds' order, then by name as the functions read. */
@@ -807,7 +838,7 @@ export class CodeReaderState {
       .filter(
         (index) =>
           this.nodes.nodes[index]?.kind !== "peripheral" &&
-          this.nodes.nodes[index]?.library === undefined &&
+          !this.isSharedLibraryNode(index) &&
           this.nodeMatches(index, needle)
       )
       .sort((a, b) => this.byKindAndName(a, b, kindOrder));
@@ -840,7 +871,7 @@ export class CodeReaderState {
         return (
           node !== undefined &&
           node.group === undefined &&
-          node.library === undefined &&
+          !this.isSharedLibraryNode(index) &&
           node.kind !== "peripheral" &&
           this.nodeMatches(index, needle)
         );

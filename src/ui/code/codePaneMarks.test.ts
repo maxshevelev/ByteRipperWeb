@@ -155,6 +155,43 @@ describe("the function's mark in the header", () => {
   });
 });
 
+describe("a shared type's mark in the header", () => {
+  // No library to badge: Shared Libraries' own mark, where it stands, before the kind's plain sign
+  // its row wears; a named library's type wears its library's badge.
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateFunctionMark
+  // @web-only upstream's view keeps its header's image to itself, and has no test of it
+  it("wears Shared Libraries' mark when no library is named", () => {
+    const view = pane(manifest(), own);
+    const type = (name: string): CodeNode => ({
+      kind: "type",
+      name,
+      c: `typedef int ${name};`,
+      level: "library",
+      gaps: [],
+      address: undefined,
+    });
+    view.indexNowForTests(
+      CodeNodes.make(
+        [
+          { ...type("AMD_HEAP_NODE"), unnamedLibrary: true },
+          { ...type("AMD_CPM"), library: "amd" },
+        ],
+        new Set()
+      )
+    );
+    view.selectNode(0);
+    expect(headerMark(view)?.marks).toEqual([
+      CodeNavigatorIcon.group("library"),
+      CodeNavigatorIcon.node("type", "full"),
+    ]);
+    view.selectNode(1);
+    expect(headerMark(view)?.marks).toEqual([
+      CodeNavigatorIcon.library("AMD"),
+      CodeNavigatorIcon.node("type", "full"),
+    ]);
+  });
+});
+
 describe("the review's group in the header", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheHeaderNamesTheGroupBeforeTheName
   it("names the group before the function or the node, its description on the pointer", () => {

@@ -335,6 +335,66 @@ describe("the code reader's state", () => {
     expect(s.functionRows).toEqual([FunctionRow.reviewGroup(1), fn(1, 1)]);
   });
 
+  // TOOL_CONTRACTS §16.1 L4: a shared type with no library named is in Shared Libraries itself,
+  // above the named libraries and under none of them, and never among the module's own types — in
+  // any order; choosing it opens Shared Libraries.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testASharedTypeWithNoLibraryIsAboveTheLibraries
+  it("sets a shared type with no library named above the libraries", async () => {
+    const artifact = await throughARegistry(`
+    {"script_version":8,
+     "functions":[
+      {"entry":"0x100","name":"IoWrite","review_level":"library","library_kind":"amd","instructions":[]},
+      {"entry":"0x500","name":"Mine","review_level":"full","instructions":[]}]}`);
+    const s = new CodeReaderState(CodeModel.withModuleBytes(artifact, undefined));
+    const own: CodeNode = { ...node("type", "OWN_T"), c: "typedef int OWN_T;" };
+    const unnamed: CodeNode = {
+      ...node("type", "AMD_HEAP_NODE"),
+      c: "typedef int AMD_HEAP_NODE;",
+      level: "library",
+      unnamedLibrary: true,
+    };
+    const amd: CodeNode = {
+      ...node("type", "AMD_CPM"),
+      c: "typedef int AMD_CPM;",
+      level: "library",
+      library: "amd",
+    };
+    s.setNodes(CodeNodes.make([own, unnamed, amd], new Set()));
+    s.showOrder("groups");
+    expect(s.functionRows).toEqual([
+      FunctionRow.node(0),
+      fn(1, 0),
+      FunctionRow.group("library"),
+      FunctionRow.node(1),
+      FunctionRow.section("amd"),
+      FunctionRow.node(2),
+      fn(0, 2),
+    ]);
+    expect(s.groupCount(2), "Shared Libraries counts it").toBe(3);
+
+    s.showOrder("address");
+    expect(s.functionRows.slice(0, 5), "by address it heads Shared Libraries").toEqual([
+      FunctionRow.nodeKind("type"),
+      FunctionRow.group("library"),
+      FunctionRow.node(1),
+      FunctionRow.section("amd"),
+      FunctionRow.node(2),
+    ]);
+    s.toggleKindExpanded("type");
+    expect(s.functionRows.slice(0, 3), "and the module's types do not hold it").toEqual([
+      FunctionRow.nodeKind("type"),
+      FunctionRow.node(0),
+      FunctionRow.group("library"),
+    ]);
+    expect(s.functionRows.filter((row) => row.kind === "node" && row.index === 1).length).toBe(1);
+
+    s.showOrder("groups");
+    s.toggleGroupExpanded("library");
+    expect(s.rowOfNode(1)).toBeUndefined();
+    expect(s.selectNode(1), "choosing it opens Shared Libraries").toBe(true);
+    expect(s.rowOfNode(1)).toBeDefined();
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testLibraryFunctionsSitUnderTheirKinds
   it("sets library functions under their kinds", async () => {
     const artifact = await throughARegistry(`

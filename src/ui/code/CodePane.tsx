@@ -313,8 +313,8 @@ export function nodeDetail(node: CodeNode): string {
   });
   let review =
     gaps.length === 0 ? L("Review: %1$@", level) : L("Review: %1$@ — %2$@", level, gaps.join(", "));
-  // A shared type no agent has named the library of is listed with the module's own until one
-  // does.
+  // A shared type no agent has named the library of stands at the top of Shared Libraries until
+  // one does (TOOL_CONTRACTS §16.1 L4).
   if (node.unnamedLibrary === true) {
     review += `\n${L("A shared type: its library is not named yet")}`;
   }
@@ -368,7 +368,11 @@ export function headerMark(
             CodeNavigatorIcon.library(libraryBadge(shown.library)),
             CodeNavigatorIcon.node(shown.kind, "full"),
           ]
-        : [CodeNavigatorIcon.node(shown.kind, shown.level)];
+        : shown.unnamedLibrary === true
+          ? // No library to badge: Shared Libraries' own mark, where it stands, before the kind's
+            // plain sign its row wears.
+            [CodeNavigatorIcon.group("library"), CodeNavigatorIcon.node(shown.kind, "full")]
+          : [CodeNavigatorIcon.node(shown.kind, shown.level)];
     return { marks, detail: nodeDetail(shown) };
   }
   const index = state.function;
@@ -1326,13 +1330,14 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
       case "node": {
         const node = state.nodes.nodes[row.index];
         // A library's type wears its kind's plain sign: its library's badge is on the heading it
-        // stands under, a step in as the functions are.
+        // stands under, a step in as the functions are. One no agent named the library of stands
+        // in Shared Libraries itself, in line with the libraries' headings (§16.1 L4).
         // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.tableView
         // The hover says what keeps the node from full.
         title = node === undefined ? undefined : nodeDetail(node);
-        if (node?.library !== undefined) {
+        if (node?.library !== undefined || node?.unnamedLibrary === true) {
           cell = {
-            indent: DISCLOSURE_ROOM + GROUP_MEMBER_INDENT * 2,
+            indent: DISCLOSURE_ROOM + GROUP_MEMBER_INDENT * (node.library !== undefined ? 2 : 1),
             mark: CodeNavigatorIcon.node(node.kind, "full"),
             text: CodePaneController.shownName(node),
           };
