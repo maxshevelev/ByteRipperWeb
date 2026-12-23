@@ -8322,7 +8322,7 @@ body[data-pulling-panel] * {
 
 .code-pane {
   display: grid;
-  grid-template-columns: var(--code-navigator-width, 340px) 5px minmax(320px, 1fr);
+  grid-template-columns: var(--code-navigator-width, 340px) 0 minmax(320px, 1fr);
   height: 100%;
   min-height: 0;
   min-width: 0;
@@ -9132,7 +9132,13 @@ body[data-pulling-panel] * {
   color: var(--accent-ink);
 }
 
+/* The line between the list and the code is the list's own border; the handle lies over it and
+   takes no room, so what is right of it — the dump's bar, the bytes — runs up to the line. */
 .code-navigator-divider {
+  position: relative;
+  z-index: 1;
+  width: 5px;
+  margin-left: -1px;
   cursor: col-resize;
   touch-action: none;
 }

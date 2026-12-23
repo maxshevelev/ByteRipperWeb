@@ -67,6 +67,12 @@ describe("the gap over the code", () => {
     expect(stylesheet).toContain(".code-c {\n  padding-block: 8px;");
     expect(ruleBody(".code-c.code-diff")).toContain("padding-block: 12px;");
   });
+
+  it("leaves none between the list's edge and the dump's bar", () => {
+    expect(ruleBody(".code-pane")).toContain(
+      "grid-template-columns: var(--code-navigator-width, 340px) 0 minmax(320px, 1fr);"
+    );
+  });
 });
 
 /** Every rule of the stylesheet: its selectors, one by one, and its body. */
