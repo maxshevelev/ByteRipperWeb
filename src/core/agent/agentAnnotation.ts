@@ -132,11 +132,8 @@ export interface AnnotationSite {
 }
 
 /**
- * A place in a module's code: the annotation is about a function or an instruction, and opens the
- * module's Code panel there, not its bytes.
- *
- * Upstream after the port baseline also lets it be about a record of the code (`Code.record`);
- * that comes with a later port.
+ * A place in a module's code: the annotation is about a function, an instruction or a record of the
+ * code, and opens the module's Code panel there, not its bytes.
  *
  * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code
  */
@@ -150,7 +147,7 @@ export interface AnnotationCode {
   /** @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.moduleName */
   readonly moduleName: string;
   /**
-   * Ghidra's entry address of the function, e.g. `0x4BF`.
+   * Ghidra's entry address of the function, e.g. `0x4BF`; empty for a record.
    *
    * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.function
    */
@@ -168,6 +165,14 @@ export interface AnnotationCode {
    * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.address
    */
   readonly address?: string | undefined;
+  /**
+   * A record of the module's code in place of a function — a type, a table, a group of variables,
+   * a peripheral — by its kind and name. `function` is empty then, and `functionName` is the
+   * record's name.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.record
+   */
+  readonly record?: string | undefined;
 }
 
 /** @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code */
@@ -178,6 +183,7 @@ export const AnnotationCode = {
    * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.location
    */
   location(code: AnnotationCode): CodeLocation {
+    if (code.record !== undefined) return { record: code.record };
     return {
       function: CodeAddress.fromHex(code.function),
       address: code.address === undefined ? undefined : CodeAddress.fromHex(code.address),

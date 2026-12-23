@@ -289,7 +289,7 @@ export type CText =
       readonly kind: "code";
       readonly text: string;
       readonly tokens: readonly CodeToken[];
-      /** Where the place's own C begins: past the annotations heading a function's. */
+      /** Where the place's own C begins: past the annotations heading a function's or a record's. */
       readonly shift?: number | undefined;
     }
   | { readonly kind: "message"; readonly text: string };
@@ -754,6 +754,12 @@ export class CodePaneController {
   /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.notesByLine */
   private notesByLine = new Map<number, CodeNote[]>();
   /**
+   * By a record's key (`CodeNodes.key`): a type, a table, a group of variables, a peripheral.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.notesByRecord
+   */
+  private notesByRecord = new Map<string, CodeNote[]>();
+  /**
    * Add Annotation… on a function or an instruction: the place, and the name the form suggests as
    * the title. The app asks for the note.
    *
@@ -1106,13 +1112,18 @@ export class CodePaneController {
    * Places the notes in the functions and the lines read so far.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.indexNotes
-   * @upstream-differs a note on a record of the code is not placed: an annotation on a record is
-   * later than the port baseline upstream
    */
   private indexNotes(): void {
     this.notesByFunction = new Map();
     this.notesByLine = new Map();
+    this.notesByRecord = new Map();
     for (const note of this.notes) {
+      const record = note.location.record;
+      if (record !== undefined) {
+        const list = this.notesByRecord.get(record) ?? [];
+        list.push(note);
+        this.notesByRecord.set(record, list);
+      }
       const place = this.model.indices(note.location);
       if (place.function !== undefined) {
         const list = this.notesByFunction.get(place.function) ?? [];
@@ -1130,6 +1141,11 @@ export class CodePaneController {
   /** The notes on function `index` — on it or on one of its instructions — for its row's mark. */
   notesOnFunction(index: number): readonly CodeNote[] {
     return this.notesByFunction.get(index) ?? [];
+  }
+
+  /** The notes on the record `key` (`CodeNodes.key`), for its row's mark. */
+  notesOnRecord(key: string): readonly CodeNote[] {
+    return this.notesByRecord.get(key) ?? [];
   }
 
   /**
@@ -1254,8 +1270,8 @@ export class CodePaneController {
   /**
    * Reads the description the pane's reading names and shows it: after the pane is drawn, so the
    * code never waits for the store. A screen opened afresh, with no place to go back to, opens on
-   * the description when the module has one. An answer for a reading the pane has since left is
-   * let go.
+   * the description when the module has one; one opened at a record (`place`) opens there. An
+   * answer for a reading the pane has since left is let go.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView.loadModuleDescription
    * @upstream-differs the description half, apart from the records' (`loadModuleRecords`), each
@@ -1263,10 +1279,12 @@ export class CodePaneController {
    */
   loadModuleDescription(
     read: (manifest: AnalysisManifest) => Promise<string | undefined>,
-    screen?: Omit<CodeScreenState, "manifest">
+    screen?: Omit<CodeScreenState, "manifest">,
+    place?: CodeLocation
   ): void {
     if (
       screen !== undefined &&
+      place === undefined &&
       screen.place === undefined &&
       screen.selectedFunction === undefined
     ) {
@@ -2947,10 +2965,19 @@ export class CodePaneController {
    * Goes to a place by address: the instruction, or the function.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.go
-   * @upstream-differs no record's place: the records come with the code index (G141)
    */
   goTo(location: CodeLocation): void {
     this.opensOnDescription = false;
+    const record = location.record;
+    if (record !== undefined) {
+      // The records come with the code index: the move waits for it.
+      this.whenIndexed(() => {
+        const node = this.state.nodes.nodes.findIndex((each) => CodeNodes.key(each) === record);
+        if (node < 0) return;
+        this.jump(false, () => this.openSearchHit({ kind: "node", index: node }, undefined));
+      });
+      return;
+    }
     const place = this.model.indices(location);
     if (place.line !== undefined) {
       this.follow({ kind: "line", index: place.line });
@@ -3026,7 +3053,6 @@ export class CodePaneController {
    * at the indices — what a workspace written before places were kept by address holds.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.restore
-   * @upstream-differs no record's place (G141)
    */
   restore(
     location: CodeLocation | undefined,
@@ -3061,6 +3087,7 @@ export class CodePaneController {
     if (line !== undefined && this.model.lines[line] !== undefined) this.select(line);
     this.showsC = showsC;
     this.resetHistory();
+    if (location?.record !== undefined) this.goTo(location);
     this.changed();
   }
 
@@ -3142,26 +3169,32 @@ export class CodePaneController {
   }
 
   /**
-   * Puts the screen's record back: the line each function was left at, then the place, the call
-   * tree's open places the pane before this one had, and the Search tab.
+   * Puts the screen's record back: the line each function was left at, then the place — the
+   * screen's own when it was opened at one (`opensAt`), a record's being a place the workspace's
+   * cannot hold — the call tree's open places the pane before this one had, and the Search tab.
    *
    * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#presentCodeScreen
    */
   present(
     record: Omit<CodeScreenState, "manifest">,
-    openCalls: readonly (readonly CodeAddress[])[] = []
+    openCalls: readonly (readonly CodeAddress[])[] = [],
+    opensAt?: CodeLocation
   ): void {
     if (record.topLines !== undefined) this.restoreTopLines(record.topLines);
     const place = record.place;
     const location: CodeLocation | undefined =
-      place === undefined
-        ? undefined
-        : {
-            function:
-              place.function === undefined ? undefined : CodeAddress.fromHex(place.function),
-            address:
-              place.instruction === undefined ? undefined : CodeAddress.fromHex(place.instruction),
-          };
+      opensAt !== undefined
+        ? opensAt
+        : place === undefined
+          ? undefined
+          : {
+              function:
+                place.function === undefined ? undefined : CodeAddress.fromHex(place.function),
+              address:
+                place.instruction === undefined
+                  ? undefined
+                  : CodeAddress.fromHex(place.instruction),
+            };
     this.restore(location, record.selectedFunction, record.selectedInstruction, record.showsC);
     this.openCallPlaces(openCalls);
     if (record.search !== undefined) this.restoreSearchTab(record.search);
@@ -6057,8 +6090,6 @@ export class CodePaneController {
    * does not know — its types, named globals and constants — are its tokens too.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.nodeText
-   * @upstream-differs no annotations over a record's C: an annotation on a record of the code is
-   * later than the port baseline upstream
    */
   private nodeText(index: number): CText | undefined {
     const node = this.state.nodes.nodes[index];
@@ -6086,7 +6117,14 @@ export class CodePaneController {
       }
     }
     tokens.sort((a, b) => a.start - b.start);
-    return { kind: "code", text, tokens };
+    // The record's annotations head its C, as a function's do.
+    const header = this.noteHeader(this.notesByRecord.get(CodeNodes.key(node)) ?? []);
+    const shift = header.text.length;
+    const shown = [
+      ...header.tokens,
+      ...tokens.map((token) => ({ ...token, start: token.start + shift })),
+    ];
+    return { kind: "code", text: header.text + text, tokens: shown, shift };
   }
 
   /**
@@ -8335,13 +8373,11 @@ export class CodePaneController {
   /**
    * What the right-click menu of a row of the code list offers: the name Copy Name copies, Show
    * Usages, and for a function in the call tree, unfiltered, the way to show only this path or
-   * every path again; then Open Annotation for each note on the function, and Add Annotation….
-   * Nothing for a heading.
+   * every path again; then Open Annotation for each note on the function or the record, and Add
+   * Annotation…. Nothing for a heading.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.fill
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.place
-   * @upstream-differs a record's row has no annotations: an annotation on a record is later than
-   * the port baseline upstream
    */
   rowMenu(row: number):
     | {
@@ -8359,7 +8395,11 @@ export class CodePaneController {
       if (node === undefined) return undefined;
       const name = CodePaneController.shownName(node);
       const key = CodeNodes.key(node);
-      return { name, usages: () => this.showUsagesOfRecord(key, name), notes: [] };
+      return {
+        name,
+        usages: () => this.showUsagesOfRecord(key, name),
+        ...this.noteChoices({ record: key }, name, this.notesByRecord.get(key) ?? []),
+      };
     }
     const index = this.state.functionAtRow(row);
     const fn = index === undefined ? undefined : this.model.functions[index];

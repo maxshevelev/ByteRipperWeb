@@ -204,11 +204,11 @@ export function paneFor(
   // The annotations on the module's code, shown at their places.
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
   applyCodeNotes(pane);
-  pane.present(screen.kept, screen.openCalls);
+  pane.present(screen.kept, screen.openCalls, screen.place);
   // The module's description, read after the pane is drawn; a screen opened afresh opens on it.
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
-  pane.loadModuleDescription(moduleDescription, screen.kept);
+  pane.loadModuleDescription(moduleDescription, screen.kept, screen.place);
   // The rows of the record sections, from the reading's review document.
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
   loadRecords(pane);
@@ -279,10 +279,14 @@ function annotateCode(
     note: "",
     done: (title, note) =>
       void agentService.annotationTools
-        .addCodeNote(title, note, location, pane, {
-          manifest: controller.manifest,
-          model: controller.model,
-        })
+        .addCodeNote(
+          title,
+          note,
+          location,
+          pane,
+          { manifest: controller.manifest, model: controller.model },
+          name
+        )
         .then(
           () => {
             recordUsage({ kind: "noteAction", action: "add" });

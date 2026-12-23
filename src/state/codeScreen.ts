@@ -71,6 +71,14 @@ export interface CodeScreen {
    * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.openCalls
    */
   readonly openCalls?: readonly (readonly CodeAddress[])[] | undefined;
+  /**
+   * The place the screen was opened at, preferred over `kept`'s: a record of the code, which the
+   * workspace's place by address cannot hold. Not written to a workspace: what is written is the
+   * place the reader is at.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.place
+   */
+  readonly place?: CodeLocation | undefined;
 }
 
 /**
@@ -323,7 +331,8 @@ function sameReading(a: AnalysisReading | undefined, b: AnalysisReading | undefi
 
 /**
  * A screen just opened from the tree: on its C, nothing chosen yet — or, with `location`, at
- * that place: the screen's first function and instruction, as a restored screen's would be.
+ * that place: the screen's first function and instruction, as a restored screen's would be, or
+ * the record it holds.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
  */
@@ -335,6 +344,10 @@ export function openedCodeScreen(
 ): CodeScreen {
   if (location === undefined || CodeLocation.isEmpty(location)) {
     return { manifest, artifact, kept: { showsC: true }, dependencies };
+  }
+  // A record is no function nor instruction: the screen holds it, and the pane opens it.
+  if (location.record !== undefined) {
+    return { manifest, artifact, kept: { showsC: true }, dependencies, place: location };
   }
   const place = artifactIndices(artifact, location);
   return {

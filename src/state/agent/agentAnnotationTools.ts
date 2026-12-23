@@ -158,8 +158,9 @@ export class AgentAnnotationTools {
 
   /**
    * The person's note on a place in the code of the Code panel `pane` — its right-click ▸ Add
-   * Annotation… on a function or an instruction: placed as the agent's `function`/`address` form
-   * places one, in the dump the panel was opened over. The new annotation's id.
+   * Annotation… on a function, an instruction or a record: a function or an instruction placed as
+   * the agent's `function`/`address` form places one, a record by its key and `name`, in the dump
+   * the panel was opened over. The new annotation's id.
    *
    * @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.addNote
    * @upstream-differs the panel's reading — its analysis and the model over the module's bytes — is
@@ -171,11 +172,22 @@ export class AgentAnnotationTools {
     note: string,
     location: CodeLocation,
     pane: PaneId,
-    reading: { readonly manifest: AnalysisManifest; readonly model: CodeModel }
+    reading: { readonly manifest: AnalysisManifest; readonly model: CodeModel },
+    name = ""
   ): Promise<string> {
     const place = this.desk.placeOf(pane);
     if (place === undefined) throw new AgentToolError("The document is not open.");
-    const answer = await this.annotateCode(place, reading, location, title, note, [], "person");
+    const record = location.record;
+    const answer = await this.annotateCode(
+      place,
+      reading,
+      location,
+      title,
+      note,
+      [],
+      "person",
+      record === undefined ? undefined : { key: record, name }
+    );
     return isObject(answer) && typeof answer.id === "string" ? answer.id : "";
   }
 
@@ -196,7 +208,8 @@ export class AgentAnnotationTools {
     title: string,
     note: string,
     related: readonly string[],
-    author: "agent" | "person"
+    author: "agent" | "person",
+    record?: { readonly key: string; readonly name: string }
   ): Promise<Json> {
     // The dump: the one a Code panel was opened over.
     let dump = named.onScreenOrBackground();
@@ -210,19 +223,32 @@ export class AgentAnnotationTools {
       throw new AgentToolError(`The dump ${named.named} was opened from is no longer open.`);
     }
     const { manifest, model } = reading;
-    const found = artifactIndices(model.artifact, location);
-    const index = found.function;
-    const fn = index === undefined ? undefined : model.functions[index];
-    if (index === undefined || fn === undefined) {
-      throw new AgentToolError("That place is in no function.");
+    let inFunction: { readonly function: number; readonly line: number | undefined } | undefined;
+    let noted: AnnotationCode;
+    if (record !== undefined) {
+      noted = {
+        module: manifest.module.sha256.hex,
+        moduleName: manifest.module.name,
+        function: "",
+        functionName: record.name,
+        record: record.key,
+      };
+    } else {
+      const found = artifactIndices(model.artifact, location);
+      const index = found.function;
+      const fn = index === undefined ? undefined : model.functions[index];
+      if (index === undefined || fn === undefined) {
+        throw new AgentToolError("That place is in no function.");
+      }
+      inFunction = { function: index, line: found.line };
+      noted = {
+        module: manifest.module.sha256.hex,
+        moduleName: manifest.module.name,
+        function: fn.entry.description,
+        functionName: fn.name,
+        ...(location.address === undefined ? {} : { address: location.address.description }),
+      };
     }
-    const noted: AnnotationCode = {
-      module: manifest.module.sha256.hex,
-      moduleName: manifest.module.name,
-      function: fn.entry.description,
-      functionName: fn.name,
-      ...(location.address === undefined ? {} : { address: location.address.description }),
-    };
 
     // The module's node in the dump, and where its bytes are there.
     const nodeId = await readCodeImageNode(dump, codeImageModule(manifest), held.file.name);
@@ -236,10 +262,10 @@ export class AgentAnnotationTools {
     const roots = firmwareFor(dump)?.roots;
     const node = roots === undefined ? undefined : firmwareNodeAt(roots, nodeId);
     let range: readonly [number, number] | undefined;
-    if (node !== undefined && node.space.length === 0) {
+    if (inFunction !== undefined && node !== undefined && node.space.length === 0) {
       const inModule =
-        (found.line === undefined ? undefined : model.moduleRangeOfLine(found.line)) ??
-        model.moduleRangeOfFunction(index);
+        (inFunction.line === undefined ? undefined : model.moduleRangeOfLine(inFunction.line)) ??
+        model.moduleRangeOfFunction(inFunction.function);
       if (inModule !== undefined) {
         range = [node.body[0] + inModule.start, node.body[0] + inModule.end];
       }
@@ -1067,12 +1093,13 @@ export class AgentAnnotationTools {
     if (annotation.site !== undefined) entry.label = annotation.site.label;
     const code = annotation.code;
     if (code !== undefined) {
-      const described: { [key: string]: Json } = {
-        module: code.moduleName,
-        sha256: code.module,
-        function: code.functionName,
-        entry: code.function,
-      };
+      const described: { [key: string]: Json } = { module: code.moduleName, sha256: code.module };
+      if (code.record !== undefined) {
+        described.record = code.functionName;
+      } else {
+        described.function = code.functionName;
+        described.entry = code.function;
+      }
       if (code.address !== undefined) described.address = code.address;
       entry.code = described;
     }

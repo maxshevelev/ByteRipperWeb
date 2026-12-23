@@ -2389,7 +2389,6 @@
     "ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.teModule": "n/a — the suite's fixture: the web's cases build their image with `Test.sectionedFile` over `teModule()` (src/core/codeAnalysis/codeAnalysisTesting.ts)",
     "ByteRipperTests/CodeAgentTests.swift#OpenDoor": "n/a — the suite's stand-in for an analysis server's door, which the G143 cases need",
     "ByteRipperTests/CodeAgentTests.swift#OpenDoor.principal": "n/a — the suite's stand-in for an analysis server's door, which the G143 cases need",
-    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the New marks and a function's comparison following a Code panel copied or moved to another tab, and the zoom fitted to the code (G141); its marks are a revision's New marks, not annotations",
-    "ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testThePersonsNoteOnARecordOfTheCode": "later — the code pane's Add Annotation… on a record of the code: upstream's change after the port baseline (6355915d76), for the next level-up"
+    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the New marks and a function's comparison following a Code panel copied or moved to another tab, and the zoom fitted to the code (G141); its marks are a revision's New marks, not annotations"
   }
 }

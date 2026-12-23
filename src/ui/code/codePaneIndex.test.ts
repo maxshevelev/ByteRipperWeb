@@ -671,9 +671,7 @@ describe("Show Usages", () => {
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodeNavigationTests.testEveryRowOfTheCodeListHasTheSameCommands
-  // @upstream-differs a record's row offers no Add Annotation…: an annotation on a record of the
-  // code is later than the port baseline upstream
-  it("offers Copy Name, Show Usages and a function's Add Annotation… on every row but a heading", () => {
+  it("offers Copy Name, Show Usages and Add Annotation… on every row but a heading", () => {
     const artifact = CodeArtifact.fromData(
       encodeUtf8(
         JSON.stringify({
@@ -746,7 +744,7 @@ describe("Show Usages", () => {
         continue;
       }
       expect(menu?.usages).toBeTypeOf("function");
-      expect(menu?.annotate === undefined).toBe(item.kind === "node");
+      expect(menu?.annotate).toBeTypeOf("function");
       if (item.kind === "node") seen.add(item.index);
       else functions += 1;
     }
@@ -974,9 +972,8 @@ describe("the module's other code", () => {
 
 describe("a definition from the code index", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodeNavigationTests.testATablesNamesLeadWhereAFunctionsDo
-  // @upstream-differs no annotation on a record yet, upstream's being later than the port baseline:
-  // the part that heads a record's C with one is left;
-  // the usage marks, the popover's foot order and the row menus are the components', tested there
+  // @upstream-differs the usage marks, the popover's foot order and the row menus' items are the
+  // components', tested there
   it("leads a table's names where a function's do", () => {
     const artifact = CodeArtifact.fromData(
       encodeUtf8(
@@ -1070,6 +1067,33 @@ describe("a definition from the code index", () => {
     const ofType = explanationOfName(view.model, "PWR_STEP", "type", undefined);
     if (ofType === undefined) throw new Error("type not explained");
     expect(view.explanationUsages(ofType)).toBeTypeOf("function");
+
+    // An annotation on a record heads its C, and what stands in the C is still found under it;
+    // the card's double-click opens the record.
+    const key = CodeNodes.key(nodes[table] as CodeNode);
+    view.selectFunction(0);
+    view.setNotes([
+      { id: "a1", title: "Order", note: "S5 to S0.", location: { record: key }, byPerson: true },
+    ]);
+    view.goTo({ record: key });
+    expect(view.state.node).toBe(table);
+    const noted = view.cText().text;
+    expect(noted.startsWith("// ◆ a1 Order — S5 to S0.\n\n")).toBe(true);
+    expect(view.usageTarget(noted.indexOf("GpioEnableSyson"))?.subject).toEqual({
+      kind: "function",
+      address: new CodeAddress(0x220n),
+    });
+    const kind = nodes[table]?.kind;
+    if (kind !== undefined && !view.state.isKindExpanded(kind)) view.state.toggleKindExpanded(kind);
+    const row = Array.from({ length: view.state.rowCount }, (_, at) => at).find((at) => {
+      const item = view.state.functionRow(at);
+      return item?.kind === "node" && item.index === table;
+    });
+    expect(row).toBeDefined();
+    expect(view.rowMenu(row ?? -1)?.notes.map((note) => note.title)).toContain("Order");
+    view.setNotes([]);
+    // The note gone, the C is drawn without it.
+    expect(view.cText().text.includes("◆")).toBe(false);
   });
 
   // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC

@@ -15,6 +15,7 @@ import * as Test from "@/firmware/testing/testImage";
 import {
   addAnnotation,
   allAnnotations,
+  annotationsToStore,
   claimAnnotationId,
   fileIdentityOf,
 } from "@/state/agent/agentAnnotationStore";
@@ -275,10 +276,8 @@ describe("Add Annotation… in the code panel", () => {
     installCodeAnalyses();
   });
 
-  // @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testThePersonAnnotatesCodeFromTheCodePanel
-  // @upstream-differs the panel is opened by a note's double click, `open_code` being G143's; what
-  // reaches the panel is read off a pane given the store's notes, as the panel's view gives them
-  it("keeps the note in the dump the panel was opened over, and shows it there", async () => {
+  /** Pane A's dump with an agent's note on the module's code, and the Code panel it opens. */
+  const openPanel = async (): Promise<{ panel: PartId; node: string }> => {
     installCodeAnalyses(shell());
     agent.open(image());
     await readyFirmware("a");
@@ -310,15 +309,21 @@ describe("Add Annotation… in the code panel", () => {
     const parts = () => Object.entries(workspaceStore.getSnapshot().parts);
     await until(() => parts().some(([, part]) => showsCode(part?.code)));
     const [panel] = parts().find(([, part]) => showsCode(part?.code)) ?? [];
-    expect(panel).toBeDefined();
-    if (panel === undefined) return;
+    if (panel === undefined) throw new Error("no Code panel");
+    return { panel: panel as PartId, node };
+  };
 
+  // @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testThePersonAnnotatesCodeFromTheCodePanel
+  // @upstream-differs the panel is opened by a note's double click, `open_code` being G143's; what
+  // reaches the panel is read off a pane given the store's notes, as the panel's view gives them
+  it("keeps the note in the dump the panel was opened over, and shows it there", async () => {
+    const { panel, node } = await openPanel();
     const model = CodeModel.withModuleBytes(artifact(), MODULE);
     const id = await agent.service.annotationTools.addCodeNote(
       "Mine",
       "",
       { function: new CodeAddress(0x230n) },
-      panel as PartId,
+      panel,
       { manifest: analysis(), model }
     );
     const annotation = allAnnotations().find((one) => one.id === id);
@@ -335,5 +340,45 @@ describe("Add Annotation… in the code panel", () => {
     applyCodeNotes(pane);
     expect(pane.notes.map((note) => note.title)).toEqual(["Opening", "Mine"]);
     expect(pane.notes.map((note) => note.byPerson)).toEqual([false, true]);
+  });
+
+  // @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testThePersonsNoteOnARecordOfTheCode
+  // @upstream-differs the panel is opened by a note's double click, `open_code` being G143's; the
+  // note is kept through the database's copy of what is written, where upstream codes it as JSON
+  it("keeps a note on a record of the code by the record, names it on its card, and shows it", async () => {
+    const { panel } = await openPanel();
+    const model = CodeModel.withModuleBytes(artifact(), MODULE);
+    const id = await agent.service.annotationTools.addCodeNote(
+      "Mine",
+      "",
+      { record: "type:FAN" },
+      panel,
+      { manifest: analysis(), model },
+      "FAN"
+    );
+    const annotation = allAnnotations().find((one) => one.id === id);
+    expect(annotation?.code === undefined ? "" : AnnotationCode.label(annotation.code)).toBe(
+      "CpuPei ▸ FAN"
+    );
+    expect(annotation?.range).toBeUndefined();
+    // An agent is told the record, not a function.
+    // @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.describe
+    if (annotation === undefined) throw new Error("no annotation");
+    expect((agent.service.annotationTools.describe(annotation) as { code?: unknown }).code).toEqual(
+      {
+        module: "CpuPei",
+        sha256: DIGEST.hex,
+        record: "FAN",
+      }
+    );
+    const stored = annotationsToStore().annotations.find((one) => one.id === id);
+    const back = structuredClone(stored)?.code;
+    expect(back === undefined ? undefined : AnnotationCode.location(back)).toEqual({
+      record: "type:FAN",
+    });
+
+    const pane = new CodePaneController(analysis(), model);
+    applyCodeNotes(pane);
+    expect(pane.notes.find((note) => note.title === "Mine")?.location.record).toBe("type:FAN");
   });
 });

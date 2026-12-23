@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { CodeFunction } from "@/core/codeAnalysis/codeArtifact";
-import type { CodeNode, CodeNodeKind } from "@/core/codeAnalysis/codeNodes";
+import { type CodeNode, type CodeNodeKind, CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import type { CodeToken } from "@/core/codeAnalysis/codeSyntax";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
@@ -1154,6 +1154,35 @@ function postTable(controller: CodePaneController, size: number): NavigatorTable
 }
 
 /**
+ * The annotations' mark after a row's name, and their titles in its hover; the row as it was for
+ * one with none.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.mark
+ */
+function marked(
+  cell: NavigatorCellModel,
+  title: string | undefined,
+  notes: readonly CodeNote[]
+): { cell: NavigatorCellModel; title: string | undefined } {
+  const first = notes[0];
+  if (first === undefined) return { cell, title };
+  return {
+    cell: {
+      ...cell,
+      text: (
+        <>
+          {cell.text}
+          <span className="code-token" data-kind={CodeNote.kind(first)}>
+            {"  ◆"}
+          </span>
+        </>
+      ),
+    },
+    title: [title, ...notes.map(CodeNote.heading)].filter((each) => each !== undefined).join("\n"),
+  };
+}
+
+/**
  * The Functions list: a function's mark says how far its review has got in every order; a call
  * tree's rows stand in as deep as they are, with the chevron that opens their calls; a group's
  * heading carries its sign, its count and the chevron; the order by address is a table of the
@@ -1267,26 +1296,7 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
           weight: bold || controller.functionIsNew(row.index) ? "bold" : undefined,
           badge: controller.functionIsNew(row.index) ? L("New") : undefined,
         };
-        // The annotations' mark after the name, and their titles in the hover.
-        // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.mark
-        const notes = controller.notesOnFunction(row.index);
-        const first = notes[0];
-        if (first !== undefined) {
-          cell = {
-            ...cell,
-            text: (
-              <>
-                {cell.text}
-                <span className="code-token" data-kind={CodeNote.kind(first)}>
-                  {"  ◆"}
-                </span>
-              </>
-            ),
-          };
-          title = [title, ...notes.map(CodeNote.heading)]
-            .filter((each) => each !== undefined)
-            .join("\n");
-        }
+        ({ cell, title } = marked(cell, title, controller.notesOnFunction(row.index)));
         address = model.displayAddress(fn.entry);
         break;
       }
@@ -1341,6 +1351,7 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
             mark: CodeNavigatorIcon.node(node.kind, "full"),
             text: CodePaneController.shownName(node),
           };
+          ({ cell, title } = marked(cell, title, controller.notesOnRecord(CodeNodes.key(node))));
           address = node.address === undefined ? undefined : model.displayAddress(node.address);
           break;
         }
@@ -1362,6 +1373,9 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
           weight: controller.nodeIsNew(row.index) ? "bold" : undefined,
           badge: controller.nodeIsNew(row.index) ? L("New") : undefined,
         };
+        if (node !== undefined) {
+          ({ cell, title } = marked(cell, title, controller.notesOnRecord(CodeNodes.key(node))));
+        }
         address = node?.address === undefined ? undefined : model.displayAddress(node.address);
         break;
       }
