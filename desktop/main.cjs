@@ -918,9 +918,9 @@ app.whenReady().then(() => {
     const window = fromApp(event) ? holderOf(event.sender) : null;
     if (window) windows.setCarries(window, carrying === true);
   });
-  ipcMain.on("workspace:restoring", (event, _id, on) => {
+  ipcMain.on("workspace:restoring", (event, _id, on, waiting) => {
     const window = fromApp(event) ? holderOf(event.sender) : null;
-    if (window) windows.setRestoring(window, on === true);
+    if (window) windows.setRestoring(window, on === true, waiting === true);
   });
   ipcMain.handle("workspace:open-carried", (event, id, workspace) => {
     const window = fromApp(event) ? holderOf(event.sender) : null;
@@ -1037,7 +1037,12 @@ app.whenReady().then(() => {
   ipcMain.on("host:port", (event) => {
     if (!fromApp(event)) return;
     const { port1, port2 } = new MessageChannelMain();
-    hostDisk.serve(port1, app.getPath("userData"), () => windows.currentProject());
+    hostDisk.serve(
+      port1,
+      app.getPath("userData"),
+      () => windows.currentProject(),
+      () => windows.projectBeingLeft()
+    );
     event.sender.postMessage("host:port", null, [port2]);
   });
   ipcMain.handle("project:kept", (event, request) => {

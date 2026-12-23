@@ -6,7 +6,8 @@
  *
  * The host names a folder by what it is, never by a path: the workspace's kept folder of a window
  * (`kept-<id>`, under the profile), or the project the app has open, by the path the shell itself
- * opened it at.
+ * opened it at — or, while a Save as Project moves what waits for a click into the new one, the
+ * project it leaves.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -19,7 +20,7 @@ const isFolderName = (name) => typeof name === "string" && /^kept-[A-Za-z0-9_-]{
  *
  * @param {{ kind: "session", workspace: string } | { kind: "project", project: string }} ref
  */
-function folderOf(ref, userData, currentProject) {
+function folderOf(ref, userData, currentProject, projectLeft = () => undefined, op = undefined) {
   if (ref?.kind === "session") {
     const name = `kept-${ref.workspace}`;
     if (!isFolderName(name)) throw new Error("Not a workspace's kept folder.");
@@ -27,15 +28,21 @@ function folderOf(ref, userData, currentProject) {
   }
   if (ref?.kind === "project") {
     const open = currentProject();
-    if (open === undefined || open !== ref.project) throw new Error("That project is not open.");
-    return open;
+    if (open !== undefined && open === ref.project) return open;
+    // The project being left is read from, for what the pages copy out of it, and nothing more.
+    const left = projectLeft();
+    if (left !== undefined && left === ref.project && READ_ONLY.has(op)) return left;
+    throw new Error("That project is not open.");
   }
   throw new Error("Not a kept folder.");
 }
 
+/** What may be asked of the project being left: reading its kept files. */
+const READ_ONLY = new Set(["read", "size"]);
+
 /** Answers one request of the host. */
-function answer(request, userData, currentProject) {
-  const folder = folderOf(request.folder, userData, currentProject);
+function answer(request, userData, currentProject, projectLeft) {
+  const folder = folderOf(request.folder, userData, currentProject, projectLeft, request.op);
   const at = Number(request.at ?? 0);
   if (!Number.isSafeInteger(at) || at < 0) throw new Error("Not a place in a kept file.");
   switch (request.op) {
@@ -82,12 +89,12 @@ function answer(request, userData, currentProject) {
  *
  * @param {import("electron").MessagePortMain} port
  */
-function serve(port, userData, currentProject) {
+function serve(port, userData, currentProject, projectLeft) {
   let queue = Promise.resolve();
   port.on("message", ({ data }) => {
     queue = queue.then(() => {
       try {
-        const value = answer(data, userData, currentProject);
+        const value = answer(data, userData, currentProject, projectLeft);
         port.postMessage({ id: data.id, value });
       } catch (error) {
         port.postMessage({

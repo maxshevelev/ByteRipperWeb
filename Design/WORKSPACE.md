@@ -110,8 +110,49 @@ kept history is adopted: the pane's own snapshot writes it from then on, so it i
 twice, and what such a stop can lose is that history alone.
 
 A tab whose record is still being restored — a restore running, or waiting for the person's
-click — tells the shell so (`workspace:restoring`); closed then, its record is left whole and its
-id carried, and in a project its workspace stays as the project's file held it.
+click — tells the shell so (`workspace:restoring`, which says too whether it only waits for the
+click); closed then, its record is left whole and its id carried, and in a project its workspace
+stays as the project's file held it. The shell takes a tab it made for a record — a launch's, a
+project's, one opened apart — as restoring from the moment it makes it, before its page has loaded
+or said which workspace it is, and the page says where it stands once its restore is over or there
+was none to run (no record, a newer build's, the switch off, a failure before it began). A new
+empty tab is never taken so.
+
+**Save as Project…** waits for the restores still running before it switches: what a restore running
+would record goes into the place it began in. It waits ten seconds at most; with one still running
+then, hung on a file, nothing is switched and the answer is upstream's own for a project saved
+during a restore, "The project could not be written." A tab closed meanwhile ends its wait at
+once, and a tab whose page's process has gone has the save refused at once in the same words: it
+can record nothing. A tab waiting for its click does not hold it up: its page records into the
+new project the workspace that waits, its kept files copied there — every one, or the window
+could not record — from the place the tab is recorded in: where the restore found them, then
+each project the app was saved as once the shell has said it holds it (`projectSaved`). The click
+reads them where the tab is recorded now; a save that goes back returns to a place where they lie
+already, and nothing is copied for it. The project being left is open to the session host for
+reading alone, and only while the pages move into the new one (`hostDisk.cjs`).
+
+One project command runs at a time — Save as Project, Open Project, Close Project: another asked
+for meanwhile does nothing, and a quit waits for the one running — unless it stands at one of its
+questions to the person — whether to save the session as a project, a window's about its unsaved
+changes — which a quit
+cancels instead: nothing has been switched there yet, and an answer given after it does nothing.
+A question has no time limit — a person may think as long as they like — and ends, as Cancel, when
+its window closes or its page's process goes. A folder panel up is the person's, and the quit waits
+for it; once it is closed the command goes on and ends, and the quit with it. After its wait a save checks
+that the app is not quitting or switching and still has the project it began with; if not, nothing
+at the chosen folder is touched and nothing is said. A page that answers that it could not record
+itself into the new project — or does not answer within a minute, or whose process goes — makes the
+save one that did not hold, as the project's file not written does; a window that closed meanwhile
+has nothing to record and does not. A pane being taken over from another window holds a page's
+recorder still for a moment, and the page records once it is through rather than answering that it
+could not. A Save as Project that does not hold puts back what the shell held of the project being
+left — each window's workspace and the kept files it named — with the place, and says "The project
+could not be written."
+
+Save as Project over the project that is open — the same folder, links followed — writes the
+project where it stands, with the windows' latest state, and empties nothing: emptied first, it
+would lose the kept files of a tab waiting for its click, which lie only there. Upstream removes
+the folder chosen first; it has no such tabs.
 
 A tab that carries something tells the shell so (`workspace:carries`) — from the start of a
 restore of a record that carries, so a tab closed before its restore is over keeps it too. Closed while others stay,

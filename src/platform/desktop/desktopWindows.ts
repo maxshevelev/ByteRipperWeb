@@ -187,13 +187,15 @@ export interface DesktopWorkspaceBridge {
   carries?(id: string, carrying: boolean): void;
   /**
    * Says whether the window's record is still being restored — a restore running, or waiting for
-   * the person's click: closed then, the tab is kept with its record whole, and the next launch
-   * restores it. Missing from a shell built before it.
+   * the person's click (`waiting`): closed then, the tab is kept with its record whole, and the next
+   * launch restores it. Save as Project waits for a restore running, not for a click. The shell
+   * takes a tab made for a record as restoring until this says otherwise. Missing from a shell
+   * built before it.
    *
    * @web-only a tab closed in the middle of its own restore; upstream's restore is the app's, done
    *   before any window can close
    */
-  restoring?(id: string, on: boolean): void;
+  restoring?(id: string, on: boolean, waiting: boolean): void;
   /**
    * Opens a tab of its own, behind the others, for workspace `id`, which carries what a restore
    * had no free slot for — seeded with `workspace` in a project. Whether one was made. Missing

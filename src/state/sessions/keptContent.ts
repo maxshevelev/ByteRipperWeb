@@ -44,9 +44,17 @@ export class KeptContentClient {
     await operateHost("keeper.hold", { folder: this.folder, files: [...files] });
   }
 
-  /** Copies the kept files `files` into `to`, for a tab of its own to read them there. */
-  async copyFiles(to: KeptFolderRef, files: Iterable<string>): Promise<void> {
-    await operateHost("keeper.copyFiles", { from: this.folder, to, files: [...files] });
+  /**
+   * Copies the kept files `files` into `to`, for a tab of its own to read them there; `required`,
+   * a file not there fails the copy rather than being passed over.
+   */
+  async copyFiles(to: KeptFolderRef, files: Iterable<string>, required = false): Promise<void> {
+    await operateHost("keeper.copyFiles", {
+      from: this.folder,
+      to,
+      files: [...files],
+      ...(required ? { required } : {}),
+    });
   }
 
   async hasPending(): Promise<boolean> {

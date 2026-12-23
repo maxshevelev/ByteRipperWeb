@@ -104,25 +104,29 @@ export function installKeeperOperations(
   );
   /**
    * Copies kept files into another workspace's folder: what a tab carried and hands to a tab of
-   * its own goes on being read there.
+   * its own goes on being read there. A file not there is passed over — or, `required`, the copy
+   * fails on it: what waits for a click is moved whole or not at all.
    */
-  define<{ from: KeptFolderRef; to: KeptFolderRef; files: readonly string[] }>(
-    "keeper.copyFiles",
-    async ({ from, to, files }) => {
-      const source = folderOf(from);
-      const target = folderOf(to);
-      if (source === undefined || target === undefined) throw new Error("No such folder.");
-      for (const name of files) {
-        const bytes = await readWholeKeptFile(source.file(name));
-        if (bytes === undefined) continue;
-        const file = target.file(name);
-        await file.truncate(0);
-        await file.write(0, bytes);
-        await file.synchronize();
-        file.close();
-      }
+  define<{
+    from: KeptFolderRef;
+    to: KeptFolderRef;
+    files: readonly string[];
+    required?: boolean;
+  }>("keeper.copyFiles", async ({ from, to, files, required }) => {
+    const source = folderOf(from);
+    const target = folderOf(to);
+    if (source === undefined || target === undefined) throw new Error("No such folder.");
+    for (const name of files) {
+      const bytes = await readWholeKeptFile(source.file(name));
+      if (bytes === undefined && required === true) throw new Error(`${name} is not there.`);
+      if (bytes === undefined) continue;
+      const file = target.file(name);
+      await file.truncate(0);
+      await file.write(0, bytes);
+      await file.synchronize();
+      file.close();
     }
-  );
+  });
   define<{ folder: KeptFolderRef }>(
     "keeper.hasPending",
     ({ folder }) => keeperOf(folder).hasPending

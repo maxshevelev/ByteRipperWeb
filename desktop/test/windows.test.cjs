@@ -131,7 +131,10 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
           window.emit("close", { preventDefault: () => (prevented = true) });
           if (!prevented) window.destroy();
         },
+        // The page's own events: its process going, its loading again.
+        page: new EventEmitter(),
         webContents: {
+          on: (name, listener) => window.page.on(name, listener),
           send: (channel, message) => window.sent.push([channel, message]),
           executeJavaScript: async (code) => {
             const [, name, args] = /__byteripperShell\?\.(\w+)\?\.\((.*)\)$/s.exec(code) ?? [];
@@ -712,6 +715,8 @@ test("a project's tab closed while it carries keeps its kept files, named or not
   windows.projectRecorded(one, tab("one"));
   windows.projectKeeps(one, []);
   windows.projectRecorded(two, { ...tab("two"), unopened: [{ name: "gone" }] });
+  // Its restore is over, and it carries what did not open.
+  windows.setRestoring(two, false, false);
   windows.setCarries(two, true);
   // Closed before its page named the files it keeps.
   two.close();
@@ -740,6 +745,8 @@ test("Save as Project… leaves the closed tabs a project kept with that project
   windows.projectKeeps(one, []);
   windows.projectRecorded(two, { ...tab("two"), unopened: [{ name: "gone" }] });
   windows.projectKeeps(two, []);
+  windows.setRestoring(one, false, false);
+  windows.setRestoring(two, false, false);
   windows.setCarries(two, true);
   two.close();
   one.answers.projectChanged = true;
@@ -778,6 +785,7 @@ test("a project's tabs are in its file as they were seeded, recorded or not", as
   windows.projectRecorded(byId("w-one"), tab("one, recorded"));
   // Closed while it carries, before its page ever recorded.
   const two = byId("w-two");
+  windows.setRestoring(two, false, false);
   windows.setCarries(two, true);
   two.close();
   await windows.closeProject();
@@ -805,6 +813,550 @@ test("a tab closed in the middle of its restore keeps its record whole", async (
     "nor emptied of what had not come back yet"
   );
   assert.deepEqual(windows.structure().carried, ["w-restoring"], "opened again at the next launch");
+});
+
+test("a tab made for a record is restoring before its page has said anything", async () => {
+  const { made, windows } = harness({
+    saved: { windows: [{ id: "w-back" }, { id: "w-front" }] },
+  });
+  windows.launch();
+  const byId = (id) => made.find((window) => window.launch.id === id);
+  windows.hold(byId("w-front"), "w-front", true);
+  // Its page has not held it yet, nor said how its restore stands.
+  byId("w-back").close();
+  await settle();
+  assert.deepEqual(byId("w-front").forgot, [], "not forgotten");
+  assert.deepEqual(windows.structure().carried, ["w-back"], "opened again at the next launch");
+});
+
+test("a tab held but not yet said restoring is kept whole as well", async () => {
+  const { made, windows } = harness({
+    saved: { windows: [{ id: "w-back" }, { id: "w-front" }] },
+  });
+  windows.launch();
+  const byId = (id) => made.find((window) => window.launch.id === id);
+  windows.hold(byId("w-back"), "w-back", true);
+  windows.hold(byId("w-front"), "w-front", true);
+  byId("w-back").close();
+  await settle();
+  assert.deepEqual(byId("w-front").forgot, []);
+  assert.deepEqual(windows.structure().carried, ["w-back"]);
+});
+
+test("a tab whose page said its restore is over is forgotten when it closes", async () => {
+  const { made, windows } = harness({
+    saved: { windows: [{ id: "w-back" }, { id: "w-front" }] },
+  });
+  windows.launch();
+  const byId = (id) => made.find((window) => window.launch.id === id);
+  windows.hold(byId("w-back"), "w-back", true);
+  windows.hold(byId("w-front"), "w-front", true);
+  windows.setRestoring(byId("w-back"), false, false);
+  byId("w-back").close();
+  await settle();
+  assert.deepEqual(byId("w-front").forgot, ["w-back"]);
+  assert.equal(windows.structure().carried, undefined);
+});
+
+test("a new empty tab is not one that is kept", async () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  windows.makeTab(made[0]);
+  windows.hold(made[0], "w-first", true);
+  windows.hold(made[1], "w-new", true);
+  made[1].close();
+  await settle();
+  assert.deepEqual(made[0].forgot, ["w-new"]);
+  assert.equal(windows.structure().carried, undefined);
+});
+
+test("a project's tab closed before its page has said anything keeps its workspace", async () => {
+  const folder = projectFolder([
+    { id: "w-one", workspace: tab("one") },
+    { id: "w-two", workspace: tab("two") },
+  ]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const byId = (id) => windows.windows().find((window) => window.launch.id === id);
+  windows.hold(byId("w-one"), "w-one", true);
+  byId("w-two").close();
+  await windows.closeProject();
+  assert.equal(
+    projects.read(folder).find((entry) => entry.id === "w-two")?.workspace.tab.name,
+    "two"
+  );
+});
+
+test("Save as Project… waits for a restore still running, not for a tab waiting for its click", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toSave: target });
+  windows.makeWindow();
+  windows.makeWindow();
+  windows.hold(made[0], "w-restoring", true);
+  windows.hold(made[1], "w-waiting", true);
+  windows.setRestoring(made[0], true, false);
+  windows.setRestoring(made[1], true, true);
+  for (const window of made) window.answers.projectChanged = true;
+  const saving = windows.saveAsProject(made[1], "New");
+  await settle();
+  const told = () =>
+    made.filter((window) => window.calls.some(([name]) => name === "projectChanged"));
+  assert.deepEqual(told(), [], "nothing switched while a restore runs");
+  windows.setRestoring(made[0], false, false);
+  assert.equal((await saving).ok, true);
+  assert.equal(told().length, 2);
+});
+
+test("Save as Project… refuses while a restore hangs, and switches nothing", async (t) => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toSave: target });
+  windows.makeWindow();
+  windows.hold(made[0], "w-hanging", true);
+  windows.setRestoring(made[0], true, false);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const saving = windows.saveAsProject(made[0], "New");
+  for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+  t.mock.timers.tick(10000);
+  const answer = await saving;
+  assert.deepEqual([answer.ok, answer.error], [false, "unwritable"]);
+  assert.equal(
+    made[0].calls.some(([name]) => name === "projectChanged"),
+    false
+  );
+  assert.equal(fs.existsSync(target), false);
+});
+
+test("Save as Project… keeps the project being left reachable while the pages move into the new one", async () => {
+  const folder = projectFolder([{ id: "w-one", workspace: tab("one") }]);
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toOpen: folder, toSave: target });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const [one] = windows.windows();
+  windows.hold(one, "w-one", true);
+  windows.setRestoring(one, false, false);
+  one.answers.projectChanged = true;
+  let leftWhileMoving;
+  one.webContents.executeJavaScript = ((original) => async (code) => {
+    if (code.includes("projectChanged")) {
+      leftWhileMoving = windows.projectBeingLeft();
+      windows.projectRecorded(one, tab("one"));
+      windows.projectKeeps(one, []);
+    }
+    return original(code);
+  })(one.webContents.executeJavaScript);
+  assert.equal((await windows.saveAsProject(one, "New")).ok, true);
+  assert.equal(leftWhileMoving, folder);
+  assert.equal(windows.projectBeingLeft(), undefined, "and not after");
+});
+
+/** `window`'s page answers `projectChanged` by recording `name` into the project, as `followProject` does. */
+const recordsInto = (windows, window, name, answer = true) => {
+  window.answers.projectChanged = answer;
+  window.sentCode = [];
+  window.webContents.executeJavaScript = ((original) => async (code) => {
+    window.sentCode.push(code);
+    if (code.includes("projectChanged") && !code.includes(", false, true)")) {
+      windows.projectRecorded(window, tab(name));
+      windows.projectKeeps(window, []);
+    }
+    return original(code);
+  })(window.webContents.executeJavaScript);
+};
+
+test("a quit asked while Save as Project waits for a restore waits for the save", async () => {
+  const target = projectFolder([{ id: "w-earlier", workspace: tab("earlier") }]);
+  const { made, windows, app } = harness({ toSave: target });
+  windows.makeWindow();
+  windows.hold(made[0], "w-one", true);
+  windows.setRestoring(made[0], true, false);
+  recordsInto(windows, made[0], "one");
+  const saving = windows.saveAsProject(made[0], "New");
+  await settle();
+  const quitting = windows.quit();
+  await settle();
+  assert.equal(app.quitCalled, 0, "the quit waits");
+  windows.setRestoring(made[0], false, false);
+  assert.equal((await saving).ok, true);
+  await quitting;
+  assert.deepEqual(
+    projects.read(target).map((entry) => [entry.id, entry.workspace.tab.name]),
+    [["w-one", "one"]],
+    "the project holds the window, not nothing"
+  );
+});
+
+test("one project command at a time: a second save or an open waits for nothing and does nothing", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const other = projectFolder([{ id: "w-other", workspace: tab("other") }]);
+  const { made, windows } = harness({ toSave: target, toOpen: other });
+  windows.makeWindow();
+  windows.hold(made[0], "w-one", true);
+  windows.setRestoring(made[0], true, false);
+  recordsInto(windows, made[0], "one");
+  const saving = windows.saveAsProject(made[0], "New");
+  await settle();
+  assert.deepEqual(await windows.saveAsProject(made[0], "Again"), { ok: false });
+  assert.deepEqual(await windows.openProject(made[0], undefined, "Project"), {});
+  assert.equal(windows.currentProject(), undefined, "nothing opened meanwhile");
+  windows.setRestoring(made[0], false, false);
+  assert.equal((await saving).ok, true);
+  assert.equal(windows.currentProject(), target);
+});
+
+test("Save as Project… does not hold when a page could not record itself, and goes back", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toSave: target });
+  windows.makeWindow();
+  windows.makeWindow();
+  windows.hold(made[0], "w-one", true);
+  windows.hold(made[1], "w-two", true);
+  recordsInto(windows, made[0], "one");
+  recordsInto(windows, made[1], "two", false);
+  const answer = await windows.saveAsProject(made[1], "New");
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error, "unwritable");
+  assert.equal(windows.currentProject(), undefined);
+  for (const window of made) {
+    assert.match(
+      window.sentCode.filter((code) => code.includes("projectChanged")).at(-1) ?? "",
+      /projectChanged\?\.\(undefined, false, true\)$/,
+      "back where it was"
+    );
+    assert.deepEqual(
+      window.calls.filter(([name]) => name === "projectSaved"),
+      []
+    );
+  }
+});
+
+test("Save as Project… holds when a window closed while the pages recorded", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toSave: target });
+  windows.makeWindow();
+  windows.makeWindow();
+  windows.hold(made[0], "w-one", true);
+  windows.hold(made[1], "w-two", true);
+  recordsInto(windows, made[0], "one");
+  made[1].webContents.executeJavaScript = ((original) => async (code) => {
+    if (code.includes("projectChanged")) {
+      made[1].destroy();
+      return undefined;
+    }
+    return original(code);
+  })(made[1].webContents.executeJavaScript);
+  assert.equal((await windows.saveAsProject(made[0], "New")).ok, true);
+  assert.deepEqual(
+    projects.read(target).map((entry) => entry.id),
+    ["w-one"]
+  );
+});
+
+test("a hung restore's tab closed ends Save as Project's wait at once", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toSave: target });
+  windows.makeWindow();
+  windows.makeWindow();
+  windows.hold(made[0], "w-hung", true);
+  windows.hold(made[1], "w-two", true);
+  windows.setRestoring(made[0], true, false);
+  recordsInto(windows, made[1], "two");
+  const started = Date.now();
+  const saving = windows.saveAsProject(made[1], "New");
+  await settle();
+  made[0].close();
+  assert.equal((await saving).ok, true);
+  assert.ok(Date.now() - started < 2000, "not after the bound");
+});
+
+test("a tab whose page's process went has Save as Project refused at once", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toSave: target });
+  windows.makeWindow();
+  windows.makeWindow();
+  windows.hold(made[0], "w-gone", true);
+  windows.hold(made[1], "w-two", true);
+  windows.setRestoring(made[0], true, false);
+  recordsInto(windows, made[1], "two");
+  const started = Date.now();
+  const saving = windows.saveAsProject(made[1], "New");
+  await settle();
+  made[0].page.emit("render-process-gone");
+  const answer = await saving;
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error, "unwritable");
+  assert.ok(Date.now() - started < 2000, "not after the bound");
+  assert.equal(windows.currentProject(), undefined, "nothing switched");
+});
+
+test("a page that goes while it records into the new project does not hold the save for good", async () => {
+  const folder = projectFolder([{ id: "w-one", workspace: tab("one") }]);
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toOpen: folder, toSave: target });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const [one] = windows.windows();
+  windows.hold(one, "w-one", true);
+  windows.setRestoring(one, false, false);
+  one.webContents.executeJavaScript = ((original) => async (code) => {
+    // The forward switch never answers: the page's process goes in the middle of it.
+    if (code.includes("projectChanged") && !code.includes(", false, true)")) {
+      setImmediate(() => one.page.emit("render-process-gone"));
+      return new Promise(() => {});
+    }
+    return original(code);
+  })(one.webContents.executeJavaScript);
+  const started = Date.now();
+  const answer = await windows.saveAsProject(one, "New");
+  assert.ok(Date.now() - started < 2000, "not after the bound");
+  assert.equal(answer.ok, false);
+  assert.equal(windows.projectBeingLeft(), undefined, "the project left is not readable any more");
+  assert.equal(windows.currentProject(), folder);
+});
+
+test("Save as Project… that fails leaves the project being left as it was recorded", async () => {
+  const folder = projectFolder([{ id: "w-one", workspace: tab("one") }]);
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "Bad.brw");
+  const { made, windows } = harness({
+    toOpen: folder,
+    toSave: target,
+    projectsWith: { holdsProject: (one) => one !== target && projects.holdsProject(one) },
+  });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const [one] = windows.windows();
+  windows.hold(one, "w-one", true);
+  windows.setRestoring(one, false, false);
+  windows.projectRecorded(one, tab("one, recorded"));
+  windows.projectKeeps(one, []);
+  assert.equal((await windows.saveAsProject(one, "Bad")).ok, false);
+  assert.equal(windows.currentProject(), folder);
+  await windows.closeProject();
+  assert.deepEqual(
+    projects.read(folder).map((entry) => [entry.id, entry.workspace.tab.name]),
+    [["w-one", "one, recorded"]]
+  );
+});
+
+for (const [how, saveAs] of [
+  ["the folder itself", (folder) => folder],
+  [
+    "a link to it",
+    (folder) => {
+      const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-link-")), "Job.brw");
+      fs.symlinkSync(folder, link);
+      return link;
+    },
+  ],
+]) {
+  test(`Save as Project… over the project open, chosen as ${how}, writes it where it stands, Kept files and all`, async () => {
+    const folder = projectFolder([{ id: "w-one", workspace: tab("one") }]);
+    fs.mkdirSync(path.join(folder, "Kept"));
+    fs.writeFileSync(path.join(folder, "Kept", "doc-1.log"), "kept");
+    const { made, windows } = harness({ toOpen: folder, toSave: saveAs(folder) });
+    windows.makeWindow();
+    made[0].answers.holdsAnything = false;
+    await windows.openProject(made[0], undefined, "Project");
+    const [one] = windows.windows();
+    windows.hold(one, "w-one", true);
+    windows.setRestoring(one, true, true);
+    windows.projectRecorded(one, tab("one, latest"));
+    windows.projectKeeps(one, ["doc-1.log"]);
+    assert.deepEqual(await windows.saveAsProject(one, "Job"), { ok: true });
+    assert.equal(windows.currentProject(), folder);
+    assert.equal(fs.readFileSync(path.join(folder, "Kept", "doc-1.log"), "utf8"), "kept");
+    assert.deepEqual(
+      projects.read(folder).map((entry) => [entry.id, entry.workspace.tab.name]),
+      [["w-one", "one, latest"]]
+    );
+    assert.equal(
+      one.calls.some(([name]) => name === "projectChanged"),
+      false,
+      "nothing switched"
+    );
+  });
+}
+
+/** A page whose answer to the shell's question `name` comes only when the test gives it. */
+const answersLater = (window, name) => {
+  let give;
+  const answer = new Promise((resolve) => {
+    give = resolve;
+  });
+  window.webContents.executeJavaScript = ((original) => async (code) => {
+    if (code.includes(`.${name}?.(`)) {
+      window.calls.push([name]);
+      return answer;
+    }
+    return original(code);
+  })(window.webContents.executeJavaScript);
+  return (value) => give(value);
+};
+
+test("a quit asked while Open Project's question goes unanswered cancels the command", {
+  timeout: 5000,
+}, async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { app, made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = true;
+  answersLater(made[0], "askSaveSession");
+  const opening = windows.openProject(made[0], undefined, "Project");
+  await settle();
+  await windows.quit();
+  assert.deepEqual(await opening, {});
+  assert.equal(app.quitCalled, 1);
+  assert.equal(windows.currentProject(), undefined);
+});
+
+test("a quit asked before Open Project comes to its question keeps it from being asked", {
+  timeout: 5000,
+}, async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { app, made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  const holdsWork = answersLater(made[0], "holdsAnything");
+  const opening = windows.openProject(made[0], undefined, "Project");
+  await settle();
+  const quitting = windows.quit();
+  await settle();
+  holdsWork(true);
+  assert.deepEqual(await opening, {});
+  await quitting;
+  assert.equal(
+    made[0].calls.some(([name]) => name === "askSaveSession"),
+    false
+  );
+  assert.equal(app.quitCalled, 1);
+});
+
+test("Save as Project… over the project open says so when the write fails", async () => {
+  const folder = projectFolder([{ id: "w-one", workspace: tab("one") }]);
+  let fails = false;
+  const { made, windows } = harness({
+    toOpen: folder,
+    toSave: folder,
+    projectsWith: {
+      write: (...args) => {
+        if (fails) throw new Error("disk full");
+        return projects.write(...args);
+      },
+    },
+  });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const [one] = windows.windows();
+  windows.hold(one, "w-one", true);
+  windows.setRestoring(one, false, false);
+  fails = true;
+  const answer = await windows.saveAsProject(one, "Project");
+  assert.deepEqual([answer.ok, answer.error], [false, "unwritable"]);
+});
+
+test("the same folder is known by its name in another case, where the disk knows none", (t) => {
+  const folder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-case-")), "Job.brw");
+  fs.mkdirSync(folder);
+  const other = path.join(path.dirname(folder), "job.brw");
+  if (!fs.existsSync(other)) return t.skip("the disk tells the two apart");
+  assert.equal(projects.isSameFolder(other, folder), true);
+  assert.equal(projects.isSameFolder(path.join(path.dirname(folder), "New.brw"), folder), false);
+});
+
+test("a late answer to a question a quit cancelled does nothing", { timeout: 5000 }, async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { app, made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = true;
+  made[0].answers.confirmDiscard = true;
+  // The person stays when the quit asks about their work: the window is still there to answer.
+  made[0].asks = true;
+  made[0].leaves = false;
+  const answer = answersLater(made[0], "askSaveSession");
+  const opening = windows.openProject(made[0], undefined, "Project");
+  await settle();
+  await windows.quit();
+  assert.equal(app.quitCalled, 0);
+  answer("discard");
+  assert.deepEqual(await opening, {});
+  await settle();
+  assert.equal(made[0].isDestroyed(), false);
+  assert.equal(windows.currentProject(), undefined);
+  assert.equal(
+    made[0].calls.some(([name]) => name === "confirmDiscard" || name === "discard"),
+    false
+  );
+  // The next command is not taken for cancelled: the page answers Don't Save at once now.
+  assert.deepEqual(await windows.openProject(made[0], undefined, "Project"), {});
+  assert.equal(windows.currentProject(), folder);
+});
+
+test("a quit asked while a window's Don't Save question goes unanswered cancels the command", {
+  timeout: 5000,
+}, async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { app, made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  windows.makeWindow();
+  for (const window of made) window.answers.holdsAnything = true;
+  made[1].answers.askSaveSession = "discard";
+  made[0].answers.confirmDiscard = true;
+  answersLater(made[1], "confirmDiscard");
+  const opening = windows.openProject(made[1], undefined, "Project");
+  await settle();
+  await windows.quit();
+  assert.deepEqual(await opening, {});
+  assert.equal(app.quitCalled, 1);
+  assert.equal(
+    made.some((window) => window.calls.some(([name]) => name === "discard")),
+    false
+  );
+});
+
+test("the window asked closing ends the question, and the session stays", {
+  timeout: 5000,
+}, async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  windows.makeWindow();
+  for (const window of made) window.answers.holdsAnything = true;
+  answersLater(made[1], "askSaveSession");
+  const opening = windows.openProject(made[1], undefined, "Project");
+  await settle();
+  made[1].destroy();
+  assert.deepEqual(await opening, {});
+  assert.equal(windows.currentProject(), undefined);
+  assert.equal(made[0].isDestroyed(), false);
+});
+
+test("a quit asked while Save as Project's folder panel is up waits for the panel, then goes on", {
+  timeout: 5000,
+}, async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  let close;
+  const panel = new Promise((resolve) => {
+    close = resolve;
+  });
+  const { app, made, windows } = harness({ toOpen: folder, toSave: panel });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = true;
+  made[0].answers.askSaveSession = "save";
+  const opening = windows.openProject(made[0], undefined, "Project");
+  await settle();
+  const quitting = windows.quit();
+  await settle();
+  assert.equal(app.quitCalled, 0, "the panel is the person's");
+  close(undefined);
+  await quitting;
+  assert.deepEqual(await opening, {});
+  assert.equal(app.quitCalled, 1);
+  assert.equal(windows.currentProject(), undefined);
 });
 
 test("a project's tab closed in the middle of its restore keeps its workspace whole", async () => {

@@ -89,6 +89,7 @@ import {
   pauseWorkspaceRecorder,
   readOwnWorkspace,
   recordWorkspace,
+  waitingKeeper,
 } from "@/state/workspace/workspaceRecorder";
 import { type WorkspaceRecord, writeWorkspaceRecord } from "@/state/workspace/workspaceRecords";
 import {
@@ -276,6 +277,10 @@ async function restoreOnce(): Promise<void> {
     await restoreKept();
   } finally {
     pauseWorkspaceRecorder(false);
+    // The shell takes a tab made for a record as restoring from the start: it is told where the
+    // restore stands once it is over — and when there was none to run (no record, a newer build's,
+    // the switch off), or it failed before it began.
+    noteRestoreRunning(false);
   }
 }
 
@@ -341,7 +346,8 @@ function presentNewerSessionNotice(): void {
 export async function reopenWaitingWorkspace(): Promise<void> {
   const held = waiting;
   if (held === undefined) return;
-  await restoreFrom(held.record, true, held.keeper, held.session);
+  // Its kept files where they are now: in the project it was saved into meanwhile, if it was.
+  await restoreFrom(held.record, true, waitingKeeper(held.keeper), held.session);
 }
 
 /**
@@ -464,7 +470,7 @@ export async function restoreFrom(
     // halves.
     if ([...reached, ...links.values()].some((one) => one?.kind === "asks")) {
       waiting = { record: saved, keeper, session };
-      keepWaitingWorkspace(true);
+      keepWaitingWorkspace(true, { workspace: saved.workspace, keeper });
       workspaceRestoreStore.update(() => ({
         waiting: tab.panes.flatMap((pane) =>
           pane?.document.kind === "file" ? [pane.document.file.name] : []

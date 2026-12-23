@@ -14,6 +14,16 @@ const CASCADE = 26;
 const WRITE_DELAY_MS = 500;
 /** How long a page is given to write its last snapshot and answer whether it asks. */
 const QUERY_TIMEOUT_MS = 5000;
+/**
+ * How long Save as Project waits for the restores still running: a restore that hangs on a file
+ * does not hold the command for good.
+ */
+const RESTORE_WAIT_MS = 10000;
+/**
+ * How long a page is given to record itself into the project a Save as Project switches to — its
+ * kept files copied there included — before it is taken as one that could not.
+ */
+const PROJECT_CHANGE_MS = 60000;
 
 /**
  * Where a new window goes: off the window in front by one cascade step, or back at the work
@@ -198,6 +208,30 @@ function register({
    * then, its record is kept whole, and its id carried to the next launch.
    */
   const restoringNow = new WeakMap();
+  /** Which of those wait for the person's click, with nothing running: no wait ends them. */
+  const waitingNow = new WeakMap();
+  /** Called whenever a page says how its restore stands: what waits for the restores to end. */
+  const restoreHeard = new Set();
+  /** The project a Save as Project leaves, while the pages move what waits into the new one. */
+  let projectLeft;
+  /**
+   * The project command running — Save as Project, Open Project, Close Project — while it runs:
+   * another is not let in, and a quit waits for it.
+   */
+  let projectWork;
+  /**
+   * While the project command running waits for a person's answer to one of its questions: what
+   * cancels the question, as a quit asked meanwhile does (`quit`).
+   */
+  let cancelQuestion;
+  /** Whether a quit has cancelled the project command running: it goes no further. */
+  let workCancelled = false;
+  /** Whether a quit waits for the project command running: a question it comes to is not asked. */
+  let quitWaits = false;
+  /** The windows whose page's process has gone: they answer nothing until it loads again. */
+  const pageGone = new WeakSet();
+  /** What waits for a window to close or for its page's process to go. */
+  const goneWaiters = new WeakMap();
   /**
    * The ids of the session's tabs closed while they carried something: their records stay, with
    * nothing open and what they carried, and the next launch opens a tab for each.
@@ -323,7 +357,8 @@ function register({
   /**
    * Writes the open project's file now: every window that has recorded into it, front to back,
    * with its id and frame; and once every window has said what it keeps, the bytes none of them
-   * names any more go. Answers whether the project holds its file.
+   * names any more go. Answers whether this write went through and the project holds its file: a
+   * file left from an earlier write is not this one.
    *
    * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.record
    */
@@ -347,9 +382,12 @@ function register({
           })
     );
     // A tab closed while it carried something stays in the project as a window of its own.
-    for (const [id, one] of projectCarried) entries.push(tabEntry({ id, workspace: one.workspace }));
+    for (const [id, one] of projectCarried)
+      entries.push(tabEntry({ id, workspace: one.workspace }));
+    let written = false;
     try {
       projects.write(project, entries);
+      written = true;
       if (
         windows.every((window) => projectKeys.has(window)) &&
         [...projectCarried.values()].every((one) => one.keys !== undefined)
@@ -363,7 +401,7 @@ function register({
     } catch {
       // The next snapshot tries again; what was written last stays.
     }
-    return projects.holdsProject(project);
+    return written && projects.holdsProject(project);
   }
 
   function recordProject() {
@@ -377,7 +415,9 @@ function register({
     if (window.isDestroyed()) return Promise.resolve(undefined);
     // `undefined` is no JSON: written as it is, or the call would not parse — the way back of a
     // Save as Project that failed from the session sends a project of none.
-    const list = args.map((one) => (one === undefined ? "undefined" : JSON.stringify(one))).join(", ");
+    const list = args
+      .map((one) => (one === undefined ? "undefined" : JSON.stringify(one)))
+      .join(", ");
     return window.webContents
       .executeJavaScript(`window.__byteripperShell?.${name}?.(${list})`)
       .catch(() => undefined);
@@ -422,6 +462,11 @@ function register({
     };
     const window =
       beside === undefined ? create(bounds, launch) : create(undefined, launch, true, beside);
+    // A tab with a record to restore is restoring from the start, before its page has said
+    // anything: closed meanwhile — its page loading, reading the record — it is kept whole. Its
+    // page says when the restore is over, or that there was none. An empty new tab has nothing to
+    // restore, and is not marked.
+    if (restored?.id !== undefined || restored?.seed !== undefined) restoringNow.set(window, true);
     if (restored?.seed !== undefined) {
       projectSeeds.set(window, restored.seed);
       // The project's file names the tab from the start, as it was seeded: a tab closed, or an
@@ -447,16 +492,26 @@ function register({
       // Handed back to a tab's close (`tabs.cjs`), whose queue waits for the quit's questions.
       event.quit = quit();
     });
+    // A page whose process went answers nothing and runs no restore; loaded again, it is a page.
+    window.webContents.on?.("render-process-gone", () => {
+      pageGone.add(window);
+      wakeGone(window);
+    });
+    window.webContents.on?.("did-finish-load", () => pageGone.delete(window));
     window.on("closed", () => {
       const at = order.indexOf(window);
       if (at >= 0) order.splice(at, 1);
+      // What waits for its restore, or for its answer, waits no longer.
+      wakeGone(window);
       if (leaving || quitting || switching) return;
       // A window closed while others stay leaves the workspace, and what its page kept goes —
       // unless it carries what its restore could not open: then its record stays, with nothing
       // open, and the next launch opens it again. A page that does not answer keeps it as it is.
       const hold = holds.get(window);
       const next = front();
-      if (hold?.id !== undefined && restoringNow.get(window) === true) keepWhole(window, hold.id);
+      // Its id is the one it was made for until its page has said which it is.
+      const id = hold?.id ?? restored?.id;
+      if (id !== undefined && restoringNow.get(window) === true) keepWhole(window, id);
       else if (hold?.id !== undefined && carries.get(window) === true) {
         keepCarried(window, hold.id, next);
       } else if (hold?.id !== undefined && next !== undefined) void call(next, "forget", hold.id);
@@ -637,9 +692,114 @@ function register({
     carries.set(window, on === true);
   }
 
-  /** The window's page says whether its record is still being restored. */
-  function setRestoring(window, on) {
+  /**
+   * The window's page says whether its record is still being restored, and whether only because it
+   * waits for the person's click.
+   */
+  function setRestoring(window, on, waiting) {
     restoringNow.set(window, on === true);
+    waitingNow.set(window, on === true && waiting === true);
+    for (const heard of [...restoreHeard]) heard();
+  }
+
+  /** Whether a restore is running in `window` now: one that waits for a click is not. */
+  const runsRestore = (window) =>
+    !window.isDestroyed() &&
+    !pageGone.has(window) &&
+    restoringNow.get(window) === true &&
+    waitingNow.get(window) !== true;
+
+  /** `window` closed, or its page's process went: what waits for it, or for a restore, is told. */
+  function wakeGone(window) {
+    for (const resolve of goneWaiters.get(window) ?? []) resolve();
+    goneWaiters.delete(window);
+    for (const heard of [...restoreHeard]) heard();
+  }
+
+  /** Settles when `window` closes or its page's process goes. */
+  function whenGone(window) {
+    return new Promise((resolve) => {
+      if (window.isDestroyed() || pageGone.has(window)) {
+        resolve();
+        return;
+      }
+      goneWaiters.set(window, [...(goneWaiters.get(window) ?? []), resolve]);
+    });
+  }
+
+  /**
+   * One of the page's answers, as `call` gets it — or `undefined` once the window has closed, its
+   * page's process has gone, or `PROJECT_CHANGE_MS` has passed: a page that will never answer
+   * does not hold the command for good.
+   */
+  async function answerOf(window, name, ...args) {
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(undefined), PROJECT_CHANGE_MS);
+    });
+    try {
+      return await Promise.race([call(window, name, ...args), whenGone(window), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * A project command's question to the person in `window`, and its answer — or `undefined`, taken
+   * as Cancel, once the window has closed, its page's process has gone, or a quit has cancelled
+   * the command. No time limit: a person may think as long as they like.
+   */
+  async function question(window, name) {
+    if (quitWaits) {
+      workCancelled = true;
+      return undefined;
+    }
+    const cancelled = new Promise((resolve) => {
+      cancelQuestion = resolve;
+    });
+    try {
+      const answer = await Promise.race([call(window, name), whenGone(window), cancelled]);
+      // An answer after the cancel is no answer: the command does nothing with it.
+      return workCancelled ? undefined : answer;
+    } finally {
+      cancelQuestion = undefined;
+    }
+  }
+
+  /**
+   * Runs `work`, a project command, alone: `busy` — what it answers — while another runs. A quit
+   * waits for the one running (`quit`).
+   */
+  async function alone(work, busy) {
+    if (projectWork !== undefined) return busy;
+    workCancelled = false;
+    const running = work();
+    projectWork = running.catch(() => undefined);
+    try {
+      return await running;
+    } finally {
+      projectWork = undefined;
+    }
+  }
+
+  /**
+   * Until no window of `windows` runs its restore any more, or `RESTORE_WAIT_MS` has gone by: what
+   * a restore still running would record goes into the place it started in.
+   */
+  function restoresEnded(windows) {
+    if (!windows.some(runsRestore)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(late);
+        restoreHeard.delete(heard);
+        resolve();
+      };
+      const heard = () => {
+        if (!windows.some(runsRestore)) done();
+      };
+      const late = setTimeout(done, RESTORE_WAIT_MS);
+      restoreHeard.add(heard);
+    });
   }
 
   /**
@@ -739,6 +899,16 @@ function register({
    *   is the Review Changes… path upstream's question leads to
    */
   async function quit() {
+    // A project command at one of its questions has switched nothing yet: it is cancelled, so a
+    // page that never answers does not hold the quit. Any other ends first — half-way, it would
+    // leave its project half-written; a folder panel up is the person's, and is waited for.
+    if (cancelQuestion !== undefined) {
+      workCancelled = true;
+      cancelQuestion();
+    }
+    quitWaits = true;
+    while (projectWork !== undefined) await projectWork;
+    quitWaits = false;
     if (quitting || leaving || switching) return;
     writeNow();
     quitting = true;
@@ -928,13 +1098,13 @@ function register({
     // The Annotations, Agent or CPUID Lookup tab is something a project would keep as well.
     // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.sessionHoldsAnything
     if (!holding.some((one) => one === true) && ownTabs().length === 0) return true;
-    const answer = await call(issuer, "askSaveSession");
-    if (answer === "save") return (await saveAsProject(issuer, suggestedName)).ok === true;
+    const answer = await question(issuer, "askSaveSession");
+    if (answer === "save") return (await saveAsProjectNow(issuer, suggestedName)).ok === true;
     if (answer !== "discard") return false;
     for (const window of windows) {
-      if ((await call(window, "confirmDiscard")) !== true) return false;
+      if ((await question(window, "confirmDiscard")) !== true) return false;
     }
-    await Promise.all(windows.map((window) => call(window, "discard")));
+    await Promise.all(windows.map((window) => answerOf(window, "discard")));
     return true;
   }
 
@@ -946,7 +1116,11 @@ function register({
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.openProject
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.openRecentProject
    */
-  async function openProject(issuer, given, suggestedName) {
+  function openProject(issuer, given, suggestedName) {
+    return alone(() => openProjectNow(issuer, given, suggestedName), {});
+  }
+
+  async function openProjectNow(issuer, given, suggestedName) {
     if (given !== undefined && !projects.recent.has(given)) return {};
     const chosen = given ?? (await pickProjectToOpen(issuer));
     if (chosen === undefined) return {};
@@ -972,16 +1146,48 @@ function register({
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.saveAsProject
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.saveSession
    */
-  async function saveAsProject(issuer, suggestedName) {
+  function saveAsProject(issuer, suggestedName) {
+    return alone(() => saveAsProjectNow(issuer, suggestedName), { ok: false });
+  }
+
+  async function saveAsProjectNow(issuer, suggestedName) {
+    const before = project;
     const name = project === undefined ? suggestedName : projects.projectName(project);
     const chosen = await pickProjectToSave(issuer, `${name}.brw`);
     if (chosen === undefined) return { ok: false };
+    // A page whose process went records nothing: refused at once, not after the wait.
+    if (live().some((window) => pageGone.has(window))) {
+      return { ok: false, error: "unwritable", name: projects.projectName(chosen) };
+    }
+    // A restore still running records into the place it started in, and a tab of it would be
+    // left out of the new project: it is let finish first. A tab that waits for its click is
+    // recorded into the new project by its page, what waits included.
+    await restoresEnded(live());
+    // One that hangs would be left out, and what it holds with it: nothing is switched, and the
+    // answer is upstream's own, whose recorder writes no project while a restore runs.
+    if (live().some(runsRestore) || live().some((window) => pageGone.has(window))) {
+      return { ok: false, error: "unwritable", name: projects.projectName(chosen) };
+    }
+    // The app may have moved on meanwhile — a quit, another project — and nothing at the chosen
+    // folder is touched then.
+    if (quitting || leaving || switching || project !== before || live().length === 0) {
+      return { ok: false };
+    }
     const was = project;
     const windows = live();
     // The project being left keeps what it had up to now.
     if (was !== undefined) {
       await Promise.all(windows.map((window) => callBriefly(window, "quit")));
-      writeProjectNow();
+      const written = writeProjectNow();
+      // Saved over itself, the project is written where it stands, its Kept files with it:
+      // emptied first, it would lose what a tab waiting for its click holds only there.
+      // @upstream-differs upstream removes the folder chosen first, the project open included; it
+      //   has no tabs waiting for a click whose content is only in that folder's Kept files
+      if (projects.isSameFolder(chosen, was)) {
+        return written
+          ? { ok: true }
+          : { ok: false, error: "unwritable", name: projects.projectName(chosen) };
+      }
     }
     let folder;
     try {
@@ -990,8 +1196,12 @@ function register({
       return { ok: false, error: "unwritable", name: projects.projectName(chosen) };
     }
     project = folder;
+    const tabsBefore = projectTabs;
+    const keysBefore = projectKeys;
     projectTabs = new WeakMap();
     projectKeys = new WeakMap();
+    // The project being left stays readable while the pages move into the new one what waits for
+    // a click there (`hostDisk.cjs`).
     // The closed tabs kept with what they carried are let go with the place being left, as
     // upstream's switchTo lets the carry go (`carry = nil`). A project being left keeps them in
     // its file, written above, with its Kept files. The session being left is discarded once the
@@ -1003,17 +1213,31 @@ function register({
     carried.clear();
     projectCarried.clear();
     const info = projectInfo();
-    await Promise.all(
-      windows.map((window) => call(window, "projectChanged", info, was === undefined))
+    let answers;
+    projectLeft = was;
+    try {
+      answers = await Promise.all(
+        windows.map((window) => answerOf(window, "projectChanged", info, was === undefined))
+      );
+    } finally {
+      projectLeft = undefined;
+    }
+    // A page that could not record itself into the project is a project without that window: the
+    // save does not hold. One that closed meanwhile has nothing to record.
+    const unrecorded = windows.some(
+      (window, index) => answers[index] !== true && !window.isDestroyed()
     );
-    if (!writeProjectNow()) {
+    if (unrecorded || !writeProjectNow()) {
       project = was;
+      // What the windows had recorded there, and the files they named, as before.
+      projectTabs = tabsBefore;
+      projectKeys = keysBefore;
       for (const id of carriedBefore) carried.add(id);
       for (const [id, one] of projectCarriedBefore) projectCarried.set(id, one);
       const back = projectInfo();
       // Back where they were, with what the switch let go: nothing recorded there loses it.
       await Promise.all(
-        windows.map((window) => call(window, "projectChanged", back, false, true))
+        windows.map((window) => answerOf(window, "projectChanged", back, false, true))
       );
       return { ok: false, error: "unwritable", name: projects.projectName(folder) };
     }
@@ -1023,7 +1247,7 @@ function register({
     writeNow();
     // The project holds them now: the session each window kept before goes, as upstream
     // discards it once the project is on disk.
-    await Promise.all(windows.map((window) => call(window, "projectSaved")));
+    await Promise.all(windows.map((window) => answerOf(window, "projectSaved")));
     return { ok: true };
   }
 
@@ -1033,7 +1257,11 @@ function register({
    *
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.closeProject
    */
-  async function closeProject() {
+  function closeProject() {
+    return alone(closeProjectNow, undefined);
+  }
+
+  async function closeProjectNow() {
     if (project === undefined) return;
     await Promise.all(live().map((window) => callBriefly(window, "quit")));
     writeProjectNow();
@@ -1198,6 +1426,7 @@ function register({
     openProject,
     saveAsProject,
     closeProject,
+    projectBeingLeft: () => projectLeft,
     projectWindow,
     projectRecorded,
     projectKeeps,

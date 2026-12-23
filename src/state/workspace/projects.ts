@@ -19,6 +19,8 @@ import {
   letGoForGood,
   recordInto,
   recordWorkspace,
+  waitingSaved,
+  workspaceRecorderPaused,
 } from "@/state/workspace/workspaceRecorder";
 import { notesPanelIsUp, paneState, reportAlert, workspaceStore } from "@/state/workspaceStore";
 
@@ -189,11 +191,23 @@ export async function followProject(
   back = false
 ): Promise<boolean> {
   enterProject(project ?? undefined, back);
-  const wrote = await recordWorkspace(true);
+  let wrote = await recordWorkspace(true);
+  // A pane taken over from another window holds the recorder still for a moment: the window is
+  // recorded once it is through, rather than answering that it could not be. One held longer — a
+  // restore the person's click began — is a window that could not record.
+  for (let waited = 0; !wrote && !back && workspaceRecorderPaused() && waited < PAUSE_WAIT_MS; ) {
+    await new Promise((resolve) => setTimeout(resolve, PAUSE_STEP_MS));
+    waited += PAUSE_STEP_MS;
+    wrote = await recordWorkspace(true);
+  }
   sessionLeftFor = project && fromSession && wrote ? project.path : undefined;
   await loadRecentProjects();
   return wrote;
 }
+
+/** How long a switch waits for the recorder held still, and how often it looks. */
+const PAUSE_WAIT_MS = 5000;
+const PAUSE_STEP_MS = 50;
 
 /** The project this window's session was recorded into, to be discarded once it is written. */
 let sessionLeftFor: string | undefined;
@@ -206,6 +220,7 @@ let sessionLeftFor: string | undefined;
  */
 export async function projectSaved(): Promise<void> {
   letGoForGood();
+  waitingSaved();
   const left = sessionLeftFor;
   sessionLeftFor = undefined;
   if (left !== undefined && currentProject()?.id === left) await discardSession();

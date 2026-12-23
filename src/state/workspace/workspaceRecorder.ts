@@ -15,6 +15,7 @@ import {
   type SurfaceState,
   type TabState,
   type ToolState,
+  tabKeptFiles,
   type UndoActState,
   WORKSPACE_VERSION,
   type Workspace,
@@ -95,10 +96,73 @@ export function pauseWorkspaceRecorder(on: boolean): void {
   paused = on;
 }
 
-/** The record holds a workspace waiting for its files; an empty tab must not replace it. */
-export function keepWaitingWorkspace(on: boolean): void {
+/** Whether the recorder is held still now: a snapshot asked for writes nothing. */
+export const workspaceRecorderPaused = (): boolean => paused;
+
+/**
+ * What waits for the click, and where its kept files lie: `at`, the place the tab is recorded in —
+ * where the restore found them, then each project the app was saved as since, once the shell has
+ * said it holds it (`waitingSaved`) — and `copies`, the projects they were copied into by a save
+ * that has not said so yet, by their folder's key.
+ */
+let waitingFor:
+  | {
+      readonly workspace: Workspace;
+      at: KeptContentClient | undefined;
+      readonly copies: Map<string, KeptContentClient>;
+    }
+  | undefined;
+
+/** A kept folder's key: which place it is. */
+const placeOf = (keeper: KeptContentClient): string =>
+  keeper.folder.kind === "session"
+    ? `session:${keeper.folder.workspace}`
+    : `project:${keeper.folder.project}`;
+
+/** The key of the place this window records into now. */
+const placeNow = (): string => {
+  const project = currentProject();
+  return project === undefined ? `session:${workspaceId()}` : `project:${project.id}`;
+};
+
+/**
+ * The record holds a workspace waiting for its files; an empty tab must not replace it. `held` is
+ * what waits, and the keeper its kept files are read through.
+ */
+export function keepWaitingWorkspace(
+  on: boolean,
+  held?: { readonly workspace: Workspace; readonly keeper: KeptContentClient | undefined }
+): void {
   keepsWaiting = on;
+  if (!on) waitingFor = undefined;
+  else if (held !== undefined) {
+    waitingFor = { workspace: held.workspace, at: held.keeper, copies: new Map() };
+  }
   tellRestoring();
+}
+
+/**
+ * The keeper the workspace that waits reads its kept files through now: the place recorded into
+ * now, where they lie — a project they were copied into, or the place they were recorded in
+ * before — else that place; `found`, the restore's, when nothing waits.
+ */
+export function waitingKeeper(found: KeptContentClient | undefined): KeptContentClient | undefined {
+  const held = waitingFor;
+  if (held === undefined) return found;
+  const here = placeNow();
+  return held.copies.get(here) ?? held.at;
+}
+
+/**
+ * The shell holds the project the app was saved as: what waits is recorded there now, and the
+ * place it lay in before — a session discarded, a project no longer open — is not read again.
+ */
+export function waitingSaved(): void {
+  const held = waitingFor;
+  const copy = held?.copies.get(placeNow());
+  if (held === undefined || copy === undefined) return;
+  held.at = copy;
+  held.copies.clear();
 }
 
 /** Whether a restore is putting the record back now. */
@@ -116,7 +180,11 @@ export function noteRestoreRunning(on: boolean): void {
  * to restore, rather than forgotten or emptied of what had not come back yet.
  */
 function tellRestoring(): void {
-  desktopWorkspace()?.restoring?.(workspaceId(), restoreRunning || keepsWaiting);
+  desktopWorkspace()?.restoring?.(
+    workspaceId(),
+    restoreRunning || keepsWaiting,
+    keepsWaiting && !restoreRunning
+  );
 }
 
 /**
@@ -641,8 +709,11 @@ let recordingTurn: Promise<unknown> = Promise.resolve();
 async function recordOnce(leaving: boolean): Promise<boolean> {
   if (paused) return false;
   const project = currentProject();
-  // A project waiting for a click to reach its files is not written over with the empty tab.
-  if (project !== undefined) return keepsWaiting ? false : recordProject(project);
+  // A project waiting for a click to reach its files is not written over with the empty tab; a
+  // new project is given what waits.
+  if (project !== undefined) {
+    return keepsWaiting ? recordWaitingInto(project) : recordProject(project);
+  }
   // Neither written nor deleted when it is a newer build's.
   if (!keepsSession()) return false;
   // Where the host cannot keep content — no disk it can write — the record goes without it.
@@ -721,6 +792,38 @@ async function recordProject(project: {
 }
 
 /**
+ * A workspace waiting for the person's click, recorded into `project` as it waits: its kept files
+ * copied there from the place the tab is recorded in, every one of them or none, and the click
+ * reads them there. Nothing is copied or written where they lie already: the place the tab is
+ * recorded in, which holds it as it waits — returned to by a save that went back — and the project
+ * this save has copied them into.
+ *
+ * @web-only Save as Project while a tab waits for its click: upstream's restore asks for nothing
+ */
+async function recordWaitingInto(project: {
+  readonly id: string;
+  readonly folder: ProjectFolder;
+}): Promise<boolean> {
+  const held = waitingFor;
+  const from = held?.at;
+  const keeper = currentKeeper();
+  if (held === undefined || from === undefined || keeper === undefined) return false;
+  const here = placeOf(keeper);
+  if (here === placeOf(from) || held.copies.has(here)) return false;
+  const { workspace } = held;
+  const files = new Set([workspace.tab, ...(workspace.unopened ?? [])].flatMap(tabKeptFiles));
+  try {
+    await from.copyFiles(keeper.folder, files, true);
+    await project.folder.write(workspace);
+    await project.folder.kept.removeExcept(files);
+  } catch {
+    return false;
+  }
+  held.copies.set(here, keeper);
+  return true;
+}
+
+/**
  * The keeper of the open project's content: a keeper of its own, started afresh with each
  * project.
  *
@@ -759,6 +862,9 @@ export function recordInto(
     const was = carryLetGo;
     carryLetGo = undefined;
     carryUnopened(was);
+    // What a workspace that waits was copied into by the save that did not hold is not read: it
+    // goes on lying where it was recorded.
+    waitingFor?.copies.clear();
   } else {
     carryLetGo = carry;
     if (carry !== undefined) carryUnopened(undefined);

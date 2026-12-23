@@ -103,7 +103,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
     // Whether the page carries what its restore could not open; a tab of its own for what it had
     // no free slot for.
     carries: (id, carrying) => ipcRenderer.send("workspace:carries", id, carrying),
-    restoring: (id, on) => ipcRenderer.send("workspace:restoring", id, on),
+    restoring: (id, on, waiting) => ipcRenderer.send("workspace:restoring", id, on, waiting),
     openCarried: (id, workspace) => ipcRenderer.invoke("workspace:open-carried", id, workspace),
   },
   // Projects (D3): every window's, kept by the shell in the folder of the one open.
