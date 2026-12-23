@@ -11,7 +11,8 @@ import {
   SHA256Digest,
 } from "@/core/codeAnalysis/models";
 import { encodeUtf8 } from "@/core/text/utf";
-import { CodePane, drawnCLines } from "@/ui/code/CodePane";
+import { CodeFunctionPopover } from "@/ui/code/CodeFunctionPopover";
+import { CodePane, drawnCLines, reviewDetail, reviewMark } from "@/ui/code/CodePane";
 import { CodePaneController } from "@/ui/code/codePaneController";
 
 /** The pane as it is drawn, not only as its controller answers. */
@@ -173,5 +174,33 @@ describe("a long comment of the C as drawn", () => {
     // A view narrower than the comment wraps it, every row after the first under its words.
     const narrow = drawnCLines(pane, 120);
     expect(narrow.length).toBeGreaterThan(rows.length);
+  });
+});
+
+describe("the function popover as drawn", () => {
+  // @web-only drawn: upstream's test reads the popover's `mark`, here the pane's `reviewMark`
+  // (codePanePopovers.test.ts); this is the mark in the markup, before the name, its hover the
+  // review's words
+  it("draws the function's review mark before its name, the review's words on it", () => {
+    const model = CodeModel.withModuleBytes(CodeArtifact.fromData(LINKED), MODULE);
+    const fn = model.functions[1];
+    if (fn === undefined) throw new Error("no function");
+    const html = renderToStaticMarkup(
+      <CodeFunctionPopover
+        model={model}
+        index={1}
+        mark={reviewMark(fn)}
+        markDetail={reviewDetail(fn)}
+        anchor={null}
+        onGo={() => {}}
+        onShowUsages={() => {}}
+        onClose={() => {}}
+      />
+    );
+    const mark = html.indexOf("code-function-popover-mark");
+    expect(mark).toBeGreaterThan(-1);
+    expect(html.indexOf("code-mark", mark)).toBeGreaterThan(mark);
+    expect(mark).toBeLessThan(html.indexOf(">entry<"));
+    expect(html).toContain(`title="${reviewDetail(fn)}"`);
   });
 });

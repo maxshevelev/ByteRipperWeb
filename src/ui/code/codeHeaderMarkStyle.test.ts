@@ -26,4 +26,17 @@ describe("the marks over the code", () => {
     expect(stylesheet).toContain(".code-pane .code-mark > svg {");
     expect(stylesheet).not.toContain(".code-navigator .code-mark > svg {");
   });
+
+  // The popover off a call draws the function's mark under the pane too: its colours and its
+  // symbol's size are the pane's; its side is the popover title's.
+  it("stand at the popover title's size before a called function's name", () => {
+    expect(ruleBody(".code-function-popover-mark")).toContain(
+      "--code-nav-mark: calc(round(1.2em, 1px) + 3px);"
+    );
+    expect(ruleBody(".tool-panel-popover-title-row")).toContain("display: flex;");
+    // A long name is cut short with an ellipsis rather than by the panel's edge.
+    const title = ruleBody(".tool-panel-popover-title-row > .tool-panel-popover-title");
+    expect(title).toContain("flex: 0 1 auto;");
+    expect(title).toContain("min-width: 0;");
+  });
 });

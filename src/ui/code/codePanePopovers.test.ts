@@ -18,6 +18,8 @@ import {
   memberRange,
 } from "@/ui/code/CodeExplanationPopover";
 import { functionPlate } from "@/ui/code/CodeFunctionPopover";
+import { reviewMark } from "@/ui/code/CodePane";
+import { CodeNavigatorIcon } from "@/ui/code/codeNavigatorMarks";
 import { CodePaneController } from "@/ui/code/codePaneController";
 
 /**
@@ -91,6 +93,12 @@ describe("the function popover", () => {
     expect(view.clickC(22, false)).toBe(false);
     const popover = view.popover;
     expect(popover?.kind === "function" ? popover.index : undefined).toBe(1);
+    const called = view.model.functions[1];
+    expect(called?.name).toBe("Second");
+    // The popover's mark, as the pane hands it in: the list's mark of the function.
+    if (called !== undefined) {
+      expect(reviewMark(called).color).toBe(CodeNavigatorIcon.function.color);
+    }
     expect(functionPlate(view.model.functions[1]?.c)).toBe(
       "Sets the second thing up for the first."
     );

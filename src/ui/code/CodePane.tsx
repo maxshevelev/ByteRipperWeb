@@ -2893,11 +2893,14 @@ function CodePanePopover({
   if (popover === undefined || anchor === null) return null;
   if (popover.kind === "function") {
     const range = popover.at.range;
+    const called = controller.model.functions[popover.index];
     return (
       <CodeFunctionPopover
         key={popover.serial}
         model={controller.model}
         index={popover.index}
+        mark={called === undefined ? CodeNavigatorIcon.function : reviewMark(called)}
+        markDetail={called === undefined ? "" : reviewDetail(called)}
         anchor={anchor}
         onGo={() => controller.jumpToDefinition(popover.index, range)}
         onShowUsages={controller.functionUsages(popover.index)}

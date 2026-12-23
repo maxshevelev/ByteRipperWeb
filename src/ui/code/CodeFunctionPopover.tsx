@@ -1,7 +1,9 @@
 import type { CodeModel } from "@/core/codeAnalysis/codeModel";
 import { signatureTokens } from "@/core/codeAnalysis/codeSyntax";
 import { L } from "@/core/localization/localization";
+import { CodeNavigatorMark } from "@/ui/code/CodeNavigatorTable";
 import { Segments } from "@/ui/code/CodeSegments";
+import type { NavigatorMarkSpec } from "@/ui/code/codeNavigatorMarks";
 import { lineSegments } from "@/ui/code/codeText";
 import {
   ToolPanelPopover,
@@ -11,9 +13,9 @@ import {
 } from "@/ui/toolPanel/ToolPanelPopover";
 
 /**
- * What a called function is, in a popover off the call: its name, its signature, the review's
- * description of it and a way there. The reader asks this without leaving the function they
- * read; ⌘-click still goes there at once.
+ * What a called function is, in a popover off the call: its name, its signature, how far its
+ * review has got, the review's description of it and a way there. The reader asks this without
+ * leaving the function they read; ⌘-click still goes there at once.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.init
@@ -23,14 +25,17 @@ import {
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.close
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.goChosen
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.descriptionText
+ * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.mark
  * @upstream-differs a React component over the shared `ToolPanelPopover`, rendered by the pane
- * while it is open; the review's mark before the name comes with the navigator's marks (G141)
+ * while it is open
  * @upstream Packages/CodeView/Sources/CodeView/CodeFunctionPopover.swift#CodeFunctionPopover.usagesChosen
  */
 // help: panel.code.function-popover
 export function CodeFunctionPopover({
   model,
   index,
+  mark,
+  markDetail,
   anchor,
   onGo,
   onShowUsages,
@@ -40,6 +45,10 @@ export function CodeFunctionPopover({
   readonly model: CodeModel;
   /** The function called. */
   readonly index: number;
+  /** The function's mark, as the list draws it: how far its review has got. */
+  readonly mark: NavigatorMarkSpec;
+  /** What the pointer over the mark says: the level and what is missing (`reviewDetail`). */
+  readonly markDetail: string;
   /** The call it was opened on. */
   readonly anchor: HTMLElement | null;
   readonly onGo: () => void;
@@ -53,7 +62,23 @@ export function CodeFunctionPopover({
   const said = functionPlate(fn.c);
   const signature = fn.signature;
   return (
-    <ToolPanelPopover anchor={anchor} title={fn.name} onClose={onClose} keepsOn={keepsOn}>
+    <ToolPanelPopover
+      anchor={anchor}
+      title={fn.name}
+      titleMark={
+        // The pointer over the mark says the level and what is missing.
+        <span
+          className="code-function-popover-mark"
+          role="img"
+          aria-label={markDetail}
+          title={markDetail}
+        >
+          <CodeNavigatorMark mark={mark} />
+        </span>
+      }
+      onClose={onClose}
+      keepsOn={keepsOn}
+    >
       {signature === undefined ? null : (
         // The signature, coloured as the code is.
         <div className="code-function-signature">

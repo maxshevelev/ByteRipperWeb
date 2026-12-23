@@ -39,6 +39,7 @@ import { HelpPopover } from "@/ui/help/HelpPopover";
 export function ToolPanelPopover({
   anchor,
   title,
+  titleMark,
   onClose,
   keepsOn,
   children,
@@ -49,6 +50,8 @@ export function ToolPanelPopover({
   readonly keepsOn?: ((event: Event) => boolean) | undefined;
   /** What the popover is about: one line, bold, and selectable, as every word in it is. */
   readonly title: string;
+  /** A mark before the title, in one line with it: a called function's review mark. */
+  readonly titleMark?: ReactNode;
   readonly onClose: () => void;
   /** The parts under the title, top to bottom. */
   readonly children: ReactNode;
@@ -63,7 +66,14 @@ export function ToolPanelPopover({
       onKey={pressDefault}
     >
       <div className="tool-panel-popover">
-        <ToolPanelPopoverTitle text={title} />
+        {titleMark === undefined ? (
+          <ToolPanelPopoverTitle text={title} />
+        ) : (
+          <div className="tool-panel-popover-title-row">
+            {titleMark}
+            <ToolPanelPopoverTitle text={title} />
+          </div>
+        )}
         {children}
       </div>
     </HelpPopover>

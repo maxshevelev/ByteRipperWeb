@@ -9253,6 +9253,32 @@ body[data-pulling-panel] * {
   margin-right: 0;
 }
 
+/* A called function's review mark before its name in the popover off the call, at the size of
+   the popover's title (`CodeFunctionPopover.loadView`: `CodeNavigatorIcon.side` of the title's
+   font, 1.2 times the words, rounded), half the words' size from the name. */
+.tool-panel-popover-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+}
+
+/* The name gives way to the mark's room and ends in an ellipsis: alone in the column it is
+   stretched to the panel's width, in a row it would keep its own and run past the edge. */
+.tool-panel-popover-title-row > .tool-panel-popover-title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.code-function-popover-mark {
+  --code-nav-mark: calc(round(1.2em, 1px) + 3px);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  /* The mark's own 5 after it given back: the row's gap alone stands before the name. */
+  margin-right: -5px;
+}
+
 /* The review's group before the name, `Fan ›`: in the title's font and grey, giving way
    before the name does (`updateGroupInHeader`, `groupLabel`). The mark, the group and the name
    stand 4 apart, as upstream's `functionLine` spaces them: the header's gap of 8 less the 4 each of
