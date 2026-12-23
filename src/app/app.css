@@ -8474,11 +8474,20 @@ body[data-pulling-panel] * {
   overflow: hidden;
 }
 
+/* Words that wrap, on the font's own line as AppKit sets them — 16 for the list's 12.5 — not on
+   the page's taller one (`CodeInterfacesPanel.textCell`, `detailPadding`). */
 .code-nav-cell[data-wraps] {
   align-items: flex-start;
   padding-top: 2px;
   padding-bottom: 2px;
+  line-height: round(1.25em, 1px);
   white-space: normal;
+}
+
+/* An occurrence stands a point further from its neighbours (`hitPadding`). */
+.code-search .code-nav-cell[data-wraps] {
+  padding-top: 3px;
+  padding-bottom: 3px;
 }
 
 .code-nav-twist {

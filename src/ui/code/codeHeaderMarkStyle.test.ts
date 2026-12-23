@@ -127,6 +127,15 @@ describe("the New badge", () => {
   });
 });
 
+// @upstream Packages/CodeView/Sources/CodeView/CodeInterfacesPanel.swift#CodeInterfacesPanel.detailPadding
+describe("a row whose words wrap", () => {
+  it("is set on the font's own line, not on the page's", () => {
+    const cell = ruleBody(".code-nav-cell[data-wraps]");
+    expect(cell).toContain("line-height: round(1.25em, 1px);");
+    expect(cell).toContain("padding-top: 2px;");
+  });
+});
+
 /** Every rule of the stylesheet: its selectors, one by one, and its body. */
 function rules(): { selectors: string[]; body: string }[] {
   const found: { selectors: string[]; body: string }[] = [];
