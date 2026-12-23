@@ -9165,21 +9165,21 @@ body[data-pulling-panel] * {
 /* The analysis is of other bytes than the module's now: said over the code. */
 .code-stale {
   grid-area: stale;
-  padding: 0 8px 4px;
+  padding: 0 8px 8px;
   /* The panel's body text, at the code's size (`ToolPanelFont.body`). */
   font-size: var(--code-body-size, 13px);
   color: var(--semantic-caution);
-  border-bottom: 1px solid var(--border);
 }
 
 /* Why the function on screen wears New, when the comparison cannot say it: a yellow plate over the
-   code, its New badge at the left, the words selectable (`CodeNewMarkBanner`). */
+   code, its New badge at the left, the words selectable (`CodeNewMarkBanner`). The header's own 8
+   stand over it, and as many between it and the code (`belowBannerTops`). */
 .code-new-mark-banner {
   grid-area: banner;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 10px 10px 0;
+  margin: 0 8px 8px;
   padding: 10px;
   border: 1px solid var(--code-new-mark-banner-border);
   border-radius: 7px;

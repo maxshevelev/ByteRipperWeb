@@ -68,6 +68,12 @@ describe("the gap over the code", () => {
     expect(ruleBody(".code-c.code-diff")).toContain("padding-block: 12px;");
   });
 
+  it("is the same over the New plate and under it", () => {
+    expect(ruleBody(".code-new-mark-banner")).toContain("margin: 0 8px 8px;");
+    expect(ruleBody(".code-stale")).toContain("padding: 0 8px 8px;");
+    expect(ruleBody(".code-stale")).not.toContain("border-bottom");
+  });
+
   it("leaves none between the list's edge and the dump's bar", () => {
     expect(ruleBody(".code-pane")).toContain(
       "grid-template-columns: var(--code-navigator-width, 340px) 0 minmax(320px, 1fr);"
