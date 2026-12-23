@@ -427,6 +427,65 @@ describe("a Code panel carried into a slot of the window", () => {
   });
 });
 
+describe("a Code panel's code read as it is shown", () => {
+  const json = (entry: string, name: string, code: boolean) => {
+    const c = `void ${name}(void) { }`;
+    const body = code
+      ? `"c":"${c}","instructions":[{"address":"${entry}","bytes":"C3","mnemonic":"RET","text":"RET"}]`
+      : `"fingerprint":"${CodeArtifact.fingerprint(name, undefined, c)}"`;
+    return `{"entry":"${entry}","name":"${name}","size":1,${body}}`;
+  };
+  const cut = (name: string, code: boolean) =>
+    `{"script_version":9,"program":{"image_base":"0x0"},"functions":[${json("0x0", name, code)}]}`;
+
+  // The loader is the reading's: a new reading's function is never asked of the artifact before,
+  // which may have another function at that entry.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneLazyReadingTests.swift#CodePaneLazyReadingTests.testANewReadingDoesNotAskTheLoaderOfTheOneBefore
+  // @upstream-differs the pane's one loader asks the store for the artifact of the reading the
+  // pane holds when it asks, where upstream's is the artifact's own and is given again with the
+  // reading: so it is stated over the panel, where the loader is made
+  it("asks a new reading's function of the new reading's artifact", async () => {
+    const before = cut("Alpha", false);
+    const later = cut("Gamma", false);
+    const whole = new Map([
+      [
+        SHA256Digest.of(encodeUtf8(before)).hex,
+        CodeArtifact.fromData(encodeUtf8(cut("Alpha", true))),
+      ],
+      [
+        SHA256Digest.of(encodeUtf8(later)).hex,
+        CodeArtifact.fromData(encodeUtf8(cut("Gamma", true))),
+      ],
+    ]);
+    const asked: string[] = [];
+    const reading = (stored: AnalysisManifest, text: string): CodeAnalyses => ({
+      ...shell([stored], [text]),
+      functions: async (_entries, artifact) => {
+        asked.push(artifact.hex);
+        return [...(whole.get(artifact.hex)?.functions ?? [])];
+      },
+    });
+    const first = manifestOf(before, 24);
+    installCodeAnalyses(reading(first, before));
+    const { part, pane } = await openPanel(first, before);
+    pane.selectFunction(0);
+    for (let at = 0; at < 20; at++) await Promise.resolve();
+    expect(pane.cText().text).toContain("void Alpha(void)");
+    expect(asked).toEqual([first.artifact.sha256.hex]);
+
+    const second = manifestOf(later, 25);
+    installCodeAnalyses(reading(second, later));
+    await codeStoreChanged(part);
+    for (let at = 0; at < 20; at++) await Promise.resolve();
+    expect(pane.model.functions.map((fn) => fn.name)).toEqual(["Gamma"]);
+    expect(asked.slice(1).every((hex) => hex === second.artifact.sha256.hex)).toBe(true);
+    expect(pane.cText().text, "the old artifact's code is not the new one's").not.toContain(
+      "Alpha"
+    );
+    expect(pane.cText().text).toContain("void Gamma(void)");
+  });
+});
+
 describe("a Code panel following the store", () => {
   // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading
   it("draws a republished reading on the same function by address", async () => {

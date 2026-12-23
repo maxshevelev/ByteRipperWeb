@@ -1000,6 +1000,9 @@ export class CodePaneController {
     this.functionsBeingRead = new Set();
     this.functionsNotRead = new Set();
     this.lastFunctionAsked = undefined;
+    // Whoever waits for code of the reading before is told, once the new one is in place, that it
+    // will not come.
+    const unanswered = this.waitingForFunctions;
     this.waitingForFunctions = [];
     this.leavingCMark = undefined;
     this.cSelection = undefined;
@@ -1080,6 +1083,7 @@ export class CodePaneController {
     this.resetHistory();
     this.readSelectedFunction();
     this.changed();
+    for (const waiter of unanswered) waiter.otherwise?.();
   }
 
   // MARK: - The annotations on the code
@@ -3574,6 +3578,7 @@ export class CodePaneController {
   takeIndex(record: CodeIndexRecord, nodes: CodeNodes, usages: CodeUsages): void {
     const before = this.nodesBeforeRevision;
     this.nodesBeforeRevision = undefined;
+    const wasOnNode = this.state.node !== undefined;
     // Back and Forward name a node by its number in the list it was chosen from: the new list may
     // number it otherwise.
     const numbered = this.state.nodes.nodes;
@@ -3590,6 +3595,9 @@ export class CodePaneController {
     this.chosenHeading = undefined;
     this.indexed = { record, usages, names: CodeUsageNames.of(this.artifact, nodes) };
     if (before !== undefined) this.markNodeChanges(before);
+    // A node's C is drawn again, or the function's when the index has no node of that name any
+    // more: the ASM/C switch comes back with the function.
+    if (wasOnNode) this.syncModeToSelection();
     this.changed();
     // Usages listed from the index before were numbered by it.
     const shown = this.shownUsages;
@@ -7473,10 +7481,12 @@ export class CodePaneController {
     this.searchAllPending = true;
     this.searchSummary = L("Reading all functions…");
     this.changed();
-    // A read that fails leaves those functions out; the rest is searched.
+    // A read that fails leaves those functions out; the rest is searched. The words alone are
+    // compared, as upstream does: a new reading answers this wait too, and the search then goes
+    // over the new reading. The run it starts is a new one, so the words are searched once.
     const go = () => {
-      if (run === this.searchAllRun && sameQuery(this.searchedAll, query)) {
-        this.runSearchAll(query, run);
+      if (!this.disposed && sameQuery(this.searchedAll, query)) {
+        this.runSearchAll(query, ++this.searchAllRun);
       }
     };
     void this.whenRead(undefined, true, go, go);

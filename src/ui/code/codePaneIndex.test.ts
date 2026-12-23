@@ -322,6 +322,24 @@ describe("the code index", () => {
     expect(view.cText().text).toContain("ReadLid");
   });
 
+  // With the node goes what it did to the bar: the ASM/C switch is back, and so is the listing the
+  // reader had chosen before it.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneIndexTests.swift#CodePaneIndexTests.testANodeTheNewIndexLacksGivesTheModeSwitchBack
+  it("gives the ASM/C switch back when the new index lacks the node", () => {
+    const view = pane();
+    view.indexNowForTests();
+    const variables = view.state.nodes.nodes.findIndex((node) => node.kind === "variable");
+    expect(variables).toBeGreaterThanOrEqual(0);
+    view.selectFunction(0);
+    view.showDecompiledC(false);
+    view.selectNode(variables);
+    expect(view.modeControlHidden, "a node has only C").toBe(true);
+    view.indexNowForTests(CodeNodes.make([], new Set()));
+    expect(view.state.node).toBeUndefined();
+    expect(view.modeControlHidden).toBe(false);
+    expect(view.showsC, "the ASM the reader had chosen").toBe(false);
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneIndexTests.swift#CodePaneIndexTests.testBackReturnsToTheSameNodeAfterANewIndexRenumbersThem
   it("goes Back to the same node after a new index numbers them otherwise", () => {
     const view = pane();

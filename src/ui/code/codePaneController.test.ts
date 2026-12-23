@@ -569,6 +569,84 @@ describe("the code pane's reading", () => {
     expect(shownC(view)).not.toContain("void Alpha");
   });
 
+  // Whoever waits for a function's code is answered when a new reading takes the pane first: the
+  // read it waited for is let go.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneLazyReadingTests.swift#CodePaneLazyReadingTests.testAWaitForCodeEndsWhenANewReadingArrives
+  // @upstream-differs waits through `whenRead`, which upstream's `readCode(at:)` is over: that is
+  // the agent's `open_code`, not yet here (G143)
+  it("answers a wait for code when a new reading arrives", async () => {
+    let release: (() => void) | undefined;
+    const view = new CodePaneController(
+      manifest(),
+      CodeModel.withModuleBytes(CodeArtifact.fromData(artifact(false)), new Uint8Array(0x400)),
+      {
+        loadFunctions: () =>
+          new Promise((resolve) => {
+            release = () => resolve(undefined);
+          }),
+      }
+    );
+    await settle();
+    let answered = false;
+    void view.whenRead(
+      new Set([1]),
+      false,
+      () => {
+        answered = true;
+      },
+      () => {
+        answered = true;
+      }
+    );
+    await settle();
+    expect(release, "the read is under way").toBeDefined();
+    expect(answered).toBe(false);
+    view.adoptReading(
+      manifest(),
+      CodeModel.withModuleBytes(CodeArtifact.fromData(artifact(true)), undefined)
+    );
+    await settle();
+    expect(answered).toBe(true);
+    release?.();
+    await settle();
+  });
+
+  // The one wait of the pane's own that is answered so: a search that was reading every function.
+  // With the Search tab behind, no record asks for it again.
+  // @web-only upstream's search compares the words alone, and has no run to be let go of
+  it("searches the new reading when one arrives while every function is read", async () => {
+    let release: (() => void) | undefined;
+    const view = new CodePaneController(
+      manifest(),
+      CodeModel.withModuleBytes(CodeArtifact.fromData(artifact(false)), new Uint8Array(0x400)),
+      {
+        loadFunctions: () =>
+          new Promise((resolve) => {
+            release = () => resolve(undefined);
+          }),
+      }
+    );
+    view.searchAllFunctions(textQuery("void"));
+    await settle();
+    expect(view.searchSummary).toBe("Reading all functions…");
+    view.showSearchTab(false);
+    view.adoptReading(
+      manifest(),
+      CodeModel.withModuleBytes(CodeArtifact.fromData(artifact(true)), undefined)
+    );
+    let finished = 0;
+    view.onSearchAllFinished = () => {
+      finished += 1;
+    };
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(view.searchSummary).not.toBe("Reading all functions…");
+    expect(view.isSearchingAll).toBe(false);
+    expect(view.searchItems.length).toBeGreaterThan(0);
+    release?.();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(finished, "the words are searched once").toBe(1);
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneLazyReadingTests.swift#CodePaneLazyReadingTests.testAFailedReadSaysSoAndTriesAgainOnReturn
   it("says a failed read and tries again on return", async () => {
     const loader = new Loader();
