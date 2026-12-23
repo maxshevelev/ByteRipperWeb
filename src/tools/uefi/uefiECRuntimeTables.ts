@@ -29,10 +29,12 @@ import type { DetailTable, DetailTableLink } from "@/tools/toolDetail";
  * several; `started` is what the image's own byte says.
  *
  * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables
+ * With a published review of the module, each row's (i) also lists the code that writes and
+ * reads the area (`links`, by the area's address). Every row says which area it is
+ * (`linkAddresses`), so that links read later can be put on the tables the worker laid out
+ * (`withECRuntimeLinks`).
+ *
  * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.tables
- * @upstream-differs no `links` for the UEFI tree: they are the code a published review names, which
- * the tree has no analysis for; the Code panel's Data tab hands the event log its own
- * (`ecRuntimeLogTable`)
  */
 // help: panel.uefi.ec-runtime-data
 export function ecRuntimeTables(
@@ -40,7 +42,8 @@ export function ecRuntimeTables(
   started: boolean | undefined,
   language: AppLanguage,
   only?: ECAreaKind | undefined,
-  at?: number | undefined
+  at?: number | undefined,
+  links: ReadonlyMap<number, readonly DetailTableLink[]> = new Map()
 ): DetailTable[] {
   const report = ecRuntimeReport(runtime, only === undefined ? started : undefined, language);
   const values = report.values.filter(
@@ -65,14 +68,45 @@ export function ecRuntimeTables(
         identifier: value.name,
         text: value.explanation.join("\n\n"),
         buttonName: LIn("What the value means", language),
+        links: value.kind === ECAreaKind.unknown ? [] : (links.get(value.address) ?? []),
       })),
       infoColumn: 0,
       wrapColumn: 2,
+      linkAddresses: values.map((value) =>
+        value.kind === ECAreaKind.unknown ? undefined : value.address
+      ),
     });
   }
-  if (only === undefined || only === ECAreaKind.eventLog)
-    tables.push(ecRuntimeLogTable(report, [], language));
+  if (only === undefined || only === ECAreaKind.eventLog) {
+    const log = ecRuntimeLogTable(report, links.get(ECRuntimeLayout.eventLog) ?? [], language);
+    tables.push({ ...log, linkAddresses: log.rows.map(() => ECRuntimeLayout.eventLog) });
+  }
   return tables;
+}
+
+/**
+ * A run-time data table of the built-in parser's with the review's links on each row's (i), by
+ * the address of the area the row is (`links`); a table that says no areas is as it was.
+ *
+ * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.tables
+ * @upstream-differs the links put on a table already laid out — the worker's — where upstream lays
+ * it out with them
+ */
+export function withECRuntimeLinks(
+  table: DetailTable,
+  links: ReadonlyMap<number, readonly DetailTableLink[]>
+): DetailTable {
+  const addresses = table.linkAddresses;
+  if (addresses === undefined || table.rowInfo === undefined) return table;
+  return {
+    ...table,
+    rowInfo: table.rowInfo.map((info, row) => {
+      const address = addresses[row];
+      return info === undefined || address === undefined
+        ? info
+        : { ...info, links: links.get(address) ?? [] };
+    }),
+  };
 }
 
 /**

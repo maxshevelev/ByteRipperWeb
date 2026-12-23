@@ -2515,3 +2515,17 @@
 
 /* M14 8k2 (G141): the review's group before the function's name over the code; copied word for word from upstream. */
 "The review has not described this group." = "При разборе эта группа не описана.";
+
+/* M14 8k3 (G141): the UEFI tree's run-time data decoded through a review (UEFIECRuntimeDetail); copied word for word from upstream. */
+"The module's published review is not available: the values are not decoded." = "Опубликованного разбора модуля нет: значения не расшифрованы.";
+"The module's review lists no flash data areas." = "В разборе модуля не перечислено ни одной области данных флеш-памяти.";
+"not in the review" = "нет в разборе";
+"The value %1$@ is not a member of %2$@ in the review." = "Значения %1$@ нет среди значений %2$@ в разборе.";
+"unknown" = "неизвестно";
+"The area lies past the end of the read." = "Область находится за концом считанных данных.";
+"The review defines no type %1$@." = "В разборе нет типа %1$@.";
+"Every byte is erased (FF)." = "Все байты стёрты (FF).";
+"What the review says" = "Что сказано в разборе";
+"The review does not say what this field holds." = "В разборе не сказано, что хранит это поле.";
+"Writes" = "Запись";
+"Reads" = "Чтение";

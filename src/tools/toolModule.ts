@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import type { HelpTopicId } from "@/core/help/helpIds";
 import type { PartCodec } from "@/core/parts/partCodec";
@@ -238,8 +239,6 @@ export interface ToolContext {
    *
    * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift#CodePartOpening
    * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift#CodePartOpening.openCode
-   * @upstream-differs no place to open at: the code pane's place comes with the agent's
-   * `open_code` (G143)
    */
   readonly openCode?:
     | ((opening: {
@@ -249,6 +248,8 @@ export interface ToolContext {
         readonly artifact: CodeArtifact;
         readonly codec: PartCodec;
         readonly dependencies?: DependencyOutline | undefined;
+        /** Where the code opens: a function or an instruction by address; its own place without. */
+        readonly location?: CodeLocation | undefined;
       }) => void)
     | undefined;
 }

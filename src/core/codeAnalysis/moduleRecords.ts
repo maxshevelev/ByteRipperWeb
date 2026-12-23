@@ -1,4 +1,5 @@
 import { AnalysisProfile, RecordStatus } from "@/core/codeAnalysis/analysisProfile";
+import { FieldDisplay } from "@/core/codeAnalysis/fieldDisplay";
 import { JSONNumber, readJSON } from "@/core/codeAnalysis/json";
 import type { AnalysisReading } from "@/core/codeAnalysis/models";
 import {
@@ -526,3 +527,59 @@ export const RecordsGate = {
     return profile === undefined ? undefined : RecordsGate.of(profile, reading.records ?? {});
   },
 };
+
+/** A review document's `types` list, or undefined when the document is not an object. */
+function reviewTypeList(document: Uint8Array): Record<string, unknown>[] | undefined {
+  const root = readJSON(document, { exactNumbers: true });
+  if (!isObject(root)) return undefined;
+  return Array.isArray(root.types) && root.types.every(isObject)
+    ? (root.types as Record<string, unknown>[])
+    : [];
+}
+
+/**
+ * How a review document says each field's value is shown, by type and field; undefined when it
+ * is not a review document.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ModuleRecords.swift#ContentStore.reviewDisplays
+ * @upstream-differs read from the document's bytes, which the store's own method and a page,
+ * over the tools' seam, both hand over
+ */
+export function reviewDisplaysIn(
+  document: Uint8Array
+): Record<string, Record<string, FieldDisplay>> | undefined {
+  const types = reviewTypeList(document);
+  if (types === undefined) return undefined;
+  const all: Record<string, Record<string, FieldDisplay>> = {};
+  for (const item of types) {
+    const name = item.name;
+    const display = item.display;
+    if (typeof name !== "string" || !isObject(display)) continue;
+    for (const [field, value] of Object.entries(display)) {
+      if (!isObject(value)) continue;
+      const parsed = FieldDisplay.fromJSON(value);
+      if (parsed === undefined) continue;
+      all[name] ??= {};
+      all[name][field] = parsed;
+    }
+  }
+  return all;
+}
+
+/**
+ * The C of every type a review document defines, by name; undefined when it is not a review
+ * document.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ModuleRecords.swift#ContentStore.reviewTypes
+ * @upstream-differs read from the document's bytes, which the store's own method and a page,
+ * over the tools' seam, both hand over
+ */
+export function reviewTypesIn(document: Uint8Array): Record<string, string> | undefined {
+  const types = reviewTypeList(document);
+  if (types === undefined) return undefined;
+  const all: Record<string, string> = {};
+  for (const item of types) {
+    if (typeof item.name === "string" && typeof item.c === "string") all[item.name] = item.c;
+  }
+  return all;
+}

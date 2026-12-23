@@ -124,15 +124,10 @@
     ]
   },
   "unported": {
-    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.help": "later — the code-analysis client, desktop shell only (G135–G144): the (i) and its links on a field are the EC run-time data's review words",
-    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.links": "later — the code-analysis client, desktop shell only (G135–G144): the (i) and its links on a field are the EC run-time data's review words",
-    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.Link": "later — the code-analysis client, desktop shell only (G135–G144): the (i) and its links on a field are the EC run-time data's review words",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.useDefaultCodeAnalysisStore": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecRuntimeStates": "later — the code-analysis client, desktop shell only (G135–G144): the run-time data read through the image's review",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.moduleSummaryPopover": "later — the code-analysis client, desktop shell only (G135–G144)",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.moduleSummaryPopover": "later — the code-analysis client, desktop shell only (G135–G144)",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onModuleInfo": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCodeAt": "later — opening a Code panel at a place in the code: an annotation's (G142) and the agent's open_code (G143)",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.redrawRows": "n/a — AppKit outline mechanics: a zoom step here re-renders the rows React holds, and the open rows are state that a zoom does not touch",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.rowNameForTesting": "n/a — test scaffolding",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.treeMenuForTesting": "n/a — test scaffolding",
@@ -252,13 +247,11 @@
     "Modules/UEFITool/Sources/UEFIToolUI/UEFISearchBar.swift#UEFISearchBar.iconPointSize": "n/a — the glyphs are the Find bar's SVGs (findGlyphs.tsx), sized there",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.nodeMenuTitlesForTesting": "n/a — a test seam",
     "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.Layout": "n/a — test scaffolding: an import alias here",
-    "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.make": "n/a — test scaffolding: the tables are made by `ecRuntimeTables` directly, with no review links to pass",
-    "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
-    "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place.address": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
-    "Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#Place.followHint": "n/a — test scaffolding: a link target, and the web's tables carry no review links",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.isShown": "n/a — a test seam; the popover is rendered while its owner's state holds it",
     "Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.popoverDidClose": "n/a — AppKit lets go of the content when the popover closes; React drops the component",
     "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.followHint": "n/a — the link's words are chosen by the table that draws it (`ToolDetail.tsx`), from the target's kind",
-    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.code": "later — the code-analysis client, desktop shell only (G135–G144)"
+    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.links": "n/a — nothing sets a field's links: the run-time data's go on the (i) of the table rows the fields become (`UEFIECRuntimeDetail.tables`)",
+    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.Link": "n/a — the web's link is the detail table's (`DetailTableLink`)",
+    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.help": "n/a — nothing sets a field's help: the run-time data's review words go on the (i) of the table rows the fields become (`UEFIECRuntimeDetail.tables`)"
   }
 }

@@ -1,4 +1,5 @@
 import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { L } from "@/core/localization/localization";
 import { CopyPartCodec, type PartCodec, PartRefusal } from "@/core/parts/partCodec";
@@ -7,6 +8,7 @@ import { agentShell } from "@/state/agent/agentShell";
 import {
   codeModuleOf,
   giveCodeScreenDependencies,
+  goToCodeScreenPlace,
   openedCodeScreen,
   showsCode,
 } from "@/state/codeScreen";
@@ -186,8 +188,8 @@ async function select(part: PartId, range: readonly [number, number]): Promise<v
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanel
  * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.openCode
- * @upstream-differs no place to open at (`location`): a place is the code pane's, which comes
- * with G140
+ *
+ * `location`, where given, is where the code opens: an open panel is moved there.
  */
 export async function openCodePart(options: {
   readonly parent: PaneId;
@@ -197,8 +199,9 @@ export async function openCodePart(options: {
   readonly artifact: CodeArtifact;
   readonly codec: PartCodec;
   readonly dependencies?: DependencyOutline | undefined;
+  readonly location?: CodeLocation | undefined;
 }): Promise<PartId | undefined> {
-  const { parent, manifest } = options;
+  const { parent, manifest, location } = options;
   const module = manifest.module.sha256.hex;
   // One opening at a time per module and parent: a second asked for while the first is under way
   // is the first.
@@ -219,11 +222,16 @@ export async function openCodePart(options: {
       if (!showsCode(code)) {
         setPaneCode(part, {
           kind: "screen",
-          screen: openedCodeScreen(manifest, options.artifact, options.dependencies),
+          screen: openedCodeScreen(manifest, options.artifact, options.dependencies, location),
         });
-      } else if (options.dependencies !== undefined && code?.kind === "screen") {
+      } else {
         // The open panel takes the expression this opening read.
-        giveCodeScreenDependencies(code.screen, options.dependencies);
+        if (options.dependencies !== undefined) {
+          giveCodeScreenDependencies(code.screen, options.dependencies);
+        }
+        if (location !== undefined && !CodeLocation.isEmpty(location)) {
+          goToCodeScreenPlace(code.screen, location);
+        }
       }
       raisePart(part);
       return part;
@@ -238,7 +246,7 @@ export async function openCodePart(options: {
     if (part === undefined) return undefined;
     setPaneCode(part, {
       kind: "screen",
-      screen: openedCodeScreen(manifest, options.artifact, options.dependencies),
+      screen: openedCodeScreen(manifest, options.artifact, options.dependencies, location),
     });
     return part;
   })();

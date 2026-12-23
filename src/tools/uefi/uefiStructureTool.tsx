@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentToolError } from "@/core/agent/agentTool";
 import { analytics } from "@/core/analytics/analytics";
+import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import { AnalysisManifest, type ModuleOrigin } from "@/core/codeAnalysis/models";
 import { ModuleSummary } from "@/core/codeAnalysis/moduleSummary";
 import { TOPIC } from "@/core/help/helpIds";
@@ -59,7 +61,7 @@ import { useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
 import { meaPartOpen } from "@/tools/meaParts";
 import { type MEANode, meaNodeAt, meaZones } from "@/tools/meaTree";
 import { pickToolFile } from "@/tools/pickToolFile";
-import { EMPTY_DETAIL } from "@/tools/toolDetail";
+import { EMPTY_DETAIL, type NodeDetail } from "@/tools/toolDetail";
 import type { ToolContext, ToolModule } from "@/tools/toolModule";
 import { takeKeyboard, useToolNavigation } from "@/tools/toolNavigation";
 import { useParkedToolState } from "@/tools/toolParkedState";
@@ -99,6 +101,13 @@ import {
 } from "@/tools/uefi/uefiCodeOpening";
 import { UEFICodeScan } from "@/tools/uefi/uefiCodeScan";
 import { type UEFIECFact, uefiECFacts } from "@/tools/uefi/uefiECFacts";
+import {
+  decodeECRuntime,
+  type ECRuntimeState,
+  ecRuntimePlace,
+  isUEFICodeTarget,
+  withECRuntimeReview,
+} from "@/tools/uefi/uefiECRuntimeDetail";
 import { uefiHelpTerm } from "@/tools/uefi/uefiHelpTerms";
 import { withCatalogueName } from "@/tools/uefi/uefiNodeDetail";
 import {
@@ -334,6 +343,32 @@ export function standingRowKey(roots: readonly WireNode[], key: string): string 
 }
 
 const pathOf = (key: string): number[] => (key.length === 0 ? [] : key.split(".").map(Number));
+
+/** No run-time data part decoded through a review yet. */
+const NO_RUNTIME_STATES: ReadonlyMap<string, ECRuntimeState> = new Map();
+
+/**
+ * `detail` with the review's part of the run-time data, for `node` — the run-time data part of an
+ * EC chip read or one of its areas — as `states` has decoded it so far. Every other node's, and
+ * one read where the app reads no analyses (`node` undefined), is as it was.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.show
+ */
+function withECRuntimeOf(
+  detail: NodeDetail,
+  node: WireNode | undefined,
+  states: ReadonlyMap<string, ECRuntimeState>
+): NodeDetail {
+  const place = node === undefined ? undefined : ecRuntimePlace(node);
+  if (place === undefined) return detail;
+  const tables = withECRuntimeReview(
+    detail.tables,
+    place,
+    states.get(pathKey(place.part)),
+    currentLanguage()
+  );
+  return tables === detail.tables ? detail : { ...detail, tables };
+}
 
 /** The node of the tree at `key`, where the tree has read that far. */
 function findNode(roots: readonly WireNode[], key: string): WireNode | undefined {
@@ -706,6 +741,67 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       files: moduleFileMarks(readiness, origins, described, roots ?? []),
     };
   }, [codeAnalyses.available, codeModules, codeIndex, roots]);
+
+  /**
+   * The run-time data parts decoded so far through their image's review, by the part's id text.
+   * Dropped with the tree, when the store changes and when the scan has found the analyses again:
+   * a review read before the scan found it, or an older one, is read again.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecRuntimeStates
+   * @upstream-differs nothing is read where the app reads no analyses — a browser — so the tables
+   * there are the built-in parser's alone, with no word of a review the edition cannot have
+   */
+  const ecRuntimeEpoch = useMemo(() => ({ codeView }), [codeView]);
+  const [ecRuntimeStates, setECRuntimeStates] = useState<{
+    readonly epoch: object;
+    readonly states: ReadonlyMap<string, ECRuntimeState>;
+  }>(() => ({ epoch: ecRuntimeEpoch, states: new Map() }));
+  const ecRuntimeShown =
+    ecRuntimeStates.epoch === ecRuntimeEpoch ? ecRuntimeStates.states : NO_RUNTIME_STATES;
+  const ecRuntimeDecoding = useRef<{ epoch: object; parts: Set<string> }>({
+    epoch: ecRuntimeEpoch,
+    parts: new Set(),
+  });
+
+  // The run-time data part, or an area of it, in focus: the review of the image it is part of is
+  // read, the run-time data decoded with it, and the node shown again — once per part.
+  // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.decodeECRuntime
+  // @upstream-differs the chip read's bytes come from the worker, and the review over the tools'
+  // seam
+  useEffect(() => {
+    if (!codeAnalyses.available || roots === undefined || selected === undefined) return;
+    const node = findNode(roots, selected);
+    const place = node === undefined ? undefined : ecRuntimePlace(node);
+    if (place === undefined) return;
+    const partKey = pathKey(place.part);
+    if (ecRuntimeShown.has(partKey)) return;
+    const decoding = ecRuntimeDecoding.current;
+    if (decoding.epoch !== ecRuntimeEpoch) {
+      decoding.epoch = ecRuntimeEpoch;
+      decoding.parts = new Set();
+    }
+    if (decoding.parts.has(partKey)) return;
+    const part = findNode(roots, partKey);
+    const image = findNode(roots, pathKey(place.image));
+    if (part === undefined || image === undefined) return;
+    decoding.parts.add(partKey);
+    const epoch = ecRuntimeEpoch;
+    const manifest = codeView.manifests.get(pathKey(place.image));
+    const object = codeAnalyses.object;
+    void (async () => {
+      // The image starts the chip read: an area's address is from its start.
+      const bytes = await readSpaceBytes(context.pane, part.space, [image.body[0], part.body[1]]);
+      const state =
+        bytes === undefined ? undefined : await decodeECRuntime(manifest, bytes, object);
+      if (decoding.epoch !== epoch) return;
+      decoding.parts.delete(partKey);
+      if (state === undefined) return;
+      setECRuntimeStates((current) => ({
+        epoch,
+        states: new Map(current.epoch === epoch ? current.states : []).set(partKey, state),
+      }));
+    })();
+  }, [codeAnalyses, roots, selected, ecRuntimeShown, ecRuntimeEpoch, codeView, context.pane]);
 
   // A part taken out of another file's tree opens with its first level open: that is what
   // the reader opened it to see. Once, and only where nothing was open already.
@@ -1597,7 +1693,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.present
    */
   const presentCode = useCallback(
-    (opening: UEFICodeOpening) => {
+    (opening: UEFICodeOpening, location?: CodeLocation) => {
       if (context.openCode === undefined) {
         context.report(L("The code panel is not available."));
         return;
@@ -1609,6 +1705,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         artifact: opening.artifact,
         codec: codeOpeningCodec(opening),
         dependencies: opening.dependencies,
+        location,
       });
     },
     [context]
@@ -1622,12 +1719,11 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.openCode
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.open
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCode
-   * @upstream-differs no busy line while the artifact is read, and no place to open at: the place
-   * is the code pane's (G140)
+   * @upstream-differs no busy line while the artifact is read
    */
   // help: panel.uefi.open-with-code
   const openCode = useCallback(
-    async (node: WireNode) => {
+    async (node: WireNode, location?: CodeLocation) => {
       let opening: UEFICodeOpening;
       try {
         opening = await prepareCode(node);
@@ -1641,9 +1737,26 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         );
         return;
       }
-      presentCode(opening);
+      presentCode(opening, location);
     },
     [prepareCode, presentCode, context]
+  );
+
+  /**
+   * A link under a run-time data row's (i): the code of the EC image at the address the review
+   * names.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.follow
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCodeAt
+   */
+  const followDetailLink = useCallback(
+    (target: unknown) => {
+      if (!isUEFICodeTarget(target)) return;
+      const image = findNode(roots ?? [], pathKey(target.image));
+      if (image === undefined) return;
+      void openCode(image, { address: new CodeAddress(target.address) });
+    },
+    [roots, openCode]
   );
 
   /**
@@ -2616,10 +2729,14 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       ? meDetail(meShown)
       : shown === undefined
         ? EMPTY_DETAIL
-        : withCatalogueName(
-            shown.detail,
-            firmwareNodeAt(roots ?? [], shown.node),
-            catalogue.catalogue
+        : withECRuntimeOf(
+            withCatalogueName(
+              shown.detail,
+              firmwareNodeAt(roots ?? [], shown.node),
+              catalogue.catalogue
+            ),
+            codeAnalyses.available ? firmwareNodeAt(roots ?? [], shown.node) : undefined,
+            ecRuntimeShown
           );
 
   return (
@@ -3215,6 +3332,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           placeholder={L("Select a node to see what it is.")}
           onSelectNode={(path) => void followLink(path)}
           onOutlineRange={outlineRange}
+          onFollowLink={opensCode ? followDetailLink : undefined}
           onFocusTable={() => scrollRef.current?.focus()}
           // The ME sub-tree's rows carry their own term, decided by the
           // curator; every other row's is a function of its kind and subtype.

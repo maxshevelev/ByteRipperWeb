@@ -175,6 +175,17 @@ export interface DetailTable {
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.wrapColumn
    */
   readonly wrapColumn?: number | undefined;
+  /**
+   * Per row, the address in an EC chip read of the run-time data area the row is: where the
+   * published review's links to the code that writes and reads that area go (`withECRuntimeLinks`).
+   * Set on the built-in parser's run-time data tables alone, undefined for a row that takes no
+   * links.
+   *
+   * @web-only the worker lays out the built-in parser's tables, and the review is read in the
+   * page, where the analyses are: the rows say which area they are, so that the page can add the
+   * review's links, as upstream's `ECRuntimeTables.tables` is handed them by address
+   */
+  readonly linkAddresses?: readonly (number | undefined)[] | undefined;
 }
 
 /**

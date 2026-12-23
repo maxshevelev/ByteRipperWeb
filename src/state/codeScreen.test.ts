@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
-import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { swiftJSONString } from "@/core/codeAnalysis/json";
 import {
   AnalysisManifest,
@@ -16,6 +16,7 @@ import {
   codeBadge,
   codeComingBack,
   codeScreenRecord,
+  onCodeScreenPlace,
   readCodeScreenFrom,
   showsCode,
 } from "@/state/codeScreen";
@@ -400,5 +401,37 @@ describe("a Code panel's choices written down", () => {
     expect(record).toMatchObject({ selectedFunction: 2, selectedInstruction: 5, showsC: false });
     expect(record?.topLines).toEqual({ "0x1000": 7 });
     expect(record?.manifest).toBe(opened?.manifest);
+  });
+
+  // A link to the code from the UEFI tree's run-time data opens the panel at the address it names,
+  // and moves one already open there.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+  it("opens the code at a place, and moves an open panel there", async () => {
+    await dumpInA();
+    const at = { address: new CodeAddress(0n) };
+    const open = () =>
+      openCodePart({
+        parent: "a",
+        name: "SecCore ▸ PE32",
+        source: [0x100, 0x200],
+        manifest: manifestAt(24),
+        artifact: artifactOf("entry"),
+        codec: codec(),
+        location: at,
+      });
+    const part = await open();
+    if (part === undefined) throw new Error("the Code panel should open");
+    const code = paneState(part)?.code;
+    if (code === undefined || code.kind !== "screen") throw new Error("the panel should be Code");
+    expect(code.screen.kept).toMatchObject({
+      selectedFunction: 0,
+      selectedInstruction: 0,
+      place: { instruction: "0x0" },
+    });
+    const went: unknown[] = [];
+    onCodeScreenPlace(code.screen, (location) => went.push(location));
+    expect(await open()).toBe(part);
+    expect(went).toEqual([at]);
   });
 });

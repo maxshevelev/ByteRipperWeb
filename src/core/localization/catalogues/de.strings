@@ -2516,3 +2516,17 @@
 
 /* M14 8k2 (G141): the review's group before the function's name over the code; copied word for word from upstream. */
 "The review has not described this group." = "Die Analyse beschreibt diese Gruppe nicht.";
+
+/* M14 8k3 (G141): the UEFI tree's run-time data decoded through a review (UEFIECRuntimeDetail); copied word for word from upstream. */
+"The module's published review is not available: the values are not decoded." = "Keine veröffentlichte Analyse des Moduls: Die Werte sind nicht entschlüsselt.";
+"The module's review lists no flash data areas." = "Die Analyse des Moduls führt keine Flash-Datenbereiche auf.";
+"not in the review" = "nicht in der Analyse";
+"The value %1$@ is not a member of %2$@ in the review." = "Der Wert %1$@ ist in der Analyse kein Element von %2$@.";
+"unknown" = "unbekannt";
+"The area lies past the end of the read." = "Der Bereich liegt hinter dem Ende der Auslesung.";
+"The review defines no type %1$@." = "Die Analyse definiert keinen Typ %1$@.";
+"Every byte is erased (FF)." = "Alle Bytes sind gelöscht (FF).";
+"What the review says" = "Angaben der Analyse";
+"The review does not say what this field holds." = "Die Analyse gibt nicht an, was dieses Feld enthält.";
+"Writes" = "Schreibt";
+"Reads" = "Liest";

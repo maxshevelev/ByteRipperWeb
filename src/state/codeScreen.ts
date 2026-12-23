@@ -1,5 +1,6 @@
 import type { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { artifactIndices, CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { AnalysisManifest, AnalysisReading } from "@/core/codeAnalysis/models";
 import { L } from "@/core/localization/localization";
@@ -270,16 +271,57 @@ function sameReading(a: AnalysisReading | undefined, b: AnalysisReading | undefi
 }
 
 /**
- * A screen just opened from the tree: on its C, nothing chosen yet.
+ * A screen just opened from the tree: on its C, nothing chosen yet — or, with `location`, at
+ * that place: the screen's first function and instruction, as a restored screen's would be.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
  */
 export function openedCodeScreen(
   manifest: AnalysisManifest,
   artifact: CodeArtifact,
-  dependencies?: DependencyOutline
+  dependencies?: DependencyOutline,
+  location?: CodeLocation
 ): CodeScreen {
-  return { manifest, artifact, kept: { showsC: true }, dependencies };
+  if (location === undefined || CodeLocation.isEmpty(location)) {
+    return { manifest, artifact, kept: { showsC: true }, dependencies };
+  }
+  const place = artifactIndices(artifact, location);
+  return {
+    manifest,
+    artifact,
+    kept: {
+      showsC: true,
+      selectedFunction: place.function,
+      selectedInstruction: place.line,
+      place: {
+        function: location.function?.description,
+        instruction: location.address?.description,
+      },
+    },
+    dependencies,
+  };
+}
+
+/** The pane drawing a screen, told of a place an opening asks it to go to. */
+const placeListeners = new WeakMap<CodeScreen, (location: CodeLocation) => void>();
+
+/**
+ * Moves the open screen `screen` to `location`, as an opening of the module at a place asks of a
+ * panel already open.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+ * @upstream-differs the screen is a value the workspace holds: the pane drawing it is told
+ */
+export function goToCodeScreenPlace(screen: CodeScreen, location: CodeLocation): void {
+  placeListeners.get(screen)?.(location);
+}
+
+/** Tells `listener` of a place `screen` is asked to go to from now on. */
+export function onCodeScreenPlace(
+  screen: CodeScreen,
+  listener: (location: CodeLocation) => void
+): void {
+  placeListeners.set(screen, listener);
 }
 
 /**

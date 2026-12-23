@@ -13,6 +13,7 @@ import {
   codeScreenDependencies,
   giveCodeScreenDependencies,
   onCodeScreenDependencies,
+  onCodeScreenPlace,
   readCodeScreenFrom,
   showsCode,
   storedReading,
@@ -190,6 +191,10 @@ function joinScreen(
   onCodeScreenDependencies(screen, (outline) => {
     pane.dependencies = outline;
   });
+  // A place an opening of the module asks the open panel to go to: a link to the code from the
+  // UEFI tree's run-time data.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+  onCodeScreenPlace(screen, (location) => pane.goTo(location));
   // The names every review gives a GUID, for the Interfaces tab: an answer for a reading the pane
   // has since left is let go.
   const generation = pane.readingGeneration;

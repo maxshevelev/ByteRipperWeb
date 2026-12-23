@@ -10,7 +10,7 @@ import {
   ECRegisterFile,
 } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { CodeAnalysisError, CodeArtifactError } from "@/core/codeAnalysis/errors";
-import { FieldDisplay } from "@/core/codeAnalysis/fieldDisplay";
+import type { FieldDisplay } from "@/core/codeAnalysis/fieldDisplay";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import {
   DecodingError,
@@ -34,7 +34,7 @@ import {
   SafeName,
   SHA256Digest,
 } from "@/core/codeAnalysis/models";
-import { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
+import { ModuleRecords, reviewDisplaysIn, reviewTypesIn } from "@/core/codeAnalysis/moduleRecords";
 import {
   Gzip,
   type PartedIndexEntry,
@@ -2077,19 +2077,6 @@ export class ContentStore {
     return ModuleRecords.of(await this.object(digest));
   }
 
-  /** The review document's `types` list, or undefined when the manifest names no review. */
-  private async reviewTypeList(
-    manifest: AnalysisManifest
-  ): Promise<Record<string, unknown>[] | undefined> {
-    const digest = manifest.reading?.review;
-    if (digest === undefined) return undefined;
-    const document = readJSON(await this.object(digest), { exactNumbers: true });
-    if (!isObject(document)) return undefined;
-    return Array.isArray(document.types) && document.types.every(isObject)
-      ? (document.types as Record<string, unknown>[])
-      : [];
-  }
-
   /**
    * How the review says each field's value is shown, by type and field, or undefined when the
    * manifest names no review.
@@ -2099,22 +2086,9 @@ export class ContentStore {
   async reviewDisplays(
     manifest: AnalysisManifest
   ): Promise<Record<string, Record<string, FieldDisplay>> | undefined> {
-    const types = await this.reviewTypeList(manifest);
-    if (types === undefined) return undefined;
-    const all: Record<string, Record<string, FieldDisplay>> = {};
-    for (const item of types) {
-      const name = item.name;
-      const display = item.display;
-      if (typeof name !== "string" || !isObject(display)) continue;
-      for (const [field, value] of Object.entries(display)) {
-        if (!isObject(value)) continue;
-        const parsed = FieldDisplay.fromJSON(value);
-        if (parsed === undefined) continue;
-        all[name] ??= {};
-        all[name][field] = parsed;
-      }
-    }
-    return all;
+    const digest = manifest.reading?.review;
+    if (digest === undefined) return undefined;
+    return reviewDisplaysIn(await this.object(digest));
   }
 
   /**
@@ -2124,12 +2098,8 @@ export class ContentStore {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ModuleRecords.swift#ContentStore.reviewTypes
    */
   async reviewTypes(manifest: AnalysisManifest): Promise<Record<string, string> | undefined> {
-    const types = await this.reviewTypeList(manifest);
-    if (types === undefined) return undefined;
-    const all: Record<string, string> = {};
-    for (const item of types) {
-      if (typeof item.name === "string" && typeof item.c === "string") all[item.name] = item.c;
-    }
-    return all;
+    const digest = manifest.reading?.review;
+    if (digest === undefined) return undefined;
+    return reviewTypesIn(await this.object(digest));
   }
 }
