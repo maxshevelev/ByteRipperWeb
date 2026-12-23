@@ -2513,3 +2513,6 @@
 "a register's bits are not all named" = "nicht alle Bits eines Registers sind benannt";
 "A shared type: its library is not named yet" = "Gemeinsamer Typ: Seine Bibliothek ist noch nicht benannt";
 "Variables in no group." = "Variablen, die zu keiner Gruppe gehören.";
+
+/* M14 8k2 (G141): the review's group before the function's name over the code; copied word for word from upstream. */
+"The review has not described this group." = "Die Analyse beschreibt diese Gruppe nicht.";

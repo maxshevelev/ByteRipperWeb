@@ -5,7 +5,7 @@ import { L } from "@/core/localization/localization";
 import { CodeNavigatorTree, type NavigatorTreeNode } from "@/ui/code/CodeNavigatorTable";
 import type { NavigatorMarkSpec } from "@/ui/code/codeNavigatorMarks";
 import {
-  type CodePaneController,
+  CodePaneController,
   type CodeSearchGroup,
   CodeSearchPlaces,
   type CodeUsageCategory,
@@ -150,7 +150,7 @@ export function CodeSearchPanel({
                     </>
                   )}
                   {group.group === undefined ? null : (
-                    <span className="code-search-group">{`${group.group} › `}</span>
+                    <span className="code-search-group">{`${group.group}${CodePaneController.groupSeparator} `}</span>
                   )}
                   <span className="code-search-name">{group.name}</span>
                   {group.detail === undefined ? null : (

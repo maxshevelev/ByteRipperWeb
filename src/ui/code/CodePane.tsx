@@ -11,6 +11,7 @@ import {
 import { CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import type { CodeNode, CodeNodeKind } from "@/core/codeAnalysis/codeNodes";
 import type { CodeToken } from "@/core/codeAnalysis/codeSyntax";
+import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
 import { writePlainText } from "@/platform/clipboard/richClipboard";
@@ -119,7 +120,7 @@ import {
   lineSegments,
   lineStarts,
 } from "@/ui/code/codeText";
-import { rowsToDraw, useScrollWindow } from "@/ui/code/scrollWindow";
+import { rowsToDraw, useScrollWindow, useTopRowKept } from "@/ui/code/scrollWindow";
 import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
 import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
@@ -377,6 +378,48 @@ export function headerMark(
   return { marks: [reviewMark(fn)], detail: reviewDetail(fn) };
 }
 
+/**
+ * The review's group before the name in the header — `Fan ›` — and its description for the
+ * pointer: a node's own group, or the group listing the function. Undefined for what no group
+ * holds: a library function and a stub stand under their own headings in the list, and in no
+ * group here either.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateGroupInHeader
+ */
+export function headerGroup(
+  controller: CodePaneController
+): { readonly text: string; readonly words: string } | undefined {
+  const state = controller.state;
+  const name =
+    state.node !== undefined
+      ? controller.groupName({ node: state.node })
+      : state.function !== undefined
+        ? controller.groupName({ function: state.function })
+        : undefined;
+  if (name === undefined) return undefined;
+  const description = state.nodes.groups.find((group) => group.name === name)?.description;
+  const words =
+    description !== undefined && description !== ""
+      ? description
+      : L("The review has not described this group.");
+  return { text: name + CodePaneController.groupSeparator, words };
+}
+
+/**
+ * The quiet line under the module's name: the plugin that produced the analysis and the Ghidra it
+ * ran in. The recipe id carries both; the exporter and Ghidra fields are what it was built from.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.recipeSummary
+ */
+export function recipeSummary(manifest: AnalysisManifest): string {
+  const id = manifest.recipe.id;
+  const cut = id.indexOf("-ghidra-");
+  const parts = [cut < 0 ? id : id.slice(0, cut)];
+  const ghidra = manifest.recipe.ghidra;
+  if (ghidra !== undefined && ghidra !== "") parts.push(`Ghidra ${ghidra}`);
+  return parts.join(" · ");
+}
+
 /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.title */
 export function kindTitle(kind: CodeNodeKind): string {
   switch (kind) {
@@ -613,6 +656,7 @@ export function CodePane({
         {/* Over the description the header names no function: it is about the whole module. */}
         <div className="code-header" hidden={!controller.headerShowsFunction}>
           <FunctionHeaderMark controller={controller} />
+          <HeaderGroup controller={controller} />
           {/* A node on screen is named as its row is. */}
           {node !== undefined ? (
             <span className="code-title">{CodePaneController.shownName(node)}</span>
@@ -1363,6 +1407,24 @@ function FunctionHeaderMark({ controller }: { readonly controller: CodePaneContr
 }
 
 /**
+ * The review's group before the function's or the node's name over the code (`headerGroup`), in
+ * the title's size and grey, its description on the pointer.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateGroupInHeader
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.groupLabel
+ */
+function HeaderGroup({ controller }: { readonly controller: CodePaneController }) {
+  const group = headerGroup(controller);
+  if (group === undefined) return null;
+  // help: panel.code.function-view
+  return (
+    <span className="code-header-group" title={group.words}>
+      {group.text}
+    </span>
+  );
+}
+
+/**
  * The navigator's head: what is being read — the readiness circle and the origin badge, the
  * module and the revision of its review — and the book at its right, which shows the module's
  * description in place of the code and hides it again.
@@ -1373,7 +1435,6 @@ function FunctionHeaderMark({ controller }: { readonly controller: CodePaneContr
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionButton
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawModeControls
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.drawDescriptionBadge
- * @upstream-differs the versions line under the name is still to come with the recipes (G141)
  */
 function NavigatorHead({ controller }: { readonly controller: CodePaneController }) {
   const manifest = controller.manifest;
@@ -1390,21 +1451,25 @@ function NavigatorHead({ controller }: { readonly controller: CodePaneController
   const readinessSide = titleReadinessSide(useCodeFonts().titleSize);
   return (
     <div className="code-navigator-head">
-      {/* help: panel.uefi.module-origin */}
-      {readiness === undefined ? null : (
-        <span className="code-module-readiness">
-          <CodeBadgeIcon
-            symbol={CODE_READINESS_SYMBOL[readiness]}
-            size={readinessSide}
-            label={codeReadinessWords(readiness)}
-          />
-        </span>
-      )}
-      <ToolPanelOriginBadge origin={reading?.origin} />
-      <span className="code-module-name">{name}</span>
-      {reading === undefined ? null : (
-        <span className="code-module-revision">{`(r${reading.rev})`}</span>
-      )}
+      {/* The module line, and the versions line under it. */}
+      <div className="code-module-line">
+        {/* help: panel.uefi.module-origin */}
+        {readiness === undefined ? null : (
+          <span className="code-module-readiness">
+            <CodeBadgeIcon
+              symbol={CODE_READINESS_SYMBOL[readiness]}
+              size={readinessSide}
+              label={codeReadinessWords(readiness)}
+            />
+          </span>
+        )}
+        <ToolPanelOriginBadge origin={reading?.origin} />
+        <span className="code-module-name">{name}</span>
+        {reading === undefined ? null : (
+          <span className="code-module-revision">{`(r${reading.rev})`}</span>
+        )}
+      </div>
+      <RecipeLine manifest={manifest} />
       {/* A description that reads otherwise than when the reader last had it open: New, to the
           left of the book. */}
       {/* help: panel.code.new */}
@@ -1427,6 +1492,36 @@ function NavigatorHead({ controller }: { readonly controller: CodePaneController
       >
         <BookGlyph symbol={symbol} />
       </button>
+    </div>
+  );
+}
+
+/**
+ * The versions line under the module's name: the tray, and the analysis shown and the Ghidra it
+ * ran in, in the quiet grey two points under the code (`recipeFont`). A plain line: there is no
+ * other analysis to choose, so it opens nothing and takes no click.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.recipeVersions
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.drawRecipeIcon
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Dump.swift#CodePaneView.drawRecipeTitle
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.recipeLine
+ * @upstream-differs a browser has no SF Symbols: the tray is an inline drawing after `tray`, and
+ * the line is text rather than a pop-up button with no choices (`CodeMenuLine`)
+ */
+function RecipeLine({ manifest }: { readonly manifest: AnalysisManifest }) {
+  const size = useCodeFonts().recipeSize;
+  return (
+    <div className="code-recipe-line">
+      <svg
+        viewBox="0 0 16 16"
+        width={size}
+        height={size}
+        aria-hidden="true"
+        className="code-recipe-tray"
+      >
+        <path d="M2 9.5 4.2 3h7.6L14 9.5V12a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 12ZM2 9.5h3.6l.9 1.6h3l.9-1.6H14" />
+      </svg>
+      <span>{recipeSummary(manifest)}</span>
     </div>
   );
 }
@@ -2232,6 +2327,8 @@ function CodeRevisionDiff({
   const lineHeight = useCodeFonts().line;
   const lineHeightNow = useRef(lineHeight);
   lineHeightNow.current = lineHeight;
+  // The diff's line at the top stays there when the code's size changes (`zoomChanged`).
+  useTopRowKept(scroller, scrollTop, setScrollTop, lineHeight);
   const view = controller.diffView;
   const text = view.shownText;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the diff changes with the version
@@ -2539,6 +2636,8 @@ function CodeListing({
   const scroller = useRef<HTMLDivElement>(null);
   const { scrollTop, height, setScrollTop, onScroll } = useScrollWindow(scroller);
   const lineHeight = useCodeFonts().line;
+  // The instruction at the top stays there when the code's size changes (`zoomChanged`).
+  useTopRowKept(scroller, scrollTop, setScrollTop, lineHeight);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the rows change with the version
   const rows = useMemo(() => controller.listing(), [controller, version]);
   const selectedRow = controller.state.selectedRow;

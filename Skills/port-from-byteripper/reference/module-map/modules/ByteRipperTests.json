@@ -2346,7 +2346,6 @@
     "ByteRipperTests/KeyboardShortcutsTests.swift#KeyboardShortcutsTests.testThePaneHeaderMenuShowsTheProfilesKeys": "later — G24: the command menu is built by a component, with no test that renders it",
     "ByteRipperTests/PaneViewModelTests.swift#PaneViewModelTests.testACodeFunctionIsAFocusedZoneNotASelection": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testACodeTabsSearchesComeBack": "later — find in the code (G141)",
-    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnotherRecipeRedrawsTheSamePanel": "later — the recipes (G141)",
     "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the panel's own marks (G142)",
     "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAgentReadsTheCodeArtifact": "later — the agent's code tools (G143)",
     "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectCarriesItsCodeAnalyses": "later — the code-analysis client, desktop shell only (G135–G144)",

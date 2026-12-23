@@ -7480,6 +7480,13 @@ export class CodePaneController {
   }
 
   /**
+   * What stands between a group and a name: `Fan › FanSet`.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.groupSeparator
+   */
+  static readonly groupSeparator = " \u203A";
+
+  /**
    * The review's group a function or a node is in.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.groupName

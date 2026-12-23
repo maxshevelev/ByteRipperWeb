@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -614,10 +615,19 @@ export function CodeNavigatorTree({
   const size = useCodeFonts().navigatorSize;
   const sizeBefore = useRef(size);
   const topKey = useRef<string | undefined>(undefined);
+  const noteLater = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const noteTop = () => {
     const element = scroller.current;
     const rows = list.current;
     if (element === null || rows === null) return;
+    // While rows open or shut in motion they are drawn where they are passing, not where they
+    // stand: the top is noted once they have come to rest.
+    const playing = motion.playingFor();
+    if (playing > 0) {
+      clearTimeout(noteLater.current);
+      noteLater.current = setTimeout(noteTop, playing);
+      return;
+    }
     const origin = element.getBoundingClientRect().top - element.scrollTop;
     const at = rowAtTop(
       shown.length,
@@ -638,6 +648,7 @@ export function CodeNavigatorTree({
   }, [size]);
   // After the size's own: the top as this drawing left it.
   useLayoutEffect(noteTop);
+  useEffect(() => () => clearTimeout(noteLater.current), []);
   /**
    * The keys an outline answers: ↑ and ↓ walk the rows, each chosen as a click chooses it; → opens
    * the row chosen and ← closes it, or goes up to the row it is under.

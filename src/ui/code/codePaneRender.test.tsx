@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
 import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
+import { CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import {
   type AnalysisManifest,
   AnalysisStats,
@@ -113,6 +114,36 @@ describe("the code pane as drawn", () => {
     expect(draw(pane)).toContain('class="code-clear-new-marks"');
     pane.selectList("strings");
     expect(draw(pane)).not.toContain('class="code-clear-new-marks"');
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheVersionsLineIsPlain
+  // @upstream-differs where the line stands is the stylesheet's: here it follows the module line in
+  // the head, and opens nothing
+  it("draws the versions line under the module's name, as a plain line", () => {
+    const html = draw(controller());
+    const head = html.slice(html.indexOf("code-navigator-head"), html.indexOf("code-lists"));
+    expect(head.indexOf('class="code-module-name"')).toBeLessThan(
+      head.indexOf('class="code-recipe-line"')
+    );
+    expect(head).toMatch(
+      /class="code-recipe-line"><svg[^>]*>.*?<\/svg><span>code · Ghidra 12\.1\.2<\/span><\/div>/
+    );
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheHeaderNamesTheGroupBeforeTheName
+  // @upstream-differs drawn: the group's words are `headerGroup`'s, tested in codePaneMarks.test.ts
+  it("draws the review's group before the function's name over the code", () => {
+    const pane = controller();
+    expect(draw(pane)).not.toContain("code-header-group");
+    const entry = pane.model.functions[0]?.entry;
+    if (entry === undefined) throw new Error("no function");
+    pane.indexNowForTests(
+      CodeNodes.make([], new Set(), [{ name: "Fan", description: "The fan.", functions: [entry] }])
+    );
+    const html = draw(pane);
+    expect(html).toMatch(
+      /class="code-header-group" title="The fan\.">Fan ›<\/span><span class="code-title"/
+    );
   });
 });
 

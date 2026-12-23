@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rowsToDraw } from "@/ui/code/scrollWindow";
+import { rowsToDraw, topRowKept } from "@/ui/code/scrollWindow";
 
 describe("the rows drawn while on screen", () => {
   it("covers the screen and a screenful on each side", () => {
@@ -15,5 +15,17 @@ describe("the rows drawn while on screen", () => {
   it("keeps a few rows around a low box, and draws none past a list grown shorter", () => {
     expect(rowsToDraw(170, 34, 17, 100)).toEqual({ first: 0, last: 24 });
     expect(rowsToDraw(17000, 850, 17, 10)).toEqual({ first: 10, last: 10 });
+  });
+});
+
+describe("the row at the top when the rows change height", () => {
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.zoomChanged
+  it("stays at the top, as far into it as it was", () => {
+    // Row 10 at the top, a quarter into it, at 16 then at 20 points a row.
+    expect(topRowKept(164, 16, 20)).toBe(205);
+    expect(Math.floor(topRowKept(164, 16, 20) / 20)).toBe(10);
+    // Smaller again: the same row.
+    expect(topRowKept(205, 20, 16)).toBe(164);
+    expect(topRowKept(0, 16, 20)).toBe(0);
   });
 });

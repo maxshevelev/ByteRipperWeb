@@ -22,6 +22,44 @@ export function rowsToDraw(
 }
 
 /**
+ * Where a scroller of rows `before` high scrolled to `scrollTop` stands once its rows are `after`
+ * high: the row at the top stays at the top, as far into it as it was.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.zoomChanged
+ */
+export function topRowKept(scrollTop: number, before: number, after: number): number {
+  const row = Math.floor(scrollTop / before);
+  const into = (scrollTop - row * before) / before;
+  return (row + into) * after;
+}
+
+/**
+ * Keeps the row at the top of a scroller of rows `lineHeight` high at the top when the height
+ * changes — the code's size or its line spacing — as the listing's table keeps its `topRow`. The
+ * place is the one the scroll last stood at: the view's own may already be cut short by the new
+ * height.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.zoomChanged
+ */
+export function useTopRowKept(
+  scroller: React.RefObject<HTMLElement | null>,
+  scrollTop: number,
+  setScrollTop: (top: number) => void,
+  lineHeight: number
+): void {
+  const laidOut = useRef(lineHeight);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on another row height alone
+  useLayoutEffect(() => {
+    const before = laidOut.current;
+    laidOut.current = lineHeight;
+    const element = scroller.current;
+    if (element === null || before === lineHeight) return;
+    element.scrollTop = topRowKept(scrollTop, before, lineHeight);
+    setScrollTop(element.scrollTop);
+  }, [lineHeight]);
+}
+
+/**
  * Where a scroller of drawn-while-visible rows stands, and how high it is.
  *
  * The scroller may come and go while its component stays — a message or an empty list is shown in

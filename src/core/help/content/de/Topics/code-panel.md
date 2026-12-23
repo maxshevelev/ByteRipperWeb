@@ -1,4 +1,4 @@
-@source-sha 6ef86ea4dbbcd44fb42c95a0738c0d5904e05b539be5d5395ca6e9b2b06a1f33
+@source-sha b1e95d79d2d399c7f9d0081c13e22fb57b955fcbd277b59b8284f71445393538
 # Code-Bereich
 
 > Ein Modul als Code gelesen: seine Funktionen, das ASM-Listing, der dekompilierte C und die Bytes, auf die ein Befehl zeigt.
@@ -21,7 +21,7 @@ Solange ein Name hervorgehoben ist, führen **Bearbeiten ▸ Weitersuchen** (**[
 
 Wählen **Strg**-Klick oder **Im Dump zeigen** die Bytes aus, für die ein Name steht — einer globalen Variablen, eines Strings, einer GUID —, so erhält die Auswahl im Dump die gelbe Blase des aktuellen Suchtreffers, damit sie leicht zu finden ist; die Blase verschwindet, sobald sich die Auswahl bewegt. Ein Rechtsklick in den C-Code öffnet das eigene Menü des Bereichs: an einem Aufruf **Gehe zu Definition**, das wie ein Klick mit **Strg** die aufgerufene Funktion öffnet; auf einer globalen Variablen, einem String oder einer GUID **Im Dump zeigen**; und in jedem Fall **Kopieren**. Der Klick wählt den Namen oder das Wort unter dem Zeiger aus, und **Kopieren** kopiert es; ein bereits ausgewählter Text, auf den geklickt wird, bleibt ausgewählt und wird vollständig kopiert. Außerhalb eines Wortes öffnet sich kein Menü.
 
-Der Kopf über dem Code nennt die gezeigte Funktion mit dem Analysezeichen vor ihrem Namen. Der Name des Moduls und der Name der Funktion lassen sich markieren und kopieren. Der Zeiger über dem Zeichen nennt die Stufe und was fehlt, bei einer Bibliotheksfunktion die Angaben des Registers. Der eigene Name der Funktion in ihrer Signatur ist kein Link: Diese Funktion ist bereits geöffnet.
+Über der Liste links stehen das Modul und in Klammern die Revision seiner veröffentlichten Analyse — **(r14)**. Die Zeile darunter nennt die Analyse und die Ghidra-Version, mit der sie erstellt wurde. Der Kopf über dem Code nennt die gezeigte Funktion mit dem Analysezeichen vor ihrem Namen. Über dem Code steht vor dem Namen der gezeigten Funktion oder des gezeigten Eintrags seine Gruppe — `Fan › FanSet` — in jeder Anordnung, und die Ergebnisse einer Suche und von **Verwendungen anzeigen** nennen sie ebenso; der Hinweis über der Gruppe zeigt ihre Beschreibung. Der Name des Moduls und der Name der Funktion lassen sich markieren und kopieren. Der Zeiger über dem Zeichen nennt die Stufe und was fehlt, bei einer Bibliotheksfunktion die Angaben des Registers. Der eigene Name der Funktion in ihrer Signatur ist kein Link: Diese Funktion ist bereits geöffnet.
 
 Stimmen die Bytes des Moduls im Bereich nicht mehr mit den Bytes überein, aus denen die Analyse erstellt wurde, meldet eine Zeile unter dem Namen der Funktion **Das Modul hat sich nach dieser Analyse geändert.** Die Schaltfläche am rechten Ende der Leiste über den Bytes blendet die Bytes des Moduls aus und wieder ein.
 

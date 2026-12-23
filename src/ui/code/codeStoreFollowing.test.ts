@@ -27,6 +27,7 @@ import {
   workspaceStore,
 } from "@/state/workspaceStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
+import { recipeSummary } from "@/ui/code/CodePane";
 import { codeStoreChanged, paneFor } from "@/ui/code/CodeScreenView";
 import { CodeRevisionSeen, SeenRecord } from "@/ui/code/codeRevisionSeen";
 
@@ -317,6 +318,31 @@ describe("a Code panel following the store", () => {
     await codeStoreChanged(part);
     expect(paneState(part)?.code).toBe(shown);
     expect(pane.analysisProblem).toBeUndefined();
+  });
+
+  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnotherRecipeRedrawsTheSamePanel
+  // @upstream-differs the other recipe's analysis comes as the store's later reading of the module,
+  // which the panel follows (`storedReading`); upstream's test hands it to `redrawCode` directly
+  it("draws another recipe's analysis in the same panel", async () => {
+    const one = artifactData([["0x0", "first"]]);
+    const two = artifactData([["0x0", "second"]]);
+    const first = manifestOf(one, 1);
+    installCodeAnalyses(shell([first], [one]));
+    const { part, pane } = await openPanel(first, one);
+    const expanded = workspaceStore.getSnapshot().dock.expanded;
+    expect(pane.manifest.recipe.id).toBe("code-v2-ghidra-12.1.2");
+
+    const newer = manifestOf(two, 2, "code-v3-ghidra-12.2");
+    const second: AnalysisManifest = {
+      ...newer,
+      recipe: { id: "code-v3-ghidra-12.2", exporter: 3, ghidra: "12.2", script: "ExportCode.java" },
+    };
+    installCodeAnalyses(shell([first, second], [one, two]));
+    await codeStoreChanged(part);
+    expect(pane.manifest.recipe.id).toBe("code-v3-ghidra-12.2");
+    expect(recipeSummary(pane.manifest)).toBe("code-v3 · Ghidra 12.2");
+    expect(pane.selectedFunction?.name).toBe("second");
+    expect(workspaceStore.getSnapshot().dock.expanded).toBe(expanded);
   });
 
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen

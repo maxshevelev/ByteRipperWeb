@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
 import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
+import { type CodeNode, CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import {
   AnalysisManifest,
   AnalysisStats,
@@ -11,7 +12,7 @@ import {
 import { encodeUtf8 } from "@/core/text/utf";
 import { CodeReadinessDisplay } from "@/tools/codeReadinessDisplay";
 import { codeReadinessOf, codeReadinessWords } from "@/tools/toolRowMarks";
-import { headerMark, reviewDetail } from "@/ui/code/CodePane";
+import { headerGroup, headerMark, recipeSummary, reviewDetail } from "@/ui/code/CodePane";
 import { CodeNavigatorIcon } from "@/ui/code/codeNavigatorMarks";
 import { CodePaneController } from "@/ui/code/codePaneController";
 
@@ -151,5 +152,81 @@ describe("the function's mark in the header", () => {
     view.selectFunction(view.model.functions.findIndex((fn) => fn.name === "OwnWork"));
     expect(headerMark(view)?.marks).toEqual([CodeNavigatorIcon.function]);
     expect(headerMark(view)?.detail).toBe("Review: fully reviewed");
+  });
+});
+
+describe("the review's group in the header", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheHeaderNamesTheGroupBeforeTheName
+  it("names the group before the function or the node, its description on the pointer", () => {
+    const view = pane(
+      manifest(),
+      artifact([
+        { entry: "0x220", name: "FanSet", instructions: [] },
+        { entry: "0x300", name: "PowerOn", instructions: [] },
+      ])
+    );
+    const entry = view.model.functions[0]?.entry;
+    if (entry === undefined) throw new Error("no function");
+    // The index arrives while the function is on screen: the header takes the group then.
+    view.selectFunction(0);
+    expect(headerGroup(view)).toBeUndefined();
+    const grouped: CodeNode = {
+      kind: "constant",
+      name: "FAN_MODE",
+      c: "enum FAN_MODE { FanAuto = 0 };",
+      level: "full",
+      gaps: [],
+      address: undefined,
+      group: "Fan",
+    };
+    const loose: CodeNode = {
+      kind: "type",
+      name: "LOOSE_T",
+      c: "typedef int LOOSE_T;",
+      level: "full",
+      gaps: [],
+      address: undefined,
+    };
+    view.indexNowForTests(
+      CodeNodes.make([grouped, loose], new Set(), [
+        { name: "Fan", description: "The fan.", functions: [entry] },
+      ])
+    );
+    expect(headerGroup(view)).toEqual({ text: "Fan \u203A", words: "The fan." });
+    expect(view.groupName({ function: 0 })).toBe("Fan");
+    const at = (name: string) => view.state.nodes.nodes.findIndex((node) => node.name === name);
+    expect(view.groupName({ node: at("FAN_MODE") })).toBe("Fan");
+    expect(view.groupName({ node: at("LOOSE_T") })).toBeUndefined();
+    view.selectNode(at("FAN_MODE"));
+    expect(headerGroup(view)?.text).toBe("Fan \u203A");
+    view.selectNode(at("LOOSE_T"));
+    expect(headerGroup(view)).toBeUndefined();
+    view.selectFunction(1);
+    expect(headerGroup(view)).toBeUndefined();
+  });
+
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateGroupInHeader
+  it("says so when the review has not described the group", () => {
+    const view = pane(manifest(), artifact([{ entry: "0x220", name: "FanSet", instructions: [] }]));
+    const entry = view.model.functions[0]?.entry;
+    if (entry === undefined) throw new Error("no function");
+    view.selectFunction(0);
+    view.indexNowForTests(
+      CodeNodes.make([], new Set(), [{ name: "Power", description: "", functions: [entry] }])
+    );
+    expect(headerGroup(view)?.words).toBe("The review has not described this group.");
+  });
+});
+
+describe("the versions line", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheHeaderReadsModuleRevisionAndFunction
+  // @upstream-differs the line's words alone: its place and size are the stylesheet's
+  it("names the analysis and the Ghidra version it ran in", () => {
+    expect(recipeSummary(manifest())).toBe("code-v2 · Ghidra 12.1.2");
+    const plain = manifest();
+    expect(
+      recipeSummary({ ...plain, recipe: { ...plain.recipe, id: "custom", ghidra: undefined } })
+    ).toBe("custom");
+    expect(recipeSummary({ ...plain, recipe: { ...plain.recipe, ghidra: "" } })).toBe("code-v2");
   });
 });

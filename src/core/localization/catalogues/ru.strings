@@ -2512,3 +2512,6 @@
 "a register's bits are not all named" = "не все биты регистра названы";
 "A shared type: its library is not named yet" = "Общий тип: его библиотека ещё не названа";
 "Variables in no group." = "Переменные, не вошедшие ни в одну группу.";
+
+/* M14 8k2 (G141): the review's group before the function's name over the code; copied word for word from upstream. */
+"The review has not described this group." = "При разборе эта группа не описана.";
