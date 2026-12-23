@@ -691,7 +691,8 @@ export function CodePane({
                   : fn.name}
             </span>
           )}
-          <div className="code-mode">
+          {/* A node has only C: no switch while one is shown. */}
+          <div className="code-mode" hidden={controller.modeControlHidden}>
             {[false, true].map((showsC) => (
               <button
                 key={showsC ? "c" : "asm"}

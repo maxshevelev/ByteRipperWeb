@@ -17,18 +17,22 @@ import { encodeUtf8 } from "@/core/text/utf";
 import { openedCodeScreen, showsCode, storedReading } from "@/state/codeScreen";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { openCodePart } from "@/state/openLinkedPart";
+import { bringPane } from "@/state/workspace/paneTransfer";
 import {
   closePane,
   closePart,
   openEmptyInPane,
+  type PaneId,
   type PartId,
   paneState,
   setPaneCode,
   workspaceStore,
 } from "@/state/workspaceStore";
+import { CODE_RANGE_ZONE, clearZones, zonesFor } from "@/state/zoneStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { recipeSummary } from "@/ui/code/CodePane";
-import { codeStoreChanged, paneFor } from "@/ui/code/CodeScreenView";
+import { codeStoreChanged, joinScreenSeams, paneFor } from "@/ui/code/CodeScreenView";
+import type { CodePaneController } from "@/ui/code/codePaneController";
 import { CodeRevisionSeen, SeenRecord } from "@/ui/code/codeRevisionSeen";
 
 /**
@@ -187,6 +191,147 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
+
+describe("a Code panel carried into a slot of the window", () => {
+  /** An EC flash image: flat, its addresses its offsets. */
+  const FLASH = (() => {
+    const bytes = new Uint8Array(0x1000);
+    bytes[0] = 0x02;
+    bytes.fill(0xa5, 0x40, 0x46);
+    bytes[0x4a] = 0x5a;
+    bytes[0x4b] = 0x5a;
+    bytes[0x4c] = 0xaa;
+    bytes[0x4e] = 0x55;
+    bytes[0x4f] = 0x55;
+    return bytes;
+  })();
+  const DATA = JSON.stringify({
+    script_version: 13,
+    ghidra: "12.2",
+    program: { language: "NDS32:LE:32:default" },
+    blocks: [{ name: "flash", start: "0x0", end: "0xFFF", executable: true, initialized: true }],
+    functions: [
+      {
+        entry: "0x220",
+        name: "FanSet",
+        c: "void FanSet(void)\n{\n}\n",
+        instructions: [{ address: "0x220", bytes: "C3", text: "RET" }],
+      },
+      {
+        entry: "0x240",
+        name: "StepDelay",
+        c: "void StepDelay(void)\n{\n}\n",
+        instructions: [{ address: "0x240", bytes: "C3", text: "RET" }],
+      },
+    ],
+  });
+  const MANIFEST: AnalysisManifest = {
+    ...manifestOf(DATA, 24),
+    module: { sha256: SHA256Digest.of(FLASH), size: FLASH.length, name: "Ec", kind: "EC" },
+  };
+  const seamsOn = (pane: PaneId, selected: number[] = []) => ({
+    pane,
+    origin: undefined,
+    onSelectRange: (range: { readonly start: number }) => void selected.push(range.start),
+    onPointBytes: () => undefined,
+    onRevealRange: () => undefined,
+  });
+
+  // The screen keeps its pane, which is joined again to where it is shown: a function's zone and
+  // a selection go to the slot, not to the panel that closed.
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  // @web-only the panel's half: `CodeScreenView` joins the pane as it is drawn in the slot
+  /** A Code panel over the image in pane A, its pane drawn and its first function its zone. */
+  async function openFlashPanel() {
+    installCodeAnalyses(shell([MANIFEST], [DATA]));
+    openEmptyInPane("a", "ec.bin");
+    await paneState("a")?.document.insert(0, FLASH);
+    const part = await openCodePart({
+      parent: "a",
+      name: "Ec",
+      source: [0, FLASH.length],
+      manifest: MANIFEST,
+      artifact: CodeArtifact.fromData(encodeUtf8(DATA)),
+      codec: new ReadOnlyPartCodec(
+        FLASH,
+        LocalizedText.of("This cannot be put back"),
+        LocalizedText.of("A code analysis is a snapshot.")
+      ),
+    });
+    if (part === undefined) throw new Error("the Code panel should open");
+    const panel = paneState(part)?.code;
+    if (!showsCode(panel)) throw new Error("the panel should be Code");
+    const pane = paneFor(panel.screen, FLASH, seamsOn(part));
+    pane.selectFunction(0);
+    expect(zonesFor(part).focus, "the panel's own zone").toBe(CODE_RANGE_ZONE);
+    return { part: part as PartId, panel, pane };
+  }
+
+  /** The panel carried into pane B of this window, which makes it the tab's pane A. */
+  async function carried(part: PartId) {
+    await bringPane(undefined, part, "b", false);
+    const code = paneState("a")?.code;
+    if (!showsCode(code)) throw new Error("the slot should be Code");
+    return code.screen;
+  }
+
+  /** A function selected and an instruction chosen land on pane A, and nothing on the part. */
+  function landsOnTheSlot(pane: CodePaneController, part: PartId, selected: readonly number[]) {
+    pane.selectFunction(1);
+    expect(zonesFor("a").focus).toBe(CODE_RANGE_ZONE);
+    expect(zonesFor("a").zones[0]?.start).toBe(0x240);
+    expect(zonesFor(part).zones).toEqual([]);
+    pane.selectInstruction(0);
+    expect(selected).toEqual([0x220]);
+    clearZones("a");
+  }
+
+  // The screen keeps its pane, which is joined again to where it is shown: a function's zone and
+  // a selection go to the slot, not to the panel that closed.
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  // @web-only the panel's half: `CodeScreenView` joins the pane as it is drawn in the slot
+  it("sends its zone and its selections to the slot", async () => {
+    const { part, panel, pane } = await openFlashPanel();
+    const screen = await carried(part);
+    expect(screen).toBe(panel.screen);
+    const selected: number[] = [];
+    joinScreenSeams(pane, seamsOn("a", selected));
+    landsOnTheSlot(pane, part, selected);
+  });
+
+  // A new revision draws a new screen in the same pane; carried after it, the pane is still
+  // joined again to the slot.
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen
+  // @web-only the panel's half: `CodeScreenView` joins the pane as it is drawn in the slot
+  it("does so after a new revision too", async () => {
+    const { part, panel, pane } = await openFlashPanel();
+    const again = DATA.replace("StepDelay", "StepDelayed");
+    installCodeAnalyses(
+      shell(
+        [
+          {
+            ...manifestOf(again, 25),
+            module: MANIFEST.module,
+          },
+        ],
+        [again]
+      )
+    );
+    await codeStoreChanged(part);
+    const redrawn = paneState(part)?.code;
+    if (!showsCode(redrawn)) throw new Error("the panel should stay Code");
+    expect(redrawn.screen).not.toBe(panel.screen);
+
+    const screen = await carried(part);
+    const selected: number[] = [];
+    // As `CodeScreenView` draws the screen in the slot: the same pane, joined to it.
+    expect(paneFor(screen, FLASH, seamsOn("a", selected))).toBe(pane);
+    landsOnTheSlot(pane, part, selected);
+  });
+});
 
 describe("a Code panel following the store", () => {
   // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnOpenCodePanelFollowsARepublishedReading

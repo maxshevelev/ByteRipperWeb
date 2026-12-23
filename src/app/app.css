@@ -9104,6 +9104,11 @@ body[data-pulling-panel] * {
   overflow: hidden;
 }
 
+/* A node has only C: the switch is not shown while one is (`syncModeToSelection`). */
+.code-mode[hidden] {
+  display: none;
+}
+
 .code-order button,
 .code-mode button {
   border: 0;

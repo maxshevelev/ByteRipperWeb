@@ -40,3 +40,33 @@ describe("the marks over the code", () => {
     expect(title).toContain("min-width: 0;");
   });
 });
+
+/** Every rule of the stylesheet: its selectors, one by one, and its body. */
+function rules(): { selectors: string[]; body: string }[] {
+  const found: { selectors: string[]; body: string }[] = [];
+  const pattern = /(^|\n)([^{}@/][^{}]*?)\s*\{([^{}]*)\}/g;
+  for (let match = pattern.exec(stylesheet); match !== null; match = pattern.exec(stylesheet)) {
+    const selectors = (match[2] ?? "")
+      .split(",")
+      .map((each) => each.replace(/\/\*[\s\S]*?\*\//g, "").trim());
+    found.push({ selectors, body: match[3] ?? "" });
+  }
+  return found;
+}
+
+// A node shown has only C, so the ASM/C switch is hidden over it; the function list's order
+// buttons, styled with the switch's, stay where they are.
+// @web-only the stylesheet's half of `syncModeToSelection`; upstream hides an AppKit control
+describe("the ASM/C switch over a node", () => {
+  it("is hidden when `hidden`, and the order buttons never are", () => {
+    const all = rules();
+    const hidden = all.filter((rule) => rule.selectors.includes(".code-mode[hidden]"));
+    expect(hidden.length).toBe(1);
+    expect(hidden[0]?.selectors).toEqual([".code-mode[hidden]"]);
+    expect(hidden[0]?.body).toContain("display: none;");
+    for (const rule of all.filter((each) => each.selectors.includes(".code-order button"))) {
+      expect(rule.body).not.toContain("display: none");
+    }
+    expect(ruleBody(".code-order button,\n.code-mode button")).toContain("display: inline-flex;");
+  });
+});

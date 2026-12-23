@@ -206,7 +206,6 @@
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessoryGap": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.columnHeaderAtTop": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeWidth": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeEdge": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.clearCodeRange": "later — the code-analysis client, desktop shell only (G135–G144)"
+    "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeEdge": "later — the code-analysis client, desktop shell only (G135–G144)"
   }
 }

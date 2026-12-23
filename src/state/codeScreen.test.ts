@@ -23,6 +23,7 @@ import {
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { openCodePart } from "@/state/openLinkedPart";
 import type { KeptContentClient } from "@/state/sessions/keptContent";
+import { paneClosed, panesSwapped } from "@/state/toolController";
 import { adoptTaken, bringPane } from "@/state/workspace/paneTransfer";
 import { snapshotWorkspace } from "@/state/workspace/workspaceRecorder";
 import { restoreFrom } from "@/state/workspace/workspaceRestorer";
@@ -33,8 +34,16 @@ import {
   type PartId,
   paneState,
   setPaneCode,
+  swapPanes,
   workspaceStore,
 } from "@/state/workspaceStore";
+import {
+  CODE_RANGE_ZONE,
+  clearCodeRange,
+  clearZones,
+  publishZones,
+  zonesFor,
+} from "@/state/zoneStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 
 /**
@@ -433,5 +442,126 @@ describe("a Code panel's choices written down", () => {
     onCodeScreenPlace(code.screen, (location) => went.push(location));
     expect(await open()).toBe(part);
     expect(went).toEqual([at]);
+  });
+});
+
+describe("the code screen's zone", () => {
+  const codeZone = {
+    zones: [{ id: CODE_RANGE_ZONE, name: "entry", start: 0, end: 4 }],
+    focus: CODE_RANGE_ZONE,
+  };
+  const toolZone = {
+    zones: [{ id: "uefi.node", name: "Volume", start: 0, end: 4 }],
+    focus: "uefi.node",
+  };
+
+  // The zone goes with the panel, as upstream's `close` takes it before the dock lets the panel go.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.close
+  // @web-only the stores' half; upstream's is the window's
+  it("goes when the Code panel closes", async () => {
+    await dumpInA();
+    const part = await codePanel();
+    publishZones(part, codeZone);
+    expect(zonesFor(part).focus).toBe(CODE_RANGE_ZONE);
+    closePart(part);
+    expect(zonesFor(part).zones).toEqual([]);
+  });
+
+  // Another document in a pane that was a code screen ends the screen, and its zone with it; a
+  // tool's map is left alone.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.apply
+  // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.clearCodeRange
+  // @web-only the stores' half; upstream's is the window's
+  it("goes when the code screen's pane takes another document or closes, and a tool's stays", async () => {
+    await dumpInA();
+    const part = await codePanel();
+    const code = paneState(part)?.code;
+    setPaneCode("a", code);
+    publishZones("a", codeZone);
+    expect(zonesFor("a").focus).toBe(CODE_RANGE_ZONE);
+    openEmptyInPane("a", "other.bin");
+    expect(zonesFor("a").zones, "another document").toEqual([]);
+
+    await paneState("a")?.document.insert(0, PARENT);
+    setPaneCode("a", code);
+    publishZones("a", codeZone);
+    expect(zonesFor("a").focus).toBe(CODE_RANGE_ZONE);
+    closePane("a");
+    expect(zonesFor("a").zones, "the pane closed").toEqual([]);
+
+    await dumpInA();
+    setPaneCode("a", code);
+    publishZones("a", toolZone);
+    expect(zonesFor("a").focus).toBe("uefi.node");
+    openEmptyInPane("a", "again.bin");
+    expect(zonesFor("a").focus, "a tool's map is not the code screen's").toBe("uefi.node");
+    clearCodeRange("a");
+    expect(zonesFor("a").focus).toBe("uefi.node");
+  });
+
+  /** A code screen in pane A with its zone, and a second file in B. */
+  async function codeScreenBesideAFile() {
+    await dumpInA();
+    const code = paneState(await codePanel())?.code;
+    setPaneCode("a", code);
+    publishZones("a", codeZone);
+    openEmptyInPane("b", "second.bin");
+    await paneState("b")?.document.insert(0, PARENT);
+    return code;
+  }
+
+  // The panes change places, and the code screen's zone goes with its file, as upstream's lives in
+  // the file's `PaneViewModel`.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.swapPanes
+  // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.zones
+  // @web-only the stores' half; upstream's zones move with the object that holds them
+  it("goes with its file when the panes swap", async () => {
+    await codeScreenBesideAFile();
+    panesSwapped();
+    swapPanes();
+    expect(zonesFor("b").focus, "the code screen's file is in B").toBe(CODE_RANGE_ZONE);
+    expect(zonesFor("a").zones, "A holds the second file").toEqual([]);
+    clearZones("a");
+    clearZones("b");
+  });
+
+  // Pane A closed beside a second file: the second file moves into A, the code screen closes in
+  // B, and nothing of its zone is left on the file now in A — the shell's order for a close.
+  // @upstream ByteRipperApp/Window/WindowViewModel.swift#WindowViewModel.closePane
+  // @web-only the stores' half; upstream's zones move with the object that holds them
+  it("leaves nothing on the other file when its pane A closes", async () => {
+    await codeScreenBesideAFile();
+    panesSwapped();
+    swapPanes();
+    paneClosed("b");
+    closePane("b");
+    expect(paneState("a")?.name).toBe("second.bin");
+    expect(zonesFor("a").zones).toEqual([]);
+    expect(zonesFor("b").zones).toEqual([]);
+  });
+
+  // Two code screens swap their zones; a tool's map stays with its slot when no code screen's
+  // comes into it.
+  // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.zones
+  // @web-only the stores' half; a tool publishes and clears its zones by its own slot
+  it("swaps with another code screen's, and leaves a tool's where it is", async () => {
+    const code = await codeScreenBesideAFile();
+    setPaneCode("b", code);
+    const other = {
+      zones: [{ id: CODE_RANGE_ZONE, name: "other", start: 4, end: 8 }],
+      focus: CODE_RANGE_ZONE,
+    };
+    publishZones("b", other);
+    swapPanes();
+    expect(zonesFor("a").zones[0]?.name).toBe("other");
+    expect(zonesFor("b").zones[0]?.name).toBe("entry");
+
+    publishZones("a", toolZone);
+    publishZones("b", toolZone);
+    swapPanes();
+    expect(zonesFor("a").focus).toBe("uefi.node");
+    expect(zonesFor("b").focus).toBe("uefi.node");
+    clearZones("a");
+    clearZones("b");
   });
 });

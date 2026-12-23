@@ -72,6 +72,45 @@ export function clearZones(pane: PaneId): void {
 }
 
 /**
+ * The zone a code screen puts over the function it is showing. It is not a tool-module's zone:
+ * the code screen has no tool, and this one only marks where the code on screen lies.
+ *
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.codeRangeZoneID
+ */
+export const CODE_RANGE_ZONE = "code-screen.function";
+
+/**
+ * Takes the code screen's zone away when the screen is no longer showing these bytes. A
+ * tool-module's map is left alone.
+ *
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.clearCodeRange
+ */
+export function clearCodeRange(pane: PaneId): void {
+  if (zonesFor(pane).focus !== CODE_RANGE_ZONE) return;
+  clearZones(pane);
+}
+
+/**
+ * The two slots' files changed places: a code screen's zones go with its file, as upstream's live
+ * in the file's `PaneViewModel`. A tool's zones stay with the slot, whose tool publishes and
+ * clears them by its own slot. Where a code screen's zones arrive, they take the slot's map; where
+ * they left, the slot keeps no code zone of a file no longer in it.
+ *
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.zones
+ * @upstream-differs the zones are the slot's in a store keyed by pane, so the code screen's are
+ * carried across by hand
+ */
+export function swapCodeZones(): void {
+  const a = zonesFor("a");
+  const b = zonesFor("b");
+  const isCode = (map: ZoneMap) => map.focus === CODE_RANGE_ZONE;
+  const nextA = isCode(b) ? b : isCode(a) ? EMPTY_ZONES : a;
+  const nextB = isCode(a) ? a : isCode(b) ? EMPTY_ZONES : b;
+  if (nextA === a && nextB === b) return;
+  zoneStore.update((state) => ({ panes: { ...state.panes, a: nextA, b: nextB } }));
+}
+
+/**
  * @upstream ByteRipperApp/Tools/ToolController.swift#ToolController.zones
  * @upstream-differs the zones live in a store keyed by pane, not on the controller
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.zones

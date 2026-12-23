@@ -78,6 +78,7 @@ import {
 } from "@/state/settingsStore";
 import { createStore } from "@/state/store";
 import { groupActs } from "@/state/undoRouter";
+import { clearCodeRange, swapCodeZones } from "@/state/zoneStore";
 
 /**
  * The workspace: one per browser tab (D11), so this is a module-level store and
@@ -666,6 +667,17 @@ export function slotForNewFile(): SlotId {
 }
 
 /**
+ * A pane whose code screen ends — another document in it, or the pane closed — takes the screen's
+ * zone off the dump: the bytes it marked are no longer the code on screen.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.apply
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.close
+ */
+function endCodeScreen(pane: PaneId): void {
+  if (paneState(pane)?.code !== undefined) clearCodeRange(pane);
+}
+
+/**
  * Puts a file in a slot.
  *
  * The chunk cache is created here and belongs to this file alone: a cache is
@@ -688,6 +700,7 @@ export function openInPane(pane: SlotId, file: OpenedFile): void {
       { kind: "file", source: file.source, scratch: true },
       pane
     );
+    endCodeScreen(pane);
     // Where the reader is, in offsets. Loading another dump into a pane is
     // usually a way of looking at the same offsets in a different file, so the
     // caret comes over, clamped to what the new file has — and the viewport is
@@ -737,6 +750,7 @@ export function openInPane(pane: SlotId, file: OpenedFile): void {
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.close
  */
 export function closePane(pane: SlotId): void {
+  endCodeScreen(pane);
   forgetJoins(pane);
   clearSources(pane);
   workspaceStore.update((state) => ({
@@ -764,6 +778,8 @@ export function swapPanes(): void {
     // The files change sides, so the sizes they were given change with them.
     splitFraction: 1 - state.splitFraction,
   }));
+  // A code screen's zone is its file's, and changes sides with it.
+  swapCodeZones();
 }
 
 /**
@@ -1086,6 +1102,8 @@ export async function duplicatePane(from: SlotId): Promise<void> {
   // Never-saved content with nothing behind it to undo to — the state a join
   // leaves upstream, and what makes a close warn.
   await document.clearKeepingDirty();
+  // A code screen the copy goes over ends with it.
+  endCodeScreen(into);
 
   workspaceStore.update((state) => ({
     ...state,
@@ -1144,6 +1162,7 @@ export function copyName(name: string): string {
  */
 export function openEmptyInPane(pane: SlotId, name = "Untitled.bin"): void {
   const { document, typing } = makeDocument({ kind: "empty" }, pane);
+  endCodeScreen(pane);
   workspaceStore.update((state) => ({
     ...state,
     panes: {
@@ -1182,6 +1201,7 @@ export async function openKeptUntitledInPane(
   dirty: boolean
 ): Promise<void> {
   const { document, typing } = makeDocument({ kind: "file", source: bytes, scratch: false }, pane);
+  endCodeScreen(pane);
   // Work nobody saved, with no history to undo it by: what a join leaves a document in.
   if (dirty) await document.clearKeepingDirty();
   workspaceStore.update((state) => ({
@@ -1226,6 +1246,7 @@ export function adoptSessionInPane(
   }
 ): void {
   const { typing } = attachDocument(document, pane);
+  endCodeScreen(pane);
   workspaceStore.update((state) => ({
     ...state,
     panes: {
@@ -1601,6 +1622,7 @@ export function foldParts(): void {
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.close
  */
 export function closePart(pane: PartId): void {
+  endCodeScreen(pane);
   clearSources(pane);
   // The marks stay: they were never the part's. A panel reads the workspace's
   // list at the part's offsets (§20.7), so closing the panel closes a window

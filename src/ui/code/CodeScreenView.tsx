@@ -37,7 +37,7 @@ import {
   setPaneCode,
   surfaceOf,
 } from "@/state/workspaceStore";
-import { publishZones } from "@/state/zoneStore";
+import { CODE_RANGE_ZONE, clearCodeRange, publishZones } from "@/state/zoneStore";
 import { codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { codeImageModule } from "@/tools/uefi/uefiCodeOpening";
 import { CodePane } from "@/ui/code/CodePane";
@@ -50,13 +50,6 @@ import {
 } from "@/ui/code/codePaneController";
 import { CodeRevisionSeen } from "@/ui/code/codeRevisionSeen";
 import { revisionDescription, revisions } from "@/ui/code/codeStoreRevisions";
-
-/**
- * The zone a function's bytes make in the dump: the dump's main one.
- *
- * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.codeRangeZoneID
- */
-const CODE_RANGE_ZONE = "code-screen.function";
 
 /**
  * The pane each screen is drawn by, made once: a panel folded and raised again, or redrawn, finds
@@ -77,17 +70,58 @@ export interface ScreenSeams {
 }
 
 /**
- * The pane drawing `screen` over the module's `bytes`: made the first time, then the same one.
+ * The panel each pane is joined to now: what its selections and zones go to. A screen that moves
+ * — a Code panel carried into a slot of the window — keeps its pane, and the join is made again
+ * to where it is shown. Kept by the pane, which stays the same across a new reading drawn in it,
+ * where the screen does not.
+ */
+const joins = new WeakMap<CodePaneController, { current: ScreenSeams }>();
+
+/**
+ * Joins the pane drawing `screen` to the panel showing it now. A screen shown afresh in its new
+ * place then marks its function as that dump's zone, as one first drawn does.
+ *
+ * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+ * @upstream-differs the pane's callbacks read the join, which is replaced, where upstream sets
+ * the callbacks again: a controller's seams are given once, as it is made
+ */
+export function joinScreenSeams(pane: CodePaneController, seams: ScreenSeams): void {
+  const join = joins.get(pane);
+  // Every pane is made by `paneFor`, which joins it: a pane without a join is a bug, not a pane
+  // to leave where it was.
+  if (join === undefined) throw new Error("A code pane was made without its join.");
+  join.current = seams;
+}
+
+/**
+ * The pane drawing `screen` over the module's `bytes`: made the first time, then the same one,
+ * joined again to the panel showing it (`joinScreenSeams`).
  *
  * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#presentCodeScreen
  */
 export function paneFor(
   screen: CodeScreen,
   bytes: Uint8Array,
-  seams: ScreenSeams
+  given: ScreenSeams
 ): CodePaneController {
   const drawn = panes.get(screen);
-  if (drawn !== undefined) return drawn;
+  if (drawn !== undefined) {
+    joinScreenSeams(drawn, given);
+    return drawn;
+  }
+  const join = { current: given };
+  // What the pane asks goes to wherever the screen is shown now.
+  const seams = {
+    get pane() {
+      return join.current.pane;
+    },
+    get origin() {
+      return join.current.origin;
+    },
+    onSelectRange: (range: ModuleRange) => join.current.onSelectRange(range),
+    onPointBytes: (range: ModuleRange) => join.current.onPointBytes(range),
+    onRevealRange: (range: ModuleRange) => join.current.onRevealRange(range),
+  };
   // The pane, once made: a later reading drawn in it reads its functions from its own artifact.
   let made: CodePaneController | undefined;
   const pane = new CodePaneController(
@@ -116,11 +150,39 @@ export function paneFor(
         });
         seams.onRevealRange(range);
       },
+      // A type, a table, a constant or a group of variables shown takes the function's zone
+      // away; a tool-module's map is left alone.
+      // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+      clearFocus: () => clearCodeRange(seams.pane),
+      // A table's or a group of variables' bytes as the zones, each datum by its name; the first
+      // is the focused one, and the dump is brought to it.
+      // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.focusCodeRanges
+      // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+      focusRanges: (ranges) => {
+        const first = ranges[0];
+        if (first === undefined) return;
+        const zones = ranges.flatMap((each, index) =>
+          each.range.end <= each.range.start
+            ? []
+            : [
+                {
+                  id: index === 0 ? CODE_RANGE_ZONE : `${CODE_RANGE_ZONE}.${index}`,
+                  name: each.name,
+                  start: each.range.start,
+                  end: each.range.end,
+                },
+              ]
+        );
+        const focus = zones[0];
+        if (focus !== undefined) publishZones(seams.pane, { zones, focus: focus.id });
+        seams.onRevealRange(first.range);
+      },
     },
     screen.kept,
     { order: keptFunctionOrder(), onlyOpenWay: keptOnlyOpenWay() }
   );
   made = pane;
+  joins.set(pane, join);
   // A note on the code is the person's as one on the dump is: the same form, the same panel.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
   pane.onAnnotate = (location, name) => annotateCode(seams.pane, pane, location, name);
@@ -726,6 +788,14 @@ export function CodeScreenView({
       current = false;
     };
   }, [controller, read, size, screen, pane, origin, onSelectRange, onPointBytes, onRevealRange]);
+
+  // A screen shown on another pane than the one its pane was joined to — a Code panel carried into
+  // a slot of the window — is joined again to this one: its selections and zones go here.
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  useEffect(() => {
+    if (controller === undefined) return;
+    joinScreenSeams(controller, { pane, origin, onSelectRange, onPointBytes, onRevealRange });
+  }, [controller, pane, origin, onSelectRange, onPointBytes, onRevealRange]);
 
   // An annotation on code changed: the panel shows it, as upstream's window does on the agent
   // service's news.

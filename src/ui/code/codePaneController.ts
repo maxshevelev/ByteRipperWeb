@@ -12,6 +12,7 @@ import {
   explanationOfC,
   explanationOfConstant,
   explanationOfField,
+  explanationOfName,
   fieldAtC,
   widthOfType,
 } from "@/core/codeAnalysis/codeExplanation";
@@ -535,6 +536,8 @@ function tokensByLine(tokens: readonly CodeToken[], starts: readonly number[]): 
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onSelectRange
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onPointBytes
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onFocusRange
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onClearFocus
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onFocusRanges
  */
 export interface CodePaneSeams {
   /**
@@ -550,6 +553,18 @@ export interface CodePaneSeams {
   readonly pointBytes?: ((range: ModuleRange) => void) | undefined;
   /** A function's whole stored range, the dump's main zone, and the function's name. */
   readonly focusRange?: ((range: ModuleRange, name: string) => void) | undefined;
+  /**
+   * The function's zone taken away: a type, a table, a constant or a group of variables shown is
+   * not the function whose bytes the zone marks.
+   */
+  readonly clearFocus?: (() => void) | undefined;
+  /**
+   * A table or a group of variables shown: its bytes, each datum with its name, become the dump's
+   * zones in the function's place.
+   */
+  readonly focusRanges?:
+    | ((ranges: readonly { readonly range: ModuleRange; readonly name: string }[]) => void)
+    | undefined;
   /** The line at the top of the C on screen, counted from zero, when the C is shown. */
   readonly currentTopLine?: (() => number | undefined) | undefined;
 }
@@ -596,6 +611,18 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.showsDecompiledC
    */
   showsC = true;
+  /**
+   * The ASM/C switch is not shown: a node is on screen (`syncModeToSelection`).
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.syncModeToSelection
+   */
+  modeControlHidden = false;
+  /**
+   * The listing the reader chose, kept while a node is shown.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.modeBeforeNode
+   */
+  private modeBeforeNode: boolean | undefined;
   /**
    * The module's description, set as a document: what the book shows in place of the code.
    *
@@ -976,6 +1003,9 @@ export class CodePaneController {
     this.waitingForFunctions = [];
     this.leavingCMark = undefined;
     this.cSelection = undefined;
+    // Upstream's new pane for the reading has its switch shown and no listing kept for a node.
+    this.modeControlHidden = false;
+    this.modeBeforeNode = undefined;
     this.lastFlash = undefined;
     this.readingForInterfaces = false;
     // The revisions and what the code was compared with.
@@ -1158,6 +1188,27 @@ export class CodePaneController {
   modeChanged(showsC: boolean): void {
     this.opensOnDescription = false;
     this.showDecompiledC(showsC);
+  }
+
+  /**
+   * A type, a table, a constant or a group of variables has only C: while one is shown there is
+   * no ASM/C switch, and the C is on screen. Back on a function, the listing the reader had chosen
+   * returns.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.syncModeToSelection
+   */
+  // help: panel.code.nodes
+  private syncModeToSelection(): void {
+    const onNode = this.state.node !== undefined;
+    this.modeControlHidden = onNode;
+    if (onNode && !this.showsDescription && !this.showsC) {
+      this.modeBeforeNode = false;
+      this.showDecompiledC(true);
+    } else if (!onNode && this.modeBeforeNode !== undefined) {
+      const before = this.modeBeforeNode;
+      this.modeBeforeNode = undefined;
+      if (!this.showsDescription && this.showsC) this.showDecompiledC(before);
+    }
   }
 
   /**
@@ -2380,6 +2431,7 @@ export class CodePaneController {
     this.keepTopLine(previous, index);
     this.state.reveal(index);
     this.state.selectFunction(index);
+    this.syncModeToSelection();
     this.cSelection = undefined;
     this.arrive(index, previous);
     if (notify) this.focusFunction(index);
@@ -2454,6 +2506,7 @@ export class CodePaneController {
     const arriving = held.function;
     if (arriving !== previous) this.keepTopLine(previous, arriving);
     this.state.selectLine(line);
+    this.syncModeToSelection();
     if (arriving !== previous) this.cSelection = undefined;
     // A line of another function is that function arrived at: its own comparison, not the one of
     // the function left behind.
@@ -5913,9 +5966,56 @@ export class CodePaneController {
     this.state.selectNode(index);
     if (previous !== undefined && previous !== index) this.leaveNode(previous);
     this.noteNodeSeen(index);
+    this.syncModeToSelection();
+    const node = this.state.nodes.nodes[index];
+    const ranges = node === undefined ? [] : this.byteRanges(node);
+    if (ranges.length === 0) this.seams.clearFocus?.();
+    else this.seams.focusRanges?.(ranges);
     this.cSelection = undefined;
     this.currentOccurrence = undefined;
     this.changed();
+  }
+
+  /**
+   * The module's bytes a node stands for: a table's, or each variable's of a group, as wide as
+   * its type says — one byte where it does not. A type, an enumeration or a peripheral has none
+   * in the module.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.byteRanges
+   */
+  byteRanges(node: CodeNode): { range: ModuleRange; name: string }[] {
+    if (node.kind !== "constant" && node.kind !== "variable") return [];
+    const artifact = this.model.artifact;
+    const symbols = new Map<bigint, (typeof artifact.symbols)[number]>();
+    for (const symbol of artifact.symbols) {
+      if (!symbols.has(symbol.address.value)) symbols.set(symbol.address.value, symbol);
+    }
+    const addresses: CodeAddress[] = [];
+    if (node.kind === "constant") {
+      // A table is one datum; an enumeration has no address.
+      if (node.address === undefined) return [];
+      addresses.push(node.address);
+    } else {
+      // Each variable of the group is declared with `/* at 0x… */`.
+      const marker = "/* at 0x";
+      let at = node.c.indexOf(marker);
+      while (at >= 0) {
+        const from = at + marker.length;
+        const digits = /^[0-9A-Fa-f]*/.exec(node.c.slice(from))?.[0] ?? "";
+        if (digits !== "" && digits.length <= 16) {
+          addresses.push(new CodeAddress(BigInt(`0x${digits}`)));
+        }
+        at = node.c.indexOf(marker, from);
+      }
+    }
+    return addresses.flatMap((address) => {
+      const symbol = symbols.get(address.value);
+      if (symbol === undefined) return [];
+      const count =
+        (symbol.type === undefined ? undefined : CodeNodes.byteCount(symbol.type, artifact)) ?? 1;
+      const range = this.model.moduleRange(address, count);
+      return range === undefined ? [] : [{ range, name: symbol.name }];
+    });
   }
 
   /**
@@ -6350,11 +6450,45 @@ export class CodePaneController {
    * blocks the decompiler removed — opens what it stands for beside it, if the press was a click.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.explainC
-   * @upstream-differs a node's C is not drawn yet (G141), so only a function's names explain
-   * themselves
    */
   // help: panel.code.explain
   private explainC(character: number, token: CodeToken | undefined, press: CodePress): void {
+    // A node's C: its names explain themselves by what they say, not by a function's spans.
+    const shownNode = this.state.node;
+    if (shownNode !== undefined) {
+      if (token === undefined || !CodePaneController.explainedInC.has(token.kind)) return;
+      const range = { start: token.start, length: token.length };
+      const shown = this.cText();
+      const text = shown.kind === "code" ? shown.text : "";
+      if (range.start + range.length > text.length) return;
+      const explained = explanationOfName(
+        this.model,
+        text.slice(range.start, range.start + range.length),
+        token.kind,
+        token.link
+      );
+      if (explained === undefined) return;
+      // A variable of the group clicked: its bytes become the dump's focused zone, the group's
+      // others staying marked.
+      const subject = explained.subject;
+      const node = this.state.nodes.nodes[shownNode];
+      if (subject.kind === "global" && node !== undefined) {
+        const name = this.model.artifact.symbols.find(
+          (symbol) => symbol.address.value === subject.address.value
+        )?.name;
+        const ranges = this.byteRanges(node);
+        const at = ranges.findIndex((each) => each.name === name);
+        if (at >= 0) {
+          ranges.unshift(...ranges.splice(at, 1));
+          this.seams.focusRanges?.(ranges);
+        }
+      }
+      if (press.dragged) return;
+      this.showExplanation(explained, { side: "c", range });
+      this.explainedInC = range;
+      this.changed();
+      return;
+    }
     const index = this.state.function;
     if (index === undefined) return;
     // The function's own C begins past the annotations heading it.
@@ -6419,12 +6553,28 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.explainableInC
    * @upstream Packages/CodeView/Sources/CodeView/CodeHelpCursor.swift#CodeHelpCursor
    * @upstream Packages/CodeView/Sources/CodeView/CodeHelpCursor.swift#CodeHelpCursor.cursor
-   * @upstream-differs a node's C is not drawn yet (G141); the question-mark pointer over these
-   * names is the browser's own `cursor: help`, which upstream draws from the arrow
+   * @upstream-differs the question-mark pointer over these names is the browser's own
+   * `cursor: help`, which upstream draws from the arrow
    */
   explainableInC(): CRange[] {
-    const index = this.state.function;
     const shown = this.cText();
+    if (this.state.node !== undefined) {
+      if (shown.kind !== "code") return [];
+      const text = shown.text;
+      return shown.tokens.flatMap((token) =>
+        CodePaneController.explainedInC.has(token.kind) &&
+        token.start + token.length <= text.length &&
+        explanationOfName(
+          this.model,
+          text.slice(token.start, token.start + token.length),
+          token.kind,
+          token.link
+        ) !== undefined
+          ? [{ start: token.start, length: token.length }]
+          : []
+      );
+    }
+    const index = this.state.function;
     if (index === undefined || shown.kind !== "code") return [];
     const shift = shown.shift ?? 0;
     const ranges = shown.tokens.flatMap((token) =>
