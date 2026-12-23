@@ -7168,6 +7168,9 @@ button.uefi-title {
   width: 40em;
   max-width: 100%;
   min-height: 0;
+  /* Words longer than the window is tall scroll rather than being cut off. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.3em;
   font-size: var(--hex-font-size, 13px);
   font-weight: 400;

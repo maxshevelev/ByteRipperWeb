@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import stylesheet from "@/app/app.css?raw";
-import { holdHelpPopover, placeBeside } from "@/ui/help/HelpPopover";
+import { followSize, holdHelpPopover, placeBeside } from "@/ui/help/HelpPopover";
 import {
   HELP_POPOVER_MAX_BODY_HEIGHT,
   HELP_POPOVER_WIDTH,
@@ -19,6 +19,44 @@ function rule(selector: string): string {
   }
   throw new Error(`no rule for ${selector}`);
 }
+
+// A module's summary comes after its popover has opened: it is placed again as it grows, and a
+// text taller than the window scrolls.
+// @web-only `NSPopover` does both itself
+describe("a popover whose words come later", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is placed again when its size changes, until it closes", () => {
+    let resized: (() => void) | undefined;
+    const seen: unknown[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe(element: unknown) {
+          seen.push(element);
+        }
+        disconnect() {
+          resized = undefined;
+        }
+      }
+    );
+    const element = {} as Element;
+    const follow = vi.fn();
+    const settle = followSize(element, follow);
+    expect(seen).toEqual([element]);
+    resized?.();
+    expect(follow).toHaveBeenCalledTimes(1);
+    settle();
+    expect(resized).toBeUndefined();
+  });
+
+  it("scrolls what the window has no room for", () => {
+    expect(rule(".tool-panel-popover")).toMatch(/overflow-y:\s*auto/);
+  });
+});
 
 describe("HelpPopoverLayout", () => {
   // A note sits under the title, in the quiet colour and the popover's own

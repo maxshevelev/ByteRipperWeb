@@ -209,6 +209,7 @@ export function HelpPopover({
     // button scrolls or the window changes size.
     window.addEventListener("scroll", follow, true);
     window.addEventListener("resize", follow);
+    const settle = followSize(element, follow);
     const release = holdHelpPopover(
       document,
       // The button it hangs from is outside it: a press on it closes it, as any other does.
@@ -219,6 +220,7 @@ export function HelpPopover({
     return () => {
       window.removeEventListener("scroll", follow, true);
       window.removeEventListener("resize", follow);
+      settle();
       release();
     };
   }, [anchor, onClose, edge, keepsOn]);
@@ -244,6 +246,20 @@ export function HelpPopover({
       {children}
     </div>
   );
+}
+
+/**
+ * Calls `follow` when `element` changes size, until what it returns is called: a popover opened
+ * before its words are read — a module's summary — grows when they come, and is placed again,
+ * or it would go on growing past the window's bottom edge.
+ *
+ * @web-only AppKit places an `NSPopover` again itself when its content's size changes
+ */
+export function followSize(element: Element, follow: () => void): () => void {
+  if (typeof ResizeObserver === "undefined") return () => undefined;
+  const observer = new ResizeObserver(follow);
+  observer.observe(element);
+  return () => observer.disconnect();
 }
 
 /** Which side of its button a popover opens on (`HelpPopover.edge`). */
