@@ -875,7 +875,7 @@ function CodeNavigator({
       {controller.navigatorReadinessIsShown ? (
         <ReadinessStrip segments={readiness} />
       ) : (
-        <div className="code-readiness" data-hidden="" />
+        <div className="code-readiness" data-hidden={controller.showsNavigatorTab ? "tab" : ""} />
       )}
       {controller.showsSearchTab ? (
         <CodeSearchPanel controller={controller} version={version} />

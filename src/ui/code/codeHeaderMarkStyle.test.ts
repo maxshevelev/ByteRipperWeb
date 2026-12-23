@@ -92,6 +92,16 @@ describe("the weight of the page's type", () => {
 
 // @web-only the stylesheet's half of the switch over the navigator, an NSSegmentedControl upstream
 describe("the navigator's tabs", () => {
+  // @upstream Packages/CodeView/Sources/CodeView/CodeInterfacesPanel.swift#CodeInterfacesPanel
+  it("have what a tab found on a line 24 tall over its rule, 4 under the switch", () => {
+    expect(ruleBody(".code-lists")).toContain("margin: 6px 8px 4px;");
+    expect(ruleBody('.code-readiness[data-hidden="tab"]')).toContain("margin-bottom: 0;");
+    for (const line of [".code-interfaces-summary", ".code-search-summary"]) {
+      expect(ruleBody(line)).toContain("padding: 5px 8px;");
+      expect(ruleBody(line)).toContain("line-height: 14px;");
+    }
+  });
+
   it("stand in a column that narrows with the list, whatever is in it", () => {
     expect(ruleBody(".code-navigator")).toContain("grid-template-columns: minmax(0, 1fr);");
   });
@@ -131,7 +141,7 @@ function rules(): { selectors: string[]; body: string }[] {
 }
 
 // A node shown has only C, so the ASM/C switch is hidden over it; the function list's order
-// buttons, styled with the switch's, stay where they are.
+// buttons stay where they are.
 // @web-only the stylesheet's half of `syncModeToSelection`; upstream hides an AppKit control
 describe("the ASM/C switch over a node", () => {
   it("is hidden when `hidden`, and the order buttons never are", () => {
@@ -143,6 +153,8 @@ describe("the ASM/C switch over a node", () => {
     for (const rule of all.filter((each) => each.selectors.includes(".code-order button"))) {
       expect(rule.body).not.toContain("display: none");
     }
-    expect(ruleBody(".code-order button,\n.code-mode button")).toContain("display: inline-flex;");
+    for (const button of [".code-order button", ".code-mode button"]) {
+      expect(ruleBody(button)).toContain("display: inline-flex;");
+    }
   });
 });

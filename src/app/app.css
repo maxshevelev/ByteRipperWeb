@@ -8765,11 +8765,13 @@ body[data-pulling-panel] * {
   min-height: 0;
 }
 
+/* 5 over the words and 5 under them, on AppKit's 14-point line of its small type. */
 .code-interfaces-summary {
   padding: 5px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   font-size: 11px;
+  line-height: 14px;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -8803,7 +8805,9 @@ body[data-pulling-panel] * {
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  /* The panel's body text, at the code's size (`ToolPanelFont.body`). */
+  font-size: var(--code-body-size, 13px);
+  line-height: 1.25;
   text-align: left;
   cursor: default;
 }
@@ -9014,6 +9018,7 @@ body[data-pulling-panel] * {
   gap: 4px 10px;
   padding: 5px 8px;
   font-size: 11px;
+  line-height: 14px;
 }
 
 .code-search-place {
@@ -9031,7 +9036,9 @@ body[data-pulling-panel] * {
 }
 
 .code-search-summary {
-  min-height: 1.4em;
+  /* The line keeps its height with nothing to say yet: 14, its 5 and 5, and the two rules. */
+  min-height: 26px;
+  line-height: 14px;
   padding: 5px 8px;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
@@ -9079,8 +9086,15 @@ body[data-pulling-panel] * {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 6px;
+  /* The field's 22 with 6 over and under it (`navigatorBarRoom`). */
+  height: 34px;
+  padding: 0 6px 0 8px;
   border-top: 1px solid var(--border);
+}
+
+/* The field has the bar to itself: as far from its end as from its start. */
+.code-navigator-filter:only-child {
+  margin-right: 2px;
 }
 
 .code-navigator-filter {
@@ -9091,7 +9105,9 @@ body[data-pulling-panel] * {
 .code-lists {
   container-type: inline-size;
   display: flex;
-  margin: 6px;
+  /* AppKit's small control, 8 in from the panel's edges; what comes under it stands 4 below. */
+  height: 18px;
+  margin: 6px 8px 4px;
   border: 1px solid var(--border);
   border-radius: 5px;
   overflow: hidden;
@@ -9106,8 +9122,10 @@ body[data-pulling-panel] * {
   border: 0;
   background: none;
   color: var(--text-muted);
-  padding: 2px 4px;
+  padding: 0 4px;
+  font-family: inherit;
   font-size: 11px;
+  line-height: 16px;
 }
 
 /* The tabs of a module are all one width, a glyph's as a word's; a word longer than that keeps its
@@ -9146,16 +9164,28 @@ body[data-pulling-panel] * {
   stroke-linejoin: round;
 }
 
-/* A list with no rows says why, in the middle of where the rows would be. */
+/* A list with no rows says why, 16 under the switch, where the rows would start. */
 .code-navigator-empty {
-  align-self: center;
-  padding: 12px;
+  align-self: start;
+  padding: 8px 16px;
   color: var(--text-muted);
   font-size: var(--code-nav-size, 12.5px);
   text-align: center;
 }
 
-.code-order,
+/* Under a record's line, 12 below its words. */
+.code-records-legend + .code-navigator-empty {
+  padding-top: 6px;
+}
+
+/* The orders of the list: flat symbols kept apart, not one control, and the one in front in the
+   accent colour (`orderButtons`). */
+.code-order {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
 .code-mode {
   display: inline-flex;
   flex: none;
@@ -9169,24 +9199,38 @@ body[data-pulling-panel] * {
   display: none;
 }
 
-.code-order button,
+.code-order button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.code-order button[data-chosen] {
+  color: var(--accent);
+}
+
 .code-mode button {
   border: 0;
   background: none;
   color: var(--text-muted);
   padding: 2px 6px;
+  font-family: inherit;
   font-size: 11px;
   display: inline-flex;
   align-items: center;
 }
 
-.code-order button + button,
 .code-mode button + button {
   border-left: 1px solid var(--border);
 }
 
-/* The order and the side in front wear the accent. */
-.code-order button[data-chosen],
+/* The side in front wears the accent. */
 .code-mode button[data-chosen] {
   background: var(--accent);
   color: var(--accent-ink);
@@ -9883,7 +9927,7 @@ body[data-pulling-panel] * {
 .code-readiness {
   box-sizing: border-box;
   height: calc(var(--readiness-strip, 4px) + 2 * var(--readiness-padding, 3px));
-  margin: -2px 8px 4px;
+  margin: 0 8px 4px;
   padding: var(--readiness-padding, 3px) 0;
 }
 
@@ -9892,6 +9936,12 @@ body[data-pulling-panel] * {
 .code-readiness[data-hidden] {
   height: 0;
   padding: 0;
+}
+
+/* A tab over the lists — Search, Interfaces, a record — stands right under the switch, as if there
+   were no band at all (`searchPanel.topAnchor`). */
+.code-readiness[data-hidden="tab"] {
+  margin-bottom: 0;
 }
 
 .code-readiness-strip {
@@ -10002,7 +10052,9 @@ body[data-pulling-panel] * {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 1px 2px;
+  width: 24px;
+  height: 22px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--text-muted);
