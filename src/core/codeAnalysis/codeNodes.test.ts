@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { type CodeNode, CodeNodes, type ReadBytes } from "@/core/codeAnalysis/codeNodes";
 import { CodeUsageNames, CodeUsages } from "@/core/codeAnalysis/codeUsages";
+import { ArtifactStats } from "@/core/codeAnalysis/contentStore";
 import { ECFlashDataDecoder } from "@/core/codeAnalysis/ecFlashDataDecoder";
 import { fixtureBytes } from "@/core/testing/fixtureFile";
 
@@ -111,7 +112,10 @@ describe("the Code tab's nodes", () => {
     expect(node("EFI_PEI_SERVICES").library).toBe("edk2");
     expect(node("PEI_CORE_INSTANCE").library).toBeUndefined();
     expect(node("PEI_CORE_INSTANCE").unnamedLibrary).toBe(true);
-    expect(node("PEI_CORE_INSTANCE").level, "the module's own reading").toBe("decompiled");
+    expect(
+      node("PEI_CORE_INSTANCE").level,
+      "a shared type with no library named counts against the archive, not the module (§16.1 L4)"
+    ).toBe("library");
     expect(node("GPDRB_X").library).toBeUndefined();
     expect(node("GPDRB_X").unnamedLibrary).toBeUndefined();
     expect(node("_struct_1336").library, "its parent's C names it").toBe("edk2");
@@ -128,6 +132,57 @@ describe("the Code tab's nodes", () => {
     expect(node("EFI_PHYSICAL_ADDRESS").library, "a header's alias is a name the C uses").toBe(
       "edk2"
     );
+  });
+
+  // TOOL_CONTRACTS §16.1 L3, L4: a library type the module wrote counts for its level until
+  // complete; an own type withdrawn as a library's is short of full and says which type it is.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesTests.testALibraryTypeCountsForItsWriterAndAnInventedOneSaysWhatItIs
+  it("counts a library type for its writer, and an invented one says what it is", () => {
+    const written = String.raw`
+      {"name": "PEI_CORE_FV_HANDLE", "path": "/ByteRipper/PEI_CORE_FV_HANDLE", "kind": "typedef", "size": 8,
+       "shared": true, "library": "edk2", "written": true,
+       "c": "typedef struct _PEI_CORE_FV_HANDLE {\n    /* 0x00 */ UINT32 FvHeader; // the volume\n    /* 0x04 */ undefined4 field_0x4;\n} PEI_CORE_FV_HANDLE;"}`;
+    const held = String.raw`
+      {"name": "AMD_CPM_TABLE", "path": "/ByteRipper/AMD_CPM_TABLE", "kind": "typedef", "size": 8, "shared": true,
+       "library": "amd", "c": "typedef struct _AMD_CPM_TABLE {\n    /* 0x00 */ UINT32 Signature; // 'CPM'\n    /* 0x04 */ undefined4 field_0x4;\n} AMD_CPM_TABLE;"}`;
+    const invented = String.raw`
+      {"name": "PEI_CORE_FV_RECORD", "path": "/ByteRipper/PEI_CORE_FV_RECORD", "kind": "typedef", "size": 4,
+       "is": "PEI_CORE_FV_HANDLE",
+       "c": "typedef struct _PEI_CORE_FV_RECORD {\n    /* 0x00 */ UINT32 FvHeader; // the volume\n} PEI_CORE_FV_RECORD;"}`;
+    const nodes = CodeNodes.of(artifact("[]", `[${written}, ${held}, ${invented}]`));
+    const node = (name: string) => {
+      const found = nodes.nodes.find((each) => each.name === name);
+      if (found === undefined) throw new Error(`no node ${name}`);
+      return found;
+    };
+    expect(node("PEI_CORE_FV_HANDLE").library).toBe("edk2");
+    expect(node("PEI_CORE_FV_HANDLE").level, "its writer's review is charged with it").toBe(
+      "partial"
+    );
+    expect(node("PEI_CORE_FV_HANDLE").gaps).toEqual(["fieldNames"]);
+    expect(node("AMD_CPM_TABLE").level, "a holder is not charged with another's type").toBe(
+      "library"
+    );
+    expect(node("PEI_CORE_FV_RECORD").libraryType).toBe("PEI_CORE_FV_HANDLE");
+    expect(node("PEI_CORE_FV_RECORD").level, "unfinished, whatever its fields say").toBe("partial");
+  });
+
+  // §16.1 L4: a library's function type the C names — PeiCore's `PEICORE_ENTRY
+  // *ShadowedCoreEntry` — is listed with the library's types; an own one is the module's alias,
+  // as any other typedef of no structure.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesTests.testALibrarysFunctionTypeTheCNamesIsListed
+  it("lists a library's function type the C names", () => {
+    const held = `
+      {"name": "PEICORE_ENTRY", "path": "/functions/PEICORE_ENTRY", "kind": "function", "size": 0, "shared": true,
+       "library": "edk2", "c": "void PEICORE_ENTRY(EFI_SEC_PEI_HAND_OFF * SecCoreData);"}`;
+    const own = `
+      {"name": "PEICORE_FUNCTION_POINTER", "path": "/functions/PEICORE_FUNCTION_POINTER", "kind": "function", "size": 0,
+       "c": "void PEICORE_FUNCTION_POINTER(EFI_SEC_PEI_HAND_OFF * SecCoreData);"}`;
+    const nodes = CodeNodes.of(artifact("[]", `[${held}, ${own}]`));
+    const entry = nodes.nodes.find((each) => each.name === "PEICORE_ENTRY");
+    expect(entry?.library).toBe("edk2");
+    expect(entry?.level).toBe("library");
+    expect(nodes.nodes.find((each) => each.name === "PEICORE_FUNCTION_POINTER")).toBeUndefined();
   });
 
   // What the dump marks for a table or a variable: as many bytes as its type takes, a
@@ -253,12 +308,16 @@ describe("the review's groups", () => {
   const enumC = "typedef enum _FAN_MODE {\n    FanAuto = 0, // auto\n} FAN_MODE;";
 
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesGroupTests.artifact
-  const artifact = (symbols: [number, string][], groups = "[]", key = "groups") => {
+  const artifact = (symbols: [number, string][], groups = "[]", key = "groups") =>
+    CodeArtifact.fromData(json(symbols, groups, key));
+
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesGroupTests.json
+  const json = (symbols: [number, string][], groups = "[]", key = "groups") => {
     const list = symbols.map(
       ([at, name]) =>
         `{"address": "0x${at.toString(16)}", "name": "${name}", "type": "UINT32", "source": "USER_DEFINED", "comment": "about ${name}"}`
     );
-    return CodeArtifact.fromData(`
+    return `
       {"script_version": 14, "ghidra": "12.2",
        "blocks": [{"name": "ram", "start": "0x80000", "end": "0x82FFF", "executable": false, "initialized": false}],
        "strings": [],
@@ -266,8 +325,33 @@ describe("the review's groups", () => {
                      {"entry": "0x200", "name": "PowerOn", "external": false, "thunk": false, "callers": [], "callees": []}],
        "symbols": [${list.join(",")}],
        "types": [{"name": "FAN_MODE", "path": "/FAN_MODE", "kind": "enum", "size": 1, "c": ${JSON.stringify(enumC)}}],
-       "${key}": ${groups}}`);
+       "${key}": ${groups}}`;
   };
+
+  // What no group holds, as the navigator's Other lists it, with the variables of the rest one by
+  // one (ghidra-ec rule 9); the manifest counts them.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesGroupTests.testWhatNoGroupHoldsIsListed
+  it("lists what no group holds", () => {
+    const groups =
+      '[{"name": "Fan", "description": "", "functions": ["0x100"], "variables": ["0x801B8"], ' +
+      '"types": ["FAN_MODE"]}]';
+    const symbols: [number, string][] = [
+      [0x801b8, "gFanLevel"],
+      [0x801bc, "gPowerState"],
+    ];
+    expect(CodeNodes.of(artifact(symbols, groups)).ungrouped).toEqual([
+      "function PowerOn",
+      "variable gPowerState",
+    ]);
+    expect(CodeNodes.of(artifact(symbols)).ungrouped).toEqual([
+      "enum FAN_MODE",
+      "function FanSet",
+      "function PowerOn",
+      "variable gFanLevel",
+      "variable gPowerState",
+    ]);
+    expect(ArtifactStats.count(new TextEncoder().encode(json(symbols, groups))).ungrouped).toBe(2);
+  });
 
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesGroupTests.testNamesInCommonMakeNoGroup
   it("makes no group of names in common", () => {
@@ -321,6 +405,23 @@ describe("the review's groups", () => {
     const nodes = CodeNodes.of(artifact([[0x801b8, "gFanLevel"]], groups));
     expect(nodes.nodes.find((node) => node.name === "FAN_MODE")?.group).toBe("Fan");
     expect(nodes.groups.map((group) => group.name)).toEqual(["Fan"]);
+  });
+
+  // A group that lists the typedef of an enum the artifact holds only by its tag (NM-E681's
+  // `BATT_CMD_NM_E681`, base `_BATT_CMD_NM_E681`) holds the tag: neither is in Other.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesGroupTests.testATagWhoseTypedefTheGroupListsIsInTheGroup
+  it("puts a tag whose typedef the group lists in the group", () => {
+    const tagged = "enum _BATT_CMD {\n    BattCmdMode = 3, // BatteryMode\n};";
+    const text = json(
+      [[0x801b8, "gFanLevel"]],
+      '[{"name": "Battery", "description": "", "types": ["BATT_CMD"], "variables": ["0x801B8"], "functions": ["0x100", "0x200"]}]'
+    ).replace(
+      '"types": [{"name": "FAN_MODE"',
+      `"types": [{"name": "_BATT_CMD", "path": "/_BATT_CMD", "kind": "enum", "size": 1, "c": ${JSON.stringify(tagged)}}, {"name": "FAN_MODE"`
+    );
+    const nodes = CodeNodes.of(CodeArtifact.fromData(text));
+    expect(nodes.nodes.find((node) => node.name === "_BATT_CMD")?.group).toBe("Battery");
+    expect(nodes.ungrouped).toEqual(["enum FAN_MODE"]);
   });
 
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesGroupTests.testAGroupOfFunctionsAloneIsListed

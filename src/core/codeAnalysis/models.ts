@@ -13,7 +13,11 @@ import {
   readString,
 } from "@/core/codeAnalysis/json";
 import { ModuleInterfaces } from "@/core/codeAnalysis/moduleInterfaces";
-import { analysisProfileOf, RecordsGate } from "@/core/codeAnalysis/moduleRecords";
+import {
+  analysisProfileNamed,
+  analysisProfileOf,
+  RecordsGate,
+} from "@/core/codeAnalysis/moduleRecords";
 import { storeCodec } from "@/core/codeAnalysis/storeCodec";
 import { encodeUtf8 } from "@/core/text/utf";
 
@@ -552,6 +556,14 @@ export interface AnalysisStats {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#AnalysisStats.reviewLevels
    */
   readonly reviewLevels?: Readonly<Record<string, number>> | undefined;
+  /**
+   * How many of the module's functions, globals, types and enums no group of the review holds
+   * (`CodeNodes.ungrouped`): an EC review is not complete while any is (ghidra-ec rule 9).
+   * Undefined in a manifest written before it was counted, which `recount-stats` fills.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#AnalysisStats.ungrouped
+   */
+  readonly ungrouped?: number | undefined;
 }
 
 /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#AnalysisStats */
@@ -577,6 +589,7 @@ export const AnalysisStats = {
       postCodeWrites: c.decode("post_code_writes", readInt),
       statusCodeCandidates: c.decode("status_code_candidates", readInt),
       reviewLevels: c.decodeIfPresent("review_levels", readDictionary(readInt)),
+      ungrouped: c.decodeIfPresent("ungrouped", readInt),
     };
   }) as Read<AnalysisStats>,
 
@@ -588,6 +601,7 @@ export const AnalysisStats = {
       post_code_writes: stats.postCodeWrites,
       status_code_candidates: stats.statusCodeCandidates,
       review_levels: stats.reviewLevels,
+      ungrouped: stats.ungrouped,
     };
   },
 };
@@ -1022,6 +1036,16 @@ export const AnalysisManifest = {
     const short = Object.entries(levels).some(
       ([level, count]) => count > 0 && !reviewProgressDone.has(level)
     );
+    // ghidra-ec rule 9: what no group holds keeps an EC review short. A manifest that never
+    // counted it is judged without it until `recount-stats` counts it.
+    const ungrouped = manifest.stats.ungrouped;
+    if (
+      analysisProfileNamed(reading)?.skill === "ghidra-ec" &&
+      ungrouped !== undefined &&
+      ungrouped > 0
+    ) {
+      return ReviewProgress.partial;
+    }
     return short ? ReviewProgress.partial : ReviewProgress.complete;
   },
 };

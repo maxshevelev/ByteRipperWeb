@@ -159,6 +159,13 @@ export interface CodeNode {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.Node.unnamedLibrary
    */
   unnamedLibrary?: boolean | undefined;
+  /**
+   * The library's type an own type was withdrawn as (§16.1 L3): the node is short of full for it.
+   * A field, not a `Gap`, so an app that does not know it still reads the node.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.Node.libraryType
+   */
+  libraryType?: string | undefined;
 }
 
 /**
@@ -199,6 +206,18 @@ export interface CodeNodes {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.registerNames
    */
   readonly registerNames: ReadonlySet<string>;
+  /**
+   * What no group of the review holds, as the code navigator's Other lists it, plus the variables
+   * of the rest's node one by one: the module's own functions (stubs included; library links and
+   * bodiless ones are no group's), RAM globals, types and enums. ghidra-ec rule 9 holds an EC
+   * review short of complete while any is left (`ReviewProgress`). Each is `kind name`:
+   * `function Foo`, `variable gBar`, `type T`, `enum E`. Undefined in nodes an index kept before
+   * it was written (nodes text 7): not known, never none. Rule 9 decides from the artifact's
+   * stats, not from an index.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeNodes.swift#CodeNodes.ungrouped
+   */
+  readonly ungrouped: readonly string[] | undefined;
 }
 
 /** A named field of a structure's C: its name, its type, and whether a comment explains it. */
@@ -305,9 +324,10 @@ export const CodeNodes = {
   make(
     nodes: readonly CodeNode[],
     registerNames: ReadonlySet<string>,
-    groups: readonly CodeNodeGroup[] = []
+    groups: readonly CodeNodeGroup[] = [],
+    ungrouped: readonly string[] | undefined = []
   ): CodeNodes {
-    return { nodes, registerNames, groups };
+    return { nodes, registerNames, groups, ungrouped };
   },
 
   /**
@@ -429,12 +449,15 @@ export const CodeNodes = {
         if (!type.shared && type.path?.startsWith("/ProcessorBind.h/")) continue;
         // A library's older revision says which, above its C.
         const revision = CodeNodes.revision(type);
+        // One this module wrote counts against its review until it is complete; any other is no
+        // module's to review (§16.1 L4).
+        const written = type.shared && type.written && level !== "library";
         nodes.push({
           kind: constant ? "constant" : "type",
           name: type.name,
           c: revision === undefined ? type.c : `/* ${library}, revision ${revision} */\n${type.c}`,
-          level: "library",
-          gaps: [],
+          level: written ? level : "library",
+          gaps: written ? gaps : [],
           address: undefined,
           library,
         });
@@ -442,21 +465,41 @@ export const CodeNodes = {
       }
       // A base type (`UINT32`, `BOOLEAN`) is nobody's to review.
       if (level === "library" && !type.shared) continue;
-      // Ghidra names an enum by its tag (`_EFLASH_DATA_ADDR`), and the typedef that names it
-      // stands for it here.
-      const tag = CodeNodes.tag(type.c);
-      const group =
-        typeGroups.get(type.name) ?? (tag === undefined ? undefined : typeGroups.get(tag));
-      nodes.push({
+      // A shared type no agent named the library of counts against the archive, not this
+      // module: listed, marked, and not counted (L4).
+      let node: CodeNode = {
         kind: constant ? "constant" : "type",
         name: type.name,
         c: type.c,
-        level,
-        gaps,
+        level: type.shared ? "library" : level,
+        gaps: type.shared ? [] : gaps,
         address: undefined,
-        group,
         ...(type.shared ? { unnamedLibrary: true } : {}),
-      });
+      };
+      // An own type withdrawn as a library's is unfinished, whatever its fields say, until what
+      // uses it takes the library's (L3).
+      const real = type.isLibraryType;
+      if (real !== undefined && !type.shared) {
+        node = {
+          kind: node.kind,
+          name: node.name,
+          c: node.c,
+          level: level === "full" ? "partial" : level,
+          gaps,
+          address: undefined,
+          libraryType: real,
+        };
+      }
+      // Ghidra names an enum by its tag (`_EFLASH_DATA_ADDR`), and the typedef that names it
+      // stands for it here. A group may list the typedef the artifact does not carry
+      // (`BATT_CMD_NM_E681`, whose base is the tag the C prints): the tag is in that group.
+      const tag = CodeNodes.tag(type.c);
+      const untagged = type.name.slice(1);
+      node.group =
+        typeGroups.get(type.name) ??
+        (tag === undefined ? undefined : typeGroups.get(tag)) ??
+        (type.name.startsWith("_") && !byName.has(untagged) ? typeGroups.get(untagged) : undefined);
+      nodes.push(node);
     }
     const functionEntries = new Set(artifact.functions.map((fn) => fn.entry.value));
     const names = new Map<bigint, string>();
@@ -545,7 +588,44 @@ export const CodeNodes = {
         group.description === undefined || group.description === "" ? undefined : group.description;
       listed.push({ name: group.name, description, functions: entries });
     }
-    return { nodes: sorted, registerNames, groups: listed };
+    const groupedEntries = new Set(
+      artifact.groups.flatMap((group) => group.functions.map((address) => address.value))
+    );
+    const ungrouped = artifact.functions
+      .filter(
+        (fn) =>
+          fn.registryNumber === undefined &&
+          fn.reviewLevel !== "no_body" &&
+          !fn.external &&
+          !groupedEntries.has(fn.entry.value)
+      )
+      .map((fn) => `function ${fn.name}`);
+    ungrouped.push(
+      ...variables
+        .filter((node) => node.address === undefined || !addressGroups.has(node.address.value))
+        .map((node) => `variable ${node.name}`)
+    );
+    ungrouped.push(
+      ...nodes
+        .filter(
+          (node) =>
+            (node.kind === "type" || node.kind === "constant") &&
+            node.group === undefined &&
+            node.library === undefined &&
+            node.unnamedLibrary !== true
+        )
+        .map(
+          (node) =>
+            (node.kind === "type" ? "type " : node.address === undefined ? "enum " : "table ") +
+            node.name
+        )
+    );
+    return {
+      nodes: sorted,
+      registerNames,
+      groups: listed,
+      ungrouped: ungrouped.sort(compareStrings),
+    };
   },
 
   /**
@@ -563,7 +643,9 @@ export const CodeNodes = {
     }
     const seen = new Set<string>();
     return types.filter((type) => {
-      if (type.kind === "function") return false;
+      // A function type is the module's alias of a prototype, as a typedef of no structure is; a
+      // library's one the C names is listed with its types (§16.1 L4).
+      if (type.kind === "function" && !type.shared) return false;
       if (
         (type.kind === "struct" || type.kind === "union" || type.kind === "enum") &&
         named.has(type.name)
@@ -1231,6 +1313,7 @@ export const CodeNodes = {
         group: node.group,
         library: node.library,
         unnamedLibrary: node.unnamedLibrary,
+        libraryType: node.libraryType,
       })),
       groups: nodes.groups.map((group) => ({
         name: group.name,
@@ -1238,6 +1321,7 @@ export const CodeNodes = {
         functions: group.functions.map((address) => address.encode()),
       })),
       registerNames: [...nodes.registerNames].sort(compareStrings),
+      ungrouped: nodes.ungrouped === undefined ? undefined : [...nodes.ungrouped],
     };
   },
 
@@ -1248,6 +1332,7 @@ export const CodeNodes = {
       nodes: c.decode("nodes", readArray(readNode)),
       groups: c.decode("groups", readArray(readGroup)),
       registerNames: new Set(c.decode("registerNames", readArray(readString))),
+      ungrouped: c.decodeIfPresent("ungrouped", readArray(readString)),
     };
   }) as Read<CodeNodes>,
 };
@@ -1278,6 +1363,7 @@ const readNode: Read<CodeNode> = (value, path) => {
     group: c.decodeIfPresent("group", readString),
     library: c.decodeIfPresent("library", readString),
     unnamedLibrary: c.decodeIfPresent("unnamedLibrary", readBool),
+    libraryType: c.decodeIfPresent("libraryType", readString),
   };
 };
 

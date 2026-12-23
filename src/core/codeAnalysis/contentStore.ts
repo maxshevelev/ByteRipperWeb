@@ -247,7 +247,24 @@ export const ArtifactStats = {
       postCodeWrites: list(root.post_codes).length,
       statusCodeCandidates: list(root.status_code_calls).length,
       reviewLevels: Object.keys(levels).length === 0 ? undefined : levels,
+      ungrouped: ArtifactStats.ungrouped(data)?.length,
     });
+  },
+
+  /**
+   * What no group holds (`CodeNodes.ungrouped`); undefined for bytes that are no artifact this
+   * build reads.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ArtifactStats.ungrouped
+   */
+  ungrouped(data: Uint8Array): readonly string[] | undefined {
+    let artifact: CodeArtifact;
+    try {
+      artifact = CodeArtifact.fromData(data);
+    } catch {
+      return undefined;
+    }
+    return CodeNodes.of(artifact).ungrouped ?? [];
   },
 };
 
@@ -1717,7 +1734,7 @@ export class ContentStore {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+CodeIndex.swift#ContentStore.codeIndexNodes
    */
   async codeIndexNodes(record: CodeIndexRecordValue): Promise<CodeIndexNodes> {
-    const nodes = await this.readIndexObject(record.nodes, CodeIndexNodes.decode);
+    const nodes = await this.readIndexObject(record.nodes, CodeIndexNodes.decode, "CodeIndexNodes");
     for (const version of [nodes.version, nodes.usages.version]) {
       if (version !== CodeIndexRecord.currentVersion) {
         throw new CodeAnalysisError({
@@ -1743,7 +1760,7 @@ export class ContentStore {
     await this.fetchParts(lacking);
     const parts = new Map<string, CodeUsagePart>();
     for (const name of unique.values()) {
-      const part = await this.readIndexObject(name, CodeUsagePart.decode);
+      const part = await this.readIndexObject(name, CodeUsagePart.decode, "Part");
       if (part.version !== CodeIndexRecord.currentVersion) {
         throw new CodeAnalysisError({
           kind: "indexVersion",
@@ -1775,15 +1792,25 @@ export class ContentStore {
     return { nodes: nodes.nodes, usages };
   }
 
-  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+CodeIndex.swift#ContentStore.readIndexObject */
-  private async readIndexObject<T>(name: SHA256Digest, read: Read<T>): Promise<T> {
+  /**
+   * An index object, read as `read` decodes it; `kind` is the name Swift's `\(T.self)` gives the
+   * type, which a TypeScript type does not carry at run time.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+CodeIndex.swift#ContentStore.readIndexObject
+   */
+  private async readIndexObject<T>(name: SHA256Digest, read: Read<T>, kind: string): Promise<T> {
     if (!(await this.hasObject(name))) await this.fetchParts([name]);
     const data = await this.object(name);
     try {
       return read(readJSON(data), "$");
     } catch (error) {
-      if (error instanceof CodeAnalysisError) throw error;
-      throw new CodeAnalysisError({ kind: "objectCorrupt", text: name.hex });
+      // `object` checked the hash: the bytes are the object's, and are no JSON of this kind.
+      throw new CodeAnalysisError({
+        kind: "objectUnreadable",
+        text: name.hex,
+        type: kind,
+        reason: error instanceof DecodingError ? error.message : errorText(error),
+      });
     }
   }
 

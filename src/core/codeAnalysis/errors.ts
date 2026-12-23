@@ -17,6 +17,16 @@ export type CodeAnalysisErrorCase =
   | { readonly kind: "invalidRecipe"; readonly text: string }
   | { readonly kind: "objectMissing"; readonly text: string }
   | { readonly kind: "objectCorrupt"; readonly text: string }
+  /**
+   * An object whose bytes match its name and do not decode as what it was read for: the object,
+   * the kind, the decoder's reason.
+   */
+  | {
+      readonly kind: "objectUnreadable";
+      readonly text: string;
+      readonly type: string;
+      readonly reason: string;
+    }
   | { readonly kind: "analysisMissing"; readonly text: string }
   | { readonly kind: "analysisMismatch"; readonly text: string }
   | { readonly kind: "bundleInvalid"; readonly text: string }
@@ -47,6 +57,8 @@ export class CodeAnalysisError extends Error {
         return `object ${reason.text} is missing`;
       case "objectCorrupt":
         return `object ${reason.text} does not match its hash`;
+      case "objectUnreadable":
+        return `object ${reason.text} cannot be read as ${reason.type}: ${reason.reason}`;
       case "analysisMissing":
         return `no analysis for ${reason.text}`;
       case "analysisMismatch":

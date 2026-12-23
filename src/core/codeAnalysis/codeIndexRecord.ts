@@ -93,12 +93,23 @@ export const CodeIndexRecord = {
   currentVersion: 4,
 
   /**
-   * What the nodes' own C looks like. Raised when `CodeNodes` writes the same node otherwise.
+   * What the nodes' own C looks like. Raised when `CodeNodes` writes the same node otherwise: a
+   * store that makes indexes makes them again, and a reader of any build shows what it is given.
    * 1: an array in a constant is its elements, not one number.
+   * 2: a single structure datum prints a field on each line.
+   * 3: a library's types are nodes of their library (TOOL_CONTRACTS §16.1 L4).
+   * 4: a header's scalar (`UINT32`, `BOOLEAN`) is no node.
+   * 5: a header's alias of a scalar (`EFI_PHYSICAL_ADDRESS`) is one again.
+   * 6: a library type the module wrote counts for its level, one with no library named does not,
+   *    and an own type withdrawn as a library's says which (TOOL_CONTRACTS §16.1 L3, L4).
+   * 7: a library's function type the C names is a node, and a function-pointer typedef a
+   *    structure's field is declared with comes with the structure.
+   * 8: the nodes say what no group holds (`ungrouped`); kept nodes of 7 have none, and read it
+   *    as not known.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+CodeIndex.swift#CodeIndexRecord.currentNodesText
    */
-  currentNodesText: 1,
+  currentNodesText: 8,
 
   /**
    * Every object the record names.

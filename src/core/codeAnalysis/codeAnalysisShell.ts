@@ -386,11 +386,15 @@ export function analysisLoadProblem(error: unknown): string | undefined {
 const noCopy = (): RequestRefused =>
   new RequestRefused(L("No analyses have been copied to this PC yet."));
 
-/** The store's refusals whose words name a digest or a version, never a file. */
+/**
+ * The store's refusals whose words name a digest, a version or what its text did not decode as,
+ * never a file.
+ */
 const PLAIN_KINDS: ReadonlySet<string> = new Set([
   "invalidDigest",
   "objectMissing",
   "objectCorrupt",
+  "objectUnreadable",
   "analysisMissing",
   "indexVersion",
 ]);

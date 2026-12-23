@@ -318,6 +318,9 @@ export function nodeDetail(node: CodeNode): string {
   if (node.unnamedLibrary === true) {
     review += `\n${L("A shared type: its library is not named yet")}`;
   }
+  if (node.libraryType !== undefined) {
+    review += `\n${L("It is the library's %1$@: retype what uses it", node.libraryType)}`;
+  }
   const grouping = groupingDetail(node);
   return grouping === undefined ? review : `${grouping}\n${review}`;
 }

@@ -5,7 +5,7 @@ import type { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { swiftJSONString } from "@/core/codeAnalysis/json";
 import { type AnalysisRecipe, type ModuleIdentity, SHA256Digest } from "@/core/codeAnalysis/models";
-import { MemoryStoreFiles } from "@/core/codeAnalysis/storeFiles";
+import { joinPath, MemoryStoreFiles } from "@/core/codeAnalysis/storeFiles";
 import {
   digestOf,
   memoryStore,
@@ -183,6 +183,63 @@ describe("ContentStore+CodeIndex", () => {
       index: async () => data,
     };
     expect(await mirror.codeIndex(digest, module)).toEqual(earlier);
+  });
+
+  // Nodes an index kept before `ungrouped` was written (nodes text 7) are still read: what no
+  // group holds is then not known (undefined), never an empty list — ghidra-ec rule 9 decides
+  // from the artifact, not from here. The store makes such an index again with the list.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ContentStoreCodeIndexTests.swift#ContentStoreCodeIndexTests.testNodesKeptWithoutUngroupedAreReadAsNotKnownAndMadeAgain
+  // @upstream-differs read through a mirror, and made again by the server's stand-in: making the
+  // index is the server's
+  it("reads nodes kept without ungrouped as not known, and takes them made again", async () => {
+    const files = new MemoryStoreFiles();
+    const server = await memoryStore("/server", files);
+    const digest = await recorded(server, artifact());
+    const made = await writeCodeIndex(server, digest, module);
+    const mirror = await mirrorOf(server, files);
+    const current = await mirror.codeIndexNodes(await mirror.codeIndex(digest, module));
+    expect(current.nodes.ungrouped).toBeDefined();
+
+    // The nodes object as -187 wrote it: no `ungrouped`.
+    const object = JSON.parse(decodeUtf8(await server.object(made.nodes)));
+    delete object.nodes.ungrouped;
+    const old = await server.putObject(sortedJSON(object));
+    const earlier = { ...made, nodes: old, nodesText: 7 };
+    const path = joinPath(server.indexesURL, "artifacts", `${digest.hex}.json`);
+    await server.atomicWrite(sortedJSON(CodeIndexRecord.encode(earlier)), path);
+    const kept = await mirror.codeIndex(digest, module);
+    expect(kept).toEqual(earlier);
+    expect((await mirror.codeIndexNodes(kept)).nodes.ungrouped, "not known, not empty").toBe(
+      undefined
+    );
+
+    await writeCodeIndex(server, digest, module);
+    const again = await mirror.codeIndex(digest, module);
+    expect(again.nodesText).toBe(CodeIndexRecord.currentNodesText);
+    expect((await mirror.codeIndexNodes(again)).nodes.ungrouped, "made again with it").toEqual(
+      current.nodes.ungrouped
+    );
+  });
+
+  // An index object that is no JSON of its kind is said to be so, with the reason, and not called
+  // a hash mismatch.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ContentStoreCodeIndexTests.swift#ContentStoreCodeIndexTests.testAnIndexObjectThatDoesNotDecodeSaysWhy
+  // @upstream-differs the server's record is written by its stand-in
+  it("says why an index object does not decode", async () => {
+    const server = await memoryStore("/server");
+    const digest = await recorded(server, artifact());
+    const made = await writeCodeIndex(server, digest, module);
+    const junk = await server.putObject(encodeUtf8('{"nodes":{}}'));
+    const broken = { ...made, nodes: junk };
+    await expect(server.codeIndexNodes(broken)).rejects.toSatisfy((error) => {
+      const text = String(error);
+      return (
+        error instanceof CodeAnalysisError &&
+        !text.includes("does not match its hash") &&
+        text.includes(junk.hex) &&
+        text.includes("cannot be read")
+      );
+    });
   });
 
   // @web-only a store with no source answers the record it kept, and makes none

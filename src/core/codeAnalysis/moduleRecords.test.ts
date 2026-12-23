@@ -141,7 +141,11 @@ describe("a review's records", () => {
 
 describe("an EC review's progress", () => {
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleRecordsTests.swift#ModuleRecordsTests.manifest
-  const manifest = (levels: Record<string, number>, reading: AnalysisReading): AnalysisManifest => {
+  const manifest = (
+    levels: Record<string, number>,
+    reading: AnalysisReading,
+    ungrouped?: number
+  ): AnalysisManifest => {
     const bytes = encodeUtf8("module");
     return {
       schema: 1,
@@ -155,10 +159,39 @@ describe("an EC review's progress", () => {
       artifact: { sha256: SHA256Digest.of(bytes), size: 1, mediaType: "application/json" },
       source: {},
       analyzedAt: "2026-11-27T00:00:00Z",
-      stats: AnalysisStats.make({ reviewLevels: levels }),
+      stats: AnalysisStats.make({ reviewLevels: levels, ungrouped }),
       reading,
     };
   };
+
+  // ghidra-ec rule 9: an EC review is not complete while a function, a global, a type or an enum
+  // is in no group. A UEFI module's groups are not counted, and a manifest that never counted
+  // them is judged as before.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleRecordsTests.swift#ModuleRecordsTests.testAnECReviewWithSomethingInNoGroupIsPartial
+  it("is partial with something in no group", () => {
+    const all: Record<string, string> = Object.fromEntries(
+      AnalysisProfile.ecIteNds32.records.map((record) => [record.id, "complete"])
+    );
+    const ec: AnalysisReading = {
+      rev: 2,
+      description: digest,
+      profile: "ec-ite-nds32@3",
+      records: all,
+    };
+    const progress = (reading: AnalysisReading, ungrouped: number | undefined) =>
+      AnalysisManifest.reviewProgress(manifest({ full: 3 }, reading, ungrouped));
+    expect(progress(ec, 0)).toBe(ReviewProgress.complete);
+    expect(progress(ec, 2)).toBe(ReviewProgress.partial);
+    expect(progress(ec, undefined), "not counted yet").toBe(ReviewProgress.complete);
+    const uefi: AnalysisReading = {
+      rev: 2,
+      description: digest,
+      interfaces: { installs: [], locates: [], notifies: [] },
+    };
+    expect(progress(uefi, 5), "a UEFI review's groups are its own choice").toBe(
+      ReviewProgress.complete
+    );
+  });
 
   // An EC review needs no interfaces, and every gated record complete or none.
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleRecordsTests.swift#ModuleRecordsTests.testAnECReviewIsCompleteOnlyWithEveryRecordAnswered

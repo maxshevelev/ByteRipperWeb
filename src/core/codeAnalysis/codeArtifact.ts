@@ -599,6 +599,20 @@ export interface CodeTypeDefinition {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.TypeDefinition.library
    */
   readonly library?: string | undefined;
+  /**
+   * A shared type this module wrote the archive's version of: it counts against this review until
+   * complete (§16.1 L4).
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.TypeDefinition.written
+   */
+  readonly written: boolean;
+  /**
+   * The library's type an own type was withdrawn as (§16.1 L3): this review's unfinished work
+   * until what uses it is retyped.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.TypeDefinition.isLibraryType
+   */
+  readonly isLibraryType?: string | undefined;
 }
 
 const readTypeDefinition: Read<CodeTypeDefinition> = (value, path) => {
@@ -612,6 +626,8 @@ const readTypeDefinition: Read<CodeTypeDefinition> = (value, path) => {
     c: c.decode("c", readString),
     shared: c.decodeIfPresent("shared", readBool) ?? false,
     library: c.decodeIfPresent("library", readString),
+    written: c.decodeIfPresent("written", readBool) ?? false,
+    isLibraryType: c.decodeIfPresent("is", readString),
   };
 };
 

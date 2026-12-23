@@ -2511,6 +2511,7 @@
 "unnamed registers" = "регистры без имени";
 "a register's bits are not all named" = "не все биты регистра названы";
 "A shared type: its library is not named yet" = "Общий тип: его библиотека ещё не названа";
+"It is the library's %1$@: retype what uses it" = "Совпадает с библиотечным типом %1$@: замените им этот тип везде, где он используется";
 "Variables in no group." = "Переменные, не вошедшие ни в одну группу.";
 
 /* M14 8k2 (G141): the review's group before the function's name over the code; copied word for word from upstream. */

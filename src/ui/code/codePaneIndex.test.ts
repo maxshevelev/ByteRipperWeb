@@ -236,6 +236,20 @@ describe("the code index", () => {
     );
   });
 
+  // @web-only the shell says what a page may be told; upstream's panel reads the store itself
+  it("says why an object of the index does not decode, and nothing of a copy", () => {
+    expect(
+      indexProblemWords(
+        new CodeAnalysisError({
+          kind: "objectUnreadable",
+          text: "ab",
+          type: "CodeIndexNodes",
+          reason: "why",
+        })
+      )
+    ).toBe("The code index could not be read: object ab cannot be read as CodeIndexNodes: why");
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneIndexTests.swift#CodePaneIndexTests.testAnIndexThatFailedIsReadWhenTheServerAnswers
   it("reads an index that failed when the server answers, and keeps one taken in", async () => {
     const artifact = indexArtifact();

@@ -2511,6 +2511,7 @@
 "unnamed registers" = "регістри без імені";
 "a register's bits are not all named" = "не всі біти регістра мають імена";
 "A shared type: its library is not named yet" = "Спільний тип: його бібліотеку ще не названо";
+"It is the library's %1$@: retype what uses it" = "Збігається з бібліотечним типом %1$@: замініть ним цей тип усюди, де його використано";
 "Variables in no group." = "Змінні, що не увійшли до жодної групи.";
 
 /* M14 8k2 (G141): the review's group before the function's name over the code; copied word for word from upstream. */
