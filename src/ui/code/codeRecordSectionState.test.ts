@@ -813,6 +813,49 @@ describe("a record section's places", () => {
     expect(state.recordID).toBe("gpio");
     expect(selectedLine(state)).toBe("GPB4  LED");
   });
+
+  // The GPIO link of a pin's popover names the pin alone (`GPA3`); the row it opens is keyed
+  // `pin GPA3`.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testAPinOpensItsGPIORowByItsValue
+  it("opens a pin's GPIO row by its value", () => {
+    const gpio = panel(
+      {
+        gpio: {
+          status: "complete",
+          rows: [
+            {
+              pin: "GPJ5",
+              direction: "in",
+              function: "Lid switch.",
+              group: "input",
+              confidence: "established",
+            },
+            { pin: "GPA3", direction: "out", function: "Power LED.", confidence: "established" },
+          ],
+        },
+      },
+      "gpio"
+    );
+    gpio.open("gpio", "GPA3");
+    expect(selectedLine(gpio)).toBe("GPA3  Power LED");
+    gpio.open("gpio", "pin GPJ5");
+    // The key's text still opens it.
+    expect(selectedLine(gpio)).toBe("GPJ5  Lid switch");
+  });
+
+  // Between two revisions the rows are let go before the new ones are read: the row the reader
+  // had is chosen again when they come.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeRecordSectionViewTests.swift#CodeRecordSectionViewTests.testARevisionWhoseRowsComeLaterKeepsTheSelectedRow
+  it("keeps the selected row across a revision whose rows come later", () => {
+    const object = { ec_ram: ram };
+    const state = panel(object, "ec_ram");
+    select(state, "0x10  Power state");
+    state.setRecords(undefined, undefined, profile);
+    // The new revision's rows are not read yet.
+    expect(state.tableRows.length).toBe(0);
+    state.setRecords(records(object), undefined, profile);
+    expect(selectedLine(state)).toBe("0x10  Power state");
+  });
 });
 
 describe("a record section's legend and filter", () => {

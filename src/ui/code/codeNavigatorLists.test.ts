@@ -368,6 +368,7 @@ describe("the navigator's tabs in the pane", () => {
     expect(open).toBeTypeOf("function");
     open?.("GPF0");
     expect(view.shownRecordSection).toBe("gpio");
+    expect(view.recordPanel.selected).toBe(row);
     expect(
       view.explanationPin({ ...explained, pin: "GPF1" } as unknown as CodeExplanation)
     ).toBeUndefined();

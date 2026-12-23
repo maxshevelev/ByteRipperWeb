@@ -285,7 +285,11 @@ export class CodeRecordSectionState {
    * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.rememberPlace
    */
   private rememberPlace(): void {
-    if (this.recordID === undefined || this.record === undefined) return;
+    // A record with no rows on screen has no place to give: between two revisions the rows are let
+    // go before the new ones are read, and noting that empty list would lose the row the reader had.
+    if (this.recordID === undefined || this.record === undefined || this.allRows.length === 0) {
+      return;
+    }
     const selected = this.selectedRow;
     const key = selected === undefined ? undefined : this.section.keyText(selected);
     this.places.set(this.recordID, { key, scroll: this.scrollTop });
@@ -1265,12 +1269,19 @@ export class CodeRecordSectionState {
   }
 
   /**
-   * Opens record `id` at the row whose key is `key`.
+   * Opens record `id` at the row whose key is `key` — the key's text (`pin GPF0`), or a value of
+   * one of its key columns (`GPF0`).
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.open
    */
   open(id: string, key: string): void {
-    this.showRef(id, key);
+    const record = this.profile?.records.find((each) => each.id === id);
+    const row = this.records.get(id)?.rows.find((each) => this.keyMatches(each, key, id));
+    if (record !== undefined && row !== undefined) {
+      this.showRef(id, ModuleRecords.rowKey(row, record.key));
+    } else {
+      this.showRef(id, key);
+    }
   }
 
   /** @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.showRef */

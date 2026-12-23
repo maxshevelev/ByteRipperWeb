@@ -594,6 +594,32 @@ describe("the diff's place, its names and its fields", () => {
     expect(view.diffView.shownText).toContain("void Short(void)");
   });
 
+  // A line of another function — a link, Back, a search's line — is that function arrived at: its
+  // own code, not the comparison of the function left behind.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testALineOfAnotherFunctionLeavesTheComparisonBehind
+  it("leaves the comparison behind on a line of another function", () => {
+    const now = forLines("void Long(void)\n{\n  A();\n}\n", "void Short(void)\n{\n  B();\n}\n");
+    // Short differs in that revision too, but the reader compared Long alone: Short is read as it
+    // is.
+    const then = forLines(
+      "void Long(void)\n{\n  Old();\n}\n",
+      "void Short(void)\n{\n  OldB();\n}\n"
+    );
+    const view = pane(now);
+    view.selectFunction(0);
+    view.setComparisonRevision(54, then, true);
+    expect(view.showsRevisionDiff).toBe(true);
+    const line = view.model.lines.findIndex((each) => each.function === 1);
+    expect(line).toBeGreaterThanOrEqual(0);
+    view.selectInstruction(line);
+    expect(view.state.function).toBe(1);
+    // Short has no comparison of its own.
+    expect(view.showsRevisionDiff).toBe(false);
+    view.selectInstruction(view.model.lines.findIndex((each) => each.function === 0));
+    // Back at Long, its own comparison.
+    expect(view.showsRevisionDiff).toBe(true);
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAComparisonOpensAtTheLineTheCodeWasLeftAt
   it("opens a comparison at the line the code was left at", () => {
     const view = pane(current());

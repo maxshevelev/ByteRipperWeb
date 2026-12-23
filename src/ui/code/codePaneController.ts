@@ -2390,6 +2390,20 @@ export class CodePaneController {
     this.state.reveal(index);
     this.state.selectFunction(index);
     this.cSelection = undefined;
+    this.arrive(index, previous);
+    if (notify) this.focusFunction(index);
+    this.readSelectedFunction();
+    this.changed();
+  }
+
+  /**
+   * What arriving at function `index` from `previous` changes, however the reader got there — the
+   * list, a link, Back, a search's line: the marks seen, and the comparison the function itself is
+   * shown with.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.arrive
+   */
+  private arrive(index: number, previous: number | undefined): void {
     this.noteSeen(index);
     // Arriving at a function a revision changed does not take its New mark: the reader sees which
     // function changed while reading it, and the mark goes when they move on to another one.
@@ -2407,9 +2421,6 @@ export class CodePaneController {
     // revision, so the reader sees the change the mark is about even after further revisions have
     // arrived. What the function was left compared with comes back with it.
     this.applyOpenComparison(index);
-    if (notify) this.focusFunction(index);
-    this.readSelectedFunction();
-    this.changed();
   }
 
   /**
@@ -2442,11 +2453,15 @@ export class CodePaneController {
   private select(line: number): void {
     const held = this.model.lines[line];
     if (held === undefined) return;
-    this.keepTopLine(this.state.function, held.function);
-    this.state.reveal(held.function);
-    const moved = this.state.function !== held.function;
+    const previous = this.state.function;
+    const arriving = held.function;
+    if (arriving !== previous) this.keepTopLine(previous, arriving);
+    this.state.reveal(arriving);
     this.state.selectLine(line);
-    if (moved) this.cSelection = undefined;
+    if (arriving !== previous) this.cSelection = undefined;
+    // A line of another function is that function arrived at: its own comparison, not the one of
+    // the function left behind.
+    if (arriving !== previous && this.state.function === arriving) this.arrive(arriving, previous);
     this.readSelectedFunction();
     this.changed();
   }
@@ -3035,6 +3050,12 @@ export class CodePaneController {
     return fn === undefined ? undefined : this.topLines[fn.entry.description];
   }
 
+  /**
+   * The function being left keeps the line it was read at; the one arrived at is read from its
+   * own.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Revision.swift#CodePaneView.keepTopLine
+   */
   private keepTopLine(previous: number | undefined, next: number): void {
     if (previous === undefined || previous === next || this.model.isPending(previous)) return;
     const fn = this.model.functions[previous];
@@ -6571,8 +6592,6 @@ export class CodePaneController {
    * of that pin, when the review has one.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.showExplanation
-   * @upstream-differs the row is opened by the bare pin name, as upstream does: the GPIO tab is
-   * shown, though no row is selected, since a row's key reads `pin GPF0`
    */
   explanationPin(
     explanation: CodeExplanation,
