@@ -8413,8 +8413,11 @@ body[data-pulling-panel] * {
   padding: 0;
 }
 
+/* The tree itself takes the keyboard, and as the lists do it says so by its selection's colour: a
+   ring round it showed as one line under its last row, its other sides cut off by the scroller. */
 .code-nav-tree {
   padding: 4px 0;
+  outline: none;
 }
 
 /* A row of the inset list: the selection is the system's rounded block, clear of the panel's

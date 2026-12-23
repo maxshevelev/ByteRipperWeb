@@ -127,6 +127,13 @@ describe("the New badge", () => {
   });
 });
 
+// @web-only a browser rings what holds the focus; an outline view's selection says it upstream
+describe("a tree of the navigator that holds the keyboard", () => {
+  it("has no ring of its own", () => {
+    expect(stylesheet).toContain("\n.code-nav-tree {\n  padding: 4px 0;\n  outline: none;\n}");
+  });
+});
+
 // The badge row takes the field's place, and the places' line keeps its room though it is hidden.
 // @web-only the stylesheet's half of `CodeSearchPanel.buildUsageRow`
 describe("the usages over the search tab's tree", () => {
