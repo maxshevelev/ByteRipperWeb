@@ -321,9 +321,11 @@ export function CodeNavigatorCell({ cell }: { readonly cell: NavigatorCellModel 
       <span className="code-nav-node">
         {cell.mark === undefined ? null : <CodeNavigatorMark mark={cell.mark} />}
         <span className="code-nav-text">{cell.text}</span>
+        {/* At the row's trailing edge, and part of what a selected node is marked over.
+            @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.nodeFrame */}
+        {cell.badge === undefined ? null : <span className="code-nav-badge">{cell.badge}</span>}
       </span>
       {cell.accessory}
-      {cell.badge === undefined ? null : <span className="code-nav-badge">{cell.badge}</span>}
     </span>
   );
 }

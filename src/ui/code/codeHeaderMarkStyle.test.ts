@@ -90,6 +90,19 @@ describe("the weight of the page's type", () => {
   });
 });
 
+// New as upstream's `PartBadgeView` draws it: the word in the accent on a wash of it, no line round
+// it, at the row's trailing edge.
+// @web-only the stylesheet's half of `CodeNavigatorCell.showsBadge`
+describe("the New badge", () => {
+  it("is a washed capsule at the row's end", () => {
+    const badge = ruleBody(".code-nav-badge");
+    expect(badge).toContain("background: color-mix(in srgb, currentColor 25%, transparent);");
+    expect(badge).not.toContain("border:");
+    expect(ruleBody(".code-nav-node:has(> .code-nav-badge)")).toContain("flex: 1 1 auto;");
+    expect(ruleBody(".code-nav-cell")).toContain("flex: 1 1 auto;");
+  });
+});
+
 /** Every rule of the stylesheet: its selectors, one by one, and its body. */
 function rules(): { selectors: string[]; body: string }[] {
   const found: { selectors: string[]; body: string }[] = [];

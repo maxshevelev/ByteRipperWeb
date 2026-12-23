@@ -8375,6 +8375,7 @@ body[data-pulling-panel] * {
 }
 
 .code-navigator :is(.code-nav-table, .code-nav-tree-scroll):focus-within {
+  --nav-badge-ink: var(--selection-strong-text);
   --nav-selection: var(--selection-strong);
   --nav-selection-ink: var(--selection-strong-text);
 }
@@ -8447,6 +8448,7 @@ body[data-pulling-panel] * {
 /* A row's cell (`CodeNavigatorCell`): the indent, the chevron, the mark, the words, what comes
    after them, and the capsule at the end. */
 .code-nav-cell {
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   min-width: 0;
@@ -8554,16 +8556,34 @@ body[data-pulling-panel] * {
 .code-nav-badge {
   flex: none;
   margin-left: auto;
-  padding: 0 5px;
-  border: 1px solid currentColor;
-  border-radius: 7px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 25%, transparent);
   color: var(--accent);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 9px;
   font-weight: 600;
+  line-height: 12px;
 }
 
+/* A row with a badge gives its name the whole width, less the 4 before the badge, which ends 4
+   short of the row's edge whatever the name's length (`fieldToBadge`). */
+.code-nav-node:has(> .code-nav-badge) {
+  flex: 1 1 auto;
+  margin-right: -3px;
+}
+
+.code-nav-node:has(> .code-nav-badge) > .code-nav-text {
+  margin-right: 4px;
+}
+
+/* On the accent's fill the word and its wash take the selection's ink (`drawBadge`). */
 .code-nav-row[data-selected] .code-nav-badge {
-  color: inherit;
+  color: var(--nav-badge-ink, var(--accent));
+}
+
+.code-nav-table[data-selection="node"] .code-nav-row[data-selected] .code-nav-badge {
+  color: var(--accent);
 }
 
 /* The header of a table with columns: the panel's own, the titles in its grey, a hairline under
@@ -9185,7 +9205,7 @@ body[data-pulling-panel] * {
 
 .code-new-mark-badge {
   margin-left: 0;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .code-new-mark-words {
