@@ -620,6 +620,31 @@ describe("the diff's place, its names and its fields", () => {
     expect(view.showsRevisionDiff).toBe(true);
   });
 
+  // A list's row (a POST or status code) opens a line of another function as a link does: that
+  // function's own comparison, the list still in front.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testASiteOfAnotherFunctionLeavesTheComparisonBehind
+  it("leaves the comparison behind at a site of another function, the list still in front", () => {
+    const now = forLines("void Long(void)\n{\n  A();\n}\n", "void Short(void)\n{\n  B();\n}\n");
+    const then = forLines(
+      "void Long(void)\n{\n  Old();\n}\n",
+      "void Short(void)\n{\n  OldB();\n}\n"
+    );
+    const view = pane(now);
+    view.selectFunction(0);
+    view.setComparisonRevision(54, then, true);
+    expect(view.showsRevisionDiff).toBe(true);
+    view.selectList("postCodes");
+    const line = view.model.lines.findIndex((each) => each.function === 1);
+    const held = view.model.lines[line];
+    if (held === undefined) throw new Error("no line of Short");
+    view.showSite(held.instruction.address);
+    expect(view.state.function).toBe(1);
+    // Short has no comparison of its own.
+    expect(view.showsRevisionDiff).toBe(false);
+    // The list stays in front.
+    expect(view.state.list).toBe("postCodes");
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAComparisonOpensAtTheLineTheCodeWasLeftAt
   it("opens a comparison at the line the code was left at", () => {
     const view = pane(current());

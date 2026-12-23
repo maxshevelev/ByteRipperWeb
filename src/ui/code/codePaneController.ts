@@ -1964,12 +1964,7 @@ export class CodePaneController {
       return;
     }
     if (!this.showsC) this.showDecompiledC(true);
-    this.jump(false, () => {
-      const moved = this.model.lines[line]?.function !== this.state.function;
-      this.state.selectLine(line);
-      if (moved) this.cSelection = undefined;
-      this.readSelectedFunction();
-    });
+    this.jump(false, () => this.select(line, false));
     // A comparison on screen in place of the C: the statement is selected and flashed in the
     // current revision's side of it.
     this.refreshDiffVisibility();
@@ -2109,13 +2104,9 @@ export class CodePaneController {
       if (range !== undefined) this.seams.selectRange?.(range);
       return;
     }
-    // The list in front stays: the line is chosen without revealing its function in Functions.
-    this.jump(false, () => {
-      const moved = this.model.lines[line]?.function !== this.state.function;
-      this.state.selectLine(line);
-      if (moved) this.cSelection = undefined;
-      this.readSelectedFunction();
-    });
+    // A list's row (a POST or status code) names a line of any function: that function is
+    // arrived at, with the list kept in front.
+    this.jump(false, () => this.select(line, false));
     const site = this.selectedFunction?.cSites.find((each) => each.address.equals(address));
     if (site !== undefined) {
       this.cSelection = { start: site.start + this.cShift, length: site.length };
@@ -2446,17 +2437,22 @@ export class CodePaneController {
   }
 
   /**
-   * Shows the function holding `line` and selects that instruction.
+   * Shows the function holding `line` and selects that instruction. `revealing: false` keeps the
+   * navigator as it is — a list in front stays in front — but the function is arrived at all the
+   * same.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.select
    */
-  private select(line: number): void {
+  private select(line: number, revealing = true): void {
     const held = this.model.lines[line];
     if (held === undefined) return;
+    if (revealing) {
+      this.chosenHeading = undefined;
+      this.state.reveal(held.function);
+    }
     const previous = this.state.function;
     const arriving = held.function;
     if (arriving !== previous) this.keepTopLine(previous, arriving);
-    this.state.reveal(arriving);
     this.state.selectLine(line);
     if (arriving !== previous) this.cSelection = undefined;
     // A line of another function is that function arrived at: its own comparison, not the one of

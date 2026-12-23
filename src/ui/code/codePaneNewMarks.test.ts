@@ -310,6 +310,31 @@ describe("a revision's New marks", () => {
   });
 });
 
+describe("a list's row arriving at another function", () => {
+  // @web-only upstream's arrive reloads the function table when the function left had a New mark
+  // (3353d9c4's review): here the row chosen in POST or Status is the controller's `listRow`, which
+  // arriving does not touch
+  it("keeps the POST row chosen while the New mark of the function left is taken", () => {
+    const functions = (long: string) => [
+      fn("0x100", "Long", `void Long(void)\n{\n  ${long}();\n}\n`),
+      fn("0x200", "Short", "void Short(void)\n{\n  B();\n}\n"),
+    ];
+    const posts = {
+      post_codes: [{ address: "0x200", function: "0x200", port: "0x80", text: "OUT 0x80, AL" }],
+    };
+    const view = pane(artifactOf(functions("A"), posts));
+    view.markRevisionChange(artifactOf(functions("Old"), posts), 23);
+    view.selectFunction(0);
+    expect(view.newMarks.map((mark) => mark.entry.description)).toEqual(["0x100"]);
+    // The list's first row is chosen and opens Short's line, leaving Long.
+    view.selectList("postCodes");
+    expect(view.state.function).toBe(1);
+    expect(view.newMarks).toEqual([]);
+    expect(view.state.list).toBe("postCodes");
+    expect(view.listRow).toBe(0);
+  });
+});
+
 describe("what was seen, between launches", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testARecordMadeAgainstAnotherCopyMarksNothing
   it("marks nothing for a record made against another copy", () => {
