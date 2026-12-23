@@ -1985,6 +1985,9 @@
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Anonyme Nutzungsstatistik senden";
 "Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Welche Befehle und Werkzeuge verwendet werden, die ungefähre Größe geöffneter Dateien, das Land und Absturzberichte. Dateinamen, Inhalte, Adressen und Eingaben werden nie gesendet.";
+"What did not open stays in the saved workspace, and the next launch tries again." = "Was sich nicht öffnen ließ, bleibt im gespeicherten Arbeitsbereich, und beim nächsten Start wird es erneut versucht.";
+"The workspace as it was saved before this launch is copied to:" = "Der Arbeitsbereich, wie er vor diesem Start gespeichert war, ist kopiert nach:";
+"Forget What Did Not Open" = "Nicht Geöffnetes vergessen";
 
 /* The (i) on an EC image's row of the UEFI tree (UEFIECFacts), copied word for word from upstream. */
 "EC image facts" = "Angaben zum EC-Image";

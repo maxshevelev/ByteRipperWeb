@@ -6,10 +6,12 @@ import {
   type SegmentationState,
   segmentationApplies,
   stampIsUnchanged,
+  tabKeptFiles,
   WORKSPACE_VERSION,
   type Workspace,
   workspaceIsEmpty,
 } from "@/core/workspace/workspace";
+import { loadWorkspace } from "@/core/workspace/workspaceMigration";
 
 /**
  * The workspace as it is written down, and what of it a restore applies.
@@ -113,5 +115,59 @@ describe("the workspace", () => {
     expect(relativePathOf("/Users/me/Jobs/shared/b.bin", folder)).toBe("../shared/b.bin");
     expect(relativePathOf("/Volumes/USB/c.bin", folder)).toBeUndefined();
     expect(relativePathOf("C:\\Jobs\\1234\\a.bin", "C:\\Jobs\\1234")).toBe("a.bin");
+  });
+
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testWhatDidNotOpenIsKeptAndReadBack
+  it("keeps what a restore did not open, an added optional field, and reads it back", () => {
+    const tab = {
+      panes: [undefined, undefined],
+      activePane: 0,
+      surface: { minimapVisible: false },
+      fragments: [],
+    };
+    const workspace: Workspace = { version: WORKSPACE_VERSION, tab };
+    expect(workspaceIsEmpty(workspace)).toBe(true);
+    const gone = {
+      ...pane(0, 0, 0),
+      document: {
+        kind: "file" as const,
+        file: { path: "/dumps/gone.bin", name: "gone.bin", size: 1, modified: 0 },
+      },
+    };
+    const carrying: Workspace = { ...workspace, unopened: [{ ...tab, panes: [gone, undefined] }] };
+    expect(workspaceIsEmpty(carrying), "the next launch tries it again").toBe(false);
+    // Written and read back as the record keeps it: JSON, a slot with nothing in it gone.
+    const written = JSON.parse(JSON.stringify(carrying)) as unknown;
+    const read = loadWorkspace(written);
+    expect(read.ok && read.value.unopened?.[0]?.panes[0]).toEqual(gone);
+    // A record written before it reads as before.
+    const earlier = loadWorkspace({ version: WORKSPACE_VERSION, tab });
+    expect(earlier.ok && earlier.value.unopened).toBeUndefined();
+  });
+
+  // @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.keptFiles
+  it("names the kept files a tab's documents are read from", () => {
+    const content = (file: string) => ({
+      id: file,
+      base: { kind: "bytes" as const, file: `${file}.bin`, serial: 0, hash: "" },
+      head: 0,
+      nextSerial: 1,
+      log: { file: `${file}.log`, length: 0, hash: "" },
+    });
+    const untitled = {
+      ...pane(0, 0, 0),
+      document: {
+        kind: "untitled" as const,
+        untitled: { content: content("u"), size: 1, dirty: true },
+      },
+    };
+    const edited = { ...pane(0, 0, 0), kept: content("f") };
+    const files = tabKeptFiles({
+      panes: [edited, undefined],
+      activePane: 0,
+      surface: { minimapVisible: false },
+      fragments: [{ pane: untitled, surface: { minimapVisible: false } }],
+    });
+    expect(files).toEqual(["f.bin", "f.log", "u.bin", "u.log"]);
   });
 });

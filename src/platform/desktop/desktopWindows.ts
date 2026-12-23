@@ -22,6 +22,11 @@ export interface WindowLaunch {
   /** The workspaces the app still holds, handed to one window: what any other record was is gone. */
   readonly keep?: readonly string[] | undefined;
   /**
+   * When the launch began, beside `keep`: a record written since — by a tab of this launch — is
+   * not one the launch can have left out, and stays.
+   */
+  readonly keptBefore?: number | undefined;
+  /**
    * What the window was opened to take up from the one it was torn off from (D5): a pane, or the
    * files dropped on its New Window strip (`paneTransfer.ts`, `Handover`).
    */
@@ -155,6 +160,48 @@ export function takeDropFocus(): void {
 export interface DesktopWorkspaceBridge {
   launch(): WindowLaunch | null;
   hold(id: string, restores: boolean): void;
+  /**
+   * Copies the window's workspace, as it was saved, into the `Before restore` folder beside the
+   * structure before the restore reads it — unless the copy there is of a launch whose restore did
+   * not open everything. Answers where this window's copy is, when there is one. Missing from a
+   * shell built before it.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/WorkspaceFolder.swift#WorkspaceFolder.copyBeforeRestore
+   * @upstream Packages/Workspace/Sources/Workspace/WorkspaceFolder.swift#WorkspaceFolder.copyBeforeRestoreURL
+   */
+  copyBeforeRestore?(id: string, workspace: unknown): Promise<string | undefined>;
+  /**
+   * Says how the window's restore went: the copy of a launch that did not open everything is kept
+   * until one does. Missing from a shell built before it.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/WorkspaceFolder.swift#WorkspaceFolder.noteRestore
+   */
+  noteRestore?(id: string, openedEverything: boolean): void;
+  /**
+   * Says whether the window carries what its restore could not open: a tab that does is not
+   * forgotten when it closes, but kept with nothing open and opened again at the next launch.
+   * Missing from a shell built before it.
+   *
+   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+   */
+  carries?(id: string, carrying: boolean): void;
+  /**
+   * Says whether the window's record is still being restored — a restore running, or waiting for
+   * the person's click: closed then, the tab is kept with its record whole, and the next launch
+   * restores it. Missing from a shell built before it.
+   *
+   * @web-only a tab closed in the middle of its own restore; upstream's restore is the app's, done
+   *   before any window can close
+   */
+  restoring?(id: string, on: boolean): void;
+  /**
+   * Opens a tab of its own, behind the others, for workspace `id`, which carries what a restore
+   * had no free slot for — seeded with `workspace` in a project. Whether one was made. Missing
+   * from a shell built before it.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+   */
+  openCarried?(id: string, workspace?: Workspace): Promise<boolean>;
 }
 
 let installed: { readonly bridge: DesktopWorkspaceBridge | undefined } | undefined;

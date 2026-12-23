@@ -34,6 +34,7 @@ const { checkedShape, checkedState, firstShape, menuTemplate } = require("./appM
 const hostDisk = require("./hostDisk.cjs");
 const { pathsOfCommandLine, handedFilesBatch } = require("./handedFiles.cjs");
 const { restrictedPathAnswer } = require("./fileAccess.cjs");
+const { restoreCopies } = require("./beforeRestore.cjs");
 
 const SCHEME = "app";
 const HOST = "byteripper";
@@ -894,6 +895,37 @@ app.whenReady().then(() => {
     if (!fromApp(event) || typeof id !== "string") return;
     const window = holderOf(event.sender);
     if (window) windows.hold(window, id, restores === true);
+  });
+  // A window's workspace, copied before its restore reads it, and its word on how the restore
+  // went: the launch's copies stay while a restore has not opened everything.
+  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreWorkspace
+  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+  let copies;
+  const restoreCopiesOfLaunch = () => {
+    copies ??= restoreCopies(path.dirname(structureFile()));
+    return copies;
+  };
+  ipcMain.handle("workspace:copy-before-restore", (event, id, workspace) =>
+    fromApp(event) ? restoreCopiesOfLaunch().copy(id, workspace) : undefined
+  );
+  ipcMain.on("workspace:restore-noted", (event, id, openedEverything) => {
+    if (fromApp(event)) restoreCopiesOfLaunch().noted(id, openedEverything === true);
+  });
+  // Whether the page carries what its restore could not open, and a tab of its own for what it
+  // carried and had no free slot for.
+  // @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+  ipcMain.on("workspace:carries", (event, _id, carrying) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    if (window) windows.setCarries(window, carrying === true);
+  });
+  ipcMain.on("workspace:restoring", (event, _id, on) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    if (window) windows.setRestoring(window, on === true);
+  });
+  ipcMain.handle("workspace:open-carried", (event, id, workspace) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    if (!window || typeof id !== "string" || !/^[A-Za-z0-9-]{1,100}$/.test(id)) return false;
+    return windows.openCarried(window, id, workspace);
   });
   // File ▸ New Window and File ▸ Close Window.
   // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindow

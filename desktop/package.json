@@ -41,6 +41,7 @@
       "tabstrip-preload.cjs",
       "toolbar-preload.cjs",
       "projects.cjs",
+      "beforeRestore.cjs",
       "hostDisk.cjs",
       "handedFiles.cjs",
       "fileAccess.cjs",

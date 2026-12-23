@@ -14,6 +14,17 @@ export interface Workspace {
   readonly tab: TabState;
   /** The Annotations panel: whether it was up, and the cards chosen in it. */
   readonly notes?: NotesState | undefined;
+  /**
+   * What a restore could not open — the tab whole, or the panes and panels of it that did not come
+   * back, as they were saved — kept so the next launch tries again, until the person forgets them.
+   * A part here names its parent by an id of this list, or of a pane in `tab`. Nothing when
+   * everything opened. An added optional field: a record written before it reads without one.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#Workspace.unopened
+   * @upstream-differs the tab's own record carries what its restore could not open, where
+   *   upstream's one workspace carries it for every window
+   */
+  readonly unopened?: readonly TabState[] | undefined;
 }
 
 /**
@@ -630,7 +641,41 @@ export interface FindPatternState {
 export const workspaceIsEmpty = (workspace: Workspace): boolean =>
   workspace.tab.panes.every((pane) => pane === undefined) &&
   workspace.tab.fragments.length === 0 &&
-  workspace.notes?.isUp !== true;
+  workspace.notes?.isUp !== true &&
+  (workspace.unopened ?? []).every((tab) => tabIsEmpty(tab) && tab.fragments.length === 0);
+
+/**
+ * A tab with no file in it.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.isEmpty
+ */
+export const tabIsEmpty = (tab: TabState): boolean => tab.panes.every((pane) => pane === undefined);
+
+/**
+ * Every pane the tab writes down: its own, then its panels'.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.allPanes
+ */
+export const tabAllPanes = (tab: TabState): PaneState[] => [
+  ...tab.panes.flatMap((pane) => (pane === undefined ? [] : [pane])),
+  ...tab.fragments.map((fragment) => fragment.pane),
+];
+
+/**
+ * The kept files the tab's documents are read from.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.keptFiles
+ */
+export const tabKeptFiles = (tab: TabState): string[] =>
+  tabAllPanes(tab).flatMap((pane) => {
+    const files = pane.kept === undefined ? [] : keptFiles(pane.kept);
+    const { document } = pane;
+    if (document.kind === "untitled") files.push(...keptFiles(document.untitled.content));
+    if (document.kind === "part" && document.part.edits !== undefined) {
+      files.push(...keptFiles(document.part.edits.content));
+    }
+    return files;
+  });
 
 /**
  * What of a pane's saved state applies to the document as it is now. The position always comes

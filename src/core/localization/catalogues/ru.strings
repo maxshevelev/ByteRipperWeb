@@ -1984,6 +1984,9 @@
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Отправлять анонимную статистику использования";
 "Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Какие команды и инструменты используются, примерный размер открытых файлов, страна и отчёты о сбоях. Имена файлов, их содержимое, адреса и введённый текст не отправляются никогда.";
+"What did not open stays in the saved workspace, and the next launch tries again." = "То, что не открылось, остаётся в сохранённой рабочей сессии, и при следующем запуске выполняется новая попытка.";
+"The workspace as it was saved before this launch is copied to:" = "Рабочая сессия в том виде, в каком она была сохранена до этого запуска, скопирована сюда:";
+"Forget What Did Not Open" = "Забыть неоткрывшееся";
 
 /* The (i) on an EC image's row of the UEFI tree (UEFIECFacts), copied word for word from upstream. */
 "EC image facts" = "Сведения об образе EC";

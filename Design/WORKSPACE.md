@@ -85,6 +85,63 @@ positions applied after layout, and one warning at the end listing files
 that are gone or changed (`RestoreIssue`). A file that changed since keeps
 its position only — upstream's `PaneRestore`.
 
+### What did not open (upstream `7470c646`)
+
+What a restore could not open — a file no longer at its path or refused, a document whose kept
+bytes cannot be read, a part with nothing to be taken out of — stays in the tab's record as
+`Workspace.unopened` (an added optional field), written with every snapshot until the person
+chooses **Forget What Did Not Open** in the warning (`WorkspaceCarry`). Its kept files are held
+meanwhile (`ContentKeeper.hold`), so no snapshot removes the unsaved changes of a file that is
+gone, and the handles of its files are written beside the record under keys of the carry's own
+(`u1`, …). A restore that stops half-way carries what had not come back all the same. The next
+launch merges it back into the same tab before restoring: a pane into its slot when that slot is
+free, a panel after the tab's own. Upstream opens what it carried in a window of its own; here each
+tab restores its own record and keeps its own documents' content, so it is tried in the tab it came
+from. A pane whose slot holds another document goes to a tab of its own, behind the others: a
+workspace of its own whose record carries it, its kept files copied into that workspace's folder
+(`keeper.copyFiles`) — in a project, a window of the project seeded with it. Where the shell cannot
+make one, it stays carried here, and the warning names it.
+
+Snapshots are written one at a time, so none begun inside another's commit lets a held file go.
+A restore that stops half-way carries what had not come back; a slot or a panel counts as back
+once a pane holds its document with its unsaved changes — an untitled document's whole bytes, a
+part's own changes laid over its parent's bytes, a file's kept changes laid over it — before its
+kept history is adopted: the pane's own snapshot writes it from then on, so it is never carried
+twice, and what such a stop can lose is that history alone.
+
+A tab whose record is still being restored — a restore running, or waiting for the person's
+click — tells the shell so (`workspace:restoring`); closed then, its record is left whole and its
+id carried, and in a project its workspace stays as the project's file held it.
+
+A tab that carries something tells the shell so (`workspace:carries`) — from the start of a
+restore of a record that carries, so a tab closed before its restore is over keeps it too. Closed while others stay,
+it is not forgotten: another tab's page rewrites its record with nothing open and the same
+`unopened` (`keepCarried`), its kept folder stays, and its id goes into `Windows.json`'s own list,
+`carried`, which counts as held at the next launch and opens a tab for each id behind the others —
+once: the reopened tab is one of `windows` again. The launch's cleaning removes only records
+written before the launch began (`keptBefore`): a tab opened apart during it writes its own. A page that does not answer leaves the record
+whole, kept rather than lost. In a project the closed tab stays as a window of `Project.json`, its
+kept files named — and while its page has not named them yet, nothing of the project's `Kept/` is
+cleaned. Every tab of a project is in `Project.json` as it was seeded from the start, before its page
+records — a tab opened apart as well — so a tab closed, or an app that falls, before then keeps
+what the file held of it. **Save as Project…** lets the closed tabs go with the place being left,
+as upstream's `switchTo` lets the carry go: a project being left keeps them in its file; a session
+is discarded once the shell has written the new project (`projectSaved`), as upstream's
+`discardSession` removes it. When the new project cannot be written, each tab goes back with what
+the switch let go (`projectChanged(…, back)`), before anything is recorded there. A build before the list reads `windows` alone and, at its launch, lets the
+carried tabs' records go.
+
+Before a launch's restore reads a window's record, the window hands it to the shell, which copies
+it with `Windows.json` into `Before restore/` beside them (`desktop/beforeRestore.cjs`). A window
+whose restore did not open everything marks the launch's copies (`Restore did not open
+everything`): no later launch writes over them until one opens everything — every window the
+launch copied, the mark being cleared only once each has said so. The warning names the
+window's copy when something was carried.
+
+An earlier build reads such a record — the field is optional — and restores the rest; its next
+snapshot does not carry the field, so what it carried is let go there, as upstream's earlier
+builds do.
+
 ## Versions
 
 Upstream's promise (`a14d2377`, `9bfc827c`): a project and the session are the

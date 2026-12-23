@@ -39,6 +39,16 @@ export class KeptContentClient {
     })) as KeptContent | undefined;
   }
 
+  /** @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.hold */
+  async hold(files: Iterable<string>): Promise<void> {
+    await operateHost("keeper.hold", { folder: this.folder, files: [...files] });
+  }
+
+  /** Copies the kept files `files` into `to`, for a tab of its own to read them there. */
+  async copyFiles(to: KeptFolderRef, files: Iterable<string>): Promise<void> {
+    await operateHost("keeper.copyFiles", { from: this.folder, to, files: [...files] });
+  }
+
   async hasPending(): Promise<boolean> {
     return (await operateHost("keeper.hasPending", { folder: this.folder })) === true;
   }

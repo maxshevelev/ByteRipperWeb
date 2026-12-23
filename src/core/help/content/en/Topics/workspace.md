@@ -55,6 +55,8 @@ Each file is compared with its size and modification date at the time the worksp
 
 When either happens, or a file could not be reached, one message after the restore lists the files concerned.
 
+What did not open — a file no longer at its path, and a part that had nothing to be taken out of — stays in the saved workspace, and the next launch tries it again: a file put back at its path opens then. **Forget What Did Not Open** in the message lets it go. Before each restore the workspace file is copied into the `Before restore` folder beside it; the copy of a restore that did not open everything is kept until a restore opens everything.
+
 The changes ByteRipper keeps beside the workspace are checked the same way. Changes that cannot be read back exactly as they were written — the files beside the workspace were damaged — are not applied: the file opens as it is on disk, a part as its file holds it, and a document with no file is not opened. The message after the restore names them. When the kept history no longer leads back to its beginning, the content comes back as it was but without the steps to undo it, and the message says that too.
 
 ## Other versions of ByteRipper

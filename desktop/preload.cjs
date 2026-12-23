@@ -95,6 +95,16 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   workspace: {
     launch: () => ipcRenderer.sendSync("window:launch"),
     hold: (id, restores) => ipcRenderer.send("workspace:hold", id, restores),
+    // Before a restore reads the window's workspace, a copy of it; after, how it went.
+    copyBeforeRestore: (id, workspace) =>
+      ipcRenderer.invoke("workspace:copy-before-restore", id, workspace),
+    noteRestore: (id, openedEverything) =>
+      ipcRenderer.send("workspace:restore-noted", id, openedEverything),
+    // Whether the page carries what its restore could not open; a tab of its own for what it had
+    // no free slot for.
+    carries: (id, carrying) => ipcRenderer.send("workspace:carries", id, carrying),
+    restoring: (id, on) => ipcRenderer.send("workspace:restoring", id, on),
+    openCarried: (id, workspace) => ipcRenderer.invoke("workspace:open-carried", id, workspace),
   },
   // Projects (D3): every window's, kept by the shell in the folder of the one open.
   project: {

@@ -11,6 +11,7 @@ import {
   confirmDiscardingSession,
   discardSessionForProject,
   followProject,
+  projectSaved,
   sessionHoldsAnything,
 } from "@/state/workspace/projects";
 import { workspaceId } from "@/state/workspace/workspaceIdentity";
@@ -20,7 +21,12 @@ import {
   recordWorkspace,
   removeKeptFolder,
 } from "@/state/workspace/workspaceRecorder";
-import { allWorkspaceRecords, removeWorkspaceRecord } from "@/state/workspace/workspaceRecords";
+import {
+  allWorkspaceRecords,
+  readWorkspaceRecord,
+  removeWorkspaceRecord,
+  writeWorkspaceRecord,
+} from "@/state/workspace/workspaceRecords";
 
 /**
  * This window's part in the desktop shell's one workspace over every window
@@ -39,11 +45,17 @@ import { allWorkspaceRecords, removeWorkspaceRecord } from "@/state/workspace/wo
 interface ShellAnswers {
   quit(): Promise<{ readonly asks: boolean }>;
   forget(id: string): Promise<void>;
+  keepCarried(id: string): Promise<void>;
   holdsAnything(): boolean;
   askSaveSession(): Promise<"save" | "discard" | "cancel">;
   confirmDiscard(): Promise<boolean>;
   discard(): Promise<void>;
-  projectChanged(project: ShellProject | null, fromSession: boolean): Promise<boolean>;
+  projectChanged(
+    project: ShellProject | null,
+    fromSession: boolean,
+    back?: boolean
+  ): Promise<boolean>;
+  projectSaved(): Promise<void>;
 }
 
 /**
@@ -71,11 +83,49 @@ export async function forgetWorkspace(id: string): Promise<void> {
   await removeKeptFolder(id);
 }
 
-/** The records of windows the app no longer holds, gone: the launch said which it still does. */
-export async function forgetWorkspacesExcept(keep: readonly string[]): Promise<void> {
+/**
+ * A window closed while it carried what its restore could not open: its record keeps that, with
+ * nothing open — what was open went with the window, asked about as it closed — and its kept
+ * content stays in its folder, for the next launch to open the window again. A record that carries
+ * nothing yet, written before its restore was, is left as it stands: rather kept than lost.
+ *
+ * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+ * @upstream-differs upstream's carry is the app's and outlives every window; here it is a window's
+ *   record, which another window's page rewrites
+ */
+export async function keepCarried(id: string): Promise<void> {
+  if (id === workspaceId()) return;
+  const record = await readWorkspaceRecord(id);
+  const unopened = record?.workspace.unopened;
+  if (record === undefined || unopened === undefined || unopened.length === 0) return;
+  await writeWorkspaceRecord(id, {
+    ...record,
+    workspace: {
+      version: record.workspace.version,
+      tab: {
+        panes: [undefined, undefined],
+        activePane: 0,
+        surface: { minimapVisible: false },
+        fragments: [],
+      },
+      unopened,
+    },
+    leftAt: Date.now(),
+  });
+}
+
+/**
+ * The records of windows the app no longer holds, gone: the launch said which it still does, and
+ * when it began (`before`). A record written since is a tab's of this launch — one a restore
+ * opened apart, say — that the launch could not name, and stays.
+ */
+export async function forgetWorkspacesExcept(
+  keep: readonly string[],
+  before = Number.POSITIVE_INFINITY
+): Promise<void> {
   const held = new Set([...keep, workspaceId()]);
-  for (const { id } of await allWorkspaceRecords()) {
-    if (!held.has(id)) await forgetWorkspace(id);
+  for (const { id, record } of await allWorkspaceRecords()) {
+    if (!held.has(id) && record.leftAt < before) await forgetWorkspace(id);
   }
 }
 
@@ -87,11 +137,13 @@ export function startShellWorkspace(): () => void {
   hooks.__byteripperShell = {
     quit: answerQuit,
     forget: forgetWorkspace,
+    keepCarried,
     holdsAnything: sessionHoldsAnything,
     askSaveSession: askToSaveSession,
     confirmDiscard: confirmDiscardingSession,
     discard: discardSessionForProject,
     projectChanged: followProject,
+    projectSaved,
   };
   const leaveOpenOnce = startOpenOnce();
   // Whether the window keeps its session: the switch, unless the session is a newer build's —
@@ -107,9 +159,9 @@ export function startShellWorkspace(): () => void {
   };
   const stop = settingsStore.subscribe(resend);
   const stopHearing = onSessionLeftAlone(resend);
-  const keep = windowLaunch()?.keep;
-  if (keep !== undefined && settingsStore.getSnapshot().restoresWorkspace) {
-    void forgetWorkspacesExcept(keep);
+  const launch = windowLaunch();
+  if (launch?.keep !== undefined && settingsStore.getSnapshot().restoresWorkspace) {
+    void forgetWorkspacesExcept(launch.keep, launch.keptBefore);
   }
   return () => {
     stop();

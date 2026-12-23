@@ -58,9 +58,9 @@ export function AlertDialog({ alert, onDismiss }: AlertDialogProps) {
             </button>
           ) : (
             <>
-              {/* Going on is the risk, so Cancel is first and the default. */}
+              {/* Going on is the risk, so Cancel — or OK — is first and the default. */}
               <button type="button" className="toolbar-button" onClick={onDismiss}>
-                {L("Cancel")}
+                {alert.choice.dismiss ?? L("Cancel")}
               </button>
               <button
                 type="button"

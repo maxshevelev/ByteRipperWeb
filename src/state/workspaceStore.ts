@@ -408,7 +408,19 @@ export interface Alert {
    * @upstream-differs the answer comes back to the asker as a promise, where upstream's alert
    * calls a retry closure
    */
-  readonly choice?: { readonly button: string; readonly answer: (go: boolean) => void } | undefined;
+  readonly choice?:
+    | {
+        readonly button: string;
+        readonly answer: (go: boolean) => void;
+        /**
+         * The word on the button that dismisses the alert, when it is not Cancel: an alert that
+         * reports what happened and offers one thing more says OK.
+         *
+         * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.reportRestoreIssues
+         */
+        readonly dismiss?: string | undefined;
+      }
+    | undefined;
 }
 
 /**
@@ -927,7 +939,12 @@ export function dismissAlert(): void {
  *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentRefusal
  */
-export function askAlertChoice(title: string, message: string, button: string): Promise<boolean> {
+export function askAlertChoice(
+  title: string,
+  message: string,
+  button: string,
+  dismiss?: string
+): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     workspaceStore.update((state) => ({
       ...state,
@@ -937,6 +954,7 @@ export function askAlertChoice(title: string, message: string, button: string): 
         outcome: "problem",
         choice: {
           button,
+          ...(dismiss === undefined ? {} : { dismiss }),
           // Cancel goes through `dismissAlert`, which takes the alert down itself.
           answer: (go) => {
             if (go) workspaceStore.update((now) => ({ ...now, alert: undefined }));

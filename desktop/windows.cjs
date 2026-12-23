@@ -63,13 +63,21 @@ function reachableFrame(frame, workAreas) {
  * @upstream ByteRipperApp/Workspace/RecentProjectsStore.swift#RecentProjectsStore.lastProject
  * @upstream-differs a window's tab is its page's own record, under the id written here
  */
-function structureOf(entries, project) {
+function structureOf(entries, project, carried = []) {
   const tabs = entries.filter((one) => one.own === undefined);
   if (tabs.some((one) => one.restores !== true || typeof one.id !== "string")) {
     return { version: 1, windows: [] };
   }
   if (project !== undefined) return { version: 1, project, windows: [] };
-  return { version: 1, windows: entries.map(({ restores: _restores, ...one }) => tabEntry(one)) };
+  return {
+    version: 1,
+    windows: entries.map(({ restores: _restores, ...one }) => tabEntry(one)),
+    // The tabs closed while they carried what their restore could not open: kept, by their ids,
+    // for the next launch to open again. A build before it reads `windows` alone, and passes over
+    // them.
+    // @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+    ...(carried.length === 0 ? {} : { carried: [...carried] }),
+  };
 }
 
 /**
@@ -180,6 +188,27 @@ function register({
   const menus = new WeakMap();
   /** Each window's workspace id, and whether its page records it. */
   const holds = new WeakMap();
+  /**
+   * Whether each window's page carries what its restore could not open
+   * (`WorkspaceRecorder.carry`): such a tab, closed, is kept rather than forgotten.
+   */
+  const carries = new WeakMap();
+  /**
+   * Whether each window's page is still restoring its record — or waiting for a click to: closed
+   * then, its record is kept whole, and its id carried to the next launch.
+   */
+  const restoringNow = new WeakMap();
+  /**
+   * The ids of the session's tabs closed while they carried something: their records stay, with
+   * nothing open and what they carried, and the next launch opens a tab for each.
+   *
+   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+   * @upstream-differs upstream's carry is the app's and outlives every window; here it is a tab's
+   *   record, which a tab closing leaves in place
+   */
+  const carried = new Set();
+  /** As `carried`, for the open project: each closed tab's workspace and the kept files it names. */
+  const projectCarried = new Map();
   /** Set while a quit asks the windows; the order is not rewritten meanwhile. */
   let quitting = false;
   /** Set once every window has agreed, so the windows go and the quit that follows is let through. */
@@ -263,7 +292,8 @@ function register({
           selected,
         };
       }),
-      project
+      project,
+      [...carried].filter((id) => !live().some((window) => holds.get(window)?.id === id))
     );
   }
 
@@ -316,10 +346,18 @@ function register({
             workspace: projectTabs.get(window),
           })
     );
+    // A tab closed while it carried something stays in the project as a window of its own.
+    for (const [id, one] of projectCarried) entries.push(tabEntry({ id, workspace: one.workspace }));
     try {
       projects.write(project, entries);
-      if (windows.every((window) => projectKeys.has(window))) {
-        const keys = new Set(windows.flatMap((window) => [...projectKeys.get(window)]));
+      if (
+        windows.every((window) => projectKeys.has(window)) &&
+        [...projectCarried.values()].every((one) => one.keys !== undefined)
+      ) {
+        const keys = new Set([
+          ...windows.flatMap((window) => [...projectKeys.get(window)]),
+          ...[...projectCarried.values()].flatMap((one) => [...one.keys]),
+        ]);
         projects.removeKeptExcept(project, keys);
       }
     } catch {
@@ -337,7 +375,9 @@ function register({
   /** Calls one of the page's answers to the shell (`shellWorkspace.ts`) and waits for it. */
   function call(window, name, ...args) {
     if (window.isDestroyed()) return Promise.resolve(undefined);
-    const list = args.map((one) => JSON.stringify(one)).join(", ");
+    // `undefined` is no JSON: written as it is, or the call would not parse — the way back of a
+    // Save as Project that failed from the session sends a project of none.
+    const list = args.map((one) => (one === undefined ? "undefined" : JSON.stringify(one))).join(", ");
     return window.webContents
       .executeJavaScript(`window.__byteripperShell?.${name}?.(${list})`)
       .catch(() => undefined);
@@ -376,12 +416,19 @@ function register({
       ...(restored?.id === undefined ? {} : { id: restored.id }),
       adopt: restored?.adopt === true,
       ...(restored?.keep === undefined ? {} : { keep: restored.keep }),
+      ...(restored?.keptBefore === undefined ? {} : { keptBefore: restored.keptBefore }),
       ...(info === undefined ? {} : { project: info }),
       ...(restored?.handover === undefined ? {} : { handover: restored.handover }),
     };
     const window =
       beside === undefined ? create(bounds, launch) : create(undefined, launch, true, beside);
-    if (restored?.seed !== undefined) projectSeeds.set(window, restored.seed);
+    if (restored?.seed !== undefined) {
+      projectSeeds.set(window, restored.seed);
+      // The project's file names the tab from the start, as it was seeded: a tab closed, or an
+      // app that falls, before its page records keeps what the file held of it. Its kept files
+      // are not known yet, so nothing of the project's is cleaned meanwhile.
+      if (project !== undefined) projectTabs.set(window, restored.seed);
+    }
     order.unshift(window);
     window.on("focus", () => {
       toFront(window);
@@ -404,10 +451,15 @@ function register({
       const at = order.indexOf(window);
       if (at >= 0) order.splice(at, 1);
       if (leaving || quitting || switching) return;
-      // A window closed while others stay leaves the workspace, and what its page kept goes.
+      // A window closed while others stay leaves the workspace, and what its page kept goes —
+      // unless it carries what its restore could not open: then its record stays, with nothing
+      // open, and the next launch opens it again. A page that does not answer keeps it as it is.
       const hold = holds.get(window);
       const next = front();
-      if (hold?.id !== undefined && next !== undefined) void call(next, "forget", hold.id);
+      if (hold?.id !== undefined && restoringNow.get(window) === true) keepWhole(window, hold.id);
+      else if (hold?.id !== undefined && carries.get(window) === true) {
+        keepCarried(window, hold.id, next);
+      } else if (hold?.id !== undefined && next !== undefined) void call(next, "forget", hold.id);
       record();
     });
     return window;
@@ -578,6 +630,77 @@ function register({
     const window = makeWindow(undefined, beside);
     window.focus();
     return window;
+  }
+
+  /** The window's page says whether it carries what its restore could not open. */
+  function setCarries(window, on) {
+    carries.set(window, on === true);
+  }
+
+  /** The window's page says whether its record is still being restored. */
+  function setRestoring(window, on) {
+    restoringNow.set(window, on === true);
+  }
+
+  /**
+   * A tab closed in the middle of its restore, or waiting for a click: its record is not touched —
+   * what had not come back yet is in it still — and its id is carried to the next launch; in a
+   * project its workspace stays as the project's file held it.
+   */
+  function keepWhole(window, id) {
+    if (project !== undefined) {
+      const workspace = projectTabs.get(window);
+      if (workspace !== undefined) {
+        projectCarried.set(id, { workspace, keys: projectKeys.get(window) });
+        recordProject();
+      }
+      return;
+    }
+    carried.add(id);
+  }
+
+  /**
+   * A tab closed while it carried something: the session's record is emptied of what was open, by
+   * another window's page, and its id kept for the next launch; a project keeps the tab's
+   * workspace, so emptied, as a window of its own, and the kept files it names.
+   *
+   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+   */
+  function keepCarried(window, id, next) {
+    if (project !== undefined) {
+      const workspace = projectTabs.get(window);
+      const unopened = workspace?.unopened;
+      projectCarried.set(id, {
+        workspace:
+          Array.isArray(unopened) && unopened.length > 0
+            ? { version: workspace.version, tab: EMPTY_TAB, unopened }
+            : workspace,
+        // Unknown while the page has not named its files yet: then nothing is cleaned while the
+        // closed tab is kept, rather than its files going.
+        keys: projectKeys.get(window),
+      });
+      recordProject();
+      return;
+    }
+    carried.add(id);
+    if (next !== undefined) void call(next, "keepCarried", id);
+  }
+
+  /**
+   * A tab of its own, behind the others, for workspace `id`, which carries what `asker`'s restore
+   * had no free slot for — seeded with `workspace` in a project.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+   */
+  function openCarried(asker, id, workspace) {
+    if (quitting || leaving || switching) return false;
+    const seeded = project !== undefined && workspace !== undefined;
+    makeWindow({ id, ...(seeded ? { seed: workspace } : {}) });
+    // In a project the tab is in the project's file at once (`makeWindow`), before its page
+    // records: a crash or a quit before then keeps it.
+    if (seeded) recordProject();
+    if (asker !== undefined && !asker.isDestroyed()) asker.focus();
+    return true;
   }
 
   /** The window's page says which workspace it is, and whether it records it. */
@@ -766,6 +889,10 @@ function register({
   /** The windows a project holds, opened in place of every window open now. */
   function openProjectWindows(folder, windows) {
     project = folder;
+    // What the session or the project left carried goes with it, as upstream's `switchTo` lets
+    // its carry go; a project's own come back as its windows.
+    carried.clear();
+    projectCarried.clear();
     replaceWindows(
       windows.map((one) =>
         typeof one.own === "string"
@@ -865,18 +992,38 @@ function register({
     project = folder;
     projectTabs = new WeakMap();
     projectKeys = new WeakMap();
+    // The closed tabs kept with what they carried are let go with the place being left, as
+    // upstream's switchTo lets the carry go (`carry = nil`). A project being left keeps them in
+    // its file, written above, with its Kept files. The session being left is discarded once the
+    // project holds the windows (`projectSaved`), as upstream's `discardSession` removes the
+    // session's folder: what its closed tabs carried goes with it there too, and their records
+    // go at the next launch's cleaning.
+    const carriedBefore = new Set(carried);
+    const projectCarriedBefore = new Map(projectCarried);
+    carried.clear();
+    projectCarried.clear();
     const info = projectInfo();
     await Promise.all(
       windows.map((window) => call(window, "projectChanged", info, was === undefined))
     );
     if (!writeProjectNow()) {
       project = was;
+      for (const id of carriedBefore) carried.add(id);
+      for (const [id, one] of projectCarriedBefore) projectCarried.set(id, one);
       const back = projectInfo();
-      await Promise.all(windows.map((window) => call(window, "projectChanged", back, false)));
+      // Back where they were, with what the switch let go: nothing recorded there loses it.
+      await Promise.all(
+        windows.map((window) => call(window, "projectChanged", back, false, true))
+      );
       return { ok: false, error: "unwritable", name: projects.projectName(folder) };
     }
+    // The next launch is told of the project before the session goes: stopped between the two, it
+    // opens the project, not a session of empty tabs.
     projects.recent.record(folder);
     writeNow();
+    // The project holds them now: the session each window kept before goes, as upstream
+    // discards it once the project is on disk.
+    await Promise.all(windows.map((window) => call(window, "projectSaved")));
     return { ok: true };
   }
 
@@ -891,6 +1038,7 @@ function register({
     await Promise.all(live().map((window) => callBriefly(window, "quit")));
     writeProjectNow();
     project = undefined;
+    projectCarried.clear();
     replaceWindows([]);
   }
 
@@ -939,6 +1087,12 @@ function register({
     const windows = Array.isArray(saved?.windows)
       ? saved.windows.filter((one) => typeof one?.id === "string" || typeof one?.own === "string")
       : [];
+    // The tabs closed while they carried something, each a window of its own behind the others.
+    const open = new Set(windows.map((one) => one.id));
+    const kept = Array.isArray(saved?.carried)
+      ? [...new Set(saved.carried.filter((id) => typeof id === "string" && !open.has(id)))]
+      : [];
+    windows.push(...kept.map((id) => ({ id })));
     if (windows.length === 0) {
       // The one window a launch that restored nothing makes: files that started the launch go
       // into it, where its page finds it empty, rather than into a second window beside it.
@@ -954,12 +1108,14 @@ function register({
           ? ownRestored(one)
           : {
               id: one.id,
-              frame: one.frame,
+              ...(one.frame === undefined ? {} : { frame: one.frame }),
               ...(Number.isInteger(one.window) ? { window: one.window } : {}),
               ...(one.selected === true ? { selected: true } : {}),
             }
       ),
-      { keep }
+      // Only what was there before this launch may go: a tab of this launch may write a record
+      // of its own — what a restore opens apart — before the cleaning reaches it.
+      { keep, keptBefore: Date.now() }
     );
     (shown ?? front())?.focus();
   }
@@ -1033,6 +1189,9 @@ function register({
     handFiles,
     takeHanded,
     hold,
+    setCarries,
+    setRestoring,
+    openCarried,
     setMenu,
     quit,
     bringForward,
@@ -1052,6 +1211,14 @@ function register({
     keepOwnSize,
   };
 }
+
+/** A tab with nothing open, as a page writes one: what a tab closed while it carried keeps. */
+const EMPTY_TAB = {
+  panes: [null, null],
+  activePane: 0,
+  surface: { minimapVisible: false },
+  fragments: [],
+};
 
 /**
  * The app's own windows, by kind: the help book, the annotations, the agent's log and Intel CPUID

@@ -43,7 +43,7 @@ test("with no window in front, the system places the new one", () => {
  * Windows whose pages answer the quit's question, each with an answer to the dialog over it, and a
  * structure kept in memory.
  */
-function harness({ saved, toOpen, toSave, ownFrames } = {}) {
+function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
   const app = Object.assign(new EventEmitter(), { quitCalled: 0, quit: () => app.quitCalled++ });
   const made = [];
   const asked = [];
@@ -67,6 +67,7 @@ function harness({ saved, toOpen, toSave, ownFrames } = {}) {
     onStayed: () => stayedHeard++,
     projects: {
       ...projects,
+      ...projectsWith,
       recent: projects.recentStore(() =>
         path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-recent-")), "Recent.json")
       ),
@@ -251,6 +252,76 @@ test("a window closed while others stay leaves the workspace, its record forgott
   );
 });
 
+// @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+test("a tab closed while it carries what did not open keeps its record, and the next launch opens it", async () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  windows.hold(made[0], "w-carrying", true);
+  windows.hold(made[1], "w-other", true);
+  windows.setCarries(made[0], true);
+  made[0].close();
+  await settle();
+  assert.deepEqual(made[1].forgot, [], "not forgotten");
+  assert.deepEqual(
+    made[1].calls.filter(([name]) => name === "keepCarried"),
+    [["keepCarried", "w-carrying"]],
+    "its record emptied of what was open"
+  );
+  const structure = windows.structure();
+  assert.deepEqual(structure.carried, ["w-carrying"]);
+
+  // The next launch: a tab for it behind the others, held, and once.
+  const next = harness({ saved: structure });
+  next.windows.launch();
+  assert.deepEqual(
+    next.made.map((window) => window.launch.id),
+    ["w-carrying", "w-other"]
+  );
+  assert.deepEqual(next.made[1].launch.keep, ["w-other", "w-carrying"]);
+  next.windows.hold(next.made[0], "w-carrying", true);
+  next.windows.hold(next.made[1], "w-other", true);
+  assert.equal(next.windows.structure().carried, undefined, "one of the windows again");
+});
+
+test("a tab that carries nothing any more is forgotten when it closes", async () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  windows.hold(made[0], "w-first", true);
+  windows.hold(made[1], "w-second", true);
+  windows.setCarries(made[0], true);
+  windows.setCarries(made[0], false);
+  made[0].close();
+  await settle();
+  assert.deepEqual(made[1].forgot, ["w-first"]);
+  assert.equal(windows.structure().carried, undefined);
+});
+
+test("a structure's carried ids already among its windows open one tab each", () => {
+  const saved = {
+    version: 1,
+    windows: [{ id: "w-one", frame: { x: 0, y: 0, width: 900, height: 600 } }],
+    carried: ["w-one", "w-two", "w-two", 7],
+  };
+  const { made, windows } = harness({ saved });
+  windows.launch();
+  assert.deepEqual(
+    made.map((window) => window.launch.id),
+    ["w-two", "w-one"]
+  );
+});
+
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+test("what a restore had no free slot for opens in a tab of its own, behind the asker", () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  windows.hold(made[0], "w-asker", true);
+  assert.equal(windows.openCarried(made[0], "w-apart"), true);
+  assert.equal(made[1].launch.id, "w-apart");
+  assert.equal(windows.windows()[0], made[0], "the asker stays in front");
+});
+
 test("the structure is the windows front to back with their ids and frames", () => {
   const { made, windows } = harness();
   windows.makeWindow();
@@ -364,6 +435,7 @@ test("a launch opens every window the structure names, the front one last and in
     ["w-front", "w-back"],
     "the front one is told what is held"
   );
+  assert.equal(typeof made[1].launch.keptBefore, "number", "and since when");
   assert.equal(made[0].launch.keep, undefined);
   assert.equal(made[0].launch.adopt, false);
 });
@@ -599,6 +671,217 @@ test("Save as Project… has every window record into the new project", async ()
     ]
   );
   assert.equal(windows.structure().project, target);
+});
+
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+test("a project's tab opened apart is in the project's file before its page records", async () => {
+  const folder = projectFolder([{ id: "w-one", workspace: tab("one") }]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const [one] = windows.windows();
+  windows.projectRecorded(one, tab("one"));
+  windows.openCarried(one, "w-apart", tab("apart"));
+  await windows.closeProject();
+  assert.deepEqual(
+    projects
+      .read(folder)
+      .map((entry) => entry.workspace.tab.name)
+      .sort(),
+    ["apart", "one"]
+  );
+});
+
+// @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+test("a project's tab closed while it carries keeps its kept files, named or not yet", async () => {
+  const folder = projectFolder([
+    { id: "w-one", workspace: tab("one") },
+    { id: "w-two", workspace: tab("two") },
+  ]);
+  fs.mkdirSync(path.join(folder, "Kept"), { recursive: true });
+  fs.writeFileSync(path.join(folder, "Kept", "carried.bin"), "bytes");
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const byId = (id) => windows.windows().find((window) => window.launch.id === id);
+  const [one, two] = [byId("w-one"), byId("w-two")];
+  windows.hold(one, "w-one", true);
+  windows.hold(two, "w-two", true);
+  windows.projectRecorded(one, tab("one"));
+  windows.projectKeeps(one, []);
+  windows.projectRecorded(two, { ...tab("two"), unopened: [{ name: "gone" }] });
+  windows.setCarries(two, true);
+  // Closed before its page named the files it keeps.
+  two.close();
+  await windows.closeProject();
+  assert.ok(fs.existsSync(path.join(folder, "Kept", "carried.bin")), "its kept file stays");
+  const kept = projects.read(folder).find((entry) => entry.id === "w-two");
+  assert.deepEqual(kept?.workspace.unopened, [{ name: "gone" }]);
+  assert.equal(kept?.workspace.tab.name, undefined, "what was open went with it");
+});
+
+test("Save as Project… leaves the closed tabs a project kept with that project", async () => {
+  const folder = projectFolder([
+    { id: "w-one", workspace: tab("one") },
+    { id: "w-two", workspace: tab("two") },
+  ]);
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toOpen: folder, toSave: target });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const byId = (id) => windows.windows().find((window) => window.launch.id === id);
+  const [one, two] = [byId("w-one"), byId("w-two")];
+  windows.hold(one, "w-one", true);
+  windows.hold(two, "w-two", true);
+  windows.projectRecorded(one, tab("one"));
+  windows.projectKeeps(one, []);
+  windows.projectRecorded(two, { ...tab("two"), unopened: [{ name: "gone" }] });
+  windows.projectKeeps(two, []);
+  windows.setCarries(two, true);
+  two.close();
+  one.answers.projectChanged = true;
+  one.webContents.executeJavaScript = ((original) => async (code) => {
+    if (code.includes("projectChanged")) {
+      windows.projectRecorded(one, tab("one"));
+      windows.projectKeeps(one, []);
+    }
+    return original(code);
+  })(one.webContents.executeJavaScript);
+  assert.equal((await windows.saveAsProject(one, "New")).ok, true);
+  assert.deepEqual(
+    projects.read(target).map((entry) => entry.id),
+    ["w-one"],
+    "the new project names no tab whose files it has not"
+  );
+  assert.ok(
+    projects.read(folder).some((entry) => entry.id === "w-two"),
+    "the old project keeps it"
+  );
+});
+
+test("a project's tabs are in its file as they were seeded, recorded or not", async () => {
+  const carrying = { ...tab("two"), unopened: [{ name: "gone" }] };
+  const folder = projectFolder([
+    { id: "w-one", workspace: { ...tab("one"), unopened: [{ name: "one" }] } },
+    { id: "w-two", workspace: carrying },
+    { id: "w-three", workspace: { ...tab("three"), unopened: [{ name: "three" }] } },
+  ]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const byId = (id) => windows.windows().find((window) => window.launch.id === id);
+  for (const id of ["w-one", "w-two", "w-three"]) windows.hold(byId(id), id, true);
+  windows.projectRecorded(byId("w-one"), tab("one, recorded"));
+  // Closed while it carries, before its page ever recorded.
+  const two = byId("w-two");
+  windows.setCarries(two, true);
+  two.close();
+  await windows.closeProject();
+  const written = projects.read(folder);
+  assert.deepEqual(written.map((entry) => entry.id).sort(), ["w-one", "w-three", "w-two"]);
+  assert.deepEqual(written.find((entry) => entry.id === "w-two")?.workspace.unopened, [
+    { name: "gone" },
+  ]);
+  assert.equal(written.find((entry) => entry.id === "w-three")?.workspace.tab.name, "three");
+});
+
+test("a tab closed in the middle of its restore keeps its record whole", async () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  windows.hold(made[0], "w-restoring", true);
+  windows.hold(made[1], "w-other", true);
+  windows.setRestoring(made[0], true);
+  made[0].close();
+  await settle();
+  assert.deepEqual(made[1].forgot, [], "not forgotten");
+  assert.deepEqual(
+    made[1].calls.filter(([name]) => name === "keepCarried"),
+    [],
+    "nor emptied of what had not come back yet"
+  );
+  assert.deepEqual(windows.structure().carried, ["w-restoring"], "opened again at the next launch");
+});
+
+test("a project's tab closed in the middle of its restore keeps its workspace whole", async () => {
+  const folder = projectFolder([
+    { id: "w-one", workspace: tab("one") },
+    { id: "w-two", workspace: tab("two") },
+  ]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const byId = (id) => windows.windows().find((window) => window.launch.id === id);
+  windows.hold(byId("w-one"), "w-one", true);
+  windows.hold(byId("w-two"), "w-two", true);
+  windows.setRestoring(byId("w-two"), true);
+  byId("w-two").close();
+  await windows.closeProject();
+  assert.equal(
+    projects.read(folder).find((entry) => entry.id === "w-two")?.workspace.tab.name,
+    "two"
+  );
+});
+
+test("Save as Project… tells the pages when the project is written, and takes them back if not", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  let holds = true;
+  const { made, windows } = harness({
+    toSave: target,
+    projectsWith: { holdsProject: () => holds },
+  });
+  windows.makeWindow();
+  windows.hold(made[0], "w-one", true);
+  made[0].answers.projectChanged = true;
+  assert.equal((await windows.saveAsProject(made[0], "New")).ok, true);
+  assert.deepEqual(
+    made[0].calls.filter(([name]) => name === "projectSaved"),
+    [["projectSaved"]]
+  );
+  // A second one that cannot be written: back, with what the switch let go.
+  made[0].calls.length = 0;
+  holds = false;
+  const other = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "Bad.brw");
+  const failing = harness({ toSave: other, projectsWith: { holdsProject: () => holds } });
+  failing.windows.makeWindow();
+  failing.windows.hold(failing.made[0], "w-one", true);
+  failing.made[0].answers.projectChanged = true;
+  const sent = [];
+  failing.made[0].webContents.executeJavaScript = ((original) => async (code) => {
+    sent.push(code);
+    return original(code).catch(() => undefined);
+  })(failing.made[0].webContents.executeJavaScript);
+  assert.equal((await failing.windows.saveAsProject(failing.made[0], "Bad")).ok, false);
+  assert.match(
+    sent.filter((code) => code.includes("projectChanged")).at(-1) ?? "",
+    /projectChanged\?\.\(undefined, false, true\)$/,
+    "back where it was, as a way back"
+  );
+  assert.deepEqual(
+    failing.made[0].calls.filter(([name]) => name === "projectSaved"),
+    []
+  );
+});
+
+test("the next launch is told of a new project before the session it came from goes", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows, written } = harness({ toSave: target });
+  windows.makeWindow();
+  windows.hold(made[0], "w-one", true);
+  made[0].answers.projectChanged = true;
+  const run = made[0].webContents.executeJavaScript;
+  let known;
+  made[0].webContents.executeJavaScript = (code) => {
+    if (code.includes("projectSaved")) known = written.at(-1);
+    return run(code);
+  };
+  assert.equal((await windows.saveAsProject(made[0], "New")).ok, true);
+  assert.equal(known?.project, target);
 });
 
 test("Close Project leaves one empty window and no project", async () => {

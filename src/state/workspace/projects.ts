@@ -14,7 +14,12 @@ import {
   loadRecentProjects,
   projectsStore,
 } from "@/state/workspace/projectRecords";
-import { discardSession, recordInto, recordWorkspace } from "@/state/workspace/workspaceRecorder";
+import {
+  discardSession,
+  letGoForGood,
+  recordInto,
+  recordWorkspace,
+} from "@/state/workspace/workspaceRecorder";
 import { notesPanelIsUp, paneState, reportAlert, workspaceStore } from "@/state/workspaceStore";
 
 /**
@@ -171,29 +176,50 @@ export function sessionHoldsAnything(): boolean {
 
 /**
  * Records this window into `project` from now on — or, nothing, into its session — as the shell
- * says the app's project changed: saved as a new one. The session the window kept before is
- * discarded once the project holds it.
+ * says the app's project changed: saved as a new one, or `back` to where it was when the new one
+ * could not be written. The session the window kept before is discarded only once the shell says
+ * the project holds it (`projectSaved`), as upstream discards it after the project is on disk.
  *
  * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.switchTo
  * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.saveSession
  */
 export async function followProject(
   project: ShellProject | null | undefined,
-  fromSession: boolean
+  fromSession: boolean,
+  back = false
 ): Promise<boolean> {
-  enterProject(project ?? undefined);
+  enterProject(project ?? undefined, back);
   const wrote = await recordWorkspace(true);
-  if (project && fromSession && wrote) await discardSession();
+  sessionLeftFor = project && fromSession && wrote ? project.path : undefined;
   await loadRecentProjects();
   return wrote;
 }
 
-/** This window, one of `project`'s — or of none — from now on. */
-export function enterProject(project: ShellProject | undefined): void {
+/** The project this window's session was recorded into, to be discarded once it is written. */
+let sessionLeftFor: string | undefined;
+
+/**
+ * The shell wrote the project the window was saved into: the session it kept before is that
+ * project now, and goes; and what the switch let go stays gone.
+ *
+ * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.saveSession
+ */
+export async function projectSaved(): Promise<void> {
+  letGoForGood();
+  const left = sessionLeftFor;
+  sessionLeftFor = undefined;
+  if (left !== undefined && currentProject()?.id === left) await discardSession();
+}
+
+/**
+ * This window, one of `project`'s — or of none — from now on; `back` to where it was before a
+ * switch that did not hold, with what that switch let go.
+ */
+export function enterProject(project: ShellProject | undefined, back = false): void {
   const bridge = desktopProject();
   if (project === undefined || bridge === undefined) {
-    recordInto(undefined);
+    recordInto(undefined, back);
     return;
   }
-  recordInto({ id: project.path, folder: new ProjectFolder(project.name, bridge) });
+  recordInto({ id: project.path, folder: new ProjectFolder(project.name, bridge) }, back);
 }
