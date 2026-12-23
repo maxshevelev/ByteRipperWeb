@@ -554,56 +554,41 @@ function loadRecords(pane: CodePaneController): void {
 /**
  * The store changed: the code screen `pane` shows, whose analysis now names another artifact or
  * reading — a review published again, a re-run that replaced it — is drawn from it, where the
- * reader was. A screen whose analysis is unchanged, or gone, stays as it is. One redraw at a time
- * for a pane; a change while one is under way is looked at again when it is done.
+ * reader is when the store has answered. A screen whose analysis is unchanged, or gone, stays as
+ * it is. Of several asks for one screen the last asked is the one drawn, in whatever order the
+ * store answers: an earlier one's answer, or its failure, is let go.
  *
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.codeRedraws
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreScans
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.redraws
  * @upstream-differs each screen on screen follows the page's index, where upstream's window
- * follows the store's folder for every screen and panel of its tab; a pane's redraws run one at a
- * time, each reading the newest reading as it starts, where upstream counts the requests and the
- * scans and draws only the last
+ * follows the store's folder for every screen and panel of its tab; the asks are counted by the
+ * screen, where upstream counts them by the panel and by the tab: a pane here takes a new screen
+ * for each reading, and an ask for the one before is no ask for it
  */
 export async function codeStoreChanged(pane: PaneId): Promise<void> {
-  const held = redrawing.get(pane);
-  if (held !== undefined) {
-    held.again = true;
-    return;
-  }
-  const run = { again: false };
-  redrawing.set(pane, run);
-  try {
-    do {
-      run.again = false;
-      await redrawFromStore(pane);
-    } while (run.again);
-  } finally {
-    redrawing.delete(pane);
-  }
-}
-
-/** The redraws under way, by pane, and whether the store changed again meanwhile. */
-const redrawing = new Map<PaneId, { again: boolean }>();
-
-async function redrawFromStore(pane: PaneId): Promise<void> {
   const code = paneState(pane)?.code;
   if (!showsCode(code)) return;
   const shown = code.screen;
   const controller = panes.get(shown);
   if (controller === undefined) return;
   const analyses = codeAnalyses();
+  // The newest reading the page's index holds, read as the change is seen: no look at the store
+  // that began earlier can name an older one after it (`codeStoreScans`).
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreScans
   const manifest = storedReading(analyses.index, shown.manifest);
   if (manifest === undefined) return;
-  // Whether the screen is still the one asked for, after the store answered: the pane may have
-  // gone, or taken another screen.
+  const ask = (redraws.get(shown) ?? 0) + 1;
+  redraws.set(shown, ask);
+  // Whether the screen is still the one asked for, after the store answered, and this the last
+  // ask for it: the pane may have gone, or taken another screen, or been asked for a later
+  // analysis.
   const stillShown = (): boolean => {
     const now = paneState(pane)?.code;
-    return showsCode(now) && now.screen === shown;
+    return showsCode(now) && now.screen === shown && redraws.get(shown) === ask;
   };
   let artifact: CodeArtifact;
   try {
@@ -624,6 +609,12 @@ async function redrawFromStore(pane: PaneId): Promise<void> {
   const history = controller.carriedHistory;
   redrawCodeScreen(pane, shown, controller, manifest, artifact, kept, history);
 }
+
+/**
+ * How many times another analysis was asked for, by the screen asked for: the last asked is the
+ * one drawn, in whatever order the store answers.
+ */
+const redraws = new WeakMap<CodeScreen, number>();
 
 /**
  * Draws `manifest`'s artifact in the pane already drawing `shown`: only the data changes, never

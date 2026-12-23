@@ -698,25 +698,26 @@ describe("a Code panel following the store", () => {
     expect(showsCode(now) && now.screen.dependencies).toEqual(outline);
   });
 
+  // Several looks at the store while it answers: each asks, the last is the one drawn, and the
+  // reader's moves meanwhile are kept.
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
-  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAnalysisAskedForLastIsTheOneShown
-  // @upstream-differs a pane's redraws run one after the other, each reading the store's newest
-  // reading of the module when it starts, so no answer can overtake a later one; upstream counts
-  // the requests instead
-  it("redraws once for changes that come while the store answers, and looks again after", async () => {
-    const before = artifactData([["0x0", "entry"]]);
-    const after = artifactData([["0x0", "SecStartup"]]);
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.codeRedraws
+  it("asks for every change that comes while the store answers, and draws the last once", async () => {
+    const before = artifactData([
+      ["0x0", "entry"],
+      ["0x10", "other"],
+    ]);
+    const after = artifactData([
+      ["0x0", "SecStartup"],
+      ["0x10", "other"],
+    ]);
     const first = manifestOf(before, 1);
     installCodeAnalyses(shell([first], [before]));
     const { part, pane } = await openPanel(first, before);
-    const answer = deferred<CodeArtifact>();
-    let asked = 0;
+    const answers: ((artifact: CodeArtifact) => void)[] = [];
     installCodeAnalyses(
       shell([manifestOf(after, 2)], [], {
-        artifact: () => {
-          asked += 1;
-          return answer.promise;
-        },
+        artifact: () => new Promise<CodeArtifact>((resolve) => answers.push(resolve)),
       })
     );
     const drawn: unknown[] = [];
@@ -724,16 +725,103 @@ describe("a Code panel following the store", () => {
       const code = paneState(part)?.code;
       if (drawn.at(-1) !== code) drawn.push(code);
     });
-    const first_ = codeStoreChanged(part);
-    const second = codeStoreChanged(part);
-    const third = codeStoreChanged(part);
-    answer.resolve(CodeArtifact.fromData(encodeUtf8(after)));
-    await Promise.all([first_, second, third]);
+    // The same reading, asked for three times; the reader moves on between the asks.
+    const asks = [codeStoreChanged(part)];
+    pane.selectFunction(1);
+    asks.push(codeStoreChanged(part), codeStoreChanged(part));
+    expect(answers.length).toBe(3);
+    // The earlier asks' answers, whenever they come, are let go.
+    for (const answer of answers) answer(CodeArtifact.fromData(encodeUtf8(after)));
+    await Promise.all(asks);
     stop();
-    // One read, one redraw; the look again finds the reading already drawn.
-    expect(asked).toBe(1);
     expect(drawn.length).toBe(1);
     expect(pane.manifest.reading?.rev).toBe(2);
+    expect(pane.selectedFunction?.name).toBe("other");
+    // Asked again once drawn, the store holds nothing newer: nothing is asked.
+    await codeStoreChanged(part);
+    expect(answers.length).toBe(3);
+  });
+
+  // Two analyses asked for one after the other: the later one stays, whichever the store answers
+  // first; a failure of the earlier one, coming late, says nothing on the pane.
+  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAnalysisAskedForLastIsTheOneShown
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.redraws
+  // @upstream-differs the second analysis is the store's later revision, which the panel follows by
+  // itself, where upstream's test asks the panel to draw each of two recipes ten times
+  it("draws the analysis asked for last, whichever the store answers first", async () => {
+    const before = artifactData([["0x0", "entry"]]);
+    const two = artifactData([["0x0", "Two"]]);
+    const three = artifactData([["0x0", "Three"]]);
+    const first = manifestOf(before, 1);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    const asked: {
+      rev: number | undefined;
+      answer: (artifact: CodeArtifact) => void;
+      fail: (error: Error) => void;
+    }[] = [];
+    const hanging = (manifest: AnalysisManifest) =>
+      new Promise<CodeArtifact>((answer, fail) =>
+        asked.push({ rev: manifest.reading?.rev, answer, fail })
+      );
+    installCodeAnalyses(shell([manifestOf(two, 2)], [], { artifact: hanging }));
+    const earlier = codeStoreChanged(part);
+    installCodeAnalyses(shell([manifestOf(three, 3)], [], { artifact: hanging }));
+    const later = codeStoreChanged(part);
+    // The later one is asked at once, not after the earlier one's answer.
+    expect(asked.map((each) => each.rev)).toEqual([2, 3]);
+    asked[1]?.answer(CodeArtifact.fromData(encodeUtf8(three)));
+    await later;
+    expect(pane.manifest.reading?.rev).toBe(3);
+    expect(pane.selectedFunction?.name).toBe("Three");
+    // The earlier answer, after the later one's: let go.
+    asked[0]?.answer(CodeArtifact.fromData(encodeUtf8(two)));
+    await earlier;
+    expect(pane.manifest.reading?.rev).toBe(3);
+
+    // Again, the earlier one failing late.
+    const four = artifactData([["0x0", "Four"]]);
+    const five = artifactData([["0x0", "Five"]]);
+    asked.length = 0;
+    installCodeAnalyses(shell([manifestOf(four, 4)], [], { artifact: hanging }));
+    const failing = codeStoreChanged(part);
+    installCodeAnalyses(shell([manifestOf(five, 5)], [], { artifact: hanging }));
+    const drawn = codeStoreChanged(part);
+    asked[1]?.answer(CodeArtifact.fromData(encodeUtf8(five)));
+    await drawn;
+    asked[0]?.fail(new Error("The server does not hold the code of this analysis."));
+    await failing;
+    expect(pane.manifest.reading?.rev).toBe(5);
+    expect(pane.analysisProblem).toBeUndefined();
+  });
+
+  // A new screen in the pane is asked for at once, while an ask for the screen before still waits.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.redraws
+  it("asks for a new screen in the pane without waiting for the one before", async () => {
+    const before = artifactData([["0x0", "entry"]]);
+    const after = artifactData([["0x0", "SecStartup"]]);
+    const first = manifestOf(before, 1);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    const hung = deferred<CodeArtifact>();
+    installCodeAnalyses(shell([manifestOf(after, 2)], [], { artifact: () => hung.promise }));
+    const old = codeStoreChanged(part);
+    // Another screen given to the pane meanwhile, drawn by a pane of its own.
+    const other = openedCodeScreen(first, CodeArtifact.fromData(encodeUtf8(before)));
+    setPaneCode(part, { kind: "screen", screen: other });
+    const drawing = paneFor(other, MODULE, {
+      pane: part,
+      origin: undefined,
+      onSelectRange: () => undefined,
+      onPointBytes: () => undefined,
+      onRevealRange: () => undefined,
+    });
+    installCodeAnalyses(shell([manifestOf(after, 2)], [after]));
+    await codeStoreChanged(part);
+    expect(drawing.manifest.reading?.rev).toBe(2);
+    hung.resolve(CodeArtifact.fromData(encodeUtf8(after)));
+    await old;
+    expect(pane.manifest.reading?.rev).toBe(1);
   });
 
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
