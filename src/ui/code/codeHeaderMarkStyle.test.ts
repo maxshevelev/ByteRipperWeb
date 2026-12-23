@@ -56,6 +56,19 @@ describe("the description's column of sections", () => {
   });
 });
 
+// The code stands clear of the name over it, with no line between them. The two insets are the
+// ones `CodePane.tsx` counts its rows from (`C_TOP_INSET`, `DIFF_TOP_INSET`).
+// @web-only the stylesheet's half of upstream's `codeStack.spacing` and `textContainerInset`
+describe("the gap over the code", () => {
+  it("is the header's and the text's own, with no rule", () => {
+    const header = ruleBody(".code-header");
+    expect(header).toContain("padding: 4px 8px 8px;");
+    expect(header).not.toContain("border-bottom");
+    expect(stylesheet).toContain(".code-c {\n  padding-block: 8px;");
+    expect(ruleBody(".code-c.code-diff")).toContain("padding-block: 12px;");
+  });
+});
+
 /** Every rule of the stylesheet: its selectors, one by one, and its body. */
 function rules(): { selectors: string[]; body: string }[] {
   const found: { selectors: string[]; body: string }[] = [];

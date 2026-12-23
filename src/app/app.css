@@ -9215,8 +9215,8 @@ body[data-pulling-panel] * {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--border);
+  /* No line under it: the code stands 8 below (`codeStack.spacing`). */
+  padding: 4px 8px 8px;
   min-width: 0;
 }
 
@@ -9328,8 +9328,10 @@ body[data-pulling-panel] * {
 }
 
 /* The C is text the reader selects, as the text view upstream's is: a drag selects, a double
-   click a word, and Find and Copy take what is selected. */
+   click a word, and Find and Copy take what is selected. Its text is set in from the view's top
+   and bottom and scrolls with it (`textContainerInset`; `C_TOP_INSET`, `DIFF_TOP_INSET`). */
 .code-c {
+  padding-block: 8px;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -9376,6 +9378,10 @@ body[data-pulling-panel] * {
 /* A revision's diff: the lines only the earlier revision had on red, those only this one has on
    green, the gutter's numbers and its mark in the panel's grey — the mark in the line's own
    colour (`CodeDiffView.draw`). */
+.code-c.code-diff {
+  padding-block: 12px;
+}
+
 .code-diff-line[data-diff="removed"] {
   background: var(--code-diff-removed);
 }

@@ -1918,9 +1918,20 @@ function shownSegments(segments: readonly CodeSegment[]): CodeSegment[] {
   });
 }
 
-/** Brings line `line` into view in a scroller of lines `lineHeight` high. */
-function revealLine(element: HTMLElement, line: number, lineHeight: number): void {
-  const top = line * lineHeight;
+/** How far the C's first line is from the top of its text (`.code-c`), and the diff's. */
+const C_TOP_INSET = 8;
+const DIFF_TOP_INSET = 12;
+
+/** The row at the top of a text scrolled to `scrollTop`, its first row `inset` below its top. */
+const rowAtTop = (scrollTop: number, lineHeight: number, inset: number): number =>
+  Math.max(0, Math.floor((scrollTop - inset) / lineHeight));
+
+/**
+ * Brings line `line` into view in a scroller of lines `lineHeight` high, the first of them `inset`
+ * below the text's top.
+ */
+function revealLine(element: HTMLElement, line: number, lineHeight: number, inset = 0): void {
+  const top = inset + line * lineHeight;
   if (top < element.scrollTop) element.scrollTop = Math.max(0, top - lineHeight * 2);
   else if (top + lineHeight > element.scrollTop + element.clientHeight) {
     element.scrollTop = top + lineHeight * 3 - element.clientHeight;
@@ -2084,7 +2095,7 @@ function CodeCText({
     if (element === null || rows.length === 0) return undefined;
     const character = characterAtPoint(clientX, clientY, element);
     if (character !== undefined) return lineOf(starts, character);
-    const y = clientY - element.getBoundingClientRect().top + element.scrollTop;
+    const y = clientY - element.getBoundingClientRect().top + element.scrollTop - C_TOP_INSET;
     const row = rows[Math.min(Math.max(Math.floor(y / lineHeight), 0), rows.length - 1)];
     return row === undefined ? undefined : lineOf(starts, row.start);
   };
@@ -2099,14 +2110,15 @@ function CodeCText({
     if (element === null || starts.length === 0) return;
     // With no current line, the line of the row at the top of what is shown.
     const here =
-      currentLine ?? lineOf(starts, rows[Math.floor(element.scrollTop / lineHeight)]?.start ?? 0);
+      currentLine ??
+      lineOf(starts, rows[rowAtTop(element.scrollTop, lineHeight, C_TOP_INSET)]?.start ?? 0);
     const target = movedLine(starts.length, here, by);
     setReading({ text, line: target });
     // The caret goes to the line's start: a stretch selected before no longer hides the band.
     if (selection !== undefined && selection.length > 0) {
       controller.selectInC({ start: starts[target] ?? 0, length: 0 });
     }
-    revealLine(element, rowOf(rows, starts[target] ?? 0), lineHeight);
+    revealLine(element, rowOf(rows, starts[target] ?? 0), lineHeight, C_TOP_INSET);
     setScrollTop(element.scrollTop);
   };
   /** @upstream Packages/CodeView/Sources/CodeView/CodeTextView.swift#CodeTextView.linesPerPage */
@@ -2157,7 +2169,7 @@ function CodeCText({
       const element = scroller.current;
       if (element === null) return undefined;
       const now = topRows.current;
-      const row = Math.floor(element.scrollTop / now.lineHeight);
+      const row = rowAtTop(element.scrollTop, now.lineHeight, C_TOP_INSET);
       const line = lineOf(now.starts, now.rowStarts[row] ?? now.rowStarts.at(-1) ?? 0);
       return Math.max(0, line - now.headLines);
     };
@@ -2176,7 +2188,9 @@ function CodeCText({
     const line = controller.topLineOfShownFunction ?? 0;
     const at = starts[line + headLines];
     element.scrollTop =
-      line === 0 ? 0 : (at === undefined ? rows.length : rowOf(rows, at)) * lineHeight;
+      line === 0
+        ? 0
+        : C_TOP_INSET + (at === undefined ? rows.length : rowOf(rows, at)) * lineHeight;
     setScrollTop(element.scrollTop);
   }, [fn, shown.kind]);
   // The same text at another size, or in rows of another width: the reader stays where they were
@@ -2191,11 +2205,13 @@ function CodeCText({
     const element = scroller.current;
     if (element === null || before.text !== text) return;
     if (before.lineHeight === lineHeight && sameRowStarts(before.rows, rows)) return;
-    const row = Math.floor(scrollTop / before.lineHeight);
+    // Above the first row stands only the text's inset, which no size changes.
+    if (scrollTop <= C_TOP_INSET) return;
+    const row = rowAtTop(scrollTop, before.lineHeight, C_TOP_INSET);
     const top = before.rows[row];
     if (top === undefined) return;
-    const into = (scrollTop - row * before.lineHeight) / before.lineHeight;
-    element.scrollTop = (rowOf(rows, top.start) + into) * lineHeight;
+    const into = (scrollTop - C_TOP_INSET - row * before.lineHeight) / before.lineHeight;
+    element.scrollTop = C_TOP_INSET + (rowOf(rows, top.start) + into) * lineHeight;
     setScrollTop(element.scrollTop);
   }, [rows, lineHeight]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a new flash or selection
@@ -2203,7 +2219,7 @@ function CodeCText({
     const element = scroller.current;
     const range = flash?.range ?? selection;
     if (element === null || range === undefined) return;
-    revealLine(element, rowOf(rows, range.start), lineHeight);
+    revealLine(element, rowOf(rows, range.start), lineHeight, C_TOP_INSET);
     setScrollTop(element.scrollTop);
   }, [flash?.serial, selection?.start, fn]);
 
@@ -2421,7 +2437,9 @@ function CodeRevisionDiff({
       const element = scroller.current;
       return element === null
         ? undefined
-        : controller.diffView.topNewLine(Math.floor(element.scrollTop / lineHeightNow.current));
+        : controller.diffView.topNewLine(
+            rowAtTop(element.scrollTop, lineHeightNow.current, DIFF_TOP_INSET)
+          );
     };
     return () => {
       controller.readTopLine = undefined;
@@ -2439,11 +2457,13 @@ function CodeRevisionDiff({
     const row = Math.min(request.row, last);
     if (request.row === 0 || request.row > last) {
       element.scrollTop =
-        request.row === 0 ? 0 : Math.max(0, starts.length * lineHeight - element.clientHeight);
+        request.row === 0
+          ? 0
+          : Math.max(0, 2 * DIFF_TOP_INSET + starts.length * lineHeight - element.clientHeight);
     } else if (selection.length > 0 && view.rowOf(selection.start) === row) {
-      revealLine(element, row, lineHeight);
+      revealLine(element, row, lineHeight, DIFF_TOP_INSET);
     } else {
-      element.scrollTop = row * lineHeight;
+      element.scrollTop = DIFF_TOP_INSET + row * lineHeight;
     }
     setScrollTop(element.scrollTop);
   }, [request?.serial]);
@@ -2451,7 +2471,7 @@ function CodeRevisionDiff({
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element === null || flash === undefined) return;
-    revealLine(element, view.rowOf(flash.range.start), lineHeight);
+    revealLine(element, view.rowOf(flash.range.start), lineHeight, DIFF_TOP_INSET);
     setScrollTop(element.scrollTop);
   }, [flash?.serial]);
 
