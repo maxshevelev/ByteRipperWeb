@@ -139,7 +139,7 @@ export function guidsSourceMessage(error: GuidsSourceError): string {
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/GuidsSource.swift#LongSoftGuidsRepository.guidsURL
  */
 export const GUIDS_CSV_URL =
-  "https://raw.githubusercontent.com/LongSoft/UEFITool/new_engine/common/guids.csv";
+  "https://raw.githubusercontent.com/LongSoft/UEFITool/HEAD/common/guids.csv";
 
 /**
  * A catalogue over text already in hand — what a test installs.

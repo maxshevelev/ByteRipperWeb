@@ -62,7 +62,8 @@ export const catalogueStore = createStore<CatalogueState>({
 });
 
 /**
- * `github.com/LongSoft/UEFITool`, branch `new_engine`, `common/guids.csv`.
+ * `github.com/LongSoft/UEFITool`, `common/guids.csv` of its default branch —
+ * `HEAD`, whatever the project calls it: it has been renamed once.
  *
  * One request for the whole catalogue, and — because 680 KB of CSV is also a
  * parse — the parsed catalogue is held for the life of the session and

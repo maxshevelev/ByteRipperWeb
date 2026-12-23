@@ -41,8 +41,8 @@ HEADER = """/**
  * upstream's own `JedecIDs.swift` — the generator of record, which keeps the
  * table current from three sources, in order of precedence when both know an
  * id:
- *   1. `common/descriptor.cpp` of github.com/LongSoft/UEFITool, branch
- *      `new_engine` — the `jedecIdToUString` table.
+ *   1. `common/descriptor.cpp` of github.com/LongSoft/UEFITool, its default
+ *      branch (`HEAD`) — the `jedecIdToUString` table.
  *   2. `drivers/mtd/spi-nor/<vendor>.c` of the Linux kernel, master (GPL-2.0)
  *      — the SPI-NOR tables, entries with a three-byte id and a name.
  *   3. `flashchips/*.c` of github.com/flashrom/flashrom, branch `main` — the
