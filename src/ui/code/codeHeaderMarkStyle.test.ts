@@ -92,6 +92,10 @@ describe("the weight of the page's type", () => {
 
 // @web-only the stylesheet's half of the switch over the navigator, an NSSegmentedControl upstream
 describe("the navigator's tabs", () => {
+  it("stand in a column that narrows with the list, whatever is in it", () => {
+    expect(ruleBody(".code-navigator")).toContain("grid-template-columns: minmax(0, 1fr);");
+  });
+
   it("are one width, a glyph's as a word's", () => {
     const equal = stylesheet.indexOf(".code-lists:not(:has(> :nth-child(7))) > button {");
     expect(equal).toBeGreaterThan(0);

@@ -8377,6 +8377,9 @@ body[data-pulling-panel] * {
    `CodeNavigatorTreePanel.draw`, `CodeNavigatorBar`). */
 .code-navigator {
   display: grid;
+  /* As wide as the list is dragged to, never as what is in it: the readiness strip's parts are
+     drawn in points of the width it had, and would hold the column at that. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   min-height: 0;
   min-width: 0;
@@ -8757,6 +8760,7 @@ body[data-pulling-panel] * {
 /* The Interfaces tab: the line saying how far the record goes, a hairline, and the tree. */
 .code-interfaces {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
 }
@@ -8776,6 +8780,7 @@ body[data-pulling-panel] * {
    rows over the selected row's details, and the filter at the foot. */
 .code-records {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 0;
 }
@@ -8954,6 +8959,7 @@ body[data-pulling-panel] * {
    was found, and the tree of occurrences. */
 .code-search {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto minmax(0, 1fr);
   min-height: 0;
 }
