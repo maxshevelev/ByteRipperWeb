@@ -52,6 +52,29 @@ export function scrollTopAtRowHeight(scrollTop: number, before: number, rowHeigh
 }
 
 /**
+ * The row at the top of a tree scrolled to `scrollTop`, of `count` rows whose bottoms, in order,
+ * `bottomOf` gives: the first that reaches below the top, found by halves; undefined for a tree
+ * with no rows.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTreePanel.swift#CodeNavigatorTreePanel.reloadKeepingPlace
+ */
+export function rowAtTop(
+  count: number,
+  bottomOf: (row: number) => number,
+  scrollTop: number
+): number | undefined {
+  if (count === 0) return undefined;
+  let low = 0;
+  let high = count - 1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (bottomOf(middle) > scrollTop) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+/**
  * The room the chevron and its gap take before a row's mark.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorViews.swift#CodeNavigatorCell.disclosureRoom
@@ -580,6 +603,41 @@ export function CodeNavigatorTree({
     return { shown: rows, places: where };
   }, [roots, open]);
   const motion = useTreeMotion(shown, navigatorRowKey, list, useNavigatorRow(), scroller);
+  // A new size: the row that was at the top is at the top again, its rows made in the new size —
+  // a row that wraps grows by more than its font. Taken as the tree last stood: from each scroll,
+  // and after each drawing at the size it is drawn at.
+  // @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTreePanel.swift#CodeNavigatorTreePanel.zoomChanged
+  // @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorTreePanel.swift#CodeNavigatorTreePanel.reloadKeepingPlace
+  // @upstream-differs the row at the top is noted as the tree is scrolled and drawn, where
+  // upstream reads it from the outline at the zoom's notification: a page has no moment between
+  // the new size and the rows laid out in it
+  const size = useCodeFonts().navigatorSize;
+  const sizeBefore = useRef(size);
+  const topKey = useRef<string | undefined>(undefined);
+  const noteTop = () => {
+    const element = scroller.current;
+    const rows = list.current;
+    if (element === null || rows === null) return;
+    const origin = element.getBoundingClientRect().top - element.scrollTop;
+    const at = rowAtTop(
+      shown.length,
+      (row) => (rows.children[row]?.getBoundingClientRect().bottom ?? origin) - origin,
+      element.scrollTop
+    );
+    topKey.current = at === undefined ? undefined : shown[at]?.key;
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on a new size alone
+  useLayoutEffect(() => {
+    if (sizeBefore.current === size) return;
+    sizeBefore.current = size;
+    const element = scroller.current;
+    const at = shown.findIndex((row) => row.key === topKey.current);
+    const row = at < 0 ? undefined : list.current?.children[at];
+    if (element === null || row === undefined) return;
+    element.scrollTop += row.getBoundingClientRect().top - element.getBoundingClientRect().top;
+  }, [size]);
+  // After the size's own: the top as this drawing left it.
+  useLayoutEffect(noteTop);
   /**
    * The keys an outline answers: ↑ and ↓ walk the rows, each chosen as a click chooses it; → opens
    * the row chosen and ← closes it, or goes up to the row it is under.
@@ -623,7 +681,7 @@ export function CodeNavigatorTree({
     event.preventDefault();
   };
   return (
-    <div ref={scroller} className="code-nav-tree-scroll">
+    <div ref={scroller} className="code-nav-tree-scroll" onScroll={noteTop}>
       <div
         ref={list}
         className="code-nav-tree"

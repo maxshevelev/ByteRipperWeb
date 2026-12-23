@@ -64,6 +64,8 @@ import {
   NAVIGATOR_CODE_FAMILY,
   NAVIGATOR_FAMILY,
   navigatorMarkSide,
+  titleOriginBadgeSize,
+  titleReadinessSide,
   useCodeFonts,
 } from "@/ui/code/codeFonts";
 import {
@@ -573,6 +575,15 @@ export function CodePane({
           "--code-nav-row": `${fonts.navigatorRow}px`,
           "--code-nav-header": `${navigatorHeaderHeight(fonts.navigatorRow)}px`,
           "--code-nav-mark": `${navigatorMarkSide(fonts.navigatorSize)}px`,
+          // The titles — the module's name and its marks in the navigator's head, the function's
+          // name and its mark over the code — a point over the code, and the stale banner at its
+          // size (`ToolPanelFont.title`, `body`, as `zoomChanged` sets them again).
+          "--code-title-size": `${fonts.titleSize}px`,
+          "--code-title-mark": `${navigatorMarkSide(fonts.titleSize)}px`,
+          "--code-title-badge": `${titleOriginBadgeSize(fonts.titleSize)}px`,
+          "--code-body-size": `${fonts.bodySize}px`,
+          // The dump bar's words, two under the code (`drawComparisonFonts`, `recipeFont`).
+          "--code-recipe-size": `${fonts.recipeSize}px`,
         } as React.CSSProperties
       }
       onKeyDown={onKeyDown}
@@ -1373,6 +1384,10 @@ function NavigatorHead({ controller }: { readonly controller: CodePaneController
   // moves.
   useShowsCodeReadiness();
   const readiness = controller.moduleReadiness;
+  // Upstream's number is the symbol's point size, whose image comes out a little larger; here it
+  // is the icon's box, the circle drawn across 86% of it — the same scaling as the tree's marks,
+  // which take their sizes the same way.
+  const readinessSide = titleReadinessSide(useCodeFonts().titleSize);
   return (
     <div className="code-navigator-head">
       {/* help: panel.uefi.module-origin */}
@@ -1380,7 +1395,7 @@ function NavigatorHead({ controller }: { readonly controller: CodePaneController
         <span className="code-module-readiness">
           <CodeBadgeIcon
             symbol={CODE_READINESS_SYMBOL[readiness]}
-            size={10}
+            size={readinessSide}
             label={codeReadinessWords(readiness)}
           />
         </span>

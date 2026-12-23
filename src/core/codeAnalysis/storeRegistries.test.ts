@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import {
   type ECRegisterEntry,
@@ -14,6 +15,7 @@ import {
   interfacesNamed,
 } from "@/core/codeAnalysis/guidRegistry";
 import { parseJSON, readJSON } from "@/core/codeAnalysis/json";
+import { LibraryEntryReview } from "@/core/codeAnalysis/libraryEntryReview";
 import {
   LibraryBody,
   LibraryHistory,
@@ -348,5 +350,177 @@ describe("LibraryRegistry", () => {
     expect(await store.registryState()).toBe("none");
     await published(store, 1);
     expect(await store.registryState()).toMatch(/^[0-9a-f]{64}$/u);
+  });
+});
+
+describe("LibraryEntryReview", () => {
+  const entry = (object: Record<string, unknown>): Uint8Array => encodeUtf8(JSON.stringify(object));
+
+  // An entry's review is read for what it lacks by the same words a function's gaps use — so
+  // the two can be compared before either is changed, without Ghidra.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryRegistryTests.swift#LibraryRegistryTests.testAnEntryReviewsGapsAreReadFromItsObject
+  it("reads an entry review's gaps from its object", () => {
+    const complete = entry({
+      name: "SetMem",
+      plate: "EDK2 BaseMemoryLib",
+      return_type: "void",
+      comments: [{ offset: "0x0", kind: "eol", text: "why" }],
+      params: [{ ordinal: 0, name: "Buffer", type: "void *" }],
+      locals: [{ storage: "Stack[0x4]:4", first_use: "-0x1", name: "Index", type: "UINTN" }],
+    });
+    expect(LibraryEntryReview.gaps(complete)).toEqual([]);
+
+    const thin = entry({
+      name: "FUN_00001000",
+      plate: "",
+      return_type: "undefined8",
+      comments: [],
+      params: [
+        { ordinal: 0, name: "param_1", type: "undefined4" },
+        { ordinal: 1, name: "Count", type: "UINTN" },
+      ],
+      locals: [{ storage: "Stack[0x8]:4", first_use: "-0x1", name: "local_8", type: "undefined4" }],
+    });
+    expect(LibraryEntryReview.gaps(thin)).toEqual([
+      "name",
+      "plate",
+      "comments",
+      "params",
+      "locals",
+      "return",
+    ]);
+
+    // A register or a value split over registers is the decompiler's piece, as `assess` reads
+    // it: not a gap a review left.
+    const fragments = entry({
+      name: "ReadSmn",
+      plate: "AGESA",
+      return_type: "UINT32",
+      comments: [{ offset: "0x0" }],
+      params: [{ name: "Address", type: "UINT32" }],
+      locals: [
+        { storage: "ECX:4", first_use: "0x4", name: "extraout_EDX", type: "UINT32" },
+        { storage: "EDX:4,EAX:4", first_use: "0x8", name: "uVar1", type: "undefined8" },
+        { storage: "HASH:5f75a4dce4:1", first_use: "0x6", name: "in_EAX", type: "UINT32" },
+      ],
+    });
+    expect(LibraryEntryReview.gaps(fragments)).toEqual([]);
+
+    const stack = entry({
+      name: "ReadSmn",
+      plate: "AGESA",
+      return_type: "UINT32",
+      comments: [{ offset: "0x0" }],
+      params: [{ name: "Address", type: "UINT32" }],
+      locals: [{ storage: "Stack[-0x4]:4", first_use: "-0x1", name: "uVar1", type: "UINT32" }],
+    });
+    // a stack local the review never named is a gap
+    expect(LibraryEntryReview.gaps(stack)).toEqual(["locals"]);
+
+    const placeholder = entry({
+      name: "LibAmdIoWrite",
+      plate: "AGESA",
+      return_type: "void",
+      comments: [{ offset: "0x0" }],
+      params: [
+        { name: "Port", type: "undefined4" },
+        { name: "Value", type: "UINT8" },
+      ],
+      locals: [],
+    });
+    // a parameter the review never typed
+    expect(LibraryEntryReview.gaps(placeholder)).toEqual(["params"]);
+    expect(LibraryEntryReview.gaps(encodeUtf8("not json"))).toEqual([]);
+  });
+
+  // @web-only upstream's rules as ICU and Foundation read them: a name ending in a line
+  // terminator is still the placeholder before it, a digit of any script is a digit, a plate of
+  // U+FEFF alone is a plate, and bytes that are not UTF-8 are no object
+  it("reads a placeholder, a plate and the bytes as ICU and Foundation do", () => {
+    for (const name of [
+      "param_1\n",
+      "uVar3\r\n",
+      "local_8\u2028",
+      "FUN_1000\u0085",
+      "undefined4\n",
+    ]) {
+      expect(LibraryEntryReview.isPlaceholder(name)).toBe(true);
+    }
+    expect(LibraryEntryReview.isPlaceholder("param_1\n\n")).toBe(false);
+    expect(LibraryEntryReview.isPlaceholder("undefined\nX")).toBe(false);
+    // ARABIC-INDIC DIGIT ONE and FULLWIDTH DIGIT TWO are decimal digits to ICU.
+    expect(LibraryEntryReview.isPlaceholder("param_\u0661")).toBe(true);
+    expect(LibraryEntryReview.isPlaceholder("uVar\uFF12")).toBe(true);
+    expect(LibraryEntryReview.isPlaceholder("Count")).toBe(false);
+
+    const withPlate = (plate: string) =>
+      entry({ name: "SetMem", plate, return_type: "void", comments: [{}], params: [], locals: [] });
+    expect(LibraryEntryReview.gaps(withPlate("\uFEFF"))).toEqual([]);
+    expect(LibraryEntryReview.gaps(withPlate(" \u00A0\u3000\n\t"))).toEqual(["plate"]);
+    expect(LibraryEntryReview.gaps(new Uint8Array([0x7b, 0xff, 0x7d]))).toEqual([]);
+  });
+
+  // A published analysis' gaps by entry: what the review recorded, plus a placeholder return
+  // type, so a registry decision reads the same words the panel shows — and never the listing's
+  // unused stack slots.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryRegistryTests.swift#LibraryRegistryTests.testAnAnalysissGapsAreReadByEntry
+  it("reads an analysis' gaps by entry", () => {
+    const artifact = CodeArtifact.fromData(`{"script_version": 9, "ghidra": "12.1.2", "functions": [
+      {"entry": "0x1000", "name": "SetMem", "signature": "void SetMem(void)",
+       "review_gaps": ["plate"], "instructions": [{"address": "0x1000", "text": "RET"}]},
+      {"entry": "0x2000", "name": "RShiftU64", "signature": "undefined8 RShiftU64(UINT64 A)",
+       "instructions": [{"address": "0x2000", "text": "RET"}]}
+    ]}`);
+    const gaps = CodeArtifact.reviewGapsByEntry(artifact);
+    expect(gaps["0x1000"]).toEqual(["plate"]);
+    // an undefined return type is the decompiler's
+    expect(gaps["0x2000"]).toEqual(["return"]);
+    expect(gaps["0x3000"]).toBeUndefined();
+  });
+
+  // What the C still prints under a placeholder: locals and parameters, each once, with no word
+  // of a comment or a type taken for one; and no gap.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryRegistryTests.swift#LibraryRegistryTests.testTemporariesAreReadFromTheCAndAreNotAGap
+  it("reads temporaries from the C, and they are not a gap", () => {
+    const c =
+      "/* uVar9 */ undefined4 f(int param_1) { int uVar1; in_ECX = uVar1 + Named + param_1 + uVar1; }";
+    const span = (text: string, kind: string, from = 0): unknown[] => [
+      c.indexOf(text, from),
+      text.length,
+      kind,
+    ];
+    const spans = [
+      span("uVar9", "comment"),
+      span("undefined4", "type"),
+      span("param_1", "parameter"),
+      span("uVar1", "local"),
+      span("in_ECX", "local"),
+      span("Named", "local"),
+      span("uVar1", "local", c.length - 8),
+    ];
+    const artifact = CodeArtifact.fromData(
+      JSON.stringify({
+        script_version: 9,
+        program: { image_base: "0x0" },
+        functions: [
+          {
+            entry: "0x10",
+            name: "F",
+            c,
+            c_spans: spans,
+            review_level: "library",
+            review_gaps: [],
+            instructions: [],
+          },
+          { entry: "0x20", name: "NoSpans", c: "uVar1;", instructions: [] },
+        ],
+      })
+    );
+    const [first, second] = artifact.functions;
+    if (first === undefined || second === undefined) throw new Error("two functions");
+    expect(LibraryEntryReview.temporaries(first)).toEqual(["param_1", "uVar1", "in_ECX"]);
+    // no spans, nothing claimed
+    expect(LibraryEntryReview.temporaries(second)).toEqual([]);
+    expect(first.reviewGaps).toEqual([]);
   });
 });

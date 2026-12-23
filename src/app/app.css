@@ -9144,7 +9144,8 @@ body[data-pulling-panel] * {
 .code-stale {
   grid-area: stale;
   padding: 0 8px 4px;
-  font-size: 12px;
+  /* The panel's body text, at the code's size (`ToolPanelFont.body`). */
+  font-size: var(--code-body-size, 13px);
   color: var(--semantic-caution);
   border-bottom: 1px solid var(--border);
 }
@@ -9230,15 +9231,16 @@ body[data-pulling-panel] * {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
-  font-size: 12px;
+  /* A title, a point over the code (`ToolPanelFont.title`). */
+  font-size: var(--code-title-size, 14px);
   user-select: text;
 }
 
 /* The review's mark before the function's name, as the list draws it; a library function's
    badge beside its plain mark. */
 .code-function-mark {
-  /* The header's own line, which does not follow the navigator's size. */
-  --code-nav-mark: 15px;
+  /* A navigator mark at the title's size, not the navigator's (`updateFunctionMark`). */
+  --code-nav-mark: var(--code-title-mark, 17px);
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -9563,7 +9565,9 @@ body[data-pulling-panel] * {
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   background: var(--surface-raised);
-  font-size: 11px;
+  /* The comparison's words and the work line at the recipe line's size, two under the code's
+     (`drawComparisonFonts`, `recipeFont`). */
+  font-size: var(--code-recipe-size, 11px);
   color: var(--text-muted);
   /* The handle of the divider above the bytes, less its controls (`CodeDumpBar.handleRects`). */
   cursor: row-resize;
@@ -9787,7 +9791,8 @@ body[data-pulling-panel] * {
   gap: 4px;
   min-width: 0;
   padding: 6px 8px 0 12px;
-  font-size: 13px;
+  /* The module's name and its revision a title, a point over the code (`ToolPanelFont.title`). */
+  font-size: var(--code-title-size, 14px);
 }
 
 /* The readiness circle and the origin badge before the module's name (`drawModuleMarks`): the
@@ -9806,6 +9811,8 @@ body[data-pulling-panel] * {
 .code-navigator-head > .tool-origin-badge {
   margin-inline-start: 0;
   margin-right: 2px;
+  /* The tree's badge, scaled to the title (`drawModuleMarks`). */
+  font-size: var(--code-title-badge, 11px);
 }
 
 .code-module-name {
@@ -9819,6 +9826,8 @@ body[data-pulling-panel] * {
 
 .code-module-revision {
   flex: none;
+  /* In the title's font, as the name is, and grey. */
+  font-weight: 600;
   color: var(--text-muted);
 }
 

@@ -24,6 +24,15 @@ export interface CodeFonts {
   readonly navigatorSize: number;
   /** A navigator row's height: the line of its font, and a panel row's padding. */
   readonly navigatorRow: number;
+  /**
+   * The titles' size — the module's name in the navigator's head, the function's over the code:
+   * a point over the code's.
+   */
+  readonly titleSize: number;
+  /** The words around the code — the stale banner: the code's size. */
+  readonly bodySize: number;
+  /** The dump bar's words — the comparison, the work line: two under the code's, never under 9. */
+  readonly recipeSize: number;
 }
 
 /** The smallest size the zoom goes to, and so the navigator's floor. */
@@ -58,6 +67,46 @@ export function navigatorRowHeight(fontLine: number): number {
  */
 export function navigatorMarkSide(fontSize: number): number {
   return Math.round(fontSize + 3);
+}
+
+/**
+ * A title's size — a detail's heading, the module's name, the function's over the code: one point
+ * over the body, which is the zoom's size, the code's.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelFont.swift#ToolPanelFont.titleSize
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelFont.swift#ToolPanelFont.title
+ */
+export function titleSize(codeSize: number): number {
+  return codeSize + 1;
+}
+
+/**
+ * The grey line's size — the recipe under the module's name, the comparison's words and the work
+ * line in the dump bar: two points under the body, never under 9.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.recipeFont
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawComparisonFonts
+ */
+export function recipeSize(codeSize: number): number {
+  return Math.max(9, codeSize - 2);
+}
+
+/**
+ * The readiness circle before the module's name: the tree's mark, scaled to the title.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawModuleMarks
+ */
+export function titleReadinessSide(title: number): number {
+  return Math.round(title * 0.8);
+}
+
+/**
+ * The origin badge's size before the module's name: the tree's badge, scaled to the title.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawModuleMarks
+ */
+export function titleOriginBadgeSize(title: number): number {
+  return Math.round(title * 0.75);
 }
 
 /** The family the comments are set in when Settings names none: the system's own. */
@@ -163,6 +212,9 @@ export function codeFontsFor(
     column: measureText("M", code, codeSize),
     navigatorSize: navigator,
     navigatorRow: navigatorRowHeight(fontLine(`${navigator}px ${NAVIGATOR_FAMILY}`, navigator)),
+    titleSize: titleSize(codeSize),
+    bodySize: codeSize,
+    recipeSize: recipeSize(codeSize),
   };
 }
 
