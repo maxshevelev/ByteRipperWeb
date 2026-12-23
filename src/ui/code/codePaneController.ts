@@ -3138,11 +3138,15 @@ export class CodePaneController {
   }
 
   /**
-   * Puts the screen's record back: the line each function was left at, then the place.
+   * Puts the screen's record back: the line each function was left at, then the place, the call
+   * tree's open places the pane before this one had, and the Search tab.
    *
    * @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#presentCodeScreen
    */
-  present(record: Omit<CodeScreenState, "manifest">): void {
+  present(
+    record: Omit<CodeScreenState, "manifest">,
+    openCalls: readonly (readonly CodeAddress[])[] = []
+  ): void {
     if (record.topLines !== undefined) this.restoreTopLines(record.topLines);
     const place = record.place;
     const location: CodeLocation | undefined =
@@ -3155,7 +3159,29 @@ export class CodePaneController {
               place.instruction === undefined ? undefined : CodeAddress.fromHex(place.instruction),
           };
     this.restore(location, record.selectedFunction, record.selectedInstruction, record.showsC);
+    this.openCallPlaces(openCalls);
     if (record.search !== undefined) this.restoreSearchTab(record.search);
+  }
+
+  /**
+   * The places open in the call tree, for the pane drawn after this one.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.openCallEntries
+   */
+  get openCallEntries(): CodeAddress[][] {
+    return this.state.openCallEntries;
+  }
+
+  /**
+   * Opens what the pane before this one had open: a new revision draws the pane again, and the
+   * tree must not close under the reader each time.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.openCallPlaces
+   */
+  openCallPlaces(places: readonly (readonly CodeAddress[])[]): void {
+    if (places.length === 0) return;
+    this.state.openCallPlaces(places);
+    this.changed();
   }
 
   // MARK: - Code read as it is shown

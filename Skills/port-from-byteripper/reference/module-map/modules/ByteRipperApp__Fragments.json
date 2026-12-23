@@ -62,10 +62,8 @@
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.content": "later — a panel's screen read back for the rest of the code panel (G141); the screen is the pane's (`PaneState.code`) meanwhile\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontCodePane": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontIsCode": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
-    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.codePane": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
-    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "later — the screen is the pane's (`PaneState.code`) until the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
-    "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.openCalls": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)"
+    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "later — the screen is the pane's (`PaneState.code`) until the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)"
   },
   "files": {
     "FragmentDock.swift": "src/state/fragmentDock.ts",

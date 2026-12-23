@@ -1,5 +1,5 @@
 import type { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
-import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { artifactIndices, CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { AnalysisManifest, AnalysisReading } from "@/core/codeAnalysis/models";
@@ -31,9 +31,10 @@ import type { FunctionComparison, NewMark } from "@/ui/code/codePaneController";
  * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.manifest
  * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.artifact
  * @upstream-differs no `bytes`: they are the part's own document and its read-only codec's; the
- * reader's choices are read from the pane drawing the screen (`readCodeScreenFrom`), and what it
- * does not draw yet — the search — is kept as the workspace wrote it; `dependencies`, the
- * comparisons and the open calls come with what shows them (G141)
+ * reader's choices the workspace writes are read from the pane drawing the screen
+ * (`readCodeScreenFrom`), and what no workspace writes — the comparisons, the New marks and the
+ * call tree's open places — from what that pane carries (`carryCodeScreenFrom`); `dependencies`
+ * given after the screen opened are kept beside it (`giveCodeScreenDependencies`)
  */
 export interface CodeScreen {
   readonly manifest: AnalysisManifest;
@@ -63,6 +64,13 @@ export interface CodeScreen {
    * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.newMarks
    */
   readonly newMarks?: readonly NewMark[] | undefined;
+  /**
+   * The places open in the call tree, by the entries that outlive a revision: carried to the
+   * pane drawn next, so the tree does not close under the reader. Not written to a workspace.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.openCalls
+   */
+  readonly openCalls?: readonly (readonly CodeAddress[])[] | undefined;
 }
 
 /**
@@ -189,6 +197,49 @@ export function codeScreenRecord(code: PanelCode | undefined): CodeScreenState |
   return {
     ...kept,
     manifest: swiftJSONString(AnalysisManifest.encode(manifest)),
+  };
+}
+
+/** What the pane drawing a screen carries with it that no workspace writes down. */
+const carriers = new WeakMap<
+  CodeScreen,
+  () => Pick<CodeScreen, "comparisons" | "newMarks" | "openCalls">
+>();
+
+/**
+ * Lets the pane drawing `screen` say what it carries beyond the record: each function's
+ * comparison, the New marks not yet opened and the call tree's open places.
+ *
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.comparisons
+ * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.newMarks
+ */
+export function carryCodeScreenFrom(
+  screen: CodeScreen,
+  carry: () => Pick<CodeScreen, "comparisons" | "newMarks" | "openCalls">
+): void {
+  carriers.set(screen, carry);
+}
+
+/**
+ * The screen as it stands now, a value of its own: the reading it shows, the place, ASM or C,
+ * the line each function was left at, the comparisons, the New marks and the call tree's open
+ * places — what a copy of the
+ * panel is drawn from, by a pane of its own, so the two go their own way from there.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen
+ * @upstream-differs read from the pane drawing the screen into a new screen, where upstream's
+ * screen is a value the panel's content copies
+ */
+export function codeScreenAsItStands(screen: CodeScreen): CodeScreen {
+  const carried = carriers.get(screen)?.();
+  return {
+    manifest: screen.manifest,
+    artifact: screen.artifact,
+    kept: readers.get(screen)?.() ?? screen.kept,
+    dependencies: codeScreenDependencies(screen),
+    comparisons: carried?.comparisons ?? screen.comparisons,
+    newMarks: carried?.newMarks ?? screen.newMarks,
+    openCalls: carried?.openCalls ?? screen.openCalls,
   };
 }
 

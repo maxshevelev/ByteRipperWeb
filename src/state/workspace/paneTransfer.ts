@@ -5,7 +5,12 @@ import type { CodeScreenState, PaneState } from "@/core/workspace/workspace";
 import { desktopWindowFocus, windowLaunch } from "@/platform/desktop/desktopWindows";
 import type { OpenedFile } from "@/platform/files/openedFile";
 import { adoptBookmarks, bookmarksStore } from "@/state/bookmarksStore";
-import { codeComingBack, codeScreenRecord, type PanelCode } from "@/state/codeScreen";
+import {
+  codeComingBack,
+  codeScreenAsItStands,
+  codeScreenRecord,
+  type PanelCode,
+} from "@/state/codeScreen";
 import { type CarriedOrigin, DocumentOrigin } from "@/state/documentOrigin";
 import {
   beginPaneDrag,
@@ -552,8 +557,14 @@ export async function bringPane(
   copy: boolean
 ): Promise<TakenPane> {
   // Nothing to ask across: a fragment panel of this very window let go on one of its panes. Its
-  // code screen, read before it goes, is the one it arrives with.
-  const live = from === undefined ? paneState(fromSlot)?.code : undefined;
+  // code screen, read before it goes, is the one it arrives with — moved, the same screen; copied,
+  // a screen of its own as the panel stands now, which a pane of its own draws.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy
+  const held = from === undefined ? paneState(fromSlot)?.code : undefined;
+  const live: PanelCode | undefined =
+    copy && held?.kind === "screen"
+      ? { kind: "screen", screen: codeScreenAsItStands(held.screen) }
+      : held;
   const taken = (from === undefined
     ? await thisWindow.take(fromSlot, copy)
     : await peer?.take(from, fromSlot, copy)) ?? {

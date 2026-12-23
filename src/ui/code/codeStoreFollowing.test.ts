@@ -32,7 +32,7 @@ import { CODE_RANGE_ZONE, clearZones, zonesFor } from "@/state/zoneStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { recipeSummary } from "@/ui/code/CodePane";
 import { codeStoreChanged, joinScreenSeams, paneFor } from "@/ui/code/CodeScreenView";
-import type { CodePaneController } from "@/ui/code/codePaneController";
+import { type CodePaneController, NO_COMPARISON } from "@/ui/code/codePaneController";
 import { CodeRevisionSeen, SeenRecord } from "@/ui/code/codeRevisionSeen";
 
 /**
@@ -243,16 +243,18 @@ describe("a Code panel carried into a slot of the window", () => {
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
   // @web-only the panel's half: `CodeScreenView` joins the pane as it is drawn in the slot
   /** A Code panel over the image in pane A, its pane drawn and its first function its zone. */
-  async function openFlashPanel() {
-    installCodeAnalyses(shell([MANIFEST], [DATA]));
+  async function openFlashPanel(data = DATA) {
+    const manifest =
+      data === DATA ? MANIFEST : { ...manifestOf(data, 24), module: MANIFEST.module };
+    installCodeAnalyses(shell([manifest], [data]));
     openEmptyInPane("a", "ec.bin");
     await paneState("a")?.document.insert(0, FLASH);
     const part = await openCodePart({
       parent: "a",
       name: "Ec",
       source: [0, FLASH.length],
-      manifest: MANIFEST,
-      artifact: CodeArtifact.fromData(encodeUtf8(DATA)),
+      manifest,
+      artifact: CodeArtifact.fromData(encodeUtf8(data)),
       codec: new ReadOnlyPartCodec(
         FLASH,
         LocalizedText.of("This cannot be put back"),
@@ -330,6 +332,98 @@ describe("a Code panel carried into a slot of the window", () => {
     // As `CodeScreenView` draws the screen in the slot: the same pane, joined to it.
     expect(paneFor(screen, FLASH, seamsOn("a", selected))).toBe(pane);
     landsOnTheSlot(pane, part, selected);
+  });
+
+  // A copy is a screen of its own, drawn by a pane of its own from where the panel stood: the two
+  // go their own way from there.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen
+  // @web-only the panel's half: `CodeScreenView` draws the copy's screen in the slot
+  it("copied, is a screen of its own at the place the panel shows", async () => {
+    const { part, panel, pane } = await openFlashPanel();
+    pane.selectFunction(1);
+    // StepDelay left with no comparison: a choice the copy shows too.
+    pane.chooseRevisionMenuTag(NO_COMPARISON);
+    const stepDelay = 0x240n;
+    expect(pane.keptComparisons.get(stepDelay)).toEqual({ kind: "noComparison" });
+    await bringPane(undefined, part, "b", true);
+    const copy = paneState("a")?.code;
+    if (!showsCode(copy)) throw new Error("the slot should be Code");
+    expect(copy.screen).not.toBe(panel.screen);
+    expect(copy.screen.kept.selectedFunction).toBe(1);
+    const copied = paneFor(copy.screen, FLASH, seamsOn("a"));
+    expect(copied).not.toBe(pane);
+    expect(copied.selectedFunction?.name).toBe("StepDelay");
+    expect(copied.keptComparisons.get(stepDelay)).toEqual({ kind: "noComparison" });
+
+    copied.selectFunction(0);
+    copied.chooseRevisionMenuTag(NO_COMPARISON);
+    expect(copied.keptComparisons.get(0x220n)).toEqual({ kind: "noComparison" });
+    expect(pane.keptComparisons.has(0x220n), "the panel's comparisons stay its own").toBe(false);
+    expect(pane.selectedFunction?.name, "the panel stays where it was").toBe("StepDelay");
+    expect(zonesFor("a").zones[0]?.start).toBe(0x220);
+    expect(zonesFor(part).zones[0]?.start, "the panel's zone stays its own").toBe(0x240);
+    clearZones("a");
+    clearZones(part);
+  });
+
+  /** Four functions over the image, two of them calling the one that calls the fourth. */
+  const CALLS = JSON.stringify({
+    script_version: 13,
+    ghidra: "12.2",
+    program: { language: "NDS32:LE:32:default" },
+    blocks: [{ name: "flash", start: "0x0", end: "0xFFF", executable: true, initialized: true }],
+    functions: [
+      ["0x220", "A", [], ["0x260"]],
+      ["0x240", "B", [], ["0x260"]],
+      ["0x260", "Shared", ["0x220", "0x240"], ["0x280"]],
+      ["0x280", "Leaf", ["0x260"], []],
+    ].map(([entry, name, callers, callees]) => ({
+      entry,
+      name,
+      callers,
+      callees,
+      c: `void ${name}(void)\n{\n}\n`,
+      instructions: [{ address: entry, bytes: "C3", text: "RET" }],
+    })),
+  });
+
+  /** The call tree around Shared, its place under B opened. */
+  async function openedUnderB() {
+    const opened = await openFlashPanel(CALLS);
+    opened.pane.selectFunction(2);
+    opened.pane.setFunctionOrder("calls");
+    opened.pane.toggleCalls([1, 2]);
+    const entries = opened.pane.openCallEntries;
+    expect(entries.length).toBeGreaterThan(0);
+    return { ...opened, entries };
+  }
+
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.screen
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#presentCodeScreen
+  // @web-only the panel's half: `CodeScreenView` draws the copy's screen in the slot
+  it("copied, keeps the call tree's open places", async () => {
+    const { part, entries } = await openedUnderB();
+    await bringPane(undefined, part, "b", true);
+    const copy = paneState("a")?.code;
+    if (!showsCode(copy)) throw new Error("the slot should be Code");
+    const copied = paneFor(copy.screen, FLASH, seamsOn("a"));
+    expect(copied.openCallEntries).toEqual(entries);
+    clearZones("a");
+    clearZones(part);
+  });
+
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
+  it("keeps the call tree's open places across a new revision", async () => {
+    const { part, pane, entries } = await openedUnderB();
+    const again = CALLS.replace('"Leaf"', '"LeafRenamed"');
+    installCodeAnalyses(shell([{ ...manifestOf(again, 25), module: MANIFEST.module }], [again]));
+    await codeStoreChanged(part);
+    const redrawn = paneState(part)?.code;
+    expect(showsCode(redrawn) && redrawn.screen.manifest.reading?.rev).toBe(25);
+    expect(pane.openCallEntries).toEqual(entries);
+    clearZones(part);
   });
 });
 

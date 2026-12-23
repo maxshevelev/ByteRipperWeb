@@ -15,6 +15,7 @@ import { revealAnnotationCards } from "@/state/agent/annotationWindows";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   type CodeScreen,
+  carryCodeScreenFrom,
   codeScreenDependencies,
   giveCodeScreenDependencies,
   onCodeScreenDependencies,
@@ -203,7 +204,7 @@ export function paneFor(
   // The annotations on the module's code, shown at their places.
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
   applyCodeNotes(pane);
-  pane.present(screen.kept);
+  pane.present(screen.kept, screen.openCalls);
   // The module's description, read after the pane is drawn; a screen opened afresh opens on it.
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
@@ -365,6 +366,11 @@ function joinScreen(
       () => undefined
     );
   readCodeScreenFrom(screen, () => pane.record());
+  carryCodeScreenFrom(screen, () => ({
+    comparisons: new Map(pane.keptComparisons),
+    newMarks: pane.newMarks,
+    openCalls: pane.openCallEntries,
+  }));
   // The reading's code index, which the store made: read as soon as the reading is open.
   pane.indexSource = codeAnalyses().codeIndex;
   wireCodeRevisions(pane, previous);
@@ -641,6 +647,7 @@ function redrawCodeScreen(
     // take them.
     comparisons: new Map(controller.keptComparisons),
     newMarks: controller.newMarks,
+    openCalls: controller.openCallEntries,
   };
   // A later revision of the same reading: the pane drawn next compares with the one it replaced.
   // Another recipe is a different reading, not a revision.
@@ -667,7 +674,7 @@ function redrawCodeScreen(
   // compared as it was left (`presentCodeScreen`).
   controller.setNewMarks(next.newMarks ?? []);
   controller.restoreComparisons(next.comparisons ?? new Map(), next.newMarks);
-  controller.present(next.kept);
+  controller.present(next.kept, next.openCalls);
   controller.focusSelectedFunction();
   controller.adoptHistory(history);
   // The notes are placed again in the new reading's functions.
