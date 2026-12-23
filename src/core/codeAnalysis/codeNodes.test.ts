@@ -5,6 +5,7 @@ import { CodeUsageNames, CodeUsages } from "@/core/codeAnalysis/codeUsages";
 import { ArtifactStats } from "@/core/codeAnalysis/contentStore";
 import { ECFlashDataDecoder } from "@/core/codeAnalysis/ecFlashDataDecoder";
 import { fixtureBytes } from "@/core/testing/fixtureFile";
+import { encodeUtf8 } from "@/core/text/utf";
 
 /**
  * The Code tab's nodes, read from an artifact: which kind each datum and type is, and how far its
@@ -350,7 +351,7 @@ describe("the review's groups", () => {
       "variable gFanLevel",
       "variable gPowerState",
     ]);
-    expect(ArtifactStats.count(new TextEncoder().encode(json(symbols, groups))).ungrouped).toBe(2);
+    expect(ArtifactStats.count(encodeUtf8(json(symbols, groups))).ungrouped).toBe(2);
   });
 
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeNodesTests.swift#CodeNodesGroupTests.testNamesInCommonMakeNoGroup
