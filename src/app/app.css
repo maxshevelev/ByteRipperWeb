@@ -8328,6 +8328,24 @@ body[data-pulling-panel] * {
   min-width: 0;
   background: var(--surface);
   color: var(--text);
+  /* The marks' colours, for the navigator's lists and for the header over the code alike: the
+     header stands outside the navigator, and a mark there wears the same colour as its row. */
+  --nav-color-function: var(--row-mark-code);
+  --nav-color-orange: var(--nav-mark-orange);
+  --nav-color-red: var(--nav-mark-red);
+  --nav-color-gray: var(--nav-mark-gray);
+  --nav-color-blue: var(--nav-mark-blue);
+  --nav-color-green: var(--nav-mark-green);
+  --nav-color-purple: var(--nav-mark-purple);
+  --nav-color-indigo: var(--nav-mark-indigo);
+  --nav-color-teal: var(--nav-mark-teal);
+  --nav-color-brown: var(--nav-mark-brown);
+  --nav-color-ecRam: var(--nav-mark-ec-ram);
+  --nav-color-type: var(--code-type);
+  --nav-color-register: var(--code-register);
+  --nav-color-global: var(--code-global);
+  --nav-color-number: var(--code-number);
+  --nav-color-text: var(--text);
 }
 
 /* A Code panel's middle: the code pane, the part's dump inside it (G140). */
@@ -8345,22 +8363,6 @@ body[data-pulling-panel] * {
   min-width: 0;
   border-right: 1px solid var(--border);
   background: var(--window-background);
-  --nav-color-function: var(--row-mark-code);
-  --nav-color-orange: var(--nav-mark-orange);
-  --nav-color-red: var(--nav-mark-red);
-  --nav-color-gray: var(--nav-mark-gray);
-  --nav-color-blue: var(--nav-mark-blue);
-  --nav-color-green: var(--nav-mark-green);
-  --nav-color-purple: var(--nav-mark-purple);
-  --nav-color-indigo: var(--nav-mark-indigo);
-  --nav-color-teal: var(--nav-mark-teal);
-  --nav-color-brown: var(--nav-mark-brown);
-  --nav-color-ecRam: var(--nav-mark-ec-ram);
-  --nav-color-type: var(--code-type);
-  --nav-color-register: var(--code-register);
-  --nav-color-global: var(--code-global);
-  --nav-color-number: var(--code-number);
-  --nav-color-text: var(--text);
   /* The selection's fill: the accent while the list has the keyboard, grey while another part
      of the window has it, as an inset table's is. */
   --nav-selection: var(--selection-unemphasized);
@@ -8640,7 +8642,7 @@ body[data-pulling-panel] * {
   line-height: 1;
 }
 
-.code-navigator .code-mark > svg {
+.code-pane .code-mark > svg {
   width: calc(var(--code-nav-mark, 15px) * 2 / 3);
   height: calc(var(--code-nav-mark, 15px) * 2 / 3);
   fill: none;
@@ -8650,7 +8652,7 @@ body[data-pulling-panel] * {
   stroke-linejoin: round;
 }
 
-.code-navigator .code-mark[data-glyph="bareSymbol"] > svg {
+.code-pane .code-mark[data-glyph="bareSymbol"] > svg {
   width: var(--code-nav-mark, 15px);
   height: var(--code-nav-mark, 15px);
 }
