@@ -125,7 +125,7 @@ Library code is often the same in many modules: `CopyMem` or AGESA's `LibAmdIoWr
 
 **Strings** is a table too: **Location** — where the string is in the module — and **Text**. A line break or a tab inside a string is shown as C writes it, `\n` and `\t`, so every string keeps to its own row; the pointer over the text shows the whole string where the column cuts it. **Status** lists the calls that may be `ReportStatusCode` — the service through which a module reports a status code — each a candidate rather than a conclusion. The analysis looks for them only in 32-bit PEI modules, where the call goes through the PEI services table; for any other module — SEC, a DXE driver, a 64-bit image — the list is empty and says so. An empty list always says why: nothing matches the search, or the analysis found nothing of the kind in the module.
 
-The name of a function in the list can be copied: **Copy Name** in the row's right-click menu. **Edit ▸ Copy** (**[[key:copy]]**) does the same while the list has the keyboard.
+The module's name at the top of the code panel can be selected and copied, and so can the name of a function, a type, a table, a group of variables or a peripheral in the list: **Copy Name** in the row's right-click menu. For a function **Edit ▸ Copy** (**[[key:copy]]**) does the same while the list has the keyboard.
 
 The list on the left is made wider or narrower by dragging its edge, and every code panel opens at the width last chosen. The layout chosen stays for the next code panel too.
 

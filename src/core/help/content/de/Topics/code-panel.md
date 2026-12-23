@@ -1,4 +1,4 @@
-@source-sha 1a927c8092b5a94adb7f5ede40371655ad0052aa730b6431e3b4c67da060cb7e
+@source-sha 4fdffcdeae7f25b614b3954e61fc8e824497aee20660a7ce29ba79a4da5e631f
 # Code-Bereich
 
 > Ein Modul als Code gelesen: seine Funktionen, das ASM-Listing, der dekompilierte C und die Bytes, auf die ein Befehl zeigt.
@@ -102,7 +102,7 @@ Bibliothekscode ist meist in vielen Modulen derselbe: `CopyMem` oder `LibAmdIoWr
 
 Auch **Zeichenketten** ist eine Tabelle: **Adresse** — wo die Zeichenkette im Modul liegt — und **Text**. Ein Zeilenumbruch oder ein Tabulator in einer Zeichenkette wird so dargestellt, wie C ihn schreibt, als `\n` und `\t`; so bleibt jede Zeichenkette in ihrer eigenen Zeile. Wo die Spalte den Text abschneidet, zeigt der Zeiger über dem Text die ganze Zeichenkette. Die Liste **Status** enthält die Aufrufe, die `ReportStatusCode` sein können — der Dienst, über den ein Modul einen Statuscode meldet —, jeweils als Kandidat, nicht als gesicherter Befund. Die Analyse sucht sie nur in 32-Bit-PEI-Modulen, in denen der Aufruf über die Tabelle der PEI-Dienste erfolgt; bei jedem anderen Modul — SEC, einem DXE-Treiber, einem 64-Bit-Abbild — ist die Liste leer, und der Bereich weist darauf hin. Eine leere Liste nennt immer den Grund: Die Suche hat nichts gefunden, oder die Analyse hat im Modul nichts dieser Art gefunden.
 
-Den Namen einer Funktion in der Liste kopiert **Namen kopieren** im Kontextmenü der Zeile. Dasselbe bewirkt **Bearbeiten ▸ Kopieren** (**[[key:copy]]**), solange die Liste die Tastatur hat.
+Den Namen des Moduls oben im Code-Bereich kann man auswählen und kopieren, ebenso den Namen einer Funktion, eines Typs, einer Tabelle, einer Variablengruppe oder eines Peripherieblocks in der Liste: mit **Namen kopieren** im Kontextmenü der Zeile. Bei einer Funktion bewirkt **Bearbeiten ▸ Kopieren** (**[[key:copy]]**) dasselbe, solange die Liste die Tastatur hat.
 
 Die Breite der Liste links lässt sich durch Ziehen ihres Rands ändern; jeder Code-Bereich öffnet sich mit der zuletzt gewählten Breite. Auch die gewählte Reihenfolge bleibt für den nächsten Code-Bereich erhalten.
 

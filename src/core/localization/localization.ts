@@ -20,10 +20,26 @@ import { FALLBACK_LANGUAGE } from "@/core/localization/appLanguage";
 /**
  * One language's words: a flat map from the English text to the translation.
  *
+ * It is also what upstream's `WordSource` is, the translations and the language the app is in:
+ * the catalogue installed says both, and English — the keys, no words of anybody's — is what is
+ * in force where nothing has been installed.
+ *
  * @upstream Packages/Localization/Sources/Localization/Localization.swift#Catalogue
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#WordSource
+ * @upstream-differs one value, where upstream keeps a protocol apart from the catalogue so that the
+ *   analysis server, which has no translations, still says its sentences: here the catalogues are
+ *   this module's, and a page with none installed has the English one
  */
 export interface Catalogue {
+  /** @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#WordSource.language */
   readonly language: AppLanguage;
+  /**
+   * The translation of each key; a key nobody has translated is not here.
+   *
+   * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#WordSource.word
+   * @upstream-differs the words of one language as a map, where upstream asks for one word in a
+   *   language named: a language is asked of its own catalogue (`catalogueFor`)
+   */
   readonly entries: Readonly<Record<string, string>>;
 }
 
@@ -57,6 +73,10 @@ const known = new Map<AppLanguage, Catalogue>();
  * Puts `catalogue` in force. The app calls this once it has loaded the words
  * for the language it resolved, and again when the reader changes it; a test
  * calls it with a catalogue of its own, which is why nothing here reads a file.
+ *
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#Words.source
+ * @upstream-differs set, never read back: `appLanguage` and `catalogueFor` say what it put in force,
+ *   and nothing in the page asks whether there are words at all — English is in force until this runs
  */
 export function installCatalogue(catalogue: Catalogue): void {
   current = catalogue;
@@ -121,9 +141,11 @@ export function withEnglish<T>(work: () => T): T {
 export const currentLanguage = (): AppLanguage => current.language;
 
 /**
- * The language the app speaks to the person, whatever a scope overrides.
+ * The language the app speaks to the person, whatever a scope overrides: English where no
+ * catalogue has been installed.
  *
  * @upstream Packages/Localization/Sources/Localization/Localization.swift#Localization.appLanguage
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/AppLanguage.swift#AppLanguage.current
  */
 export const appLanguage = (): AppLanguage => installed.language;
 
@@ -138,6 +160,16 @@ export const currentCatalogue = (): Catalogue => current;
  */
 export const catalogueString = (catalogue: Catalogue, key: string): string =>
   catalogue.entries[key] ?? key;
+
+/**
+ * The word for `key` said in `context`, else the plain word, else the key: a language that does
+ * not need the context simply has not written its entry.
+ *
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#Words.string
+ */
+export const wordsString = (catalogue: Catalogue, key: string, context?: string): string =>
+  (context === undefined ? undefined : catalogue.entries[`${context}|${key}`]) ??
+  catalogueString(catalogue, key);
 
 /**
  * Every key a catalogue holds — what the coverage script compares against the
@@ -185,11 +217,7 @@ export function L(key: string, ...rest: readonly (LContext | LMessageArgument)[]
   const first = rest[0];
   const context = isContext(first) ? first.context : undefined;
   const args = (context === undefined ? rest : rest.slice(1)) as readonly LMessageArgument[];
-  const word =
-    context === undefined
-      ? catalogueString(current, key)
-      : (current.entries[`${context}|${key}`] ?? catalogueString(current, key));
-  return formatMessage(word, args);
+  return formatMessage(wordsString(current, key, context), args);
 }
 
 /**
@@ -202,11 +230,27 @@ export function L(key: string, ...rest: readonly (LContext | LMessageArgument)[]
  *
  * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#L
  */
-export const LIn = (
+export function LIn(
   key: string,
   language: AppLanguage,
   ...args: readonly LMessageArgument[]
-): string => formatMessage(catalogueString(catalogueFor(language), key), args);
+): string;
+export function LIn(
+  key: string,
+  language: AppLanguage,
+  context: LContext,
+  ...args: readonly LMessageArgument[]
+): string;
+export function LIn(
+  key: string,
+  language: AppLanguage,
+  ...rest: readonly (LContext | LMessageArgument)[]
+): string {
+  const first = rest[0];
+  const context = isContext(first) ? first.context : undefined;
+  const args = (context === undefined ? rest : rest.slice(1)) as readonly LMessageArgument[];
+  return formatMessage(wordsString(catalogueFor(language), key, context), args);
+}
 
 /**
  * A sentence kept as its key and what goes into it, not yet in any language:
@@ -328,12 +372,8 @@ export class LocalizedText {
   textIn(language: AppLanguage): string {
     if (this.isVerbatim) return this.key;
     if (this.isJoin) return this.parts.map((part) => part?.textIn(language) ?? "").join(this.key);
-    const catalogue = catalogueFor(language);
-    const word =
-      (this.context === undefined ? undefined : catalogue.entries[`${this.context}|${this.key}`]) ??
-      catalogueString(catalogue, this.key);
     return formatMessage(
-      word,
+      wordsString(catalogueFor(language), this.key, this.context),
       this.parts.length === 0
         ? this.args
         : this.args.map((one, index) => this.parts[index]?.textIn(language) ?? one)

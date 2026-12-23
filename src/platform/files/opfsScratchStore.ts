@@ -123,6 +123,11 @@ export class OpfsScratchStore implements ScratchStore {
  * browser starts refusing writes. Run once at startup, and only against files
  * matching the naming scheme above so nothing else in the origin's storage is
  * touched.
+ *
+ * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/TemporarySession.swift#TemporarySession.removeAbandoned
+ * @upstream-differs a file goes when no live page holds its store's lock, found by its name in the
+ *   origin's one private folder: there is no folder per process to lock, and every store's lock is
+ *   held from the moment it is made, so no file of this scheme is without one while it is in use
  */
 export async function sweepOrphanedScratch(): Promise<void> {
   if (!OpfsScratchStore.isAvailable()) return;
@@ -146,14 +151,25 @@ export async function sweepOrphanedScratch(): Promise<void> {
   }
 }
 
+/**
+ * What a store's lock is named by, before its prefix: the lock a sweep looks for.
+ *
+ * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/TemporarySession.swift#TemporarySession.lockName
+ * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/TemporarySession.swift#TemporarySession.prefix
+ * @upstream-differs one name for the lock, the store's own prefix after it, where upstream names
+ *   the folder by a prefix and the lock file in it
+ */
 const LOCK_PREFIX = "byteripper-scratch:";
 
 /**
  * Holds `prefix` for as long as this page lives, so a sweep in another page leaves its files be.
  * The browser lets the lock go with the page, however it ends.
  *
- * @web-only upstream's temporary directory is one process's; an origin's private storage is every
- * page's of that origin at once
+ * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/TemporarySession.swift#TemporarySession
+ * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/TemporarySession.swift#TemporarySession.init
+ * @upstream-differs a Web Lock named for each store, held by the page, where upstream's process
+ *   holds a file lock in a folder of its own: the origin's private storage has no file locks, and
+ *   it is every page's of that origin at once
  */
 export function holdForThisPage(prefix: string): void {
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;

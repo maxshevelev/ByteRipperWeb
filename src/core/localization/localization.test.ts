@@ -181,6 +181,37 @@ describe("words asked for in a language", () => {
   });
 });
 
+/**
+ * A sentence with no catalogue installed, and with somebody's words.
+ *
+ * @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests
+ */
+describe("a sentence, with nobody's words and with somebody's", () => {
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testWithNobodysWordsASentenceIsItsEnglishKey
+  it("is its English key with nobody's words", () => {
+    expect(appLanguage()).toBe("en");
+    expect(L("Edit")).toBe("Edit");
+    expect(LIn("Edit", "de", { context: "menu" })).toBe("Edit");
+    expect(LIn("%1$@ in %2$@", "ru", "a", 2)).toBe("a in 2");
+  });
+
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testTheWordsOfASourceAreSaidInTheLanguageAskedFor
+  it("is said in the language asked for with somebody's", () => {
+    installCatalogue({
+      language: "de",
+      entries: { Edit: "BEARBEITEN", "menu|Edit": "MENÜ", "%1$@ in %2$@": "%2$@: %1$@" },
+    });
+    const sentence = LocalizedText.of("%1$@ in %2$@", LocalizedText.of("Edit"), "x");
+    expect(sentence.text, "the app's language").toBe("x: BEARBEITEN");
+    expect(sentence.textIn("en")).toBe("Edit in x");
+    expect(LIn("Edit", "de", { context: "menu" })).toBe("MENÜ");
+    expect(LIn("Edit", "de", { context: "button" }), "no such context: the plain word").toBe(
+      "BEARBEITEN"
+    );
+    expect(LIn("Nobody's", "de")).toBe("Nobody's");
+  });
+});
+
 describe("the placeholders a sentence is poured into", () => {
   /**
    * A translation must be free to reorder what is put into it, which is what
