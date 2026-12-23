@@ -7,5 +7,8 @@
   "status": "planned",
   "note": [
     "The ghidra_* tools relayed to the server (G143). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
-  ]
+  ],
+  "unported": {
+    "ByteRipperApp/Agent/AgentGhidraTools.swift#*": "later — the ghidra_* tools relayed to the server (G143)"
+  }
 }

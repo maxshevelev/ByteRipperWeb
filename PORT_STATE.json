@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "a2343f3ca487cd874e9b0dc8e2d01b320d837820",
-  "baselineNote": "README: the website's languages are not listed (2026-12-13)"
+  "baseCommit": "3353d9c45ba581404bc9dbe568ea07fe3401d284",
+  "baselineNote": "Code panel: a row of the POST or status code list (and the Interfaces list's jump) opening a line of another function arrives at it as a link does \u2014 its own comparison, the New mark of the function left taken, its top line kept \u2014 with the list still in front: select(line:revealing: false) in place of a bare selectLine (ByteRipperWeb's report on dd46ede7); a test fails before; Coder2: GO (2026-12-23)"
 }

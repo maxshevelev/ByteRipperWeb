@@ -2390,6 +2390,7 @@
     "ByteRipperTests/CodeAgentTests.swift#OpenDoor": "n/a — the suite's stand-in for an analysis server's door, which the G143 cases need",
     "ByteRipperTests/CodeAgentTests.swift#OpenDoor.principal": "n/a — the suite's stand-in for an analysis server's door, which the G143 cases need",
     "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the New marks and a function's comparison following a Code panel copied or moved to another tab, and the zoom fitted to the code (G141); its marks are a revision's New marks, not annotations",
-    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testARedrawOfATabsCodeLeavesAComparisonAlone": "n/a — the fault cannot occur in the web: a redraw draws over nothing when the pane no longer shows the screen asked for, and it never switches the window's mode, as upstream's apply(mode: .singleFile) did when the tab's code view was gone; the tab's half of the redraw keeping the reader's place is the panel's code path, tested by testARedrawKeepsWhereTheReaderWentMeanwhile"
+    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testARedrawOfATabsCodeLeavesAComparisonAlone": "n/a — the fault cannot occur in the web: a redraw draws over nothing when the pane no longer shows the screen asked for, and it never switches the window's mode, as upstream's apply(mode: .singleFile) did when the tab's code view was gone; the tab's half of the redraw keeping the reader's place is the panel's code path, tested by testARedrawKeepsWhereTheReaderWentMeanwhile",
+    "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectLeavesTheAnalysesInTheStore": "n/a — a project keeps no analyses here either, and never wrote the Analyses.bundle the test has removed"
   }
 }

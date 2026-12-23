@@ -6,5 +6,10 @@
   "status": "planned",
   "note": [
     "The agent's documents as both hosts serve them: the document rule and a tool-module's query (AgentDocumentSet, ToolQueryTools), the readings of the code store — code_query, code_modules — and opening a node in Ghidra (G143). The web's agent names its documents its own way (AgentDesk.placeNamed); which of the shared rule it takes is decided at stage 10. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
-  ]
+  ],
+  "unported": {
+    "Packages/AgentDocuments/Sources/AgentDocuments/GhidraCatalogOrigin.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
+    "Packages/AgentDocuments/Sources/AgentDocuments/GhidraNodeOpen.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#*": "later — the agent's code tools (G143): code_query's nodes"
+  }
 }

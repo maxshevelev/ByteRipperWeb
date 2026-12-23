@@ -6,5 +6,8 @@
   "status": "planned",
   "note": [
     "code_query, code_modules, open_code (G143). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
-  ]
+  ],
+  "unported": {
+    "ByteRipperApp/Agent/AgentCodeTools.swift#*": "later — the agent's code tools: code_query, code_modules, open_code (G143)"
+  }
 }

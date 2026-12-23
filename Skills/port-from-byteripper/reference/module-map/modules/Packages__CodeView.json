@@ -83,7 +83,10 @@
     "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.background": "n/a — a test's reach into the attributed string; the rows' tints and marks are the view's state, which the tests read",
     "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.ink": "n/a — a test's reach into the attributed string; the rows' tints and marks are the view's state, which the tests read",
     "Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.listing": "n/a — the listing's and the C's scroll positions are the view's, which the screen's top lines put back (`CodePlace`): a place keeps only its mark",
-    "Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.c": "n/a — the listing's and the C's scroll positions are the view's, which the screen's top lines put back (`CodePlace`): a place keeps only its mark"
+    "Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.c": "n/a — the listing's and the C's scroll positions are the view's, which the screen's top lines put back (`CodePlace`): a place keeps only its mark",
+    "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
+    "Packages/CodeView/Tests/CodeViewTests/CodeNavigatorLookTests.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionReader.swift#*": "later — the Analysis Server tab, after stage 10 (G145)"
   },
   "files": {
     "Sources/CodeView/CodeRecordSection.swift": "src/ui/code/codeRecordSection.ts",

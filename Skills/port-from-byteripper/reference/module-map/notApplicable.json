@@ -402,5 +402,13 @@
   {
     "prefix": ".dockerignore",
     "why": "The build context of the analysis server's Docker image. The server stays upstream."
+  },
+  {
+    "prefix": "Skills/ghidra-review",
+    "why": "A Ghidra review skill: it drives the analysis server's Ghidra host, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17). The desktop shell only reads what a review publishes."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleFormatTests.swift",
+    "why": "Tests of ModuleFormat, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
   }
 ]

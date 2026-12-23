@@ -252,6 +252,8 @@
     "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget.followHint": "n/a — the link's words are chosen by the table that draws it (`ToolDetail.tsx`), from the target's kind",
     "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.links": "n/a — nothing sets a field's links: the run-time data's go on the (i) of the table rows the fields become (`UEFIECRuntimeDetail.tables`)",
     "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.Link": "n/a — the web's link is the detail table's (`DetailTableLink`)",
-    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.help": "n/a — nothing sets a field's help: the run-time data's review words go on the (i) of the table rows the fields become (`UEFIECRuntimeDetail.tables`)"
+    "Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailField.help": "n/a — nothing sets a field's help: the run-time data's review words go on the (i) of the table rows the fields become (`UEFIECRuntimeDetail.tables`)",
+    "Modules/UEFITool/Sources/UEFITool/UEFICatalogWalk.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
+    "Modules/UEFITool/Tests/UEFIToolTests/UEFICatalogWalkTests.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)"
   }
 }
