@@ -622,7 +622,7 @@ export function CodePane({
           "--code-line": `${fonts.line}px`,
           "--code-comment-family": fonts.commentFamily,
           "--code-comment-size": `${fonts.commentSize}px`,
-          // The navigator's lists, a step and a half under the code, their rows, the header over
+          // The navigator's lists, half a point under the code, their rows, the header over
           // a table and a row's mark measured from it (`navigatorSize`, `navigatorRowHeight`).
           "--code-nav-size": `${fonts.navigatorSize}px`,
           "--code-nav-row": `${fonts.navigatorRow}px`,

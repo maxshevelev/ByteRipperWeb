@@ -81,14 +81,12 @@ describe("the gap over the code", () => {
   });
 });
 
-// One font at one weight: the bytes are drawn off the page, where the smoothing `body` asks for
-// does not reach, so the code and the labels over the bytes take the system's too.
+// One font at one weight: the bytes are drawn off the page, where a smoothing asked for here does
+// not reach, so the page asks for none and all of it has the system's.
 // @web-only upstream draws all of its text through AppKit
-describe("the weight of the code's type", () => {
+describe("the weight of the page's type", () => {
   it("is the bytes' own", () => {
-    for (const selector of [".code-pane", ".hex-header"]) {
-      expect(ruleBody(selector)).toContain("-webkit-font-smoothing: auto;");
-    }
+    expect(stylesheet).not.toMatch(/font-smoothing\s*:/);
   });
 });
 

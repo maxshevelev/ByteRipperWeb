@@ -20,7 +20,7 @@ export interface CodeFonts {
   readonly line: number;
   /** A column of the code font. */
   readonly column: number;
-  /** The navigator's lists' size: a step and a half under the code's. */
+  /** The navigator's lists' size: half a point under the code's. */
   readonly navigatorSize: number;
   /** A navigator row's height: the line of its font, and a panel row's padding. */
   readonly navigatorRow: number;
@@ -39,18 +39,20 @@ export interface CodeFonts {
 const SMALLEST_SIZE = 9;
 
 /**
- * The navigator's lists read a step smaller than the code beside them: they are an index to the
+ * The navigator's lists read a little smaller than the code beside them: they are an index to the
  * code, not the text being read. The step follows the zoom, which is the code's size.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorSize
+ * @upstream-differs half a point under the code, where upstream is a point and a half: the lists
+ * read too small in the browser's type (the owner's decision, 2026-12-23)
  */
 export function navigatorSize(codeSize: number): number {
-  return Math.max(SMALLEST_SIZE, codeSize - 1.5);
+  return Math.max(SMALLEST_SIZE, codeSize - 0.5);
 }
 
 /**
  * A navigator row's height: the line of its font, rounded up, and the padding a panel's row has.
- * At the default 13 that is 19.
+ * At the default 13 that is 20.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.navigatorRowHeight
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelFont.swift#ToolPanelFont.rowHeight
@@ -61,7 +63,7 @@ export function navigatorRowHeight(fontLine: number): number {
 
 /**
  * A navigator mark's side for text of `fontSize`: a little over the text, so the mark stands level
- * with the name after it. 15 at the navigator's default 11.5.
+ * with the name after it. 16 at the navigator's default 12.5.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorIcons.swift#CodeNavigatorIcon.side
  */

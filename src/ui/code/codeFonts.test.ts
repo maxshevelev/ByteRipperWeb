@@ -47,12 +47,12 @@ describe("the code's fonts", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneFindTests.swift#CodePaneFindTests.testTheTabFollowsTheZoom
   // @upstream-differs the sizes the pane sets for the lists' rule, where upstream reads a cell's
   // font back; the row's height is measured from the font as upstream's is
-  it("sets the navigator's lists a step and a half under the code, and follows it", () => {
+  it("sets the navigator's lists half a point under the code, and follows it", () => {
     const small = codeFontsFor({ ...DEFAULT_SETTINGS, fontSize: 13 });
-    expect(small.navigatorSize).toBe(11.5);
-    expect(small.navigatorRow).toBe(19);
+    expect(small.navigatorSize).toBe(12.5);
+    expect(small.navigatorRow).toBe(20);
     const large = codeFontsFor({ ...DEFAULT_SETTINGS, fontSize: 18 });
-    expect(large.navigatorSize).toBe(16.5);
+    expect(large.navigatorSize).toBe(17.5);
     expect(large.navigatorSize).toBeGreaterThan(small.navigatorSize);
     expect(large.navigatorRow).toBeGreaterThan(small.navigatorRow);
     // Never under the zoom's smallest size.
@@ -82,8 +82,8 @@ describe("the code's fonts", () => {
     expect(navigatorRowHeight(13.7)).toBe(19);
     expect(navigatorHeaderHeight(19)).toBe(19);
     expect(navigatorHeaderHeight(12)).toBe(17);
-    expect(navigatorMarkSide(11.5)).toBe(15);
-    expect(navigatorMarkSide(16.5)).toBe(20);
+    expect(navigatorMarkSide(12.5)).toBe(16);
+    expect(navigatorMarkSide(17.5)).toBe(21);
   });
 
   // @web-only the titles over the code and in the navigator's head, and the stale banner, at

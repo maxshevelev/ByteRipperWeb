@@ -42,7 +42,9 @@ body {
     -apple-system,
     "Segoe UI",
     sans-serif;
-  -webkit-font-smoothing: antialiased;
+  /* No `-webkit-font-smoothing`: the system's own, as upstream's text has, and as the bytes' glyphs
+     are drawn — their atlas is no element of the page, so a smoothing set here would not reach it
+     and one font would read as two weights. */
 }
 
 /* Where text really is text: what you type into, and what you are meant to copy. */
@@ -1321,9 +1323,6 @@ textarea,
 }
 
 .hex-header {
-  /* The labels at the weight of the bytes under them: the atlas the bytes are drawn from is no
-     element of the page, so the thinner smoothing set on `body` never reaches it. */
-  -webkit-font-smoothing: auto;
   display: block;
   width: 100%;
   /* One hex row plus the renderer's own padding above and below. Set from the
@@ -8327,9 +8326,6 @@ body[data-pulling-panel] * {
    --------------------------------------------------------------------------- */
 
 .code-pane {
-  /* The code and its lists at the weight of the bytes beside them, which the system's smoothing
-     draws, as it does all of upstream's text (`.hex-header`). */
-  -webkit-font-smoothing: auto;
   display: grid;
   grid-template-columns: var(--code-navigator-width, 340px) 0 minmax(320px, 1fr);
   height: 100%;
@@ -8406,15 +8402,15 @@ body[data-pulling-panel] * {
 /* A row of the inset list: the selection is the system's rounded block, clear of the panel's
    edges (`NSTableView.Style.inset`). Opaque on the panel's ground, so a row sliding to its place
    as a branch opens or shuts passes over the rows coming and going rather than through them.
-   Its type a step and a half under the code's and its height measured from it, both set on the
+   Its type half a point under the code's and its height measured from it, both set on the
    pane (`--code-nav-size`, `--code-nav-row`), so the lists follow the code's size. */
 .code-nav-row {
   display: flex;
   align-items: center;
-  min-height: var(--code-nav-row, 19px);
+  min-height: var(--code-nav-row, 20px);
   margin: 0 8px;
   border-radius: 5px;
-  font-size: var(--code-nav-size, 11.5px);
+  font-size: var(--code-nav-size, 12.5px);
   white-space: nowrap;
   cursor: default;
   outline: none;
@@ -8426,7 +8422,7 @@ body[data-pulling-panel] * {
   position: absolute;
   left: 0;
   right: 0;
-  height: var(--code-nav-row, 19px);
+  height: var(--code-nav-row, 20px);
 }
 
 .code-nav-row[data-motion="under"] {
@@ -8488,7 +8484,7 @@ body[data-pulling-panel] * {
   display: inline-flex;
   align-items: center;
   min-width: 0;
-  height: calc(var(--code-nav-row, 19px) - 2px);
+  height: calc(var(--code-nav-row, 20px) - 2px);
   padding: 0 3px;
   margin-left: -3px;
   border-radius: 4px;
@@ -8527,12 +8523,12 @@ body[data-pulling-panel] * {
    a size under it (`navigatorCodeFont`, `CodeNavigatorTreePanel`'s mono). */
 .code-nav-cell[data-code] {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: var(--code-nav-size, 11.5px);
+  font-size: var(--code-nav-size, 12.5px);
 }
 
 .code-nav-cell [data-tone="mono"] {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: calc(var(--code-nav-size, 11.5px) - 1px);
+  font-size: calc(var(--code-nav-size, 12.5px) - 1px);
   color: var(--text-muted);
 }
 
@@ -8584,7 +8580,7 @@ body[data-pulling-panel] * {
   border-bottom: 1px solid var(--border);
   background: var(--window-background);
   color: var(--text-muted);
-  font-size: var(--code-nav-size, 11.5px);
+  font-size: var(--code-nav-size, 12.5px);
 }
 
 .code-nav-title {
@@ -8820,19 +8816,19 @@ body[data-pulling-panel] * {
    under 9; its mark as tall (`CodeRecordSectionView.outlineView`). */
 .code-record-code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: var(--code-nav-size, 11.5px);
+  font-size: var(--code-nav-size, 12.5px);
 }
 
 .code-record-tag {
-  font-size: max(calc(var(--code-nav-size, 11.5px) - 2px), 9px);
+  font-size: max(calc(var(--code-nav-size, 12.5px) - 2px), 9px);
   font-weight: 700;
   font-style: normal;
   color: var(--nav-mark-orange);
 }
 
 .code-record-mark-glyph {
-  width: calc(var(--code-nav-size, 11.5px) - 2px);
-  height: calc(var(--code-nav-size, 11.5px) - 2px);
+  width: calc(var(--code-nav-size, 12.5px) - 2px);
+  height: calc(var(--code-nav-size, 12.5px) - 2px);
   vertical-align: -1px;
   fill: none;
   stroke: var(--text-muted);
@@ -9100,7 +9096,7 @@ body[data-pulling-panel] * {
   align-self: center;
   padding: 12px;
   color: var(--text-muted);
-  font-size: var(--code-nav-size, 11.5px);
+  font-size: var(--code-nav-size, 12.5px);
   text-align: center;
 }
 
