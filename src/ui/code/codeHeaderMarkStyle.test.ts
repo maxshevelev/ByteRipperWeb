@@ -127,6 +127,16 @@ describe("the New badge", () => {
   });
 });
 
+// The badge row takes the field's place, and the places' line keeps its room though it is hidden.
+// @web-only the stylesheet's half of `CodeSearchPanel.buildUsageRow`
+describe("the usages over the search tab's tree", () => {
+  it("leave the rule under them where a search has it", () => {
+    expect(ruleBody(".code-search-usages")).toContain("height: 50px;");
+    expect(ruleBody(".code-search-query")).toContain("padding: 4px 8px 0;");
+    expect(ruleBody(".code-search-places")).toContain("padding: 5px 8px;");
+  });
+});
+
 // @upstream Packages/CodeView/Sources/CodeView/CodeInterfacesPanel.swift#CodeInterfacesPanel.detailPadding
 describe("a row whose words wrap", () => {
   it("is set on the font's own line, not on the page's", () => {

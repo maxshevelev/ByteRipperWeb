@@ -125,7 +125,14 @@ export function CodeSearchPanel({
             expandable: false,
             row: () => ({
               key: hitKey,
-              cells: [{ indent: HIT_INSET + inset, text: <HitLine hit={hit} />, wraps: true }],
+              cells: [
+                {
+                  indent: inset === 0 ? undefined : inset,
+                  disclosure: "room",
+                  text: <HitLine hit={hit} />,
+                  wraps: true,
+                },
+              ],
               selected: selected === hitKey,
               onChoose: () => {
                 setSelected(hitKey);
@@ -296,14 +303,14 @@ export function CodeSearchPanel({
   );
 }
 
-/** Where an occurrence's line starts: under the group's name, past the chevron and the mark. */
-const HIT_INSET = 13 + 4 + 14 + 5;
-
 /**
  * The occurrence's line in the navigator's type, in a grey darker than the secondary label's, the
  * match in bold and the text's colour: the eye finds it in the line. A match far into a long line
- * is brought forward, the start cut to "…"; the line wraps to three lines at most.
+ * is brought forward, the start cut to "…"; the line wraps to three lines at most. Before it, on
+ * its first line and under the group's mark, the lines glyph Xcode puts before a found line.
  *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.glyphInset
+ * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.hitInset
  * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.line
  * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.hitText
  * @upstream Packages/CodeView/Sources/CodeView/CodeSearchPanel.swift#CodeSearchPanel.hitLines
@@ -312,10 +319,15 @@ function HitLine({ hit }: { readonly hit: TextSearchHit }) {
   const shown = CodeSearchResult.shownLine(hit);
   const { start, end } = shown.match;
   return (
-    <span className="code-search-hit">
-      {shown.text.slice(0, start)}
-      <b>{shown.text.slice(start, end)}</b>
-      {shown.text.slice(end)}
+    <span className="code-search-found">
+      <svg className="code-search-lines" viewBox="0 0 12 12" aria-hidden="true">
+        <path d="M0.5 2.5h11M0.5 6h11M0.5 9.5h11" />
+      </svg>
+      <span className="code-search-hit">
+        {shown.text.slice(0, start)}
+        <b>{shown.text.slice(start, end)}</b>
+        {shown.text.slice(end)}
+      </span>
     </span>
   );
 }

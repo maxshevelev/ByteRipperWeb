@@ -8983,21 +8983,23 @@ body[data-pulling-panel] * {
 }
 
 /* The usages' row in place of the field: the `Usages:` badge, the name in bold, cut short, and
-   the ✕ that gives the search back at the end. */
+   the ✕ that gives the search back at the end. The field's 22, and under it the room of the places
+   to look in — their line of 14 with 5 over and under — so the rule stays where a search has it. */
 .code-search-usages {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
-  min-height: 22px;
-  padding: 4px 8px 5px;
+  height: 50px;
+  padding: 4px 8px 24px;
 }
 
 .code-search-usage-name {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  font-weight: 600;
+  font-size: var(--code-nav-size, 12.5px);
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
   user-select: text;
@@ -9065,12 +9067,36 @@ body[data-pulling-panel] * {
 }
 
 .code-search-name {
-  font-weight: 600;
+  font-weight: 700;
+}
+
+/* A found line: the glyph under the group's mark, as wide, on the words' first line; the words
+   under the group's name. */
+.code-search-found {
+  display: flex;
+  align-items: flex-start;
+}
+
+.code-search-lines {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--code-nav-mark, 15px);
+  height: 1lh;
+  margin-right: 5px;
+  padding: 0 2px;
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1;
+}
+
+.code-nav-row[data-selected] .code-search-lines {
+  stroke: currentColor;
 }
 
 /* An occurrence's line: three lines at most, the last cut short; the match bold in the text's
    colour, the rest in a grey darker than the muted one. */
 .code-search-hit {
+  min-width: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
