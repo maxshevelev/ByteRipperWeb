@@ -24,7 +24,7 @@ import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { openCodePart } from "@/state/openLinkedPart";
 import type { KeptContentClient } from "@/state/sessions/keptContent";
 import { paneClosed, panesSwapped } from "@/state/toolController";
-import { adoptTaken, bringPane } from "@/state/workspace/paneTransfer";
+import { adoptTaken, bringPane, thisWindow } from "@/state/workspace/paneTransfer";
 import { snapshotWorkspace } from "@/state/workspace/workspaceRecorder";
 import { restoreFrom } from "@/state/workspace/workspaceRestorer";
 import {
@@ -45,6 +45,7 @@ import {
   zonesFor,
 } from "@/state/zoneStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 
 /**
  * A Code panel in the fragment dock (`Design/CODE_ANALYSIS_CLIENT.md`, stage 6): opened read-only
@@ -276,6 +277,32 @@ describe("a Code panel carried", () => {
     const alert = workspaceStore.getSnapshot().alert;
     expect(alert?.message).toContain("Opened without their code panel.");
     expect(alert?.message).toContain("No such object in the store.");
+  });
+  // The dependency expression found for a panel goes with it into a tab of another window.
+  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheDependencyExpressionGoesWithTheCode
+  // @upstream-differs the other window reads the screen again from the store, so the expression
+  // goes beside its record; a new analysis there keeps it as one in the same window does, which
+  // "keeps the dependency expression across a new revision" holds
+  it("from another window, keeps the dependency expression it showed", async () => {
+    installCodeAnalyses(shell([manifestAt(24)]));
+    await dumpInA();
+    const outline: DependencyOutline = { conditions: [{ kind: "always" }] };
+    const part = await openCodePart({
+      parent: "a",
+      name: "SecCore ▸ PE32",
+      source: [0x100, 0x200],
+      manifest: manifestAt(24),
+      artifact: artifactOf("entry"),
+      codec: codec(),
+      dependencies: outline,
+    });
+    if (part === undefined) throw new Error("the Code panel should open");
+    const taken = await thisWindow.take(part, true);
+    expect(taken.kind === "copy" && taken.dependencies).toEqual(outline);
+    closePane("a");
+    await adoptTaken("a", taken);
+    const arrived = paneState("a")?.code;
+    expect(showsCode(arrived) && arrived.screen.dependencies).toEqual(outline);
   });
 });
 

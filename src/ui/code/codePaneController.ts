@@ -1105,6 +1105,13 @@ export class CodePaneController {
     if (sameNotes(notes, this.notes)) return;
     this.notes = notes;
     this.indexNotes();
+    // The C is drawn again under the notes heading it, as another text: nothing in it selected,
+    // the caret at its start, no occurrence current — a range of the text before would cover other
+    // characters now (`updateC`). The yellow plate goes with the selection it stood on.
+    this.cSelection = undefined;
+    this.cCaret = 0;
+    this.currentOccurrence = undefined;
+    if (this.findPlateSide === "c") this.findPlate = undefined;
     this.changed();
   }
 
@@ -2412,16 +2419,10 @@ export class CodePaneController {
       if (open !== right) this.toggleHeading(item);
       return true;
     }
-    if (right || FunctionRow.level(item) === 0) return false;
-    const level = FunctionRow.level(item);
-    for (let above = row - 1; above >= 0; above--) {
-      const candidate = state.functionRow(above);
-      if (candidate === undefined || FunctionRow.level(candidate) >= level) continue;
-      if (!FunctionRow.isHeading(candidate)) return false;
-      this.chooseRow(above);
-      return true;
-    }
-    return false;
+    const above = right ? undefined : state.headingRow(row);
+    if (above === undefined) return false;
+    this.chooseRow(above);
+    return true;
   }
 
   /**

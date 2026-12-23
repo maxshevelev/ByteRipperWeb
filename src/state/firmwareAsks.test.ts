@@ -310,7 +310,7 @@ describe("a module's dependency expression asked of the parent's tree", () => {
   /** Lets the ask get past the tree's readiness. */
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-  // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+  // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#CodePaneView.readDependencies
   it("is answered with nothing when the parent's tree is closed meanwhile", async () => {
     await readyPane();
     const asked = readCodeDependencies("a", module, "dump.bin");
@@ -320,7 +320,7 @@ describe("a module's dependency expression asked of the parent's tree", () => {
     await expect(asked).resolves.toBeUndefined();
   });
 
-  // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+  // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#CodePaneView.readDependencies
   it("is not looked for once the panel no longer wants it, nor taken when it comes", async () => {
     await readyPane();
     await expect(

@@ -1094,6 +1094,31 @@ describe("a definition from the code index", () => {
     view.setNotes([]);
     // The note gone, the C is drawn without it.
     expect(view.cText().text.includes("◆")).toBe(false);
+
+    // Notes coming or going leave nothing of the record's C selected, where it would cover other
+    // characters now.
+    // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.setNotes
+    const chosen = () => {
+      const range = view.cSelection;
+      return range === undefined ? "" : view.cTextOf(range);
+    };
+    const note = {
+      id: "a1",
+      title: "Order",
+      note: "",
+      location: { record: key },
+      byPerson: true,
+    };
+    view.selectInC({ start: 0, length: 6 });
+    const first = chosen();
+    expect(first.length).toBe(6);
+    view.setNotes([note, { ...note, id: "a2" }]);
+    expect(chosen()).toBe("");
+    const past = view.cText().text.indexOf(first);
+    view.selectInC({ start: past, length: 6 });
+    expect(chosen()).toBe(first);
+    view.setNotes([]);
+    expect(chosen()).toBe("");
   });
 
   // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.clickC

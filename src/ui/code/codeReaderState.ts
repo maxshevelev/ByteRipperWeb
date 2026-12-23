@@ -807,6 +807,44 @@ export class CodeReaderState {
   }
 
   /**
+   * The row of the heading `row` stands under: a library's for its types and functions, Shared
+   * Libraries' for a library and for a type with no library named; undefined for a row under no
+   * heading. A library and a node are set in alike, so a library's row is known by what it is.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.headingRow
+   */
+  headingRow(row: number): number | undefined {
+    const item = this.functionRow(row);
+    if (item === undefined || FunctionRow.level(item) === 0) return undefined;
+    let above: number | undefined;
+    for (let index = row - 1; index >= 0; index--) {
+      const other = this.functionRow(index);
+      if (other === undefined || other.kind === "node") continue;
+      if (
+        FunctionRow.level(other) < FunctionRow.level(item) ||
+        (other.kind === "section" && item.kind !== "section")
+      ) {
+        above = index;
+        break;
+      }
+    }
+    const heading = above === undefined ? undefined : this.functionRow(above);
+    if (above === undefined || heading === undefined || !FunctionRow.isHeading(heading)) {
+      return undefined;
+    }
+    // A module with no groups lists its own nodes under no heading, after the peripherals'
+    // (`oneGroupRows`).
+    if (
+      heading.kind === "nodeKind" &&
+      item.kind === "node" &&
+      this.nodes.nodes[item.index]?.kind !== heading.nodeKind
+    ) {
+      return undefined;
+    }
+    return above;
+  }
+
+  /**
    * Whether a node is a library's — its library named or not yet — and so listed in Shared
    * Libraries, never among the module's own (§16.1 L4).
    *

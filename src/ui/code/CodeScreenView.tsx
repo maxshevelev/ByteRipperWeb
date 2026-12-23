@@ -219,7 +219,9 @@ export function paneFor(
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
   pane.readChipRead(() => chipReadAfterModule(seams.origin));
   // A Code panel that did not come by way of the UEFI tree — one the workspace brings back —
-  // reads its module's dependency expression from the parent dump's tree.
+  // reads its module's dependency expression from the parent dump's tree; a screen that carries
+  // one shows it (`joinScreen`), in a panel and in a tab alike.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#CodePaneView.showDependencies
   const parent = seams.origin?.parent;
   if (codeScreenDependencies(screen) === undefined && parent !== undefined) {
     readDependencies(pane, screen, seams.pane, parent);
@@ -308,7 +310,7 @@ function annotateCode(
  * the tree does. The panel opens at once; the expression follows. A parent with no UEFI image, or
  * a module the tree does not find, leaves the tab as it is.
  *
- * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#CodePaneView.readDependencies
  * @upstream-differs given to the screen the pane draws by then (`giveCodeScreenDependencies`), which
  * a redraw carries on: the web's redraw draws the pane from its screen
  */
@@ -559,8 +561,13 @@ function loadRecords(pane: CodePaneController): void {
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.codeRedraws
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreScans
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.redraws
  * @upstream-differs each screen on screen follows the page's index, where upstream's window
- * follows the store's folder for every screen and panel of its tab
+ * follows the store's folder for every screen and panel of its tab; a pane's redraws run one at a
+ * time, each reading the newest reading as it starts, where upstream counts the requests and the
+ * scans and draws only the last
  */
 export async function codeStoreChanged(pane: PaneId): Promise<void> {
   const held = redrawing.get(pane);
@@ -592,11 +599,6 @@ async function redrawFromStore(pane: PaneId): Promise<void> {
   const analyses = codeAnalyses();
   const manifest = storedReading(analyses.index, shown.manifest);
   if (manifest === undefined) return;
-  // The place — the function, the instruction, ASM or C, the lines each function was left at —
-  // is taken before the store is asked (`captureCodeScreenState`, `drawAnalysis`).
-  const taken = controller.record();
-  // Back and Forward, by address, carried over to the new reading.
-  const history = controller.carriedHistory;
   // Whether the screen is still the one asked for, after the store answered: the pane may have
   // gone, or taken another screen.
   const stillShown = (): boolean => {
@@ -614,14 +616,14 @@ async function redrawFromStore(pane: PaneId): Promise<void> {
     return;
   }
   if (!stillShown()) return;
-  // A tab's screen takes its Search tab as it stands now, not as it stood when the store was
-  // asked (`redrawCodeScreen`); a panel's was taken with the place (`drawAnalysis`).
-  const kept = isTabPane(pane) ? { ...taken, search: controller.record().search } : taken;
+  // The screen as it stands now, not as it stood when the store was asked: the reader went on
+  // meanwhile — the function, the instruction, ASM or C, the lines each function was left at, the
+  // Search tab (`captureCodeScreenState`, `drawAnalysis`); Back and Forward, by address, carried
+  // over to the new reading.
+  const kept = controller.record();
+  const history = controller.carriedHistory;
   redrawCodeScreen(pane, shown, controller, manifest, artifact, kept, history);
 }
-
-/** Whether `pane` is one of the tab's own, whose code screen is the tab's: not a panel's part. */
-const isTabPane = (pane: PaneId): boolean => pane === "a" || pane === "b";
 
 /**
  * Draws `manifest`'s artifact in the pane already drawing `shown`: only the data changes, never
@@ -630,7 +632,6 @@ const isTabPane = (pane: PaneId): boolean => pane === "a" || pane === "b";
  *
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen
- * @upstream-differs the revision replaced is worked out here and held by nothing (`pendingCodeRevision`): the redraw is made in the pane that has it
  */
 function redrawCodeScreen(
   pane: PaneId,

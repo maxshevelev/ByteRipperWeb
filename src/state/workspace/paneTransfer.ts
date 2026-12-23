@@ -8,6 +8,7 @@ import { adoptBookmarks, bookmarksStore } from "@/state/bookmarksStore";
 import {
   codeComingBack,
   codeScreenAsItStands,
+  codeScreenDependencies,
   codeScreenRecord,
   type PanelCode,
 } from "@/state/codeScreen";
@@ -40,6 +41,7 @@ import {
   swapPanes,
   WORKSPACE_SURFACE,
 } from "@/state/workspaceStore";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 
 /**
  * A pane carried from one window of the desktop shell to another (`Design/DESKTOP_WINDOWS.md`,
@@ -98,6 +100,13 @@ export type TakenPane =
        */
       readonly code?: CodeScreenState | undefined;
       /**
+       * The module's dependency expression the code screen shows, which no workspace writes: it
+       * goes with the code, as upstream's screen carries it.
+       *
+       * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.dependencies
+       */
+      readonly dependencies?: DependencyOutline | undefined;
+      /**
        * The tool-module that was reading it, for a tab made for it to open again: the session
        * itself does not travel, and the tool reads afresh there.
        *
@@ -119,8 +128,9 @@ export type TakenPane =
       readonly content: Blob;
       readonly name: string;
       readonly marks: readonly Bookmark[];
-      /** The code screen goes with a copy too. */
+      /** The code screen goes with a copy too, and its dependency expression with it. */
       readonly code?: CodeScreenState | undefined;
+      readonly dependencies?: DependencyOutline | undefined;
     }
   /** Kept: it is gone, or the window holding it did not answer. */
   | {
@@ -335,6 +345,7 @@ export const thisWindow: PaneHolder = {
     // Its screen goes with it, a copy's too: a Code panel moved is still a Code panel.
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy
     const code = codeScreenRecord(pane.code);
+    const dependencies = carriedDependencies(pane.code);
     if (copy) {
       return {
         kind: "copy",
@@ -342,6 +353,7 @@ export const thisWindow: PaneHolder = {
         name: pane.name,
         marks,
         ...(code === undefined ? {} : { code }),
+        ...(dependencies === undefined ? {} : { dependencies }),
       };
     }
     // Read before the pane goes: releasing it ends the session bound to it.
@@ -410,11 +422,13 @@ function released(
 ): TakenPane {
   releaseSession(pane.document);
   const code = codeScreenRecord(pane.code);
+  const dependencies = carriedDependencies(pane.code);
   return {
     kind: "pane",
     session: pane.document.id,
     ...(record === undefined ? {} : { pane: record }),
     ...(code === undefined ? {} : { code }),
+    ...(dependencies === undefined ? {} : { dependencies }),
     name: pane.name,
     file: pane.file,
     untitled: pane.untitled,
@@ -587,7 +601,9 @@ export async function adoptTaken(
   if (taken.kind === "copy") {
     await openKeptUntitledInPane(slot, taken.content, copyName(taken.name), true);
     setActivePane(slot);
-    if (taken.code !== undefined) await adoptCode(slot, taken.code, live, copyName(taken.name));
+    if (taken.code !== undefined) {
+      await adoptCode(slot, taken.code, live, copyName(taken.name), taken.dependencies);
+    }
   } else if (taken.kind === "pane") {
     const view = await showSession(taken.session);
     const carried = taken.origin;
@@ -616,8 +632,15 @@ export async function adoptTaken(
       taken.pane
     );
     adoptSources(slot, taken.sources);
-    if (taken.code !== undefined) await adoptCode(slot, taken.code, live, taken.name);
+    if (taken.code !== undefined) {
+      await adoptCode(slot, taken.code, live, taken.name, taken.dependencies);
+    }
   }
+}
+
+/** The dependency expression a pane's code screen shows, to go with it across windows. */
+function carriedDependencies(code: PanelCode | undefined): DependencyOutline | undefined {
+  return code?.kind === "screen" ? codeScreenDependencies(code.screen) : undefined;
 }
 
 /**
@@ -637,10 +660,19 @@ async function adoptCode(
   slot: SlotId,
   record: CodeScreenState,
   live: PanelCode | undefined,
-  name: string
+  name: string,
+  dependencies?: DependencyOutline
 ): Promise<void> {
   const back = live === undefined ? await codeComingBack(record) : { code: live };
-  setPaneCode(slot, back.code);
+  // A screen read again from the store takes the dependency expression the one let go showed.
+  const code =
+    live === undefined &&
+    back.code.kind === "screen" &&
+    dependencies !== undefined &&
+    back.code.screen.dependencies === undefined
+      ? { kind: "screen" as const, screen: { ...back.code.screen, dependencies } }
+      : back.code;
+  setPaneCode(slot, code);
   if (back.reason !== undefined) {
     reportRestoreIssues([{ kind: "codeNotRestored", name, reason: back.reason }]);
   }

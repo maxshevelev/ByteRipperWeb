@@ -1238,7 +1238,7 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
 
       // The dependency expression of an analysed module, for a Code panel that did not come by
       // way of the tree: the module's image found in it, then its file's expression.
-      // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+      // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#CodePaneView.readDependencies
       case "firmwareCodeDependencies": {
         const answer = (dependencies?: DependencyOutline) =>
           post({ kind: "firmwareCodeDependencies", id: request.id, dependencies });

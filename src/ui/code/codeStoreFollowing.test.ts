@@ -14,7 +14,12 @@ import { RemoteStoreFailure } from "@/core/codeAnalysis/remoteStore";
 import { LocalizedText } from "@/core/localization/localization";
 import { ReadOnlyPartCodec } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
-import { openedCodeScreen, showsCode, storedReading } from "@/state/codeScreen";
+import {
+  giveCodeScreenDependencies,
+  openedCodeScreen,
+  showsCode,
+  storedReading,
+} from "@/state/codeScreen";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { openCodePart } from "@/state/openLinkedPart";
 import { bringPane } from "@/state/workspace/paneTransfer";
@@ -643,32 +648,61 @@ describe("a Code panel following the store", () => {
     expect(workspaceStore.getSnapshot().dock.expanded).toBe(expanded);
   });
 
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
-  it("takes the place before the store is asked", async () => {
+  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testARedrawKeepsWhereTheReaderWentMeanwhile
+  // @upstream-differs the other reading comes as the store's later revision of the module, which
+  // the panel follows by itself, where upstream's test asks the panel to draw another recipe
+  it("opens the new reading where the reader went while the store answered", async () => {
     const before = artifactData([
-      ["0x0", "entry"],
-      ["0x10", "FUN_00000010"],
+      ["0x0", "first"],
+      ["0x10", "other"],
     ]);
     const after = artifactData([
-      ["0x0", "entry"],
-      ["0x10", "LoadMicrocode"],
+      ["0x0", "second"],
+      ["0x10", "other"],
     ]);
     const first = manifestOf(before, 1);
     installCodeAnalyses(shell([first], [before]));
     const { part, pane } = await openPanel(first, before);
-    pane.selectFunction(1);
+    expect(pane.selectedFunction?.name).toBe("first");
+    pane.showDecompiledC(true);
     const answer = deferred<CodeArtifact>();
     installCodeAnalyses(shell([manifestOf(after, 2)], [], { artifact: () => answer.promise }));
     const redraw = codeStoreChanged(part);
-    // The reader moves on while the store answers: the place taken before is the one drawn.
-    pane.selectFunction(0);
+    // Before the store has answered.
+    pane.selectFunction(1);
+    pane.showDecompiledC(false);
     answer.resolve(CodeArtifact.fromData(encodeUtf8(after)));
     await redraw;
     expect(pane.manifest.reading?.rev).toBe(2);
-    expect(pane.selectedFunction?.name).toBe("LoadMicrocode");
+    // The reader is not put back.
+    expect(pane.selectedFunction?.name).toBe("other");
+    expect(pane.showsC).toBe(false);
+  });
+
+  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheDependencyExpressionGoesWithTheCode
+  it("keeps the dependency expression across a new revision", async () => {
+    const before = artifactData([["0x0", "entry"]]);
+    const after = artifactData([["0x0", "SecStartup"]]);
+    const first = manifestOf(before, 1);
+    installCodeAnalyses(shell([first], [before]));
+    const { part, pane } = await openPanel(first, before);
+    const outline = { conditions: [{ kind: "always" as const }] };
+    const opened = paneState(part)?.code;
+    if (!showsCode(opened)) throw new Error("the panel should be Code");
+    giveCodeScreenDependencies(opened.screen, outline);
+    installCodeAnalyses(shell([manifestOf(after, 2)], [after]));
+    await codeStoreChanged(part);
+    expect(pane.manifest.reading?.rev).toBe(2);
+    expect(pane.dependencies).toEqual(outline);
+    const now = paneState(part)?.code;
+    expect(showsCode(now) && now.screen.dependencies).toEqual(outline);
   });
 
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAnalysisAskedForLastIsTheOneShown
+  // @upstream-differs a pane's redraws run one after the other, each reading the store's newest
+  // reading of the module when it starts, so no answer can overtake a later one; upstream counts
+  // the requests instead
   it("redraws once for changes that come while the store answers, and looks again after", async () => {
     const before = artifactData([["0x0", "entry"]]);
     const after = artifactData([["0x0", "SecStartup"]]);

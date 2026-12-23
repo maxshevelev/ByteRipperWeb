@@ -2236,7 +2236,7 @@ export async function readCodeImageNode(
  * is ready, before the module is looked for, and again on the answer — and nothing when the pane's
  * tree is closed or replaced meanwhile.
  *
- * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#CodePaneView.readDependencies
  * @upstream-differs asked of the worker that holds the tree
  */
 export async function readCodeDependencies(

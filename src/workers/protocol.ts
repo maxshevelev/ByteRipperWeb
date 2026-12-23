@@ -750,7 +750,7 @@ export interface FirmwareHeldBytesResponse {
  * a Code panel that did not come by way of the UEFI tree — one brought back with the workspace —
  * shows in its Interfaces tab. The analysis's module and source as plain data.
  *
- * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#FragmentPanels.readDependencies
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#CodePaneView.readDependencies
  * @upstream-differs a question to the worker that holds the tree, upstream's tree being in-process
  */
 export interface FirmwareCodeDependenciesRequest {

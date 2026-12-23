@@ -28,6 +28,7 @@ import { workspaceStore } from "@/state/workspaceStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
 import { applyCodeNotes } from "@/ui/code/CodeScreenView";
+import type { CodeNote } from "@/ui/code/codeNote";
 import { CodePaneController } from "@/ui/code/codePaneController";
 
 /**
@@ -197,6 +198,39 @@ describe("the annotations in the code", () => {
     const version = pane.cText().text;
     pane.setNotes([...pane.notes]);
     expect(pane.cText().text).toBe(version);
+  });
+
+  // Notes coming or going draw the C again under them: nothing of the text before stays selected,
+  // where it would cover other characters now.
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.setNotes
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateC
+  it("selects nothing of the C once notes come or go", () => {
+    const pane = new CodePaneController(
+      manifest(),
+      CodeModel.withModuleBytes(linkedArtifact(), teModule())
+    );
+    pane.selectFunction(0);
+    pane.showDecompiledC(true);
+    const selected = () => {
+      const range = pane.cSelection;
+      return range === undefined ? "" : pane.cTextOf(range);
+    };
+    pane.selectInC({ start: 0, length: 4 });
+    expect(selected()).toBe("void");
+    const note: CodeNote = {
+      id: "a2",
+      title: "The caller",
+      note: "",
+      location: { function: new CodeAddress(0x220n) },
+      byPerson: true,
+    };
+    pane.setNotes([note, { ...note, id: "a3" }]);
+    expect(selected()).toBe("");
+    const own = pane.cText().text.indexOf("void");
+    pane.selectInC({ start: own, length: 4 });
+    expect(selected()).toBe("void");
+    pane.setNotes([]);
+    expect(selected()).toBe("");
   });
 });
 

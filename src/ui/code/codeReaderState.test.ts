@@ -481,6 +481,19 @@ describe("the code reader's state", () => {
     expect(s.groupCount(2)).toBe(4);
     // A library counts its types and its functions.
     expect(s.groupCount(3)).toBe(2);
+    // ← goes from a type or a function to its library, and from a library to Shared Libraries.
+    expect(Array.from({ length: 10 }, (_, row) => s.headingRow(row))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      2,
+      3,
+      3,
+      2,
+      6,
+      2,
+      8,
+    ]);
 
     s.showOrder("address");
     // By address the library types follow the module's own, without the functions.
@@ -500,6 +513,12 @@ describe("the code reader's state", () => {
     expect(s.functionRows.some((row) => FunctionRow.equals(row, FunctionRow.node(1)))).toBe(true);
 
     s.showOrder("calls");
+    // No headings by calls.
+    expect(
+      Array.from({ length: s.rowCount }, (_, row) => s.headingRow(row)).every(
+        (row) => row === undefined
+      )
+    ).toBe(true);
     // The call tree lists functions only.
     expect(s.functionRows.some((row) => row.kind === "node" || row.kind === "nodeKind")).toBe(
       false
@@ -513,6 +532,40 @@ describe("the code reader's state", () => {
     expect(s.functionRows.some((row) => FunctionRow.equals(row, FunctionRow.node(1)))).toBe(false);
     // A node chosen by calls has no row.
     expect(s.rowOfNode(0)).toBeUndefined();
+  });
+
+  // A module with no review groups lists its own types after the peripherals, under no heading:
+  // ← on one does not go to Peripherals.
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testATypeAfterThePeripheralsIsNotUnderThem
+  it("sets a type after the peripherals under no heading", async () => {
+    const artifact = await throughARegistry(`
+    {"script_version":8,
+     "functions":[{"entry":"0x500","name":"Mine","review_level":"full","instructions":[]}]}`);
+    const s = new CodeReaderState(CodeModel.withModuleBytes(artifact, undefined));
+    const own = (kind: CodeNodeKind, name: string, c: string): CodeNode => ({
+      kind,
+      name,
+      c,
+      level: "full",
+      gaps: [],
+      address: undefined,
+    });
+    s.setNodes(
+      CodeNodes.make(
+        [own("peripheral", "GPIO", ""), own("type", "OWN_T", "typedef int OWN_T;")],
+        new Set()
+      )
+    );
+    s.showOrder("groups");
+    if (!s.functionRows.some((row) => FunctionRow.equals(row, FunctionRow.node(0)))) {
+      s.toggleKindExpanded("peripheral");
+    }
+    expect(s.functionRows.slice(0, 3)).toEqual([
+      FunctionRow.nodeKind("peripheral"),
+      FunctionRow.node(0),
+      FunctionRow.node(1),
+    ]);
+    expect([0, 1, 2].map((row) => s.headingRow(row))).toEqual([undefined, 0, undefined]);
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testTheTreeHoldsTheWaysDownToTheSelectedFunction
