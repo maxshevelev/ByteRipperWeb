@@ -52,6 +52,10 @@ import {
 import { compareStrings, trimWhitespacesAndNewlines } from "@/core/codeAnalysis/swiftStrings";
 import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 
+// The core reads no platform's types: the timers it keeps a cache with, as `agentHost` declares them.
+declare const setTimeout: (callback: () => void, ms?: number) => unknown;
+declare const clearTimeout: (timer: unknown) => void;
+
 /**
  * Where a missing object comes from, when the store is a mirror of a served one: asked for the
  * bytes, which the store checks against the hash and keeps before it returns them.
@@ -346,6 +350,51 @@ export class ContentStore {
   private static readonly sources = new Map<string, ObjectSource>();
   private static readonly partSources = new Map<string, PartSource>();
   private static readonly gates = new Map<string, StoreGate>();
+  /**
+   * The roots `indexedRoot` read last, parsed, by the store's root and the artifact's digest: the
+   * least lately read goes first. Kept by root, as the sources are, since the shell opens a store
+   * for every request; let go with the root's sources, by `releaseParsedRoots`, and after
+   * `parsedRootsIdleMilliseconds` with no read of them.
+   */
+  private static readonly parsedRootsByRoot = new Map<
+    string,
+    { readonly roots: Map<string, IndexedRoot>; timer: unknown }
+  >();
+
+  /** How long the roots parsed at a store's root are kept with no read of them. */
+  static readonly parsedRootsIdleMilliseconds = 5 * 60_000;
+
+  /** Lets go the roots parsed at `root`, or at every root. */
+  static releaseParsedRoots(root?: string): void {
+    for (const [key, kept] of ContentStore.parsedRootsByRoot) {
+      if (root !== undefined && key !== ContentStore.rootKey(root)) continue;
+      if (kept.timer !== undefined) clearTimeout(kept.timer);
+      ContentStore.parsedRootsByRoot.delete(key);
+    }
+  }
+
+  private static rootKey(root: string): string {
+    return root.length > 1 && root.endsWith("/") ? root.slice(0, -1) : root;
+  }
+
+  /** The roots parsed at this store's root, kept a while longer for being asked. */
+  private get parsedRoots(): Map<string, IndexedRoot> {
+    let kept = ContentStore.parsedRootsByRoot.get(this.root);
+    if (kept === undefined) {
+      kept = { roots: new Map(), timer: undefined };
+      ContentStore.parsedRootsByRoot.set(this.root, kept);
+    }
+    if (kept.timer !== undefined) clearTimeout(kept.timer);
+    const root = this.root;
+    const timer = setTimeout(
+      () => ContentStore.releaseParsedRoots(root),
+      ContentStore.parsedRootsIdleMilliseconds
+    );
+    // Nothing the process waits for: a timer of a cache does not keep it running.
+    (timer as { unref?: () => void }).unref?.();
+    kept.timer = timer;
+    return kept.roots;
+  }
 
   private constructor(files: StoreFiles, root: string) {
     this.files = files;
@@ -413,6 +462,7 @@ export class ContentStore {
     const key = root.length > 1 && root.endsWith("/") ? root.slice(0, -1) : root;
     if (source === undefined) ContentStore.partSources.delete(key);
     else ContentStore.partSources.set(key, source);
+    ContentStore.releaseParsedRoots(key);
   }
 
   /**
@@ -425,6 +475,7 @@ export class ContentStore {
     const key = root.length > 1 && root.endsWith("/") ? root.slice(0, -1) : root;
     if (source === undefined) ContentStore.sources.delete(key);
     else ContentStore.sources.set(key, source);
+    ContentStore.releaseParsedRoots(key);
   }
 
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.registeredSource */
@@ -1434,8 +1485,18 @@ export class ContentStore {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.indexedRoot
    * @upstream-differs a root a collection took between its fetch and its read is fetched again,
    * once (`StoreGate`)
+   * @upstream-differs the last few roots read are kept parsed by their digest, which their bytes
+   * cannot change under: an agent's question reads a module's code a few functions at a time, and
+   * parsing a large root again for each read was most of its cost
    */
   private async indexedRoot(digest: SHA256Digest): Promise<IndexedRoot | undefined> {
+    const parsed = this.parsedRoots;
+    const kept = parsed.get(digest.hex);
+    if (kept !== undefined && (await this.hasObject(digest))) {
+      parsed.delete(digest.hex);
+      parsed.set(digest.hex, kept);
+      return kept;
+    }
     let root: Uint8Array | undefined;
     // Twice at most: a collection between the fetch and the read may take the root of an
     // artifact no manifest names any more (`StoreGate`).
@@ -1454,8 +1515,20 @@ export class ContentStore {
     const parts = PartedObject.root(root);
     const functions = PartedObject.functions(root);
     if (parts === undefined || functions === undefined) return undefined;
-    return { parts, functions };
+    const indexed = { parts, functions };
+    const parsedNow = this.parsedRoots;
+    parsedNow.delete(digest.hex);
+    parsedNow.set(digest.hex, indexed);
+    while (parsedNow.size > ContentStore.parsedRootsKept) {
+      const oldest = parsedNow.keys().next().value;
+      if (oldest === undefined) break;
+      parsedNow.delete(oldest);
+    }
+    return indexed;
   }
+
+  /** How many parsed roots `indexedRoot` keeps. */
+  static readonly parsedRootsKept = 2;
 
   /**
    * The artifact's text with the functions outside `wanted` as the index has them, `marked`

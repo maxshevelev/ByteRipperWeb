@@ -34,9 +34,10 @@ export interface CodeAnalyses {
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.artifactToShow
    * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.artifact
-   * @upstream-differs asked of the app, which reads it from the shell's mirror over IPC
+   * @upstream-differs asked of the app, which reads it from the shell's mirror over IPC; given
+   * `asked`, the module an agent asked about, a refusal is the reason alone, in English
    */
-  readonly artifact: (manifest: AnalysisManifest) => Promise<CodeArtifact>;
+  readonly artifact: (manifest: AnalysisManifest, asked?: SHA256Digest) => Promise<CodeArtifact>;
   /**
    * Functions of the cut artifact `artifact`, whole, by their entries, or every one for
    * undefined: what a Code panel reads a function's code with when it is first shown. Rejects
@@ -103,6 +104,14 @@ export interface CodeAnalyses {
    */
   readonly libraryIndex?: (() => Promise<LibraryIndex>) | undefined;
   /**
+   * How many times what the library registry says may have changed since these analyses were
+   * installed: a library function's name, signature and C are the registry's, and a change of it
+   * alone installs no other analyses. Nothing for a reader whose registry does not change.
+   *
+   * @web-only the key of what an agent's reader keeps of a module's code (`CodeReadings.withCode`)
+   */
+  readonly registryChanges?: (() => number) | undefined;
+  /**
    * The package pins of the ITE EC chip's bits, by bit name, from the register registry the store
    * holds; empty when it has none.
    *
@@ -136,9 +145,12 @@ export type IndexReading = { readonly index: CodeAnalysisIndex } | { readonly fa
 
 /**
  * Where a pane reads its reading's code index (`ContentStore+CodeIndex`). Each call may take a
- * while — a mirror asks its server — and rejects with the words a dump bar says it in.
+ * while — a mirror asks its server — and rejects with the words a dump bar says it in; given
+ * `asked`, the module an agent asked about, with the agent's words (`agentIndexWords`).
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodeIndexSource.swift#CodeIndexSource
+ * @upstream-differs each read takes the module an agent asked about: the store's side alone knows
+ * what failed, and tells the page words rather than its reasons, the panel's or the agent's
  */
 export interface CodeIndexSource {
   /**
@@ -146,19 +158,26 @@ export interface CodeIndexSource {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeIndexSource.swift#CodeIndexSource.record
    */
-  readonly record: (artifact: SHA256Digest, module: SHA256Digest) => Promise<CodeIndexRecord>;
+  readonly record: (
+    artifact: SHA256Digest,
+    module: SHA256Digest,
+    asked?: SHA256Digest
+  ) => Promise<CodeIndexRecord>;
   /**
    * The nodes and their usages a record names.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeIndexSource.swift#CodeIndexSource.nodes
    */
-  readonly nodes: (record: CodeIndexRecord) => Promise<CodeIndexNodes>;
+  readonly nodes: (record: CodeIndexRecord, asked?: SHA256Digest) => Promise<CodeIndexNodes>;
   /**
    * Functions' usages by the objects' names, all of them asked at once, by each name's hex.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeIndexSource.swift#CodeIndexSource.parts
    */
-  readonly parts: (names: readonly SHA256Digest[]) => Promise<Map<string, CodeUsagePart>>;
+  readonly parts: (
+    names: readonly SHA256Digest[],
+    asked?: SHA256Digest
+  ) => Promise<Map<string, CodeUsagePart>>;
 }
 
 const NONE: CodeAnalyses = {

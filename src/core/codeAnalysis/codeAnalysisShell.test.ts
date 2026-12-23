@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   CodeAnalysisClock,
   CodeAnalysisSettings,
@@ -14,6 +14,7 @@ import {
   TokenNotKept,
 } from "@/core/codeAnalysis/codeAnalysisShell";
 import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
@@ -23,11 +24,17 @@ import {
   type ModuleIdentity,
   SHA256Digest,
 } from "@/core/codeAnalysis/models";
+import { PartedObject } from "@/core/codeAnalysis/partedObject";
 import type { StoreResponse, StoreSignal } from "@/core/codeAnalysis/remoteStore";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, PURE_STORE_CODEC } from "@/core/codeAnalysis/storeCodec";
 import { MemoryStoreFiles, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
-import { StandInServer, sortedJSON, writeAnalysis } from "@/core/codeAnalysis/storeTesting";
+import {
+  StandInServer,
+  sortedJSON,
+  writeAnalysis,
+  writeCodeIndex,
+} from "@/core/codeAnalysis/storeTesting";
 import { forgetCatalogues } from "@/core/localization/localization";
 import { encodeUtf8 } from "@/core/text/utf";
 
@@ -220,6 +227,12 @@ describe("the code-analysis client in the shell", () => {
     const digest = manifest.artifact.sha256.hex;
     await expect(shell.request({ op: "object", digest })).rejects.toThrow(none);
     await expect(shell.request({ op: "artifact", digest })).rejects.toThrow(none);
+    // An agent's question of the index is told in its own words, in English.
+    // @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.indexQuery
+    const asked = moduleOf("x").sha256.hex;
+    await expect(
+      shell.request({ op: "codeIndex", artifact: digest, module: asked, asked })
+    ).rejects.toThrow(`The code index of module ${asked} could not be read: ${none}`);
     // A revision's code with no copy is one the store does not hold, said as the Code panel's
     // dump bar says it (G141).
     // @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode
@@ -235,6 +248,18 @@ describe("the code-analysis client in the shell", () => {
     await expect(shell.request(restore)).rejects.toThrow(
       "На этот ПК ещё не скопировано ни одного разбора."
     );
+    // An agent is told in English whatever the interface's language: the reason alone for the
+    // artifact, the whole sentence for the index.
+    // @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.indexQuery
+    await expect(shell.request({ op: "artifact", digest })).rejects.toThrow(
+      "На этот ПК ещё не скопировано ни одного разбора."
+    );
+    await expect(shell.request({ op: "artifact", digest, asked })).rejects.toThrow(
+      new RegExp(`^${none.replace(".", "\\.")}$`)
+    );
+    await expect(
+      shell.request({ op: "codeIndex", artifact: digest, module: asked, asked })
+    ).rejects.toThrow(`The code index of module ${asked} could not be read: ${none}`);
   });
 
   it("connects, serves the mirror's modules and objects, and never tells the token", async () => {
@@ -313,6 +338,58 @@ describe("the code-analysis client in the shell", () => {
     await expect(
       shell.request({ op: "artifact", digest: SHA256Digest.of(encodeUtf8("absent")).hex })
     ).rejects.toThrow(/^The server does not hold the code of this analysis\.$/);
+    // In Russian to the panel; to an agent the reason alone, in English (`agentIndexWords`).
+    await shell.request({ op: "language", language: "ru" });
+    const absentArtifact = SHA256Digest.of(encodeUtf8("absent")).hex;
+    await expect(shell.request({ op: "artifact", digest: absentArtifact })).rejects.toThrow(
+      "На сервере нет кода этого разбора."
+    );
+    const refused = await shell
+      .request({ op: "artifact", digest: absentArtifact, asked: first.sha256.hex })
+      .then(
+        () => "",
+        (error: Error) => error.message
+      );
+    expect(refused).not.toBe("");
+    expect(refused).not.toMatch(/[А-Яа-яЁё]/);
+    await shell.request({ op: "language", language: "en" });
+
+    // An artifact with no code index: the Code panel is told in its words, an agent in its own —
+    // the store with none, told apart only here, where the store is; and once there is one, the
+    // record, its nodes and its parts.
+    // @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.indexQuery
+    const indexOf = {
+      op: "codeIndex",
+      artifact: manifest.artifact.sha256.hex,
+      module: first.sha256.hex,
+    };
+    await expect(shell.request(indexOf)).rejects.toThrow(
+      /^No code index: the analysis server is older than this app\.$/
+    );
+    await expect(shell.request({ ...indexOf, asked: first.sha256.hex })).rejects.toThrow(
+      new RegExp(
+        `^The store has no code index of module ${first.sha256.hex}: an analysis server older ` +
+          "than the index keeps none\\.$"
+      )
+    );
+    await writeCodeIndex(server.store, manifest.artifact.sha256, first.sha256);
+    const record = CodeIndexRecord.decode(
+      readJSON((await shell.request({ ...indexOf, asked: first.sha256.hex })) as Uint8Array),
+      "$"
+    );
+    expect(record.functions.length).toBe(1);
+    const nodes = await shell.request({
+      op: "codeIndexNodes",
+      record: swiftJSONString(CodeIndexRecord.encode(record)),
+      asked: first.sha256.hex,
+    });
+    expect(nodes).toBeInstanceOf(Uint8Array);
+    const noPart = SHA256Digest.of(encodeUtf8("no part")).hex;
+    await expect(
+      shell.request({ op: "usageParts", names: [noPart], asked: first.sha256.hex })
+    ).rejects.toThrow(
+      new RegExp(`^The code index of module ${first.sha256.hex} could not be read: `)
+    );
 
     // A revision's code, and with it the words to say should its text not decode; one the store
     // cannot give is refused in the dump bar's words (G141).
@@ -609,6 +686,30 @@ describe("the code-analysis client in the shell", () => {
     expect(used.sha256).toBeGreaterThan(before.sha256);
     expect(used.crc32).toBeGreaterThan(before.crc32);
     shell.close();
+  });
+});
+
+// An agent reads a module's code a few functions at a time, each read a request of its own: the
+// store's root is parsed once for them, though the shell opens a store for every request.
+// @web-only upstream's agent reads the whole artifact at once
+describe("the reads of one artifact's functions", () => {
+  it("parse its root once, through the shell's requests", async () => {
+    const { server, shell } = await setUp();
+    const first = moduleOf("first");
+    const manifest = await writeAnalysis(server.store, first, recipe, artifact());
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => shell.status().state.kind === "connected");
+    const digest = manifest.artifact.sha256.hex;
+    const parsed = vi.spyOn(PartedObject, "functions");
+    try {
+      for (let read = 0; read < 10; read++) {
+        await shell.request({ op: "functions", digest, entries: ["0x0"] });
+      }
+      expect(parsed).toHaveBeenCalledTimes(1);
+    } finally {
+      parsed.mockRestore();
+      shell.close();
+    }
   });
 });
 

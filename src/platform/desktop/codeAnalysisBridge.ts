@@ -44,18 +44,27 @@ export interface CodeAnalysisBridge {
   request(request: { readonly op: "registerPins" }): Promise<Uint8Array>;
   /** The mirror's library registry index, as the store writes it; an empty one with no copy. */
   request(request: { readonly op: "libraryIndex" }): Promise<Uint8Array>;
-  /** The code index's record for an artifact of a module, as the store writes it. */
+  /**
+   * The code index's record for an artifact of a module, as the store writes it. `asked`, the
+   * module an agent asked about, has a failure told in the agent's words (`agentIndexWords`).
+   */
   request(request: {
     readonly op: "codeIndex";
     readonly artifact: string;
     readonly module: string;
+    readonly asked?: string;
   }): Promise<Uint8Array>;
   /** The nodes and their usages a record names (the record as JSON text). */
-  request(request: { readonly op: "codeIndexNodes"; readonly record: string }): Promise<Uint8Array>;
+  request(request: {
+    readonly op: "codeIndexNodes";
+    readonly record: string;
+    readonly asked?: string;
+  }): Promise<Uint8Array>;
   /** Functions' usages by the objects' names: a JSON object of each name's part. */
   request(request: {
     readonly op: "usageParts";
     readonly names: readonly string[];
+    readonly asked?: string;
   }): Promise<Uint8Array>;
   /** A module's review history, as the store writes it; `null` where it has none. */
   request(request: { readonly op: "reviewHistory"; readonly module: string }): Promise<Uint8Array>;
@@ -81,7 +90,15 @@ export interface CodeAnalysisBridge {
     readonly check: boolean;
   }): Promise<boolean>;
   /** The text of the artifact a Code panel opens on: a cut artifact's skeleton, or the whole. */
-  request(request: { readonly op: "artifact"; readonly digest: string }): Promise<Uint8Array>;
+  /**
+   * What a Code panel opens on. `asked`, the module an agent asked about, has a refusal said
+   * alone and in English, for the agent's words to go around.
+   */
+  request(request: {
+    readonly op: "artifact";
+    readonly digest: string;
+    readonly asked?: string;
+  }): Promise<Uint8Array>;
   /**
    * A saved Code panel's analysis read again from the store as it is now: the manifest it shows
    * (JSON text, as the server writes it) and its artifact's text.

@@ -2,13 +2,16 @@ import { type AgentArguments, AgentSchema } from "@/core/agent/agentArguments";
 import { AgentPage } from "@/core/agent/agentPage";
 import {
   type AgentAnswer,
+  AgentCancelled,
   type AgentTool,
   AgentToolError,
   agentTool,
   type CancelSignal,
   jsonAnswer,
+  throwIfCancelled,
 } from "@/core/agent/agentTool";
 import { isObject, type Json } from "@/core/agent/json";
+import { agentIndexWords } from "@/core/codeAnalysis/agentIndexWords";
 import type { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
   CodeAddress,
@@ -16,10 +19,23 @@ import {
   CodeFunction,
   ReviewLevel,
 } from "@/core/codeAnalysis/codeArtifact";
+import { CodeIndexQuery } from "@/core/codeAnalysis/codeIndexQuery";
+import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
+import type { CodeNode, CodeNodeKind, CodeNodeLevel } from "@/core/codeAnalysis/codeNodes";
+import {
+  type CodeUsage,
+  type CodeUsageKind,
+  CodeUsageNames,
+  type CodeUsagePart,
+  type CodeUsagePlace,
+  CodeUsages,
+} from "@/core/codeAnalysis/codeUsages";
 import type { CPatternAlternative, CPatternFunction } from "@/core/codeAnalysis/cPatternSearch";
+import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { translateICUPattern } from "@/core/codeAnalysis/icuPattern";
+import { swiftJSONString } from "@/core/codeAnalysis/json";
 import { LibraryEntryReview } from "@/core/codeAnalysis/libraryEntryReview";
 import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import {
@@ -51,7 +67,7 @@ import {
   readSpaceBytes,
 } from "@/state/firmwareStore";
 import { paneState } from "@/state/workspaceStore";
-import { type CodeAnalyses, codeAnalyses } from "@/tools/codeAnalysisSource";
+import { type CodeAnalyses, codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
 import type { CodeModuleNode } from "@/tools/uefi/agent/uefiAgentCode";
 import { namedDependencies } from "@/tools/uefi/agent/uefiAgentQueries";
 import { parseNodeId } from "@/tools/uefi/agent/uefiAgentTree";
@@ -123,6 +139,90 @@ export interface CodeReadingsSource {
   readonly node: string | undefined;
 }
 
+/**
+ * The code indexes an agent read lately, by their record: at most `capacity`, the least lately
+ * asked going first. The same revision's index is made again when the library registry changes
+ * or the module's bytes arrive, and its record then differs: a question asks the store for the
+ * record each time, and a kept index serves only the record it was read for.
+ *
+ * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeIndexCache
+ */
+export class CodeIndexCache {
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeIndexCache.capacity */
+  static readonly capacity = 4;
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeIndexCache.kept */
+  private kept: { record: CodeIndexRecord; text: string; query: CodeIndexQuery }[] = [];
+
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeIndexCache.query */
+  query(record: CodeIndexRecord): CodeIndexQuery | undefined {
+    const text = recordText(record);
+    const at = this.kept.findIndex((entry) => entry.text === text);
+    if (at < 0) return undefined;
+    const [entry] = this.kept.splice(at, 1);
+    if (entry === undefined) return undefined;
+    this.kept.push(entry);
+    return entry.query;
+  }
+
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeIndexCache.keep */
+  keep(query: CodeIndexQuery, record: CodeIndexRecord): void {
+    this.kept = this.kept.filter((entry) => !entry.record.artifact.equals(record.artifact));
+    this.kept.push({ record, text: recordText(record), query });
+    if (this.kept.length > CodeIndexCache.capacity) {
+      this.kept.splice(0, this.kept.length - CodeIndexCache.capacity);
+    }
+  }
+}
+
+/** A record as text, which two records equal in every field write alike. */
+const recordText = (record: CodeIndexRecord): string =>
+  swiftJSONString(CodeIndexRecord.encode(record));
+
+/** The kinds of a usage, in their order. */
+const USAGE_KINDS: readonly CodeUsageKind[] = ["definition", "call", "write", "read", "use"];
+
+/**
+ * What `code_query` says of an index that could not be read: the store's side's words where it
+ * said them (`agentIndexWords`), else the same words made here — for a store read here (a
+ * test's), and for what the page could not decode, whose reason is the decoder's English.
+ */
+function indexProblem(error: unknown, module: SHA256Digest, record: boolean): string {
+  if (error instanceof CodeAnalysisError) {
+    return agentIndexWords(
+      module,
+      record && error.reason.kind === "objectMissing",
+      () => error.message
+    );
+  }
+  const text = error instanceof Error ? error.message : String(error);
+  const worded =
+    text.startsWith(agentIndexWords(module, true, () => "")) ||
+    text.startsWith(agentIndexWords(module, false, () => ""));
+  return worded ? text : agentIndexWords(module, false, () => text);
+}
+
+/** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.nodeItem */
+function nodeItem(node: CodeNode): Json {
+  const item: { [key: string]: Json } = {
+    kind: CodeReadings.nodeKindName(node.kind),
+    name: node.name,
+    level: CodeReadings.levelName(node.level),
+    gaps: node.gaps.map((gap) => gap),
+  };
+  if (node.address !== undefined) item.address = node.address.description;
+  if (node.grouping !== undefined) item.grouping = node.grouping;
+  // Whose a type is (TOOL_CONTRACTS §16.1 L4): a library's, listed under it — `written` when
+  // this module wrote it and its level counts for this review; one the archive holds with no
+  // library named; or an own type withdrawn as the library's type it is.
+  if (node.library !== undefined) {
+    item.library = node.library;
+    if (node.level !== "library") item.written = true;
+  }
+  if (node.unnamedLibrary === true) item.library_unnamed = true;
+  if (node.libraryType !== undefined) item.library_type = node.libraryType;
+  return item;
+}
+
 /** A page of a list, the answer's key for it and the whole list's length. */
 interface Listed {
   readonly key: string;
@@ -179,13 +279,12 @@ export class CodeReadings {
   }
 
   /**
-   * The tools, in the order `tools/list` gives them: `code_query` joins them with its questions of
-   * the code index (10a-2), the registries with theirs (10b).
+   * The tools, in the order `tools/list` gives them: the registries join them with theirs (10b).
    *
    * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.tools
    */
   tools(): AgentTool[] {
-    return [this.modulesTool()];
+    return [this.queryTool(), this.modulesTool()];
   }
 
   /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.lists */
@@ -354,21 +453,97 @@ export class CodeReadings {
   /** How many functions one read of their code asks for: what one decoding holds the page for. */
   static readonly functionsPerRead = 32;
 
+  /** How long the code held is kept with no question asked of it. */
+  static readonly heldIdleMilliseconds = 5 * 60_000;
+  /** How often whether the code held is still wanted is looked at. */
+  static readonly heldSweepMilliseconds = 60_000;
+
   /**
    * The code of the functions the analysis read last has been asked for, by entry: a list read
-   * page by page, or question after question of one module, reads each once.
+   * page by page, or question after question of one module, reads each once. Kept for the
+   * analyses and the registry it was read through, and let go when another module's is read, when
+   * either changes, when every document it was asked through has closed, and after
+   * `heldIdleMilliseconds` with no question (`sweepHeld`): a module's whole code is much of the
+   * page's memory.
    */
   private held:
     | {
         readonly analyses: CodeAnalyses;
+        readonly registry: number | undefined;
         readonly digest: string;
         readonly byEntry: Map<bigint, CodeFunction>;
         /** The artifact with every function's code, once a question needed it. */
         every?: CodeArtifact;
         /** The model over `every`, with the module's bytes or without. */
         models: Map<boolean, CodeModel>;
+        /** The documents it was asked through; none for a module named by its SHA-256. */
+        readonly documents: Set<string>;
+        /** When a question last read it. */
+        asked: number;
       }
     | undefined;
+  /** What stops the looking at whether `held` is wanted: the timer and the analyses' observer. */
+  private heldWatch: (() => void) | undefined;
+
+  /** Lets the code held go, and stops looking after it. */
+  private releaseHeld(): void {
+    this.held = undefined;
+    this.heldWatch?.();
+    this.heldWatch = undefined;
+  }
+
+  /**
+   * Lets the code held go if it is no longer wanted at `now`: no question for
+   * `heldIdleMilliseconds`, every document it was asked through closed, or other analyses.
+   */
+  sweepHeld(now: number = Date.now()): void {
+    const held = this.held;
+    if (held === undefined) return;
+    const open = new Set(this.desk.places().map((place) => place.id));
+    if (
+      now - held.asked >= CodeReadings.heldIdleMilliseconds ||
+      (held.documents.size > 0 && ![...held.documents].some((one) => open.has(one))) ||
+      held.analyses !== codeAnalyses()
+    ) {
+      this.releaseHeld();
+    }
+  }
+
+  /** The code held for `source`'s artifact, made anew when it is another's or outlived. */
+  private holderFor(source: CodeReadingsSource): NonNullable<CodeReadings["held"]> {
+    const analyses = codeAnalyses();
+    const registry = analyses.registryChanges?.();
+    const digest = source.manifest.artifact.sha256.hex;
+    const held = this.held;
+    if (
+      held === undefined ||
+      held.analyses !== analyses ||
+      held.registry !== registry ||
+      held.digest !== digest
+    ) {
+      this.releaseHeld();
+      const made = {
+        analyses,
+        registry,
+        digest,
+        byEntry: new Map<bigint, CodeFunction>(),
+        models: new Map<boolean, CodeModel>(),
+        documents: new Set<string>(),
+        asked: Date.now(),
+      };
+      this.held = made;
+      const timer = setInterval(() => this.sweepHeld(), CodeReadings.heldSweepMilliseconds);
+      const stop = observeCodeAnalyses(() => this.sweepHeld());
+      this.heldWatch = () => {
+        clearInterval(timer);
+        stop();
+      };
+    }
+    const holder = this.held as NonNullable<CodeReadings["held"]>;
+    holder.asked = Date.now();
+    if (source.document !== undefined) holder.documents.add(source.document);
+    return holder;
+  }
 
   /**
    * The model a question reads `source` through: built again only for an artifact with other
@@ -379,6 +554,7 @@ export class CodeReadings {
     if (held === undefined || held.every !== source.artifact) {
       return CodeModel.withModuleBytes(source.artifact, source.bytes);
     }
+    held.asked = Date.now();
     const withBytes = source.bytes !== undefined;
     const kept = held.models.get(withBytes);
     if (kept !== undefined) return kept;
@@ -395,11 +571,13 @@ export class CodeReadings {
    * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.whole
    * @upstream-differs only the functions a question needs, read in batches and kept for the
    * module read last, where upstream reads the whole artifact again: here the page's one thread
-   * decodes them
+   * decodes them. A cancelled call, or one whose document closed, stops between batches; what
+   * was read stays held
    */
   async withCode(
     source: CodeReadingsSource,
-    wanted: "every" | readonly CodeAddress[]
+    wanted: "every" | readonly CodeAddress[],
+    signal: CancelSignal = { aborted: false }
   ): Promise<CodeReadingsSource> {
     const entries = wanted === "every" ? undefined : new Set(wanted.map((one) => one.value));
     const wants = (fn: CodeFunction) =>
@@ -407,11 +585,8 @@ export class CodeReadings {
     if (!source.artifact.functions.some(wants)) return source;
     const analyses = codeAnalyses();
     const digest = source.manifest.artifact.sha256;
-    if (this.held?.analyses !== analyses || this.held.digest !== digest.hex) {
-      this.held = { analyses, digest: digest.hex, byEntry: new Map(), models: new Map() };
-    }
     // Held apart from `this.held`: another module's question may replace it meanwhile.
-    const holder = this.held;
+    const holder = this.holderFor(source);
     if (wanted === "every" && holder.every !== undefined) {
       return { ...source, artifact: holder.every };
     }
@@ -427,7 +602,12 @@ export class CodeReadings {
       new AgentToolError(
         `The store cannot give the code of module ${source.manifest.module.sha256.hex}.`
       );
+    const document = source.document;
     for (let at = 0; at < lacking.length; at += CodeReadings.functionsPerRead) {
+      throwIfCancelled(signal);
+      if (document !== undefined && !this.desk.places().some((one) => one.id === document)) {
+        throw new AgentToolError("The document was closed before its module's code was read.");
+      }
       let read: CodeFunction[];
       try {
         read = await analyses.functions(
@@ -533,11 +713,306 @@ export class CodeReadings {
     return kept.length === 0 ? [pattern] : kept;
   }
 
+  // MARK: - code_query's questions of the code index (CodeReadings+Index)
+
   /**
-   * The questions of the code index — `usages`, `definition` and `nodes` — which stage 10a-2
-   * ports (`CodeReadings+Index`); until then `code_query` is not listed.
+   * The code indexes read lately, by artifact: an agent asks one module many questions in a row.
+   *
+   * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.indexes
    */
-  indexAnswer: ((args: AgentArguments, what: string) => Promise<AgentAnswer>) | undefined;
+  private readonly indexes = new CodeIndexCache();
+
+  /**
+   * The words for a usage's kind, as the Code tab's usages list groups them.
+   *
+   * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.kindName
+   */
+  static kindName(kind: CodeUsageKind): string {
+    switch (kind) {
+      case "definition":
+        return "defined";
+      case "call":
+        return "called_by";
+      case "write":
+        return "written_by";
+      case "read":
+        return "read_by";
+      case "use":
+        return "used_by";
+    }
+  }
+
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.nodeKindName */
+  static nodeKindName(kind: CodeNodeKind): string {
+    return kind;
+  }
+
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.levelName */
+  static levelName(level: CodeNodeLevel): string {
+    return level;
+  }
+
+  /**
+   * The analysis a call names, without its code.
+   *
+   * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.indexManifest
+   */
+  private async indexManifest(
+    args: AgentArguments
+  ): Promise<{ manifest: AnalysisManifest; place: { [key: string]: Json } }> {
+    const text = args.optionalString("module");
+    if (text !== undefined) {
+      if (args.has("node") || args.has("document")) {
+        throw new AgentToolError(
+          "Give `module`, or `document` and `node`, not both: they name the module two ways."
+        );
+      }
+      const digest = SHA256Digest.fromHex(trimWhitespacesAndNewlines(text));
+      if (digest === undefined) {
+        throw new AgentToolError("`module` is a SHA-256 of the module's bytes: 64 hex digits.");
+      }
+      const recipe = args.optionalString("recipe");
+      const index = await storeIndex();
+      const manifest =
+        recipe === undefined
+          ? index.newest(digest)
+          : index.manifestsFor(digest).find((one) => one.recipe.id === recipe);
+      if (manifest === undefined) {
+        throw new AgentToolError(
+          `The store has no analysis of module ${digest.hex}` +
+            (recipe === undefined ? "" : ` with recipe ${recipe}`) +
+            "."
+        );
+      }
+      return { manifest, place: {} };
+    }
+    if (args.has("recipe")) {
+      throw new AgentToolError(
+        "`recipe` picks an analysis of a `module`; a node or a Code panel reads the one it shows."
+      );
+    }
+    // The manifest only: what `source` would add — the whole code — the index does not read.
+    const place = this.documentNamed(args);
+    const code = await this.codePanel(place);
+    if (code !== undefined) return { manifest: code.manifest, place: {} };
+    const node = args.optionalString("node");
+    if (node === undefined) throw new AgentToolError(this.missingNode(place));
+    const opening = await this.opening(node, place);
+    return { manifest: opening.manifest, place: { document: place.id, node } };
+  }
+
+  /**
+   * The document a call names, for the index's questions, which need the manifest only.
+   *
+   * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.documentNamed
+   */
+  documentNamed(args: AgentArguments): AgentPlace {
+    return this.desk.placeNamed(args.optionalString("document"));
+  }
+
+  /**
+   * The document's Code panel's source when it is one.
+   *
+   * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.codePanel
+   */
+  codePanel(place: AgentPlace): Promise<CodeReadingsSource | undefined> {
+    return this.screen(place);
+  }
+
+  /**
+   * The refusal of a document given without a node.
+   *
+   * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.missingNode
+   */
+  missingNode(place: AgentPlace): string {
+    return this.wording.missingNode(place.named);
+  }
+
+  /**
+   * The index of an analysis: its record asked of the store each time — a mirror asks its
+   * server — and what the record names read, or kept from the last question about the same
+   * record.
+   *
+   * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.indexQuery
+   * @upstream-differs the store is the shell's: what the record names is asked of it a few parts
+   * at a time, a cancelled call stopping between them, and a failure is told in the words the
+   * store's side gives (`agentIndexWords`), which alone knows a missing record from another failure
+   */
+  private async indexQuery(
+    manifest: AnalysisManifest,
+    signal: CancelSignal
+  ): Promise<CodeIndexQuery> {
+    const artifact = manifest.artifact.sha256;
+    const module = manifest.module.sha256;
+    const analyses = codeAnalyses();
+    const source = analyses.codeIndex;
+    let record: CodeIndexRecord;
+    try {
+      record = await source.record(artifact, module, module);
+    } catch (error) {
+      throw new AgentToolError(indexProblem(error, module, true));
+    }
+    const kept = this.indexes.query(record);
+    if (kept !== undefined) return kept;
+    let query: CodeIndexQuery;
+    try {
+      const nodes = await source.nodes(record, module);
+      const names = [...new Map(record.functions.map((fn) => [fn.usages.hex, fn.usages])).values()];
+      const parts = new Map<string, CodeUsagePart>();
+      for (let at = 0; at < names.length; at += CodeReadings.indexPartsPerRead) {
+        throwIfCancelled(signal);
+        const batch = names.slice(at, at + CodeReadings.indexPartsPerRead);
+        for (const [name, part] of await source.parts(batch, module)) parts.set(name, part);
+      }
+      const usages = new CodeUsages();
+      usages.addNodesPart(nodes.usages);
+      for (const fn of record.functions) {
+        const part = parts.get(fn.usages.hex);
+        if (part !== undefined) usages.addPart(part, fn.entry);
+      }
+      // The names the index was made with: the functions as the registry names them.
+      let shown: CodeArtifact;
+      try {
+        shown = await analyses.artifact(manifest, module);
+      } catch (error) {
+        // The reason alone: the store's side words it so for an agent.
+        throw new AgentToolError(
+          agentIndexWords(module, false, () =>
+            error instanceof Error ? error.message : String(error)
+          )
+        );
+      }
+      query = new CodeIndexQuery(nodes.nodes, usages, CodeUsageNames.of(shown, nodes.nodes));
+    } catch (error) {
+      if (error instanceof AgentCancelled || error instanceof AgentToolError) throw error;
+      throw new AgentToolError(indexProblem(error, module, false));
+    }
+    this.indexes.keep(query, record);
+    return query;
+  }
+
+  /** How many functions' usages one read of the index asks for. */
+  static readonly indexPartsPerRead = 64;
+
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.indexAnswer */
+  async indexAnswer(
+    args: AgentArguments,
+    what: string,
+    signal: CancelSignal = { aborted: false }
+  ): Promise<AgentAnswer> {
+    for (const unused of ["function", "address", "level", "search", "pattern", "summary"]) {
+      if (args.has(unused)) {
+        throw new AgentToolError(`\`${unused}\` is not a question of "${what}": give \`name\`.`);
+      }
+    }
+    const name = args.optionalString("name");
+    if (what !== "nodes" && name === undefined) {
+      throw new AgentToolError(
+        `Argument \`name\` is required for "${what}": a function, a global, a type, ` +
+          "a constant, `Type.field` or `Function:local`."
+      );
+    }
+    const { manifest, place } = await this.indexManifest(args);
+    const query = await this.indexQuery(manifest, signal);
+    const limit = args.limit(200, 500);
+    const body: { [key: string]: Json } = { ...place };
+    body.what = what;
+    body.module = manifest.module.name;
+    body.sha256 = manifest.module.sha256.hex;
+    body.recipe = manifest.recipe.id;
+
+    // A function's name by its entry, looked up once for the answer: as `functionName` names it,
+    // the first name the registry's names give the entry, else its address.
+    let names: Map<bigint, string> | undefined;
+    const functionName = (entry: CodeAddress): string => {
+      if (names === undefined) {
+        names = new Map();
+        for (const [named, address] of query.names.functions) {
+          if (!names.has(address.value)) names.set(address.value, named);
+        }
+      }
+      return names.get(entry.value) ?? entry.description;
+    };
+    const placeItem = (at: CodeUsagePlace): { [key: string]: Json } => {
+      switch (at.kind) {
+        case "function":
+          return {
+            function: { entry: at.entry.description, name: functionName(at.entry) },
+          };
+        case "node": {
+          const node = query.nodes.nodes[at.index];
+          return {
+            node: {
+              kind: node === undefined ? "unknown" : CodeReadings.nodeKindName(node.kind),
+              name: node?.name ?? "",
+            },
+          };
+        }
+      }
+    };
+    const usageItem = (usage: CodeUsage): Json => {
+      const item = placeItem(usage.place);
+      item.kind = CodeReadings.kindName(usage.kind);
+      item.line = usage.line + 1;
+      item.text = trimWhitespaces(usage.lineText);
+      return item;
+    };
+    // The page's items alone are built: a name's usages may be tens of thousands.
+    const page = <Item>(
+      key: string,
+      list: readonly Item[],
+      item: (one: Item) => Json
+    ): AgentAnswer => {
+      const paging = new AgentPage(
+        args,
+        AgentPage.fingerprint([manifest.artifact.sha256.hex, what, name]),
+        "The analysis changed since that page, or the question did; ask again without `after`."
+      );
+      body.total = list.length;
+      const slice = list.slice(paging.first, paging.first + limit).map(item);
+      return jsonAnswer(paging.answer(body, key, slice, list.length, args.answerBound));
+    };
+
+    if (what === "nodes") {
+      if (name !== undefined) {
+        const index = query.node(name);
+        const node = index === undefined ? undefined : query.nodes.nodes[index];
+        if (node === undefined) {
+          throw new AgentToolError(
+            `No node "${name}" in this analysis; without \`name\`, "nodes" lists them.`
+          );
+        }
+        body.node = nodeItem(node);
+        body.c = node.c;
+        return jsonAnswer(body);
+      }
+      return page("nodes", query.nodes.nodes, nodeItem);
+    }
+
+    const subject = name === undefined ? undefined : query.subject(name);
+    if (subject === undefined) {
+      throw new AgentToolError(
+        `Nothing in this analysis is named "${name ?? ""}": give a function, a global, a type, ` +
+          "a constant, `Type.field` or `Function:local` as the C writes it."
+      );
+    }
+    body.name = query.name(subject);
+    const usages = query.usages.usages(subject);
+    if (what === "definition") {
+      const defined = usages.filter((usage) => usage.kind === "definition");
+      body.definitions = defined.map(usageItem);
+      if (defined.length === 0) {
+        body.note = "The module does not define it: it comes from outside, or is used only.";
+      }
+      return jsonAnswer(body);
+    }
+    const counted = new Map<CodeUsageKind, number>();
+    for (const usage of usages) counted.set(usage.kind, (counted.get(usage.kind) ?? 0) + 1);
+    const counts: { [key: string]: Json } = {};
+    for (const kind of USAGE_KINDS) counts[CodeReadings.kindName(kind)] = counted.get(kind) ?? 0;
+    body.counts = counts;
+    return page("usages", usages, usageItem);
+  }
 
   /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.answer */
   async answer(
@@ -546,10 +1021,7 @@ export class CodeReadings {
   ): Promise<AgentAnswer> {
     const what = args.choice("what", CodeReadings.lists, "functions");
     if (CodeReadings.indexLists.includes(what)) {
-      if (this.indexAnswer === undefined) {
-        throw new AgentToolError(`"${what}" is not read here yet.`);
-      }
-      return this.indexAnswer(args, what);
+      return this.indexAnswer(args, what, signal);
     }
     if (args.has("name")) {
       throw new AgentToolError('`name` is for "usages", "definition" and "nodes".');
@@ -573,7 +1045,7 @@ export class CodeReadings {
     };
     // The code a question needs, read in: the skeleton answers the rest.
     const withCode = async (wanted: "every" | readonly CodeAddress[]): Promise<void> => {
-      const read = await this.withCode(source, wanted);
+      const read = await this.withCode(source, wanted, signal);
       if (read === source) return;
       source = read;
       built = undefined;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import { decodingOneFunction } from "@/core/codeAnalysis/codeArtifactOneFunction";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
@@ -269,6 +269,40 @@ describe("ContentStore+Parts", () => {
     const plain = await store.putObject(bytes("not an artifact"));
     expect(await store.skeleton(plain)).toBeUndefined();
     await expect(store.functions(undefined, plain)).rejects.toThrow(CodeAnalysisError);
+  });
+
+  // An agent reads a module's code a few functions at a time: the root is parsed once for them,
+  // and only the last few roots are kept.
+  // @web-only upstream's agent reads the whole artifact at once
+  it("parses a cut artifact's root once for reads one after another", async () => {
+    ContentStore.releaseParsedRoots();
+    const store = await memoryStore();
+    const artifactOf = (name: string) =>
+      bytes(
+        JSON.stringify({
+          script_version: 9,
+          ghidra: "12.2",
+          functions: [{ entry: "0x10", name, c: `void ${name}(void) {}`, instructions: [] }],
+        })
+      );
+    const digests = [];
+    for (const name of ["A", "B", "C"]) digests.push(await store.putObject(artifactOf(name)));
+    const [a, b, c] = digests;
+    if (a === undefined || b === undefined || c === undefined) throw new Error("no digest");
+    const parsed = vi.spyOn(PartedObject, "functions");
+    try {
+      for (let read = 0; read < 3; read++) await store.functionsData(new Set([0x10n]), a);
+      expect(parsed).toHaveBeenCalledTimes(1);
+      await store.functions(undefined, b);
+      await store.functions(undefined, a);
+      expect(parsed).toHaveBeenCalledTimes(2);
+      // A third root lets the least lately read go.
+      await store.functions(undefined, c);
+      await store.functions(undefined, b);
+      expect(parsed).toHaveBeenCalledTimes(4);
+    } finally {
+      parsed.mockRestore();
+    }
   });
 });
 

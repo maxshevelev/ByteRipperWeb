@@ -138,9 +138,10 @@ each is ported.
     letter escape, `[[:…:]]`, `&&`, `--`, a set in a set, inline flags other than
     `i`, possessive quantifiers, atomic groups, `\N{…}`, `\X`, a property JavaScript
     does not name — is refused by name. Checked against `NSRegularExpression`
-    itself: `fixtures/icuPatterns.json`, 261 patterns and the classes' code points.
-    What stays different is not syntax: the engines' Unicode versions, and full
-    case folding in ICU (`ß` and `ss`). The search runs in a worker of its own
+    itself: `fixtures/icuPatterns.json`, 261 patterns (337 since 10a-2b) and the
+    classes' code points. What stays different is not syntax: the engines' Unicode
+    versions, and full case folding and closure in ICU (`ß` and `ss`; `\p{ASCII}`
+    taking `ſ` and the Kelvin sign). The search runs in a worker of its own
     (`codePattern.worker.ts`), stopped after 10 s, when the call is withdrawn, or
     when the document it reads closes.
   - *`whole` off the page's thread.* A question reads the skeleton and asks for the
@@ -153,9 +154,48 @@ each is ported.
     longest block of the page's thread was 4.2–4.9 s on every call before; after,
     43 ms at most, and 259 ms once, laying out the model for the first `uses` —
     done 2026-12-23.
-- [ ] **10a-2b** — `code_query`'s questions of the code index (`CodeReadings+Index`:
-  usages, definition, nodes), the main process telling `objectMissing` from other
-  failures, and `code_query` served.
+- [x] **10a-2b** — `code_query`'s questions of the code index (`CodeReadings+Index`:
+  usages, definition, nodes; `CodeIndexCache`, four indexes by their record), read
+  through the Code panel's seam (`CodeIndexSource`), its parts 64 at a time, a
+  cancelled call stopping between them. The main process tells a missing record
+  — an analysis server older than the index — from any other failure, and says
+  either in upstream's words (`agentIndexWords`), the reason in the words a page
+  may see; the page is told the words only. Before it was served, the review of
+  10a-2a:
+  - *The main process's cost.* `ContentStore` keeps the last two roots it parsed
+    at a store's root, by digest — kept by root, as the sources are, since the
+    shell opens a store for every request — so the reads of one module's functions
+    parse its root once; they go when the root's sources are registered again, when
+    the mirror's root changes, and after five minutes with no read. "Every" over
+    4000 functions, 125 `functions` requests of 32 through the shell's request path
+    (the parts already in the mirror), took 14.3 s of the main process (115 ms a
+    request, nearly all the root) and takes 0.53 s (22 ms the longest; the root's
+    one parse, about 150 ms, is the first read's).
+  - *A cancelled call stops reading*: `withCode` looks at the call's signal, and at
+    whether the document it reads is still open, before each read; what was read
+    stays held.
+  - *The code held is the registry's too*: kept by the analyses, the artifact and
+    the registry's changes (`registryChanges`), so a change of the registry alone
+    reads it again; and let go after five minutes with no question, when every
+    document it was asked through has closed, and when other analyses come.
+  - *The agent reads English*: what the app's side refuses in the interface's
+    language for its panels reaches an agent as upstream's English sentence — the
+    skeleton the index's names are read from is asked again with `asked`, its
+    refusal the reason alone in English; what the page cannot decode gets the same
+    beginning. Tested with a Russian interface for the index, the artifact, the
+    code and a node's opening.
+  - *A page of usages* builds its own items alone, a function's name looked up
+    once: 40001 usages over 4001 functions, `limit` 5, took about 770 ms of the
+    page's thread a page and take about 24 ms (the first, reading the index, 470 ms).
+  - *A pattern*: a back reference to a group that may have captured nothing
+    (optional, in an alternative, in a negative lookaround, not closed yet) is
+    refused by name — ICU matches nothing there, JavaScript the empty string; the
+    empty pattern is refused as ICU refuses it; `^` and `$` quantified are
+    translated, and a quantifier on another assertion or on `(?i)` refused as ICU
+    refuses it; a comment or an empty `\Q\E` says nothing, a quantifier after it
+    being what came before's — 76 more cases in the fixture, from
+    `NSRegularExpression`.
+  `code_query` is served, word for word as upstream lists it — done 2026-12-23.
 - [ ] **10b** — the registries: `library_registry`, `guid_registry`,
   `register_registry`.
 - [ ] **10c** — `AgentCodeTools`' `open_code`; a Code panel answered as a document.
@@ -166,6 +206,9 @@ each is ported.
   (`AgentAnnotationTools.swift`, the site, l.595–599); it is built as
   `code_modules`' label is, on the page (`wireNodeName`).
 - [ ] **10e** — `GhidraRemote` in the main process, and `code_query`'s `live` from it.
+  `serverURL` takes `user:pass@host`, and "no byteripper-server answers at
+  <address>" would then carry the credentials to an agent: strip them from an
+  address before it is ever worded.
 - [ ] **10f** — the agent service runs tools of its own in the main process.
 - [ ] **10g** — `GhidraTools`: the definitions, the reads, the lease and the publish.
 - [ ] **10h** — `GhidraTools`: the writes.

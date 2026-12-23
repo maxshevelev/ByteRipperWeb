@@ -1,15 +1,39 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentArguments } from "@/core/agent/agentArguments";
-import { type AgentAnswer, type AgentTool, AgentToolError } from "@/core/agent/agentTool";
+import {
+  type AgentAnswer,
+  AgentCancelled,
+  type AgentTool,
+  AgentToolError,
+} from "@/core/agent/agentTool";
 import { type Json, member } from "@/core/agent/json";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
+import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import type { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { cPatternSearch } from "@/core/codeAnalysis/cPatternSearch";
 import { type GuidEntry, GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { LibraryBody, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
-import { type ModuleIdentity, SHA256Digest } from "@/core/codeAnalysis/models";
-import { memoryStore, sortedJSON, writeAnalysis } from "@/core/codeAnalysis/storeTesting";
+import {
+  type AnalysisManifest,
+  AnalysisStats,
+  CodeAnalysisSchema,
+  type ModuleIdentity,
+  SHA256Digest,
+} from "@/core/codeAnalysis/models";
+import {
+  memoryStore,
+  sortedJSON,
+  writeAnalysis,
+  writeCodeIndex,
+} from "@/core/codeAnalysis/storeTesting";
+import { loadCatalogue } from "@/core/localization/bundledCatalogues";
+import {
+  forgetCatalogues,
+  installCatalogue,
+  LocalizedText,
+} from "@/core/localization/localization";
+import { ReadOnlyPartCodec } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
 import { compress } from "@/firmware/compression/firmwareCompression";
 import * as Test from "@/firmware/testing/testImage";
@@ -19,6 +43,7 @@ import { type PatternWorker, patternWorkers } from "@/state/agent/codePatternWor
 import { CodeReadings, INDEX_WAIT_MILLISECONDS } from "@/state/agent/codeReadings";
 import { readyFirmware } from "@/state/firmwareReady";
 import { firmwareFor } from "@/state/firmwareStore";
+import { openCodePart } from "@/state/openLinkedPart";
 import { setUpFirmwareAgent } from "@/state/testing/firmwareAgent";
 import {
   type CodeAnalyses,
@@ -37,8 +62,8 @@ import type { WireNode } from "@/workers/protocol";
  * @upstream Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#CodeReadingsTests
  * @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests
  * @upstream-differs the store is the app's reader over a store in memory, written as the server
- * writes one (`writeAnalysis`, `mirrorLibrary`); `code_query` is asked of the tool the service
- * builds, which it does not list until its questions of the code index come (10a-2)
+ * writes one (`writeAnalysis`, `mirrorLibrary`, `writeCodeIndex`); `code_query` is asked of the
+ * tool the service builds
  */
 
 const agent = setUpFirmwareAgent({ readsCode: true });
@@ -102,7 +127,11 @@ async function readerOver(store: ContentStore): Promise<CodeAnalyses> {
     guidRegistry: () => store.guidRegistry(),
     libraryIndex: () => store.libraryIndex(),
     registerPins: () => Promise.resolve(new Map()),
-    codeIndex: { record: refused, nodes: refused, parts: refused },
+    codeIndex: {
+      record: (artifact, module) => store.codeIndex(artifact, module),
+      nodes: (record) => store.codeIndexNodes(record),
+      parts: (names) => store.functionUsageParts(names),
+    },
   };
 }
 
@@ -411,6 +440,308 @@ describe("a module read from the store alone", () => {
     expect(field(unknown, "unpublished_writes")).toBeUndefined();
   });
 
+  // @upstream Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#CodeReadingsTests.testUsagesDefinitionAndNodesComeFromTheCodeIndex
+  // @upstream-differs the index is written as the server writes one (`writeCodeIndex`): the app
+  // never makes an index
+  it("reads usages, definitions and nodes from the code index", async () => {
+    const fn = (entry: string, name: string, c: string, words: [string, string, string][]) => {
+      const spans: Json[] = [];
+      for (const [word, kind, target] of words) {
+        let at = c.indexOf(word);
+        while (at >= 0) {
+          spans.push([at, word.length, kind, target]);
+          at = c.indexOf(word, at + word.length);
+        }
+      }
+      return {
+        entry,
+        name,
+        c,
+        c_spans: spans,
+        instructions: [{ address: entry, bytes: "C3", text: "RET" }],
+      };
+    };
+    const entry = fn("0x1000", "Start", "void Start(void)\n{\n  Helper();\n  gCount = 1;\n}\n", [
+      ["Start", "function", "0x1000"],
+      ["Helper", "function", "0x2000"],
+      ["gCount", "global", "0x8000"],
+    ]);
+    const helper = fn("0x2000", "Helper", "void Helper(void)\n{\n  gCount = gCount + 1;\n}\n", [
+      ["Helper", "function", "0x2000"],
+      ["gCount", "global", "0x8000"],
+    ]);
+    const document = {
+      script_version: 13,
+      ghidra: "12.1.2",
+      functions: [entry, helper],
+      blocks: [
+        {
+          name: "text",
+          start: "0x1000",
+          end: "0x3000",
+          executable: true,
+          initialized: true,
+        },
+        {
+          name: "ram",
+          start: "0x8000",
+          end: "0x9000",
+          executable: false,
+          initialized: false,
+        },
+      ],
+      symbols: [{ address: "0x8000", name: "gCount", type: "UINT32", source: "USER_DEFINED" }],
+      strings: [],
+      post_codes: [],
+      status_code_calls: [],
+      // A library's type the module wrote, and one it only holds (§16.1 L4).
+      types: [
+        {
+          name: "CORE_RECORD",
+          path: "/CORE_RECORD",
+          kind: "struct",
+          size: 4,
+          shared: true,
+          library: "edk2",
+          written: true,
+          c: "typedef struct _CORE_RECORD {\n    UINT32 Size; // bytes\n} CORE_RECORD;",
+        },
+        {
+          name: "HELD_RECORD",
+          path: "/HELD_RECORD",
+          kind: "struct",
+          size: 4,
+          shared: true,
+          library: "edk2",
+          c: "typedef struct _HELD_RECORD {\n    UINT32 Size;\n} HELD_RECORD;",
+        },
+      ],
+    };
+    const store = await memoryStore();
+    const manifest = await writeAnalysis(
+      store,
+      module,
+      recipe,
+      encodeUtf8(JSON.stringify(document))
+    );
+    installCodeAnalyses(await readerOver(store));
+    const ask = (values: { [key: string]: Json }) =>
+      query({ ...values, module: module.sha256.hex });
+
+    // No index yet: the store that keeps none is told apart from a failure.
+    expect(await refusal(ask({ what: "usages", name: "Helper" }))).toBe(
+      `The store has no code index of module ${module.sha256.hex}: an analysis server older ` +
+        "than the index keeps none."
+    );
+    await writeCodeIndex(store, manifest.artifact.sha256, module.sha256);
+
+    const calls = await ask({ what: "usages", name: "Helper" });
+    expect(field(calls, "name")).toBe("Helper");
+    expect(field(calls, "counts", "called_by")).toBe(1);
+    expect(field(calls, "counts", "defined")).toBe(1);
+    const called = list(field(calls, "usages")).find((one) => field(one, "kind") === "called_by");
+    expect(field(called, "function", "name")).toBe("Start");
+    expect(field(called, "line")).toBe(3);
+    expect(field(called, "text")).toBe("Helper();");
+
+    const writes = await ask({ what: "usages", name: "gCount" });
+    expect(field(writes, "counts", "written_by")).toBe(2);
+    expect(field(writes, "counts", "read_by")).toBe(1);
+    // Page by page, the same usages in the same order, and the same total.
+    // @web-only the page's items alone are built
+    const paged: Json[] = [];
+    let after: Json | undefined;
+    do {
+      const values: { [key: string]: Json } = { what: "usages", name: "gCount", limit: 1 };
+      if (typeof after === "string") values.after = after;
+      const one = await ask(values);
+      expect(field(one, "total")).toBe(field(writes, "total"));
+      paged.push(...list(field(one, "usages")));
+      after = field(one, "next");
+    } while (typeof after === "string");
+    expect(paged).toEqual(field(writes, "usages"));
+
+    const defined = await ask({ what: "definition", name: "0x2000" });
+    expect(field(defined, "definitions", 0, "function", "entry")).toBe("0x2000");
+
+    const nodes = await ask({ what: "nodes" });
+    const variable = list(field(nodes, "nodes")).find((one) => field(one, "kind") === "variable");
+    const named = field(variable, "name");
+    if (typeof named !== "string") throw new Error("no variable node");
+    const one = await ask({ what: "nodes", name: named });
+    expect(String(field(one, "c"))).toContain("gCount");
+    // A library's type says whose it is; the one its module wrote keeps the level it counts for,
+    // the other is the library's.
+    const types = list(field(nodes, "nodes"));
+    const written = types.find((each) => field(each, "name") === "CORE_RECORD");
+    expect(field(written, "library")).toBe("edk2");
+    expect(field(written, "written")).toBe(true);
+    const held = types.find((each) => field(each, "name") === "HELD_RECORD");
+    expect(field(held, "library")).toBe("edk2");
+    expect(field(held, "level")).toBe("library");
+    expect(field(held, "written")).toBeUndefined();
+
+    expect(await refusal(ask({ what: "usages", name: "Nobody" }))).toContain("Nobody");
+    expect(await refusal(ask({ what: "usages" }))).toContain("`name`");
+  });
+
+  // The agent reads English whatever the interface's language: a refusal the app's side words in
+  // Russian for its panels never reaches it.
+  // @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.indexQuery
+  // @upstream-differs the app's side is a reader whose refusals are Russian unless asked for an
+  // agent (`asked`), as the shell's main process answers
+  it("refuses in English when the interface is Russian", async () => {
+    installCatalogue(await loadCatalogue("ru"));
+    try {
+      const store = await memoryStore();
+      const manifest = await writeAnalysis(store, module, recipe, encodeUtf8(ARTIFACT));
+      await writeCodeIndex(store, manifest.artifact.sha256, module.sha256);
+      const reader = await readerOver(store);
+      const russian = () => Promise.reject(new Error("Сервер не отвечает."));
+      const sha = module.sha256.hex;
+      installCodeAnalyses({
+        ...reader,
+        artifact: (_, asked) =>
+          asked === undefined
+            ? russian()
+            : Promise.reject(new Error("The analysis server could not be reached.")),
+        functions: russian,
+      });
+      // The skeleton of the index's names.
+      expect(await refusal(query({ module: sha, what: "usages", name: "entry" }))).toBe(
+        `The code index of module ${sha} could not be read: The analysis server could not be reached.`
+      );
+      // The artifact a question reads.
+      expect(await refusal(query({ module: sha }))).toBe(
+        `The store has no readable analysis of module ${sha}.`
+      );
+      // The code a question reads.
+      installCodeAnalyses({ ...reader, functions: russian });
+      expect(await refusal(query({ module: sha, what: "c", function: "entry" }))).toBe(
+        `The store cannot give the code of module ${sha}.`
+      );
+      // What the page could not decode gets the same beginning.
+      installCodeAnalyses({
+        ...reader,
+        codeIndex: {
+          ...reader.codeIndex,
+          nodes: () => Promise.reject(new Error("$.nodes: not an array")),
+        },
+      });
+      expect(await refusal(query({ module: sha, what: "nodes" }))).toBe(
+        `The code index of module ${sha} could not be read: $.nodes: not an array`
+      );
+    } finally {
+      forgetCatalogues();
+    }
+  });
+
+  /** A module of `count` functions, each with a little C, and a reader that counts its reads. */
+  async function countedStore(count: number) {
+    const functions = Array.from({ length: count }, (_, at) => {
+      const entry = `0x${(0x1000 + at * 0x10).toString(16)}`;
+      return `{"entry": "${entry}", "name": "F${at}", "size": 1, "signature": "void F${at}(void)",
+        "c": "void F${at}(void)\\n{\\n  return;\\n}\\n",
+        "instructions": [{"address": "${entry}", "text": "CALL 0x1000",
+          "references": [{"to": "0x1000", "type": "UNCONDITIONAL_CALL"}]}]}`;
+    });
+    const store = await memoryStore();
+    await writeAnalysis(
+      store,
+      module,
+      recipe,
+      encodeUtf8(`{"script_version": 4, "ghidra": "12.1.2", "functions": [${functions.join(",")}],
+        "strings": [], "post_codes": [], "status_code_calls": []}`)
+    );
+    const reader = await readerOver(store);
+    const counted = { reads: 0, registry: 0 };
+    const analyses: CodeAnalyses = {
+      ...reader,
+      functions: (entries, digest) => {
+        counted.reads += 1;
+        return reader.functions(entries, digest);
+      },
+      registryChanges: () => counted.registry,
+    };
+    installCodeAnalyses(analyses);
+    return { analyses, counted };
+  }
+
+  // A cancelled call reads no more of the module's code; what it read stays held for the next.
+  // @web-only upstream reads the whole artifact at once (`CodeReadings.whole`)
+  it("stops reading the code when the call is cancelled", async () => {
+    const batches = 5;
+    const { counted } = await countedStore(CodeReadings.functionsPerRead * batches);
+    const signal = { aborted: false };
+    const analyses = codeAnalyses();
+    installCodeAnalyses({
+      ...analyses,
+      functions: (entries, digest) => {
+        if (counted.reads === 2) signal.aborted = true;
+        return analyses.functions(entries, digest);
+      },
+    });
+    const uses = { module: module.sha256.hex, what: "uses", address: "0x1000" };
+    await expect(readings().answer(new AgentArguments(uses), signal)).rejects.toBeInstanceOf(
+      AgentCancelled
+    );
+    expect(counted.reads).toBe(3);
+    const answer = await readings().answer(new AgentArguments(uses));
+    expect(answer.kind).toBe("json");
+    expect(counted.reads).toBe(batches);
+  });
+
+  // A document closed while its module's code is read stops the reading.
+  // @web-only upstream reads the whole artifact at once (`CodeReadings.whole`)
+  it("stops reading the code of a document that closed", async () => {
+    const { analyses, counted } = await countedStore(CodeReadings.functionsPerRead * 2);
+    const manifest = analyses.index.newest(module.sha256);
+    if (manifest === undefined) throw new Error("no manifest");
+    const source = {
+      manifest,
+      artifact: await analyses.artifact(manifest),
+      bytes: undefined,
+      document: "d99",
+      node: undefined,
+    };
+    expect(await refusal(readings().withCode(source, "every"))).toBe(
+      "The document was closed before its module's code was read."
+    );
+    expect(counted.reads).toBe(0);
+  });
+
+  // What is held of a module's code is the registry's too: a change of it alone reads it again.
+  // @web-only upstream reads the whole artifact for each question (`CodeReadings.whole`)
+  it("reads the code again when the library registry changes", async () => {
+    const { counted } = await countedStore(2);
+    const c = { module: module.sha256.hex, what: "c", function: "F1" };
+    await query(c);
+    await query(c);
+    expect(counted.reads).toBe(1);
+    counted.registry += 1;
+    await query(c);
+    expect(counted.reads).toBe(2);
+  });
+
+  // What is held of a module's code is let go after a while with no question, and when other
+  // analyses come.
+  // @web-only upstream holds no module's code between questions
+  it("lets the code held go when it is no longer wanted", async () => {
+    const { analyses, counted } = await countedStore(2);
+    const c = { module: module.sha256.hex, what: "c", function: "F1" };
+    await query(c);
+    readings().sweepHeld(Date.now());
+    await query(c);
+    expect(counted.reads).toBe(1);
+    readings().sweepHeld(Date.now() + CodeReadings.heldIdleMilliseconds);
+    await query(c);
+    expect(counted.reads).toBe(2);
+    installCodeAnalyses(await readerOver(await memoryStore()));
+    installCodeAnalyses(analyses);
+    await query(c);
+    expect(counted.reads).toBe(3);
+  });
+
   // @upstream Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#CodeReadingsTests.testAModuleTheStoreHasNothingForIsRefusedByName
   it("refuses by name a module the store has nothing for", async () => {
     installCodeAnalyses(await readerOver(await memoryStore()));
@@ -581,6 +912,25 @@ describe("a module read by its node in a dump", () => {
     expect(field(functions, "functions", 0, "offset")).toBe("0x68");
     const c = await query({ node, what: "c", function: "entry" });
     expect(field(c, "c")).toBe("void entry(void)\n{\n}\n");
+  });
+
+  // An analysis the app's side cannot give is refused in English, whatever the interface says.
+  // @web-only the opening's refusal is the panel's words, given here in English
+  it("refuses a node's unreadable analysis in English when the interface is Russian", async () => {
+    await withTheAnalysis();
+    installCatalogue(await loadCatalogue("ru"));
+    try {
+      const reader = codeAnalyses();
+      installCodeAnalyses({
+        ...reader,
+        artifact: () => Promise.reject(new Error("Сервер не отвечает.")),
+      });
+      agent.open(image());
+      const node = await moduleNode();
+      expect(await refusal(query({ node }))).toBe("The code analysis could not be read.");
+    } finally {
+      forgetCatalogues();
+    }
   });
 
   // @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testTheCodeIsReadByTheModuleHashAlone
@@ -899,5 +1249,87 @@ describe("the modules' pages", () => {
     } while (after !== null && pages < 20);
     expect(seen).toEqual(ids);
     expect(pages).toBeGreaterThan(1);
+  });
+});
+
+// MARK: - A Code panel (LinkedPartTests)
+
+describe("a Code panel read as it shows", () => {
+  // @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testTheAgentReadsTheCodeArtifact
+  // @upstream-differs the panel is opened as the app opens one (`openCodePart`), over a dump in
+  // pane A, and the tool is the one the service builds
+  it("reads the artifact the panel shows", async () => {
+    vi.stubGlobal("requestAnimationFrame", (call: () => void) => setTimeout(call, 0));
+    agent.open(new Uint8Array(0x300).fill(0xaa));
+    const bytes = new Uint8Array(0x100).fill(0x90);
+    const manifest: AnalysisManifest = {
+      schema: CodeAnalysisSchema.current,
+      module: {
+        sha256: SHA256Digest.of(bytes),
+        size: bytes.length,
+        name: "CpuPei",
+        kind: "TE",
+        language: "x86:LE:32:default",
+        imageBase: "0x0",
+      },
+      recipe: {
+        id: "code-v2-ghidra-12.1.2",
+        exporter: 2,
+        ghidra: "12.1.2",
+        script: "ExportCode.java",
+      },
+      artifact: {
+        sha256: SHA256Digest.of(encodeUtf8("artifact")),
+        size: 8,
+        mediaType: "application/json",
+      },
+      source: {},
+      analyzedAt: "2026-10-25T15:00:00+00:00",
+      stats: AnalysisStats.make(),
+    };
+    const artifact = CodeArtifact.fromData(
+      encodeUtf8(`{"script_version":2,"ghidra":"12.1.2","strings":[
+        {"address":"0x10","type":"string","value":"hello"}],
+       "functions":[{"entry":"0x0","name":"entry","c":"void entry(void) { }","instructions":[
+        {"address":"0x0","bytes":"90","mnemonic":"NOP","text":"NOP"},
+        {"address":"0x1","bytes":"E8 00 00 00 00","mnemonic":"CALL","text":"CALL 0x00000020",
+         "references":[{"to":"0x20","type":"UNCONDITIONAL_CALL"}]}]},
+        {"entry":"0x20","name":"FUN_00000020","instructions":[
+        {"address":"0x20","bytes":"C3","mnemonic":"RET","text":"RET"}]}]}`)
+    );
+    const part = await openCodePart({
+      parent: "a",
+      name: "CpuPei body",
+      source: [0x100, 0x200],
+      manifest,
+      artifact,
+      codec: new ReadOnlyPartCodec(
+        bytes,
+        LocalizedText.of("This cannot be put back"),
+        LocalizedText.of(
+          "A code analysis is a snapshot; edit the dump and analyze the module again."
+        )
+      ),
+    });
+    expect(part).toBeDefined();
+    const tool = readings().tools()[0];
+    if (tool === undefined) throw new Error("no tool");
+    expect(tool.name).toBe("code_query");
+
+    const functions = await run(tool, { what: "functions" });
+    expect(field(functions, "module")).toBe("CpuPei");
+    expect(field(functions, "functions", 0, "name")).toBe("entry");
+
+    const strings = await run(tool, { what: "strings" });
+    expect(field(strings, "strings", 0, "value")).toBe("hello");
+
+    const c = await run(tool, { what: "c", function: "entry" });
+    expect(field(c, "c")).toBe("void entry(void) { }");
+
+    const uses = await run(tool, { what: "uses", address: "0x20" });
+    const found = list(field(uses, "uses"));
+    expect(found.length).toBe(1);
+    expect(field(found[0], "from")).toBe("0x1");
+    expect(field(found[0], "function")).toBe("entry");
   });
 });

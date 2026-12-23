@@ -1,3 +1,4 @@
+import { agentIndexWords } from "@/core/codeAnalysis/agentIndexWords";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
   type CodeAnalysisClock,
@@ -23,7 +24,7 @@ import { installStoreCodec, type StoreCodec } from "@/core/codeAnalysis/storeCod
 import { joinPath, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
 import { isAppLanguage } from "@/core/localization/appLanguage";
 import { loadCatalogue } from "@/core/localization/bundledCatalogues";
-import { appLanguage, installCatalogue, L } from "@/core/localization/localization";
+import { appLanguage, installCatalogue, L, withEnglish } from "@/core/localization/localization";
 import { encodeUtf8 } from "@/core/text/utf";
 import { ITE_NDS32 } from "@/firmware/ecImage/ecChipFamily";
 
@@ -505,6 +506,8 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
   location.subscribe({
     stateChanged: () => tell((listener) => listener.status?.(status())),
     rootChanged: () => {
+      // What was parsed at the store before is another store's.
+      ContentStore.releaseParsedRoots();
       const now = status();
       tell((listener) => listener.status?.(now));
       tell((listener) => listener.changed?.(undefined));
@@ -621,11 +624,22 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         // What a Code panel opens on: the skeleton of a cut artifact, or the whole; the page reads
         // it as the store would.
         const digest = digestOf(given.digest);
+        // Asked by an agent (`asked`, the module), the reason is told alone and in English: the
+        // agent's words go around it (`agentIndexWords`), and an agent reads English.
+        const asked = given.asked === undefined ? undefined : digestOf(given.asked);
         const mirror = await store();
-        if (mirror === undefined) throw noCopy();
+        if (mirror === undefined) {
+          if (asked === undefined) throw noCopy();
+          throw new RequestRefused(
+            withEnglish(() => L("No analyses have been copied to this PC yet."))
+          );
+        }
         try {
           return await mirror.artifactDataToShow(digest);
         } catch (error) {
+          if (asked !== undefined) {
+            throw new RequestRefused(withEnglish(() => codeAnalysisPublicError(error)));
+          }
           // Said in the words the Code panel's dump bar shows; a connection that failed is told
           // as such, which the panel leaves to the cloud.
           throw new RequestRefused(
@@ -681,13 +695,31 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       case "codeIndex":
       case "codeIndexNodes":
       case "usageParts": {
-        // A Code panel's index, read where the store is (G141). What went wrong is said here, in
-        // the panel's words: the page is told words, not the store's reasons.
+        // A Code panel's index, read where the store is (G141), or an agent's. What went wrong is
+        // said here, in the panel's words or the agent's (`asked`): the page is told words, not
+        // the store's reasons — and only here is a missing record told from any other failure.
+        const asked = given.asked === undefined ? undefined : digestOf(given.asked);
+        let mirror: ContentStore | undefined;
         try {
-          const mirror = await store();
+          mirror = await store();
           if (mirror === undefined) throw noCopy();
           return await indexAnswer(mirror, given);
         } catch (error) {
+          if (asked !== undefined) {
+            const missing =
+              given.op === "codeIndex" &&
+              error instanceof CodeAnalysisError &&
+              error.reason.kind === "objectMissing";
+            throw new RequestRefused(
+              agentIndexWords(asked, missing, () =>
+                withEnglish(() =>
+                  mirror === undefined
+                    ? L("No analyses have been copied to this PC yet.")
+                    : codeAnalysisPublicError(error)
+                )
+              )
+            );
+          }
           if (error instanceof RequestRefused) throw error;
           throw new RequestRefused(indexProblemWords(error));
         }

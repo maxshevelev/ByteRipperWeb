@@ -54,10 +54,37 @@ const REFUSED_BY_NAME = new Set([
   "[\\X]",
   // ICU refuses this one, as not a property; here it is refused as one not supported.
   "\\p{L&}",
+  // A back reference to a group that may have captured nothing: ICU matches nothing there,
+  // JavaScript the empty string.
+  "(a)?\\1b",
+  "(a)*\\1",
+  "(a){0,1}\\1",
+  "(?<n>a)?\\k<n>b",
+  "(?<n>a)?\\k<n>",
+  "(?:(a)b)?c\\1",
+  "((a)b)?\\2",
+  "(?:(a)|(b))\\1",
+  "((a)|b)\\2",
+  "(?:a|(b))+\\1",
+  "(a)|b\\1",
+  "(a)|\\1",
+  "\\1(a)",
+  "(a\\1)",
+  "(?<n>a\\k<n>)",
+  "(?!(a))b\\1",
+  "(?<!(a))b\\1",
+  // A comment or an empty quote says nothing: the quantifier after it is the group's.
+  "(a)(?#x)?\\1",
+  "(a)\\Q\\E?\\1",
 ]);
 
-/** Full case folding, which ICU does and JavaScript does not: `ß` is `ss` there. */
+/**
+ * Case closure, which ICU applies more fully than JavaScript: `ß` is `ss` there, and a class
+ * ignoring case takes what folds into it — `\p{ASCII}` the long `ſ` and the Kelvin sign, which
+ * fold to `s` and `k`. By pattern, and by the text for a pattern that otherwise agrees.
+ */
 const FOLDED_FULLY = new Set(["ß", "ss", "\\x{DF}"]);
+const CLOSED_FULLY = new Set(['\\p{ASCII} on "ſ"', '\\p{ASCII} on "\u212A"']);
 
 const cases = fixture.cases as readonly Case[];
 
@@ -84,7 +111,10 @@ describe("a pattern as ICU reads it", () => {
         continue;
       }
       const found = new RegExp(read.source, ICU_PATTERN_FLAGS).test(one.text);
-      if (found !== one.matches && !FOLDED_FULLY.has(one.pattern)) {
+      const known =
+        FOLDED_FULLY.has(one.pattern) ||
+        CLOSED_FULLY.has(`${one.pattern} on ${JSON.stringify(one.text)}`);
+      if (found !== one.matches && !known) {
         wrong.push(`${said}: ${found ? "found" : "not found"}, where ICU says the opposite`);
       }
     }
@@ -117,5 +147,11 @@ describe("a pattern as ICU reads it", () => {
       what: "an atomic group, `(?>…)`",
     });
     expect(translateICUPattern("a{")).toEqual({ kind: "invalid" });
+    expect(translateICUPattern("(a)?\\1b")).toEqual({
+      kind: "unsupported",
+      what: "a back reference to an optional group",
+    });
+    expect(translateICUPattern("")).toEqual({ kind: "invalid" });
+    expect(translateICUPattern("^*+a")).toEqual({ kind: "translated", source: "(?:^)*a" });
   });
 });

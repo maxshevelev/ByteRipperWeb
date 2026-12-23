@@ -115,6 +115,8 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   // bridge. The index is asked once until the mirror changes, as upstream keeps the last decoded
   // one of its file.
   let libraryIndex: Promise<LibraryIndex> | undefined;
+  // Each time the index above is let go: what the registry says may have changed.
+  let registryChanges = 0;
   const registry: RegistryReader = {
     libraryIndex: () => {
       if (libraryIndex !== undefined) return libraryIndex;
@@ -154,8 +156,22 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       published.delete(oldest);
     }
   };
-  const artifact = async (manifest: AnalysisManifest): Promise<CodeArtifact> =>
-    throughRegistry(registry, await publishedArtifact(manifest.artifact.sha256));
+  const artifact = async (
+    manifest: AnalysisManifest,
+    asked?: SHA256Digest
+  ): Promise<CodeArtifact> => {
+    const digest = manifest.artifact.sha256;
+    try {
+      return throughRegistry(registry, await publishedArtifact(digest));
+    } catch (error) {
+      if (asked === undefined) throw error;
+      // An agent's question: asked again, so that a refusal comes in English, the reason alone.
+      const told = await bridge.request({ op: "artifact", digest: digest.hex, asked: asked.hex });
+      const read = Promise.resolve(CodeArtifact.fromData(told));
+      keep(digest, read);
+      return throughRegistry(registry, await read);
+    }
+  };
   const functions = async (
     entries: ReadonlySet<bigint> | undefined,
     digest: SHA256Digest
@@ -253,26 +269,36 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   // A Code panel's index, read where the store is; the main process says a failure in the words
   // the dump bar shows.
   const codeIndex: CodeIndexSource = {
-    record: async (artifact, module) =>
+    record: async (artifact, module, asked) =>
       CodeIndexRecord.decode(
         readJSON(
-          await bridge.request({ op: "codeIndex", artifact: artifact.hex, module: module.hex })
+          await bridge.request({
+            op: "codeIndex",
+            artifact: artifact.hex,
+            module: module.hex,
+            ...(asked === undefined ? {} : { asked: asked.hex }),
+          })
         ),
         "$"
       ),
-    nodes: async (record) =>
+    nodes: async (record, asked) =>
       CodeIndexNodes.decode(
         readJSON(
           await bridge.request({
             op: "codeIndexNodes",
             record: swiftJSONString(CodeIndexRecord.encode(record)),
+            ...(asked === undefined ? {} : { asked: asked.hex }),
           })
         ),
         "$"
       ),
-    parts: async (names) => {
+    parts: async (names, asked) => {
       const told = readJSON(
-        await bridge.request({ op: "usageParts", names: names.map((name) => name.hex) })
+        await bridge.request({
+          op: "usageParts",
+          names: names.map((name) => name.hex),
+          ...(asked === undefined ? {} : { asked: asked.hex }),
+        })
       );
       return new Map(
         Object.entries(readDictionary(CodeUsagePart.decode)(told, "$")).map(
@@ -295,6 +321,7 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       restore,
       guidRegistry,
       libraryIndex: registry.libraryIndex,
+      registryChanges: () => registryChanges,
       registerPins,
       codeIndex,
       readIndex,
@@ -340,6 +367,7 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     wanted = hasMirror;
     // What the registry says, and what a revision holds, may have changed with the mirror.
     libraryIndex = undefined;
+    registryChanges += 1;
     // An artifact never changes under its digest: only another store's are let go.
     if (!hasMirror) published.clear();
     if (!hasMirror) {

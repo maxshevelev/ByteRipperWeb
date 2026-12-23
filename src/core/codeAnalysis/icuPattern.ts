@@ -7,13 +7,16 @@
  * `\w`, `\d`, `\s`, `\b` and `.` are Unicode's and its `$` stops short of a line's terminator,
  * where JavaScript's are ASCII's or its own; `\h`, `\v`, `\R`, `\Q…\E`, `\x{…}`, `\x` with one
  * digit, `\0ooo`, `\cX`, `\U…`, `\p{…}` that JavaScript names, a back reference followed by digits,
- * a comment, and `(?i)` (the search ignores case already). What ICU refuses is refused as not a
- * regular expression, as upstream refuses it; what ICU takes and JavaScript cannot say is refused
- * by name.
+ * a comment, `(?i)` (the search ignores case already), and `^` or `$` quantified. What ICU refuses
+ * is refused as not a regular expression, as upstream refuses it — the empty pattern too; what ICU
+ * takes and JavaScript cannot say is refused by name, and so is a back reference to a group that
+ * may have captured nothing (optional, in an alternative, in a negative lookaround, or not closed
+ * yet), which ICU matches with nothing and JavaScript with the empty string.
  *
  * Checked against ICU itself: `icuPattern.test.ts` and its fixture, written by `NSRegularExpression`.
  * Two differences are not of syntax and stay: Unicode's tables are the engine's own version, and a
- * case-insensitive match folds case simply here, fully in ICU (`ß` and `ss`).
+ * case-insensitive match folds and closes case simply here, fully in ICU (`ß` and `ss`; `\p{ASCII}`
+ * takes the long `ſ` and the Kelvin sign there).
  *
  * @upstream-differs JavaScript's regular expressions, where upstream's are ICU's
  * (`NSRegularExpression`): the platform has no ICU engine
@@ -82,6 +85,29 @@ class Refused {
 const invalid = (): Refused => new Refused({ kind: "invalid" });
 const unsupported = (what: string): Refused => new Refused({ kind: "unsupported", what });
 
+/** A group open while a pattern is read. */
+interface Frame {
+  readonly id: number;
+  readonly kind: "group" | "capture" | "behind";
+  /** A capturing group's number. */
+  capture?: number;
+  /** The groups it stands in, outermost first, each with the alternative it stands in. */
+  path?: readonly { readonly frame: Frame; readonly branch: number }[];
+  /** Which of its alternatives is being read. */
+  branch: number;
+  /** Whether it has more than one alternative. */
+  alternated: boolean;
+  /** Whether a quantifier lets it match nothing. */
+  optional: boolean;
+  /** A negative lookaround, whose groups never keep what they captured. */
+  negative?: boolean;
+}
+
+/** A capturing group read to its end. */
+interface ClosedGroup {
+  readonly frame: Frame;
+}
+
 /** How many capturing groups `cs` opens: what a back reference may name. */
 function groupCount(cs: readonly string[]): number {
   let count = 0;
@@ -113,11 +139,70 @@ function groupCount(cs: readonly string[]): number {
 export function translateICUPattern(pattern: string): ICUPattern {
   const cs = Array.from(pattern);
   const groups = groupCount(cs);
+  if (cs.length === 0) return { kind: "invalid" };
   let at = 0;
   let out = "";
-  // What each open group is, for a lookbehind's bound.
-  const open: ("group" | "behind")[] = [];
-  const behind = () => open.includes("behind");
+  // The groups open, the whole pattern first: what each is, for a lookbehind's bound, and which
+  // alternative of it the reading is in, for a back reference.
+  let frames = 0;
+  const top: Frame = { id: frames++, kind: "group", branch: 0, alternated: false, optional: false };
+  const open: Frame[] = [top];
+  const behind = () => open.some((frame) => frame.kind === "behind");
+  // The capturing groups by number, as they close, and their names.
+  const closed = new Map<number, ClosedGroup>();
+  const named = new Map<string, number>();
+  let captures = 0;
+  // What the token before the one read was, for a quantifier that follows it.
+  let lastClosed: Frame | undefined;
+  let lastAssertion: number | undefined;
+  let lastEscapedAssertion = false;
+  // Whether the token before was `(?i)`, on which ICU refuses a quantifier.
+  let lastFlags = false;
+  const opened = (kind: Frame["kind"], name?: string, negative = false): void => {
+    const frame: Frame = {
+      id: frames++,
+      kind,
+      branch: 0,
+      alternated: false,
+      optional: false,
+      negative,
+    };
+    if (kind === "capture") {
+      captures += 1;
+      frame.capture = captures;
+      if (name !== undefined) named.set(name, captures);
+    }
+    frame.path = open.map((each) => ({ frame: each, branch: each.branch }));
+    open.push(frame);
+  };
+
+  /**
+   * A back reference to group `n`, or why it is refused: ICU matches nothing for a group that
+   * captured nothing, JavaScript the empty string, so a reference to a group that may not have
+   * taken part in the match is refused by name.
+   */
+  const reference = (n: number): void => {
+    const group = closed.get(n);
+    if (group === undefined) throw unsupported("a back reference to a group not closed yet");
+    if (group.frame.optional) throw unsupported("a back reference to an optional group");
+    const path = group.frame.path ?? [];
+    for (let index = path.length - 1; index >= 0; index--) {
+      const { frame, branch } = path[index] as { frame: Frame; branch: number };
+      if (open.includes(frame)) {
+        if (frame.branch !== branch) {
+          throw unsupported("a back reference to a group in another alternative");
+        }
+        return;
+      }
+      if (frame.optional) throw unsupported("a back reference to an optional group");
+      if (frame.negative) {
+        throw unsupported("a back reference to a group inside a negative lookaround");
+      }
+      if (frame.alternated) {
+        throw unsupported("a back reference to a group inside an alternative");
+      }
+    }
+  };
 
   /** A hex number of `count` digits at `at`, or as many as there are up to `count`. */
   const hex = (from: number, count: number, exact: boolean): { value: number; next: number } => {
@@ -231,6 +316,10 @@ export function translateICUPattern(pattern: string): ICUPattern {
           if (behind()) throw invalid();
           const name = cs.slice(at + 1, close).join("");
           at = close + 1;
+          // A name no group before it has is not a reference ICU takes.
+          const n = named.get(name);
+          if (n === undefined) throw invalid();
+          reference(n);
           return { expression: `\\k<${name}>` };
         }
       }
@@ -242,6 +331,7 @@ export function translateICUPattern(pattern: string): ICUPattern {
           value = value * 10 + Number(cs[at]);
           at += 1;
         }
+        reference(value);
         return { expression: `(?:\\${value})` };
       }
     }
@@ -318,21 +408,55 @@ export function translateICUPattern(pattern: string): ICUPattern {
     return `[${negated ? "^" : ""}${items.join("")}]`;
   };
 
-  /** A quantifier's tail: lazy is kept, possessive is refused. */
-  const tail = (): void => {
+  /**
+   * A quantifier's tail: lazy is kept, possessive is refused — but for an assertion, which takes
+   * no characters to give back, and is the greedy one there.
+   */
+  const tail = (assertion: boolean): void => {
     if (cs[at] === "?") {
       out += "?";
       at += 1;
     } else if (cs[at] === "+") {
-      throw unsupported("a possessive quantifier");
+      if (!assertion) throw unsupported("a possessive quantifier");
+      at += 1;
     }
+  };
+
+  /**
+   * A quantifier on what was read before it: `^` and `$` quantified, which ICU takes and
+   * JavaScript does not, become a group quantified; a group that may match nothing is optional,
+   * to a back reference.
+   */
+  const quantified = (
+    least: number,
+    previousClosed: Frame | undefined,
+    assertion: number | undefined
+  ) => {
+    if (assertion !== undefined) out = `${out.slice(0, assertion)}(?:${out.slice(assertion)})`;
+    if (previousClosed !== undefined && least === 0) previousClosed.optional = true;
   };
 
   try {
     while (at < cs.length) {
       const c = cs[at] as string;
+      const previousClosed = lastClosed;
+      const previousAssertion = lastAssertion;
+      const previousEscapedAssertion: boolean = lastEscapedAssertion;
+      const emitted = out.length;
+      // ICU quantifies `^` and `$`, and refuses a quantifier on any other assertion, and on `(?i)`.
+      if (
+        (lastEscapedAssertion || lastFlags) &&
+        (c === "*" || c === "+" || c === "?" || c === "{")
+      ) {
+        throw invalid();
+      }
+      lastClosed = undefined;
+      lastAssertion = undefined;
+      lastEscapedAssertion = false;
+      lastFlags = false;
       switch (c) {
         case "\\": {
+          lastEscapedAssertion = "AGzZbB".includes(cs[at + 1] ?? "") && cs[at + 1] !== undefined;
           const read = escaped(false);
           if ("expression" in read) out += read.expression;
           else if ("quoted" in read) out += read.quoted.map(literal).join("");
@@ -344,7 +468,7 @@ export function translateICUPattern(pattern: string): ICUPattern {
           break;
         case "(": {
           if (cs[at + 1] !== "?") {
-            open.push("group");
+            opened("capture");
             out += "(";
             at += 1;
             break;
@@ -357,13 +481,13 @@ export function translateICUPattern(pattern: string): ICUPattern {
             break;
           }
           if (next === ":" || next === "=" || next === "!") {
-            open.push("group");
+            opened("group", undefined, next === "!");
             out += `(?${next}`;
             at += 3;
             break;
           }
           if (next === "<" && (cs[at + 3] === "=" || cs[at + 3] === "!")) {
-            open.push("behind");
+            opened("behind", undefined, cs[at + 3] === "!");
             out += `(?<${cs[at + 3]}`;
             at += 4;
             break;
@@ -372,7 +496,7 @@ export function translateICUPattern(pattern: string): ICUPattern {
             const close = cs.indexOf(">", at);
             const name = close < 0 ? "" : cs.slice(at + 3, close).join("");
             if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name)) throw invalid();
-            open.push("group");
+            opened("capture", name);
             out += `(?<${name}>`;
             at = close + 1;
             break;
@@ -385,28 +509,36 @@ export function translateICUPattern(pattern: string): ICUPattern {
           if (flags === "" || (cs[end] !== ")" && cs[end] !== ":")) throw invalid();
           if (!/^[i]+$/.test(flags)) throw unsupported(`the inline flags \`(?${flags})\``);
           if (cs[end] === ":") {
-            open.push("group");
+            opened("group");
             out += "(?:";
+          } else {
+            lastFlags = true;
           }
           at = end + 1;
           break;
         }
-        case ")":
-          if (open.pop() === undefined) throw invalid();
+        case ")": {
+          if (open.length === 1) throw invalid();
+          const frame = open.pop() as Frame;
+          if (frame.capture !== undefined) closed.set(frame.capture, { frame });
+          lastClosed = frame;
           out += ")";
           at += 1;
           break;
+        }
         case "*":
         case "+":
           if (behind()) throw invalid();
+          quantified(c === "*" ? 0 : 1, previousClosed, previousAssertion);
           out += c;
           at += 1;
-          tail();
+          tail(previousAssertion !== undefined);
           break;
         case "?":
+          quantified(0, previousClosed, previousAssertion);
           out += c;
           at += 1;
-          tail();
+          tail(previousAssertion !== undefined);
           break;
         case "{": {
           const written = cs
@@ -420,9 +552,10 @@ export function translateICUPattern(pattern: string): ICUPattern {
             throw invalid();
           if (behind() && written[2] !== undefined && (high === undefined || high === ""))
             throw invalid();
+          quantified(low, previousClosed, previousAssertion);
           out += written[0];
           at += Array.from(written[0]).length;
-          tail();
+          tail(previousAssertion !== undefined);
           break;
         }
         case "}":
@@ -432,20 +565,36 @@ export function translateICUPattern(pattern: string): ICUPattern {
           at += 1;
           break;
         case "$":
+          lastAssertion = out.length;
           out += END;
           at += 1;
           break;
         case "^":
-        case "|":
+          lastAssertion = out.length;
           out += c;
           at += 1;
           break;
+        case "|": {
+          const frame = open[open.length - 1] as Frame;
+          frame.branch += 1;
+          frame.alternated = true;
+          out += c;
+          at += 1;
+          break;
+        }
         default:
           out += literal(c.codePointAt(0) as number);
           at += 1;
       }
+      // What says nothing — a comment, an empty `\Q\E` — leaves a quantifier after it to what
+      // came before, as ICU reads it.
+      if (out.length === emitted && !lastFlags) {
+        lastClosed = previousClosed;
+        lastAssertion = previousAssertion;
+        lastEscapedAssertion = previousEscapedAssertion;
+      }
     }
-    if (open.length > 0) throw invalid();
+    if (open.length > 1) throw invalid();
   } catch (error) {
     if (error instanceof Refused) return error.result;
     throw error;

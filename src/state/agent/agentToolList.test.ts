@@ -30,8 +30,6 @@ const FIXTURE = JSON.parse(
 
 /** The stage-10 tools the app does not serve yet, by the substep that brings each. */
 const NOT_YET: readonly string[] = [
-  // 10a-2: with the code index's questions.
-  "code_query",
   // 10b
   "library_registry",
   "guid_registry",
@@ -69,7 +67,6 @@ describe("the code-analysis tools against upstream's list", () => {
     expect(names).toEqual(order.filter((name) => names.includes(name)));
   });
 
-  // Built and tested ahead of its questions of the code index (10a-2).
   it("builds `code_query` as upstream lists it", () => {
     const query = service.codeTools?.readings.queryTool();
     expect(query === undefined ? undefined : toolListing(query)).toEqual(

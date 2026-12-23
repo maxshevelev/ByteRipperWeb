@@ -1567,6 +1567,462 @@
    "text": "aaaa{",
    "compiles": true,
    "matches": true
+  },
+  {
+   "pattern": "(a)?\\1b",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a)?\\1b",
+   "text": "aab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?:(a)|(b))\\1",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(?:(a)|(b))\\1",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(a)|b\\1",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "\\1(a)",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a\\1)",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a)*\\1",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a){0,1}\\1",
+   "text": "x",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a)\\1",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "((a)|b)\\2",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a|b)\\1",
+   "text": "bb",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "b|(a)\\1",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<n>a)?\\k<n>b",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "",
+   "text": "",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "^*a",
+   "text": "ba",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "^+a",
+   "text": "ba",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "^+a",
+   "text": "ab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "$?a",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a$*",
+   "text": "ab",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a$+",
+   "text": "ab",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "a$+",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "^{2}a",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "^{0,3}a",
+   "text": "ba",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\b*a",
+   "text": "ba",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\b+a",
+   "text": "ba",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\B+a",
+   "text": "ba",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\A*a",
+   "text": "ba",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\z?",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\Z+",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\G*a",
+   "text": "ba",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "^*?a",
+   "text": "ba",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "^*+a",
+   "text": "ba",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{ASCII}",
+   "text": "ſ",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\p{ASCII}",
+   "text": "K",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "[a-z]",
+   "text": "ſ",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "s",
+   "text": "ſ",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "k",
+   "text": "K",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?!a)?b",
+   "text": "b",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(?<=a)*b",
+   "text": "b",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(?!(a))b\\1",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(?=(a))\\1",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?:a|(b))+\\1",
+   "text": "ab",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a|b)+\\1",
+   "text": "abb",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?:(a)b)?c\\1",
+   "text": "c",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "((a)b)?\\2",
+   "text": "x",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a)(?:b|c)\\1",
+   "text": "aba",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(a)\\1|b",
+   "text": "b",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?#c)",
+   "text": "",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?i)",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\k<n>(?<n>a)",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "((a)|b)c",
+   "text": "bc",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "^*",
+   "text": "",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "$+",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?:^)+a",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?<n>a\\k<n>)",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(?<!(a))b\\1",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(?<n>a)?\\k<n>",
+   "text": "x",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(?!(a))(a)\\2",
+   "text": "a",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a)(?#x)?\\1",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a)(?#x)?\\1",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(a)\\Q\\E?\\1",
+   "text": "b",
+   "compiles": true,
+   "matches": false
+  },
+  {
+   "pattern": "(a)\\Q\\E?\\1",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "\\b(?#x)*",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\b\\Q\\E*",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "ab(?#x)*c",
+   "text": "ac",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "ab(?#x)*c",
+   "text": "abbc",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "ab\\Q\\E+c",
+   "text": "abbc",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(a)(?i)?\\1",
+   "text": "b",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "(a)(?i)?\\1",
+   "text": "aa",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "^(?#x)*a",
+   "text": "a",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "a(?#x){2}",
+   "text": "aa",
+   "compiles": true,
+   "matches": true
+  },
+  {
+   "pattern": "(?#x)*a",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\Q\\E*a",
+   "text": "a",
+   "compiles": false,
+   "matches": false
+  },
+  {
+   "pattern": "\\b(?i)*",
+   "text": "a",
+   "compiles": false,
+   "matches": false
   }
  ],
  "sets": {
