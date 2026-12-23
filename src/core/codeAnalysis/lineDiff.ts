@@ -15,9 +15,9 @@ export type LineDiffRow =
  * change reads the way GitHub shows one — the removed lines first, then the added ones.
  *
  * The algorithm is Myers': the shortest edit script, found in O(ND) over the lines, so a function
- * of a few thousand lines costs no table of their product. Nothing bounds D, though: the time and
- * the trace kept grow with the lines that differ, so two long texts that share little cost close
- * to that product after all. Upstream's has the same; a bound belongs there first.
+ * of a few thousand lines costs no table of their product. Past a budget of the search's memory
+ * the diff is the coarse one instead (`matches`), so two long texts that share little do not cost
+ * that product after all.
  *
  * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LineDiff.swift#LineDiff
  * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LineDiff.swift#LineDiff.init
@@ -37,11 +37,11 @@ export interface LineDiff {
 
 export const LineDiff = {
   /**
-   * The diff from `old` to `new`, line by line.
+   * The diff from `old` to `new`, line by line; `budget` bounds the search's memory (`matches`).
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LineDiff.swift#LineDiff.between
    */
-  between(old: string, now: string): LineDiff {
+  between(old: string, now: string, budget = 4_000_000): LineDiff {
     const a = LineDiff.lines(old);
     const b = LineDiff.lines(now);
     const rows: LineDiffRow[] = [];
@@ -63,7 +63,7 @@ export const LineDiff = {
         j += 1;
       }
     };
-    for (const [x, y] of LineDiff.matches(a, b)) {
+    for (const [x, y] of LineDiff.matches(a, b, budget)) {
       removeTo(x);
       addTo(y);
       rows.push({ kind: "same", old: x + 1, new: y + 1, text: a[x] ?? "" });
@@ -89,21 +89,52 @@ export const LineDiff = {
   },
 
   /**
+   * The lines `a` and `b` begin with and end with alike, paired.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LineDiff.swift#LineDiff.coarse
+   */
+  coarse(a: readonly string[], b: readonly string[]): [number, number][] {
+    let head = 0;
+    while (head < a.length && head < b.length && a[head] === b[head]) head += 1;
+    let tail = 0;
+    while (
+      tail < a.length - head &&
+      tail < b.length - head &&
+      a[a.length - 1 - tail] === b[b.length - 1 - tail]
+    ) {
+      tail += 1;
+    }
+    const pairs: [number, number][] = [];
+    for (let line = 0; line < head; line++) pairs.push([line, line]);
+    for (let back = tail - 1; back >= 0; back--) {
+      pairs.push([a.length - 1 - back, b.length - 1 - back]);
+    }
+    return pairs;
+  },
+
+  /**
    * The pairs of lines, in order, the two texts share: Myers' shortest edit script, kept only
    * along its diagonals.
    *
+   * The search keeps one state per round, `2 (n + m) + 1` integers each, and runs one round per
+   * line changed, so a long function rewritten almost whole would cost hundreds of megabytes. Past
+   * `budget` integers the search stops, and the diff is the coarse one: the lines both texts begin
+   * and end with, and everything between them removed and added.
+   *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LineDiff.swift#LineDiff.matches
    */
-  matches(a: readonly string[], b: readonly string[]): [number, number][] {
+  matches(a: readonly string[], b: readonly string[], budget = 4_000_000): [number, number][] {
     const n = a.length;
     const m = b.length;
     if (n === 0 || m === 0) return [];
     const max = n + m;
+    const rounds = Math.max(1, Math.floor(budget / (2 * max + 1)));
     const v = new Array<number>(2 * max + 1).fill(0);
     const trace: number[][] = [];
     let d = 0;
     let done = false;
     while (!done && d <= max) {
+      if (d >= rounds) return LineDiff.coarse(a, b);
       trace.push(v.slice());
       for (let k = -d; k <= d; k += 2) {
         const index = k + max;

@@ -5,6 +5,32 @@ import { LineDiff } from "@/core/codeAnalysis/lineDiff";
 describe("LineDiff", () => {
   const text = (lines: string[]): string => (lines.length === 0 ? "" : `${lines.join("\n")}\n`);
 
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/LineDiffTests.swift#LineDiffTests.testPastItsBudgetTheDiffKeepsTheCommonEndsAndReplacesTheMiddle
+  it("past its budget keeps the common ends and replaces the middle", () => {
+    const numbered = (prefix: string) => Array.from({ length: 300 }, (_, n) => `${prefix} ${n}`);
+    const old = ["head", "same", ...numbered("old"), "tail"].join("\n");
+    const now = ["head", "same", ...numbered("new"), "tail"].join("\n");
+    // Enough for a few rounds only: the 600 changed lines need 600.
+    const diff = LineDiff.between(old, now, 10 * (2 * 606 + 1));
+    expect(diff.rows[0]).toEqual({ kind: "same", old: 1, new: 1, text: "head" });
+    expect(diff.rows[1]).toEqual({ kind: "same", old: 2, new: 2, text: "same" });
+    expect(diff.rows.at(-1)).toEqual({ kind: "same", old: 303, new: 303, text: "tail" });
+    expect(diff.removed).toBe(300);
+    expect(diff.added).toBe(300);
+    expect(diff.rows[2]).toEqual({ kind: "removed", old: 3, text: "old 0" });
+    expect(diff.rows[302]).toEqual({ kind: "added", new: 3, text: "new 0" });
+    // Within the budget the same texts diff exactly as before.
+    expect(LineDiff.between(old, now).rows.length).toBe(diff.rows.length);
+  });
+
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/LineDiffTests.swift#LineDiffTests.testWithinItsBudgetTheShortestScriptIsKept
+  it("within its budget keeps the shortest script", () => {
+    const old = "a\nb\nc\nd";
+    const now = "a\nx\nc\nd";
+    expect(LineDiff.between(old, now, 1_000).rows).toEqual(LineDiff.between(old, now).rows);
+    expect(LineDiff.between(old, now).removed).toBe(1);
+  });
+
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/LineDiffTests.swift#LineDiffTests.testTheSameTextIsAllShared
   it("shares all of the same text", () => {
     const diff = LineDiff.between(text(["a", "b"]), text(["a", "b"]));
