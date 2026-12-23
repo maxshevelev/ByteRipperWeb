@@ -1844,8 +1844,11 @@ function sameRowStarts(a: readonly CodeRow[], b: readonly CodeRow[]): boolean {
   return true;
 }
 
-/** How far the C's text stands in from the scroller's edges, as the rows' padding has it. */
-const C_INSET = 8;
+/**
+ * How far the C's text stands in from the scroller's edges, as the rows' padding has it: the text
+ * view's inset of 8 and the 5 its container pads a line with.
+ */
+const C_INSET = 13;
 
 /**
  * The reflow of the C on screen: its plan and the marks it lays over the text — the hidden
@@ -2335,7 +2338,7 @@ function CodeCText({
       <CodePanePopover controller={controller} anchor={popoverAnchor} />
       <div
         className="code-c-spacer"
-        style={{ height: rows.length * lineHeight, width: `calc(${widest}ch + 24px)` }}
+        style={{ height: rows.length * lineHeight, width: `calc(${widest}ch + ${2 * C_INSET}px)` }}
       >
         {rows.slice(first, last).map((row, offset) => {
           const line = first + offset;
@@ -2569,7 +2572,10 @@ function CodeRevisionDiff({
       <CodePanePopover controller={controller} anchor={popoverAnchor} />
       <div
         className="code-c-spacer"
-        style={{ height: starts.length * lineHeight, width: `calc(${widest}ch + 24px)` }}
+        style={{
+          height: starts.length * lineHeight,
+          width: `calc(${widest}ch + ${2 * C_INSET}px)`,
+        }}
       >
         {starts.slice(first, last).map((start, offset) => {
           const row = first + offset;
@@ -2781,7 +2787,7 @@ function CodeListing({
       <CodePanePopover controller={controller} anchor={popoverAnchor} />
       <div
         className="code-c-spacer"
-        style={{ height: rows.length * lineHeight, width: `calc(${widest}ch + 24px)` }}
+        style={{ height: rows.length * lineHeight, width: `calc(${widest}ch + ${2 * C_INSET}px)` }}
       >
         {rows.slice(first, last).map((row, offset) => {
           const index = first + offset;

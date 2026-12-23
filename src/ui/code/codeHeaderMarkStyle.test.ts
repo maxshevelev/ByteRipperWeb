@@ -62,16 +62,22 @@ describe("the description's column of sections", () => {
 describe("the gap over the code", () => {
   it("is the header's and the text's own, with no rule", () => {
     const header = ruleBody(".code-header");
-    expect(header).toContain("padding: 4px 8px 8px;");
+    expect(header).toContain("padding: 4px 12px 8px;");
     expect(header).not.toContain("border-bottom");
     expect(stylesheet).toContain(".code-c {\n  padding-block: 8px;");
     expect(ruleBody(".code-c.code-diff")).toContain("padding-block: 12px;");
   });
 
   it("is the same over the New plate and under it", () => {
-    expect(ruleBody(".code-new-mark-banner")).toContain("margin: 0 8px 8px;");
-    expect(ruleBody(".code-stale")).toContain("padding: 0 8px 8px;");
+    expect(ruleBody(".code-new-mark-banner")).toContain("margin: 0 12px 8px;");
+    expect(ruleBody(".code-stale")).toContain("padding: 0 12px 8px;");
     expect(ruleBody(".code-stale")).not.toContain("border-bottom");
+  });
+
+  it("is 12 at the sides, the code's text 13 further in and an instruction's 4", () => {
+    expect(ruleBody(".code-area")).toContain("margin-inline: 12px;");
+    expect(stylesheet).toMatch(/\.code-c-line,\n\.code-listing-row \{[^}]*padding-left: 13px;/);
+    expect(stylesheet).toContain("\n.code-listing-row {\n  padding-left: 4px;");
   });
 
   it("leaves none between the list's edge and the dump's bar", () => {

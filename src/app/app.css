@@ -9298,7 +9298,7 @@ body[data-pulling-panel] * {
 /* The analysis is of other bytes than the module's now: said over the code. */
 .code-stale {
   grid-area: stale;
-  padding: 0 8px 8px;
+  padding: 0 12px 8px;
   /* The panel's body text, at the code's size (`ToolPanelFont.body`). */
   font-size: var(--code-body-size, 13px);
   color: var(--semantic-caution);
@@ -9312,7 +9312,7 @@ body[data-pulling-panel] * {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 0 8px 8px;
+  margin: 0 12px 8px;
   padding: 10px;
   border: 1px solid var(--code-new-mark-banner-border);
   border-radius: 7px;
@@ -9364,7 +9364,7 @@ body[data-pulling-panel] * {
   align-items: center;
   gap: 8px;
   /* No line under it: the code stands 8 below (`codeStack.spacing`). */
-  padding: 4px 8px 8px;
+  padding: 4px 12px 8px;
   min-width: 0;
 }
 
@@ -9452,8 +9452,11 @@ body[data-pulling-panel] * {
   color: var(--text-muted);
 }
 
+/* The header and the code stand 12 in from the area's edges, the current line's band with them
+   (`codeStackLeading`). */
 .code-area {
   grid-area: code;
+  margin-inline: 12px;
   position: relative;
   min-height: 0;
   display: grid;
@@ -9490,7 +9493,9 @@ body[data-pulling-panel] * {
   left: 0;
   right: 0;
   height: var(--code-line, 21px);
-  padding-left: 8px;
+  /* The C's and the diff's text, in from the band's edge: the text view's inset of 8 and its line
+     padding of 5 (`C_INSET`). */
+  padding-left: 13px;
   white-space: pre;
 }
 
@@ -9502,7 +9507,9 @@ body[data-pulling-panel] * {
   font-size: var(--code-comment-size, 12px);
 }
 
+/* An instruction stands closer to the edge, in a table's cell (`CodeLineCell`). */
 .code-listing-row {
+  padding-left: 4px;
   cursor: default;
   outline: none;
 }
@@ -9552,8 +9559,9 @@ body[data-pulling-panel] * {
   color: var(--code-diff-added-mark);
 }
 
+/* What is said in the code's place stands where the code would. */
 .code-message {
-  padding: 12px;
+  padding: 8px 13px;
   color: var(--text-muted);
   font-size: 12px;
 }
