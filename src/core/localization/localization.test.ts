@@ -272,4 +272,19 @@ describe("the bundled catalogues", () => {
     const none = await loadCatalogue("xx" as AppLanguage);
     expect(catalogueString(none, "Some sentence")).toBe("Some sentence");
   });
+
+  // `L` fills `%1$@` alone: a `%1$d` stays on screen as it is written (the catalogue card's counts
+  // did). No key or translation may hold one.
+  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testEveryPlaceholderIsTheOneLFills
+  it("hold only the placeholder L fills", async () => {
+    const printf = /%[0-9]+\$[^@]/;
+    for (const language of ["ru", "de", "uk"] as const) {
+      const catalogue = await loadCatalogue(language);
+      for (const key of catalogueKeys(catalogue)) {
+        for (const text of [key, catalogueString(catalogue, key)]) {
+          expect(printf.test(text), `${language}: ${text}`).toBe(false);
+        }
+      }
+    }
+  });
 });

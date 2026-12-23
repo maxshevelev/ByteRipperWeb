@@ -548,19 +548,18 @@ export class CodeReaderState {
 
   /**
    * The module's other code ahead of the functions, in the orders by address and by calls: a
-   * heading per kind that has nodes the search finds, and its nodes by name while it is open. By
-   * groups only the peripherals; the rest are the groups' and Other's. The call tree lists
-   * functions alone.
+   * heading per kind that has nodes the search finds, and its nodes by name while it is open. A
+   * search opens every kind it finds in. By groups only the peripherals; the rest are the groups'
+   * and Other's.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.layOutNodes
-   * @upstream-differs the call tree holds no types, constants, variables or peripherals — upstream
-   *   heads it with them as it heads the order by address (the owner's decision, 2026-12-21: a
-   *   call tree is calls; a fix for upstream first).
    */
   private layOutNodes(needle: string): void {
+    // The call tree lists functions only: no node and no library type, with or without a search.
     if (this.functionOrder === "calls") return;
     const rows: FunctionRow[] = [];
-    // By groups only the peripherals head the list: the chip's, never a subsystem's.
+    // By groups only the peripherals head the list: the chip's, never a subsystem's, so no group
+    // holds them.
     const kinds: readonly CodeNodeKind[] =
       this.functionOrder === "groups" ? ["peripheral"] : nodeKinds;
     for (const kind of kinds) {
@@ -576,8 +575,8 @@ export class CodeReaderState {
       if (needle === "" && this.collapsedKinds.has(kind)) continue;
       rows.push(...members.map(FunctionRow.node));
     }
-    // By address and by calls the library types follow the module's own; by groups they are with
-    // the library functions.
+    // By address the library types follow the module's own; by groups they are with the library
+    // functions.
     if (this.functionOrder !== "groups") rows.push(...this.libraryRows([], needle));
     if (rows.length === 0) return;
     const shift = rows.length;

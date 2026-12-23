@@ -2485,7 +2485,6 @@ function mipTable(mip: DescriptorMIPTable): DetailTable {
  * hand; a type it has not named is shown as its number.
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetail.mipBlockName
- * @upstream-differs "Block %1$@", where upstream's key carries a `%1$d` its formatter does not fill
  */
 function mipBlockName(type: number): string {
   switch (type) {
