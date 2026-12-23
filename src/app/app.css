@@ -8409,7 +8409,7 @@ body[data-pulling-panel] * {
   white-space: nowrap;
   cursor: default;
   outline: none;
-  background: var(--window-background);
+  background: var(--code-nav-ground, var(--window-background));
   color: var(--text);
 }
 
@@ -8434,7 +8434,7 @@ body[data-pulling-panel] * {
   min-width: calc(100% - 16px);
 }
 
-.code-navigator .code-nav-row[data-selected] {
+:is(.code-navigator, .code-description-sections) .code-nav-row[data-selected] {
   background: var(--nav-selection);
   color: var(--nav-selection-ink);
 }
@@ -9996,14 +9996,23 @@ body[data-pulling-panel] * {
 }
 
 /* The column of sections: chrome beside the document, not part of it, and filled to say so
-   (`SectionColumnView`). */
+   (`SectionColumnView`): a light fill over the document's ground, darker over light and lighter
+   over dark, which its rows stand on too, so the section being read is the one block in it. */
 .code-description-sections {
+  --code-nav-ground: color-mix(in srgb, var(--text) 5%, var(--surface));
+  --nav-selection: var(--selection-unemphasized);
+  --nav-selection-ink: var(--text);
   margin: 8px 0 8px 8px;
   min-height: 0;
   display: grid;
   border-radius: 6px;
-  background: var(--selection-unemphasized);
+  background: var(--code-nav-ground);
   overflow: hidden;
+}
+
+.code-description-sections .code-nav-tree-scroll:focus-within {
+  --nav-selection: var(--selection-strong);
+  --nav-selection-ink: var(--selection-strong-text);
 }
 
 .code-description {

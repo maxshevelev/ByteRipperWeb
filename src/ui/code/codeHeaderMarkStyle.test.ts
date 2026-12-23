@@ -41,6 +41,21 @@ describe("the marks over the code", () => {
   });
 });
 
+// The description's sections are the navigator's rows on another ground: a row filled with the
+// navigator's own ground shows as a box around its words.
+// @web-only the stylesheet's half of `SectionColumnView`
+describe("the description's column of sections", () => {
+  it("draws its rows on the column's own fill, and the section being read as the selection", () => {
+    const column = ruleBody(".code-description-sections");
+    expect(column).toContain("--code-nav-ground: color-mix(");
+    expect(column).toContain("background: var(--code-nav-ground);");
+    expect(ruleBody(".code-nav-row")).toContain("background: var(--code-nav-ground,");
+    expect(
+      ruleBody(":is(.code-navigator, .code-description-sections) .code-nav-row[data-selected]")
+    ).toContain("background: var(--nav-selection);");
+  });
+});
+
 /** Every rule of the stylesheet: its selectors, one by one, and its body. */
 function rules(): { selectors: string[]; body: string }[] {
   const found: { selectors: string[]; body: string }[] = [];
