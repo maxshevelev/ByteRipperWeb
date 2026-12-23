@@ -6,6 +6,7 @@ import type { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import type { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
 import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
+import type { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import type { AnalysisManifest, ReviewHistory, SHA256Digest } from "@/core/codeAnalysis/models";
 
 /**
@@ -94,6 +95,14 @@ export interface CodeAnalyses {
    */
   readonly guidRegistry: () => Promise<GuidRegistry>;
   /**
+   * The library registry's index of the store the code comes from: which entry holds which body,
+   * and where each came from. Nothing where the app reads no registry — an empty one then.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#ContentStore.libraryIndex
+   * @upstream-differs asked of the app, which asks the shell's main process
+   */
+  readonly libraryIndex?: (() => Promise<LibraryIndex>) | undefined;
+  /**
    * The package pins of the ITE EC chip's bits, by bit name, from the register registry the store
    * holds; empty when it has none.
    *
@@ -110,7 +119,20 @@ export interface CodeAnalyses {
    * module's bytes from the analyses it mirrors, so none are handed over
    */
   readonly codeIndex: CodeIndexSource;
+  /**
+   * The index as the store holds it, once it has been read: waits for the first read after the
+   * app starts, and says why when the read failed — what `index` cannot tell from an empty store.
+   * Nothing where the index is there from the start (a test's).
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisIndex.load
+   * @upstream-differs the page's index is read over IPC after the page starts, where upstream's
+   * agent reads the store's folder in the call
+   */
+  readonly readIndex?: (() => Promise<IndexReading>) | undefined;
 }
+
+/** The index once read, or that it could not be (`failure`, in English, for a log). */
+export type IndexReading = { readonly index: CodeAnalysisIndex } | { readonly failure: string };
 
 /**
  * Where a pane reads its reading's code index (`ContentStore+CodeIndex`). Each call may take a

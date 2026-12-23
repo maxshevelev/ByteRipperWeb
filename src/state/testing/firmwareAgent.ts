@@ -169,11 +169,12 @@ export interface FirmwareAgent {
  * The agent's tools over the real worker, a fresh service for every case and nothing left open
  * between them.
  */
-export function setUpFirmwareAgent(): FirmwareAgent {
+export function setUpFirmwareAgent(options: { readonly readsCode?: boolean } = {}): FirmwareAgent {
   let service: AgentService | undefined;
 
   beforeEach(() => {
-    service = new AgentService(bridge());
+    // The code tools are the desktop shell's: a case about them says it reads code analyses.
+    service = new AgentService(bridge(), undefined, options.readsCode ?? false);
     // As the shell wires it: an edit is news to the tree the worker holds.
     editingHooks.onContentChange = noteFirmwareOperations;
   });

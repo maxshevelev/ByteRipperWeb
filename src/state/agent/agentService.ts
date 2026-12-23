@@ -26,6 +26,7 @@ import {
 import { isObject } from "@/core/agent/json";
 import type { AgentClient } from "@/core/analytics/analyticsEvent";
 import { type AgentBridge, agentBridge } from "@/platform/desktop/agentBridge";
+import { codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { desktopOwnWindows, ownWindowKind } from "@/platform/desktop/desktopWindows";
 import { AgentAnnotationTools } from "@/state/agent/agentAnnotationTools";
 import {
@@ -35,6 +36,7 @@ import {
   memoryChoicesMiB,
   snapped,
 } from "@/state/agent/agentBackgroundDocuments";
+import { AgentCodeTools } from "@/state/agent/agentCodeTools";
 import { AgentDesk } from "@/state/agent/agentDesk";
 import { AgentDiffTools, placeJson } from "@/state/agent/agentDiffTools";
 import { AgentDumpTools } from "@/state/agent/agentDumpTools";
@@ -240,6 +242,14 @@ export class AgentService {
   /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.refsTools */
   readonly refsTools: AgentRefsTools;
   readonly moduleTools: AgentModuleTools;
+  /**
+   * A module's stored code analysis: what to read, and which modules of a dump have one.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.codeTools
+   * @upstream-differs none in the browser, which reads no code analyses: only the desktop shell has
+   * a code-analysis client
+   */
+  readonly codeTools: AgentCodeTools | undefined;
   private bridge: AgentBridge | undefined;
   /**
    * The service, where this page is the whole of it; in the desktop shell the main process holds
@@ -260,10 +270,12 @@ export class AgentService {
   /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.init */
   constructor(
     bridge: AgentBridge | undefined = agentBridge(),
-    modules: () => readonly ToolModule[] = () => TOOLS
+    modules: () => readonly ToolModule[] = () => TOOLS,
+    readsCode: boolean = codeAnalysisBridge() !== undefined
   ) {
     this.bridge = bridge;
     this.modules = modules;
+    this.codeTools = readsCode ? new AgentCodeTools(this.desk) : undefined;
     this.hostTools = new AgentHostTools(this.desk);
 
     this.dumpTools = new AgentDumpTools(this.desk, () => this.bridge);
@@ -338,6 +350,7 @@ export class AgentService {
       ...entries(this.dumpTools.tools(), HOST_GROUPS.dumps),
       ...entries(this.diffTools.tools(), HOST_GROUPS.comparison),
       ...entries([...this.findTools.tools(), ...this.refsTools.tools()], HOST_GROUPS.search),
+      ...entries(this.codeTools?.tools() ?? [], HOST_GROUPS.panels),
       ...entries(this.editTools.tools(), HOST_GROUPS.edits),
     ];
     // A module's tools under the module; its edits are edits.

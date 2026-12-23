@@ -106,8 +106,6 @@ export type ToolRoute = "menu" | "key" | "toolbar";
  * Search, or text in the code panel.
  *
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.FindKind
- * @upstream-differs `code` stays in the list though the web has no code panel yet, so the two
- * editions' values stay one set
  */
 export type FindKind = "pattern" | "smart" | "code";
 

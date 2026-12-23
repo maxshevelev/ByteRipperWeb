@@ -13,7 +13,6 @@ import { LenovoDMIBlockCodec } from "@/firmware/lenovoDmi/lenovoDmiValue";
 import { LENVBlock } from "@/firmware/lenovoDmi/lenvBlock";
 import { unpackedOverrides } from "@/firmware/uefi/appleOverrides";
 import type { BIOSGuardUpdate } from "@/firmware/uefi/biosGuardUpdate";
-import { guidFromText } from "@/firmware/uefi/efiGuid";
 import { IMAGE_LAYOUT } from "@/firmware/uefi/rootLayout";
 import type { TopSwapCopy } from "@/firmware/uefi/topSwap";
 import { writePlainText } from "@/platform/clipboard/richClipboard";
@@ -140,7 +139,6 @@ import {
   dmiStoreTitle,
   isEmptyPadding,
   listed,
-  nodeName,
   present,
   summary,
   wireLength,
@@ -154,6 +152,7 @@ import {
   updateTransaction,
   updateZones,
 } from "@/tools/uefi/uefiUpdateComparison";
+import { topSwapCopyOf, wireNodeName } from "@/tools/uefi/uefiWireName";
 import { fileRangeOfPath, useContentSearch } from "@/tools/uefi/useContentSearch";
 import { useTreeSearch } from "@/tools/uefi/useTreeSearch";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
@@ -846,15 +845,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream-differs upstream reads it from the image it holds; the panel holds
    * the ranges' answer
    */
-  const topSwapCopy = useMemo<TopSwapCopy | undefined>(() => {
-    const found = state?.protectedRanges?.topSwap;
-    return found === undefined
-      ? undefined
-      : {
-          top: { start: found.top[0], end: found.top[1] },
-          backup: { start: found.backup[0], end: found.backup[1] },
-        };
-  }, [state?.protectedRanges]);
+  const topSwapCopy = useMemo<TopSwapCopy | undefined>(
+    () => topSwapCopyOf(state?.protectedRanges),
+    [state?.protectedRanges]
+  );
 
   // Where the image keeps the board's identity: the button appears when it is found, and
   // an edit that may have made or unmade a store drops the list. Asked before the protected
@@ -1281,31 +1275,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeDisplay.swift#UEFITreeDisplay.name
    */
   const shownName = (node: WireNode, from: readonly WireNode[]): string =>
-    nodeName(
-      {
-        kind: node.kind,
-        subtype: node.subtype,
-        name: node.name,
-        nameText: node.nameText,
-        guid: node.guid === undefined ? undefined : guidFromText(node.guid),
-        children: node.children,
-        length: wireLength(node),
-        namedImageLength: node.namedImageLength,
-        topSwap: wireTopSwapRole(node, topSwapCopy, from)?.kind,
-        dvarValue:
-          node.dvarValue === undefined
-            ? undefined
-            : {
-                length: node.dvarValue.length,
-                number:
-                  node.dvarValue.number === undefined ? undefined : BigInt(node.dvarValue.number),
-              },
-        valueRow: node.valueRow,
-        isHPDMIArea: node.isHPDMIArea,
-        dvarSettings: state?.dvarSettings,
-      },
-      catalogue.catalogue
-    );
+    wireNodeName(node, from, catalogue.catalogue, {
+      topSwapCopy,
+      dvarSettings: state?.dvarSettings,
+    });
 
   /**
    * The tree's search: the walk over the rows, the branches it reads on the way, and what it

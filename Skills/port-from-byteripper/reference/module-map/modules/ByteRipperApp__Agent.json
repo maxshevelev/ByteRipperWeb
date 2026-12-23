@@ -111,7 +111,6 @@
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.documents": "later — the code-analysis client, desktop shell only (G143): `AgentDocumentSet`'s, of the AgentDocuments package",
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.resolve": "later — the code-analysis client, desktop shell only (G143): `AgentDocumentSet`'s, of the AgentDocuments package; until then the web's tools name a document through `AgentDesk.placeNamed`",
     "ByteRipperApp/Agent/AgentDiffTools.swift#AgentDiffTools.locators": "n/a — handed to `UEFIAgentFind.run`, which the web does not share with a server: `find_bytes` places a match through `AgentDiffTools.locate`",
-    "ByteRipperApp/Agent/AgentService.swift#AgentService.codeTools": "later — the code-analysis client, desktop shell only (G143)",
     "ByteRipperApp/Agent/AgentService.swift#AgentService.ghidraTools": "later — the code-analysis client, desktop shell only (G143)",
     "ByteRipperApp/Agent/AgentService.swift#AgentService.macName": "later — the code-analysis client, desktop shell only (G143): names this machine in the review kit's prompts",
     "ByteRipperApp/Agent/AgentService.swift#AgentService.reviewKit": "later — the code-analysis client, desktop shell only (G143): the review kit the server hands out, offered as prompts and resources",

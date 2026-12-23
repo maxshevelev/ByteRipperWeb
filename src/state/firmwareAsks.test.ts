@@ -50,6 +50,7 @@ const {
   heldPaneFit,
   noteFirmwareOperations,
   openFirmware,
+  reachFirmwarePaths,
   readCodeDependencies,
   readPaneFit,
   readSpaceBytes,
@@ -348,5 +349,67 @@ describe("a module's dependency expression asked of the parent's tree", () => {
     });
     closeFirmware("a");
     await expect(asked).resolves.toMatchObject({ kind: "agentUefi", error: expect.any(String) });
+  });
+});
+
+// The branches an agent's answer or the panel's code scan reach for: a second request asks for
+// the first one's paths as well, and its answer lets both go — never the first before the tree
+// it asked for has come, and never no one.
+// @web-only the page's copy of the worker's tree
+describe("branches reached for", () => {
+  const settled = (promise: Promise<void>) => {
+    const told = { done: false };
+    void promise.then(() => {
+      told.done = true;
+    });
+    return told;
+  };
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("lets two requests at once go together with the second's answer, for both paths", async () => {
+    const first = settled(reachFirmwarePaths("a", [[0, 1]]));
+    const second = settled(reachFirmwarePaths("a", [[0, 2]]));
+    const asks = sent("firmwareReach");
+    expect(asks).toHaveLength(2);
+    expect((asks[1] as { paths: unknown }).paths).toEqual([
+      [0, 1],
+      [0, 2],
+    ]);
+    await tick();
+    expect(first.done).toBe(false);
+
+    // The first request's answer is a superseded job's, and dropped.
+    reply({ kind: "firmwareReach", id: asks[0]?.id, roots: [] });
+    await tick();
+    expect(first.done).toBe(false);
+    expect(second.done).toBe(false);
+
+    reply({ kind: "firmwareReach", id: asks[1]?.id, roots: [] });
+    await tick();
+    expect(first.done).toBe(true);
+    expect(second.done).toBe(true);
+
+    // The next request asks only for its own.
+    void reachFirmwarePaths("a", [[0, 3]]);
+    expect((sent("firmwareReach").at(-1) as { paths: unknown }).paths).toEqual([[0, 3]]);
+  });
+
+  it("leaves no one waiting when the worker fails, the tree moves or the pane closes", async () => {
+    const failed = settled(reachFirmwarePaths("a", [[0, 1]]));
+    reply({ kind: "firmwareFailed", id: sent("firmwareReach").at(-1)?.id, problem: "broken" });
+    await tick();
+    expect(failed.done).toBe(true);
+
+    await readyPane();
+    const moved = settled(reachFirmwarePaths("a", [[0, 1]]));
+    openFirmware("a", new Blob([new Uint8Array(0x80)]));
+    await tick();
+    expect(moved.done).toBe(true);
+
+    await readyPane();
+    const closed = settled(reachFirmwarePaths("a", [[0, 1]]));
+    closeFirmware("a");
+    await tick();
+    expect(closed.done).toBe(true);
   });
 });

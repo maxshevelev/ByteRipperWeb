@@ -2,6 +2,7 @@
 
 import { AgentArguments } from "@/core/agent/agentArguments";
 import { AgentToolError } from "@/core/agent/agentTool";
+import type { Json } from "@/core/agent/json";
 import { bareHexNumber, hexNumber } from "@/core/hexText/hexText";
 import { installCatalogue, L, withEnglish } from "@/core/localization/localization";
 import { maskedFromWire } from "@/core/search/maskedSearch";
@@ -81,6 +82,7 @@ import { EMPTY_DETAIL } from "@/tools/toolDetail";
 import type { RowRole } from "@/tools/toolRowMarks";
 import { annotationQuery } from "@/tools/uefi/agent/uefiAgentAnnotations";
 import { fixChecksumAnswer, uefiChecksums } from "@/tools/uefi/agent/uefiAgentChecksums";
+import { codeModuleNodes } from "@/tools/uefi/agent/uefiAgentCode";
 import { uefiDMI } from "@/tools/uefi/agent/uefiAgentDMI";
 import { type FindInNodeParams, findInNode } from "@/tools/uefi/agent/uefiAgentFind";
 import { areasIn, locateIn, place, placesJson } from "@/tools/uefi/agent/uefiAgentLocator";
@@ -1360,6 +1362,16 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
                   stores.some((store) => store.kind === "lenovoDMIStore")
                   ? { answer, needs: "lenovoReaders" as const }
                   : { answer };
+              }
+              // The image nodes whose bytes are a module of the store, with what the tree says of
+              // each: what `code_modules` lists.
+              // @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.modules
+              case "code_modules": {
+                const modules = (request.values.modules ?? []) as unknown as readonly (readonly [
+                  string,
+                  number,
+                ])[];
+                return { answer: codeModuleNodes(tree, modules) as unknown as Json };
               }
               case "uefi_find_bytes":
               case "uefi_refs":

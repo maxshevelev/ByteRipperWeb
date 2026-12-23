@@ -355,6 +355,11 @@ function ensureWorker(pane: PaneId): PaneWorker {
       heldBytesAsks.delete(response.id);
       return;
     }
+    // A reach that failed answers its askers with the tree as it is: the tree itself stands.
+    if (response.kind === "firmwareFailed" && response.id === held.latest.get("firmwareReach")) {
+      settleReaches(pane);
+      return;
+    }
     const latest = held.latest.get(response.kind);
     if (latest === undefined ? response.id !== held.tree : response.id !== latest) return;
 
@@ -468,8 +473,7 @@ function ensureWorker(pane: PaneId): PaneWorker {
         return;
       case "firmwareReach": {
         update(pane, { roots: response.roots });
-        reachWaiters.get(pane)?.();
-        reachWaiters.delete(pane);
+        settleReaches(pane);
         return;
       }
       case "firmwareContentSearchProgress":
@@ -593,6 +597,7 @@ function dropAsks(pane: PaneId, failure?: { readonly id: number; readonly proble
   checksumWaiters.delete(pane);
   meFileNamesWaiters.get(pane)?.(undefined);
   meFileNamesWaiters.delete(pane);
+  settleReaches(pane);
   // A module's dependency expression was looked for in the tree being replaced.
   settleDependencyAsks(pane);
 }
@@ -798,7 +803,22 @@ const offsetWaiters = new Map<PaneId, (path: readonly number[] | undefined) => v
  * The path of the innermost node covering `offset`, once every branch on the
  * way to it is open — or nothing when no node covers it.
  */
-const reachWaiters = new Map<PaneId, () => void>();
+/**
+ * What a pane's reach is waiting for: everyone who asked since the last answer, and every path they
+ * asked for. A request asks for them all, and its answer lets them all go together — one that
+ * superseded another is answered for both, and no branch an earlier asker wanted stays shut.
+ */
+const reachWaiters = new Map<
+  PaneId,
+  { readonly resolves: (() => void)[]; readonly paths: Map<string, readonly number[]> }
+>();
+
+/** Lets every reach of `pane` go: answered, or never to be. */
+function settleReaches(pane: PaneId): void {
+  const waiting = reachWaiters.get(pane);
+  reachWaiters.delete(pane);
+  for (const resolve of waiting?.resolves ?? []) resolve();
+}
 
 /**
  * Opens the branches down to each of `paths` in the worker's tree and takes the tree back, so
@@ -811,9 +831,18 @@ export function reachFirmwarePaths(
   const current = firmwareFor(pane);
   if (current === undefined || current.status !== "ready") return Promise.resolve();
   return new Promise((resolve) => {
-    reachWaiters.get(pane)?.();
-    reachWaiters.set(pane, resolve);
-    send(pane, { kind: "firmwareReach", id: nextAskJob(pane, "firmwareReach"), paths });
+    const waiting = reachWaiters.get(pane) ?? {
+      resolves: [] as (() => void)[],
+      paths: new Map<string, readonly number[]>(),
+    };
+    reachWaiters.set(pane, waiting);
+    waiting.resolves.push(() => resolve());
+    for (const path of paths) waiting.paths.set(pathKey(path), path);
+    send(pane, {
+      kind: "firmwareReach",
+      id: nextAskJob(pane, "firmwareReach"),
+      paths: [...waiting.paths.values()],
+    });
   });
 }
 
@@ -2095,6 +2124,7 @@ export function closeFirmware(pane: PaneId): void {
   codeSourcesReached.delete(pane);
   // The worker is gone: whatever was asked of it is answered now, or never.
   settleDependencyAsks(pane);
+  settleReaches(pane);
   for (const [id, ask] of agentAsks) {
     if (ask.pane !== pane) continue;
     agentAsks.delete(id);

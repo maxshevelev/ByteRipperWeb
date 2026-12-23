@@ -708,7 +708,8 @@ export interface AgentUefiRequest {
     | "uefi_areas"
     | "uefi_locate"
     | "uefi_find_bytes"
-    | "uefi_find_pattern";
+    | "uefi_find_pattern"
+    | "code_modules";
   readonly values: { readonly [key: string]: Json };
   readonly answerBound: number;
   readonly contentVersion: number;

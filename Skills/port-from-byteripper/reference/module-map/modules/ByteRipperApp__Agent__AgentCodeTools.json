@@ -3,11 +3,21 @@
   "web": [
     "src/core/agent"
   ],
-  "status": "planned",
+  "status": "in-progress",
   "note": [
     "code_query, code_modules, open_code (G143). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
   ],
   "unported": {
-    "ByteRipperApp/Agent/AgentCodeTools.swift#*": "later — the agent's code tools: code_query, code_modules, open_code (G143)"
+    "ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.openTool": "later — open_code, and annotate's code form, which reads the source through it (G143, 10c and 10d)",
+    "ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.open": "later — open_code, and annotate's code form, which reads the source through it (G143, 10c and 10d)",
+    "ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.source": "later — open_code, and annotate's code form, which reads the source through it (G143, 10c and 10d)",
+    "ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.place": "later — open_code, and annotate's code form, which reads the source through it (G143, 10c and 10d)",
+    "ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.confirm": "later — open_code, and annotate's code form, which reads the source through it (G143, 10c and 10d)",
+    "ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.wantedC": "later — open_code, and annotate's code form, which reads the source through it (G143, 10c and 10d)",
+    "ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.openAnswer": "later — open_code, and annotate's code form, which reads the source through it (G143, 10c and 10d)",
+    "ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.location": "later — open_code, and annotate's code form, which reads the source through it (G143, 10c and 10d)"
+  },
+  "files": {
+    "ByteRipperApp/Agent/AgentCodeTools.swift": "src/state/agent/agentCodeTools.ts"
   }
 }

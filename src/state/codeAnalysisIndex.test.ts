@@ -249,3 +249,140 @@ describe("the page's index of code analyses", () => {
     expect(asked).toEqual(["check", "downloading", "fetch", "downloaded"]);
   });
 });
+
+// What the agent's tools wait for (`readIndex`): the store's index once it is read, never an
+// empty one taken for the store while it is still being read or could not be.
+describe("the index as the agent's tools read it", () => {
+  const state = async (): Promise<string> => {
+    const read = codeAnalyses().readIndex?.();
+    if (read === undefined) return "none";
+    const told = await Promise.race([read, settle().then(() => "pending" as const)]);
+    if (told === "pending") return told;
+    return "failure" in told
+      ? `failed: ${told.failure}`
+      : `${told.index.manifests.length} analyses`;
+  };
+
+  it("waits while the client has not said whether there is a mirror", async () => {
+    const client = shell(() => [manifest()]);
+    followCodeAnalysisIndex(client.bridge);
+    await settle();
+    expect(codeAnalyses().index.isEmpty).toBe(true);
+    expect(await state()).toBe("pending");
+    says(true);
+    await settle();
+    expect(await state()).toBe("1 analyses");
+  });
+
+  it("waits while the index is being read the first time", async () => {
+    let answer: ((bytes: Uint8Array) => void) | undefined;
+    const bridge = {
+      request: () =>
+        new Promise<Uint8Array>((resolve) => {
+          answer = resolve;
+        }),
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    expect(await state()).toBe("pending");
+    const read = codeAnalyses().readIndex?.();
+    answer?.(encodeUtf8(swiftJSONString([AnalysisManifest.encode(manifest())])));
+    const told = await read;
+    expect(told !== undefined && "index" in told ? told.index.manifests.length : -1).toBe(1);
+  });
+
+  it("says why a read failed, rather than an empty store", async () => {
+    const bridge = {
+      request: () => Promise.reject(new Error("the mirror is unreadable")),
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    expect(codeAnalyses().index.isEmpty).toBe(true);
+    expect(await state()).toBe("failed: the index could not be read");
+  });
+
+  it("reads again on the next call after a read that failed, once for calls at the same time", async () => {
+    let asked = 0;
+    let fails = true;
+    const bridge = {
+      request: () => {
+        asked += 1;
+        return fails
+          ? Promise.reject(new Error("the mirror is unreadable"))
+          : Promise.resolve(encodeUtf8(swiftJSONString([AnalysisManifest.encode(manifest())])));
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    expect(asked).toBe(1);
+    fails = false;
+    // Nothing moves — no change, no mirror coming or going — and the call reads it again.
+    const [one, two] = await Promise.all([
+      codeAnalyses().readIndex?.(),
+      codeAnalyses().readIndex?.(),
+    ]);
+    expect(asked).toBe(2);
+    for (const told of [one, two]) {
+      expect(told !== undefined && "index" in told ? told.index.manifests.length : -1).toBe(1);
+    }
+    expect(codeAnalyses().index.isEmpty).toBe(false);
+  });
+
+  it("waits for the mirror's index when a mirror comes where there was none", async () => {
+    let answer: ((bytes: Uint8Array) => void) | undefined;
+    const bridge = {
+      request: () =>
+        new Promise<Uint8Array>((resolve) => {
+          answer = resolve;
+        }),
+    } as unknown as CodeAnalysisBridge;
+    says(false);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    expect(await state()).toBe("0 analyses");
+    says(true, 1);
+    await settle();
+    expect(await state()).toBe("pending");
+    answer?.(encodeUtf8(swiftJSONString([AnalysisManifest.encode(manifest())])));
+    await settle();
+    expect(await state()).toBe("1 analyses");
+  });
+
+  it("goes on giving the index it holds while a change of the mirror is read", async () => {
+    let answer: ((bytes: Uint8Array) => void) | undefined;
+    let asked = 0;
+    const bridge = {
+      request: () => {
+        asked += 1;
+        if (asked === 1) {
+          return Promise.resolve(
+            encodeUtf8(swiftJSONString([AnalysisManifest.encode(manifest())]))
+          );
+        }
+        return new Promise<Uint8Array>((resolve) => {
+          answer = resolve;
+        });
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    says(true, 1);
+    await settle();
+    expect(asked).toBe(2);
+    expect(await state()).toBe("1 analyses");
+    answer?.(encodeUtf8("[]"));
+    await settle();
+    expect(await state()).toBe("0 analyses");
+  });
+
+  it("is empty, and says so at once, where there is no mirror", async () => {
+    says(false);
+    followCodeAnalysisIndex(shell(() => [manifest()]).bridge);
+    await settle();
+    expect(await state()).toBe("0 analyses");
+  });
+});

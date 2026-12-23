@@ -3,13 +3,27 @@
   "web": [
     "src/core/agent"
   ],
-  "status": "planned",
+  "status": "in-progress",
   "note": [
-    "The agent's documents as both hosts serve them: the document rule and a tool-module's query (AgentDocumentSet, ToolQueryTools), the readings of the code store — code_query, code_modules — and opening a node in Ghidra (G143). The web's agent names its documents its own way (AgentDesk.placeNamed); which of the shared rule it takes is decided at stage 10. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    "The agent's documents as both hosts serve them: the document rule and a tool-module's query (AgentDocumentSet, ToolQueryTools), the readings of the code store — code_query, code_modules, the registries — and opening a node in Ghidra (G143). The web's agent names its documents its own way (AgentDesk.placeNamed), which CodeReadings resolves through; there is no server host here, so the server's wording and its document set are not ported. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Stage 10a-1 (2026-12-23): CodeReadings in src/state/agent/codeReadings.ts — code_modules served, code_query built on the artifact's lists — with the tree's half of code_modules in the firmware worker (src/tools/uefi/agent/uefiAgentCode.ts)."
   ],
   "unported": {
     "Packages/AgentDocuments/Sources/AgentDocuments/GhidraCatalogOrigin.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
     "Packages/AgentDocuments/Sources/AgentDocuments/GhidraNodeOpen.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
-    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#*": "later — the agent's code tools (G143): code_query's nodes"
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#*": "later — the agent's code tools (G143): code_query's nodes",
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.Source.disk": "n/a — the web's documents carry no disk mark (`AgentDocument.disk`): a file of the web is no disk image",
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.codePanel": "later — code_query's questions of the code index, which read it (G143, 10a-2)",
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.documentNamed": "later — code_query's questions of the code index, which read it (G143, 10a-2)",
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.missingNode": "later — code_query's questions of the code index, which read it (G143, 10a-2)",
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.indexes": "later — code_query's questions of the code index, which read it (G143, 10a-2)",
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.imageNode": "later — open_code and annotate's code form, which ask it (G143, 10c and 10d); the worker's `imageNode` (uefiCodeOpening.ts) answers it",
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.libraryTool": "later — the registries (G143, 10b)",
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.hasPlaceholderReturn": "n/a — nothing upstream reads this copy: the readers ask `LibraryEntryReview.hasPlaceholderReturn` (libraryEntryReview.ts)"
+  },
+  "files": {
+    "Sources/AgentDocuments/CodeReadings.swift": [
+      "src/state/agent/codeReadings.ts",
+      "src/tools/uefi/agent/uefiAgentCode.ts"
+    ]
   }
 }

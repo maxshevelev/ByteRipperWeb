@@ -16,7 +16,11 @@ import {
 import { AnalysisManifest, ReviewHistory, type SHA256Digest } from "@/core/codeAnalysis/models";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
-import { type CodeIndexSource, installCodeAnalyses } from "@/tools/codeAnalysisSource";
+import {
+  type CodeIndexSource,
+  type IndexReading,
+  installCodeAnalyses,
+} from "@/tools/codeAnalysisSource";
 
 /**
  * The index of the stored code analyses as the page holds it, handed to the tools
@@ -52,6 +56,34 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   let running = false;
   let queued = false;
   let wanted = false;
+  // Whether the index the tools hold is the store's yet: nothing is known until the client has
+  // said whether there is a mirror and, if there is, its index has been read once since it came. A
+  // read that failed is told as such, never as an empty store, and asked again by the next call.
+  let reading: IndexReading | undefined;
+  let settled: ((reading: IndexReading) => void) | undefined;
+  let next: Promise<IndexReading> = Promise.resolve({ index: CodeAnalysisIndex.empty });
+  // What is read from here on is waited for: the calls until then share the one wait.
+  const unknown = (): void => {
+    reading = undefined;
+    if (settled !== undefined) return;
+    next = new Promise<IndexReading>((resolve) => {
+      settled = resolve;
+    });
+  };
+  unknown();
+  const settle = (now: IndexReading): void => {
+    reading = now;
+    settled?.(now);
+    settled = undefined;
+  };
+  const readIndex = (): Promise<IndexReading> => {
+    if (reading === undefined) return next;
+    if (!("failure" in reading)) return Promise.resolve(reading);
+    // The last read failed, and nothing may move to read it again: this call does.
+    unknown();
+    void load();
+    return next;
+  };
   const object = async (digest: SHA256Digest): Promise<Uint8Array> =>
     bridge.request({ op: "object", digest: digest.hex });
   // The registry's entries and code, by digest: an object never changes under its digest, so the
@@ -262,8 +294,10 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       revisionCode,
       restore,
       guidRegistry,
+      libraryIndex: registry.libraryIndex,
       registerPins,
       codeIndex,
+      readIndex,
     });
   };
   install(CodeAnalysisIndex.empty);
@@ -277,12 +311,14 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     try {
       do {
         queued = false;
-        const index = await loadIndex(bridge);
+        const read = await loadIndex(bridge);
         // The mirror went while it was read, or another load is behind it: this answer is not the
         // one to show.
         if (!life.alive || !wanted || queued) continue;
+        const index = "index" in read ? read.index : CodeAnalysisIndex.empty;
         // The same analyses read again are not a change: the tools do not scan again for them.
         if (!index.sameAs(held)) install(index);
+        settle(read);
       } while (queued && life.alive && wanted);
     } finally {
       running = false;
@@ -290,11 +326,16 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   };
 
   const follow = (snapshot: CodeAnalysisSnapshot): void => {
-    const hasMirror = snapshot.status?.hasMirror === true;
+    // The client has not said yet whether there is a mirror: nothing is known of the store.
+    if (snapshot.status === undefined) return;
+    const hasMirror = snapshot.status.hasMirror === true;
     const now = { hasMirror, changes: snapshot.changes };
     if (seen !== undefined && seen.hasMirror === now.hasMirror && seen.changes === now.changes) {
       return;
     }
+    // A mirror that has just come is not the empty store there was without it: its index is
+    // waited for. A change of the same mirror goes on giving the index held until then.
+    if (hasMirror && seen?.hasMirror !== true) unknown();
     seen = now;
     wanted = hasMirror;
     // What the registry says, and what a revision holds, may have changed with the mirror.
@@ -304,6 +345,8 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     if (!hasMirror) {
       queued = false;
       if (!held.isEmpty) install(CodeAnalysisIndex.empty);
+      // No mirror and no copy: the store holds nothing, which is the truth to tell.
+      settle({ index: CodeAnalysisIndex.empty });
       return;
     }
     void load();
@@ -323,12 +366,15 @@ export function stopFollowingCodeAnalysisIndex(): void {
   installCodeAnalyses();
 }
 
-/** The mirror's index, in one answer; empty when the answer fails or does not read. */
-async function loadIndex(bridge: CodeAnalysisBridge): Promise<CodeAnalysisIndex> {
+/**
+ * The mirror's index, in one answer; the reason when the answer fails or does not read, which the
+ * panels take as no analyses and the agent's tools say as it is.
+ */
+async function loadIndex(bridge: CodeAnalysisBridge): Promise<IndexReading> {
   try {
     const answer = await bridge.request({ op: "index" });
     const listed = readJSON(answer);
-    if (!Array.isArray(listed)) return CodeAnalysisIndex.empty;
+    if (!Array.isArray(listed)) return { failure: "the index does not read" };
     const manifests: AnalysisManifest[] = [];
     for (const [at, each] of listed.entries()) {
       // One manifest that does not read is left out, as the store leaves it out.
@@ -338,8 +384,10 @@ async function loadIndex(bridge: CodeAnalysisBridge): Promise<CodeAnalysisIndex>
         // skipped
       }
     }
-    return new CodeAnalysisIndex(manifests);
+    return { index: new CodeAnalysisIndex(manifests) };
   } catch {
-    return CodeAnalysisIndex.empty;
+    // What the bridge says is in the app's language, and the agent is answered in English: the
+    // refusal says the store could not be opened, and nothing of why.
+    return { failure: "the index could not be read" };
   }
 }
