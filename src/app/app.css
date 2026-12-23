@@ -9083,6 +9083,7 @@ body[data-pulling-panel] * {
 
 /* The switch over the navigator: one segment per list, as wide as the navigator. */
 .code-lists {
+  container-type: inline-size;
   display: flex;
   margin: 6px;
   border: 1px solid var(--border);
@@ -9091,7 +9092,7 @@ body[data-pulling-panel] * {
 }
 
 .code-lists button {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -9099,8 +9100,18 @@ body[data-pulling-panel] * {
   border: 0;
   background: none;
   color: var(--text-muted);
-  padding: 2px 6px;
+  padding: 2px 4px;
   font-size: 11px;
+}
+
+/* The tabs of a module are all one width, a glyph's as a word's; a word longer than that keeps its
+   own. The seven and more of a controller's module have no room for it, nor has a narrow list:
+   there each has its word's width and an equal share of what is left. */
+@container (min-width: 270px) {
+  .code-lists:not(:has(> :nth-child(7))) > button {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
 }
 
 .code-lists button + button {
@@ -9112,12 +9123,11 @@ body[data-pulling-panel] * {
   color: var(--accent-ink);
 }
 
-/* The Interfaces tab's glyph segment: as narrow as its glyph, the lists keeping their room. */
+/* A glyph's segment: the glyph in its middle. */
 .code-lists .code-lists-glyph {
-  flex: none;
-  padding: 2px 8px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
 }
 
 .code-lists-svg {

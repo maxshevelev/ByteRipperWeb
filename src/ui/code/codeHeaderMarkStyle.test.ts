@@ -90,6 +90,16 @@ describe("the weight of the page's type", () => {
   });
 });
 
+// @web-only the stylesheet's half of the switch over the navigator, an NSSegmentedControl upstream
+describe("the navigator's tabs", () => {
+  it("are one width, a glyph's as a word's", () => {
+    const equal = stylesheet.indexOf(".code-lists:not(:has(> :nth-child(7))) > button {");
+    expect(equal).toBeGreaterThan(0);
+    expect(stylesheet.slice(equal, stylesheet.indexOf("}", equal))).toContain("flex: 1 1 0;");
+    expect(ruleBody(".code-lists .code-lists-glyph")).not.toContain("flex: none;");
+  });
+});
+
 // New as upstream's `PartBadgeView` draws it: the word in the accent on a wash of it, no line round
 // it, at the row's trailing edge.
 // @web-only the stylesheet's half of `CodeNavigatorCell.showsBadge`
