@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import stylesheet from "@/app/app.css?raw";
-import { followSize, holdHelpPopover, placeBeside } from "@/ui/help/HelpPopover";
+import { followScroll, followSize, holdHelpPopover, placeBeside } from "@/ui/help/HelpPopover";
 import {
   HELP_POPOVER_MAX_BODY_HEIGHT,
   HELP_POPOVER_WIDTH,
@@ -236,6 +236,24 @@ describe("holdHelpPopover", () => {
     press(1);
     expect(onClose).toHaveBeenCalledTimes(1);
     release();
+  });
+});
+
+describe("a popover following its button", () => {
+  /** @web-only */
+  it("is placed again when what is outside it scrolls, not when its own words do", () => {
+    const events = new EventTarget();
+    const follow = vi.fn();
+    let inside = true;
+    const release = followScroll(events, () => inside, follow);
+    events.dispatchEvent(new Event("scroll"));
+    expect(follow).not.toHaveBeenCalled();
+    inside = false;
+    events.dispatchEvent(new Event("scroll"));
+    expect(follow).toHaveBeenCalledTimes(1);
+    release();
+    events.dispatchEvent(new Event("scroll"));
+    expect(follow).toHaveBeenCalledTimes(1);
   });
 });
 

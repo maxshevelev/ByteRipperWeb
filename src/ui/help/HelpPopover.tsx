@@ -207,7 +207,7 @@ export function HelpPopover({
     follow();
     // It stands in the window's coordinates, so it follows its button when what holds the
     // button scrolls or the window changes size.
-    window.addEventListener("scroll", follow, true);
+    const still = followScroll(window, (target) => element.contains(target as Node), follow);
     window.addEventListener("resize", follow);
     const settle = followSize(element, follow);
     const release = holdHelpPopover(
@@ -218,7 +218,7 @@ export function HelpPopover({
       keepsOn
     );
     return () => {
-      window.removeEventListener("scroll", follow, true);
+      still();
       window.removeEventListener("resize", follow);
       settle();
       release();
@@ -260,6 +260,25 @@ export function followSize(element: Element, follow: () => void): () => void {
   const observer = new ResizeObserver(follow);
   observer.observe(element);
   return () => observer.disconnect();
+}
+
+/**
+ * Calls `follow` when anything outside the popover scrolls, until what it returns is called. The
+ * popover's own words scroll without it: placing the popover measures it at its full height, where
+ * they may all fit, and that would put them back at their top under the reader's finger.
+ *
+ * @web-only an `NSPopover` follows its view by itself
+ */
+export function followScroll(
+  events: Pick<EventTarget, "addEventListener" | "removeEventListener">,
+  isInside: (target: EventTarget | null) => boolean,
+  follow: () => void
+): () => void {
+  const scrolled = (event: Event) => {
+    if (!isInside(event.target)) follow();
+  };
+  events.addEventListener("scroll", scrolled, true);
+  return () => events.removeEventListener("scroll", scrolled, true);
 }
 
 /** Which side of its button a popover opens on (`HelpPopover.edge`). */
