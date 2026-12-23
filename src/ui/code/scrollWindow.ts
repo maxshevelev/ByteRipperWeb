@@ -23,14 +23,17 @@ export function rowsToDraw(
 
 /**
  * Where a scroller of rows `before` high scrolled to `scrollTop` stands once its rows are `after`
- * high: the row at the top stays at the top, as far into it as it was.
+ * high: the row at the top stays at the top, as far into it as it was. The first row stands `inset`
+ * below the text's top, which no row height changes.
  *
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.zoomChanged
  */
-export function topRowKept(scrollTop: number, before: number, after: number): number {
-  const row = Math.floor(scrollTop / before);
-  const into = (scrollTop - row * before) / before;
-  return (row + into) * after;
+export function topRowKept(scrollTop: number, before: number, after: number, inset = 0): number {
+  if (scrollTop <= inset) return scrollTop;
+  const below = scrollTop - inset;
+  const row = Math.floor(below / before);
+  const into = (below - row * before) / before;
+  return inset + (row + into) * after;
 }
 
 /**
@@ -45,7 +48,8 @@ export function useTopRowKept(
   scroller: React.RefObject<HTMLElement | null>,
   scrollTop: number,
   setScrollTop: (top: number) => void,
-  lineHeight: number
+  lineHeight: number,
+  inset = 0
 ): void {
   const laidOut = useRef(lineHeight);
   // biome-ignore lint/correctness/useExhaustiveDependencies: on another row height alone
@@ -54,7 +58,7 @@ export function useTopRowKept(
     laidOut.current = lineHeight;
     const element = scroller.current;
     if (element === null || before === lineHeight) return;
-    element.scrollTop = topRowKept(scrollTop, before, lineHeight);
+    element.scrollTop = topRowKept(scrollTop, before, lineHeight, inset);
     setScrollTop(element.scrollTop);
   }, [lineHeight]);
 }

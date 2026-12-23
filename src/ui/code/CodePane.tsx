@@ -2399,7 +2399,7 @@ function CodeRevisionDiff({
   const lineHeightNow = useRef(lineHeight);
   lineHeightNow.current = lineHeight;
   // The diff's line at the top stays there when the code's size changes (`zoomChanged`).
-  useTopRowKept(scroller, scrollTop, setScrollTop, lineHeight);
+  useTopRowKept(scroller, scrollTop, setScrollTop, lineHeight, DIFF_TOP_INSET);
   const view = controller.diffView;
   const text = view.shownText;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the diff changes with the version

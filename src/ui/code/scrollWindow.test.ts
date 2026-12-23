@@ -27,5 +27,8 @@ describe("the row at the top when the rows change height", () => {
     // Smaller again: the same row.
     expect(topRowKept(205, 20, 16)).toBe(164);
     expect(topRowKept(0, 16, 20)).toBe(0);
+    // A text set in from the top: the inset stays as it is, and only the rows grow.
+    expect(topRowKept(12 + 164, 16, 20, 12)).toBe(12 + 205);
+    expect(topRowKept(7, 16, 20, 12)).toBe(7);
   });
 });
