@@ -75,6 +75,17 @@ describe("the gap over the code", () => {
   });
 });
 
+// One font at one weight: the bytes are drawn off the page, where the smoothing `body` asks for
+// does not reach, so the code and the labels over the bytes take the system's too.
+// @web-only upstream draws all of its text through AppKit
+describe("the weight of the code's type", () => {
+  it("is the bytes' own", () => {
+    for (const selector of [".code-pane", ".hex-header"]) {
+      expect(ruleBody(selector)).toContain("-webkit-font-smoothing: auto;");
+    }
+  });
+});
+
 /** Every rule of the stylesheet: its selectors, one by one, and its body. */
 function rules(): { selectors: string[]; body: string }[] {
   const found: { selectors: string[]; body: string }[] = [];

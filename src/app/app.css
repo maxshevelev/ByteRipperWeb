@@ -1321,6 +1321,9 @@ textarea,
 }
 
 .hex-header {
+  /* The labels at the weight of the bytes under them: the atlas the bytes are drawn from is no
+     element of the page, so the thinner smoothing set on `body` never reaches it. */
+  -webkit-font-smoothing: auto;
   display: block;
   width: 100%;
   /* One hex row plus the renderer's own padding above and below. Set from the
@@ -8321,6 +8324,9 @@ body[data-pulling-panel] * {
    --------------------------------------------------------------------------- */
 
 .code-pane {
+  /* The code and its lists at the weight of the bytes beside them, which the system's smoothing
+     draws, as it does all of upstream's text (`.hex-header`). */
+  -webkit-font-smoothing: auto;
   display: grid;
   grid-template-columns: var(--code-navigator-width, 340px) 0 minmax(320px, 1fr);
   height: 100%;
