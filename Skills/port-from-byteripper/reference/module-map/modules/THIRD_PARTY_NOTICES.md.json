@@ -1,0 +1,10 @@
+{
+  "swift": "THIRD_PARTY_NOTICES.md",
+  "web": [
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "status": "ported",
+  "note": [
+    "Adapted: each edition lists the third-party work its own build contains. An upstream entry prompts a check of whether the web bundles the same work (UEFITool's data, MEAnalyzer's databases) or not (PLCrashReporter, which ships inside PostHog's Apple SDK and has no counterpart in posthog-js)."
+  ]
+}

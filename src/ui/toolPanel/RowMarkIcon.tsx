@@ -13,7 +13,7 @@ import type { ToolRowMark } from "@/tools/toolRowMarks";
  * so a mark and its legend line cannot drift apart. The colour comes from
  * `.tool-row-mark[data-mark]` in the stylesheet, one rule per mark.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMark.symbol
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift#ToolRowMark.symbol
  * @upstream-differs inline SVG shaped after the named SF Symbols: SF Symbols do
  * not ship to a browser
  */
@@ -279,7 +279,7 @@ function Glyph({ mark }: { readonly mark: ToolRowMark }) {
  * differ in what is filled, not only in colour, so the review's grade survives a theme and a
  * reader who does not tell the colours apart.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.CodeReadiness.symbol
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift#ToolRowMarks.CodeReadiness.symbol
  * @upstream-differs inline SVG shaped after the named SF Symbols
  */
 function CodeSymbolShape({ symbol }: { readonly symbol: string }) {

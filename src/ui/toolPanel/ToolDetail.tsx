@@ -1605,7 +1605,7 @@ const GRID_ROLES = {
  * few pixels across, and the mark then reads as a green dot on the row rather
  * than as "this checks out".
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.attributedValue
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.attributedValue
  * @upstream-differs an element in the text, where upstream attaches an image to the attributed string,
  * tinted through the one helper the app tints its symbols with
  */

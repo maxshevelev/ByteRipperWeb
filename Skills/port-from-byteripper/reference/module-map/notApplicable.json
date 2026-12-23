@@ -280,7 +280,7 @@
     "why": "Bundles, imported and exported by the server. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
   },
   {
-    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ActivityLog",
+    "prefix": "Packages/GhidraHost/Sources/GhidraHost/ActivityLog",
     "why": "The server's activity log. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
   },
   {
@@ -360,7 +360,7 @@
     "why": "Tests of BundleArchive, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
   },
   {
-    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ActivityLogTests.swift",
+    "prefix": "Packages/GhidraHost/Tests/GhidraHostTests/ActivityLogTests.swift",
     "why": "Tests of ActivityLog, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
   },
   {
@@ -390,5 +390,17 @@
   {
     "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/StoreDraftTests.swift",
     "why": "Tests of ContentStore+Draft, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/PlatformKit",
+    "why": "The Swift seam over macOS and Linux system services (hashing, zlib, processes, file watching), added upstream in 0818477c for the analysis server's Linux build. The web's counterparts are src/platform, storeCodec.ts and the desktop shell's Node glue."
+  },
+  {
+    "prefix": "Packages/ServerDatabase",
+    "why": "The analysis server's SQLite database (accounts, tickets, issues, type proposals, the event log). The server stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17)."
+  },
+  {
+    "prefix": ".dockerignore",
+    "why": "The build context of the analysis server's Docker image. The server stays upstream."
   }
 ]

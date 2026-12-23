@@ -61,8 +61,8 @@
     "ByteRipperApp__Window__HoverCallout",
     "ByteRipperApp__Window__MainViewController",
     "ByteRipperApp__Updates",
-    "Packages__ToolModuleKit__Sources__ToolModuleKit__ToolTransaction.swift",
-    "Packages__ToolModuleKit__Sources__ToolModuleKit__Zone.swift",
+    "Packages__ToolModuleCore__Sources__ToolModuleCore__ToolTransaction.swift",
+    "Packages__ToolModuleCore__Sources__ToolModuleCore__Zone.swift",
     "Packages__ToolModuleKit__Sources__ToolModuleKit__ToolDetailScroll.swift",
     "Packages__FirmwareCompression",
     "Packages__ToolModuleKit",
@@ -101,6 +101,12 @@
     "ByteRipperApp__Agent__AgentCodeTools",
     "ByteRipperApp__Agent__AgentGhidraTools",
     "Modules__UEFITool__Sources__UEFITool__UEFIECRuntimeDetail",
-    "Modules__UEFITool__Tests__UEFIToolTests__UEFIECRuntimeDetailTests"
+    "Modules__UEFITool__Tests__UEFIToolTests__UEFIECRuntimeDetailTests",
+    "Packages__ToolModuleCore",
+    "Packages__LocalizedText",
+    "Packages__HelpIDs",
+    "ByteRipperApp__AnalysisServer",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ]
 }

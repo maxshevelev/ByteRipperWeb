@@ -1,5 +1,5 @@
 {
-  "swift": "Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift",
+  "swift": "Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift",
   "web": [
     "src/tools/zone.ts",
     "src/state/zoneStore.ts"
@@ -7,5 +7,8 @@
   "status": "ported",
   "note": [
     "The named ranges a tool asks the shell to draw. The web draws them in the minimap's gutter and offers them in the dump's right-click menu, and a zone picked in either place is handed back to the tool that published it. `Zone.kind` is here with its one case, `.plain`: nothing reads it on either side yet, as upstream reserves it."
-  ]
+  ],
+  "unported": {
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#ZoneMap.init": "n/a — an object literal; there is nothing to construct"
+  }
 }

@@ -117,7 +117,7 @@ describe("the catalogue", () => {
    * One English word is two words elsewhere, and without the context the two
    * uses fight over one entry.
    */
-  // @upstream Packages/Localization/Sources/Localization/Localization.swift#L
+  // @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#L
   it("takes the context's entry, and falls back to the plain key without one", () => {
     installCatalogue({
       language: "ru",
@@ -186,7 +186,7 @@ describe("the placeholders a sentence is poured into", () => {
    * A translation must be free to reorder what is put into it, which is what
    * the positional placeholders are for.
    */
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testArgumentsCanBeReorderedByATranslation
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testArgumentsCanBeReorderedByATranslation
   it("lets a translation reorder them", () => {
     expect(formatMessage("%1$@ into %2$@", ["S1", "S0"])).toBe("S1 into S0");
     expect(formatMessage("%2$@ enthält %1$@", ["S1", "S0"])).toBe("S0 enthält S1");
@@ -197,14 +197,14 @@ describe("the placeholders a sentence is poured into", () => {
    * offset, a name. Interpolation is what this replaces, so it behaves the way
    * interpolation did.
    */
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testAnyArgumentIsPutInTheWayInterpolationWouldHave
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testAnyArgumentIsPutInTheWayInterpolationWouldHave
   it("puts an argument in the way interpolation would have", () => {
     expect(formatMessage("%1$@ bytes", [4096])).toBe("4096 bytes");
     expect(formatMessage("at %1$@", ["0x1000"])).toBe("at 0x1000");
   });
 
   /** A language may need to say the same thing twice, and may need none of it. */
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testAPlaceholderMayRepeatOrBeLeftOut
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testAPlaceholderMayRepeatOrBeLeftOut
   it("repeats one, and leaves out what the sentence does not want", () => {
     expect(formatMessage("%1$@ and %1$@", ["it"])).toBe("it and it");
     expect(formatMessage("nothing here", ["unused"])).toBe("nothing here");
@@ -215,12 +215,12 @@ describe("the placeholders a sentence is poured into", () => {
    * mistake that can be seen is one that gets fixed; a silently swallowed one
    * is a sentence missing a word in one language only.
    */
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testAPlaceholderWithNoArgumentIsLeftAsWritten
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testAPlaceholderWithNoArgumentIsLeftAsWritten
   it("leaves a placeholder with no argument as written", () => {
     expect(formatMessage("%1$@ then %3$@", ["a", "b"])).toBe("a then %3$@");
   });
 
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testADoubledPercentIsALiteralOne
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testADoubledPercentIsALiteralOne
   it("reads a doubled percent as a literal one", () => {
     expect(formatMessage("100%% of %1$@", ["it"])).toBe("100% of it");
   });

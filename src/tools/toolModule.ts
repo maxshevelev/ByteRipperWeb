@@ -305,8 +305,8 @@ export interface ToolModule extends ToolAgentSurface {
    * a row, a tab — never what the file holds, which the session reads again when it starts.
    * Nothing for a state this module does not recognise.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#PersistableToolSessionState
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#PersistableToolSessionState.encoded
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolSessionState.swift#PersistableToolSessionState
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolSessionState.swift#PersistableToolSessionState.encoded
    */
   readonly encodedState?: (state: ToolSessionState) => string | undefined;
   /**
@@ -315,7 +315,7 @@ export interface ToolModule extends ToolAgentSurface {
    * chosen.
    *
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift#ToolModule.restoredState
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#PersistableToolSessionState.decoded
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolSessionState.swift#PersistableToolSessionState.decoded
    */
   readonly restoredState?: (data: string) => ToolSessionState | undefined;
 }

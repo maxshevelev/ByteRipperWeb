@@ -1,0 +1,15 @@
+{
+  "swift": "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolTransaction.swift",
+  "web": [
+    "src/tools/toolTransaction.ts",
+    "src/state/toolEdits.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The unit of undo a tool writes through, validated before anything is written. The web applies it through the document's edit group, so it is one step in the same history the user's own typing is in."
+  ],
+  "unported": {
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolTransaction.swift#ToolTransaction.Write.init": "n/a — an object literal; there is nothing to construct",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolTransaction.swift#ToolTransaction.init": "n/a — an object literal; there is nothing to construct"
+  }
+}

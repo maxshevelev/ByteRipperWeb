@@ -28,7 +28,7 @@ const shape = (change: ToolContentChange): string =>
 describe("coalescing what a session is told", () => {
   // Once the content has been replaced there is nothing left to be precise
   // about — from either side, since the reload may arrive first.
-  // @upstream Packages/ToolModuleKit/Tests/ToolModuleKitTests/ContentChangeTests.swift#ContentChangeTests.testAReloadSwallowsAnEdit
+  // @upstream Packages/ToolModuleCore/Tests/ToolModuleCoreTests/ContentChangeTests.swift#ContentChangeTests.testAReloadSwallowsAnEdit
   it("has a reload swallow an edit", () => {
     const edit = edited(0x10, 0x20, 0);
 
@@ -39,7 +39,7 @@ describe("coalescing what a session is told", () => {
 
   // A run of typing: the stretch from the earliest start to the latest end,
   // which is what a session has to re-read.
-  // @upstream Packages/ToolModuleKit/Tests/ToolModuleKitTests/ContentChangeTests.swift#ContentChangeTests.testTwoEditsBecomeTheStretchTheyBothTouched
+  // @upstream Packages/ToolModuleCore/Tests/ToolModuleCoreTests/ContentChangeTests.swift#ContentChangeTests.testTwoEditsBecomeTheStretchTheyBothTouched
   it("makes two edits the stretch they both touched", () => {
     const first = edited(0x40, 0x41, 0);
     const second = edited(0x10, 0x11, 0);
@@ -48,7 +48,7 @@ describe("coalescing what a session is told", () => {
   });
 
   // Length changes add up: two insertions have moved the tail by both.
-  // @upstream Packages/ToolModuleKit/Tests/ToolModuleKitTests/ContentChangeTests.swift#ContentChangeTests.testLengthChangesAddUp
+  // @upstream Packages/ToolModuleCore/Tests/ToolModuleCoreTests/ContentChangeTests.swift#ContentChangeTests.testLengthChangesAddUp
   it("adds length changes up", () => {
     const first = edited(0x10, 0x14, 4);
     const second = edited(0x20, 0x20, -2);
@@ -57,7 +57,7 @@ describe("coalescing what a session is told", () => {
   });
 
   // What a session acts on: where the content stopped being what it read.
-  // @upstream Packages/ToolModuleKit/Tests/ToolModuleKitTests/ContentChangeTests.swift#ContentChangeTests.testTheEarliestAffectedOffset
+  // @upstream Packages/ToolModuleCore/Tests/ToolModuleCoreTests/ContentChangeTests.swift#ContentChangeTests.testTheEarliestAffectedOffset
   it("answers the earliest affected offset", () => {
     expect(earliestAffectedOffset(edited(0x30, 0x40, 0))).toBe(0x30);
     expect(earliestAffectedOffset(reloaded)).toBeUndefined();

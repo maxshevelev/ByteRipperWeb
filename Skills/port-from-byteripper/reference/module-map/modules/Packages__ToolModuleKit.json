@@ -19,7 +19,8 @@
   ],
   "status": "in-progress",
   "note": [
-    "The tool seam: ToolModule and ToolSession are a module object and its View component; ToolHost is the ToolContext plus the stores a tool reads; transactions and zones are ported with their tests, and the seam is both ways — `ToolSession.zoneSelected` comes back as a request left in a store (toolZoneSelection.ts) because a React panel cannot be called. The row marks a firmware panel dresses its rows with, and the legend that explains them, are here too (ROW_MARKS.md): ToolRowMarks and ToolRowMarkStyle are the value, the catalogue and the symbols (toolRowMarks.ts, toolRowMarkStyle.ts), the legend is a React component that takes its room in the panel's own pane (ToolRowMarksLegend.tsx), and what upstream draws in ToolPanelRowView and ToolPanelTable becomes attributes on the row element and icons inside it (RowMarks.tsx, RowMarkIcon.tsx) read by the rules in src/app/app.css."
+    "The tool seam: ToolModule and ToolSession are a module object and its View component; ToolHost is the ToolContext plus the stores a tool reads; transactions and zones are ported with their tests, and the seam is both ways — `ToolSession.zoneSelected` comes back as a request left in a store (toolZoneSelection.ts) because a React panel cannot be called. The row marks a firmware panel dresses its rows with, and the legend that explains them, are here too (ROW_MARKS.md): ToolRowMarks and ToolRowMarkStyle are the value, the catalogue and the symbols (toolRowMarks.ts, toolRowMarkStyle.ts), the legend is a React component that takes its room in the panel's own pane (ToolRowMarksLegend.tsx), and what upstream draws in ToolPanelRowView and ToolPanelTable becomes attributes on the row element and icons inside it (RowMarks.tsx, RowMarkIcon.tsx) read by the rules in src/app/app.css.",
+    "Upstream's 56dcd621 moved the half of this seam without AppKit into Packages/ToolModuleCore (its own module in this map): the detail table, the agent's queries, the row marks, the transaction, the zones, a value's tone, a field's help, the read host, the content change and the session's kept state. What stays here draws them — ToolRowMarkStyle, ToolValueToneStyle — and ToolAgentAction, which a panel runs."
   ],
   "unported": {
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolOutlineMotion.swift#ToolOutlineMotion*": "n/a — the web has always had one motion for every tree, useTreeMotion (treeMotion.ts): it measures each change after it lands and plays it from where the rows were, so no queue of changes, no held key and no held height are needed; a fold near the end keeps its fading rows in the list (exitingExtent) and glides to the new end with them",
@@ -31,15 +32,10 @@
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.isReadOnly": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.caret": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.selection": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolContentReader*": "n/a — the worker reads the pane's Blob (BlobByteSource)",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolFile*": "n/a — a picked File is read into bytes where it is picked",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift#ToolModule.preferredPanelWidth": "n/a — one panel width for every tool (toolController.ts)",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#ToolSession.start": "n/a — a tool's View is a React component: its render and effects are the session's lifecycle",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#ToolSession.contentChanged": "n/a — a tool's View is a React component: its render and effects are the session's lifecycle",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#ToolSession.stop": "n/a — a tool's View is a React component: its render and effects are the session's lifecycle",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolTransaction.swift#ToolTransaction.Write.init": "n/a — an object literal; there is nothing to construct",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolTransaction.swift#ToolTransaction.init": "n/a — an object literal; there is nothing to construct",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#ZoneMap.init": "n/a — an object literal; there is nothing to construct",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.content": "n/a — AppKit stack view",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.placeholder": "n/a — AppKit label",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.init": "n/a — a tool's View is a React component: its render and effects are the session's lifecycle",
@@ -58,14 +54,10 @@
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolPanelFontTests.swift#*": "n/a — the panel's type sizes are CSS",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelTable.swift#ToolPanelTable.HeaderView*": "n/a — a header that keeps the height a tiling scroll view would otherwise take back; the web's header is a grid row",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelTable.swift#ToolPanelTable.makeCell*": "n/a — the cell, its warning slot and its badges are elements the panels render (RowMarks.tsx, app.css)",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.color": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.font": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.draw": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.frameInWindow": "n/a — an AppKit test hook of the detail's term button; the web's component keeps no such frames",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.shownTerm": "n/a — an AppKit test hook of the detail's term button; the web's component keeps no such frames",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.termButtonForTesting": "n/a — an AppKit test hook of the detail's term button; the web's component keeps no such frames",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.termButtonFrameInWindow": "n/a — an AppKit test hook of the detail's term button; the web's component keeps no such frames",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift#ToolRowMarks.init": "n/a — a memberwise initialiser; the port builds the object literal",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarksLegend.swift#ToolRowMarksLegend.VerdictEntry": "n/a — the legend's AppKit layout and state; the web's `ToolRowMarksLegend.tsx` is a component",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarksLegend.swift#ToolRowMarksLegend.VerdictEntry.init": "n/a — a memberwise initialiser; the port builds the object literal",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarksLegend.swift#ToolRowMarksLegend.VerdictEntry.meaning": "n/a — the legend's AppKit layout and state; the web's `ToolRowMarksLegend.tsx` is a component",
@@ -98,11 +90,6 @@
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift#SeamTests.testAReadOnlyFileRefusesTheWholeTransaction": "n/a — a page opens no file read-only: a file it may not write is saved as a download",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift#SeamTests.testASnapshotDoesNotMoveWhenTheContentDoes": "n/a — what a parse reads is a Blob, which does not move: a dirty document is materialised into a new one (`currentContent`)",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift#SeamTests.testTheReaderRefusesAReadPastTheEnd": "n/a — there is no ToolContentReader: the worker reads the pane's Blob (BlobByteSource)",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolReadHost.contentSize": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolReadHost.contentVersion": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolReadHost.fileName": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolReadHost.read": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolReadHost.snapshot": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.applyFont": "n/a — the protocol of an AppKit view a tool hosts; ToolContext.patternQuery hands a tool the React controls and `toolPatternAttempts`",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.focus": "n/a — the protocol of an AppKit view a tool hosts; ToolContext.patternQuery hands a tool the React controls and `toolPatternAttempts`",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.onEdited": "n/a — the protocol of an AppKit view a tool hosts; ToolContext.patternQuery hands a tool the React controls and `toolPatternAttempts`",
@@ -114,9 +101,6 @@
     "Packages/ToolModuleKit/Sources/ToolModuleKit/FindPasteboard.swift#*": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/FindPasteboardTests.swift#*": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift#*": "n/a — AppKit view mechanics: one view per row, measured and drawn by hand, with its own selection and its own accessibility. The browser lays out, draws and selects the text of a table itself; what is left of it — a link only from its cell, the folded rows built when opened, and the copy with a tab between cells — is in `ToolDetail.tsx` and `detailCopy.ts`",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.init": "n/a — an object literal",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTableTarget*": "later — the code-analysis client, desktop shell only (G135–G144)",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableBlock.swift#*": "n/a — AppKit view mechanics: a table's heading and the note under it are the table's own markup in `ToolDetail.tsx`",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift#ToolPanelPopover.FlippedClip*": "n/a — AppKit: a clip view that starts at the top; a browser's box scrolls from its top",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoResponder*": "later — the code-analysis client, desktop shell only (G135–G144)",
@@ -140,14 +124,12 @@
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testALongSummaryKeepsThePopoversMargins": "n/a — the popover's margins and its wrapping are the stylesheet's (`.tool-panel-popover`), which markup cannot measure",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testARowCoveredByAPanelSaysNothing": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonComesAfterTheOriginAndAsksTheResponderChain": "n/a — the (i)'s place after the origin is the row's markup (`uefiStructureTool.tsx`, TreeRow), and a click is the row's handler, not a responder chain",
-    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonKeepsItsImageWhenTheStyleIsHandedAgain": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem"
+    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testTheInfoButtonKeepsItsImageWhenTheStyleIsHandedAgain": "n/a — AppKit tooltip and image mechanics; the browser's `title` and the stylesheet's colour have neither problem",
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.color": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.draw": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.font": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element"
   },
   "files": {
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift": "src/tools/zone.ts",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolTransaction.swift": "src/tools/toolTransaction.ts",
-    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolTransactionTests.swift": "src/tools/toolTransaction.test.ts",
-    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ZoneMapTests.swift": "src/tools/zone.test.ts",
-    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ContentChangeTests.swift": "src/tools/contentChange.test.ts",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift": "src/tools/toolModule.ts",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift": "src/tools/toolModule.ts",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift": [
@@ -158,9 +140,7 @@
       "src/state/parkedToolState.ts"
     ],
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift": "src/ui/toolPanel/ToolDetail.tsx",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarks.swift": "src/tools/toolRowMarks.ts",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift": "src/tools/toolRowMarkStyle.ts",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift": "src/tools/toolValueTone.ts",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarksLegend.swift": "src/ui/toolPanel/ToolRowMarksLegend.tsx",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarksLegend+Pane.swift": [
       "src/ui/toolPanel/ToolRowMarksLegend.tsx",
@@ -192,8 +172,6 @@
     ],
     "ToolModuleKit/SearchWrapSigns.swift": "src/state/noticeStore.ts",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift": "src/tools/seam.test.ts",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift": "src/tools/toolAgent.ts",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift": "src/tools/toolDetail.ts",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTableView.swift": "src/ui/toolPanel/ToolDetail.tsx",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift": "src/ui/toolPanel/ToolDetail.tsx",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelPopover.swift": "src/ui/toolPanel/ToolPanelPopover.tsx",
@@ -208,6 +186,7 @@
       "src/ui/theme/theme.css"
     ],
     "Packages/ToolModuleKit/Sources/ToolModuleKit/CodeReadinessDisplay.swift": "src/tools/codeReadinessDisplay.ts",
-    "Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift": "src/tools/toolModule.ts"
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift": "src/tools/toolAgent.ts",
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift": "src/ui/toolPanel/ToolDetail.tsx"
   }
 }

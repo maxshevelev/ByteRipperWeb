@@ -1,0 +1,17 @@
+{
+  "swift": "ByteRipperApp/AnalysisServer",
+  "web": [
+    "src/ui/analysisServer",
+    "desktop/codeAnalysis.cjs"
+  ],
+  "status": "planned",
+  "note": [
+    "The Analysis Server tab: the catalogue of the server as a tree (board, firmware, module), the card of the chosen node, the cloud's click opening it, and a module's code opened in a read-only tab without a dump. Desktop shell only, as the rest of the code-analysis client. The owner's decision (2026-12-23): it comes after stage 10 (G145, after G143), since it reads the catalogue through GhidraRemote.catalog over /ghidra/v1; until then the cloud keeps opening Settings ▸ Code Analysis. src/ui/analysisServer does not exist yet."
+  ],
+  "unported": {
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
+    "ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#*": "later — the Analysis Server tab, after stage 10 (G145)"
+  }
+}

@@ -17,20 +17,20 @@
  * One case for now, on purpose: see `Zone.kind`. A union of string tags rather
  * than a TypeScript `enum`, as the other ported Swift enums here are.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#ZoneKind
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#ZoneKind
  */
 export type ZoneKind = "plain";
 
-/** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone */
+/** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone */
 // Upstream's book carried a page about the zones' one user, the Zone Sketch
 // panel, and the panel's module anchored it. This app does not offer that
 // panel (upstream's debug-only demonstration, an `n/a` in the module map), and
 // an anchor is a promise that the book explains a thing the user can reach —
 // so the shared type carries no anchor of its own.
 export interface Zone {
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone.id */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.id */
   readonly id: string;
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone.name */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.name */
   readonly name: string;
   /**
    * Half-open `[start, end)`, the application's convention throughout: the
@@ -38,7 +38,7 @@ export interface Zone {
    * which claims the bytes between them too, so it orders and nests zones and
    * is never read as the zone's bytes.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone.range
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.range
    */
   readonly start: number;
   readonly end: number;
@@ -49,7 +49,7 @@ export interface Zone {
    * not address order. Disjoint, each inside `[start, end)`. Absent for a zone
    * of one stretch, which is `[start, end)` itself ({@link zoneStretches}).
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone.ranges
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.ranges
    * @upstream-differs a zone of one stretch keeps the shape it had, so the publishers of one range — every one but the ME file rows — say nothing new
    */
   readonly stretches?: readonly ZoneStretch[] | undefined;
@@ -60,7 +60,7 @@ export interface Zone {
    * published today is `plain` and the default keeps a construction site from
    * having to say so.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone.kind
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.kind
    */
   readonly kind?: ZoneKind;
 }
@@ -75,7 +75,7 @@ export interface ZoneStretch {
  * A zone of several stretches, in the owner's order; its `[start, end)` is
  * their span. One stretch is a zone like any other.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone.init
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.init
  */
 export function scatteredZone(id: string, name: string, stretches: readonly ZoneStretch[]): Zone {
   const first = stretches[0];
@@ -99,7 +99,7 @@ export function zoneStretches(zone: Zone): readonly ZoneStretch[] {
  * Where the zone begins for a reader: the first byte of its first stretch in
  * the owner's order — where a reveal or a focus takes the dump.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone.start
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.start
  */
 export function zoneStart(zone: Zone): number {
   return zone.stretches?.[0]?.start ?? zone.start;
@@ -108,7 +108,7 @@ export function zoneStart(zone: Zone): number {
 /**
  * True when the zone is more than one stretch.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone.isScattered
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.isScattered
  */
 export function isScatteredZone(zone: Zone): boolean {
   return (zone.stretches?.length ?? 1) > 1;
@@ -117,25 +117,25 @@ export function isScatteredZone(zone: Zone): boolean {
 /**
  * The stretch `offset` lies in, undefined for a byte between two stretches.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#Zone.stretch
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.stretch
  */
 export function zoneStretchContaining(zone: Zone, offset: number): ZoneStretch | undefined {
   return zoneStretches(zone).find((one) => offset >= one.start && offset < one.end);
 }
 
-/** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#ZoneMap */
+/** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#ZoneMap */
 export interface ZoneMap {
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#ZoneMap.zones */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#ZoneMap.zones */
   readonly zones: readonly Zone[];
   /**
    * The one the panel is looking at, drawn louder than the rest.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#ZoneMap.focus
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#ZoneMap.focus
    */
   readonly focus: string | undefined;
 }
 
-/** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#ZoneMap.empty */
+/** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#ZoneMap.empty */
 export const EMPTY_ZONES: ZoneMap = { zones: [], focus: undefined };
 
 /**
@@ -155,7 +155,7 @@ export const EMPTY_ZONES: ZoneMap = { zones: [], focus: undefined };
  * its span, its stretches keeping the owner's order — so the result is the
  * same whatever order the zones arrived in.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#ZoneMap.normalized
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#ZoneMap.normalized
  */
 export function normalizedZones(map: ZoneMap, contentSize: number): ZoneMap {
   const seen = new Set<string>();
@@ -186,7 +186,7 @@ export function normalizedZones(map: ZoneMap, contentSize: number): ZoneMap {
  * aiming at. By the stretches, not the span: the gap between two chunks of a
  * file is not the file.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/Zone.swift#ZoneMap.zones
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#ZoneMap.zones
  */
 export function zonesContaining(map: ZoneMap, offset: number): Zone[] {
   return map.zones

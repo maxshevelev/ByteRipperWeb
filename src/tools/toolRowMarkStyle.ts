@@ -28,7 +28,7 @@ export type RowMarkTint =
  * The SF Symbol an icon mark is drawn with; nothing for the background and the
  * rail, which are paint.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMark.symbol
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift#ToolRowMark.symbol
  */
 export const ROW_MARK_SYMBOL: Readonly<Record<ToolRowMark, string | undefined>> = {
   protectedIBB: undefined,
@@ -52,7 +52,7 @@ export const ROW_MARK_SYMBOL: Readonly<Record<ToolRowMark, string | undefined>> 
   decoded: "lock.open",
 };
 
-/** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMark.symbol */
+/** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift#ToolRowMark.symbol */
 export const rowMarkSymbol = (mark: ToolRowMark): string | undefined => ROW_MARK_SYMBOL[mark];
 
 /**

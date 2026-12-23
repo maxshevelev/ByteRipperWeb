@@ -6,14 +6,14 @@
  * a reader can usefully make. The code is also the directory the words are
  * read from, so a language and its files cannot drift apart.
  *
- * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#AppLanguage
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/AppLanguage.swift#AppLanguage
  */
 export type AppLanguage = "en" | "ru" | "de" | "uk";
 
 /**
  * Every language the app ships, in the order a list offers them.
  *
- * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#AppLanguage
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/AppLanguage.swift#AppLanguage
  */
 export const APP_LANGUAGES: readonly AppLanguage[] = ["en", "ru", "de", "uk"];
 
@@ -21,7 +21,7 @@ export const APP_LANGUAGES: readonly AppLanguage[] = ["en", "ru", "de", "uk"];
  * The language everything falls back to, word by word: every key exists in it,
  * because the key *is* the English text.
  *
- * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#AppLanguage.fallback
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/AppLanguage.swift#AppLanguage.fallback
  */
 export const FALLBACK_LANGUAGE: AppLanguage = "en";
 
@@ -30,7 +30,7 @@ export const FALLBACK_LANGUAGE: AppLanguage = "en";
  * them in the language the reader is currently *not* reading is a list they
  * have to translate before they can use it.
  *
- * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#AppLanguage.ownName
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/AppLanguage.swift#AppLanguage.ownName
  */
 export function languageOwnName(language: AppLanguage): string {
   switch (language) {
@@ -57,7 +57,7 @@ export const isAppLanguage = (code: string): code is AppLanguage =>
  * bench whose browser is German and whose tools are English is a real
  * arrangement, and so is the reverse, which is why the override exists at all.
  *
- * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#LanguageChoice
+ * @upstream Packages/Localization/Sources/Localization/LanguageChoice.swift#LanguageChoice
  * @upstream-differs upstream's is an enum with a payload and a `storedValue`
  * that spells it; here the choice *is* that spelling, the two raw forms not
  * colliding, so what is written down and what is held are one value
@@ -69,7 +69,7 @@ export type LanguageChoice = "system" | AppLanguage;
  * that turns up there is "follow the browser", which is the state a reader who
  * has never chosen is in.
  *
- * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#LanguageChoice.init
+ * @upstream Packages/Localization/Sources/Localization/LanguageChoice.swift#LanguageChoice.init
  */
 export function storedLanguageChoice(stored: string | undefined | null): LanguageChoice {
   if (stored === undefined || stored === null) return "system";
@@ -84,7 +84,7 @@ export function storedLanguageChoice(stored: string | undefined | null): Languag
  * which of the translations to show. A browser set to a language the app does
  * not have falls back to English rather than to its own next choice.
  *
- * @upstream Packages/Localization/Sources/Localization/AppLanguage.swift#LanguageChoice.resolve
+ * @upstream Packages/Localization/Sources/Localization/LanguageChoice.swift#LanguageChoice.resolve
  */
 export function resolveLanguage(choice: LanguageChoice, preferred: readonly string[]): AppLanguage {
   if (choice !== "system") return choice;

@@ -1,0 +1,53 @@
+{
+  "swift": "Packages/ToolModuleCore",
+  "web": [
+    "src/tools/toolModule.ts",
+    "src/tools/zone.ts",
+    "src/tools/toolTransaction.ts",
+    "src/tools/toolDetail.ts",
+    "src/tools/toolRowMarks.ts",
+    "src/tools/toolValueTone.ts",
+    "src/tools/contentChange.ts",
+    "src/tools/toolAgent.ts",
+    "src/tools/dependencyOutline.ts",
+    "src/state/parkedToolState.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The half of the tool-module seam without AppKit, split out of ToolModuleKit upstream in 56dcd621 with no change of behaviour: the detail table, the dependency outline, the agent's queries, comparisons, edits and locator, the row marks, the transaction, the zones, a value's tone, a field's help, the read host, a picked file, the content change, the session's kept state and the code part's opening. The web ports them in the same files as before; what stayed in ToolModuleKit (the drawing of row marks and tones, ToolAgentAction) is still that module's."
+  ],
+  "files": {
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift": "src/tools/zone.ts",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolTransaction.swift": "src/tools/toolTransaction.ts",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift": "src/tools/toolRowMarks.ts",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolValueTone.swift": "src/tools/toolValueTone.ts",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift": "src/tools/toolAgent.ts",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift": "src/tools/toolDetail.ts",
+    "Packages/ToolModuleCore/Tests/ToolModuleCoreTests/ToolTransactionTests.swift": "src/tools/toolTransaction.test.ts",
+    "Packages/ToolModuleCore/Tests/ToolModuleCoreTests/ZoneMapTests.swift": "src/tools/zone.test.ts",
+    "Packages/ToolModuleCore/Tests/ToolModuleCoreTests/ContentChangeTests.swift": "src/tools/contentChange.test.ts",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift": "src/tools/toolModule.ts",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift": [
+      "src/tools/toolModule.ts",
+      "src/tools/toolAgent.ts"
+    ],
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolSessionState.swift": [
+      "src/tools/toolModule.ts",
+      "src/state/parkedToolState.ts"
+    ],
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolContentChange.swift": "src/tools/contentChange.ts"
+  },
+  "unported": {
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Section.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.init": "n/a — an object literal",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTableTarget*": "later — the code-analysis client, desktop shell only (G135–G144)",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolContentReader*": "n/a — the worker reads the pane's Blob (BlobByteSource)",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolFile.swift#ToolFile*": "n/a — a picked File is read into bytes where it is picked",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.contentSize": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.contentVersion": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.fileName": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.read": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.snapshot": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift#ToolRowMarks.init": "n/a — a memberwise initialiser; the port builds the object literal"
+  }
+}

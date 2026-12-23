@@ -18,7 +18,7 @@ import type { PaneId } from "@/state/workspaceStore";
  * identifier it was running under. The next session under that identifier takes
  * it out again as it starts.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#ToolSessionState
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolSessionState.swift#ToolSessionState
  */
 export type ToolSessionState = object;
 
