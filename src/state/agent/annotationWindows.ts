@@ -117,6 +117,7 @@ export function sharedFrom(
       relatedTo: one.relatedTo,
       site: one.site,
       author: one.author,
+      ...(one.code === undefined ? {} : { code: one.code }),
     });
   }
   const ids = new Set(items.map((one) => one.id));

@@ -107,9 +107,6 @@
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.keyTab": "n/a — one workspace per browser tab (D11): there is no controller of a tab to name",
     "ByteRipperApp/Agent/AgentService.swift#AgentService.socketPath": "n/a — the endpoint is the shell's (desktop/agent-endpoint.cjs)",
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentTableStyle.cell": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
-    "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code*": "later — the code-analysis client, desktop shell only (G142): an annotation on a module's code",
-    "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.code": "later — the code-analysis client, desktop shell only (G142): an annotation on a module's code",
-    "ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.refreshCodeNames": "later — the code-analysis client, desktop shell only (G142): the names of a code annotation",
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.readHost": "later — the code-analysis client, desktop shell only (G143): `AgentDocument`'s, of the AgentDocuments package the code tools share with the analysis server; until then a place's host is `AgentModuleTools.hostFor`",
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.documents": "later — the code-analysis client, desktop shell only (G143): `AgentDocumentSet`'s, of the AgentDocuments package",
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.resolve": "later — the code-analysis client, desktop shell only (G143): `AgentDocumentSet`'s, of the AgentDocuments package; until then the web's tools name a document through `AgentDesk.placeNamed`",
@@ -275,6 +272,7 @@
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.tabSymbol": "n/a — the desktop shell's main process (desktop/tabs.cjs, the tab's glyph, filled while an agent is connected), outside src/, which the anchor check reads; the tab strip draws it",
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.windowDidBecomeKey": "n/a — AppKit dresses a window's tab when it becomes key; the shell's tab strip (desktop/tabs.cjs) draws every tab's glyph and title itself",
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.windowShouldClose": "n/a — the desktop shell's main process (desktop/windows.cjs, an own tab's close), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
-    "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.show": "n/a — the desktop shell's main process (desktop/windows.cjs `openOwn`, the Agent tab beside the dumps), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
+    "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.show": "n/a — the desktop shell's main process (desktop/windows.cjs `openOwn`, the Agent tab beside the dumps), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
+    "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.record": "later — an annotation on a record of the code (G142, 9b); upstream's is later than the port baseline"
   }
 }

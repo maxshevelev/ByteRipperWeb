@@ -45,7 +45,7 @@
     "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.isOpen": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
     "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.toolbar*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
     "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.window*": "n/a — a window of its own, a tab beside the dump's; the web keeps the dock panel (7416d51), which NotesPanel is",
-    "ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.annotateCode": "later — the code-analysis client, desktop shell only (G142)",
-    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
+    "ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
+    "ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.annotateCode": "later — the code-analysis client, desktop shell only (G142, 9b): the code pane's Add Annotation… on a function, an instruction or a record"
   }
 }

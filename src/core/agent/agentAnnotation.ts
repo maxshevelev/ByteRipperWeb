@@ -1,3 +1,5 @@
+import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import { L } from "@/core/localization/localization";
 import type { SessionView } from "@/core/session/sessionView";
 
@@ -130,6 +132,69 @@ export interface AnnotationSite {
 }
 
 /**
+ * A place in a module's code: the annotation is about a function or an instruction, and opens the
+ * module's Code panel there, not its bytes.
+ *
+ * Upstream after the port baseline also lets it be about a record of the code (`Code.record`);
+ * that comes with a later port.
+ *
+ * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code
+ */
+export interface AnnotationCode {
+  /**
+   * The module, by its bytes' SHA-256 in hex — what the analysis is keyed by.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.module
+   */
+  readonly module: string;
+  /** @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.moduleName */
+  readonly moduleName: string;
+  /**
+   * Ghidra's entry address of the function, e.g. `0x4BF`.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.function
+   */
+  readonly function: string;
+  /**
+   * The function's name as the module's analysis has it now: made with the name it had, then
+   * followed through renames (`refreshCodeNames`). The address is the key.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.functionName
+   */
+  readonly functionName: string;
+  /**
+   * An instruction in the function, when the place is one.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.address
+   */
+  readonly address?: string | undefined;
+}
+
+/** @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code */
+export const AnnotationCode = {
+  /**
+   * The place in the code, as a Code panel is opened at it.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.location
+   */
+  location(code: AnnotationCode): CodeLocation {
+    return {
+      function: CodeAddress.fromHex(code.function),
+      address: code.address === undefined ? undefined : CodeAddress.fromHex(code.address),
+    };
+  },
+
+  /**
+   * "CpuPei ▸ FUN_000004bf", "… @ 0x535": what the card says the place is.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.label
+   */
+  label(code: AnnotationCode): string {
+    return `${code.moduleName} ▸ ${code.functionName}${code.address === undefined ? "" : ` @ ${code.address}`}`;
+  },
+};
+
+/**
  * A note about a place in a file — made by an agent (`Design/AGENT_PLAN.md`, "Annotations") or by
  * the person: what the bytes are, or what was found there.
  *
@@ -199,6 +264,15 @@ export interface AgentAnnotation {
    * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Author
    */
   readonly author: "agent" | "person";
+  /**
+   * A place in a module's code: the annotation is about a function or an instruction, and opens
+   * the module's Code panel there, not its bytes. `node` is the module's image node; `range`,
+   * when the module lies in the file's own bytes, the function's or the instruction's bytes there.
+   * Absent from one made before there were any.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.code
+   */
+  readonly code?: AnnotationCode | undefined;
 }
 
 /** The file's name, for the card and for a refusal. */

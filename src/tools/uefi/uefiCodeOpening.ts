@@ -27,8 +27,8 @@ import {
  * matches them, its artifact, and where the part links back to in the dump.
  *
  * One way to it for every route: **Open with Code** in the tree, the double click on an analysed
- * image, the EC image's (i), the module summary's (i) — and, as their stages come, an agent's
- * `open_code` (G143) and a double click on an annotation on code (G142). None of them needs the
+ * image, the EC image's (i), the module summary's (i), a double click on an annotation on code —
+ * and, as its stage comes, an agent's `open_code` (G143). None of them needs the
  * UEFI panel to have scanned the tree first: the node's bytes are hashed here, and the index says
  * which analysis they have.
  *
@@ -117,9 +117,9 @@ export type CodeOpeningNode = ZonedNode &
  * was drawn from — at its recipe's latest revision; otherwise the newest the index has for them.
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.prepare
- * The roots are the panel's — the tree as the UEFI panel holds it, every branch it has read — so
- * every route here goes through an open panel; the agent's `open_code` (G143), which has none, will
- * need them from the firmware worker.
+ * The roots are the tree as the page holds it, every branch read so far: the UEFI panel's, or —
+ * for an annotation on code, which needs no panel open — the pane's tree from the firmware store,
+ * the module's branch read first.
  *
  * @upstream-differs the bytes are read through `read` — the firmware worker holds the tree — and the
  * artifact through `artifact`, the app's; the index is the one the page holds, never read again

@@ -132,6 +132,20 @@ describe("every version kept", () => {
     expect(loadWorkspace(withCode)).toEqual({ ok: true, value: withCode });
     expect(loadWorkspace(written)).toEqual({ ok: true, value: written });
   });
+
+  // An annotation's place in a module's code is an optional field of the annotation, which the app
+  // keeps on its own, not in a workspace or a project: what a workspace says of the annotations —
+  // the panel and the cards chosen in it — is as it was, so the version stays and a workspace or a
+  // project written before reads as it did (`Design/CODE_ANALYSIS_CLIENT.md`, stage 9).
+  // @web-only the done-when of stage 9: no new version for an annotation on code
+  it("reads a workspace written before annotations on code, at the same version", () => {
+    expect(WORKSPACE_VERSION).toBe(2);
+    const before = fixture(2);
+    const read = loadWorkspace(before);
+    expect(read).toEqual({ ok: true, value: version2Sample() });
+    if (!read.ok) return;
+    expect(read.value.notes).toEqual(version2Sample().notes);
+  });
 });
 
 describe("the chain", () => {

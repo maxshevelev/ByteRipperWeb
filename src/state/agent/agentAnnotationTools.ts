@@ -1,5 +1,6 @@
 import {
   type AgentAnnotation,
+  AnnotationCode,
   type AnnotationDecoded,
   type AnnotationFile,
   type AnnotationSite,
@@ -45,16 +46,25 @@ import {
   firmwareFor,
   firmwareNodeAt,
   reachFirmwarePaths,
+  readSpaceBytes,
 } from "@/state/firmwareStore";
 import { recordJump, recordStepFromNotes } from "@/state/navigationStore";
 import { showNotice } from "@/state/noticeStore";
+import { openCodePart } from "@/state/openLinkedPart";
 import { surfaceOf } from "@/state/paneId";
 import { activate, selectPane, sessionOn, toolController } from "@/state/toolController";
 import { beginBlockingWork } from "@/state/toolWork";
 import { uefiPanelLink } from "@/state/uefiPanelLinks";
 import { UEFIPartCodec } from "@/state/uefiPartCodec";
 import { notesPanelIsUp, type PaneId, paneState, workspaceStore } from "@/state/workspaceStore";
+import { codeAnalyses } from "@/tools/codeAnalysisSource";
 import { decodedFromWire, type WireDecoded } from "@/tools/uefi/agent/uefiAgentAnnotations";
+import {
+  codeOpeningCodec,
+  failureText,
+  prepareCodeOpening,
+  UEFICodeOpeningError,
+} from "@/tools/uefi/uefiCodeOpening";
 import type { WireContentMatch } from "@/workers/protocol";
 
 /** The UEFI Structure tool's id, which an annotation's place is shown in. */
@@ -710,6 +720,10 @@ export class AgentAnnotationTools {
     if (annotation.range !== undefined && annotation.range[1] > place.document.size) return;
     if (fromNotes) recordStepFromNotes();
     else recordJump(pane);
+    if (annotation.code !== undefined) {
+      await this.openCode(annotation, pane);
+      return;
+    }
     const match = matchOf(annotation);
     // A file just opened has its tree still to read, and whether the place is a node — and how to
     // open it — is the tree's to say; the block or the section the place is in may sit in
@@ -758,6 +772,78 @@ export class AgentAnnotationTools {
     const range = annotation.range;
     if (range === undefined) return;
     await agentShell.reveal?.(pane, range[0], range[1], range[1] > range[0]);
+  }
+
+  /**
+   * Opens a code annotation's place: the module's Code panel over its dump, at the function or
+   * instruction — what a double-click on its card does. The tree is read first; a module in a
+   * compressed volume may need its branch opened, and the window says so in a modal that can be
+   * cancelled.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.openCode
+   * @upstream-differs the module's bytes are read through the firmware worker and its analysis from
+   * the app's index, as the UEFI panel's Open with Code reads them (`prepareCodeOpening`)
+   */
+  private async openCode(annotation: AgentAnnotation, pane: PaneId): Promise<void> {
+    const code = annotation.code;
+    const id = pathOfText(annotation.node);
+    if (code === undefined || id === undefined) return;
+    let cancelled = false;
+    const work = beginBlockingWork(L("Opening the code…"), () => {
+      cancelled = true;
+    });
+    try {
+      try {
+        await readyFirmware(pane);
+        if (cancelled) return;
+        await reachFirmwarePaths(pane, [id]);
+      } catch {
+        return;
+      }
+      const roots = firmwareFor(pane)?.roots;
+      const node = roots === undefined ? undefined : firmwareNodeAt(roots, id);
+      if (cancelled || roots === undefined || node === undefined) return;
+      const analyses = codeAnalyses();
+      let opening: Awaited<ReturnType<typeof prepareCodeOpening>>;
+      try {
+        opening = await prepareCodeOpening({
+          node,
+          roots,
+          read: (space, range) => readSpaceBytes(pane, space, range),
+          index: analyses.index,
+          artifact: analyses.artifact,
+        });
+      } catch (error) {
+        showNotice("warning", [
+          error instanceof UEFICodeOpeningError
+            ? failureText(error.failure).text
+            : error instanceof Error
+              ? error.message
+              : String(error),
+        ]);
+        return;
+      }
+      if (cancelled) return;
+      if (opening.manifest.module.sha256.hex !== code.module) {
+        showNotice("warning", [
+          failureText("changed").text,
+          L("The note was made on other bytes of this module."),
+        ]);
+        return;
+      }
+      await openCodePart({
+        parent: pane,
+        name: opening.partName,
+        source: opening.source,
+        manifest: opening.manifest,
+        artifact: opening.artifact,
+        codec: codeOpeningCodec(opening),
+        dependencies: opening.dependencies,
+        location: AnnotationCode.location(code),
+      });
+    } finally {
+      work.finish();
+    }
   }
 
   // MARK: - annotations
@@ -851,6 +937,17 @@ export class AgentAnnotationTools {
       };
     }
     if (annotation.site !== undefined) entry.label = annotation.site.label;
+    const code = annotation.code;
+    if (code !== undefined) {
+      const described: { [key: string]: Json } = {
+        module: code.moduleName,
+        sha256: code.module,
+        function: code.functionName,
+        entry: code.function,
+      };
+      if (code.address !== undefined) described.address = code.address;
+      entry.code = described;
+    }
     if (annotation.note !== "") entry.note = annotation.note;
     if (annotation.author === "person") entry.author = "person";
     if (annotation.relatedTo.length > 0) entry.related_to = [...annotation.relatedTo];

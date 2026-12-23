@@ -2530,3 +2530,8 @@
 "The review does not say what this field holds." = "Die Analyse gibt nicht an, was dieses Feld enthält.";
 "Writes" = "Schreibt";
 "Reads" = "Liest";
+
+/* M14 9a (G142): an annotation on code — its card, its place opened in the Code panel (desktop shell); copied word for word from upstream. */
+"Open the code here" = "Den Code an dieser Stelle öffnen";
+"Opening the code…" = "Code wird geöffnet…";
+"The note was made on other bytes of this module." = "Die Anmerkung wurde zu anderen Bytes dieses Moduls angelegt.";

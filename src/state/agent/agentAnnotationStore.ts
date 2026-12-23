@@ -1,5 +1,6 @@
 import {
   type AgentAnnotation,
+  type AnnotationCode,
   type AnnotationDecoded,
   type AnnotationSite,
   type DrawnAnnotation,
@@ -7,6 +8,7 @@ import {
   sameFile,
 } from "@/core/agent/agentAnnotation";
 import { arranged, inCardOrder } from "@/core/agent/annotationOrder";
+import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
 import type { SessionView } from "@/core/session/sessionView";
 import { inDesktopShell } from "@/platform/desktop/desktopFiles";
 import { desktopOwnWindows, ownWindowKind } from "@/platform/desktop/desktopWindows";
@@ -28,6 +30,7 @@ import {
   syncNotesPanel,
   workspaceStore,
 } from "@/state/workspaceStore";
+import { codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
 
 /**
  * The annotations, for the whole app and — once `restoreAnnotations` has run — from one visit to
@@ -656,6 +659,8 @@ export interface StoredAnnotations {
     readonly relatedTo: readonly string[];
     readonly site: AnnotationSite | undefined;
     readonly author: "agent" | "person";
+    /** A place in a module's code; absent from what was kept before there were any. */
+    readonly code?: AnnotationCode | undefined;
   }[];
   readonly order: readonly string[];
   readonly fresh: readonly string[];
@@ -697,6 +702,7 @@ export function annotationsToStore(
             relatedTo: one.relatedTo,
             site: one.site,
             author: one.author,
+            ...(one.code === undefined ? {} : { code: one.code }),
           },
         ]
       : []
@@ -747,6 +753,7 @@ async function readKept(): Promise<void> {
       relatedTo: one.relatedTo,
       site: one.site,
       author: one.author,
+      ...(one.code === undefined ? {} : { code: one.code }),
     }));
     agentAnnotationStore.update((state) => {
       const { added, renamed, nextId } = mergedKept(state.items, items, kept.nextId);
@@ -772,6 +779,7 @@ async function readKept(): Promise<void> {
     });
   }
   keeping = true;
+  refreshCodeNames();
   // What came of putting the two together — a kept card given a new id — is written at once.
   scheduleSave();
   // What was opened before the last visit's handles were read is written with them.
@@ -849,3 +857,75 @@ onHandlesChange(() => {
     void storage?.put(HANDLES_KEY, [...keptHandles()]).catch(() => undefined);
   }
 });
+
+// MARK: - Code annotations follow renames
+
+/** Whether the names follow the store's changes: from the first time there is a code annotation. */
+let followingCodeNames = false;
+/** The latest asking: an earlier one still under way gives its answer to nobody. */
+let codeNamesAsked = 0;
+
+/**
+ * Names each code annotation's function as the newest analysis of its module does now, found by
+ * the function's address: a name kept from when the note was made goes stale with the first
+ * rename. Starts following the store the first time there is a code annotation; the title, the
+ * person's words, is never touched.
+ *
+ * @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.refreshCodeNames
+ * @upstream-differs the store is followed through the app's index of it (`observeCodeAnalyses`),
+ * which the change feed refreshes, where upstream watches the store's folder; the module's newest
+ * analysis is the index's, its artifact read over IPC
+ */
+export function refreshCodeNames(): void {
+  const modules = new Set(
+    agentAnnotationStore
+      .getSnapshot()
+      .items.flatMap((one) => (one.code === undefined ? [] : [one.code.module]))
+  );
+  if (modules.size === 0) return;
+  if (!followingCodeNames) {
+    followingCodeNames = true;
+    observeCodeAnalyses(refreshCodeNames);
+  }
+  const asked = ++codeNamesAsked;
+  const analyses = codeAnalyses();
+  void (async () => {
+    const names = new Map<string, Map<bigint, string>>();
+    for (const module of modules) {
+      const manifest = analyses.index.newest(module);
+      if (manifest === undefined) continue;
+      let functions: readonly {
+        readonly entry: { readonly value: bigint };
+        readonly name: string;
+      }[];
+      try {
+        functions = (await analyses.artifact(manifest)).functions;
+      } catch {
+        continue;
+      }
+      const byEntry = new Map<bigint, string>();
+      for (const fn of functions)
+        if (!byEntry.has(fn.entry.value)) byEntry.set(fn.entry.value, fn.name);
+      names.set(module, byEntry);
+    }
+    if (asked !== codeNamesAsked) return;
+    applyCodeNames(names);
+  })();
+}
+
+/** @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.applyCodeNames */
+function applyCodeNames(names: ReadonlyMap<string, ReadonlyMap<bigint, string>>): void {
+  agentAnnotationStore.update((state) => {
+    let renamed = false;
+    const items = state.items.map((one) => {
+      const code = one.code;
+      if (code === undefined) return one;
+      const entry = CodeAddress.fromHex(code.function);
+      const name = entry === undefined ? undefined : names.get(code.module)?.get(entry.value);
+      if (name === undefined || name === code.functionName) return one;
+      renamed = true;
+      return { ...one, code: { ...code, functionName: name } };
+    });
+    return renamed ? { ...state, items } : state;
+  });
+}

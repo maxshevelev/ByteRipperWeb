@@ -2529,3 +2529,8 @@
 "The review does not say what this field holds." = "Призначення цього поля в розборі не вказано.";
 "Writes" = "Запис";
 "Reads" = "Читання";
+
+/* M14 9a (G142): an annotation on code — its card, its place opened in the Code panel (desktop shell); copied word for word from upstream. */
+"Open the code here" = "Відкрити код у цьому місці";
+"Opening the code…" = "Відкриття коду…";
+"The note was made on other bytes of this module." = "Нотатку зроблено для інших байтів цього модуля.";
