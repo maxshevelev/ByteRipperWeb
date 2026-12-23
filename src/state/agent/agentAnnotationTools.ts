@@ -20,6 +20,9 @@ import {
   READ_ONLY,
 } from "@/core/agent/agentTool";
 import { isObject, type Json } from "@/core/agent/json";
+import { artifactIndices, type CodeLocation } from "@/core/codeAnalysis/codeLocation";
+import type { CodeModel } from "@/core/codeAnalysis/codeModel";
+import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { halfOpenHexText, hexNumber } from "@/core/hexText/hexText";
 import { L } from "@/core/localization/localization";
 import { LenovoDMIBlockCodec } from "@/firmware/lenovoDmi/lenovoDmiValue";
@@ -28,6 +31,7 @@ import {
   allAnnotations,
   claimAnnotationId,
   fileIdentityOf,
+  refreshCodeNames,
   removeAnnotations,
 } from "@/state/agent/agentAnnotationStore";
 import {
@@ -46,6 +50,7 @@ import {
   firmwareFor,
   firmwareNodeAt,
   reachFirmwarePaths,
+  readCodeImageNode,
   readSpaceBytes,
 } from "@/state/firmwareStore";
 import { recordJump, recordStepFromNotes } from "@/state/navigationStore";
@@ -60,6 +65,7 @@ import { notesPanelIsUp, type PaneId, paneState, workspaceStore } from "@/state/
 import { codeAnalyses } from "@/tools/codeAnalysisSource";
 import { decodedFromWire, type WireDecoded } from "@/tools/uefi/agent/uefiAgentAnnotations";
 import {
+  codeImageModule,
   codeOpeningCodec,
   failureText,
   prepareCodeOpening,
@@ -148,6 +154,128 @@ export class AgentAnnotationTools {
       "person"
     );
     return true;
+  }
+
+  /**
+   * The person's note on a place in the code of the Code panel `pane` — its right-click ▸ Add
+   * Annotation… on a function or an instruction: placed as the agent's `function`/`address` form
+   * places one, in the dump the panel was opened over. The new annotation's id.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.addNote
+   * @upstream-differs the panel's reading — its analysis and the model over the module's bytes — is
+   * handed over by the code pane that asks, where upstream's `AgentCodeTools` (G143) reads it
+   */
+  // help: panel.code.annotate
+  async addCodeNote(
+    title: string,
+    note: string,
+    location: CodeLocation,
+    pane: PaneId,
+    reading: { readonly manifest: AnalysisManifest; readonly model: CodeModel }
+  ): Promise<string> {
+    const place = this.desk.placeOf(pane);
+    if (place === undefined) throw new AgentToolError("The document is not open.");
+    const answer = await this.annotateCode(place, reading, location, title, note, [], "person");
+    return isObject(answer) && typeof answer.id === "string" ? answer.id : "";
+  }
+
+  /**
+   * A note on a place in a module's code. It belongs to the dump the module is in — kept with it,
+   * drawn over the function's bytes when they are the file's own — and is opened as the person
+   * reads code: in the Code panel, at the place.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.annotateCode
+   * @upstream-differs the place is given, the agent's `function` and `address` being read with
+   * `AgentCodeTools` (G143); the module's image is looked for in the dump's tree in the worker that
+   * holds it
+   */
+  private async annotateCode(
+    named: AgentPlace,
+    reading: { readonly manifest: AnalysisManifest; readonly model: CodeModel },
+    location: CodeLocation,
+    title: string,
+    note: string,
+    related: readonly string[],
+    author: "agent" | "person"
+  ): Promise<Json> {
+    // The dump: the one a Code panel was opened over.
+    let dump = named.onScreenOrBackground();
+    for (let origin = paneState(dump)?.origin; origin?.parent !== undefined; ) {
+      dump = origin.parent;
+      origin = paneState(dump)?.origin;
+    }
+    const place = this.desk.placeOf(dump);
+    const held = paneState(dump);
+    if (place === undefined || held === undefined || held.origin !== undefined) {
+      throw new AgentToolError(`The dump ${named.named} was opened from is no longer open.`);
+    }
+    const { manifest, model } = reading;
+    const found = artifactIndices(model.artifact, location);
+    const index = found.function;
+    const fn = index === undefined ? undefined : model.functions[index];
+    if (index === undefined || fn === undefined) {
+      throw new AgentToolError("That place is in no function.");
+    }
+    const noted: AnnotationCode = {
+      module: manifest.module.sha256.hex,
+      moduleName: manifest.module.name,
+      function: fn.entry.description,
+      functionName: fn.name,
+      ...(location.address === undefined ? {} : { address: location.address.description }),
+    };
+
+    // The module's node in the dump, and where its bytes are there.
+    const nodeId = await readCodeImageNode(dump, codeImageModule(manifest), held.file.name);
+    if (nodeId === undefined) {
+      throw new AgentToolError(
+        `The module of ${named.named} was not found in ${place.named}'s tree.`
+      );
+    }
+    const nodeText = nodeId.join(".");
+    await reachFirmwarePaths(dump, [nodeId]);
+    const roots = firmwareFor(dump)?.roots;
+    const node = roots === undefined ? undefined : firmwareNodeAt(roots, nodeId);
+    let range: readonly [number, number] | undefined;
+    if (node !== undefined && node.space.length === 0) {
+      const inModule =
+        (found.line === undefined ? undefined : model.moduleRangeOfLine(found.line)) ??
+        model.moduleRangeOfFunction(index);
+      if (inModule !== undefined) {
+        range = [node.body[0] + inModule.start, node.body[0] + inModule.end];
+      }
+    }
+
+    let file: AnnotationFile;
+    if (held.untitled) {
+      file = { kind: "document", document: new WeakRef(held.document), name: held.name };
+    } else {
+      const identity = fileIdentityOf(dump) as FileIdentity;
+      const entry = this.desk.background.entryOf(dump);
+      file = {
+        kind: "disk",
+        identity: entry === undefined ? identity : { ...identity, path: entry.path },
+      };
+    }
+    const site =
+      file.kind === "disk"
+        ? await this.ask(place, { ask: "site", node: nodeText }).then(siteFrom, () => undefined)
+        : undefined;
+    const annotation: AgentAnnotation = {
+      id: claimAnnotationId(),
+      file,
+      range,
+      node: nodeText,
+      title,
+      note,
+      decoded: undefined,
+      relatedTo: related,
+      site,
+      author,
+      code: noted,
+    };
+    addAnnotation(annotation, notesPanelIsUp(workspaceStore.getSnapshot()));
+    refreshCodeNames();
+    return this.describe(annotation);
   }
 
   // MARK: - annotate

@@ -236,8 +236,7 @@
     "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreen": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Window/MainViewController)",
     "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.currentCodeScreen": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Window/MainViewController)",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevision": "n/a — the revision a later reading replaced, which the New marks compare with, is worked out in redrawCodeScreen (CodeScreenView.tsx), where the pane that has it makes the redraw, and held by nothing",
-    "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevisionChange": "n/a — the revision a later reading replaced, which the New marks compare with, is worked out in redrawCodeScreen (CodeScreenView.tsx), where the pane that has it makes the redraw, and held by nothing",
-    "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.applyCodeNotes": "later — annotations on code (G142, 9b): the code pane's own marks of the notes on its module"
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.pendingCodeRevisionChange": "n/a — the revision a later reading replaced, which the New marks compare with, is worked out in redrawCodeScreen (CodeScreenView.tsx), where the pane that has it makes the redraw, and held by nothing"
   },
   "files": {
     "ByteRipperApp/Window/MainViewController.swift": "src/ui/shell/AppShell.tsx",

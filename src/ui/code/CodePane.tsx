@@ -101,8 +101,10 @@ import {
   keepOnlyOpenWay,
   keptNavigatorWidth,
 } from "@/ui/code/codeNavigatorSettings";
+import { CodeNote } from "@/ui/code/codeNote";
 import {
   type CodeFlash,
+  type CodeNoteChoice,
   CodePaneController,
   type CodePress,
   type CRange,
@@ -124,6 +126,7 @@ import { rowsToDraw, useScrollWindow, useTopRowKept } from "@/ui/code/scrollWind
 import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
 import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
+import type { MenuEntry } from "@/ui/shell/menuModel";
 import { usePointerDrag } from "@/ui/shell/pointerDrag";
 import { CodeBadgeIcon } from "@/ui/toolPanel/RowMarkIcon";
 import { ToolPanelOriginBadge } from "@/ui/toolPanel/ToolPanelOriginBadge";
@@ -1256,6 +1259,26 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
           weight: bold || controller.functionIsNew(row.index) ? "bold" : undefined,
           badge: controller.functionIsNew(row.index) ? L("New") : undefined,
         };
+        // The annotations' mark after the name, and their titles in the hover.
+        // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Lists.swift#CodePaneView.mark
+        const notes = controller.notesOnFunction(row.index);
+        const first = notes[0];
+        if (first !== undefined) {
+          cell = {
+            ...cell,
+            text: (
+              <>
+                {cell.text}
+                <span className="code-token" data-kind={CodeNote.kind(first)}>
+                  {"  ◆"}
+                </span>
+              </>
+            ),
+          };
+          title = [title, ...notes.map(CodeNote.heading)]
+            .filter((each) => each !== undefined)
+            .join("\n");
+        }
         address = model.displayAddress(fn.entry);
         break;
       }
@@ -1365,6 +1388,8 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
                   else controller.showOnlyWay(at);
                 },
               },
+          { kind: "separator" },
+          ...noteEntries(menu),
         ]);
       },
     });
@@ -1964,6 +1989,10 @@ function CodeCText({
     [shown, controller]
   );
   const starts = useMemo(() => lineStarts(text), [text]);
+  // The annotations heading the C are no lines of the function's own: the line kept for the top
+  // is counted from past them.
+  // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.cLineStart
+  const headLines = shown.kind === "code" ? lineOf(starts, shown.shift ?? 0) : 0;
   // The reflow is the text's; only the rows are laid out again for another width, and only while
   // a comment hangs.
   const reflow = useMemo(() => cReflow(controller, shown), [controller, shown]);
@@ -2097,15 +2126,17 @@ function CodeCText({
   // code the row at the top is on. Kept and put back by the C's line, as upstream keeps it, so a
   // place in a line a comment joins to the one before comes back at the row that line starts in —
   // the paragraph's first, a row or so above where it was left.
-  const topRows = useRef({ rowStarts, starts, lineHeight });
-  topRows.current = { rowStarts, starts, lineHeight };
+  const topRows = useRef({ rowStarts, starts, lineHeight, headLines });
+  topRows.current = { rowStarts, starts, lineHeight, headLines };
   useEffect(() => {
+    // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.currentTopLine
     controller.readTopLine = () => {
       const element = scroller.current;
       if (element === null) return undefined;
       const now = topRows.current;
       const row = Math.floor(element.scrollTop / now.lineHeight);
-      return lineOf(now.starts, now.rowStarts[row] ?? now.rowStarts.at(-1) ?? 0);
+      const line = lineOf(now.starts, now.rowStarts[row] ?? now.rowStarts.at(-1) ?? 0);
+      return Math.max(0, line - now.headLines);
     };
     return () => {
       controller.readTopLine = undefined;
@@ -2118,8 +2149,9 @@ function CodeCText({
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element === null) return;
+    // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.scrollC
     const line = controller.topLineOfShownFunction ?? 0;
-    const at = starts[line];
+    const at = starts[line + headLines];
     element.scrollTop =
       line === 0 ? 0 : (at === undefined ? rows.length : rowOf(rows, at)) * lineHeight;
     setScrollTop(element.scrollTop);
@@ -2727,6 +2759,13 @@ function CodeListing({
                 if (controller.clickListing(undefined, isJump(event), row.global)) return;
                 move(index);
               }}
+              // An instruction's notes, and a note to add on it.
+              // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.menuNeedsUpdate
+              onContextMenu={(event) => {
+                const menu = controller.listingMenu(index);
+                if (menu === undefined) return;
+                openContextMenu(event, noteEntries(menu));
+              }}
             >
               <Segments
                 segments={lineSegments(row.text, 0, row.text.length, row.tokens as CodeToken[], [
@@ -2753,6 +2792,25 @@ function CodeListing({
       </div>
     </div>
   );
+}
+
+/**
+ * A row's Open Annotation “title” for each note on its place, then Add Annotation….
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.fill
+ */
+function noteEntries(menu: {
+  readonly notes: readonly CodeNoteChoice[];
+  readonly annotate?: (() => void) | undefined;
+}): MenuEntry[] {
+  const entries: MenuEntry[] = menu.notes.map((note) => ({
+    label: L("Open Annotation “%1$@”", note.title),
+    onSelect: note.open,
+  }));
+  const annotate = menu.annotate;
+  // help: panel.code.annotate
+  if (annotate !== undefined) entries.push({ label: L("Add Annotation…"), onSelect: annotate });
+  return entries;
 }
 
 /** Where a press in the code went down, and what of the C was selected then. */

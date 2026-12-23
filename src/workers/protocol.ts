@@ -768,10 +768,34 @@ export interface FirmwareCodeDependenciesResponse {
   readonly dependencies?: DependencyOutline | undefined;
 }
 
+/**
+ * The image node of the module an analysis was made from, looked for in the tree: where an
+ * annotation the person makes on a Code panel's code is kept in the dump the panel was opened
+ * over.
+ *
+ * @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.imageNode
+ * @upstream-differs a question to the worker that holds the tree, upstream's tree being in-process
+ */
+export interface FirmwareCodeImageNodeRequest {
+  readonly kind: "firmwareCodeImageNode";
+  readonly id: JobId;
+  readonly module: CodeImageModule;
+  /** The name of the file the tree is of: a source node is a hint only for its own document. */
+  readonly fileName: string;
+}
+
+export interface FirmwareCodeImageNodeResponse {
+  readonly kind: "firmwareCodeImageNode";
+  readonly id: JobId;
+  /** Nothing where the tree has no such module. */
+  readonly node?: readonly number[] | undefined;
+}
+
 export type FirmwareWorkerRequest =
   | AgentUefiRequest
   | FirmwareHeldBytesRequest
   | FirmwareCodeDependenciesRequest
+  | FirmwareCodeImageNodeRequest
   | FirmwareOpenRequest
   | SpeakLanguageRequest
   | FirmwareDetailRequest
@@ -1292,6 +1316,7 @@ export type FirmwareWorkerResponse =
   | AgentUefiResponse
   | FirmwareHeldBytesResponse
   | FirmwareCodeDependenciesResponse
+  | FirmwareCodeImageNodeResponse
   | FitEditResponse
   | FitReportResponse
   | FirmwareRootsResponse

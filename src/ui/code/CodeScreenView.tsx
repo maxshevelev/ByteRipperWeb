@@ -1,12 +1,17 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { AnnotationCode } from "@/core/agent/agentAnnotation";
 import { analysisLoadProblem } from "@/core/codeAnalysis/codeAnalysisShell";
 import { CodeAddress, type CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import { CodeModel, type ModuleRange } from "@/core/codeAnalysis/codeModel";
 import type { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 import { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
 import { L } from "@/core/localization/localization";
 import type { CodeScreenState } from "@/core/workspace/workspace";
 import { ECRuntimeLayout } from "@/firmware/ecRuntimeData/ecRuntimeData";
+import { agentAnnotationStore, allAnnotations } from "@/state/agent/agentAnnotationStore";
+import { agentService } from "@/state/agent/agentService";
+import { revealAnnotationCards } from "@/state/agent/annotationWindows";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   type CodeScreen,
@@ -20,14 +25,24 @@ import {
 } from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
 import { readCodeDependencies } from "@/state/firmwareStore";
+import { showNotesLeaving } from "@/state/navigationStore";
+import { askNote } from "@/state/noteFormStore";
 import { showWrapNotice } from "@/state/noticeStore";
 import { setSearchedCode } from "@/state/searchStore";
-import { type PaneId, paneState, setPaneCode, surfaceOf } from "@/state/workspaceStore";
+import { recordUsage } from "@/state/usageStatistics";
+import {
+  type PaneId,
+  paneState,
+  reportAlert,
+  setPaneCode,
+  surfaceOf,
+} from "@/state/workspaceStore";
 import { publishZones } from "@/state/zoneStore";
 import { codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { codeImageModule } from "@/tools/uefi/uefiCodeOpening";
 import { CodePane } from "@/ui/code/CodePane";
 import { keptFunctionOrder, keptOnlyOpenWay } from "@/ui/code/codeNavigatorSettings";
+import type { CodeNote } from "@/ui/code/codeNote";
 import {
   type CodeHistory,
   CodePaneController,
@@ -106,6 +121,13 @@ export function paneFor(
     { order: keptFunctionOrder(), onlyOpenWay: keptOnlyOpenWay() }
   );
   made = pane;
+  // A note on the code is the person's as one on the dump is: the same form, the same panel.
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  pane.onAnnotate = (location, name) => annotateCode(seams.pane, pane, location, name);
+  pane.onOpenNote = (id) => {
+    showNotesLeaving(seams.pane);
+    revealAnnotationCards([id]);
+  };
   // A step through a name's occurrences that went round shows the plate a wrapped search shows.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
   pane.onWrapOccurrences = (forward) => showWrapNotice(forward ? "forward" : "backward");
@@ -116,6 +138,9 @@ export function paneFor(
   joinScreen(screen, pane);
   pane.setNewMarks(screen.newMarks ?? []);
   pane.restoreComparisons(screen.comparisons ?? new Map(), screen.newMarks);
+  // The annotations on the module's code, shown at their places.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
+  applyCodeNotes(pane);
   pane.present(screen.kept);
   // The module's description, read after the pane is drawn; a screen opened afresh opens on it.
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
@@ -137,6 +162,77 @@ export function paneFor(
     readDependencies(pane, screen, seams.pane, parent);
   }
   return pane;
+}
+
+/**
+ * Hands the code pane the annotations on its module's code, from whatever dump they were made on:
+ * a note is about the code, and the same module's code is the same wherever it is.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.applyCodeNotes
+ * @upstream-differs one pane at a time, each listening for itself: the web's panes are not held in
+ * one list the tab walks
+ */
+export function applyCodeNotes(pane: CodePaneController): void {
+  const module = pane.manifest.module.sha256.hex;
+  pane.setNotes(
+    allAnnotations().flatMap((annotation): CodeNote[] => {
+      const code = annotation.code;
+      if (code === undefined || code.module !== module) return [];
+      return [
+        {
+          id: annotation.id,
+          title: annotation.title,
+          note: annotation.note,
+          location: AnnotationCode.location(code),
+          byPerson: annotation.author === "person",
+        },
+      ];
+    })
+  );
+}
+
+/**
+ * The code pane's Add Annotation…: asks for a title and a note — the place's name suggested — and
+ * puts them on the place in the code, in the dump the panel was opened over; the Annotations panel
+ * then comes up.
+ *
+ * @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.annotateCode
+ */
+// help: panel.code.annotate
+function annotateCode(
+  pane: PaneId,
+  controller: CodePaneController,
+  location: CodeLocation,
+  name: string
+): void {
+  // The words upstream's, the window the panel it is here, as the dump's form says.
+  askNote({
+    message: L("Add Annotation"),
+    information: L(
+      "The annotation is shown beside the code and listed in the Annotations panel. A double-click on it opens the code here."
+    ),
+    button: L("Add"),
+    title: name,
+    note: "",
+    done: (title, note) =>
+      void agentService.annotationTools
+        .addCodeNote(title, note, location, pane, {
+          manifest: controller.manifest,
+          model: controller.model,
+        })
+        .then(
+          () => {
+            recordUsage({ kind: "noteAction", action: "add" });
+            showNotesLeaving(pane);
+          },
+          () =>
+            reportAlert(
+              L("Could not add the annotation"),
+              L("The module of this code was not found in the dump it was opened over."),
+              "problem"
+            )
+        ),
+  });
 }
 
 /**
@@ -462,8 +558,7 @@ const isTabPane = (pane: PaneId): boolean => pane === "a" || pane === "b";
  *
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.replaceCodeScreen
- * @upstream-differs the notes on the code are G142's; the revision replaced is worked out here
- * and held by nothing (`pendingCodeRevision`): the redraw is made in the pane that has it
+ * @upstream-differs the revision replaced is worked out here and held by nothing (`pendingCodeRevision`): the redraw is made in the pane that has it
  */
 function redrawCodeScreen(
   pane: PaneId,
@@ -513,6 +608,9 @@ function redrawCodeScreen(
   controller.present(next.kept);
   controller.focusSelectedFunction();
   controller.adoptHistory(history);
+  // The notes are placed again in the new reading's functions.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
+  applyCodeNotes(controller);
 }
 
 /**
@@ -628,6 +726,15 @@ export function CodeScreenView({
       current = false;
     };
   }, [controller, read, size, screen, pane, origin, onSelectRange, onPointBytes, onRevealRange]);
+
+  // An annotation on code changed: the panel shows it, as upstream's window does on the agent
+  // service's news.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.applyCodeNotes
+  useEffect(() => {
+    if (controller === undefined) return;
+    applyCodeNotes(controller);
+    return agentAnnotationStore.subscribe(() => applyCodeNotes(controller));
+  }, [controller]);
 
   // The panel shown on a function marks it as the dump's zone, with no click.
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open

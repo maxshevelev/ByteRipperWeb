@@ -344,6 +344,11 @@ function ensureWorker(pane: PaneId): PaneWorker {
       dependencyAsks.delete(response.id);
       return;
     }
+    if (response.kind === "firmwareCodeImageNode") {
+      imageNodeAsks.get(response.id)?.resolve(response.node);
+      imageNodeAsks.delete(response.id);
+      return;
+    }
     if (response.kind === "firmwareHeldBytes") {
       heldBytesKnown[pane] = response.bytes;
       heldBytesAsks.get(response.id)?.(response.bytes);
@@ -2187,6 +2192,40 @@ function settleDependencyAsks(pane: PaneId): void {
     dependencyAsks.delete(id);
     ask.resolve(undefined);
   }
+  for (const [id, ask] of imageNodeAsks) {
+    if (ask.pane !== pane) continue;
+    imageNodeAsks.delete(id);
+    ask.resolve(undefined);
+  }
+}
+
+/** The image-node asks under way, by id, with the pane whose worker was asked. */
+const imageNodeAsks = new Map<
+  number,
+  { readonly pane: PaneId; readonly resolve: (node: readonly number[] | undefined) => void }
+>();
+
+/**
+ * The image node in the pane's tree whose bytes are the module `module` was made from, once the
+ * tree is ready; nothing where the pane's bytes are no UEFI image or the tree has no such module.
+ *
+ * @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.imageNode
+ * @upstream-differs asked of the worker that holds the tree
+ */
+export async function readCodeImageNode(
+  pane: PaneId,
+  module: CodeImageModule,
+  fileName: string
+): Promise<readonly number[] | undefined> {
+  if (!(await firmwareReady(pane))) return undefined;
+  const held = workers[pane];
+  if (held === undefined) return undefined;
+  dependencyAskId += 1;
+  const id = dependencyAskId;
+  return new Promise<readonly number[] | undefined>((resolve) => {
+    imageNodeAsks.set(id, { pane, resolve });
+    held.worker.postMessage({ kind: "firmwareCodeImageNode", id, module, fileName });
+  });
 }
 
 /**

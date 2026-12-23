@@ -2534,3 +2534,7 @@
 "Open the code here" = "Открыть код в этом месте";
 "Opening the code…" = "Открытие кода…";
 "The note was made on other bytes of this module." = "Заметка сделана для других байтов этого модуля.";
+
+/* M14 9b (G142): the code pane's Add Annotation… (desktop shell); copied from upstream, its Annotations window the panel here as in the dump's form. */
+"The annotation is shown beside the code and listed in the Annotations panel. A double-click on it opens the code here." = "Заметка показывается рядом с кодом и в панели «Заметки». Двойной клик по ней открывает код в этом месте.";
+"The module of this code was not found in the dump it was opened over." = "Модуль этого кода не найден в дампе, над которым открыта панель.";

@@ -1256,6 +1256,18 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         return;
       }
 
+      // The module's image in the tree: where an annotation on the code of a Code panel opened
+      // over this dump is kept.
+      // @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.imageNode
+      case "firmwareCodeImageNode": {
+        const node =
+          reader === undefined
+            ? undefined
+            : imageNode(request.module, agentTreeHere(reader, []), request.fileName);
+        post({ kind: "firmwareCodeImageNode", id: request.id, node });
+        return;
+      }
+
       // A question an agent asked of the tree, answered here where the tree is and in English
       // (`Design/PORT_AGENT.md`).
       case "agentUefi": {

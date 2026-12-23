@@ -639,8 +639,9 @@ describe("Show Usages", () => {
   });
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodeNavigationTests.testEveryRowOfTheCodeListHasTheSameCommands
-  // @upstream-differs no Add Annotation… yet (G142)
-  it("offers Copy Name and Show Usages on every row of the code list but a heading", () => {
+  // @upstream-differs a record's row offers no Add Annotation…: an annotation on a record of the
+  // code is later than the port baseline upstream
+  it("offers Copy Name, Show Usages and a function's Add Annotation… on every row but a heading", () => {
     const artifact = CodeArtifact.fromData(
       encodeUtf8(
         JSON.stringify({
@@ -697,6 +698,7 @@ describe("Show Usages", () => {
       ),
     ];
     const view = pane(artifact);
+    view.onAnnotate = () => undefined;
     view.indexNowForTests(CodeNodes.make(nodes, new Set(), []));
     for (const kind of ["type", "peripheral", "variable", "constant"] as const) {
       if (!view.state.isKindExpanded(kind)) view.state.toggleKindExpanded(kind);
@@ -712,6 +714,7 @@ describe("Show Usages", () => {
         continue;
       }
       expect(menu?.usages).toBeTypeOf("function");
+      expect(menu?.annotate === undefined).toBe(item.kind === "node");
       if (item.kind === "node") seen.add(item.index);
       else functions += 1;
     }
@@ -939,7 +942,8 @@ describe("the module's other code", () => {
 
 describe("a definition from the code index", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodeNavigationTests.testATablesNamesLeadWhereAFunctionsDo
-  // @upstream-differs no annotations yet (G142): the part that heads a record's C with one is left;
+  // @upstream-differs no annotation on a record yet, upstream's being later than the port baseline:
+  // the part that heads a record's C with one is left;
   // the usage marks, the popover's foot order and the row menus are the components', tested there
   it("leads a table's names where a function's do", () => {
     const artifact = CodeArtifact.fromData(

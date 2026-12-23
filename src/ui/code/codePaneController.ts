@@ -81,6 +81,7 @@ import {
   functionMark,
   type NavigatorMarkSpec,
 } from "@/ui/code/codeNavigatorMarks";
+import { CodeNote } from "@/ui/code/codeNote";
 import {
   type CodeList,
   CodeReaderState,
@@ -276,8 +277,20 @@ export type CodeFlash =
  * The C as the pane shows it: the function's code and its tokens, or the words that stand in for
  * code there is not.
  */
+/** An Open Annotation “title” item of a row's menu. */
+export interface CodeNoteChoice {
+  readonly title: string;
+  readonly open: () => void;
+}
+
 export type CText =
-  | { readonly kind: "code"; readonly text: string; readonly tokens: readonly CodeToken[] }
+  | {
+      readonly kind: "code";
+      readonly text: string;
+      readonly tokens: readonly CodeToken[];
+      /** Where the place's own C begins: past the annotations heading a function's. */
+      readonly shift?: number | undefined;
+    }
   | { readonly kind: "message"; readonly text: string };
 
 /** A row of the listing: its instruction's place in the whole listing, its text and tokens. */
@@ -703,6 +716,29 @@ export class CodePaneController {
   private flashes = 0;
   /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.topLines */
   private topLines: Record<string, number> = {};
+  /**
+   * The annotations on this module's code, by the function and by the instruction they are on.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.notes
+   */
+  notes: readonly CodeNote[] = [];
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.notesByFunction */
+  private notesByFunction = new Map<number, CodeNote[]>();
+  /** @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.notesByLine */
+  private notesByLine = new Map<number, CodeNote[]>();
+  /**
+   * Add Annotation… on a function or an instruction: the place, and the name the form suggests as
+   * the title. The app asks for the note.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onAnnotate
+   */
+  onAnnotate: ((location: CodeLocation, name: string) => void) | undefined;
+  /**
+   * Open Annotation “title” on an annotated row: the annotation's id.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.onOpenNote
+   */
+  onOpenNote: ((id: string) => void) | undefined;
   /** What the workspace kept that this pane does not draw yet: written back untouched. */
   private readonly kept: Omit<CodeScreenState, "manifest">;
   private readonly listeners = new Set<() => void>();
@@ -832,7 +868,16 @@ export class CodePaneController {
   listing(): ListingLine[] {
     const symbol = this.highlightedSymbol;
     return this.state.lines.map((line) => {
-      const row = listingRow(this.model, line.global);
+      const read = listingRow(this.model, line.global);
+      // An annotated instruction carries its note at the end of the row.
+      let text = read.text;
+      const tokens = [...read.tokens];
+      for (const note of this.notesByLine.get(line.global) ?? []) {
+        const mark = `    ◆ ${CodeNote.heading(note)}`;
+        tokens.push({ start: text.length + 4, length: mark.length - 4, kind: CodeNote.kind(note) });
+        text += mark;
+      }
+      const row = { ...read, text, tokens };
       return {
         global: line.global,
         ...row,
@@ -846,7 +891,6 @@ export class CodePaneController {
    * The selected function's C, with its tokens; or what stands in for it.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.updateC
-   * @upstream-differs no annotations over the C (G142)
    */
   cText(): CText {
     // help: panel.code.nodes
@@ -875,11 +919,19 @@ export class CodePaneController {
             : L("No decompiled C for this function."),
       };
     }
-    const tokens = cTokens(this.model, index);
+    // The function's annotations head its C, as comments in the note's hue: what was found, over
+    // what it was found in.
+    const notes = this.noteHeader(this.notesByFunction.get(index) ?? []);
+    const shift = notes.text.length;
+    const tokens = notes.tokens;
+    for (const token of cTokens(this.model, index)) {
+      tokens.push({ ...token, start: token.start + shift });
+    }
+    const text = notes.text + fn.c;
     // A chip register's name, which the decompiler writes as plain text, in the peripherals'
     // colour.
-    tokens.push(...CodeNodes.registerTokens(this.state.nodes, fn.c, tokens));
-    return { kind: "code", text: fn.c, tokens };
+    tokens.push(...CodeNodes.registerTokens(this.state.nodes, text, tokens));
+    return { kind: "code", text, tokens, shift };
   }
 
   /**
@@ -994,9 +1046,86 @@ export class CodePaneController {
     this.popover = undefined;
     this.explainedInC = undefined;
     this.clicksInCode += 1;
+    this.indexNotes();
     this.resetHistory();
     this.readSelectedFunction();
     this.changed();
+  }
+
+  // MARK: - The annotations on the code
+
+  /**
+   * Shows the annotations on this module's code: a mark beside each annotated function in the
+   * list, the title at the end of an annotated instruction's row, and a comment over the
+   * function's C.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.setNotes
+   */
+  setNotes(notes: readonly CodeNote[]): void {
+    if (sameNotes(notes, this.notes)) return;
+    this.notes = notes;
+    this.indexNotes();
+    this.changed();
+  }
+
+  /**
+   * Places the notes in the functions and the lines read so far.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Links.swift#CodePaneView.indexNotes
+   * @upstream-differs a note on a record of the code is not placed: an annotation on a record is
+   * later than the port baseline upstream
+   */
+  private indexNotes(): void {
+    this.notesByFunction = new Map();
+    this.notesByLine = new Map();
+    for (const note of this.notes) {
+      const place = this.model.indices(note.location);
+      if (place.function !== undefined) {
+        const list = this.notesByFunction.get(place.function) ?? [];
+        list.push(note);
+        this.notesByFunction.set(place.function, list);
+      }
+      if (place.line !== undefined) {
+        const list = this.notesByLine.get(place.line) ?? [];
+        list.push(note);
+        this.notesByLine.set(place.line, list);
+      }
+    }
+  }
+
+  /** The notes on function `index` — on it or on one of its instructions — for its row's mark. */
+  notesOnFunction(index: number): readonly CodeNote[] {
+    return this.notesByFunction.get(index) ?? [];
+  }
+
+  /**
+   * The annotations as comments over the C, an empty line after them; empty for none.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.noteHeader
+   */
+  noteHeader(notes: readonly CodeNote[]): { text: string; tokens: CodeToken[] } {
+    let header = "";
+    const tokens: CodeToken[] = [];
+    for (const note of notes) {
+      let line = `// ◆ ${CodeNote.heading(note)}`;
+      const address = note.location.address;
+      if (address !== undefined) line += ` @ ${this.model.displayAddress(address)}`;
+      if (note.note !== "") line += ` — ${note.note}`;
+      tokens.push({ start: header.length, length: line.length, kind: CodeNote.kind(note) });
+      header += `${line}\n`;
+    }
+    if (header !== "") header += "\n";
+    return { text: header, tokens };
+  }
+
+  /**
+   * Where the function's own C begins in the C on screen: past the notes heading it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.cShift
+   */
+  get cShift(): number {
+    const shown = this.cText();
+    return shown.kind === "code" ? (shown.shift ?? 0) : 0;
   }
 
   // MARK: - ASM or C, and the stale banner
@@ -1857,9 +1986,13 @@ export class CodePaneController {
     }
     // The arrival's flash marks the statement too, not the function's name, which it marks for an
     // instruction the C does not place.
-    const range = this.statementInC(address);
+    const found = this.statementInC(address);
     let statement: CRange | undefined;
     const shown = this.cText();
+    const range =
+      found === undefined || shown.kind !== "code"
+        ? undefined
+        : { start: found.start + (shown.shift ?? 0), length: found.length };
     if (
       range !== undefined &&
       shown.kind === "code" &&
@@ -1984,7 +2117,9 @@ export class CodePaneController {
       this.readSelectedFunction();
     });
     const site = this.selectedFunction?.cSites.find((each) => each.address.equals(address));
-    if (site !== undefined) this.cSelection = { start: site.start, length: site.length };
+    if (site !== undefined) {
+      this.cSelection = { start: site.start + this.cShift, length: site.length };
+    }
     this.notifyInstruction();
     this.flashArrival();
     this.changed();
@@ -2780,7 +2915,7 @@ export class CodePaneController {
           ? undefined
           : this.selectedFunction?.cSites.find((each) => each.address.equals(address));
       if (range === undefined && site !== undefined) {
-        range = { start: site.start, length: site.length };
+        range = { start: site.start + (shown.shift ?? 0), length: site.length };
       }
       if (range === undefined) {
         const index = this.state.function;
@@ -3022,6 +3157,8 @@ export class CodePaneController {
         const stillPending = this.model.pendingFunctions;
         const missing = [...toRead].filter((each) => stillPending.has(each));
         for (const each of missing) this.functionsNotRead.add(each);
+        // @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.whenRead
+        this.indexNotes();
         // `quietly` keeps upstream's beep for a function not on screen; a page has none to give.
         void quietly;
         const waiting = this.waitingForFunctions;
@@ -5769,7 +5906,8 @@ export class CodePaneController {
    * does not know — its types, named globals and constants — are its tokens too.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Nodes.swift#CodePaneView.nodeText
-   * @upstream-differs no annotations over the C (G142)
+   * @upstream-differs no annotations over a record's C: an annotation on a record of the code is
+   * later than the port baseline upstream
    */
   private nodeText(index: number): CText | undefined {
     const node = this.state.nodes.nodes[index];
@@ -6202,19 +6340,25 @@ export class CodePaneController {
   private explainC(character: number, token: CodeToken | undefined, press: CodePress): void {
     const index = this.state.function;
     if (index === undefined) return;
+    // The function's own C begins past the annotations heading it.
+    const shift = this.cShift;
     let found: { explanation: CodeExplanation; range: CRange } | undefined;
     if (token !== undefined && CodePaneController.explainedInC.has(token.kind)) {
-      const explained = explanationOfC(this.model, token, index);
+      const own = { ...token, start: token.start - shift };
+      const explained = explanationOfC(this.model, own, index);
       if (explained !== undefined) {
         found = { explanation: explained, range: { start: token.start, length: token.length } };
       }
     }
     if (found === undefined) {
-      const field = fieldAtC(this.model, character, index);
+      const field = fieldAtC(this.model, character - shift, index);
       const explained =
         field === undefined ? undefined : explanationOfField(this.model, field, index);
       if (field !== undefined && explained !== undefined) {
-        found = { explanation: explained, range: { start: field.start, length: field.length } };
+        found = {
+          explanation: explained,
+          range: { start: field.start + shift, length: field.length },
+        };
       }
     }
     if (found === undefined || press.dragged) return;
@@ -6265,15 +6409,16 @@ export class CodePaneController {
     const index = this.state.function;
     const shown = this.cText();
     if (index === undefined || shown.kind !== "code") return [];
+    const shift = shown.shift ?? 0;
     const ranges = shown.tokens.flatMap((token) =>
       CodePaneController.explainedInC.has(token.kind) &&
-      explanationOfC(this.model, token, index) !== undefined
+      explanationOfC(this.model, { ...token, start: token.start - shift }, index) !== undefined
         ? [{ start: token.start, length: token.length }]
         : []
     );
     for (const field of this.model.functions[index]?.cFields ?? []) {
       if (explanationOfField(this.model, field, index) !== undefined) {
-        ranges.push({ start: field.start, length: field.length });
+        ranges.push({ start: field.start + shift, length: field.length });
       }
     }
     return ranges;
@@ -6352,10 +6497,8 @@ export class CodePaneController {
    * have moves of their own.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.definition
-   * @upstream-differs no annotations head the C yet (G142), so the C on screen is the place's own
-   * from its start
    */
-  definitionAt(character: number): CodeUsage | undefined {
+  definitionAt(shownAt: number): CodeUsage | undefined {
     let place: CodeUsagePlace;
     const node = this.state.node;
     const fn =
@@ -6367,6 +6510,8 @@ export class CodePaneController {
     } else {
       return undefined;
     }
+    // The place's own C begins past the annotations heading it.
+    const character = shownAt - this.cShift;
     if (character < 0) return undefined;
     return this.definitionOf(this.usageIndex().subject(character, place), place, character);
   }
@@ -7359,15 +7504,17 @@ export class CodePaneController {
       this.changed();
       return;
     }
-    if (match.start + match.length > this.findText(side).length) return;
-    this.findPlate = match;
+    // An occurrence in the C stands past the annotations heading it.
+    const shown = side === "c" ? { start: match.start + this.cShift, length: match.length } : match;
+    if (shown.start + shown.length > this.findText(side).length) return;
+    this.findPlate = shown;
     this.findPlateSide = side;
     if (side === "description") {
-      this.descriptionSelection = match;
-      this.lastFlash = { kind: "description", range: match, serial: ++this.flashes };
+      this.descriptionSelection = shown;
+      this.lastFlash = { kind: "description", range: shown, serial: ++this.flashes };
     } else {
-      this.cSelection = match;
-      this.lastFlash = { kind: "c", range: match, serial: ++this.flashes };
+      this.cSelection = shown;
+      this.lastFlash = { kind: "c", range: shown, serial: ++this.flashes };
     }
     this.changed();
   }
@@ -7399,9 +7546,15 @@ export class CodePaneController {
     ) {
       return cached.ranges;
     }
-    const matches = new TextFindContent(text).allMatches(query);
-    const keep = side === "c" ? CodePaneController.codeMatchFilter(this.places, text) : undefined;
-    const ranges = keep === undefined ? matches : matches.filter(keep);
+    // The C's own, past the annotations heading it.
+    const start = side === "c" ? Math.min(Math.max(this.cShift, 0), text.length) : 0;
+    const own = text.slice(start);
+    const matches = new TextFindContent(own).allMatches(query);
+    const keep = side === "c" ? CodePaneController.codeMatchFilter(this.places, own) : undefined;
+    const ranges = (keep === undefined ? matches : matches.filter(keep)).map((match) => ({
+      start: match.start + start,
+      end: match.end + start,
+    }));
     this.tabMatches[side] = { text, query, places: this.places, ranges };
     return ranges;
   }
@@ -7871,10 +8024,8 @@ export class CodePaneController {
    * where it has no usages to list.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.usageTarget
-   * @upstream-differs no annotations head the C yet (G142), so the C on screen is the place's own
-   * from its start
    */
-  usageTarget(character: number): { subject: CodeUsageSubject; name: string } | undefined {
+  usageTarget(shownAt: number): { subject: CodeUsageSubject; name: string } | undefined {
     let place: CodeUsagePlace;
     const node = this.state.node;
     const fn =
@@ -7886,6 +8037,8 @@ export class CodePaneController {
     } else {
       return undefined;
     }
+    // The place's own C begins past the annotations heading it.
+    const character = shownAt - this.cShift;
     if (character < 0) return undefined;
     const subject = this.usageIndex().subject(character, place);
     if (subject === undefined) return undefined;
@@ -7917,7 +8070,7 @@ export class CodePaneController {
         name = subject.name;
         break;
       case "field":
-        name = CodePaneController.fieldName(character, subject.type, this.cText().text);
+        name = CodePaneController.fieldName(shownAt, subject.type, this.cText().text);
         break;
     }
     return { subject, name };
@@ -7981,17 +8134,21 @@ export class CodePaneController {
   /**
    * What the right-click menu of a row of the code list offers: the name Copy Name copies, Show
    * Usages, and for a function in the call tree, unfiltered, the way to show only this path or
-   * every path again. Nothing for a heading.
+   * every path again; then Open Annotation for each note on the function, and Add Annotation….
+   * Nothing for a heading.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.fill
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.place
-   * @upstream-differs the annotations come with the notes (G142)
+   * @upstream-differs a record's row has no annotations: an annotation on a record is later than
+   * the port baseline upstream
    */
   rowMenu(row: number):
     | {
         readonly name: string;
         readonly usages: () => void;
         readonly paths?: "only" | "all" | undefined;
+        readonly notes: readonly CodeNoteChoice[];
+        readonly annotate?: (() => void) | undefined;
       }
     | undefined {
     if (this.state.list !== "functions") return undefined;
@@ -8001,7 +8158,7 @@ export class CodePaneController {
       if (node === undefined) return undefined;
       const name = CodePaneController.shownName(node);
       const key = CodeNodes.key(node);
-      return { name, usages: () => this.showUsagesOfRecord(key, name) };
+      return { name, usages: () => this.showUsagesOfRecord(key, name), notes: [] };
     }
     const index = this.state.functionAtRow(row);
     const fn = index === undefined ? undefined : this.model.functions[index];
@@ -8012,11 +8169,53 @@ export class CodePaneController {
           ? ("all" as const)
           : ("only" as const)
         : undefined;
+    // The notes on the function itself; those on its instructions are on their rows.
+    const notes = this.notesOnFunction(index).filter((note) => note.location.address === undefined);
     return {
       name: fn.name,
       usages: () => this.showUsages([{ kind: "function", address: fn.entry }], fn.name),
       paths,
+      ...this.noteChoices({ function: fn.entry }, fn.name, notes),
     };
+  }
+
+  /**
+   * The right-click menu of a row of the listing: Open Annotation for each note on the
+   * instruction, and Add Annotation…. Nothing to offer, and then no menu opens.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.fill
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.place
+   */
+  listingMenu(
+    row: number
+  ): { readonly notes: readonly CodeNoteChoice[]; readonly annotate?: () => void } | undefined {
+    const line = this.state.lines[row];
+    const fn = line === undefined ? undefined : this.model.functions[line.function];
+    if (line === undefined || fn === undefined) return undefined;
+    const address = line.instruction.address;
+    const choices = this.noteChoices(
+      { function: fn.entry, address },
+      `${fn.name} @ ${this.model.displayAddress(address)}`,
+      this.notesByLine.get(line.global) ?? []
+    );
+    return choices.notes.length === 0 && choices.annotate === undefined ? undefined : choices;
+  }
+
+  /** Open Annotation for each of `notes`, and Add Annotation… at `location` while the app asks. */
+  private noteChoices(
+    location: CodeLocation,
+    name: string,
+    notes: readonly CodeNote[]
+  ): { notes: CodeNoteChoice[]; annotate?: () => void } {
+    const choices = notes.map((note) => ({
+      title: note.title,
+      // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.openNoteChosen
+      open: () => this.onOpenNote?.(note.id),
+    }));
+    const annotate = this.onAnnotate;
+    if (annotate === undefined) return { notes: choices };
+    // @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Menu.swift#CodePaneView.annotateChosen
+    return { notes: choices, annotate: () => annotate(location, name) };
   }
 
   /**
@@ -8124,7 +8323,7 @@ export class CodePaneController {
     if (this.state.node === undefined) {
       const place = this.diffView.placeInC(character);
       if (place?.currentSide === true) {
-        return this.cMenu(place.offset, selection, { text, character });
+        return this.cMenu(place.offset + this.cShift, selection, { text, character });
       }
     }
     const within = (range: CRange | undefined) =>
@@ -8255,6 +8454,24 @@ function wordAt(text: string, character: number): CRange | undefined {
 /** Whether two ranges of the C are the same stretch; either may be missing. */
 const sameCRange = (a: CRange | undefined, b: CRange | undefined): boolean =>
   a !== undefined && b !== undefined && a.start === b.start && a.length === b.length;
+
+/** Whether two lists of notes are the same notes, in the same order (upstream's `Equatable`). */
+function sameNotes(one: readonly CodeNote[], other: readonly CodeNote[]): boolean {
+  return (
+    one.length === other.length &&
+    one.every((note, at) => {
+      const that = other[at];
+      return (
+        that !== undefined &&
+        note.id === that.id &&
+        note.title === that.title &&
+        note.note === that.note &&
+        note.byPerson === that.byPerson &&
+        CodeLocation.equals(note.location, that.location)
+      );
+    })
+  );
+}
 
 /**
  * Where the C's comments are, a block comment and `//` to the line's end, in order. A string or a

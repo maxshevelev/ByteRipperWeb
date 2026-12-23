@@ -273,6 +273,6 @@
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.windowDidBecomeKey": "n/a — AppKit dresses a window's tab when it becomes key; the shell's tab strip (desktop/tabs.cjs) draws every tab's glyph and title itself",
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.windowShouldClose": "n/a — the desktop shell's main process (desktop/windows.cjs, an own tab's close), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.show": "n/a — the desktop shell's main process (desktop/windows.cjs `openOwn`, the Agent tab beside the dumps), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
-    "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.record": "later — an annotation on a record of the code (G142, 9b); upstream's is later than the port baseline"
+    "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Code.record": "later — an annotation on a record of the code: upstream's change after the port baseline (6355915d76), for the next level-up"
   }
 }

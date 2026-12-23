@@ -44,8 +44,8 @@ import { UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
  * @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testACodeAnnotationIsKeptBetweenLaunches
  * @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testAnAnnotationOnCodeOpensTheCodePanelThere
  * @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testACodeAnnotationNamesItsFunctionAsTheAnalysisDoesNow
- * @upstream-differs the annotation is put in the store as the code pane's Add Annotation… and the
- * agent's `function` form will make it (9b, G143); the rename comes as the app's index changing
+ * @upstream-differs the annotation is put in the store as the agent's `function` form will make it
+ * (G143); the rename comes as the app's index changing
  */
 
 const agent = setUpFirmwareAgent();
