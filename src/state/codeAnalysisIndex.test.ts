@@ -587,3 +587,59 @@ describe("the index as the agent's tools read it", () => {
     expect(await state()).toBe("0 analyses");
   });
 });
+
+/**
+ * `code_query`'s `live` (stage 10e): asked of the main process, which holds the server and its
+ * token; the page is told the answer alone, and a call the agent withdraws is ended there.
+ *
+ * @web-only the page's half of upstream's `AgentCodeTools` `liveState`
+ */
+describe("the server's Ghidra, asked from the page", () => {
+  /** The shell's client, answering `ghidraLive` with `live` and recording what was asked. */
+  function liveShell(live: (call: string) => Promise<boolean | null>) {
+    const asked: { readonly op: string; readonly [key: string]: unknown }[] = [];
+    const bridge = {
+      request: (request: { readonly op: string; readonly call?: string }) => {
+        asked.push(request);
+        if (request.op === "index") return Promise.resolve(encodeUtf8("[]"));
+        if (request.op === "ghidraLive") return live(String(request.call));
+        if (request.op === "cancel") return Promise.resolve(undefined);
+        return Promise.reject(new Error(`not asked here: ${request.op}`));
+      },
+    } as unknown as CodeAnalysisBridge;
+    return { asked, bridge };
+  }
+
+  it("asks by the module's hash, an owner with none open told as undefined", async () => {
+    const answers: (boolean | null)[] = [true, false, null];
+    const { asked, bridge } = liveShell(async () => answers.shift() ?? null);
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    const ask = codeAnalyses().ghidraLive;
+    if (ask === undefined) throw new Error("no question");
+    const module = SHA256Digest.of(MODULE);
+    expect(await ask(module)).toBe(true);
+    expect(await ask(module)).toBe(false);
+    expect(await ask(module)).toBe(undefined);
+    expect(asked.filter((one) => one.op === "ghidraLive")).toEqual([
+      { op: "ghidraLive", module: module.hex, call: "live-1" },
+      { op: "ghidraLive", module: module.hex, call: "live-2" },
+      { op: "ghidraLive", module: module.hex, call: "live-3" },
+    ]);
+  });
+
+  it("ends the question in the main process when the agent withdraws its call", async () => {
+    const { asked, bridge } = liveShell(() => new Promise(() => undefined));
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    const ask = codeAnalyses().ghidraLive;
+    if (ask === undefined) throw new Error("no question");
+    const signal = { aborted: false };
+    const waiting = ask(SHA256Digest.of(MODULE), signal).catch((error: Error) => error.name);
+    await settle();
+    signal.aborted = true;
+    expect(await waiting).toBe("AgentCancelled");
+    const call = asked.find((one) => one.op === "ghidraLive")?.call;
+    expect(asked.filter((one) => one.op === "cancel")).toEqual([{ op: "cancel", call }]);
+  });
+});

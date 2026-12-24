@@ -6,6 +6,8 @@ import {
   RemoteStoreFailure,
   type StoreSignal,
   type StoreTransport,
+  withoutCredentials,
+  withoutSecret,
 } from "@/core/codeAnalysis/remoteStore";
 import { lastPathComponent, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
 import { StoreMirror } from "@/core/codeAnalysis/storeMirror";
@@ -89,6 +91,13 @@ export interface CodeAnalysisNetwork {
   watch(changed: (satisfied: boolean) => void): () => void;
 }
 
+/** What the first half of `apply` read: the choice it made, and the pair it read as one. */
+interface Applying {
+  readonly generation: number;
+  readonly lastStore: string | undefined;
+  readonly server: { readonly url: string; readonly token: string } | undefined;
+}
+
 /**
  * What the location tells those who listen.
  *
@@ -108,6 +117,20 @@ export interface CodeAnalysisLocationListener {
    * or the feed started over. A hint, as upstream's watcher is: the reader reads its index again.
    */
   readonly storeChanged?: (modules: readonly SHA256Digest[] | undefined) => void;
+  /**
+   * The server or its token is about to change — another address, a new token, the token removed —
+   * before anything is changed: what still waits on the pair of before ends now.
+   *
+   * @web-only the shell's Ghidra calls, which upstream ends with the task that waits for them
+   */
+  readonly serverChanging?: () => void;
+  /**
+   * The server answered 401: it does not take the token at all. A 403 — a right lacking for the
+   * store — says nothing of the token's other rights.
+   *
+   * @web-only the shell's Ghidra calls, which end with it
+   */
+  readonly tokenRefused?: () => void;
 }
 
 /**
@@ -276,6 +299,14 @@ export class CodeAnalysisLocation {
   private hasNetwork = true;
   /** Counts the choices applied: an `apply` that awaited the token gives way to a later one. */
   private generation = 0;
+  /**
+   * The changes of the server and its token, and the reads of the two, one after another: the
+   * address and the token are changed and read as one, so no call takes one of before with one
+   * of after.
+   */
+  private changes: Promise<unknown> = Promise.resolve();
+  /** Every token this process has read or kept: cut out of whatever is worded. */
+  private readonly secrets = new Set<string>();
 
   /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.init */
   constructor(options: CodeAnalysisLocationOptions) {
@@ -366,6 +397,24 @@ export class CodeAnalysisLocation {
    * @upstream-differs asynchronous, the token being read through a promise
    */
   async server(): Promise<{ readonly url: string; readonly token: string } | undefined> {
+    return this.serially(() => this.currentServer());
+  }
+
+  /**
+   * Runs `change` after every change and read of the server before it.
+   *
+   * @web-only the address and the token are kept apart and read asynchronously here
+   */
+  private serially<T>(change: () => Promise<T>): Promise<T> {
+    const next = this.changes.then(change, change);
+    this.changes = next.catch(() => undefined);
+    return next;
+  }
+
+  /** `server`, read inside a change. */
+  private async currentServer(): Promise<
+    { readonly url: string; readonly token: string } | undefined
+  > {
     const url = CodeAnalysisLocation.serverURL(this.serverAddress);
     if (url === undefined) return undefined;
     const token = await this.readToken().catch(() => undefined);
@@ -428,6 +477,14 @@ export class CodeAnalysisLocation {
    * own to fall back on
    */
   async apply(): Promise<void> {
+    await this.applied(await this.serially(() => this.applying()));
+  }
+
+  /**
+   * The first half of `apply`, inside a change: what was followed stops, and the server and its
+   * token are read as one. The second half, `applied`, waits on the disk outside the changes.
+   */
+  private async applying(): Promise<Applying> {
     this.generation += 1;
     const generation = this.generation;
     this.following?.cancel();
@@ -436,7 +493,12 @@ export class CodeAnalysisLocation {
     this.currentRemote = undefined;
     this.currentMirror = undefined;
     const lastStore = this.settings.storeID();
-    const server = await this.server();
+    const server = await this.currentServer();
+    return { generation, lastStore, server };
+  }
+
+  /** The second half of `apply`. */
+  private async applied({ generation, lastStore, server }: Applying): Promise<void> {
     if (generation !== this.generation) return;
     if (server === undefined) {
       const copy =
@@ -627,23 +689,96 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * Connects to `server` with `token`, or with the one already kept.
+   * Connects to `server` with `token`, or with the one already kept. The address and the token
+   * change as one, after every call that waits on the pair of before was told
+   * (`serverChanging`); an address or a token refused changes nothing.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.connect
+   * @upstream-differs refuses an address that holds a user and a password, or a port that is no
+   * number, which the platform's `fetch` refuses to send to, and a token a request's header cannot
+   * carry; the change is one step of the changes of the server (`serially`)
    */
   async connect(server: string, token?: string): Promise<void> {
-    if (CodeAnalysisLocation.serverURL(server) === undefined) {
-      throw new RemoteStoreFailure({
-        kind: "unexpected",
-        text: L("The server's address is not of the form http://host:port."),
-      });
+    const applying = await this.serially(async () => {
+      if (
+        CodeAnalysisLocation.serverURL(server) === undefined ||
+        !CodeAnalysisLocation.isSendableAddress(server)
+      ) {
+        throw new RemoteStoreFailure({
+          kind: "unexpected",
+          text: L("The server's address is not of the form http://host:port."),
+        });
+      }
+      const given = token === undefined || token.trim() === "" ? undefined : token.trim();
+      if (given !== undefined && !CodeAnalysisLocation.isSendableToken(given)) {
+        throw new RemoteStoreFailure({
+          kind: "unexpected",
+          text: L("The token holds characters a request cannot carry."),
+        });
+      }
+      const kept = await this.readToken().catch(() => undefined);
+      if (given === undefined && (kept === undefined || kept === "")) {
+        throw new RemoteStoreFailure({ kind: "unexpected", text: L("Enter the server's token.") });
+      }
+      const address = trimWhitespace(server);
+      if (address !== this.serverAddress || (given !== undefined && given !== kept)) {
+        this.tell((listener) => listener.serverChanging?.());
+      }
+      if (given !== undefined) await this.writeToken(given);
+      if (!(await this.hasToken())) {
+        throw new RemoteStoreFailure({ kind: "unexpected", text: L("Enter the server's token.") });
+      }
+      this.settings.setServerAddress(address);
+      return this.applying();
+    });
+    await this.applied(applying);
+  }
+
+  /**
+   * Whether `fetch` sends to the address: no "@" in it — no user and password — and a port that
+   * is a number. `serverURL` takes both, as upstream's `URL(string:)` does.
+   *
+   * @web-only the platform's `fetch` refuses an address with credentials before it sends
+   */
+  static isSendableAddress(text: string): boolean {
+    const trimmed = trimWhitespace(text);
+    // A user and a password, or a password with a "/" or "#" in it that ends the authority early:
+    // an "@" anywhere is refused, no server's address needs one.
+    if (trimmed.includes("@")) return false;
+    const match = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)/u.exec(trimmed);
+    if (match === null) return false;
+    const authority = match[1] ?? "";
+    const port = authority.startsWith("[")
+      ? authority.slice(authority.indexOf("]") + 1)
+      : authority.slice(authority.includes(":") ? authority.indexOf(":") : authority.length);
+    if (port === "") return true;
+    return /^:[0-9]{1,5}$/u.test(port) && Number(port.slice(1)) <= 65535;
+  }
+
+  /**
+   * Whether a request's header can carry `token` after `Bearer `: tabs, spaces and the visible
+   * characters of Latin-1, nothing that ends a line.
+   *
+   * @web-only the platform's `fetch` refuses such a header, quoting it whole
+   */
+  static isSendableToken(token: string): boolean {
+    for (const character of token) {
+      const code = character.codePointAt(0) ?? 0;
+      if (code !== 0x09 && (code < 0x20 || code === 0x7f || code > 0xff)) return false;
     }
-    if (token !== undefined && token.trim() !== "") await this.writeToken(token);
-    if (!(await this.hasToken())) {
-      throw new RemoteStoreFailure({ kind: "unexpected", text: L("Enter the server's token.") });
-    }
-    this.settings.setServerAddress(trimWhitespace(server));
-    await this.apply();
+    return true;
+  }
+
+  /**
+   * `text` with every token this process has read or kept cut out, and the user and password of
+   * every address in it: what is worded never carries them.
+   *
+   * @web-only
+   */
+  redact(text: string): string {
+    let said = withoutCredentials(text);
+    for (const secret of this.secrets) said = withoutSecret(said, secret);
+    return said;
   }
 
   /**
@@ -682,6 +817,9 @@ export class CodeAnalysisLocation {
         if (signal.aborted) return;
         if (!(error instanceof RemoteStoreFailure)) {
           this.log?.(`the mirror could not be kept: ${errorText(error)}`);
+        }
+        if (RemoteStoreFailure.isRefused(error, 401)) {
+          this.tell((listener) => listener.tokenRefused?.());
         }
         const state = CodeAnalysisLocation.stateFor(error);
         if (state.kind === "refused" || state.kind === "unreachable") {
@@ -855,8 +993,12 @@ export class CodeAnalysisLocation {
    * removes its token file
    */
   async removeToken(): Promise<void> {
-    await this.token.remove();
-    await this.apply();
+    const applying = await this.serially(async () => {
+      if (await this.hasToken()) this.tell((listener) => listener.serverChanging?.());
+      await this.token.remove();
+      return this.applying();
+    });
+    await this.applied(applying);
   }
 
   /**
@@ -865,7 +1007,9 @@ export class CodeAnalysisLocation {
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.readToken
    */
   async readToken(): Promise<string | undefined> {
-    return (await this.token.read())?.trim();
+    const token = (await this.token.read())?.trim();
+    if (token !== undefined && token !== "") this.secrets.add(token);
+    return token;
   }
 
   /**
@@ -876,6 +1020,7 @@ export class CodeAnalysisLocation {
    * writes a file of mode 0600 with a line end
    */
   async writeToken(token: string): Promise<void> {
+    if (token.trim() !== "") this.secrets.add(token.trim());
     await this.token.write(token.trim());
   }
 }

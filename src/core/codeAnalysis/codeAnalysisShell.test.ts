@@ -33,6 +33,7 @@ import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, PURE_STORE_CODEC } from "@/core/codeAnalysis/storeCodec";
 import { MemoryStoreFiles, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
 import {
+  answer,
   StandInServer,
   sortedJSON,
   writeAnalysis,
@@ -897,3 +898,358 @@ describe("a saved Code panel read again from the store", () => {
     await expect(restoredAnalysis(store, gone)).rejects.toThrow();
   });
 });
+
+/**
+ * `code_query`'s `live` asked of the server's Ghidra in the main process (stage 10e): a page told
+ * the answer alone, its question ended by its own cancel, its window's closing, and a change of
+ * the server or its token.
+ *
+ * @web-only the shell's IPC surface over upstream's `CurrentGhidraBackend`
+ */
+describe("the server's Ghidra, asked by a page", () => {
+  afterEach(() => {
+    forgetCatalogues();
+    installStoreCodec();
+  });
+
+  const MODULE = moduleOf("live").sha256.hex;
+
+  /** A shell connected to the stand-in, whose `live/` route `live` answers. */
+  async function connected(live: (request: StoreRequestOf) => StoreResponse | undefined) {
+    const logged: string[] = [];
+    const set = await setUp({ log: (line) => logged.push(line) });
+    const cas = set.server.override;
+    set.server.override = (request) =>
+      request.url.includes("/ghidra/v1/") ? live(request) : cas?.(request);
+    await set.shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => set.shell.status().state.kind === "connected");
+    return { ...set, logged };
+  }
+
+  const ghidraCalls = (server: StandInServer) =>
+    server.requests.filter((one) => one.url.includes("/ghidra/v1/"));
+
+  it("answers whether an owner has the module open, and what it holds", async () => {
+    let body = '{"live":true,"unpublished_writes":true}';
+    const { shell, server } = await connected(() => answer(200, body));
+    expect(await shell.request({ op: "ghidraLive", module: MODULE })).toBe(true);
+    body = '{"live":true}';
+    expect(await shell.request({ op: "ghidraLive", module: MODULE })).toBe(false);
+    body = '{"live":false}';
+    expect(await shell.request({ op: "ghidraLive", module: MODULE })).toBe(null);
+    const [asked] = ghidraCalls(server);
+    expect(asked?.url).toBe(`${ADDRESS}/ghidra/v1/live/${MODULE}`);
+    expect(asked?.headers).toEqual({ Authorization: `Bearer ${SECRET}` });
+    // A server older than the route: refused, unknown rather than "not open".
+    body = "";
+    server.override = (request) =>
+      request.url.includes("/ghidra/v1/") ? answer(404, '{"error":"no such route"}') : undefined;
+    await expect(shell.request({ op: "ghidraLive", module: MODULE })).rejects.toThrow(
+      "no such route"
+    );
+    await expect(shell.request({ op: "ghidraLive", module: "x" })).rejects.toThrow(
+      "Not a SHA-256 digest."
+    );
+    shell.close();
+  });
+
+  it("refuses the question while no server is named", async () => {
+    const { shell } = await setUp();
+    await shell.start();
+    await expect(shell.request({ op: "ghidraLive", module: MODULE })).rejects.toThrow(
+      "Modules are reviewed on an analysis server, and this PC is connected to none"
+    );
+    shell.close();
+  });
+
+  it("ends a question its page withdraws, or whose page has gone, and no other", async () => {
+    const { shell, server } = await connected((request) => ({
+      status: 200,
+      bytes: () => untilAborted(request.signal),
+      chunks: async function* () {},
+    }));
+    const one = shell.request({ op: "ghidraLive", module: MODULE, call: "c1" }, "page-1");
+    const other = shell.request({ op: "ghidraLive", module: MODULE, call: "c1" }, "page-2");
+    const gone = shell.request({ op: "ghidraLive", module: MODULE, call: "c2" }, "page-3");
+    await until("the questions", () => ghidraCalls(server).length === 3);
+    expect(await shell.request({ op: "cancel", call: "c1" }, "page-1")).toBe(undefined);
+    await expect(one).rejects.toThrow();
+    shell.callerGone("page-3");
+    await expect(gone).rejects.toThrow();
+    // The other page's question of the same name still waits.
+    let settled = false;
+    other.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      }
+    );
+    for (let turn = 0; turn < 1000; turn++) await Promise.resolve();
+    expect(settled).toBe(false);
+    shell.close();
+    await expect(other).rejects.toThrow("The call was stopped: the app is closing.");
+  });
+
+  it("ends the questions that wait when the server or its token changes", async () => {
+    const { shell, server } = await connected((request) => ({
+      status: 200,
+      bytes: () => untilAborted(request.signal),
+      chunks: async function* () {},
+    }));
+    const waiting = shell.request({ op: "ghidraLive", module: MODULE });
+    await until("the question", () => ghidraCalls(server).length === 1);
+    await shell.request({ op: "connect", serverAddress: "http://other.invalid:8080" });
+    await expect(waiting).rejects.toThrow(
+      "The call was stopped: the analysis server or its token changed in Settings ▸ Code Analysis."
+    );
+    await shell.request({ op: "connect", serverAddress: ADDRESS });
+    const signedOut = shell.request({ op: "ghidraLive", module: MODULE });
+    await until("the question", () => ghidraCalls(server).length === 2);
+    await shell.request({ op: "removeToken" });
+    await expect(signedOut).rejects.toThrow("The call was stopped");
+    shell.close();
+  });
+
+  /** Whether `promise` is still waiting after the microtasks have run out. */
+  async function stillWaiting(promise: Promise<unknown>): Promise<boolean> {
+    let settled = false;
+    promise.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      }
+    );
+    for (let turn = 0; turn < 1000; turn++) await Promise.resolve();
+    return !settled;
+  }
+
+  it("tells a question stopped while it connects in the shell's words, a write that nothing was sent", async () => {
+    // A server that does not answer: the connection is never made, until the call is withdrawn.
+    const { shell, server } = await connected(
+      (request) =>
+        new Promise<never>((_, reject) =>
+          request.signal?.addEventListener("abort", () =>
+            reject(Object.assign(new Error("connecting"), { notSent: true }))
+          )
+        ) as unknown as StoreResponse
+    );
+    const asked = shell.request({ op: "ghidraLive", module: MODULE });
+    const write = shell.ghidra.takeModule(SHA256Digest.fromHex(MODULE) as SHA256Digest);
+    await until("the questions", () => ghidraCalls(server).length === 2);
+    await shell.request({ op: "removeToken" });
+    await expect(asked).rejects.toThrow(
+      /^The call was stopped: the analysis server or its token changed in Settings ▸ Code Analysis\.$/
+    );
+    await expect(write).rejects.toThrow(
+      "The call was stopped: the analysis server or its token changed in Settings ▸ Code Analysis. The call was not sent: nothing on the server changed."
+    );
+    shell.close();
+  });
+
+  it("ends a question that waits for the token, read as one with the server", async () => {
+    const { shell, token, server } = await connected(() => answer(200, '{"live":false}'));
+    token.read = () => new Promise<never>(() => undefined);
+    const withdrawn = shell.request({ op: "ghidraLive", module: MODULE, call: "c9" }, "page-9");
+    const write = shell.ghidra.takeModule(SHA256Digest.fromHex(MODULE) as SHA256Digest);
+    for (let turn = 0; turn < 1000; turn++) await Promise.resolve();
+    expect(await shell.request({ op: "cancel", call: "c9" }, "page-9")).toBe(undefined);
+    await expect(withdrawn).rejects.toThrow();
+    shell.close();
+    await expect(write).rejects.toThrow(
+      "The call was stopped: the app is closing. The call was not sent: nothing on the server changed."
+    );
+    expect(ghidraCalls(server)).toEqual([]);
+  });
+
+  it("ends no question for a change refused, or one that changes nothing", async () => {
+    const { shell } = await connected((request) => ({
+      status: 200,
+      bytes: () => untilAborted(request.signal),
+      chunks: async function* () {},
+    }));
+    const waiting = shell.request({ op: "ghidraLive", module: MODULE });
+    expect(await shell.request({ op: "connect", serverAddress: "nonsense" })).toMatchObject({
+      ok: false,
+      refusal: "address",
+    });
+    expect(await shell.request({ op: "connect", serverAddress: ADDRESS })).toEqual({ ok: true });
+    expect(
+      await shell.request({ op: "connect", serverAddress: ADDRESS, token: ` ${SECRET} ` })
+    ).toEqual({ ok: true });
+    expect(await stillWaiting(waiting)).toBe(true);
+    shell.close();
+    await expect(waiting).rejects.toThrow("The call was stopped: the app is closing.");
+  });
+
+  it("ends the questions when the server refuses the token (401), not for a right lacking (403)", async () => {
+    const { shell, server } = await connected((request) => ({
+      status: 200,
+      bytes: () => untilAborted(request.signal),
+      chunks: async function* () {},
+    }));
+    const waiting = shell.request({ op: "ghidraLive", module: MODULE });
+    let refusal = 403;
+    server.override = (request) =>
+      request.url.includes("/ghidra/v1/")
+        ? {
+            status: 200,
+            bytes: () => untilAborted(request.signal),
+            chunks: async function* () {},
+          }
+        : answer(refusal, '{"error":"no"}');
+    await shell.request({ op: "connect", serverAddress: ADDRESS });
+    await until("the refusal", () => shell.status().state.kind === "refused");
+    expect(await stillWaiting(waiting)).toBe(true);
+    refusal = 401;
+    await shell.request({ op: "connect", serverAddress: ADDRESS });
+    await expect(waiting).rejects.toThrow(
+      "The call was stopped: the analysis server no longer takes this PC's token."
+    );
+    shell.close();
+  });
+
+  it("changes the server and its token as one: neither server ever sees the other's token", async () => {
+    const OTHER = "http://other.invalid:8080";
+    const OTHER_TOKEN = "the-other-token-5678";
+    const set = await setUp();
+    const { shell, server, token } = set;
+    server.token = undefined;
+    const owner = (url: string): string => (url.startsWith(OTHER) ? OTHER_TOKEN : SECRET);
+    server.override = (request) => {
+      if (request.headers.Authorization !== `Bearer ${owner(request.url)}`) {
+        return answer(401, '{"error":"not this server\'s token"}');
+      }
+      const path = request.url.replace(/^.*\/cas\/v1\//u, "").split("?")[0];
+      const hangs = request.url.includes("/ghidra/v1/")
+        ? !request.url.startsWith(OTHER)
+        : path === "changes";
+      if (hangs) {
+        return {
+          status: 200,
+          bytes: () => untilAborted(request.signal),
+          chunks: async function* () {},
+        };
+      }
+      return request.url.includes("/ghidra/v1/") ? answer(200, '{"live":false}') : undefined;
+    };
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => shell.status().state.kind === "connected");
+    const waiting = shell.request({ op: "ghidraLive", module: MODULE });
+    await until("the question", () => ghidraCalls(server).length === 1);
+    // The token is written, and read back slowly: the address is not yet the other's.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const read = token.read.bind(token);
+    let written = false;
+    const write = token.write.bind(token);
+    token.write = async (given) => {
+      await write(given);
+      written = true;
+    };
+    token.read = async () => {
+      if (written) await gate;
+      return read();
+    };
+    const connecting = shell.request({ op: "connect", serverAddress: OTHER, token: OTHER_TOKEN });
+    // Told before anything changed: the question to the first server ends.
+    await expect(waiting).rejects.toThrow("The call was stopped");
+    await until("the token written", () => written);
+    const during = [
+      shell.request({ op: "ghidraLive", module: MODULE }),
+      shell.request({ op: "ghidraLive", module: MODULE }),
+    ];
+    for (let turn = 0; turn < 1000; turn++) await Promise.resolve();
+    release();
+    expect(await connecting).toEqual({ ok: true });
+    expect(await Promise.all(during)).toEqual([null, null]);
+    expect(ghidraCalls(server).filter((one) => one.url.startsWith(OTHER))).toHaveLength(2);
+    for (const request of server.requests) {
+      expect(request.headers.Authorization).toBe(`Bearer ${owner(request.url)}`);
+    }
+    shell.close();
+  });
+
+  it("refuses an address fetch cannot be sent to, and a token no header can carry", async () => {
+    const { shell, settings, token, server } = await setUp();
+    await shell.start();
+    for (const address of [
+      "http://ann:pw@stub.invalid:8080",
+      "http://ann@stub.invalid:8080",
+      "http://ann:SECRETPW/w@127.0.0.1",
+      "http://ann:SEC#RET@127.0.0.1:8080",
+      "http://stub.invalid:port",
+      "http://stub.invalid:99999",
+    ]) {
+      expect(await shell.request({ op: "connect", serverAddress: address, token: SECRET })).toEqual(
+        {
+          ok: false,
+          refusal: "address",
+          message: "The server's address is not of the form http://host:port.",
+        }
+      );
+    }
+    for (const odd of ["CANARY-TOKEN\nX", "CANARY\u0000TOKEN", "CANARY-\u20ACTOKEN"]) {
+      expect(await shell.request({ op: "connect", serverAddress: ADDRESS, token: odd })).toEqual({
+        ok: false,
+        refusal: "token",
+        message: "The token holds characters a request cannot carry.",
+      });
+    }
+    // Trimmed as upstream trims, a token with a line break at its end is taken.
+    expect(
+      await shell.request({ op: "connect", serverAddress: ADDRESS, token: `${SECRET}\n` })
+    ).toEqual({ ok: true });
+    expect(token.kept).toBe(SECRET);
+    expect(settings.server).toBe(ADDRESS);
+    expect(server.requests.every((request) => request.url.startsWith(ADDRESS))).toBe(true);
+    shell.close();
+  });
+
+  it("tells no page or log a token already kept, nor an address's user and password", async () => {
+    const odd = "CANARY-TOKEN\nX";
+    for (const kept of [
+      { address: "http://ann:SECRETPW/w@stub.invalid:8080", token: SECRET },
+      { address: ADDRESS, token: odd },
+    ]) {
+      const logged: string[] = [];
+      const set = await setUp({ log: (line) => logged.push(line) });
+      set.settings.server = kept.address;
+      set.token.kept = kept.token;
+      set.server.override = (request) => {
+        throw new TypeError(
+          `Headers.append: "${request.headers.Authorization}" is an invalid header value; ` +
+            `cannot be constructed from a URL that includes credentials: ${kept.address}/x`
+        );
+      };
+      const told: unknown[] = [];
+      const ask = (request: Record<string, unknown>) =>
+        set.shell.request(request).then(
+          (value) => told.push(value),
+          (error: Error) => told.push(error.message)
+        );
+      await set.shell.start();
+      await until("the attempt", () => set.shell.status().state.kind === "unreachable");
+      await ask({ op: "ghidraLive", module: MODULE });
+      await ask({ op: "status" });
+      logged.push(
+        set.shell.redact(`a whole failure: ${String(told[0])} ${kept.address} ${kept.token}`)
+      );
+      const everything = JSON.stringify([told, logged, set.told.status, set.shell.status()]);
+      expect(everything).not.toContain("CANARY-TOKEN");
+      expect(everything).not.toContain(SECRET);
+      expect(everything).not.toContain("SECRETPW");
+      expect(everything).not.toContain("ann:");
+      expect(everything).toContain("[token]");
+      expect(JSON.stringify(set.told.settings)).not.toContain(SECRET);
+      set.shell.close();
+    }
+  });
+});
+
+type StoreRequestOf = Parameters<StandInServer["transport"]>[0];

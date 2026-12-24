@@ -2061,13 +2061,14 @@
 "The analysis store on this PC does not hold the code of this analysis." = "Der Analysespeicher auf diesem PC enthält den Code dieser Analyse nicht.";
 "The code of this analysis in the analysis store on this PC is damaged." = "Der Code dieser Analyse im Analysespeicher auf diesem PC ist beschädigt.";
 
-/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt, or the disk would not keep or remove; a read refused while no analyses have been copied yet. */
+/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt, or the disk would not keep or remove, or a request cannot carry; a read refused while no analyses have been copied yet. */
 "The copy of the analyses on this PC could not be read or written." = "Die Kopie der Analysen auf diesem PC konnte nicht gelesen oder geschrieben werden.";
 "The analyses could not be copied: %1$@" = "Die Analysen konnten nicht kopiert werden: %1$@";
 "The system offers no encryption to keep the token with." = "Das System bietet keine Verschlüsselung, mit der das Token gespeichert werden kann.";
 "No analyses have been copied to this PC yet." = "Auf diesen PC wurden noch keine Analysen kopiert.";
 "The token could not be removed from this PC." = "Das Token konnte nicht von diesem PC entfernt werden.";
 "The token could not be kept on this PC." = "Das Token konnte auf diesem PC nicht gespeichert werden.";
+"The token holds characters a request cannot carry." = "Das Token enthält Zeichen, die sich in einer Anfrage nicht übertragen lassen.";
 
 /* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out, and the switches of its Display group and the review agents' block until what they change is ported. */
 "Code Analysis" = "Codeanalyse";

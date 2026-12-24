@@ -14,6 +14,13 @@ import { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import { CodeIndexNodes, ContentStore } from "@/core/codeAnalysis/contentStore";
 import { ECRegisterChip, ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
+import {
+  CallSignal,
+  CurrentGhidraBackend,
+  type GhidraBackend,
+  GhidraCallCancelled,
+  GhidraHostError,
+} from "@/core/codeAnalysis/ghidraBackend";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
@@ -23,7 +30,11 @@ import {
   SafeName,
   SHA256Digest,
 } from "@/core/codeAnalysis/models";
-import { RemoteStoreFailure, type StoreTransport } from "@/core/codeAnalysis/remoteStore";
+import {
+  RemoteStoreFailure,
+  type StoreTransport,
+  withoutCredentials,
+} from "@/core/codeAnalysis/remoteStore";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, type StoreCodec } from "@/core/codeAnalysis/storeCodec";
 import { isPortableName, joinPath, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
@@ -44,6 +55,8 @@ import { ITE_NDS32 } from "@/firmware/ecImage/ecChipFamily";
  * what it is told says whether a token is kept, never the token, and the mirror is reached by the
  * questions below, never by its folder.
  */
+
+export { withoutCredentials };
 
 /**
  * Where the token is kept, as the shell keeps it: through the system's encryption, or not at all
@@ -111,6 +124,11 @@ export interface CodeAnalysisShellOptions {
   /** `userData/Analysis Mirrors`, `/`-separated. */
   readonly mirrorsRoot: string;
   readonly transport: StoreTransport;
+  /**
+   * The way to the server's Ghidra role, which follows no redirect and waits as long as a call's
+   * time-out; `transport` when left out.
+   */
+  readonly ghidraTransport?: StoreTransport | undefined;
   readonly clock: CodeAnalysisClock;
   readonly network?: CodeAnalysisNetwork | undefined;
   /**
@@ -227,7 +245,17 @@ export type CodeAnalysisRequest =
    * The language the page draws in (`AppLanguage`): the reasons the client gives are said in it
    * from now on, and the state is told again in it.
    */
-  | { readonly op: "language"; readonly language: string };
+  | { readonly op: "language"; readonly language: string }
+  /**
+   * Whether the analysis server's Ghidra has the module (hex) open, and whether its program holds
+   * writes the store has not got: `true` or `false` while an owner has it open, `null` when none
+   * has — what `code_query` answers as `live` and `unpublished_writes`. Refused when it cannot be
+   * known: no server named, out of reach, older than the question. `call` names the question for
+   * `cancel`.
+   */
+  | { readonly op: "ghidraLive"; readonly module: string; readonly call?: string }
+  /** Ends the page's question named `call`, if it still waits. */
+  | { readonly op: "cancel"; readonly call: string };
 
 /** Why a change of the settings was not taken. @web-only */
 export type CodeAnalysisSettingsRefusal =
@@ -263,8 +291,20 @@ export interface CodeAnalysisShell {
   start(): Promise<void>;
   status(): CodeAnalysisStatus;
   settings(): Promise<CodeAnalysisShownSettings>;
-  /** Answers a page's question; anything else is refused with an error. */
-  request(request: unknown): Promise<unknown>;
+  /**
+   * Answers a page's question; anything else is refused with an error. `caller` names the page,
+   * whose questions `callerGone` ends.
+   */
+  request(request: unknown, caller?: string): Promise<unknown>;
+  /** Ends every question of a page that has gone — its window closed — that still waits. */
+  callerGone(caller: string): void;
+  /**
+   * The analysis server's Ghidra, as Settings ▸ Code Analysis names it at each call: for the main
+   * process alone, never a page.
+   */
+  readonly ghidra: GhidraBackend;
+  /** `text` without the user and password of an address, nor any token held: for the log. */
+  redact(text: string): string;
   subscribe(listener: CodeAnalysisShellListener): () => void;
   close(): void;
 }
@@ -421,7 +461,14 @@ export function codeAnalysisPublicError(error: unknown): string {
       ? L("The token could not be removed from this PC.")
       : L("The token could not be kept on this PC.");
   }
-  if (error instanceof RemoteStoreFailure || error instanceof RequestRefused) return error.message;
+  if (
+    error instanceof RemoteStoreFailure ||
+    error instanceof RequestRefused ||
+    error instanceof GhidraHostError ||
+    error instanceof GhidraCallCancelled
+  ) {
+    return error.message;
+  }
   if (error instanceof CodeAnalysisError && PLAIN_KINDS.has(error.reason.kind)) {
     return error.message;
   }
@@ -523,6 +570,16 @@ async function registryAnswer(
   }
 }
 
+/** A state whose reason is said without an address's credentials or a token. */
+function redactedState(
+  state: CodeAnalysisState,
+  redact: (text: string) => string
+): CodeAnalysisState {
+  return state.kind === "refused" || state.kind === "unreachable"
+    ? { kind: state.kind, reason: redact(state.reason) }
+    : state;
+}
+
 /**
  * Makes the app's one location over the shell's platform.
  *
@@ -532,15 +589,23 @@ async function registryAnswer(
  */
 export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalysisShell {
   if (options.codec !== undefined) installStoreCodec(options.codec);
-  const location = new CodeAnalysisLocation({ ...options, token: guardedToken(options.token) });
-  const log = (text: string): void => options.log?.(text);
+  // No address in the log carries its user and password, and no line the token.
+  const log = (text: string): void =>
+    options.log?.(redacting === undefined ? withoutCredentials(text) : redacting.redact(text));
+  let redacting: CodeAnalysisLocation | undefined;
+  const location = new CodeAnalysisLocation({
+    ...options,
+    log: options.log === undefined ? undefined : log,
+    token: guardedToken(options.token),
+  });
+  redacting = location;
   const listeners = new Set<CodeAnalysisShellListener>();
   const tell = (call: (listener: CodeAnalysisShellListener) => void): void => {
     for (const listener of [...listeners]) call(listener);
   };
 
   const status = (): CodeAnalysisStatus => ({
-    state: location.state,
+    state: redactedState(location.state, (text) => location.redact(text)),
     doubtful: location.isServerDoubtful,
     serverHasNoHeartbeat: location.serverHasNoHeartbeat,
     hasMirror: location.root !== undefined,
@@ -552,7 +617,26 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     tokenCanBeKept: options.token.canKeep(),
   });
 
+  // The Ghidra calls go to the server the setting names at each call; a change of the server or
+  // its token — told before it is made — a token the server does not take at all (401), and the
+  // client's end stop the calls waiting.
+  const ghidra = new CurrentGhidraBackend(
+    () => location.server(),
+    options.ghidraTransport ?? options.transport
+  );
+  /** A page's questions that wait, by the page and the question's name. */
+  const waiting = new Map<string, CallSignal>();
+  const waitingKey = (caller: string, call: string): string => `${caller}\u0000${call}`;
+
   location.subscribe({
+    serverChanging: () =>
+      ghidra.stopCalls(
+        "The call was stopped: the analysis server or its token changed in Settings ▸ Code Analysis."
+      ),
+    tokenRefused: () =>
+      ghidra.stopCalls(
+        "The call was stopped: the analysis server no longer takes this PC's token."
+      ),
     stateChanged: () => tell((listener) => listener.status?.(status())),
     rootChanged: () => {
       // What was parsed at the store before is another store's.
@@ -588,7 +672,10 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     if (error instanceof RemoteStoreFailure && error.reason.kind === "unexpected") {
       // Refused here, never sent to a server: the location's words, as upstream's tab says them.
       const refusal =
-        CodeAnalysisLocation.serverURL(serverAddress) === undefined ? "address" : "token";
+        CodeAnalysisLocation.serverURL(serverAddress) === undefined ||
+        !CodeAnalysisLocation.isSendableAddress(serverAddress)
+          ? "address"
+          : "token";
       return { ok: false, refusal, message: error.reason.text };
     }
     log(`the settings were not changed: ${errorText(error)}`);
@@ -632,7 +719,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     location.relocalize();
   };
 
-  const answer = async (given: unknown): Promise<unknown> => {
+  const answer = async (given: unknown, caller: string | undefined): Promise<unknown> => {
     if (!isRecord(given)) throw new RequestRefused("Not a request.");
     switch (given.op) {
       case "status":
@@ -896,6 +983,34 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       }
       case "language":
         return language(given.language);
+      case "ghidraLive": {
+        // `code_query`'s `live` (G143, 10e): asked of the server's Ghidra, the page told only the
+        // answer — never the server's address or its token.
+        const module = digestOf(given.module);
+        if (given.call !== undefined && typeof given.call !== "string") {
+          throw new RequestRefused("Not a call.");
+        }
+        const signal = new CallSignal();
+        const key =
+          caller === undefined || given.call === undefined
+            ? undefined
+            : waitingKey(caller, given.call);
+        if (key !== undefined) {
+          waiting.get(key)?.cancel();
+          waiting.set(key, signal);
+        }
+        try {
+          const live = await ghidra.ownerHasUnpublishedWrites(module, signal);
+          return live === undefined ? null : live;
+        } finally {
+          if (key !== undefined && waiting.get(key) === signal) waiting.delete(key);
+        }
+      }
+      case "cancel": {
+        if (typeof given.call !== "string") throw new RequestRefused("Not a call.");
+        if (caller !== undefined) waiting.get(waitingKey(caller, given.call))?.cancel();
+        return undefined;
+      }
       default:
         throw new RequestRefused("Not a request.");
     }
@@ -903,9 +1018,9 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
 
   // What a page is answered names no path: a failure is told in the words a page may see, and
   // its whole text goes to the log.
-  const request = async (given: unknown): Promise<unknown> => {
+  const request = async (given: unknown, caller?: string): Promise<unknown> => {
     try {
-      return await answer(given);
+      return await answer(given, caller);
     } catch (error) {
       const told = codeAnalysisPublicError(error);
       if (told !== errorText(error)) log(`a page's question failed: ${errorText(error)}`);
@@ -919,10 +1034,21 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     status,
     settings,
     request,
+    callerGone(caller) {
+      const prefix = waitingKey(caller, "");
+      for (const [key, signal] of [...waiting]) {
+        if (key.startsWith(prefix)) signal.cancel();
+      }
+    },
+    ghidra,
+    redact: (text) => location.redact(text),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    close: () => location.close(),
+    close: () => {
+      ghidra.stopCalls("The call was stopped: the app is closing.");
+      location.close();
+    },
   };
 }

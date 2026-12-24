@@ -1,3 +1,4 @@
+import { AgentCancelled, type CancelSignal } from "@/core/agent/agentTool";
 import { RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
@@ -41,6 +42,12 @@ import {
  */
 
 let stop: (() => void) | undefined;
+
+/**
+ * How often a question to the server's Ghidra looks whether the agent withdrew its call: the
+ * agent's signal is read, not heard.
+ */
+const LIVE_CANCEL_CHECK_MS = 100;
 
 /**
  * Starts following the shell's client for its index; nothing in a browser. Called again, it
@@ -338,6 +345,38 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     },
     object: (digest) => bridge.request({ op: "registryObject", digest: digest.hex }),
   };
+  // `code_query`'s `live` (G143, 10e), asked of the server's Ghidra in the main process, which
+  // holds the server and its token. A call the agent withdraws is ended there too.
+  let liveCalls = 0;
+  const ghidraLive = async (
+    module: SHA256Digest,
+    signal?: CancelSignal
+  ): Promise<boolean | undefined> => {
+    liveCalls += 1;
+    const call = `live-${liveCalls}`;
+    const asked = bridge.request({ op: "ghidraLive", module: module.hex, call });
+    let watch: ReturnType<typeof setInterval> | undefined;
+    const withdrawn = new Promise<never>((_, reject) => {
+      if (signal === undefined) return;
+      const check = (): void => {
+        if (!signal.aborted) return;
+        clearInterval(watch);
+        void bridge.request({ op: "cancel", call }).catch(() => undefined);
+        reject(new AgentCancelled());
+      };
+      watch = setInterval(check, LIVE_CANCEL_CHECK_MS);
+      check();
+    });
+    try {
+      const live = await Promise.race([asked, withdrawn]);
+      if (live === null) return undefined;
+      if (typeof live !== "boolean") throw new Error("Not an answer of the server's Ghidra.");
+      return live;
+    } finally {
+      clearInterval(watch);
+      asked.catch(() => undefined);
+    }
+  };
   const install = (index: CodeAnalysisIndex): void => {
     if (!life.alive) return;
     held = index;
@@ -357,6 +396,7 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       codeIndex,
       readIndex,
       registries,
+      ghidraLive,
     });
   };
   install(CodeAnalysisIndex.empty);

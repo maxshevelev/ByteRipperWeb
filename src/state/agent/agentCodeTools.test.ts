@@ -766,3 +766,34 @@ describe("open_code", () => {
     );
   });
 });
+
+describe("code_query's live", () => {
+  // `live` and `unpublished_writes` come from the Ghidra the setting names, asked through the app
+  // with the call's signal; with no server to ask, both are left out.
+  // @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.init
+  // @upstream-differs asked of the main process through the app (`CodeAnalyses.ghidraLive`)
+  it("is the server's Ghidra's, asked with the call's signal", async () => {
+    await withTheAnalysis();
+    const reader = codeAnalyses();
+    const query = { module: DIGEST.hex, what: "functions" };
+    const without = (await agent.call("code_query", query)).json as Json;
+    expect(member(without, "live")).toBeUndefined();
+    const asked: { module: string; signal: unknown }[] = [];
+    let live: boolean | undefined = true;
+    installCodeAnalyses({
+      ...reader,
+      ghidraLive: async (module, signal) => {
+        asked.push({ module: module.hex, signal });
+        return live;
+      },
+    });
+    const behind = (await agent.call("code_query", query)).json as Json;
+    expect(member(behind, "live")).toBe(true);
+    expect(member(behind, "unpublished_writes")).toBe(true);
+    live = undefined;
+    const closed = (await agent.call("code_query", query)).json as Json;
+    expect(member(closed, "live")).toBe(false);
+    expect(asked.map((one) => one.module)).toEqual([DIGEST.hex, DIGEST.hex]);
+    expect(asked[0]?.signal).toHaveProperty("aborted", false);
+  });
+});

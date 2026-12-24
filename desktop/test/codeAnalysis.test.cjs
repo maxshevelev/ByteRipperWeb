@@ -15,6 +15,7 @@ const {
   register,
   nodeStoreFiles,
   fetchTransport,
+  httpTransport,
   safeTokenStore,
   fileSettings,
   removeStaleTemporaries,
@@ -455,6 +456,7 @@ function harness({
   fromApp = () => true,
   storage = fakeSafeStorage(),
   transport,
+  ghidraTransport,
   host,
   log = () => undefined,
   sweep,
@@ -479,6 +481,7 @@ function harness({
     host,
     log,
     sweep,
+    ghidraTransport,
     transport:
       transport ??
       (async () => {
@@ -674,5 +677,339 @@ test("the kept address and token are applied at once, whatever the sweep of half
     assert.notEqual(shell.status().state.kind, "local", "the server was connected to");
   } finally {
     app.emit("will-quit");
+  }
+});
+
+// MARK: - The server's Ghidra (stage 10e)
+
+const CANARY = "canary-token-5c1e9a7d";
+const hex = (seed) => require("node:crypto").createHash("sha256").update(seed).digest("hex");
+
+test("the server's Ghidra is asked with the token in its header alone; nothing else ever holds it", async () => {
+  const strangerSaw = [];
+  const stranger = await localServer((request, response) => {
+    strangerSaw.push({ url: request.url, authorization: request.headers.authorization });
+    response.end("{}");
+  });
+  const live = hex("live");
+  const moved = hex("moved");
+  const lacking = hex("lacking");
+  const hanging = hex("hanging");
+  const seen = [];
+  const closed = [];
+  const server = await localServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => {
+      body += chunk;
+    });
+    request.on("end", () => {
+      seen.push({ method: request.method, url: request.url, headers: request.headers, body });
+      const at = request.url;
+      if (at === `/ghidra/v1/live/${live}`) {
+        response.setHeader("content-type", "application/json");
+        response.end('{"live":true,"unpublished_writes":true}');
+      } else if (at === `/ghidra/v1/live/${moved}`) {
+        response.writeHead(307, { location: `${stranger.url}/ghidra/v1/live/${moved}` });
+        response.end();
+      } else if (at === `/ghidra/v1/modules/${moved}/lease`) {
+        response.writeHead(302, { location: `${stranger.url}/ghidra/v1/modules/${moved}/lease` });
+        response.end();
+      } else if (at === `/ghidra/v1/live/${lacking}`) {
+        response.writeHead(403, { "content-type": "application/json" });
+        response.end('{"error":"the token lacks ghidra.use","rights":["ghidra.use"]}');
+      } else if (at === `/ghidra/v1/live/${hanging}`) {
+        response.on("close", () => closed.push(at));
+      } else if (at.endsWith("/lease")) {
+        // The connection breaks after the server took the call: its outcome is not known.
+        request.socket.destroy();
+      } else {
+        response.writeHead(404, { "content-type": "application/json" });
+        response.end('{"error":"no such route"}');
+      }
+    });
+  });
+  const logged = [];
+  const { app, shell, sent, page, ask } = harness({
+    transport: fetchTransport(),
+    ghidraTransport: httpTransport(),
+    log: (line) => logged.push(line),
+  });
+  const told = [];
+  const asked = (sender, request) =>
+    ask(sender, request).then(
+      (value) => {
+        told.push(value);
+        return value;
+      },
+      (error) => {
+        told.push(error.message);
+        throw error;
+      }
+    );
+  const one = page("one");
+  try {
+    assert.deepEqual(
+      await asked(one, { op: "connect", serverAddress: server.url, token: CANARY }),
+      { ok: true }
+    );
+    await settle();
+    assert.equal(await asked(one, { op: "ghidraLive", module: live }), true);
+    // The token went to the server's own origin, in the header and nowhere else.
+    const liveRequest = seen.find((one) => one.url === `/ghidra/v1/live/${live}`);
+    assert.equal(liveRequest.headers.authorization, `Bearer ${CANARY}`);
+    for (const each of seen) {
+      assert.ok(!each.url.includes(CANARY));
+      assert.ok(!each.body.includes(CANARY));
+    }
+    // No redirect is followed, a read's or a write's: it is refused, naming where it points.
+    const redirects = new RegExp(
+      `redirects this call: enter the address it redirects to in Settings ▸ Code Analysis\\. It points to ${stranger.url}/ghidra/v1/`
+    );
+    await assert.rejects(asked(one, { op: "ghidraLive", module: moved }), redirects);
+    await assert.rejects(shell.ghidra.takeModule({ hex: moved }), (error) => {
+      told.push(error.message);
+      assert.match(error.message, redirects);
+      return true;
+    });
+    assert.deepEqual(strangerSaw, []);
+    assert.equal(seen.filter((one) => one.url.endsWith(`${moved}/lease`)).length, 1);
+    // A refusal is the server's words.
+    await assert.rejects(asked(one, { op: "ghidraLive", module: lacking }), /lacks ghidra\.use/);
+    // A window that closes ends its question that waits.
+    const closing = page("closing");
+    const waiting = asked(closing, { op: "ghidraLive", module: hanging, call: "c1" });
+    for (let turn = 0; turn < 100 && !seen.some((one) => one.url.endsWith(hanging)); turn++) {
+      await settle();
+    }
+    closing.emit("destroyed");
+    await assert.rejects(waiting);
+    for (let turn = 0; turn < 100 && closed.length === 0; turn++) await settle();
+    assert.deepEqual(closed, [`/ghidra/v1/live/${hanging}`]);
+    // A call that changes something is sent once, and says its outcome is not known.
+    await assert.rejects(shell.ghidra.takeModule({ hex: hanging }), (error) => {
+      told.push(error.message);
+      assert.match(error.message, /is not known/);
+      return true;
+    });
+    assert.equal(seen.filter((one) => one.url.endsWith(`${hanging}/lease`)).length, 1);
+
+    // An address with a user and a password, which fetch never sends to, is refused.
+    const port = new URL(server.url).port;
+    for (const serverAddress of [
+      `http://ann:pw-77@127.0.0.1:${port}`,
+      `http://ann:pw-77/w@127.0.0.1:${port}`,
+    ]) {
+      assert.deepEqual(await asked(one, { op: "connect", serverAddress }), {
+        ok: false,
+        refusal: "address",
+        message: "The server's address is not of the form http://host:port.",
+      });
+    }
+    await asked(one, { op: "status" });
+
+    const everything = JSON.stringify([
+      told,
+      logged,
+      sent.filter((one) => one.channel !== "codeAnalysis:settings"),
+    ]);
+    assert.ok(
+      !everything.includes(CANARY),
+      "the token is in no answer, refusal, message or log line"
+    );
+    assert.ok(!everything.includes("ann:pw-77"), everything);
+    assert.ok(!everything.includes(os.hostname()), "the machine's name is in none either");
+    assert.ok(!JSON.stringify(sent).includes(CANARY));
+    // The machine's name goes to no server in this step.
+    assert.ok(!JSON.stringify(seen).includes(os.hostname()));
+  } finally {
+    app.emit("will-quit");
+    await server.close();
+    await stranger.close();
+  }
+});
+
+test("a token kept with a line break in it is worded nowhere, by fetch or by http", async () => {
+  const ODD = "CANARY-TOKEN\nX";
+  const server = await localServer((_request, response) => {
+    response.writeHead(404);
+    response.end();
+  });
+  const logged = [];
+  const { app, sent, page, ask, shell } = harness({
+    transport: fetchTransport(),
+    ghidraTransport: httpTransport(),
+    log: (line) => logged.push(line),
+    before: (userData) => {
+      fs.mkdirSync(path.join(userData, "Analysis Server"), { recursive: true });
+      fs.writeFileSync(
+        path.join(userData, "Analysis Server", "token.sealed"),
+        fakeSafeStorage().encryptString(ODD)
+      );
+      fs.writeFileSync(
+        path.join(userData, "code-analysis.json"),
+        JSON.stringify({ server: server.url })
+      );
+    },
+  });
+  const one = page("one");
+  const told = [];
+  try {
+    for (let turn = 0; turn < 100 && shell.status().state.kind !== "unreachable"; turn++) {
+      await settle();
+    }
+    told.push(await ask(one, { op: "status" }));
+    await ask(one, { op: "ghidraLive", module: hex("live") }).then(
+      (value) => told.push(value),
+      (error) => told.push(error.message)
+    );
+    await shell.ghidra.takeModule({ hex: hex("live") }).catch((error) => told.push(error.message));
+    // A token no header can carry is refused when it is entered.
+    told.push(await ask(one, { op: "connect", serverAddress: server.url, token: ODD }));
+    assert.deepEqual(told.at(-1), {
+      ok: false,
+      refusal: "token",
+      message: "The token holds characters a request cannot carry.",
+    });
+    const everything = JSON.stringify([told, logged, sent]);
+    assert.equal(shell.status().state.kind, "unreachable");
+    assert.ok(!everything.includes("CANARY-TOKEN"), everything);
+    assert.match(JSON.stringify(told), /was not sent: nothing on the server changed/);
+  } finally {
+    app.emit("will-quit");
+    await server.close();
+  }
+});
+
+test("the Ghidra role's way follows no redirect, has no time limit but its idle one, and bounds an answer", async () => {
+  const strangerSaw = [];
+  const stranger = await localServer((request, response) => {
+    strangerSaw.push(request.url);
+    response.end("{}");
+  });
+  const server = await localServer((request, response) => {
+    if (request.url === "/moved") {
+      response.writeHead(301, { location: `${stranger.url}/taken` });
+      response.end("moved");
+    } else if (request.url === "/slow") {
+      // Headers after 0.6 s, the body after 0.6 s more: longer than the 1 s idle time in all.
+      setTimeout(() => {
+        response.writeHead(200);
+        response.write("a");
+        setTimeout(() => response.end("b"), 600);
+      }, 600);
+    } else if (request.url === "/silent") {
+      // Nothing for longer than the idle time.
+    } else if (request.url === "/cut") {
+      response.writeHead(403, { "content-length": "100" });
+      response.write('{"error":');
+      setTimeout(() => response.socket.destroy(), 20);
+    } else {
+      response.end("x".repeat(100));
+    }
+  });
+  const recorded = [];
+  const request = http.request;
+  http.request = (...given) => {
+    recorded.push(given[1]);
+    return request(...given);
+  };
+  try {
+    const transport = httpTransport();
+    const ask = (at, extra = {}) =>
+      transport({ method: "POST", url: `${server.url}${at}`, headers: {}, timeout: 1, ...extra });
+    const moved = await ask("/moved", { body: new TextEncoder().encode("{}") });
+    assert.equal(moved.status, 301);
+    assert.equal(moved.redirect, `${stranger.url}/taken`);
+    assert.deepEqual(await moved.bytes(), new Uint8Array());
+    assert.deepEqual(strangerSaw, []);
+    assert.equal(text(await (await ask("/slow")).bytes()), "ab");
+    await assert.rejects(ask("/silent"), { name: "TimeoutError" });
+    const cut = await ask("/cut");
+    assert.equal(cut.status, 403);
+    await assert.rejects(cut.bytes());
+    await assert.rejects((await ask("/big", { maxBytes: 10 })).bytes(), {
+      name: "AnswerTooLarge",
+      message: /larger than 10 bytes/,
+    });
+    assert.equal((await (await ask("/big")).bytes()).length, 100);
+    await assert.rejects(
+      (
+        await fetchTransport()({
+          method: "GET",
+          url: `${server.url}/big`,
+          headers: {},
+          timeout: 1,
+          maxBytes: 10,
+        })
+      ).bytes(),
+      { name: "AnswerTooLarge" }
+    );
+    // Only the method and the headers: no time-out of its own, no agent, no certificate rule
+    // other than the default one.
+    for (const options of recorded)
+      assert.deepEqual(Object.keys(options).sort(), ["headers", "method"]);
+    // A header no request can carry, and a connection never made: nothing was sent.
+    await assert.rejects(
+      ask("/big", { headers: { Authorization: "Bearer CANARY-TOKEN\nX" } }),
+      (error) => error.notSent === true && !String(error.message).includes("CANARY")
+    );
+    const gone = await localServer(() => undefined);
+    await gone.close();
+    await assert.rejects(
+      transport({ method: "POST", url: `${gone.url}/x`, headers: {}, timeout: 2 }),
+      (error) => error.notSent === true && error.code === "ECONNREFUSED"
+    );
+    await assert.rejects(
+      transport({ method: "GET", url: "http://ann:pw@127.0.0.1:9/x", headers: {}, timeout: 2 }),
+      (error) => error.notSent === true && !error.message.includes("pw")
+    );
+  } finally {
+    http.request = request;
+    await server.close();
+    await stranger.close();
+  }
+});
+
+test("a cancel shared by a call still connecting and one sent marks only the first as not sent", async () => {
+  // A listener that takes the connection and says nothing: an https call to it never finishes
+  // its handshake, so it is still connecting.
+  const sockets = new Set();
+  const silent = require("node:net").createServer((socket) => sockets.add(socket));
+  await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));
+  const heard = [];
+  const server = await localServer((request) => heard.push(request.url));
+  try {
+    const transport = httpTransport();
+    const controller = new AbortController();
+    const reason = new Error("withdrawn by its caller");
+    const connecting = transport({
+      method: "POST",
+      url: `https://127.0.0.1:${silent.address().port}/ghidra/v1/modules/x/lease`,
+      headers: {},
+      body: new Uint8Array(),
+      timeout: 5,
+      signal: controller.signal,
+    }).catch((error) => error);
+    const sent = transport({
+      method: "POST",
+      url: `${server.url}/ghidra/v1/modules/x/lease`,
+      headers: {},
+      body: new Uint8Array(),
+      timeout: 5,
+      signal: controller.signal,
+    }).catch((error) => error);
+    for (let turn = 0; turn < 100 && (heard.length === 0 || sockets.size === 0); turn++) {
+      await settle();
+    }
+    controller.abort(reason);
+    const [first, second] = await Promise.all([connecting, sent]);
+    assert.equal(first.notSent, true);
+    assert.equal(first.cause, reason);
+    assert.equal(second, reason);
+    assert.equal(reason.notSent, undefined, "the caller's reason is not changed");
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise((resolve) => silent.close(resolve));
+    await server.close();
   }
 });

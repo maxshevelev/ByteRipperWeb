@@ -54,6 +54,13 @@ export interface StoreRequest {
    */
   readonly timeout: number;
   readonly signal?: StoreSignal | undefined;
+  /**
+   * The largest body the call takes, below the transport's own bound: `bytes()` throws
+   * `ANSWER_TOO_LARGE` past it.
+   *
+   * @web-only the Ghidra role's answers are bounded tighter than the mirror's objects
+   */
+  readonly maxBytes?: number | undefined;
 }
 
 /**
@@ -70,6 +77,13 @@ export interface StoreResponse {
   bytes(): Promise<Uint8Array>;
   /** The body as it arrives: for the heartbeat, which never ends while the server lives. */
   chunks(): AsyncIterable<Uint8Array>;
+  /**
+   * Where a redirect (3xx) points, as the server's `Location` says it, for a transport that
+   * follows none.
+   *
+   * @web-only the Ghidra role's transport follows no redirect
+   */
+  readonly redirect?: string | undefined;
 }
 
 /**
@@ -157,7 +171,7 @@ function cancellation(signal: StoreSignal): unknown {
  * @upstream-differs swift-corelibs-foundation's table, copied: the platform's, which upstream
  * calls, is localised by the system and says the same in English
  */
-function statusText(status: number): string {
+export function statusText(status: number): string {
   const known: Record<number, string> = {
     400: "bad request",
     401: "unauthorized",
@@ -196,12 +210,105 @@ function statusText(status: number): string {
 }
 
 /** A path as `URLComponents.path` keeps it: what a path may not hold, escaped. */
-function escapedPath(path: string): string {
+export function escapedPath(path: string): string {
   return encodeURI(path).replaceAll("?", "%3F").replaceAll("#", "%23");
+}
+
+/**
+ * The first segment of `path` that names a folder rather than a thing — `.` or `..`, written with
+ * `%2e` too — which a server or a proxy would read as a step up or a step nowhere; undefined when
+ * there is none.
+ *
+ * @web-only an id an agent gives goes into a path here
+ */
+export function dotSegment(path: string): string | undefined {
+  return path.split("/").find((segment) => /^(?:\.|%2e){1,2}$/iu.test(segment));
 }
 
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/**
+ * `text` with the user and password taken out of every address in it (`http://user:pass@host` to
+ * `http://host`): what names an address to an agent, a page or the log never carries them. The
+ * address `serverURL` takes may hold them, and the system's words for a failure quote it.
+ *
+ * @web-only upstream words the address as it was typed
+ */
+export function withoutCredentials(text: string): string {
+  if (!text.includes("@")) return text;
+  // Piece by piece, a piece running to a space, a quote or an angle bracket: in each, from the
+  // first "://" after a scheme up to its last "@" — a password may hold "/" or "#", which end the
+  // authority early. What it takes past an address's own end is the price of never leaving a
+  // password. Linear: a server's own words of any length pass through it.
+  return text
+    .split(/([\s"'<>]+)/u)
+    .map((piece) => (piece.includes("@") ? pieceWithoutCredentials(piece) : piece))
+    .join("");
+}
+
+const isSchemeCharacter = (code: number): boolean =>
+  (code >= 0x41 && code <= 0x5a) ||
+  (code >= 0x61 && code <= 0x7a) ||
+  (code >= 0x30 && code <= 0x39) ||
+  code === 0x2b ||
+  code === 0x2e ||
+  code === 0x2d;
+const isLetter = (code: number): boolean =>
+  (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a);
+const isWordCharacter = (code: number): boolean =>
+  isLetter(code) || (code >= 0x30 && code <= 0x39) || code === 0x5f;
+
+/** `withoutCredentials` of one piece with no space, quote or angle bracket in it. */
+function pieceWithoutCredentials(piece: string): string {
+  const at = piece.lastIndexOf("@");
+  for (
+    let mark = piece.indexOf("://");
+    mark >= 0 && mark < at;
+    mark = piece.indexOf("://", mark + 1)
+  ) {
+    // A scheme before it: a letter at a word's start, then letters, digits, "+", "." or "-".
+    let start = mark;
+    while (start > 0 && isSchemeCharacter(piece.charCodeAt(start - 1))) start -= 1;
+    let scheme = false;
+    for (let next = start; next < mark && !scheme; next++) {
+      scheme =
+        isLetter(piece.charCodeAt(next)) &&
+        (next === 0 || !isWordCharacter(piece.charCodeAt(next - 1)));
+    }
+    if (scheme) return piece.slice(0, mark + 3) + piece.slice(at + 1);
+  }
+  return piece;
+}
+
+/**
+ * `text` with `secret` cut out wherever it stands — as it is, as JSON writes it, and each of its
+ * lines on its own, so a token a header refused, quoted in the refusal, is never worded.
+ *
+ * @web-only
+ */
+export function withoutSecret(text: string, secret: string | undefined): string {
+  if (secret === undefined || secret === "") return text;
+  // Each form from 4 characters on: a shorter one would be cut out of ordinary words.
+  const forms = new Set(
+    [secret, JSON.stringify(secret).slice(1, -1)].filter((form) => form.length >= 4)
+  );
+  let line = "";
+  for (const character of `${secret}\n`) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) {
+      if (line.length >= 4) forms.add(line);
+      line = "";
+    } else {
+      line += character;
+    }
+  }
+  let said = text;
+  for (const form of [...forms].sort((a, b) => b.length - a.length)) {
+    said = said.split(form).join("[token]");
+  }
+  return said;
+}
 
 /**
  * The longest line the heartbeat's stream may send. A beat is `data: <a date>`; a line that runs
@@ -645,6 +752,13 @@ export class RemoteStore {
     const cut = this.base.search(/[?#]/u);
     let base = cut < 0 ? this.base : this.base.slice(0, cut);
     if (base.endsWith("/")) base = base.slice(0, -1);
+    const dot = dotSegment(path);
+    if (dot !== undefined) {
+      throw new RemoteStoreFailure({
+        kind: "unexpected",
+        text: `"${dot}" cannot be a part of a path the client asks for: ${path}`,
+      });
+    }
     let url = `${base}${escapedPath(`${ServedStoreProtocol.prefix}/${path}`)}`;
     const names = Object.keys(query).sort();
     if (names.length > 0) {
@@ -655,11 +769,15 @@ export class RemoteStore {
     return { method, url, headers, body, timeout, signal };
   }
 
-  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.unreachable */
+  /**
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.unreachable
+   * @upstream-differs the address and the system's words without the address's user and password
+   * (`withoutCredentials`) and without the token (`withoutSecret`)
+   */
   private unreachable(error: unknown): RemoteStoreFailure {
     return new RemoteStoreFailure({
       kind: "unreachable",
-      text: `${this.base}: ${errorText(error)}`,
+      text: withoutSecret(withoutCredentials(`${this.base}: ${errorText(error)}`), this.token),
     });
   }
 

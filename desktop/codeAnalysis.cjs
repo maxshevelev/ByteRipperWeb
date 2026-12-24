@@ -12,6 +12,8 @@
 // suite reading a real store through `nodeStoreFiles` among them — requires this file in plain Node.
 const crypto = require("node:crypto");
 const fs = require("node:fs");
+const http = require("node:http");
+const https = require("node:https");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
@@ -190,6 +192,7 @@ function timedOut(seconds) {
  */
 function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BYTES } = {}) {
   return async (request) => {
+    const limit = answerLimit(maxBytes, request);
     const controller = new AbortController();
     const outer = request.signal;
     const seconds = Number(request.timeout) > 0 ? Number(request.timeout) : 60;
@@ -257,27 +260,185 @@ function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BY
         let length = 0;
         for await (const chunk of chunks()) {
           length += chunk.length;
-          if (length > maxBytes) {
-            const error = new Error(
-              `the answer is larger than ${maxBytes} bytes, the most this client takes`
-            );
-            // `ANSWER_TOO_LARGE` in remoteStore.ts: the client reads it as an unexpected answer.
-            error.name = "AnswerTooLarge";
-            throw error;
-          }
+          if (length > limit) throw tooLarge(limit);
           parts.push(chunk);
         }
-        const whole = new Uint8Array(length);
-        let at = 0;
-        for (const part of parts) {
-          whole.set(part, at);
-          at += part.length;
-        }
-        return whole;
+        return joined(parts, length);
       },
       chunks,
     };
   };
+}
+
+/** The most a call's body may hold: the transport's bound, or the request's own below it. */
+function answerLimit(maxBytes, request) {
+  const asked = Number(request.maxBytes);
+  return Number.isFinite(asked) && asked > 0 ? Math.min(maxBytes, asked) : maxBytes;
+}
+
+/** `ANSWER_TOO_LARGE` in remoteStore.ts: the client reads it as an unexpected answer. */
+function tooLarge(limit) {
+  const error = new Error(`the answer is larger than ${limit} bytes, the most this client takes`);
+  error.name = "AnswerTooLarge";
+  return error;
+}
+
+function joined(parts, length) {
+  const whole = new Uint8Array(length);
+  let at = 0;
+  for (const part of parts) {
+    whole.set(part, at);
+    at += part.length;
+  }
+  return whole;
+}
+
+/** A failure before any byte of the request went out, marked so: the caller may say nothing was sent. */
+function notSent(error) {
+  // A new error: the one given may be another's — a caller's reason for a cancel, shared by
+  // its other calls — and is never changed.
+  const failure = new Error(error instanceof Error ? error.message : String(error), {
+    cause: error,
+  });
+  failure.notSent = true;
+  if (typeof error?.code === "string") failure.code = error.code;
+  return failure;
+}
+
+/**
+ * The Ghidra role's way to the server (`StoreTransport`) over `node:http` and `node:https`, where
+ * the mirror's goes over `fetch`: a call may wait an hour for its answer, and `fetch` gives up on
+ * an answer's headers after 300 s of its own; and no redirect is followed, a 3xx answering as it
+ * is with its `Location` (`redirect`), its body not read. The deadline is the idle time of
+ * `fetchTransport`, reset by every chunk; `request.signal` aborts. Certificates are checked as
+ * `node:https` checks them by default — the same store and the same rules as `fetch`'s.
+ *
+ * A failure before the request went out — an address the request cannot be made to, a header it
+ * cannot carry, a connection never made — is marked `notSent`.
+ *
+ * @web-only upstream's `URLSession`
+ * @param options.maxBytes the largest body `bytes()` takes; `MAX_ANSWER_BYTES` by default
+ */
+function httpTransport({ maxBytes = MAX_ANSWER_BYTES } = {}) {
+  return (request) =>
+    new Promise((resolve, reject) => {
+      const outer = request.signal;
+      if (outer?.aborted) {
+        reject(outer.reason ?? new Error("The call was cancelled."));
+        return;
+      }
+      const limit = answerLimit(maxBytes, request);
+      const seconds = Number(request.timeout) > 0 ? Number(request.timeout) : 60;
+      let url;
+      try {
+        url = new URL(request.url);
+      } catch {
+        reject(notSent(new Error("The address cannot be asked.")));
+        return;
+      }
+      if (url.username !== "" || url.password !== "") {
+        reject(notSent(new Error("The address holds a user and a password.")));
+        return;
+      }
+      const way = url.protocol === "https:" ? https : url.protocol === "http:" ? http : undefined;
+      if (way === undefined) {
+        reject(notSent(new Error(`The address's scheme ${url.protocol} cannot be asked.`)));
+        return;
+      }
+      let timer;
+      let expired = false;
+      let answered = false;
+      let sent = false;
+      let call;
+      const arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          expired = true;
+          call.destroy(timedOut(seconds));
+        }, seconds * 1000);
+      };
+      const cancel = () => call.destroy(outer?.reason ?? new Error("The call was cancelled."));
+      const done = () => {
+        clearTimeout(timer);
+        outer?.removeEventListener("abort", cancel);
+      };
+      const body = request.body === undefined ? undefined : Buffer.from(request.body);
+      const headers = { ...request.headers };
+      if (body !== undefined) headers["Content-Length"] = String(body.length);
+      try {
+        call = way.request(url, { method: request.method, headers });
+      } catch (error) {
+        // A header the request cannot carry: refused before anything went out.
+        reject(notSent(error));
+        return;
+      }
+      call.on("socket", (socket) => {
+        const connected = () => {
+          sent = true;
+        };
+        if (socket.connecting === false && !socket.pending) sent = true;
+        else socket.once(url.protocol === "https:" ? "secureConnect" : "connect", connected);
+      });
+      call.on("error", (error) => {
+        done();
+        if (answered) return;
+        if (expired) reject(timedOut(seconds));
+        else reject(sent ? error : notSent(error));
+      });
+      call.on("response", (response) => {
+        answered = true;
+        arm();
+        const status = response.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          done();
+          response.destroy();
+          resolve({
+            status,
+            redirect:
+              typeof response.headers.location === "string" ? response.headers.location : undefined,
+            async bytes() {
+              return new Uint8Array();
+            },
+            async *chunks() {},
+          });
+          return;
+        }
+        let taken = false;
+        async function* chunks() {
+          if (taken) throw new Error("The body was read already.");
+          taken = true;
+          try {
+            for await (const chunk of response) {
+              arm();
+              yield new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.length);
+            }
+            if (!response.complete) throw new Error("The connection ended before the answer did.");
+          } catch (error) {
+            throw expired ? timedOut(seconds) : outer?.aborted ? (outer.reason ?? error) : error;
+          } finally {
+            done();
+            response.destroy();
+          }
+        }
+        resolve({
+          status,
+          async bytes() {
+            const parts = [];
+            let length = 0;
+            for await (const chunk of chunks()) {
+              length += chunk.length;
+              if (length > limit) throw tooLarge(limit);
+              parts.push(chunk);
+            }
+            return joined(parts, length);
+          },
+          chunks,
+        });
+      });
+      outer?.addEventListener("abort", cancel, { once: true });
+      arm();
+      call.end(body);
+    });
 }
 
 /**
@@ -431,6 +592,8 @@ function builtShell() {
  * @param app Electron's: `getPath("userData")`, and `will-quit`
  * @param options.safeStorage, options.net, options.powerMonitor Electron's by default
  * @param options.transport the way to the server; `fetch` by default
+ * @param options.ghidraTransport the way to the server's Ghidra role; `options.transport` when
+ *   given, else `httpTransport`
  * @param options.host the built client's module (`codeAnalysisShell`, `TokenNotKept`)
  * @param options.clock the time and a timer; real by default
  * @param options.sweep removes what a crash left half-written under the mirrors;
@@ -441,7 +604,13 @@ function builtShell() {
 function register(ipcMain, fromApp, app, options = {}) {
   const electron = () => require("electron");
   const host = options.host ?? builtShell();
-  const log = options.log ?? ((text) => console.error(`code analysis: ${text}`));
+  const writeLog = options.log ?? ((text) => console.error(`code analysis: ${text}`));
+  // No address in the log carries its user and password, and no line the token.
+  let shell;
+  const log = (text) =>
+    writeLog(
+      shell === undefined ? host.withoutCredentials(String(text)) : shell.redact(String(text))
+    );
   const paths = host.codeAnalysisPaths(slashed(app.getPath("userData")));
   const network =
     options.network === null
@@ -451,7 +620,7 @@ function register(ipcMain, fromApp, app, options = {}) {
           options.net ?? electron().net,
           options.powerMonitor ?? electron().powerMonitor
         ));
-  const shell = host.codeAnalysisShell({
+  shell = host.codeAnalysisShell({
     settings: fileSettings(paths.settingsFile),
     token: safeTokenStore(
       paths.tokenFile,
@@ -461,6 +630,7 @@ function register(ipcMain, fromApp, app, options = {}) {
     files: nodeStoreFiles(),
     mirrorsRoot: paths.mirrorsRoot,
     transport: options.transport ?? fetchTransport(),
+    ghidraTransport: options.ghidraTransport ?? options.transport ?? httpTransport(),
     clock: options.clock ?? realClock,
     network,
     codec: nodeStoreCodec(),
@@ -469,10 +639,25 @@ function register(ipcMain, fromApp, app, options = {}) {
 
   /** The pages told what the client is doing. */
   const watchers = new Set();
+  /** Each page's name for the client: its questions that wait end when it goes. */
+  const callers = new WeakMap();
+  let nextCaller = 0;
+  const callerOf = (page) => {
+    let caller = callers.get(page);
+    if (caller === undefined) {
+      nextCaller += 1;
+      caller = `page-${nextCaller}`;
+      callers.set(page, caller);
+    }
+    return caller;
+  };
   const watch = (page) => {
     if (watchers.has(page)) return;
     watchers.add(page);
-    page.once("destroyed", () => watchers.delete(page));
+    page.once("destroyed", () => {
+      watchers.delete(page);
+      shell.callerGone(callerOf(page));
+    });
   };
   const broadcast = (channel, value) => {
     for (const page of watchers) {
@@ -491,13 +676,15 @@ function register(ipcMain, fromApp, app, options = {}) {
     if (!fromApp(event)) throw new Error("Not the app's page.");
     watch(event.sender);
     try {
-      return await shell.request(request);
+      return await shell.request(request, callerOf(event.sender));
     } catch (error) {
       // The client answers in words a page may see; anything else is told in general words, its
       // whole text kept in the log, since it can name a folder of the disk.
       const told = host.codeAnalysisPublicError(error);
-      if (told !== error?.message) log(`a page's question failed: ${error?.stack ?? error}`);
-      throw new Error(told);
+      if (told !== error?.message) {
+        log(`a page's question failed: ${String(error?.stack ?? error)}`);
+      }
+      throw new Error(shell.redact(told));
     }
   });
 
@@ -516,6 +703,7 @@ module.exports = {
   register,
   nodeStoreFiles,
   fetchTransport,
+  httpTransport,
   safeTokenStore,
   fileSettings,
   electronNetwork,

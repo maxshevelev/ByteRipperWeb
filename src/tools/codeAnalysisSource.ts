@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { CancelSignal } from "@/core/agent/agentTool";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import type { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
@@ -147,6 +148,19 @@ export interface CodeAnalyses {
    * tools open the store's folder
    */
   readonly registries?: CodeRegistries | undefined;
+  /**
+   * Whether the analysis server's Ghidra has the module open, and whether its program holds writes
+   * the store has not got: undefined when no owner has it open. Throws when it cannot be known —
+   * no server named, out of reach, older than the question — and when `signal` withdraws the
+   * call. Nothing where the app has no server to ask.
+   *
+   * @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.init
+   * @upstream-differs asked of the app, which asks the shell's main process: the server and its
+   * token are there (`CurrentGhidraBackend.ownerHasUnpublishedWrites`)
+   */
+  readonly ghidraLive?:
+    | ((module: SHA256Digest, signal?: CancelSignal) => Promise<boolean | undefined>)
+    | undefined;
 }
 
 /**

@@ -26,6 +26,7 @@ import {
 import { codeScreenPane, showsCode, tabCodeScreen } from "@/state/codeScreen";
 import { openCodePart } from "@/state/openLinkedPart";
 import { isSlot, type PaneId, paneState, workspaceStore } from "@/state/workspaceStore";
+import { codeAnalyses } from "@/tools/codeAnalysisSource";
 import { agentCatalogue } from "@/tools/uefi/agent/uefiAgentModule";
 import { codeOpeningCodec, failureText } from "@/tools/uefi/uefiCodeOpening";
 import { paneFor } from "@/ui/code/CodeScreenView";
@@ -53,8 +54,14 @@ export class AgentCodeTools {
   constructor(desk: AgentDesk) {
     this.desk = desk;
     this.readings = new CodeReadings(this.desk, AGENT_CODE_WORDING, agentCatalogue);
-    // `live` and `unpublished_writes` come from the analysis server's Ghidra, which the main
-    // process reaches with stage 10e (`GhidraRemote`); until then `code_query` leaves both out.
+    // `live` and `unpublished_writes`, from the Ghidra the setting names: the analysis server's,
+    // asked by the main process, which holds the server and its token. Where the app has no
+    // server to ask, the question throws, and `code_query` leaves both out.
+    this.readings.liveState = (module, signal) => {
+      const ask = codeAnalyses().ghidraLive;
+      if (ask === undefined) return Promise.reject(new Error("No analysis server to ask."));
+      return ask(module, signal);
+    };
   }
 
   /**

@@ -311,13 +311,74 @@ takes its tools' entries from the golden there (`library_registry`'s already).
     never drawn keeps the place for the pane that draws it first.
   - Nothing is an undo step, as upstream's `annotate` is none; removing
     annotations in the panel is, as before.
-- [ ] **10e** — `GhidraRemote` in the main process, and `code_query`'s `live` from it.
-  The server waits 40 s at most for a module being made and then answers `busy`
-  (`3e1f2d89`, M13), and closes a connection that keeps it waiting (`261f084c`):
-  the backend passes `busy` through as the server words it.
-  `serverURL` takes `user:pass@host`, and "no byteripper-server answers at
-  <address>" would then carry the credentials to an agent: strip them from an
-  address before it is ever worded.
+- [x] **10e** — `GhidraRemote` in the main process, and `code_query`'s `live` from it,
+  done 2026-12-24.
+  - **The client.** `src/core/codeAnalysis/ghidraBackend.ts`: `GhidraRemote` at
+    `e45f0c84`, each call at its route with its query (`FormQuery`), body and time
+    (600 s by default, 1800 s for a create and the library, 3600 s for a publish,
+    its dry run and a release, 20 s for `live`, the kit and the issues), and
+    `CurrentGhidraBackend`, which reads the server and the token Settings ▸ Code
+    Analysis names at each call. Built into `code-analysis-host.cjs` with the
+    rest of the client; the shell holds one (`codeAnalysisShell(...).ghidra`) for
+    the main process alone. The calls whose bodies are the request types of the
+    tools that build them (`library`, `reportIssue`, `addGuid`, `tickets`,
+    `typeProposals`, `typeLibrary`), the catalogue's origin with a create and
+    `CompositionsSent` come with those tools (10g–10j); the kit's cache with 10k.
+  - **The token** stays in the main process, kept by `safeStorage`, and leaves
+    it in the `Authorization` header of a request to the server's own address
+    alone. The address and the token are changed and read as one
+    (`CodeAnalysisLocation.serially`): a call never takes the address of before
+    with the token of after. Connect refuses a token no header can carry (a
+    control character, or one past Latin-1, after the trimming upstream does),
+    and every token read or kept is cut out of whatever is worded
+    (`CodeAnalysisLocation.redact`, `withoutSecret`): `RemoteStore`'s
+    unreachable, `GhidraRemote`'s failures, the state's reason, the log, an IPC
+    refusal. No answer, refusal, log line or IPC message holds it: a canary
+    token searched for in all of them, one with a line break kept from before
+    among them (`desktop/test/codeAnalysis.test.cjs`).
+    A server's refusal is worded the same way and keeps 4 KiB of its words; the
+    redaction is linear in the text's length. A crash between the token's write
+    and the address's leaves a mixed pair, as upstream's does (G151).
+  - **The address.** Connect refuses one with an `@` before its path — a user
+    and a password, which `fetch` never sends to — or a port that is no number;
+    one already kept is worded without them (`withoutCredentials`, a password
+    holding `/` or `#` included).
+  - **The way to the server** is `node:http`/`node:https` for `/ghidra/v1`
+    (`httpTransport`), where the mirror's is `fetch`: `fetch` gives up on an
+    answer's headers after 300 s of its own, and a publish may take an hour. The
+    deadline is the call's idle time alone; certificates are checked by the
+    default rules, the store `fetch` uses too. With `NODE_USE_ENV_PROXY` both take
+    the environment's proxy: `fetch` tunnels through it, `node:http` sends a
+    plain-`http` request to it whole; neither reads the system's proxy settings.
+    **No redirect is followed** — a 3xx is a refusal naming where it points,
+    Settings to hold the final address. The mirror's `fetch` still follows one:
+    its objects are checked against their digests, its manifests and registries
+    are not: the change of its own right after 10e (G152).
+  - **The server's answers** are bounded (64 MiB for `/ghidra/v1`, a field of
+    the request; the mirror's transport 512 MiB), a refusal's
+    `error`, `rights` and `code` taken only in their form, `live` decoded
+    strictly; their text is passed on as text. `busy` (M13) and
+    `publish_running` (P16) come through as the server words them; a 403 names
+    the rights lacking (`d73cb273`, `1037b17e`: the server's, nothing the client
+    writes).
+  - **Nothing is sent twice.** A broken connection or a timeout is not answered
+    by a second request; a call that changes something on the server (any method
+    but GET) says that its outcome is not known — after a broken connection, a
+    timeout, an answer too large, the caller's own cancel (`GhidraCallCancelled`)
+    — or, when no connection was made, that it was not sent (`NOT_SENT`). A
+    refusal whose words were cut off is a refusal still. A path with a `.` or
+    `..` segment (`%2e` too) is not sent, at `/ghidra/v1` or `/cas/v1`.
+  - **The calls that wait end** with their caller's signal, with the page that
+    asked (its window closed: `callerGone`), when the server or its token
+    changes or the token is removed — told before the change, and only when it
+    changes something — when the server refuses the token (401; a 403 of the
+    mirror's is a right lacking, not the token), and when the client closes;
+    each call waits on its own.
+  - **`live`.** A page asks `ghidraLive` (and `cancel` for a call the agent
+    withdrew); `code_query` answers `live` and `unpublished_writes` from it, and
+    leaves both out when it cannot be known.
+  - The machine's name goes nowhere in this step: upstream sends it with the
+    review kit's prompt (10k).
 - [ ] **10f** — the agent service runs tools of its own in the main process.
   With it, the list by the account's level (`ba786f45`, `SERVER_ACCOUNTS.md` §8,
   upstream's rule with no code yet at `e45f0c84`): `hello`'s `agent_tools` —

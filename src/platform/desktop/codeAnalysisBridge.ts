@@ -118,6 +118,18 @@ export interface CodeAnalysisBridge {
     readonly manifest: Uint8Array;
     readonly artifact: Uint8Array;
   }>;
+  /**
+   * Whether the analysis server's Ghidra has the module open (`null` when not), and whether its
+   * program holds writes the store has not got; refused when it cannot be known. `call` names the
+   * question for `cancel`.
+   */
+  request(request: {
+    readonly op: "ghidraLive";
+    readonly module: string;
+    readonly call?: string;
+  }): Promise<boolean | null>;
+  /** Ends this page's question named `call`, if it still waits. */
+  request(request: { readonly op: "cancel"; readonly call: string }): Promise<void>;
   /** The page's language: the client's reasons are said in it from then on. */
   request(request: { readonly op: "language"; readonly language: AppLanguage }): Promise<void>;
   onStatus(callback: (status: CodeAnalysisStatus) => void): () => void;

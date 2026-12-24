@@ -4,13 +4,36 @@
     "src/core/agent",
     "desktop/codeAnalysis.cjs"
   ],
-  "status": "planned",
+  "status": "in-progress",
   "note": [
-    "The agent's ghidra_* tool definitions (GhidraTools*), the remote backend that relays them to /ghidra/v1 (GhidraRemote), the request types they send, and the review kit the server hands out, offered to the agent as prompts and resources (G143). The host's own work — owners, projects, leases, publishing — runs on the server. Upstream's client and server code share this package file by file — the agent's tools and GhidraRemote are built on the host's request types and helpers — so its server-only files and tests are told apart, and listed in notApplicable, at the stage that ports it, from what the client's files import; until then the whole package is planned. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    "The agent's ghidra_* tool definitions (GhidraTools*), the remote backend that relays them to /ghidra/v1 (GhidraRemote), the request types they send, and the review kit the server hands out, offered to the agent as prompts and resources (G143). The host's own work — owners, projects, leases, publishing — runs on the server. Upstream's client and server code share this package file by file — the agent's tools and GhidraRemote are built on the host's request types and helpers — so its server-only files and tests are told apart, and listed in notApplicable, at the stage that ports it, from what the client's files import. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported (stage 10e, at e45f0c84): FormQuery whole, GhidraHostError, and GhidraRemote with GhidraLive in src/core/codeAnalysis/ghidraBackend.ts, run in the shell's main process (codeAnalysisShell's ghidra); the calls with typed request bodies, the catalogue's origin and the kit's cache come with the stages that build them."
   ],
   "unported": {
     "Packages/GhidraHost/Sources/GhidraHost/GhidraTools*.swift#*": "later — the agent's ghidra_* tool definitions, relayed to /ghidra/v1 (G143)",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote*": "later — the relay of the ghidra_* tools to /ghidra/v1 from the main process (G143)",
-    "Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#*": "later — the review kit the server hands out, as the agent's prompts and resources (G143)"
+    "Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#*": "later — the review kit the server hands out, as the agent's prompts and resources (G143)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.library": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.library": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.reportIssue": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.reportIssue": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.addGuid": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.addGuid": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.tickets": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.tickets": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.typeProposals": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.typeProposals": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.typeLibrary": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.typeLibrary": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.compositionsSent": "later — the catalogue's origin sent with ghidra_create by node (G143, stage 10j)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#CompositionsSent*": "later — the catalogue's origin sent with ghidra_create by node (G143, stage 10j)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.kitSource": "later — the review kit's cache, ReviewKitCache (G143, stage 10k)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.libraryShortfalls": "n/a — a host's own Ghidra answers it; a server's backend has none to ask (the default nil)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackendWithoutServer*": "later — the tools' stand-in backend in their tests (G143, stages 10g–10j)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#PublishAnswer*": "n/a — the host's answer about a publish, written by the server; the client passes the server's JSON on",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraHost*": "n/a — the host's own backend, which runs on the server (the server stays upstream)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.names": "later — an owner's refusal listing a taken_type's held types (G143, stage 10h)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.writersWay": "later — a taken_type the writer's way may open (G143, stage 10h)"
+  },
+  "files": {
+    "Sources/GhidraHost/FormQuery.swift": "src/core/codeAnalysis/formQuery.ts"
   }
 }

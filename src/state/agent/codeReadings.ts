@@ -264,8 +264,11 @@ export class CodeReadings {
    * out; a host with no Ghidra of its own has nothing to ask.
    *
    * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.liveState
+   * @upstream-differs it takes the call's signal, which ends the question to the server
    */
-  liveState: ((module: SHA256Digest) => Promise<boolean | undefined>) | undefined;
+  liveState:
+    | ((module: SHA256Digest, signal: CancelSignal) => Promise<boolean | undefined>)
+    | undefined;
 
   constructor(
     desk: AgentDesk,
@@ -1477,10 +1480,11 @@ export class CodeReadings {
     let state: { readonly unpublished: boolean | undefined } | undefined;
     if (this.liveState !== undefined) {
       try {
-        state = { unpublished: await this.liveState(source.manifest.module.sha256) };
+        state = { unpublished: await this.liveState(source.manifest.module.sha256, signal) };
       } catch {
         state = undefined;
       }
+      throwIfCancelled(signal);
     }
     if (state !== undefined) {
       if (state.unpublished !== undefined) {
