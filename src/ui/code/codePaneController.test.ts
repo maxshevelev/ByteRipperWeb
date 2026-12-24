@@ -572,8 +572,6 @@ describe("the code pane's reading", () => {
   // Whoever waits for a function's code is answered when a new reading takes the pane first: the
   // read it waited for is let go.
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneLazyReadingTests.swift#CodePaneLazyReadingTests.testAWaitForCodeEndsWhenANewReadingArrives
-  // @upstream-differs waits through `whenRead`, which upstream's `readCode(at:)` is over: that is
-  // the agent's `open_code`, not yet here (G143)
   it("answers a wait for code when a new reading arrives", async () => {
     let release: (() => void) | undefined;
     const view = new CodePaneController(
@@ -588,16 +586,9 @@ describe("the code pane's reading", () => {
     );
     await settle();
     let answered = false;
-    void view.whenRead(
-      new Set([1]),
-      false,
-      () => {
-        answered = true;
-      },
-      () => {
-        answered = true;
-      }
-    );
+    void view.readCode({ function: CodeAddress.fromHex("0x330") }).then(() => {
+      answered = true;
+    });
     await settle();
     expect(release, "the read is under way").toBeDefined();
     expect(answered).toBe(false);

@@ -914,6 +914,22 @@ describe("a module read by its node in a dump", () => {
     expect(field(c, "c")).toBe("void entry(void)\n{\n}\n");
   });
 
+  // Two questions by node at once each read the module's bytes: neither read gives way to the
+  // other.
+  // @web-only the bytes are read through the pane's firmware worker, each ask by its own id
+  it("answers two questions by node asked at once", async () => {
+    await withTheAnalysis();
+    agent.open(image());
+    const node = await moduleNode();
+    const [first, second] = await Promise.all([
+      agent.call("code_query", { node }),
+      agent.call("code_query", { node, what: "c", function: "entry" }),
+    ]);
+    expect(first.isError, first.text).toBe(false);
+    expect(second.isError, second.text).toBe(false);
+    expect(field(second.json, "c")).toBe("void entry(void)\n{\n}\n");
+  });
+
   // An analysis the app's side cannot give is refused in English, whatever the interface says.
   // @web-only the opening's refusal is the panel's words, given here in English
   it("refuses a node's unreadable analysis in English when the interface is Russian", async () => {

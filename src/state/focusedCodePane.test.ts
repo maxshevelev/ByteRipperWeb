@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { type CodeScreen, drawsCodeScreen } from "@/state/codeScreen";
 import {
   codeFindSteps,
   type FocusedCodePane,
@@ -11,6 +12,7 @@ import {
   navigateBack,
   navigateForward,
 } from "@/state/navigationStore";
+import type { CodePaneController } from "@/ui/code/codePaneController";
 
 /** A code pane as the window's commands see it, counting what they asked of it. */
 function stand(canGoBack: boolean, answersFindNext = false) {
@@ -65,5 +67,15 @@ describe("the code pane with the keyboard", () => {
     setFocusedCodePane(undefined, pane);
     expect(codeFindSteps()).toBeUndefined();
     expect(canNavigateBack()).toBe(false);
+  });
+});
+
+describe("the code pane in front without the keyboard", () => {
+  // A pane drawn may be the one in front now: what draws the commands is told.
+  // @web-only the commands are drawn from what they say, not asked as a menu opens
+  it("tells the commands when a code pane is drawn", () => {
+    const before = focusedCodeStore.getSnapshot();
+    drawsCodeScreen({} as CodeScreen, stand(true) as unknown as CodePaneController);
+    expect(focusedCodeStore.getSnapshot()).toBe(before + 1);
   });
 });

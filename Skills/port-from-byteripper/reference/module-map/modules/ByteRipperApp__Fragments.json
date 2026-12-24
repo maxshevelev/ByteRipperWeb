@@ -56,7 +56,6 @@
     "ByteRipperApp/Fragments/PanelContent.swift#PanelContent.bookmarks": "n/a — a Code panel has no bookmark space of its own: its codec is read-only and a part's bookmarks are its parent's",
     "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.bytes": "not ported — the bytes are the part's own document, read through its read-only codec",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeManifests": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
-    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePane": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanes": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeScreen": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.content": "later — a panel's screen read back for the rest of the code panel (G141); the screen is the pane's (`PaneState.code`) meanwhile\n(in ByteRipperApp/Fragments)",

@@ -349,6 +349,18 @@ function ensureWorker(pane: PaneId): PaneWorker {
       imageNodeAsks.delete(response.id);
       return;
     }
+    // A buffer's bytes, each ask answered by its own id: two asks at once are both answered.
+    if (response.kind === "firmwareSpaceBytes" || response.kind === "firmwareFailed") {
+      // By this pane's own number: each pane's worker counts its jobs for itself.
+      const asks = spaceBytesAsks.get(pane);
+      const ask = asks?.get(response.id);
+      if (ask !== undefined) {
+        asks?.delete(response.id);
+        ask(response.kind === "firmwareSpaceBytes" ? response.bytes : undefined);
+        return;
+      }
+      if (response.kind === "firmwareSpaceBytes") return;
+    }
     if (response.kind === "firmwareHeldBytes") {
       heldBytesKnown[pane] = response.bytes;
       heldBytesAsks.get(response.id)?.(response.bytes);
@@ -446,10 +458,6 @@ function ensureWorker(pane: PaneId): PaneWorker {
         return;
       case "firmwareDetail":
         update(pane, { detail: response });
-        return;
-      case "firmwareSpaceBytes":
-        spaceBytesWaiters.get(pane)?.(response.bytes);
-        spaceBytesWaiters.delete(pane);
         return;
       case "firmwareLayout":
         layoutWaiters.get(pane)?.({
@@ -565,8 +573,7 @@ function dropAsks(pane: PaneId, failure?: { readonly id: number; readonly proble
   meWorkers[pane]?.latest.clear();
   fitWaiters.get(pane)?.(undefined);
   fitWaiters.delete(pane);
-  spaceBytesWaiters.get(pane)?.(undefined);
-  spaceBytesWaiters.delete(pane);
+  settleSpaceBytesAsks(pane);
   layoutWaiters.get(pane)?.({ layout: IMAGE_LAYOUT, rebuild: undefined });
   layoutWaiters.delete(pane);
   offsetWaiters.get(pane)?.(undefined);
@@ -1083,16 +1090,19 @@ export async function readSpaceBytes(
 ): Promise<Uint8Array | undefined> {
   const current = firmwareFor(pane);
   if (current === undefined || current.status !== "ready") return undefined;
+  const held = ensureWorker(pane);
+  // An id of its own, from the pane's job counter so no other job's answer can be taken for it,
+  // and recorded as no kind's latest: an ask is answered by its id, never superseded by another.
+  held.job += 1;
+  const id = held.job;
   return new Promise<Uint8Array | undefined>((resolve) => {
-    // A second ask supersedes the first, which is then told nothing came back.
-    spaceBytesWaiters.get(pane)?.(undefined);
-    spaceBytesWaiters.set(pane, resolve);
-    send(pane, {
-      kind: "firmwareSpaceBytes",
-      id: nextAskJob(pane, "firmwareSpaceBytes"),
-      space,
-      range,
-    });
+    let asks = spaceBytesAsks.get(pane);
+    if (asks === undefined) {
+      asks = new Map();
+      spaceBytesAsks.set(pane, asks);
+    }
+    asks.set(id, resolve);
+    send(pane, { kind: "firmwareSpaceBytes", id, space, range });
   });
 }
 
@@ -1936,8 +1946,19 @@ const fitEditWaiters = new Map<PaneId, (planned: FitEditResponse | undefined) =>
 /** Who is waiting for a FIT report, by pane. One panel asks at a time. */
 const fitWaiters = new Map<PaneId, (report: FITReport | undefined) => void>();
 
-/** Who is waiting for a buffer's bytes, by pane. One command asks at a time. */
-const spaceBytesWaiters = new Map<PaneId, (bytes: Uint8Array | undefined) => void>();
+/**
+ * The asks for a buffer's bytes under way, by pane and then by id — the pane's own job number,
+ * which another pane's worker counts for itself: several at once — an agent's two calls, a panel's
+ * command beside them — each answered with its own bytes.
+ */
+const spaceBytesAsks = new Map<PaneId, Map<number, (bytes: Uint8Array | undefined) => void>>();
+
+/** Answers the pane's asks for bytes with nothing: its worker failed, or its tree was replaced. */
+function settleSpaceBytesAsks(pane: PaneId): void {
+  const asks = spaceBytesAsks.get(pane);
+  spaceBytesAsks.delete(pane);
+  for (const resolve of asks?.values() ?? []) resolve(undefined);
+}
 
 /** Who is waiting to be told what a part of this image would be read as. */
 const layoutWaiters = new Map<PaneId, (reading: PartReading) => void>();
@@ -2124,6 +2145,7 @@ export function closeFirmware(pane: PaneId): void {
   codeSourcesReached.delete(pane);
   // The worker is gone: whatever was asked of it is answered now, or never.
   settleDependencyAsks(pane);
+  settleSpaceBytesAsks(pane);
   settleReaches(pane);
   for (const [id, ask] of agentAsks) {
     if (ask.pane !== pane) continue;

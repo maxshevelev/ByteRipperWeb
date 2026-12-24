@@ -7,6 +7,8 @@ import { IMAGE_LAYOUT, type UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import { agentShell } from "@/state/agent/agentShell";
 import {
   codeModuleOf,
+  codeScreenDependencies,
+  codeScreenPane,
   giveCodeScreenDependencies,
   goToCodeScreenPlace,
   openedCodeScreen,
@@ -204,10 +206,32 @@ export async function openCodePart(options: {
   const { parent, manifest, location } = options;
   const module = manifest.module.sha256.hex;
   // One opening at a time per module and parent: a second asked for while the first is under way
-  // is the first.
+  // is the first, moved to the second's place once it is open.
   const key = `${parent} ${module}`;
   const pending = openingCode.get(key);
-  if (pending !== undefined) return pending;
+  if (pending !== undefined) {
+    const part = await pending;
+    const code = part === undefined ? undefined : paneState(part)?.code;
+    if (part !== undefined && showsCode(code) && location !== undefined) {
+      if (!CodeLocation.isEmpty(location)) {
+        const { screen } = code;
+        // A pane draws the screen: it goes there. None yet: the screen opens there instead.
+        if (codeScreenPane(screen) !== undefined) goToCodeScreenPlace(screen, location);
+        else {
+          setPaneCode(part, {
+            kind: "screen",
+            screen: openedCodeScreen(
+              screen.manifest,
+              screen.artifact,
+              codeScreenDependencies(screen),
+              location
+            ),
+          });
+        }
+      }
+    }
+    return part;
+  }
   const opening = (async () => {
     const open = Object.entries(workspaceStore.getSnapshot().parts).find(
       ([, held]) =>

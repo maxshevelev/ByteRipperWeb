@@ -17,6 +17,7 @@ import {
   type CodeScreen,
   carryCodeScreenFrom,
   codeScreenDependencies,
+  drawsCodeScreen,
   giveCodeScreenDependencies,
   onCodeScreenDependencies,
   onCodeScreenPlace,
@@ -349,6 +350,8 @@ function joinScreen(
   previous?: { readonly revision: number; readonly artifact: CodeArtifact }
 ): void {
   panes.set(screen, pane);
+  // What reads the panel's pane once it is on screen — an agent's `open_code` — is told.
+  drawsCodeScreen(screen, pane);
   // The module's dependency expression, for the Interfaces tab: the one the screen opened with,
   // or one an opening from the tree gives it later.
   // @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.dependencies

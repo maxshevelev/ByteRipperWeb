@@ -30,8 +30,6 @@ const FIXTURE = JSON.parse(
 
 /** The stage-10 tools the app does not serve yet, by the substep that brings each. */
 const NOT_YET: readonly string[] = [
-  // 10c
-  "open_code",
   // 10d–10k: the Ghidra tools.
   ...FIXTURE.fromSource,
   ...FIXTURE.notInGolden,

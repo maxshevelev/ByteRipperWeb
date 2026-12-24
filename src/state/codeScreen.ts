@@ -7,6 +7,7 @@ import { L } from "@/core/localization/localization";
 import type { PartBadge } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
 import type { CodeScreenState } from "@/core/workspace/workspace";
+import { noteCodePaneDrawn } from "@/state/focusedCodePane";
 import {
   frontSurface,
   paneState,
@@ -16,7 +17,7 @@ import {
 } from "@/state/workspaceStore";
 import { type CodeAnalyses, codeAnalyses } from "@/tools/codeAnalysisSource";
 import type { DependencyOutline } from "@/tools/dependencyOutline";
-import type { FunctionComparison, NewMark } from "@/ui/code/codePaneController";
+import type { CodePaneController, FunctionComparison, NewMark } from "@/ui/code/codePaneController";
 
 /**
  * What a Code panel is beyond its pane: the analysis and the bytes it was opened on, and what the
@@ -378,6 +379,32 @@ const placeListeners = new WeakMap<CodeScreen, (location: CodeLocation) => void>
  */
 export function goToCodeScreenPlace(screen: CodeScreen, location: CodeLocation): void {
   placeListeners.get(screen)?.(location);
+}
+
+/** The pane drawing each screen, once one is drawn. */
+const drawingPanes = new WeakMap<CodeScreen, CodePaneController>();
+/**
+ * Says that `pane` draws `screen` now: a screen first drawn, or a new reading drawn in the same
+ * pane.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codePaneView
+ * @upstream-differs the pane is made by the view that draws the panel, or by what reads a panel
+ * not drawn yet, so the one drawing a screen is told rather than held by the panel
+ */
+export function drawsCodeScreen(screen: CodeScreen, pane: CodePaneController): void {
+  drawingPanes.set(screen, pane);
+  // The window's Back and Forward follow the pane in front, which may be this one now.
+  noteCodePaneDrawn();
+}
+
+/**
+ * The code pane drawing `screen`, once one draws it.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codePaneView
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePane
+ */
+export function codeScreenPane(screen: CodeScreen): CodePaneController | undefined {
+  return drawingPanes.get(screen);
 }
 
 /** Tells `listener` of a place `screen` is asked to go to from now on. */

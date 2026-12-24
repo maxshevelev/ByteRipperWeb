@@ -728,9 +728,22 @@ describe("the code-analysis client in the shell", () => {
   it("tells a page and an agent nothing of the mirror's path when the registry is damaged", async () => {
     const files = new FailingFiles();
     const logged: string[] = [];
-    const { shell } = await setUp({ files, log: (text) => logged.push(text) });
+    const { server, shell } = await setUp({ files, log: (text) => logged.push(text) });
+    const stored = await writeAnalysis(server.store, moduleOf("first"), recipe, artifact());
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
     await until("the connection", () => shell.status().state.kind === "connected");
+    // An entry's object the disk will not give: the same general words, the path to the log.
+    files.failObjectReads = true;
+    const object = await shell
+      .request({ op: "registryObject", digest: stored.artifact.sha256.hex })
+      .catch((error: unknown) => error);
+    expect((object as Error).message).toBe(
+      "The copy of the analyses on this PC could not be read or written."
+    );
+    expect(logged.join("\n")).toMatch(
+      /an agent's registry question failed: .*\/mirrors\/store-one\/objects\//u
+    );
+    files.failObjectReads = false;
     await files.write("/mirrors/store-one/library/index.json", encodeUtf8("damaged"));
     const page = await shell.request({ op: "libraryIndex" }).catch((error: unknown) => error);
     const agent = await shell.request({ op: "registryLibrary" }).catch((error: unknown) => error);

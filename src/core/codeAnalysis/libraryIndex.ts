@@ -519,7 +519,6 @@ export interface LibraryIndex {
 const mapValues = <T, U>(record: Readonly<Record<string, T>>, map: (value: T) => U) =>
   Object.fromEntries(Object.entries(record).map(([key, value]) => [key, map(value)]));
 
-/** The entry of `id`, by the index's own keys alone. */
 /**
  * The records taken out of entry `id`, in the index's order: grouped once per index, which is
  * never changed in place, where upstream filters every record at each question.
@@ -543,6 +542,7 @@ const takenOutOf = (index: LibraryIndex, id: string): readonly LibraryTakenOut[]
   return grouped.get(id) ?? [];
 };
 
+/** The entry of `id`, by the index's own keys alone. */
 const ownEntry = (index: LibraryIndex, id: string): LibraryIndexEntry | undefined =>
   Object.hasOwn(index.entries, id) ? index.entries[id] : undefined;
 

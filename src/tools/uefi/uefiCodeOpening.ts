@@ -28,9 +28,8 @@ import {
  *
  * One way to it for every route: **Open with Code** in the tree, the double click on an analysed
  * image, the EC image's (i), the module summary's (i), a double click on an annotation on code —
- * and, as its stage comes, an agent's `open_code` (G143). None of them needs the
- * UEFI panel to have scanned the tree first: the node's bytes are hashed here, and the index says
- * which analysis they have.
+ * and an agent's `open_code`. None of them needs the UEFI panel to have scanned the tree first:
+ * the node's bytes are hashed here, and the index says which analysis they have.
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.partName

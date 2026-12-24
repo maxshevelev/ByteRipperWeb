@@ -3225,6 +3225,40 @@ export class CodePaneController {
   // MARK: - Code read as it is shown
 
   /**
+   * Whether the listing has no instruction at `address`.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.holdsNoInstruction
+   */
+  holdsNoInstruction(address: CodeAddress): boolean {
+    return this.model.lineAt(address) === undefined;
+  }
+
+  /**
+   * Whether the function `address` lies in has still not been read.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.isWaitingForCode
+   */
+  isWaitingForCode(address: CodeAddress): boolean {
+    return this.model.pendingFunction(address) !== undefined;
+  }
+
+  /**
+   * Resolves once the function holding `location` has its code, or its read has failed — or a new
+   * reading has taken the pane first: for a caller that says what stands at the place.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.readCode
+   */
+  async readCode(location: CodeLocation): Promise<void> {
+    const fn = this.model.indices(location).function;
+    if (fn === undefined || !this.model.isPending(fn) || this.seams.loadFunctions === undefined) {
+      return;
+    }
+    await new Promise<void>((done) => {
+      void this.whenRead(new Set([fn]), false, done, done);
+    });
+  }
+
+  /**
    * Reads the function on screen when its code is not here yet. One whose read failed is asked
    * for again when the reader comes back to it.
    *

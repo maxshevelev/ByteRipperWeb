@@ -26,16 +26,37 @@ let posted: FirmwareWorkerRequest[] = [];
  */
 const listeners: ((event: { data: unknown }) => void)[] = [];
 
+/** Every worker the store made, each with the listeners it was given and what it was sent. */
+const fakeWorkers: FakeWorker[] = [];
+
 class FakeWorker {
+  readonly own: ((event: { data: unknown }) => void)[] = [];
+  readonly sent: FirmwareWorkerRequest[] = [];
+  constructor() {
+    fakeWorkers.push(this);
+  }
   addEventListener(type: string, listener: (event: { data: unknown }) => void): void {
-    if (type === "message") listeners.push(listener);
+    if (type === "message") {
+      listeners.push(listener);
+      this.own.push(listener);
+    }
   }
   removeEventListener(): void {}
   terminate(): void {}
   postMessage(request: FirmwareWorkerRequest): void {
     posted.push(request);
+    this.sent.push(request);
   }
 }
+
+/** The worker `request` was sent to, answering through its own listeners alone. */
+const workerOf = (request: FirmwareWorkerRequest | undefined) => {
+  const worker = fakeWorkers.find((one) => request !== undefined && one.sent.includes(request));
+  if (worker === undefined) throw new Error("no worker was sent that");
+  return (response: unknown) => {
+    for (const listener of worker.own) listener({ data: response });
+  };
+};
 
 (globalThis as { Worker?: unknown }).Worker = FakeWorker;
 
@@ -102,20 +123,117 @@ describe("an ask whose answer cannot come", () => {
     await expect(asked).resolves.toEqual({ layout: { kind: "image" }, rebuild: undefined });
   });
 
-  it("is settled when a second ask supersedes it", async () => {
+  // Two asks at once are each answered with their own bytes, whichever comes back first: an
+  // agent's two calls on one dump, or a panel's command beside one.
+  it("answers two asks at once, each with its own bytes", async () => {
     const first = readSpaceBytes("a", [0x10]);
     const second = readSpaceBytes("a", [0x20]);
-
-    await expect(first).resolves.toBeUndefined();
-
-    // And the one that replaced it is the one the answer belongs to: the
-    // replies carry their own jobs, so the first ask's cannot settle it.
     const asks = sent("firmwareSpaceBytes");
     expect(asks).toHaveLength(2);
     expect(asks[0]?.id).not.toBe(asks[1]?.id);
-    reply({ kind: "firmwareSpaceBytes", id: asks[0]?.id, bytes: new Uint8Array([1]) });
     reply({ kind: "firmwareSpaceBytes", id: asks[1]?.id, bytes: new Uint8Array([2]) });
+    reply({ kind: "firmwareSpaceBytes", id: asks[0]?.id, bytes: new Uint8Array([1]) });
+    await expect(first).resolves.toEqual(new Uint8Array([1]));
     await expect(second).resolves.toEqual(new Uint8Array([2]));
+  });
+
+  // A read that failed in the worker ends that ask alone; the tree and the other ask stand.
+  it("ends only the ask whose read failed", async () => {
+    const failing = readSpaceBytes("a", [0x10]);
+    const other = readSpaceBytes("a", [0x20]);
+    const asks = sent("firmwareSpaceBytes");
+    reply({ kind: "firmwareFailed", id: asks[0]?.id, problem: "no" });
+    await expect(failing).resolves.toBeUndefined();
+    expect(firmwareStore.getSnapshot().panes.a?.status).toBe("ready");
+    reply({ kind: "firmwareSpaceBytes", id: asks[1]?.id, bytes: new Uint8Array([2]) });
+    await expect(other).resolves.toEqual(new Uint8Array([2]));
+  });
+
+  // A tree replaced, or the pane closed, answers its own asks with nothing, and only its own.
+  it("answers a pane's asks with nothing when its tree moves or it closes", async () => {
+    const before = readSpaceBytes("a", [0x10]);
+    noteFirmwareOperations("a", []);
+    await expect(before).resolves.toBeUndefined();
+    const closing = readSpaceBytes("a", [0x10]);
+    closeFirmware("a");
+    await expect(closing).resolves.toBeUndefined();
+  });
+
+  /** Pane B with a tree, and A's and B's job counters brought to the same number. */
+  async function twoPanesAtOneNumber(): Promise<void> {
+    openInPane("b", {
+      name: "other.bin",
+      size: 0x100,
+      lastModified: 0,
+      source: new Blob([new Uint8Array(0x100)]),
+    });
+    openFirmware("b", new Blob([new Uint8Array(0x100)]));
+    const openB = sent("openFirmware").at(-1);
+    workerOf(openB)({
+      kind: "firmwareRoots",
+      id: openB?.id,
+      size: 0x100,
+      roots: [],
+      diagnostics: [],
+    });
+    // Each ask takes the next job of its pane: the one behind asks until the two are level.
+    for (let at = 0; at < 50; at++) {
+      posted = [];
+      const probeA = readSpaceBytes("a", [0]);
+      const probeB = readSpaceBytes("b", [0]);
+      const [askA, askB] = sent("firmwareSpaceBytes");
+      workerOf(askA)({ kind: "firmwareSpaceBytes", id: askA?.id, bytes: new Uint8Array([0]) });
+      workerOf(askB)({ kind: "firmwareSpaceBytes", id: askB?.id, bytes: new Uint8Array([0]) });
+      await soon(Promise.all([probeA, probeB]));
+      if (askA?.id === askB?.id) return;
+      const behind = (askA?.id ?? 0) < (askB?.id ?? 0) ? "a" : "b";
+      for (let gap = Math.abs((askA?.id ?? 0) - (askB?.id ?? 0)); gap > 0; gap--) {
+        posted = [];
+        const step = readSpaceBytes(behind, [0]);
+        const ask = sent("firmwareSpaceBytes")[0];
+        workerOf(ask)({ kind: "firmwareSpaceBytes", id: ask?.id, bytes: new Uint8Array([0]) });
+        await soon(step);
+      }
+    }
+    throw new Error("the two panes' jobs never had the same number");
+  }
+
+  /** `promise`, or a failure when it has not settled in half a second. */
+  const soon = <T>(promise: Promise<T>): Promise<T> =>
+    Promise.race([
+      promise,
+      new Promise<T>((_, reject) => setTimeout(() => reject(new Error("never answered")), 500)),
+    ]);
+
+  // Two panes' workers count their jobs each for itself: asks with the same number in A and B are
+  // each answered by their own worker, with their own bytes.
+  it("keeps two panes' asks of the same number apart", async () => {
+    await twoPanesAtOneNumber();
+    posted = [];
+    const a = readSpaceBytes("a", [0x10]);
+    const b = readSpaceBytes("b", [0x20]);
+    const [askA, askB] = sent("firmwareSpaceBytes");
+    expect(askA?.id).toBe(askB?.id);
+    workerOf(askB)({ kind: "firmwareSpaceBytes", id: askB?.id, bytes: new Uint8Array([2]) });
+    workerOf(askA)({ kind: "firmwareSpaceBytes", id: askA?.id, bytes: new Uint8Array([1]) });
+    await expect(soon(a)).resolves.toEqual(new Uint8Array([1]));
+    await expect(soon(b)).resolves.toEqual(new Uint8Array([2]));
+  });
+
+  // A failure in B carrying the number of A's ask is B's: A's ask stands, and B's parse fails.
+  it("leaves another pane's ask alone on a failure of the same number", async () => {
+    await twoPanesAtOneNumber();
+    posted = [];
+    const a = readSpaceBytes("a", [0x10]);
+    const askA = sent("firmwareSpaceBytes")[0];
+    openFirmware("b", new Blob([new Uint8Array(0x100)]));
+    const reopen = sent("openFirmware").at(-1);
+    // B's parse took the next job of B, which is the number of A's ask: the counters were level.
+    expect(reopen?.id).toBe(askA?.id);
+    workerOf(reopen)({ kind: "firmwareFailed", id: reopen?.id, problem: "B is broken" });
+    expect(firmwareStore.getSnapshot().panes.b?.status).toBe("failed");
+    workerOf(askA)({ kind: "firmwareSpaceBytes", id: askA?.id, bytes: new Uint8Array([3]) });
+    await expect(soon(a)).resolves.toEqual(new Uint8Array([3]));
   });
 
   /**

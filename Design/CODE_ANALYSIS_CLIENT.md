@@ -235,16 +235,48 @@ takes its tools' entries from the golden there (`library_registry`'s already).
   - *A list builds its page alone*: 20000 entries listed in about 450 ms, of
     which the index's read is 400 ms.
   The three are served, word for word as upstream lists them — done 2026-12-23.
-- [ ] **10c** — `AgentCodeTools`' `open_code`; a Code panel answered as a document.
+- [x] **10c** — `AgentCodeTools`' `open_code`; a Code panel answered as a document.
   `documents`' text at `e45f0c84` adds "a "part" with no parent is a module whose
   code was opened from the analysis server's catalogue" (`e0dcb3c4`): G145's,
   taken with the Analysis Server tab.
+  - *The answer comes when the code is there*: a panel's code pane exists with
+    the panel, as upstream's does — the one drawing it, or, while the view has
+    not drawn it (a panel folded or never raised), one made from the part's
+    bytes, which the view takes up when it draws the panel (`codePaneOf`,
+    `paneFor`, `drawsCodeScreen`). Then the call waits for the function's code
+    (`CodePaneView.readCode`). Each wait ends when the panel closes — refused as
+    a document no longer open — or the call is withdrawn (`whileOpen`); a new
+    reading that takes the pane first answers it (`adoptReading`, upstream
+    `ac11f24a`); a read that fails is refused in upstream's words, the part's
+    bytes that cannot be read in the opening's ("Those bytes could not be
+    read."). A tab's code screen counts only while the tab shows it — not with
+    a comparison open (`tabCodeScreen`, upstream's
+    `leaveCodeScreenForComparison`).
+  - *Several at once*: two openings of one module asked together are one panel,
+    each answered at its own place (`openCodePart` moves the panel to the second
+    one's; the call checks it stands there); two modules are two panels; two
+    calls by `node` on one dump each read the module's bytes, the firmware
+    store answering each ask for bytes by its own id (`readSpaceBytes`).
+  - *Where it opens*: in the window holding the dump the call names — the router
+    sends it there — over that dump, brought forward with its window; a panel of
+    the module already open over the dump is raised and moved, never a second.
+  - *The person's place*: the move is a jump, so the place they were reading is
+    one Back away; `view` alone moves nothing. Back and Forward walk the code of
+    the panel in front even with the keyboard elsewhere, as upstream's
+    `focusedCodePane` falls back to it; the toolbar's Back and Forward are told
+    when a pane is drawn.
+  - Nothing is recorded that Open with Code does not record: no undo step, and
+    the workspace keeps the panel as any Code panel.
 - [ ] **10d** — `annotate`'s code form (`function`, `address`). With it, the site's
   name: `nameAfterParent` in `src/tools/uefi/agent/uefiAgentAnnotations.ts` takes
   the parser's names, where upstream builds two labels with the catalogue and the
   image, `label` in the app's language and `agentLabel` in English
   (`AgentAnnotationTools.swift`, the site, l.595–599); it is built as
   `code_modules`' label is, on the page (`wireNodeName`).
+  An annotation made in the code form opens at its place from its card
+  (`AgentAnnotationTools.openCode` → `openCodePart`): over a Code panel open
+  but never drawn the place is lost (G149), so 10d either closes G149 or leaves
+  such a card raising the panel where it stood.
 - [ ] **10e** — `GhidraRemote` in the main process, and `code_query`'s `live` from it.
   The server waits 40 s at most for a module being made and then answers `busy`
   (`3e1f2d89`, M13), and closes a connection that keeps it waiting (`261f084c`):

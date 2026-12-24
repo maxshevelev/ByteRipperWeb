@@ -760,7 +760,11 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         try {
           return await mirror.object(digest);
         } catch (error) {
-          throw new RequestRefused(withEnglish(() => codeAnalysisPublicError(error)));
+          const told = withEnglish(() => codeAnalysisPublicError(error));
+          // Told in the words a page may see; the whole text goes to the log.
+          if (told !== errorText(error))
+            log(`an agent's registry question failed: ${errorText(error)}`);
+          throw new RequestRefused(told);
         }
       }
       case "registerPins": {
