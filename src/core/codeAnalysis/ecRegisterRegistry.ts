@@ -28,6 +28,9 @@ import { type AddressRange, type ECChipFamily, ITE_NDS32 } from "@/firmware/ecIm
  */
 export type ECRegisterKind = "register" | "irq";
 
+/** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ECRegisterRegistry.swift#ECRegisterKind */
+export const EC_REGISTER_KINDS: readonly ECRegisterKind[] = ["register", "irq"];
+
 /**
  * How far an entry's name is known.
  *
@@ -35,7 +38,14 @@ export type ECRegisterKind = "register" | "irq";
  */
 export type ECRegisterStatus = "published" | "firmware" | "guess" | "unverified";
 
-const STATUSES: readonly ECRegisterStatus[] = ["published", "firmware", "guess", "unverified"];
+/** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ECRegisterRegistry.swift#ECRegisterStatus */
+export const EC_REGISTER_STATUSES: readonly ECRegisterStatus[] = [
+  "published",
+  "firmware",
+  "guess",
+  "unverified",
+];
+const STATUSES = EC_REGISTER_STATUSES;
 
 /**
  * How strong a name of this status is: a stronger one may confirm a weaker.

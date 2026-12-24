@@ -13,7 +13,12 @@ import {
 import { readJSON } from "@/core/codeAnalysis/json";
 import { LibraryCode } from "@/core/codeAnalysis/libraryCode";
 import type { LibraryGlobal } from "@/core/codeAnalysis/libraryGlobal";
-import { LibraryBody, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
+import {
+  LibraryBody,
+  LibraryIndex,
+  type LibraryStanding,
+  standingID,
+} from "@/core/codeAnalysis/libraryIndex";
 import type { SHA256Digest } from "@/core/codeAnalysis/models";
 import { characters, isLetter, isNumber } from "@/core/codeAnalysis/swiftStrings";
 
@@ -170,28 +175,29 @@ export const LibraryView = {
   },
 
   /**
-   * The entry a function reads from: a link's, and a function of the module has none. A body
-   * split off to another entry is followed there.
+   * What a function reads from: a link, the entry or the record it names, whatever the registry
+   * has learned since; a function of the module, nothing.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryView.swift#LibraryView.standing
+   */
+  standing(fn: CodeFunction, index: LibraryIndex): LibraryStanding | undefined {
+    return fn.registryNumber === undefined
+      ? undefined
+      : LibraryIndex.standing(index, fn.registryNumber, fn.body);
+  },
+
+  /**
+   * The entry a function reads from, undefined also for a link to a body taken out.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryView.swift#LibraryView.entryID
    */
   entryID(fn: CodeFunction, index: LibraryIndex): string | undefined {
-    if (fn.registryNumber === undefined) return undefined;
-    return LibraryView.entryIDOf(
-      {
-        body: fn.body,
-        mark: fn.registryNumber,
-        external: fn.external,
-        thunk: fn.thunk,
-        referenceBytes: fn.referenceBytes,
-        globals: fn.globals,
-      },
-      index
-    );
+    const standing = LibraryView.standing(fn, index);
+    return standing?.kind === "entry" ? standing.id : undefined;
   },
 
   /**
-   * The same, from what decides it. A body whose data references point at other bytes than the
+   * The entry a marked function is, judged from what decides it. A body whose data references point at other bytes than the
    * entry's is another function, whatever its key: the key masks the operand, so
    * `PeiServicesLocatePpi` of one GUID and of another have one. Either side not knowing its bytes
    * decides nothing. So is one whose global is not of the shared type the entry reads there
@@ -584,7 +590,9 @@ export async function throughRegistry(
   } catch {
     return artifact;
   }
-  if (Object.keys(index.entries).length === 0) return artifact;
+  if (Object.keys(index.entries).length === 0 && Object.keys(index.takenOut ?? {}).length === 0) {
+    return artifact;
+  }
   const read: CodeArtifact = {
     ...artifact,
     functions: await functionsThroughRegistry(store, artifact.functions, artifact, index),
@@ -649,7 +657,8 @@ async function fillInstructionText(
     const known = read.get(owner.value);
     if (known !== undefined) return known;
     let list = fn.instructions;
-    const id = LibraryView.entryID(fn, index) ?? LibraryIndex.takenOutRecord(index, fn)?.id;
+    const standing = LibraryView.standing(fn, index);
+    const id = standing === undefined ? undefined : standingID(standing);
     if (list.length === 0 && id !== undefined) {
       list = (await registryInstructions(store, fn, id, index)) ?? [];
     }
@@ -689,25 +698,40 @@ export async function functionsThroughRegistry(
   // A function's own name, the entry's when the registry has it, so a caller prints what the
   // callee is called wherever it is read.
   const entries = new Map<string, LibraryViewEntry>();
-  const entry = async (id: string): Promise<LibraryViewEntry | undefined> => {
-    const known = entries.get(id);
-    if (known !== undefined) return known;
-    const row = Object.hasOwn(index.entries, id) ? index.entries[id] : undefined;
+  const review = (
+    standing: LibraryStanding
+  ): { name: string; digest: SHA256Digest; version: number } | undefined => {
+    if (standing.kind === "record") {
+      const out = standing.record;
+      return { name: out.name, digest: out.entry, version: out.version };
+    }
+    const row = Object.hasOwn(index.entries, standing.id) ? index.entries[standing.id] : undefined;
+    return row === undefined
+      ? undefined
+      : { name: row.name, digest: row.entry, version: row.version };
+  };
+  const entry = async (standing: LibraryStanding): Promise<LibraryViewEntry | undefined> => {
+    const row = review(standing);
     if (row === undefined) return undefined;
+    const id = standingID(standing);
+    const known = entries.get(row.digest.hex);
+    if (known !== undefined && known.id === id) return known;
     let object: Uint8Array;
     try {
-      object = await store.object(row.entry);
+      object = await store.object(row.digest);
     } catch {
       return undefined;
     }
     const found = LibraryView.entry(object, id, row.version);
-    if (found !== undefined) entries.set(id, found);
+    if (found !== undefined) entries.set(row.digest.hex, found);
     return found;
   };
-  const entryName = (id: string | undefined) =>
-    id !== undefined && Object.hasOwn(index.entries, id) ? index.entries[id]?.name : undefined;
   for (const fn of names.functions) {
-    named.set(fn.entry.value, entryName(LibraryView.entryID(fn, index)) ?? fn.name);
+    const standing = LibraryView.standing(fn, index);
+    named.set(
+      fn.entry.value,
+      (standing === undefined ? undefined : review(standing)?.name) ?? fn.name
+    );
   }
   const strings = new Map<bigint, string>();
   for (const each of names.strings) strings.set(each.address.value, each.value);
@@ -722,30 +746,28 @@ export async function functionsThroughRegistry(
     const instructions = await registryInstructions(store, fn, id, index);
     return instructions === undefined ? undefined : { ...fn, instructions };
   };
-  const unread = (fn: CodeFunction, id: string): CodeFunction => ({
+  const unread = (fn: CodeFunction, standing: LibraryStanding): CodeFunction => ({
     ...fn,
-    name: entryName(id) ?? fn.name,
+    name: review(standing)?.name ?? fn.name,
     textUnavailable: true,
   });
   const read: CodeFunction[] = [];
   for (const original of functions) {
-    const id = LibraryView.entryID(original, index);
-    if (id === undefined) {
-      // A body taken out: no entry speaks for it now, and until its project publishes its
-      // instructions are still the registry's.
-      const out = LibraryIndex.takenOutRecord(index, original);
-      read.push(out === undefined ? original : ((await withCode(original, out.id)) ?? original));
+    const standing = LibraryView.standing(original, index);
+    if (standing === undefined) {
+      read.push(original);
       continue;
     }
+    const id = standingID(standing);
     const fn = await withCode(original, id);
     if (fn === undefined) {
-      read.push(unread(original, id));
+      read.push(unread(original, standing));
       continue;
     }
     // An entry that cannot be read leaves the link without text, which is how it shows.
-    const found = await entry(id);
+    const found = await entry(standing);
     if (found === undefined) {
-      read.push(unread(fn, id));
+      read.push(unread(fn, standing));
       continue;
     }
     const row = Object.hasOwn(index.entries, id) ? index.entries[id] : undefined;

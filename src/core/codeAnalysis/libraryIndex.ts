@@ -259,6 +259,13 @@ export interface LibraryIndexEntry {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndexEntry.role
    */
   readonly role?: string | undefined;
+  /**
+   * The language of the modules it came from (`LibraryIndex.languageGroup`): the same bytes in
+   * another are another function. Undefined when none of them has an analysis that says it.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndexEntry.language
+   */
+  readonly language?: string | undefined;
 }
 
 /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndexEntry */
@@ -273,6 +280,7 @@ export const LibraryIndexEntry = {
       source: c.decode("source", LibrarySource.decode),
       variants: c.decode("variants", readArray(LibraryVariant.decode)),
       role: c.decodeIfPresent("role", readString),
+      language: c.decodeIfPresent("language", readString),
     };
   }) as Read<LibraryIndexEntry>,
 
@@ -285,6 +293,7 @@ export const LibraryIndexEntry = {
       source: LibrarySource.encode(entry.source),
       variants: entry.variants.map(LibraryVariant.encode),
       role: entry.role,
+      language: entry.language,
     };
   },
 };
@@ -319,6 +328,12 @@ export interface LibraryTakenOut {
   readonly kind: string;
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryChanges.swift#LibraryTakenOut.role */
   readonly role?: string | undefined;
+  /**
+   * The entry's language: a restore gives it back with the rest.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryChanges.swift#LibraryTakenOut.language
+   */
+  readonly language?: string | undefined;
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryChanges.swift#LibraryTakenOut.version */
   readonly version: number;
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryChanges.swift#LibraryTakenOut.entry */
@@ -342,6 +357,7 @@ const readTakenOut: Read<LibraryTakenOut> = (value, path) => {
     name: c.decode("name", readString),
     kind: c.decode("kind", readString),
     role: c.decodeIfPresent("role", readString),
+    language: c.decodeIfPresent("language", readString),
     version: c.decode("version", readInt),
     entry: c.decode("entry", SHA256Digest.decode),
     variant: c.decode("variant", LibraryVariant.decode),
@@ -357,6 +373,7 @@ const encodeTakenOut = (out: LibraryTakenOut): Encoded => ({
   name: out.name,
   kind: out.kind,
   role: out.role,
+  language: out.language,
   version: out.version,
   entry: out.entry.encode(),
   variant: LibraryVariant.encode(out.variant),
@@ -503,6 +520,29 @@ const mapValues = <T, U>(record: Readonly<Record<string, T>>, map: (value: T) =>
   Object.fromEntries(Object.entries(record).map(([key, value]) => [key, map(value)]));
 
 /** The entry of `id`, by the index's own keys alone. */
+/**
+ * The records taken out of entry `id`, in the index's order: grouped once per index, which is
+ * never changed in place, where upstream filters every record at each question.
+ *
+ * @web-only a reader asks it of every link of a module, and a registry keeps thousands of records
+ */
+const takenOutByID = new WeakMap<LibraryIndex, ReadonlyMap<string, readonly LibraryTakenOut[]>>();
+const takenOutOf = (index: LibraryIndex, id: string): readonly LibraryTakenOut[] => {
+  if (index.takenOut === undefined) return [];
+  let grouped = takenOutByID.get(index);
+  if (grouped === undefined) {
+    const made = new Map<string, LibraryTakenOut[]>();
+    for (const record of Object.values(index.takenOut)) {
+      const list = made.get(record.id);
+      if (list === undefined) made.set(record.id, [record]);
+      else list.push(record);
+    }
+    grouped = made;
+    takenOutByID.set(index, grouped);
+  }
+  return grouped.get(id) ?? [];
+};
+
 const ownEntry = (index: LibraryIndex, id: string): LibraryIndexEntry | undefined =>
   Object.hasOwn(index.entries, id) ? index.entries[id] : undefined;
 
@@ -514,6 +554,20 @@ const STANDARD_LIBRARIES: Readonly<Record<LibraryKind, LibraryDefinition>> = {
   ite: { dependsOn: ["toolchain"] },
   toolchain: { dependsOn: [] },
 };
+
+/**
+ * Where a stored link leads, whatever the registry has learned since: an entry, or a body taken
+ * out, whose record keeps the text and the code.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Door.swift#LibraryIndex.Standing
+ */
+export type LibraryStanding =
+  | { readonly kind: "entry"; readonly id: string }
+  | { readonly kind: "record"; readonly record: LibraryTakenOut };
+
+/** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Door.swift#LibraryIndex.Standing.id */
+export const standingID = (standing: LibraryStanding): string =>
+  standing.kind === "entry" ? standing.id : standing.record.id;
 
 /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndex */
 export const LibraryIndex = {
@@ -720,35 +774,72 @@ export const LibraryIndex = {
    */
   variant(index: LibraryIndex, id: string, key: string | undefined): LibraryVariant | undefined {
     if (key === undefined) return undefined;
-    const held =
-      ownEntry(index, id)?.variants ??
-      Object.values(index.takenOut ?? {})
-        .filter((out) => out.id === id)
-        .map((out) => out.variant);
+    const held = [
+      ...(ownEntry(index, id)?.variants ?? []),
+      ...takenOutOf(index, id).map((out) => out.variant),
+    ];
     const exact = held.find((variant) => LibraryBody.key(variant.body) === key);
     if (exact !== undefined) return exact;
     if (!LibraryBody.isShortKey(key)) return undefined;
-    const shape = key
-      .split("-")
-      .filter((part) => part.length > 0)
-      .slice(0, 2)
-      .join("-");
+    const shape = LibraryIndex.shapeOf(key);
     return held.find((variant) => LibraryBody.shape(variant.body) === shape);
   },
 
   /**
-   * What was taken out, for a link still naming it: a short body by the number.
+   * The size and bytes' hash a body key is of: its shape.
    *
-   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryCode.swift#LibraryIndex.takenOutRecord
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Door.swift#LibraryIndex.shape
    */
-  takenOutRecord(
+  shapeOf(key: string): string {
+    return key
+      .split("-")
+      .filter((part) => part.length > 0)
+      .slice(0, 2)
+      .join("-");
+  },
+
+  /**
+   * The entry or the record a link of number `number` names, whatever the registry has learned
+   * since: only its module's publish judges it again. A body split off to another entry is
+   * followed there.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Door.swift#LibraryIndex.standing
+   */
+  standing(
     index: LibraryIndex,
-    fn: { readonly body?: string | undefined; readonly registryNumber?: string | undefined }
-  ): LibraryTakenOut | undefined {
-    const out = index.takenOut;
-    const of = (key: string | undefined) =>
-      key !== undefined && out !== undefined && Object.hasOwn(out, key) ? out[key] : undefined;
-    return of(fn.body) ?? of(fn.registryNumber);
+    number: string,
+    body: string | undefined
+  ): LibraryStanding | undefined {
+    const holds = (variants: readonly LibraryVariant[]): boolean => {
+      if (body === undefined) return false;
+      return variants.some(
+        (variant) =>
+          LibraryBody.key(variant.body) === body ||
+          (LibraryBody.isShortKey(body) &&
+            LibraryBody.shape(variant.body) === LibraryIndex.shapeOf(body))
+      );
+    };
+    const entry = ownEntry(index, number);
+    if (entry !== undefined && holds(entry.variants)) return { kind: "entry", id: number };
+    const out = takenOutOf(index, number).find((record) => holds([record.variant]));
+    if (out !== undefined) return { kind: "record", record: out };
+    // A split makes the body an entry under its key; another entry may hold the same bytes,
+    // calling something else.
+    if (body !== undefined) {
+      const split = ownEntry(index, body);
+      if (split !== undefined && holds(split.variants)) return { kind: "entry", id: body };
+      if (Object.hasOwn(index.bodies, body)) {
+        const id = index.bodies[body];
+        if (id !== undefined) return { kind: "entry", id };
+      }
+    }
+    if (entry !== undefined) return { kind: "entry", id: number };
+    const byKey = (key: string | undefined) =>
+      key !== undefined && index.takenOut !== undefined && Object.hasOwn(index.takenOut, key)
+        ? index.takenOut[key]
+        : undefined;
+    const record = byKey(body) ?? byKey(number);
+    return record === undefined ? undefined : { kind: "record", record };
   },
 
   /**

@@ -822,6 +822,65 @@ export const AnalysisReading = {
 };
 
 /**
+ * Who published a revision, as the server knew it from the request's token and from nothing the
+ * caller said (`Design/TOOL_CONTRACTS.md` P17). One of the three is set; a form a later build adds
+ * reads here as none of them.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#RevisionPublisher
+ */
+export interface RevisionPublisher {
+  /**
+   * The login of the account the token belonged to at the publish.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#RevisionPublisher.account
+   */
+  readonly account?: string | undefined;
+  /**
+   * The name of a token that belonged to no account.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#RevisionPublisher.token
+   */
+  readonly token?: string | undefined;
+  /**
+   * The server's own job.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#RevisionPublisher.job
+   */
+  readonly job?: string | undefined;
+}
+
+/** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#RevisionPublisher */
+export const RevisionPublisher = {
+  decode: ((value, path) => {
+    const c = Keyed.of(value, path);
+    return {
+      account: c.decodeIfPresent("account", readString),
+      token: c.decodeIfPresent("token", readString),
+      job: c.decodeIfPresent("job", readString),
+    };
+  }) as Read<RevisionPublisher>,
+
+  encode(publisher: RevisionPublisher): Encoded {
+    return { account: publisher.account, token: publisher.token, job: publisher.job };
+  },
+
+  /**
+   * The agent of `login`; of a token of nobody's, the token.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#RevisionPublisher.agent
+   */
+  agent(login: string | undefined, token: string): RevisionPublisher {
+    return login === undefined ? { token } : { account: login };
+  },
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#RevisionPublisher.republish */
+  republish: { job: "republish" } as RevisionPublisher,
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#RevisionPublisher.retype */
+  retype: { job: "retype" } as RevisionPublisher,
+};
+
+/**
  * One revision of a reading as the history keeps it: the reading, and when and by whom it was
  * published.
  *
@@ -854,6 +913,13 @@ export interface ReviewRevision {
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ReviewRevision.by */
   readonly by?: string | undefined;
   /**
+   * Whose agent published it; undefined in a history written before revisions said so, and for a
+   * publish no token was behind.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ReviewRevision.publisher
+   */
+  readonly publisher?: RevisionPublisher | undefined;
+  /**
    * The analysis profile this revision was made under, `"<id>@<version>"`.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ReviewRevision.profile
@@ -874,6 +940,7 @@ export const ReviewRevision = {
       changedFunctions: c.decodeIfPresent("changed_functions", strings),
       recordedAt: c.decode("recorded_at", readString),
       by: c.decodeIfPresent("by", readString),
+      publisher: c.decodeIfPresent("publisher", RevisionPublisher.decode),
       profile: c.decodeIfPresent("profile", readString),
     };
   }) as Read<ReviewRevision>,
@@ -886,6 +953,8 @@ export const ReviewRevision = {
       description: revision.description?.encode(),
       artifact: revision.artifact?.encode(),
       by: revision.by,
+      publisher:
+        revision.publisher === undefined ? undefined : RevisionPublisher.encode(revision.publisher),
       profile: revision.profile,
       recorded_at: revision.recordedAt,
       changed_functions: revision.changedFunctions,
@@ -901,6 +970,21 @@ export const ReviewRevision = {
     return [revision.review, revision.description, revision.artifact].filter(
       (digest): digest is SHA256Digest => digest !== undefined
     );
+  },
+
+  /**
+   * Whether the server's own job published it. Before the publisher was kept, a job said so in
+   * `by`, which a client's publish could not.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ReviewRevision.isJobs
+   */
+  isJobs(revision: ReviewRevision): boolean {
+    if (revision.publisher === undefined) {
+      return ["republish run by ", "retype run by ", "server retype"].some(
+        (prefix) => revision.by?.startsWith(prefix) === true
+      );
+    }
+    return revision.publisher.job !== undefined;
   },
 };
 
@@ -937,6 +1021,20 @@ export const ReviewHistory = {
       module: history.module.encode(),
       revisions: history.revisions.map(ReviewRevision.encode),
     };
+  },
+
+  /**
+   * The newest revision and, where the server's own job published it, the last one before it that
+   * is not a job's: whose review it stands on.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ReviewHistory.newestAndReviewed
+   */
+  newestAndReviewed(history: ReviewHistory): ReviewRevision[] {
+    const ordered = [...history.revisions].sort((left, right) => right.rev - left.rev);
+    const newest = ordered[0];
+    if (newest === undefined) return [];
+    if (!ReviewRevision.isJobs(newest)) return [newest];
+    return [newest, ...ordered.filter((revision) => !ReviewRevision.isJobs(revision)).slice(0, 1)];
   },
 };
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import type {
   CodeAnalysisClock,
   CodeAnalysisSettings,
@@ -17,7 +18,9 @@ import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRegistry";
+import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
+import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import {
   AnalysisManifest,
   type AnalysisRecipe,
@@ -117,6 +120,19 @@ const cancelled = (): Error => Object.assign(new Error("cancelled"), { name: "Ab
 /** What a long poll nobody answers does: waits until it is withdrawn. */
 const untilAborted = (signal: StoreSignal | undefined): Promise<never> =>
   new Promise((_, reject) => signal?.addEventListener("abort", () => reject(cancelled())));
+
+/** A refusal's two forms (`RefusalForms`); a request answered fails the test. */
+async function refusalOf(
+  asked: Promise<unknown>
+): Promise<{ readonly panel: string; readonly agent: string | undefined }> {
+  const message = await asked.then(
+    () => {
+      throw new Error("answered, not refused");
+    },
+    (error: Error) => error.message
+  );
+  return RefusalForms.split(message);
+}
 
 async function until(what: string, condition: () => boolean): Promise<void> {
   for (let turn = 0; turn < 20_000; turn++) {
@@ -220,13 +236,27 @@ describe("the code-analysis client in the shell", () => {
     // published (G141).
     const library = readJSON((await shell.request({ op: "libraryIndex" })) as Uint8Array);
     expect((library as { entries: unknown }).entries).toEqual({});
+    // No copy, no registries for an agent's tools (10b, G143): none of them is read.
+    for (const op of ["registryGuids", "registryLibrary"]) {
+      expect(readJSON((await shell.request({ op })) as Uint8Array)).toBe(null);
+    }
+    expect(
+      readJSON((await shell.request({ op: "registryLibraryHistory", id: "x" })) as Uint8Array)
+    ).toBe(null);
+    expect(
+      readJSON((await shell.request({ op: "registryRegisters", chip: "it8227e" })) as Uint8Array)
+    ).toBe(null);
     // A read of the copy says there is none, in words a page shows: a Code panel restored at
     // launch puts them in its warning.
     const manifest = await writeAnalysis(server.store, moduleOf("x"), recipe, artifact());
     const none = "No analyses have been copied to this PC yet.";
     const digest = manifest.artifact.sha256.hex;
     await expect(shell.request({ op: "object", digest })).rejects.toThrow(none);
-    await expect(shell.request({ op: "artifact", digest })).rejects.toThrow(none);
+    // The artifact's refusal holds both its forms: the panel's words, then an agent's reason.
+    expect(await refusalOf(shell.request({ op: "artifact", digest }))).toEqual({
+      panel: none,
+      agent: none,
+    });
     // An agent's question of the index is told in its own words, in English.
     // @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.indexQuery
     const asked = moduleOf("x").sha256.hex;
@@ -251,15 +281,23 @@ describe("the code-analysis client in the shell", () => {
     // An agent is told in English whatever the interface's language: the reason alone for the
     // artifact, the whole sentence for the index.
     // @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Index.swift#CodeReadings.indexQuery
-    await expect(shell.request({ op: "artifact", digest })).rejects.toThrow(
-      "На этот ПК ещё не скопировано ни одного разбора."
-    );
-    await expect(shell.request({ op: "artifact", digest, asked })).rejects.toThrow(
-      new RegExp(`^${none.replace(".", "\\.")}$`)
-    );
+    expect(await refusalOf(shell.request({ op: "artifact", digest }))).toEqual({
+      panel: "На этот ПК ещё не скопировано ни одного разбора.",
+      agent: none,
+    });
     await expect(
       shell.request({ op: "codeIndex", artifact: digest, module: asked, asked })
     ).rejects.toThrow(`The code index of module ${asked} could not be read: ${none}`);
+    // An object an agent's registry tool reads (an entry's review, its code): English too, where
+    // the panel's `object` is refused in Russian.
+    await expect(shell.request({ op: "object", digest })).rejects.toThrow(
+      "На этот ПК ещё не скопировано ни одного разбора."
+    );
+    const agent = await shell.request({ op: "registryObject", digest }).then(
+      () => "answered",
+      (error: unknown) => (error as Error).message
+    );
+    expect(agent).toBe(none);
   });
 
   it("connects, serves the mirror's modules and objects, and never tells the token", async () => {
@@ -335,23 +373,21 @@ describe("the code-analysis client in the shell", () => {
     // One the store cannot give is refused in the words the Code panel's dump bar shows, never
     // the store's own text.
     // @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.analysisProblem
-    await expect(
-      shell.request({ op: "artifact", digest: SHA256Digest.of(encodeUtf8("absent")).hex })
-    ).rejects.toThrow(/^The server does not hold the code of this analysis\.$/);
+    expect(
+      (
+        await refusalOf(
+          shell.request({ op: "artifact", digest: SHA256Digest.of(encodeUtf8("absent")).hex })
+        )
+      ).panel
+    ).toBe("The server does not hold the code of this analysis.");
     // In Russian to the panel; to an agent the reason alone, in English (`agentIndexWords`).
     await shell.request({ op: "language", language: "ru" });
     const absentArtifact = SHA256Digest.of(encodeUtf8("absent")).hex;
-    await expect(shell.request({ op: "artifact", digest: absentArtifact })).rejects.toThrow(
-      "На сервере нет кода этого разбора."
-    );
-    const refused = await shell
-      .request({ op: "artifact", digest: absentArtifact, asked: first.sha256.hex })
-      .then(
-        () => "",
-        (error: Error) => error.message
-      );
-    expect(refused).not.toBe("");
-    expect(refused).not.toMatch(/[А-Яа-яЁё]/);
+    const refused = await refusalOf(shell.request({ op: "artifact", digest: absentArtifact }));
+    expect(refused.panel).toBe("На сервере нет кода этого разбора.");
+    expect(refused.agent).toBeDefined();
+    expect(refused.agent).not.toBe("");
+    expect(refused.agent).not.toMatch(/[А-Яа-яЁё]/);
     await shell.request({ op: "language", language: "en" });
 
     // An artifact with no code index: the Code panel is told in its words, an agent in its own —
@@ -454,6 +490,74 @@ describe("the code-analysis client in the shell", () => {
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabShowsTheKeptTokenAndRemovesIt
   // @upstream-differs the shell's half: the token deleted, every page told it is gone, and the copy
   // read with no server asked; the tab's half is in codeAnalysisTab.test.tsx
+  // @web-only an agent's registry tools read the copy where it is, refused in English
+  it("answers an agent's registry tools from the copy", async () => {
+    const { server, shell } = await setUp();
+    const first = moduleOf("first");
+    const stored = await writeAnalysis(server.store, first, recipe, artifact());
+    await server.store.mirrorRegisters(
+      ECRegisterFile.make("it8227e", 2, {
+        "0x00F01606": {
+          current: {
+            name: "GPIO_GPDRF",
+            status: "firmware",
+            by: "agent",
+            at: "2026-12-01T00:00:00Z",
+            changedIn: 2,
+          },
+        },
+      })
+    );
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => shell.status().state.kind === "connected");
+    const told = async (request: Record<string, unknown>) =>
+      readJSON((await shell.request(request)) as Uint8Array);
+
+    const registers = ECRegisterFile.decode(
+      await told({ op: "registryRegisters", chip: "it8227e" }),
+      "$"
+    );
+    expect(ECRegisterFile.stamp(registers)).toBe("it8227e@2");
+    expect(Object.keys(registers.registers)).toEqual(["0x00F01606"]);
+    expect(GuidRegistry.decode(await told({ op: "registryGuids" }), "$").entries).toEqual({});
+    expect(LibraryIndex.decode(await told({ op: "registryLibrary" }), "$").entries).toEqual({});
+    // A mirror copies the index alone: no history.
+    expect(await told({ op: "registryLibraryHistory", id: "20-aa-bb" })).toBe(null);
+
+    // A refusal an agent reads is in English whatever the interface's language.
+    await shell.request({ op: "language", language: "ru" });
+    const english = await shell.request({ op: "registryLibraryHistory", id: "../x" }).then(
+      () => "answered",
+      (error: unknown) => (error as Error).message
+    );
+    expect(english).not.toMatch(/[А-Яа-я]/);
+    expect(english.length).toBeGreaterThan(0);
+    // A name no store holds is refused as the argument it is, not as a failure of the copy.
+    await expect(shell.request({ op: "registryLibraryHistory", id: "../x" })).rejects.toThrow(
+      /^The registry has no entry \.\.\/x: `library_registry` without `id` lists them\.$/
+    );
+    await expect(shell.request({ op: "registryRegisters", chip: "../x" })).rejects.toThrow(
+      /^No register registry for chip \.\.\/x: known are /
+    );
+    // The objects an agent's registry tool reads are refused in English too (`registryObject`),
+    // where the Code panel's `object` says it in the interface's language.
+    const absent = SHA256Digest.of(encodeUtf8("not held")).hex;
+    const agent = await shell.request({ op: "registryObject", digest: absent }).then(
+      () => "answered",
+      (error: unknown) => (error as Error).message
+    );
+    expect(agent).not.toBe("answered");
+    expect(agent).not.toMatch(/[А-Яа-я]/);
+    expect(
+      await shell.request({ op: "registryObject", digest: stored.artifact.sha256.hex })
+    ).toBeInstanceOf(Uint8Array);
+    await expect(shell.request({ op: "registryRegisters" })).rejects.toThrow("Not a chip.");
+    await expect(shell.request({ op: "registryLibraryHistory" })).rejects.toThrow(
+      "Not an entry's id."
+    );
+    shell.close();
+  });
+
   it("removes the token, disconnects, and reads the copy it has", async () => {
     const { server, token, shell, told } = await setUp();
     const first = moduleOf("first");
@@ -616,6 +720,35 @@ describe("the code-analysis client in the shell", () => {
     expect(everything).not.toContain("/mirrors");
     expect(everything).not.toContain("/userData");
     expect(logged.join("\n")).toContain("/userData/Analysis Server");
+    shell.close();
+  });
+
+  // @web-only a registry index that cannot be read is told to a page and to an agent in general
+  // words; its path goes to the log
+  it("tells a page and an agent nothing of the mirror's path when the registry is damaged", async () => {
+    const files = new FailingFiles();
+    const logged: string[] = [];
+    const { shell } = await setUp({ files, log: (text) => logged.push(text) });
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => shell.status().state.kind === "connected");
+    await files.write("/mirrors/store-one/library/index.json", encodeUtf8("damaged"));
+    const page = await shell.request({ op: "libraryIndex" }).catch((error: unknown) => error);
+    const agent = await shell.request({ op: "registryLibrary" }).catch((error: unknown) => error);
+    for (const answer of [page, agent]) {
+      expect(answer).toBeInstanceOf(Error);
+      expect((answer as Error).message).toBe(
+        "The copy of the analyses on this PC could not be read or written."
+      );
+      expect((answer as Error).message).not.toContain("/mirrors/");
+    }
+    const log = logged.join("\n");
+    expect(log).toContain("/mirrors/store-one/library/index.json cannot be read: ");
+    // The path once in each line, the reason after it.
+    const lines = logged.filter((line) => line.includes("library/index.json"));
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    for (const line of lines) {
+      expect(line.split("/mirrors/store-one/library/index.json").length - 1).toBe(1);
+    }
     shell.close();
   });
 

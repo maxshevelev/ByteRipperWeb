@@ -30,6 +30,16 @@ export type CodeAnalysisErrorCase =
   | { readonly kind: "analysisMissing"; readonly text: string }
   | { readonly kind: "analysisMismatch"; readonly text: string }
   | { readonly kind: "bundleInvalid"; readonly text: string }
+  /**
+   * A file of the store a write has to know and cannot read (`Design/TOOL_CONTRACTS.md` §7.7,
+   * S3): nothing was written.
+   */
+  | {
+      readonly kind: "storeUnreadable";
+      readonly file: string;
+      readonly module: string | undefined;
+      readonly why: string;
+    }
   | { readonly kind: "io"; readonly text: string }
   /** A code index made by another version of the indexer: a server older or newer than this reader. */
   | { readonly kind: "indexVersion"; readonly found: number; readonly expected: number };
@@ -65,6 +75,12 @@ export class CodeAnalysisError extends Error {
         return reason.text;
       case "bundleInvalid":
         return `bundle: ${reason.text}`;
+      case "storeUnreadable":
+        return (
+          reason.file +
+          (reason.module === undefined ? "" : ` of module ${reason.module}`) +
+          ` cannot be read: ${reason.why}`
+        );
       case "io":
         return reason.text;
       case "indexVersion":

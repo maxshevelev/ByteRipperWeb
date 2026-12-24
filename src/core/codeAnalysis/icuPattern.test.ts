@@ -40,6 +40,13 @@ const REFUSED_BY_NAME = new Set([
   "[a[bc]]",
   "a{2}+",
   "a?+",
+  "^*+",
+  "$*+",
+  "^++",
+  "^?+",
+  "$" + "{2}+",
+  "^*+a",
+  "a$*+",
   "[\\b]",
   "\\c1",
   "\\p{letter}",
@@ -152,6 +159,16 @@ describe("a pattern as ICU reads it", () => {
       what: "a back reference to an optional group",
     });
     expect(translateICUPattern("")).toEqual({ kind: "invalid" });
-    expect(translateICUPattern("^*+a")).toEqual({ kind: "translated", source: "(?:^)*a" });
+    // Possessive on `^` and `$` too: ICU matches `^*+` nowhere and `$*+` not at the end.
+    expect(translateICUPattern("^*+a")).toEqual({
+      kind: "unsupported",
+      what: "a possessive quantifier",
+    });
+    expect(translateICUPattern("^*a")).toEqual({ kind: "translated", source: "(?:^)*a" });
+    // A quantifier through a comment after a quantifier, or after `(?i)`, is refused as ICU
+    // refuses it — never read as the lazy one.
+    for (const pattern of ["a+(?#x)?", "a*(?#x)?b", "a(?i)(?#x)*"]) {
+      expect(translateICUPattern(pattern)).toEqual({ kind: "invalid" });
+    }
   });
 });

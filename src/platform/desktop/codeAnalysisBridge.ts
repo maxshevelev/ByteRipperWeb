@@ -41,6 +41,21 @@ export interface CodeAnalysisBridge {
   }): Promise<Uint8Array>;
   /** The mirror's GUID registry, as the store writes it. */
   request(request: { readonly op: "guidRegistry" }): Promise<Uint8Array>;
+  /**
+   * The registries as an agent's tools read them, each as JSON text: `null` where no copy is held
+   * (and for a history the store keeps none of), every refusal in English.
+   */
+  request(request: { readonly op: "registryGuids" | "registryLibrary" }): Promise<Uint8Array>;
+  request(request: {
+    readonly op: "registryLibraryHistory";
+    readonly id: string;
+  }): Promise<Uint8Array>;
+  request(request: {
+    readonly op: "registryRegisters";
+    readonly chip: string;
+  }): Promise<Uint8Array>;
+  /** An object an agent's registry tool reads, refused in English. */
+  request(request: { readonly op: "registryObject"; readonly digest: string }): Promise<Uint8Array>;
   request(request: { readonly op: "registerPins" }): Promise<Uint8Array>;
   /** The mirror's library registry index, as the store writes it; an empty one with no copy. */
   request(request: { readonly op: "libraryIndex" }): Promise<Uint8Array>;
@@ -89,16 +104,12 @@ export interface CodeAnalysisBridge {
     readonly entry?: string;
     readonly check: boolean;
   }): Promise<boolean>;
-  /** The text of the artifact a Code panel opens on: a cut artifact's skeleton, or the whole. */
   /**
-   * What a Code panel opens on. `asked`, the module an agent asked about, has a refusal said
-   * alone and in English, for the agent's words to go around.
+   * The text of the artifact a Code panel opens on: a cut artifact's skeleton, or the whole. A
+   * refusal holds both its forms (`RefusalForms`): the panel's words, and the reason alone in
+   * English for an agent's words to go around.
    */
-  request(request: {
-    readonly op: "artifact";
-    readonly digest: string;
-    readonly asked?: string;
-  }): Promise<Uint8Array>;
+  request(request: { readonly op: "artifact"; readonly digest: string }): Promise<Uint8Array>;
   /**
    * A saved Code panel's analysis read again from the store as it is now: the manifest it shows
    * (JSON text, as the server writes it) and its artifact's text.

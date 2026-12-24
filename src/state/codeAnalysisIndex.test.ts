@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { AgentArguments } from "@/core/agent/agentArguments";
+import { RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
 import { swiftJSONString } from "@/core/codeAnalysis/json";
+import { LibraryBody, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import {
   AnalysisManifest,
   AnalysisStats,
@@ -9,6 +12,7 @@ import {
 } from "@/core/codeAnalysis/models";
 import { encodeUtf8 } from "@/core/text/utf";
 import type { CodeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
+import { libraryTool } from "@/state/agent/codeRegistries";
 import { followCodeAnalysisIndex, stopFollowingCodeAnalysisIndex } from "@/state/codeAnalysisIndex";
 import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import { codeAnalyses } from "@/tools/codeAnalysisSource";
@@ -200,6 +204,203 @@ describe("the page's index of code analyses", () => {
     await expect(
       codeAnalyses().revisionCode(digest, 2, CodeAddress.fromHex("0x10"))
     ).rejects.toThrow(/^The code of revision r2 on the server is damaged\.$/);
+  });
+
+  it("asks for an artifact once, a refusal holding the panel's words and an agent's", async () => {
+    // The panel's words in the interface's language, then the reason in English (`RefusalForms`).
+    const asks: string[] = [];
+    const bridge = {
+      request: (request: { readonly op: string }) => {
+        if (request.op === "index") return Promise.resolve(encodeUtf8("[]"));
+        asks.push(request.op);
+        return request.op === "artifact"
+          ? Promise.reject(
+              new Error(
+                RefusalForms.join(
+                  "На сервере нет кода этого разбора.",
+                  "The server does not hold the code of this analysis."
+                )
+              )
+            )
+          : Promise.reject(new Error(`not asked here: ${request.op}`));
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    await expect(codeAnalyses().artifact(manifest())).rejects.toThrow(
+      /^На сервере нет кода этого разбора\.$/
+    );
+    const asked = manifest().module.sha256;
+    await expect(codeAnalyses().artifact(manifest(), asked)).rejects.toThrow(
+      /^The server does not hold the code of this analysis\.$/
+    );
+    // One request for each question: an agent's is never asked again to have its English.
+    expect(asks).toEqual(["artifact", "artifact"]);
+  });
+
+  // @web-only the registries' objects are asked for by their own operation, refused in English
+  it("reads an entry's part for an agent in English under a Russian interface", async () => {
+    const review = SHA256Digest.of(encodeUtf8("review"));
+    const body = LibraryBody.make(0x20, "00112233445566aa", "0000000000000001");
+    const id = LibraryBody.key(body);
+    const source = { module: manifest().module.sha256, address: "0x1000" };
+    const index = {
+      schema: 1,
+      entries: {
+        [id]: {
+          version: 1,
+          entry: review,
+          name: "SetMem",
+          kind: "edk2",
+          source,
+          variants: [{ body, module: source.module }],
+        },
+      },
+      bodies: { [id]: id },
+    };
+    const english = "No analyses have been copied to this PC yet.";
+    const asks: string[] = [];
+    const bridge = {
+      request: (request: { readonly op: string }) => {
+        if (request.op === "index") return Promise.resolve(encodeUtf8("[]"));
+        asks.push(request.op);
+        switch (request.op) {
+          case "registryLibrary":
+            return Promise.resolve(encodeUtf8(swiftJSONString(LibraryIndex.encode(index))));
+          // The Code panel's read, in the interface's language: never an agent's.
+          case "object":
+            return Promise.reject(new Error("На этот ПК ещё не скопировано ни одного разбора."));
+          case "registryObject":
+            return Promise.reject(new Error(english));
+          default:
+            return Promise.resolve(encodeUtf8("null"));
+        }
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    const told = libraryTool().run({
+      tool: "library_registry",
+      arguments: new AgentArguments({ id, part: "c" }),
+      progress: () => {},
+      signal: { aborted: false },
+    });
+    await expect(told).rejects.toThrow(english);
+    expect(asks).toContain("registryObject");
+    expect(asks).not.toContain("object");
+  });
+
+  // A registry that holds taken-out records alone is not an empty one: a link still reads its
+  // record's name and text, a function at a time.
+  // @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.functions
+  it("reads a link from a registry holding taken-out records alone, a function at a time", async () => {
+    const reviewText = JSON.stringify({
+      schema: 1,
+      name: "SetMem",
+      kind: "edk2",
+      function: { entry: "0x1000", name: "SetMem", c: "entry text of SetMem" },
+    });
+    const codeText = JSON.stringify({
+      base: "0x1000",
+      instructions: [{ address: "0x1000", bytes: "c3", text: "RET" }],
+    });
+    const review = SHA256Digest.of(encodeUtf8(reviewText));
+    const code = SHA256Digest.of(encodeUtf8(codeText));
+    const body = LibraryBody.make(0x20, "00112233445566aa", "0000000000000001");
+    const id = LibraryBody.key(body);
+    const module = manifest().module.sha256;
+    const index = {
+      ...LibraryIndex.make(),
+      takenOut: {
+        [id]: {
+          id,
+          name: "SetMem",
+          kind: "edk2",
+          version: 1,
+          entry: review,
+          variant: { body, module, code },
+          source: { module, address: "0x1000" },
+          reason: "wrong",
+          at: "t",
+        },
+      },
+    };
+    const fn = { entry: "0x1000", name: "FUN_1000", body: id, registry: id, instructions: [] };
+    const bridge = {
+      request: (request: { readonly op: string }) => {
+        switch (request.op) {
+          case "index":
+            return Promise.resolve(encodeUtf8("[]"));
+          case "libraryIndex":
+            return Promise.resolve(encodeUtf8(swiftJSONString(LibraryIndex.encode(index))));
+          case "functions":
+            return Promise.resolve(encodeUtf8(JSON.stringify([fn])));
+          case "artifact":
+            return Promise.resolve(
+              encodeUtf8(JSON.stringify({ script_version: 10, ghidra: "12.2", functions: [fn] }))
+            );
+          case "object": {
+            const { digest } = request as unknown as { digest: string };
+            return Promise.resolve(encodeUtf8(digest === code.hex ? codeText : reviewText));
+          }
+          default:
+            return Promise.resolve(encodeUtf8("null"));
+        }
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    const [read] = await codeAnalyses().functions(undefined, review);
+    expect(read?.name).toBe("SetMem");
+    expect(read?.c).toBe("entry text of SetMem");
+    expect(read?.instructions.map((each) => each.text)).toEqual(["RET"]);
+  });
+
+  // @web-only the registries an agent's tools read, asked of the main process each time
+  it("reads the registries for an agent's tools, none where the shell holds no copy", async () => {
+    const asks: unknown[] = [];
+    let copy = false;
+    const bridge = {
+      request: (request: { readonly op: string }) => {
+        if (request.op === "index") return Promise.resolve(encodeUtf8("[]"));
+        asks.push(request);
+        if (!copy) return Promise.resolve(encodeUtf8("null"));
+        switch (request.op) {
+          case "registryGuids":
+            return Promise.resolve(encodeUtf8('{"schema": 1, "entries": {}}'));
+          case "registryRegisters":
+            return Promise.resolve(
+              encodeUtf8(
+                '{"schema": 1, "chip": "it8227e", "version": 3, "registers": {}, "irqs": {}}'
+              )
+            );
+          default:
+            return Promise.resolve(encodeUtf8("null"));
+        }
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    const registries = codeAnalyses().registries;
+    if (registries === undefined) throw new Error("no registries");
+    expect(await registries.guids()).toBeUndefined();
+    expect(await registries.library()).toBeUndefined();
+    expect(await registries.libraryHistory("20-aa-bb")).toBeUndefined();
+    expect(await registries.registerFile("it8227e")).toBeUndefined();
+    copy = true;
+    expect((await registries.guids())?.entries).toEqual({});
+    expect((await registries.registerFile("it8227e"))?.version).toBe(3);
+    expect(await registries.libraryHistory("20-aa-bb")).toBeUndefined();
+    expect(asks.slice(0, 4)).toEqual([
+      { op: "registryGuids" },
+      { op: "registryLibrary" },
+      { op: "registryLibraryHistory", id: "20-aa-bb" },
+      { op: "registryRegisters", chip: "it8227e" },
+    ]);
   });
 
   // @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.revisionCode

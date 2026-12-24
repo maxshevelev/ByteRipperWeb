@@ -1,7 +1,12 @@
 import { ContentStore, StoreGate } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
+import type { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import { SafeName, type SHA256Digest } from "@/core/codeAnalysis/models";
-import type { RemoteStore, StoreSignal } from "@/core/codeAnalysis/remoteStore";
+import {
+  type RemoteStore,
+  RemoteStoreFailure,
+  type StoreSignal,
+} from "@/core/codeAnalysis/remoteStore";
 import { isPortableName, joinPath, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
 
 /**
@@ -283,7 +288,14 @@ export class StoreMirror {
       if (!names.has(module.hex)) await store.mirror({ module, manifests: [], history: undefined });
     }
     // A server from before the registry has no route for it: its mirror simply has no registry.
-    const index = await optional(this.remote.libraryIndex(signal));
+    // Any other failure is this sync's: the links would have no text, and nothing would ask for
+    // the registry again.
+    let index: LibraryIndex | undefined;
+    try {
+      index = await this.remote.libraryIndex(signal);
+    } catch (error) {
+      if (!RemoteStoreFailure.isRefused(error, 404)) throw error;
+    }
     if (index !== undefined) await store.mirrorLibrary(index);
     // Nor one before the GUID registry.
     const registry = await optional(this.remote.guidRegistry(signal));

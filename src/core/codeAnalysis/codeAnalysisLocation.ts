@@ -766,13 +766,18 @@ export class CodeAnalysisLocation {
    * Why the server did not serve this machine, in the words of the settings.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.describe
-   * @upstream-differs a failure of the disk the mirror lies on, which upstream describes in the
-   * error's own words, is said in general words: those words name the mirror's folder, and every
-   * page is told the reason. The whole text goes to the log. The store's other refusals (a name
-   * it will not use, a damaged object) name no file and are told as they are
+   * @upstream-differs a failure of the disk the mirror lies on, or a file of the store that cannot
+   * be read (`storeUnreadable`), which upstream describes in the error's own words, is said in
+   * general words: those words name the mirror's folder, and every page is told the reason. The
+   * whole text goes to the log. The store's other refusals (a name it will not use, a damaged
+   * object) name no file and are told as they are
    */
   static describe(error: unknown): string {
-    if (error instanceof CodeAnalysisError && error.reason.kind !== "io") {
+    if (
+      error instanceof CodeAnalysisError &&
+      error.reason.kind !== "io" &&
+      error.reason.kind !== "storeUnreadable"
+    ) {
       // The store's refusals name a name, a digest or a version — never a file.
       return L("The analyses could not be copied: %1$@", error.message);
     }

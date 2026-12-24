@@ -1,13 +1,14 @@
+import { RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import { decodingOneFunction } from "@/core/codeAnalysis/codeArtifactOneFunction";
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
-import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
+import { ECRegisterFile, type ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { readArray, readDictionary, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
-import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
+import { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import {
   functionsThroughRegistry,
   type RegistryReader,
@@ -18,6 +19,7 @@ import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   type CodeIndexSource,
+  type CodeRegistries,
   type IndexReading,
   installCodeAnalyses,
 } from "@/tools/codeAnalysisSource";
@@ -138,9 +140,15 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
   const publishedArtifact = (digest: SHA256Digest): Promise<CodeArtifact> => {
     const held = published.get(digest.hex);
     if (held !== undefined) return held;
-    const read = bridge
-      .request({ op: "artifact", digest: digest.hex })
-      .then((told) => CodeArtifact.fromData(told));
+    const read = bridge.request({ op: "artifact", digest: digest.hex }).then(
+      (told) => CodeArtifact.fromData(told),
+      (error: unknown) => {
+        // Both forms of the refusal: the panel's words as the message, the agent's beside them.
+        if (!(error instanceof Error)) throw error;
+        const { panel, agent } = RefusalForms.split(error.message);
+        throw Object.assign(new Error(panel), { agentReason: agent });
+      }
+    );
     keep(digest, read);
     return read;
   };
@@ -164,12 +172,10 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     try {
       return throughRegistry(registry, await publishedArtifact(digest));
     } catch (error) {
-      if (asked === undefined) throw error;
-      // An agent's question: asked again, so that a refusal comes in English, the reason alone.
-      const told = await bridge.request({ op: "artifact", digest: digest.hex, asked: asked.hex });
-      const read = Promise.resolve(CodeArtifact.fromData(told));
-      keep(digest, read);
-      return throughRegistry(registry, await read);
+      // An agent's question: the refusal's reason alone, in English, which came with it.
+      const agent = (error as { agentReason?: unknown } | undefined)?.agentReason;
+      if (asked !== undefined && typeof agent === "string") throw new Error(agent);
+      throw error;
     }
   };
   const functions = async (
@@ -192,7 +198,9 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     } catch {
       return read;
     }
-    if (Object.keys(index.entries).length === 0) return read;
+    if (Object.keys(index.entries).length === 0 && Object.keys(index.takenOut ?? {}).length === 0) {
+      return read;
+    }
     return functionsThroughRegistry(registry, read, await publishedArtifact(digest), index);
   };
   // Asked of the main process, which reads the store itself: a restore at launch has no index
@@ -307,6 +315,29 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       );
     },
   };
+  // What the agent's registry tools read: asked of the main process each time, as upstream's
+  // tools read the store's files in the call; `null` is no copy.
+  const told = async (request: { readonly op: string; readonly [key: string]: string }) =>
+    readJSON(await (bridge.request as (one: typeof request) => Promise<Uint8Array>)(request));
+  const registries: CodeRegistries = {
+    guids: async () => {
+      const read = await told({ op: "registryGuids" });
+      return read === null ? undefined : GuidRegistry.decode(read, "$");
+    },
+    library: async () => {
+      const read = await told({ op: "registryLibrary" });
+      return read === null ? undefined : LibraryIndex.decode(read, "$");
+    },
+    libraryHistory: async (id) => {
+      const read = await told({ op: "registryLibraryHistory", id });
+      return read === null ? undefined : LibraryHistory.decode(read, "$");
+    },
+    registerFile: async (chip) => {
+      const read = await told({ op: "registryRegisters", chip });
+      return read === null ? undefined : ECRegisterFile.decode(read, "$");
+    },
+    object: (digest) => bridge.request({ op: "registryObject", digest: digest.hex }),
+  };
   const install = (index: CodeAnalysisIndex): void => {
     if (!life.alive) return;
     held = index;
@@ -325,6 +356,7 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       registerPins,
       codeIndex,
       readIndex,
+      registries,
     });
   };
   install(CodeAnalysisIndex.empty);

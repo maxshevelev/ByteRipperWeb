@@ -6,24 +6,27 @@
   "status": "in-progress",
   "note": [
     "The agent's documents as both hosts serve them: the document rule and a tool-module's query (AgentDocumentSet, ToolQueryTools), the readings of the code store — code_query, code_modules, the registries — and opening a node in Ghidra (G143). The web's agent names its documents its own way (AgentDesk.placeNamed), which CodeReadings resolves through; there is no server host here, so the server's wording and its document set are not ported. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Stage 10a-1 (2026-12-23): CodeReadings in src/state/agent/codeReadings.ts — code_modules served, code_query built on the artifact's lists — with the tree's half of code_modules in the firmware worker (src/tools/uefi/agent/uefiAgentCode.ts).",
-    "Stage 10a-2 (2026-12-23): code_query served. Its c pattern is ICU's, translated where it means the same (src/core/codeAnalysis/icuPattern.ts) and searched in a worker (src/workers/codePattern.worker.ts); its code read as each question needs it, a few functions at a time (CodeReadings.withCode), kept for the module, its analyses and its registry; its questions of the code index (CodeReadings+Index) read through the Code panel's seam (CodeIndexSource), the main process telling a missing record from other failures in upstream's words (src/core/codeAnalysis/agentIndexWords.ts)."
+    "Stage 10a-2 (2026-12-23): code_query served. Its c pattern is ICU's, translated where it means the same (src/core/codeAnalysis/icuPattern.ts) and searched in a worker (src/workers/codePattern.worker.ts); its code read as each question needs it, a few functions at a time (CodeReadings.withCode), kept for the module, its analyses and its registry; its questions of the code index (CodeReadings+Index) read through the Code panel's seam (CodeIndexSource), the main process telling a missing record from other failures in upstream's words (src/core/codeAnalysis/agentIndexWords.ts).",
+    "Stage 10b (2026-12-23): the registries — library_registry, guid_registry and register_registry — in src/state/agent/codeRegistries.ts, read through the seam's registries (CodeRegistries in src/tools/codeAnalysisSource.ts), which the shell's main process answers from its mirror (ops registryGuids, registryLibrary, registryLibraryHistory, registryRegisters, and registryObject for an entry's review and code), every refusal in English. A mirror copies no entry's history, so an entry read there has none. library_registry is upstream's at e45f0c84, past show: \"modules\" (b363e4f7)."
   ],
   "unported": {
     "Packages/AgentDocuments/Sources/AgentDocuments/GhidraCatalogOrigin.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
     "Packages/AgentDocuments/Sources/AgentDocuments/GhidraNodeOpen.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
     "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.Source.disk": "n/a — the web's documents carry no disk mark (`AgentDocument.disk`): a file of the web is no disk image",
     "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.imageNode": "later — open_code and annotate's code form, which ask it (G143, 10c and 10d); the worker's `imageNode` (uefiCodeOpening.ts) answers it",
-    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.libraryTool": "later — the registries (G143, 10b)",
     "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.hasPlaceholderReturn": "n/a — nothing upstream reads this copy: the readers ask `LibraryEntryReview.hasPlaceholderReturn` (libraryEntryReview.ts)"
   },
   "files": {
     "Sources/AgentDocuments/CodeReadings.swift": [
       "src/state/agent/codeReadings.ts",
-      "src/tools/uefi/agent/uefiAgentCode.ts"
+      "src/tools/uefi/agent/uefiAgentCode.ts",
+      "src/state/agent/codeRegistries.ts"
     ],
     "Sources/AgentDocuments/CodeReadings+Index.swift": [
       "src/state/agent/codeReadings.ts",
       "src/core/codeAnalysis/agentIndexWords.ts"
-    ]
+    ],
+    "Sources/AgentDocuments/CodeReadings+Guids.swift": "src/state/agent/codeRegistries.ts",
+    "Sources/AgentDocuments/CodeReadings+Registers.swift": "src/state/agent/codeRegistries.ts"
   }
 }

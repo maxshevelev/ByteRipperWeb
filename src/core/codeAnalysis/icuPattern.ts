@@ -158,6 +158,8 @@ export function translateICUPattern(pattern: string): ICUPattern {
   let lastEscapedAssertion = false;
   // Whether the token before was `(?i)`, on which ICU refuses a quantifier.
   let lastFlags = false;
+  // A quantifier came last, its tail and all: another after it, through a comment, is refused.
+  let lastQuantifier = false;
   const opened = (kind: Frame["kind"], name?: string, negative = false): void => {
     const frame: Frame = {
       id: frames++,
@@ -409,17 +411,17 @@ export function translateICUPattern(pattern: string): ICUPattern {
   };
 
   /**
-   * A quantifier's tail: lazy is kept, possessive is refused — but for an assertion, which takes
-   * no characters to give back, and is the greedy one there.
+   * A quantifier's tail: lazy is kept, possessive is refused — on `^` and `$` too, where ICU
+   * matches what no greedy quantifier would (`^*+` nowhere, `$*+` not at the end).
    */
-  const tail = (assertion: boolean): void => {
+  const tail = (): void => {
     if (cs[at] === "?") {
       out += "?";
       at += 1;
     } else if (cs[at] === "+") {
-      if (!assertion) throw unsupported("a possessive quantifier");
-      at += 1;
+      throw unsupported("a possessive quantifier");
     }
+    lastQuantifier = true;
   };
 
   /**
@@ -442,10 +444,13 @@ export function translateICUPattern(pattern: string): ICUPattern {
       const previousClosed = lastClosed;
       const previousAssertion = lastAssertion;
       const previousEscapedAssertion: boolean = lastEscapedAssertion;
+      const previousFlags: boolean = lastFlags;
+      const previousQuantifier: boolean = lastQuantifier;
       const emitted = out.length;
-      // ICU quantifies `^` and `$`, and refuses a quantifier on any other assertion, and on `(?i)`.
+      // ICU quantifies `^` and `$`, and refuses a quantifier on any other assertion, on `(?i)`,
+      // and on a quantifier a comment stands after.
       if (
-        (lastEscapedAssertion || lastFlags) &&
+        (lastEscapedAssertion || lastFlags || lastQuantifier) &&
         (c === "*" || c === "+" || c === "?" || c === "{")
       ) {
         throw invalid();
@@ -454,6 +459,7 @@ export function translateICUPattern(pattern: string): ICUPattern {
       lastAssertion = undefined;
       lastEscapedAssertion = false;
       lastFlags = false;
+      lastQuantifier = false;
       switch (c) {
         case "\\": {
           lastEscapedAssertion = "AGzZbB".includes(cs[at + 1] ?? "") && cs[at + 1] !== undefined;
@@ -532,13 +538,13 @@ export function translateICUPattern(pattern: string): ICUPattern {
           quantified(c === "*" ? 0 : 1, previousClosed, previousAssertion);
           out += c;
           at += 1;
-          tail(previousAssertion !== undefined);
+          tail();
           break;
         case "?":
           quantified(0, previousClosed, previousAssertion);
           out += c;
           at += 1;
-          tail(previousAssertion !== undefined);
+          tail();
           break;
         case "{": {
           const written = cs
@@ -555,7 +561,7 @@ export function translateICUPattern(pattern: string): ICUPattern {
           quantified(low, previousClosed, previousAssertion);
           out += written[0];
           at += Array.from(written[0]).length;
-          tail(previousAssertion !== undefined);
+          tail();
           break;
         }
         case "}":
@@ -587,11 +593,14 @@ export function translateICUPattern(pattern: string): ICUPattern {
           at += 1;
       }
       // What says nothing — a comment, an empty `\Q\E` — leaves a quantifier after it to what
-      // came before, as ICU reads it.
+      // came before, as ICU reads it: `(?i)` and a quantifier among it. A quantifier through an
+      // empty `\Q\E` is its tail, as ICU reads it (`a+\Q\E?` is `a+?`), through a comment none.
       if (out.length === emitted && !lastFlags) {
         lastClosed = previousClosed;
         lastAssertion = previousAssertion;
         lastEscapedAssertion = previousEscapedAssertion;
+        lastFlags = previousFlags;
+        lastQuantifier = previousQuantifier && c === "(";
       }
     }
     if (open.length > 1) throw invalid();

@@ -57,6 +57,7 @@ import { guidFromText, guidKey } from "@/firmware/uefi/efiGuid";
 import { GuidsCatalogue } from "@/firmware/uefi/guidsCatalogue";
 import type { AgentDesk, AgentPlace } from "@/state/agent/agentDesk";
 import { searchInWorker } from "@/state/agent/codePatternWorker";
+import { guidTool, libraryTool, registerTool } from "@/state/agent/codeRegistries";
 import { showsCode } from "@/state/codeScreen";
 import { readyFirmware } from "@/state/firmwareReady";
 import {
@@ -279,12 +280,33 @@ export class CodeReadings {
   }
 
   /**
-   * The tools, in the order `tools/list` gives them: the registries join them with theirs (10b).
+   * `code_query`, `code_modules`, `library_registry`, `guid_registry`, then `register_registry`.
    *
    * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.tools
    */
   tools(): AgentTool[] {
-    return [this.queryTool(), this.modulesTool()];
+    return [
+      this.queryTool(),
+      this.modulesTool(),
+      this.libraryTool(),
+      this.guidTool(),
+      this.registerTool(),
+    ];
+  }
+
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.libraryTool */
+  libraryTool(): AgentTool {
+    return libraryTool();
+  }
+
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Guids.swift#CodeReadings.guidTool */
+  guidTool(): AgentTool {
+    return guidTool();
+  }
+
+  /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Registers.swift#CodeReadings.registerTool */
+  registerTool(): AgentTool {
+    return registerTool();
   }
 
   /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.lists */

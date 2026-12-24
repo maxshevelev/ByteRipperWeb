@@ -1,4 +1,4 @@
-import { agentIndexWords } from "@/core/codeAnalysis/agentIndexWords";
+import { agentIndexWords, RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
   type CodeAnalysisClock,
@@ -16,12 +16,17 @@ import { ECRegisterChip, ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRe
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
-import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
-import { AnalysisManifest, ReviewHistory, SHA256Digest } from "@/core/codeAnalysis/models";
+import { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
+import {
+  AnalysisManifest,
+  ReviewHistory,
+  SafeName,
+  SHA256Digest,
+} from "@/core/codeAnalysis/models";
 import { RemoteStoreFailure, type StoreTransport } from "@/core/codeAnalysis/remoteStore";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, type StoreCodec } from "@/core/codeAnalysis/storeCodec";
-import { joinPath, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
+import { isPortableName, joinPath, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
 import { isAppLanguage } from "@/core/localization/appLanguage";
 import { loadCatalogue } from "@/core/localization/bundledCatalogues";
 import { appLanguage, installCatalogue, L, withEnglish } from "@/core/localization/localization";
@@ -475,6 +480,50 @@ async function indexAnswer(
 }
 
 /**
+ * What an agent's registry tool asks of `mirror`, as JSON text: `null` for a history the store
+ * keeps none of — a mirror copies the index alone.
+ *
+ * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.library
+ * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Guids.swift#CodeReadings.guids
+ * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+Registers.swift#CodeReadings.registers
+ * @upstream-differs read where the store is, for a page's tool, where upstream's tools open the
+ * store's folder in the call
+ */
+async function registryAnswer(
+  mirror: ContentStore,
+  given: Record<string, unknown>
+): Promise<string> {
+  switch (given.op) {
+    case "registryGuids":
+      return swiftJSONString(GuidRegistry.encode(await mirror.guidRegistry()));
+    case "registryLibrary":
+      return swiftJSONString(LibraryIndex.encode(await mirror.libraryIndex()));
+    case "registryLibraryHistory": {
+      if (typeof given.id !== "string") throw new RequestRefused("Not an entry's id.");
+      // A name no store holds is a refusal of the argument, in the tool's words, not a failure
+      // of the copy.
+      if (!SafeName.isSafe(given.id) || !isPortableName(given.id)) {
+        throw new RequestRefused(
+          `The registry has no entry ${given.id}: \`library_registry\` without \`id\` lists them.`
+        );
+      }
+      const history = await mirror.libraryHistory(given.id);
+      return history === undefined ? "null" : swiftJSONString(LibraryHistory.encode(history));
+    }
+    default: {
+      if (typeof given.chip !== "string") throw new RequestRefused("Not a chip.");
+      if (ECRegisterChip.named(given.chip) === undefined) {
+        throw new RequestRefused(
+          `No register registry for chip ${given.chip}: known are ` +
+            `${ECRegisterChip.all.map((each) => each.id).join(", ")}.`
+        );
+      }
+      return swiftJSONString(ECRegisterFile.encode(await mirror.registerFile(given.chip)));
+    }
+  }
+}
+
+/**
  * Makes the app's one location over the shell's platform.
  *
  * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.shared
@@ -622,29 +671,30 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       }
       case "artifact": {
         // What a Code panel opens on: the skeleton of a cut artifact, or the whole; the page reads
-        // it as the store would.
+        // it as the store would. A refusal is told in both its forms (`RefusalForms`): the words
+        // the panel shows, and the reason alone in English for an agent's words to go around, so
+        // that an agent's question is not asked again to have it.
         const digest = digestOf(given.digest);
-        // Asked by an agent (`asked`, the module), the reason is told alone and in English: the
-        // agent's words go around it (`agentIndexWords`), and an agent reads English.
-        const asked = given.asked === undefined ? undefined : digestOf(given.asked);
         const mirror = await store();
         if (mirror === undefined) {
-          if (asked === undefined) throw noCopy();
           throw new RequestRefused(
-            withEnglish(() => L("No analyses have been copied to this PC yet."))
+            RefusalForms.join(
+              noCopy().message,
+              withEnglish(() => L("No analyses have been copied to this PC yet."))
+            )
           );
         }
         try {
           return await mirror.artifactDataToShow(digest);
         } catch (error) {
-          if (asked !== undefined) {
-            throw new RequestRefused(withEnglish(() => codeAnalysisPublicError(error)));
-          }
           // Said in the words the Code panel's dump bar shows; a connection that failed is told
           // as such, which the panel leaves to the cloud.
           throw new RequestRefused(
-            CodeAnalysisLocation.analysisProblem(error, location.remote !== undefined) ??
-              ANALYSIS_UNREACHABLE
+            RefusalForms.join(
+              CodeAnalysisLocation.analysisProblem(error, location.remote !== undefined) ??
+                ANALYSIS_UNREACHABLE,
+              withEnglish(() => codeAnalysisPublicError(error))
+            )
           );
         }
       }
@@ -677,6 +727,41 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         const mirror = await store();
         const index = mirror === undefined ? LibraryIndex.make() : await mirror.libraryIndex();
         return encodeUtf8(swiftJSONString(LibraryIndex.encode(index)));
+      }
+      case "registryGuids":
+      case "registryLibrary":
+      case "registryLibraryHistory":
+      case "registryRegisters": {
+        // The registries as an agent's tools read them (G143): `null` where no copy is held, and
+        // every refusal in English, which an agent reads whatever the interface's language.
+        const mirror = await store();
+        if (mirror === undefined) return encodeUtf8("null");
+        try {
+          return encodeUtf8(await registryAnswer(mirror, given));
+        } catch (error) {
+          if (error instanceof RequestRefused) throw error;
+          const told = withEnglish(() => codeAnalysisPublicError(error));
+          // Told in the words a page may see; the whole text goes to the log.
+          if (told !== errorText(error))
+            log(`an agent's registry question failed: ${errorText(error)}`);
+          throw new RequestRefused(told);
+        }
+      }
+      case "registryObject": {
+        // An object an agent's registry tool reads — an entry's review, its code — refused in
+        // English, as every registry read is.
+        const digest = digestOf(given.digest);
+        const mirror = await store();
+        if (mirror === undefined) {
+          throw new RequestRefused(
+            withEnglish(() => L("No analyses have been copied to this PC yet."))
+          );
+        }
+        try {
+          return await mirror.object(digest);
+        } catch (error) {
+          throw new RequestRefused(withEnglish(() => codeAnalysisPublicError(error)));
+        }
       }
       case "registerPins": {
         // The package pins of the ITE EC chip's bits, for a Code panel's GPIO record (G141): an EC

@@ -4,9 +4,9 @@ import type { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysi
 import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import type { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import type { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
-import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
+import type { ECRegisterFile, ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
-import type { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
+import type { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import type { AnalysisManifest, ReviewHistory, SHA256Digest } from "@/core/codeAnalysis/models";
 
 /**
@@ -138,6 +138,47 @@ export interface CodeAnalyses {
    * agent reads the store's folder in the call
    */
   readonly readIndex?: (() => Promise<IndexReading>) | undefined;
+  /**
+   * The store's registries as an agent's tools read them, each as the store holds it when the
+   * call comes. Nothing where the app reads no store.
+   *
+   * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.store
+   * @upstream-differs asked of the app, which asks the shell's main process, where upstream's
+   * tools open the store's folder
+   */
+  readonly registries?: CodeRegistries | undefined;
+}
+
+/**
+ * What the agent's registry tools read of the store, each refusal in English. Undefined where no
+ * store is held — the shell has copied none — as upstream's tools tell a store they cannot open.
+ */
+export interface CodeRegistries {
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/GuidRegistry.swift#ContentStore.guidRegistry */
+  readonly guids: () => Promise<GuidRegistry | undefined>;
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#ContentStore.libraryIndex */
+  readonly library: () => Promise<LibraryIndex | undefined>;
+  /**
+   * One entry's history; undefined where the store keeps none of it — a mirror copies the index
+   * alone — or there is no store.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#ContentStore.libraryHistory
+   */
+  readonly libraryHistory: (id: string) => Promise<LibraryHistory | undefined>;
+  /**
+   * A chip's register file: an empty one where the store has none, undefined where there is no
+   * store.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ECRegisterRegistry.swift#ContentStore.registerFile
+   */
+  readonly registerFile: (chip: string) => Promise<ECRegisterFile | undefined>;
+  /**
+   * An object of the store — an entry's review, its code — refused in English, where the Code
+   * panel's `object` refuses in the interface's language.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.object
+   */
+  readonly object: (digest: SHA256Digest) => Promise<Uint8Array>;
 }
 
 /** The index once read, or that it could not be (`failure`, in English, for a log). */

@@ -824,6 +824,41 @@ export class ContentStore {
   }
 
   /**
+   * Every stored analysis, for a write that must know them all: one that cannot be read is an
+   * error here, where `analyses` leaves it out.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Door.swift#ContentStore.manifestsToWrite
+   * @upstream-differs no `replacing`: the analysis a write replaces is the server's write, and a
+   * mirror's collection replaces none
+   */
+  async manifestsToWrite(): Promise<{ path: string; manifest: AnalysisManifest }[]> {
+    const found: { path: string; manifest: AnalysisManifest }[] = [];
+    const sorted = (paths: string[]) => [...paths].sort(compareStrings);
+    for (const folder of sorted(await this.contents(this.analysesURL))) {
+      if (!(await this.isDirectory(folder))) continue;
+      for (const recipe of sorted(await this.contents(folder))) {
+        if (!(await this.isDirectory(recipe))) continue;
+        const path = joinPath(recipe, "manifest.json");
+        if (!(await this.hasFile(path))) continue;
+        let data: Uint8Array | undefined;
+        try {
+          data = await this.readFile(path);
+          if (data === undefined) throw new Error("the file is gone");
+          found.push({ path, manifest: AnalysisManifest.decode(readJSON(data), "$") });
+        } catch (error) {
+          throw new CodeAnalysisError({
+            kind: "storeUnreadable",
+            file: path,
+            module: lastPathComponent(folder),
+            why: errorText(error),
+          });
+        }
+      }
+    }
+    return found;
+  }
+
+  /**
    * Every valid manifest, module by module, recipe by recipe. An unreadable manifest is left out.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.analyses
@@ -933,7 +968,8 @@ export class ContentStore {
    * projects, so nothing of theirs is kept
    */
   async collectGarbage(dryRun = true): Promise<GarbageReport> {
-    const keep = await this.analyses();
+    // One that cannot be read stops the collection: its objects are not garbage.
+    const keep = (await this.manifestsToWrite()).map((each) => each.manifest);
     // A reading kept aside is still a person's to choose, so its objects stay too.
     const named = [...keep, ...(await this.conflicts())];
     const keepObjects = new Set<string>();
@@ -1402,7 +1438,9 @@ export class ContentStore {
     } catch {
       return read;
     }
-    if (Object.keys(index.entries).length === 0) return read;
+    if (Object.keys(index.entries).length === 0 && Object.keys(index.takenOut ?? {}).length === 0) {
+      return read;
+    }
     const names = await this.skeleton(digest);
     if (names === undefined) return read;
     return functionsThroughRegistry(this, read, names, index);
@@ -2084,7 +2122,20 @@ export class ContentStore {
    */
   async libraryIndex(): Promise<LibraryIndex> {
     if (!(await this.hasFile(this.libraryIndexURL))) return LibraryIndex.make();
-    const index = await this.decodeFile(this.libraryIndexURL, LibraryIndex.decode);
+    let index: LibraryIndex;
+    try {
+      const data = await this.readFile(this.libraryIndexURL);
+      if (data === undefined) throw new Error("the file is gone");
+      index = LibraryIndex.decode(readJSON(data), "$");
+    } catch (error) {
+      // The reason alone: the error names the file.
+      throw new CodeAnalysisError({
+        kind: "storeUnreadable",
+        file: this.libraryIndexURL,
+        module: undefined,
+        why: errorText(error),
+      });
+    }
     // Written down with the index's next write.
     return { ...index, libraries: LibraryIndex.declaredLibraries(index) };
   }
@@ -2132,12 +2183,8 @@ export class ContentStore {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#ContentStore.libraryObjects
    */
   async libraryObjects(): Promise<SHA256Digest[]> {
-    let index: LibraryIndex;
-    try {
-      index = await this.libraryIndex();
-    } catch {
-      return [];
-    }
+    // One that cannot be read is an error: what it names would be deleted.
+    const index = await this.libraryIndex();
     const objects = new Map<string, SHA256Digest>();
     const add = (digest: SHA256Digest | undefined) => {
       if (digest !== undefined) objects.set(digest.hex, digest);
@@ -2153,12 +2200,8 @@ export class ContentStore {
     }
     const ids = new Set([...Object.keys(index.entries), ...takenOut.map((out) => out.id)]);
     for (const id of ids) {
-      try {
-        const history = await this.libraryHistory(id);
-        for (const version of history?.versions ?? []) add(version.entry);
-      } catch {
-        // An unreadable history names nothing.
-      }
+      const history = await this.libraryHistory(id);
+      for (const version of history?.versions ?? []) add(version.entry);
     }
     return [...objects.values()];
   }

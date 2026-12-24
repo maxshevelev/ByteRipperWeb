@@ -338,6 +338,24 @@ describe("StoreMirror", () => {
     expect(file).toEqual(await server.store.registerFile(chip));
   });
 
+  // A registry index that cannot be fetched fails the sync: the links would have no text, and
+  // nothing would ask for the registry again. A server from before the registry answers 404.
+  // @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.syncAll
+  // @upstream-differs upstream has no case of its own for it (6815206f); here the stand-in
+  // answers the registry's route
+  it("fails a sync whose registry index cannot be fetched, and passes over a 404", async () => {
+    const { server, mirror } = await setUp();
+    const library = (status: number) => (request: { readonly url: string }) =>
+      /\/cas\/v1\/library$/u.test(request.url)
+        ? answer(status, sortedJSON({ error: "the registry" }))
+        : undefined;
+    server.override = library(500);
+    const error = await mirror.connect().catch((caught: unknown) => caught);
+    expect(RemoteStoreFailure.isRefused(error, 500)).toBe(true);
+    server.override = library(404);
+    await expect(mirror.connect()).resolves.toBeDefined();
+  });
+
   // @web-only refresh copies the modules named as the server holds them, each once
   it("refreshes the modules named, whatever the feed said", async () => {
     const { server, mirror } = await setUp();

@@ -112,7 +112,9 @@ added after the golden was last written (`607ade76`): `code_catalog`,
 as the golden has it; every one it does not serve yet is named in the test's
 `NOT_YET`, which each step shortens. The golden's `ghidra_*` entries are older
 than their definitions at `3353d9c4` and are refreshed from the Swift source as
-each is ported.
+each is ported. Upstream renewed its golden in `e0dcb3c4`, and stage 10 takes the
+agent's and the store's code at `e45f0c84`, which the server runs: each step
+takes its tools' entries from the golden there (`library_registry`'s already).
 
 - [x] **10a-1** — `CodeReadings` without the code index: `code_modules` served;
   `code_query` built and tested on the artifact's lists (functions, instructions,
@@ -180,8 +182,9 @@ each is ported.
     document it was asked through has closed, and when other analyses come.
   - *The agent reads English*: what the app's side refuses in the interface's
     language for its panels reaches an agent as upstream's English sentence — the
-    skeleton the index's names are read from is asked again with `asked`, its
-    refusal the reason alone in English; what the page cannot decode gets the same
+    skeleton the index's names are read from is refused once, the refusal holding
+    the panel's words and the reason alone in English (`RefusalForms`), so an agent
+    never waits for a second request; what the page cannot decode gets the same
     beginning. Tested with a Russian interface for the index, the artifact, the
     code and a node's opening.
   - *A page of usages* builds its own items alone, a function's name looked up
@@ -191,14 +194,51 @@ each is ported.
     (optional, in an alternative, in a negative lookaround, not closed yet) is
     refused by name — ICU matches nothing there, JavaScript the empty string; the
     empty pattern is refused as ICU refuses it; `^` and `$` quantified are
-    translated, and a quantifier on another assertion or on `(?i)` refused as ICU
-    refuses it; a comment or an empty `\Q\E` says nothing, a quantifier after it
-    being what came before's — 76 more cases in the fixture, from
+    translated, made possessive (`^*+`) refused by name, and a quantifier on another
+    assertion, on `(?i)` or on a quantifier through a comment (`a+(?#x)?`) refused
+    as ICU refuses it; a comment or an empty `\Q\E` says nothing, a quantifier after
+    it being what came before's — 160 more cases in the fixture (421 in all), from
     `NSRegularExpression`.
   `code_query` is served, word for word as upstream lists it — done 2026-12-23.
-- [ ] **10b** — the registries: `library_registry`, `guid_registry`,
-  `register_registry`.
+- [x] **10b** — the registries: `library_registry`, `guid_registry`,
+  `register_registry`, in `src/state/agent/codeRegistries.ts`.
+  - *Where they are read*: through the seam's `registries`, which the main
+    process answers from its mirror (`registryGuids`, `registryLibrary`,
+    `registryLibraryHistory`, `registryRegisters`), `null`
+    where it holds no copy and every refusal in English. A mirror copies the
+    library's index alone, so an entry read there has no `history`.
+  - *`show: "modules"`* is not served: upstream took it out (`b363e4f7`, the
+    owner's decision of 2026-12-23), and `library_registry` is its text and
+    arguments at `e45f0c84`.
+  - *An entry's review and code* are read by `registryObject`, refused in
+    English as the other registry reads are, where the Code panel's `object`
+    says it in the interface's language. An `id` or a `chip` that names no file
+    is refused as upstream refuses an unknown one ("The registry has no entry
+    …", "No register registry for chip …"), never as a store name.
+  - *What a client reads after `6815206f`* (`Design/TOOL_CONTRACTS.md` §7.7,
+    taken at `e45f0c84`, the server's code): a link is read as the entry or the
+    taken-out record it names (`LibraryIndex.standing`, `LibraryView.standing`),
+    with that record's name, text, version and code; an index with no entries
+    but with `taken_out` is not an empty one, in the whole artifact and in its
+    parts; a body's variant is looked for among the entry's and the taken-out
+    ones together; a registry index that cannot be fetched fails the mirror's
+    sync, a 404 alone being an older server — so at a first connection whose
+    registry fails, the modules already copied are not seen until it answers, as
+    with upstream's `follow()`; an index that cannot be read is
+    `storeUnreadable`, named, and told to a page and an agent in general words
+    (its path to the log); a collection stops at an index, a registry history or
+    a manifest it cannot read, deleting nothing (`libraryObjects`,
+    `manifestsToWrite`). The models read `LibraryIndexEntry.language`,
+    `LibraryTakenOut.language` and a revision's `publisher` (`b7ef95a5`, P17),
+    and a mirror keeps them. A mirror needs neither the store's form 2 nor its
+    new lock: upstream exempts a mirror from both (`isMirror`).
+  - *A list builds its page alone*: 20000 entries listed in about 450 ms, of
+    which the index's read is 400 ms.
+  The three are served, word for word as upstream lists them — done 2026-12-23.
 - [ ] **10c** — `AgentCodeTools`' `open_code`; a Code panel answered as a document.
+  `documents`' text at `e45f0c84` adds "a "part" with no parent is a module whose
+  code was opened from the analysis server's catalogue" (`e0dcb3c4`): G145's,
+  taken with the Analysis Server tab.
 - [ ] **10d** — `annotate`'s code form (`function`, `address`). With it, the site's
   name: `nameAfterParent` in `src/tools/uefi/agent/uefiAgentAnnotations.ts` takes
   the parser's names, where upstream builds two labels with the catalogue and the
@@ -206,14 +246,37 @@ each is ported.
   (`AgentAnnotationTools.swift`, the site, l.595–599); it is built as
   `code_modules`' label is, on the page (`wireNodeName`).
 - [ ] **10e** — `GhidraRemote` in the main process, and `code_query`'s `live` from it.
+  The server waits 40 s at most for a module being made and then answers `busy`
+  (`3e1f2d89`, M13), and closes a connection that keeps it waiting (`261f084c`):
+  the backend passes `busy` through as the server words it.
   `serverURL` takes `user:pass@host`, and "no byteripper-server answers at
   <address>" would then carry the credentials to an agent: strip them from an
   address before it is ever worded.
 - [ ] **10f** — the agent service runs tools of its own in the main process.
+  With it, the list by the account's level (`ba786f45`, `SERVER_ACCOUNTS.md` §8,
+  upstream's rule with no code yet at `e45f0c84`): `hello`'s `agent_tools` —
+  `none`, `reading` or `review`, a word not known read as `none` — decides which
+  of the tools that need the server are listed, and a change sends
+  `list_changed`. Ported once upstream builds it.
 - [ ] **10g** — `GhidraTools`: the definitions, the reads, the lease and the publish.
-- [ ] **10h** — `GhidraTools`: the writes.
+  The texts at `e45f0c84`: `ghidra_publish` and `ghidra_done` answer
+  `publish_running` after 40 s and go on, the same call joining it, `kept` and
+  `kept_in_work`, `unpublished_writes` (`67fd57fa`, `0d24f90e`, `e735e73c`, P16);
+  `ghidra_unpublished`'s `publish`, the phase of one that runs (P16);
+  `ghidra_publish`'s `.conflict` types given their name back or set aside
+  (`e45f0c84`); `ghidra_type_uses` and `ghidra_type_definition` answered from
+  extracts, with `opened`, `not_opened`, `unreadable`, `busy` and
+  `holders_unknown` (`1992c7cc`, M14). Who published a revision (`b7ef95a5`,
+  P17) is the server's, from the token: nothing the client sends. A take of a
+  shared type gives the program's own the archive's content (`2c315f0c`), and one
+  that cannot have its name back is refused as `set_aside` (`e45f0c84`).
+- [ ] **10h** — `GhidraTools`: the writes. A new member of a held enum by
+  `ghidra_equate` is refused with `taken_type` (`7902a310`): the server's
+  refusal, passed through.
 - [ ] **10i** — `GhidraTools`: library, issues, tickets, type proposals, GUIDs,
-  the catalogue (`code_catalog`, `code_catalog_link`).
+  the catalogue (`code_catalog`, `code_catalog_link`). A new entry names what it
+  calls by what it is, an address taken counting as a call (`a5ec14ab`): the
+  server's work, in answers the tools pass through.
 - [ ] **10j** — `AgentGhidraTools`, `ghidra_create` by node, and the catalogue
   origin.
 - [ ] **10k** — the review kit as prompts and resources.
