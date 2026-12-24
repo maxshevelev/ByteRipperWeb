@@ -91,6 +91,26 @@ describe("the code model", () => {
     expect(m.moduleRangeOfFunction(0)).toEqual({ start: 0x68, end: 0x70 });
   });
 
+  // A function whose code is not read yet is placed by the size the index gives it, as its whole
+  // artifact places it: the size comes before the lines.
+  // @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeModel.swift#CodeModel.moduleRange
+  it("places a function whose code is not read by its size", () => {
+    const skeleton = CodeArtifact.fromData(
+      JSON.stringify({
+        script_version: 5,
+        program: { image_base: "0x0", language: "x86:LE:32:default" },
+        functions: [
+          { entry: "0x220", name: "FUN_00000220", size: 8, fingerprint: "0" },
+          { entry: "0x230", name: "entry", fingerprint: "1" },
+        ],
+      })
+    );
+    const m = CodeModel.withModuleBytes(skeleton, teModule());
+    expect(m.isPending(0)).toBe(true);
+    expect(m.moduleRangeOfFunction(0)).toEqual({ start: 0x68, end: 0x70 });
+    expect(m.moduleRangeOfFunction(1), "no size and no code: no place").toBeUndefined();
+  });
+
   // A jump's target is written as the module offset the listing's first column shows; an
   // immediate that is not a reference stays as it was.
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeModelTests.swift#CodeModelTests.testTargetsAreWrittenAsModuleOffsets

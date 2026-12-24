@@ -18,7 +18,11 @@ import {
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import { type AgentDesk, type AgentPlace, noSuchDocument } from "@/state/agent/agentDesk";
 import { agentShell } from "@/state/agent/agentShell";
-import { CodeReadings, type CodeReadingsWording } from "@/state/agent/codeReadings";
+import {
+  CodeReadings,
+  type CodeReadingsSource,
+  type CodeReadingsWording,
+} from "@/state/agent/codeReadings";
 import { codeScreenPane, showsCode, tabCodeScreen } from "@/state/codeScreen";
 import { openCodePart } from "@/state/openLinkedPart";
 import { isSlot, type PaneId, paneState, workspaceStore } from "@/state/workspaceStore";
@@ -88,6 +92,15 @@ export class AgentCodeTools {
       annotations: VIEW,
       run: async (call) => jsonAnswer(await this.open(call.arguments, call.signal)),
     });
+  }
+
+  /**
+   * The analysis a call is about: `CodeReadings.source`, which `annotate` on code reads too.
+   *
+   * @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.source
+   */
+  source(args: AgentArguments): Promise<CodeReadingsSource> {
+    return this.readings.source(args);
   }
 
   /** @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.place */

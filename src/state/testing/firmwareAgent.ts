@@ -1,11 +1,13 @@
 import { afterEach, beforeEach } from "vitest";
 import { type Json, member, parseJson } from "@/core/agent/json";
 import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
+import { GuidsCatalogue } from "@/firmware/uefi/guidsCatalogue";
 import type { AgentBridge } from "@/platform/desktop/agentBridge";
 import { discardAnnotationsForTesting } from "@/state/agent/agentAnnotationStore";
 import { AgentService } from "@/state/agent/agentService";
 import { closeFirmware, firmwareStore, noteFirmwareOperations } from "@/state/firmwareStore";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
+import type { CatalogueSource } from "@/state/guidCatalogueSource";
 import {
   closePart,
   editingHooks,
@@ -13,6 +15,7 @@ import {
   type PaneId,
   workspaceStore,
 } from "@/state/workspaceStore";
+import { agentGuids } from "@/tools/uefi/agent/uefiAgentModule";
 
 /**
  * The agent's tools over the real parser, compressor and rebuild, for a test file that imports
@@ -172,7 +175,17 @@ export interface FirmwareAgent {
 export function setUpFirmwareAgent(options: { readonly readsCode?: boolean } = {}): FirmwareAgent {
   let service: AgentService | undefined;
 
+  let catalogue: CatalogueSource | undefined;
   beforeEach(() => {
+    // The GUID catalogue an agent's names are read with: none, so that no case reaches the network
+    // for it. A case that wants names installs a source of its own.
+    catalogue = agentGuids.source;
+    agentGuids.source = {
+      load: async () => GuidsCatalogue.empty,
+      changes: () => () => undefined,
+      freshness: () => undefined,
+      markStale: () => undefined,
+    };
     // The code tools are the desktop shell's: a case about them says it reads code analyses.
     service = new AgentService(bridge(), undefined, options.readsCode ?? false);
     // As the shell wires it: an edit is news to the tree the worker holds.
@@ -180,6 +193,7 @@ export function setUpFirmwareAgent(options: { readonly readsCode?: boolean } = {
   });
 
   afterEach(() => {
+    if (catalogue !== undefined) agentGuids.source = catalogue;
     discardAnnotationsForTesting();
     answeredInstead = undefined;
     editingHooks.onContentChange = undefined;

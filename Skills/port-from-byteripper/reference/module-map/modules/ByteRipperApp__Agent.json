@@ -225,7 +225,6 @@
     "ByteRipperApp/Agent/AgentAnnotationCards.swift#AnnotationMasonryLayout.itemFrames": "n/a — AppKit collection view, item and drawing; NotesPanel lays the cards out as React elements in CSS columns",
     "ByteRipperApp/Agent/AgentAnnotationCards.swift#AnnotationMasonryLayout.layoutAttributes*": "n/a — AppKit collection view, item and drawing; NotesPanel lays the cards out as React elements in CSS columns",
     "ByteRipperApp/Agent/AgentAnnotationCards.swift#AnnotationMasonryLayout.shouldInvalidateLayout": "n/a — AppKit collection view, item and drawing; NotesPanel lays the cards out as React elements in CSS columns",
-    "ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Site.agentLabel": "n/a — one label for the card and the agent (`AnnotationSite.label`), the tree's names being the parser's English",
     "ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.current": "n/a — the annotations are a module store (`agentAnnotationStore`) the panes and the panel import",
     "ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.onChange": "n/a — the store's subscribers",
     "ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.locate": "n/a — the site is asked of the firmware worker (`uefi_annotation` query, `site`), which holds the tree",

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { type AgentAnnotation, AnnotationCode } from "@/core/agent/agentAnnotation";
+import { AnnotationCode } from "@/core/agent/agentAnnotation";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
 import { CodeAddress, CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
@@ -12,13 +12,7 @@ import {
 } from "@/core/codeAnalysis/models";
 import { encodeUtf8 } from "@/core/text/utf";
 import * as Test from "@/firmware/testing/testImage";
-import {
-  addAnnotation,
-  allAnnotations,
-  annotationsToStore,
-  claimAnnotationId,
-  fileIdentityOf,
-} from "@/state/agent/agentAnnotationStore";
+import { allAnnotations, annotationsToStore } from "@/state/agent/agentAnnotationStore";
 import { showsCode } from "@/state/codeScreen";
 import { readyFirmware } from "@/state/firmwareReady";
 import { firmwareFor, firmwareNodeAt, reachFirmwarePaths } from "@/state/firmwareStore";
@@ -236,7 +230,7 @@ describe("the annotations in the code", () => {
 
 // The person's note made from the code panel, in the dump the panel was opened over.
 describe("Add Annotation… in the code panel", () => {
-  const agent = setUpFirmwareAgent();
+  const agent = setUpFirmwareAgent({ readsCode: true });
   const MODULE = teModule();
   const DIGEST = (() => {
     const found = UEFICodeCandidates.module(MODULE);
@@ -310,7 +304,7 @@ describe("Add Annotation… in the code panel", () => {
     installCodeAnalyses();
   });
 
-  /** Pane A's dump with an agent's note on the module's code, and the Code panel it opens. */
+  /** Pane A's dump, and the module's Code panel an agent opened over it. */
   const openPanel = async (): Promise<{ panel: PartId; node: string }> => {
     installCodeAnalyses(shell());
     agent.open(image());
@@ -318,28 +312,8 @@ describe("Add Annotation… in the code panel", () => {
     await reachFirmwarePaths("a", [[0, 0, 0]]);
     const found = firmwareNodeAt(firmwareFor("a")?.roots ?? [], [0, 0, 0]);
     const node = found?.id.join(".") ?? "";
-    const identity = fileIdentityOf("a");
-    if (identity === undefined) throw new Error("no file in pane A");
-    const opening: AgentAnnotation = {
-      id: claimAnnotationId(),
-      file: { kind: "disk", identity },
-      range: undefined,
-      node,
-      title: "Opening",
-      note: "",
-      decoded: undefined,
-      relatedTo: [],
-      site: undefined,
-      author: "agent",
-      code: {
-        module: DIGEST.hex,
-        moduleName: "CpuPei",
-        function: "0x220",
-        functionName: "FUN_00000220",
-      },
-    };
-    addAnnotation(opening, false);
-    await agent.service.annotationTools.show(opening.id, true);
+    const opened = await agent.call("open_code", { node });
+    if (opened.isError) throw new Error(opened.text);
     const parts = () => Object.entries(workspaceStore.getSnapshot().parts);
     await until(() => parts().some(([, part]) => showsCode(part?.code)));
     const [panel] = parts().find(([, part]) => showsCode(part?.code)) ?? [];
@@ -348,8 +322,8 @@ describe("Add Annotation… in the code panel", () => {
   };
 
   // @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testThePersonAnnotatesCodeFromTheCodePanel
-  // @upstream-differs the panel is opened by a note's double click, `open_code` being G143's; what
-  // reaches the panel is read off a pane given the store's notes, as the panel's view gives them
+  // @upstream-differs what reaches the panel is read off a pane given the store's notes, as the
+  // panel's view gives them
   it("keeps the note in the dump the panel was opened over, and shows it there", async () => {
     const { panel, node } = await openPanel();
     const model = CodeModel.withModuleBytes(artifact(), MODULE);
@@ -357,8 +331,7 @@ describe("Add Annotation… in the code panel", () => {
       "Mine",
       "",
       { function: new CodeAddress(0x230n) },
-      panel,
-      { manifest: analysis(), model }
+      panel
     );
     const annotation = allAnnotations().find((one) => one.id === id);
     expect(annotation?.author).toBe("person");
@@ -372,13 +345,13 @@ describe("Add Annotation… in the code panel", () => {
 
     const pane = new CodePaneController(analysis(), model);
     applyCodeNotes(pane);
-    expect(pane.notes.map((note) => note.title)).toEqual(["Opening", "Mine"]);
-    expect(pane.notes.map((note) => note.byPerson)).toEqual([false, true]);
+    expect(pane.notes.map((note) => note.title)).toEqual(["Mine"]);
+    expect(pane.notes.map((note) => note.byPerson)).toEqual([true]);
   });
 
   // @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testThePersonsNoteOnARecordOfTheCode
-  // @upstream-differs the panel is opened by a note's double click, `open_code` being G143's; the
-  // note is kept through the database's copy of what is written, where upstream codes it as JSON
+  // @upstream-differs the note is kept through the database's copy of what is written, where
+  // upstream codes it as JSON
   it("keeps a note on a record of the code by the record, names it on its card, and shows it", async () => {
     const { panel } = await openPanel();
     const model = CodeModel.withModuleBytes(artifact(), MODULE);
@@ -387,7 +360,6 @@ describe("Add Annotation… in the code panel", () => {
       "",
       { record: "type:FAN" },
       panel,
-      { manifest: analysis(), model },
       "FAN"
     );
     const annotation = allAnnotations().find((one) => one.id === id);

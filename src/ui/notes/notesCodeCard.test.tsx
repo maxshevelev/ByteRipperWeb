@@ -8,7 +8,8 @@ import { NotesPanel } from "@/ui/notes/NotesPanel";
  * instruction, as a link that opens the code panel there.
  *
  * @upstream ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testTheCardSaysTheCodePlaceWithTheCodeBadge
- * @upstream-differs the annotation is put in the store, the agent's `function` form being G143's
+ * @upstream-differs the annotation is put in the store as `annotate`'s code form makes it, which
+ * `codeAnnotation.test.ts` checks, and the card is drawn alone
  */
 describe("a card of an annotation on code", () => {
   afterEach(() => discardAnnotationsForTesting());

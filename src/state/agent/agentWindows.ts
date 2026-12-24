@@ -12,6 +12,7 @@ import {
 } from "@/state/agent/agentDesk";
 import { decodes } from "@/state/agent/agentNodeLinks";
 import { agentService } from "@/state/agent/agentService";
+import { withSitesNamed } from "@/state/agent/annotationSites";
 import { readyFirmware } from "@/state/firmwareReady";
 import { askUefiAgent } from "@/state/firmwareStore";
 import { workspaceStore } from "@/state/workspaceStore";
@@ -288,10 +289,25 @@ const otherWindows: OtherWindows = {
 
 /** A question of one of this window's trees, from another window: answered from its worker. */
 async function answerAsk(message: Extract<Message, { type: "ask" }>): Promise<void> {
-  const reply = (answer: Json, error: string | undefined) =>
-    post({ type: "asked", id: message.id, answer, error });
+  const { answer, error } = await answeredAsk(message, agentService.desk.places());
+  post({ type: "asked", id: message.id, answer, error });
+}
+
+/**
+ * What this window answers another's question `message` of the tree of one of `places`: the
+ * worker's answer, the sites an annotation's question finds named where the tree is, or the
+ * reason it could not.
+ */
+export async function answeredAsk(
+  message: {
+    readonly document: string;
+    readonly query: AgentUefiRequest["query"];
+    readonly values: { readonly [key: string]: Json };
+  },
+  places: readonly AgentPlace[]
+): Promise<{ readonly answer: Json; readonly error: string | undefined }> {
   try {
-    const place = agentService.desk.places().find((one) => one.id === message.document);
+    const place = places.find((one) => one.id === message.document);
     if (place === undefined) throw new AgentToolError(noSuchDocument(message.document));
     const pane = place.onScreenOrBackground();
     await readyFirmware(pane);
@@ -301,8 +317,15 @@ async function answerAsk(message: Extract<Message, { type: "ask" }>): Promise<vo
       answerBound: 1 << 20,
       contentVersion: place.document.contentGeneration,
     });
-    reply((response.answer ?? null) as Json, response.error);
+    const answer = (response.answer ?? null) as Json;
+    return {
+      answer:
+        message.query === "uefi_annotation" && response.error === undefined
+          ? await withSitesNamed(pane, message.values, answer)
+          : answer,
+      error: response.error,
+    };
   } catch (error) {
-    reply(null, error instanceof Error ? error.message : String(error));
+    return { answer: null, error: error instanceof Error ? error.message : String(error) };
   }
 }

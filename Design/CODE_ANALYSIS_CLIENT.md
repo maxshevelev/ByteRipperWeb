@@ -267,16 +267,50 @@ takes its tools' entries from the golden there (`library_registry`'s already).
     when a pane is drawn.
   - Nothing is recorded that Open with Code does not record: no undo step, and
     the workspace keeps the panel as any Code panel.
-- [ ] **10d** — `annotate`'s code form (`function`, `address`). With it, the site's
-  name: `nameAfterParent` in `src/tools/uefi/agent/uefiAgentAnnotations.ts` takes
-  the parser's names, where upstream builds two labels with the catalogue and the
-  image, `label` in the app's language and `agentLabel` in English
-  (`AgentAnnotationTools.swift`, the site, l.595–599); it is built as
-  `code_modules`' label is, on the page (`wireNodeName`).
-  An annotation made in the code form opens at its place from its card
-  (`AgentAnnotationTools.openCode` → `openCodePart`): over a Code panel open
-  but never drawn the place is lost (G149), so 10d either closes G149 or leaves
-  such a card raising the panel where it stood.
+- [x] **10d** — `annotate`'s code form (`function`, `address`), done 2026-12-24.
+  - **The form.** Upstream's `annotateCode` over the code tools: the source
+    (`AgentCodeTools.source`), the place (`location`), the module's node in the
+    dump — the node given when the document named is the dump, else found in
+    the dump's tree — and the bytes where the image is the file's own. The
+    person's **Add Annotation…** goes the same way (`addNote(at:)`): the pane no
+    longer hands its reading over. The schema and the sentence are upstream's
+    golden at `e45f0c84` (`fixtures/upstreamAnnotate.json`); the browser, which
+    reads no code analyses, keeps `annotate` without them, so a call with
+    `function` is refused as an argument the tool does not take.
+  - **The code.** An analysis read as its index holds the functions' places
+    and not their code: the place's function is read for it alone
+    (`CodeReadings.withCode`) before its instruction and bytes are found.
+  - **The site.** The worker finds the node; the page names it as the UEFI
+    panel names it, the GUID catalogue's names over the parser's
+    (`nameAfterParent` over `wireNodeName`), in the app's language as `label`
+    and in English as `agentLabel` — where the tree is, so a question asked of
+    another window's tree is named there. `agentLabel` is an added optional
+    field: what an earlier build kept still reads and tells an agent `label`,
+    and an earlier build reading it passes it by. No version, no migration.
+  - **The person's note** on code the panel shows takes the instruction's
+    function as the pane drawing the screen has read it (`withPaneCode`, while
+    the pane shows that reading), and so does the agent's `annotate` on a Code
+    panel: an instruction's address and size do not change with the library
+    registry. Nothing else takes the pane's code — `code_query` by the panel
+    reads the store under the registry it has now, as by the dump's node, since
+    a folded pane keeps the text it read under the one before. A
+    function needs no code: its entry, name and size are in the index, and its
+    bytes are placed by the size. Only an instruction neither the pane nor the
+    store has is refused ("The store cannot give the code of module …"). A
+    refusal closes the form and says upstream's one sentence, as upstream's
+    form does; what was typed is not kept, as upstream keeps none.
+  - **The catalogue's wait.** Naming a site waits for the GUID catalogue up to
+    5 s when it is neither in memory nor in the cache and the network does not
+    answer (`agentCatalogue`): upstream's own wait, kept.
+  - **A node the page cannot name** — its branch not read, the tree changed
+    after the worker answered — keeps the worker's name as `label`.
+  - **What is kept and told** is the module's name and hash, the function, the
+    instruction or the record — nothing of the manifest's `source` (the path
+    on the server) and no address of the server.
+  - **G149** closed with it: an opening at a place over a Code panel open but
+    never drawn keeps the place for the pane that draws it first.
+  - Nothing is an undo step, as upstream's `annotate` is none; removing
+    annotations in the panel is, as before.
 - [ ] **10e** — `GhidraRemote` in the main process, and `code_query`'s `live` from it.
   The server waits 40 s at most for a module being made and then answers `busy`
   (`3e1f2d89`, M13), and closes a connection that keeps it waiting (`261f084c`):

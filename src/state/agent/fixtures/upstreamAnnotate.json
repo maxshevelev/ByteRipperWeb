@@ -1,0 +1,69 @@
+{
+  "about": "The annotate entry of upstream's golden tool list, ByteRipperTests/AgentToolList.json at e45f0c84, copied verbatim: the code form (function, address) it gained with the code tools. agentToolList.test.ts compares the app's annotate with it.",
+  "upstream": "e45f0c84",
+  "tool": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Puts an annotation on a place in a file: a short `title` (what the bytes are), an optional `note` (why they matter, or what you found there), and the place — a `document` or a file `path`, with `offset` and `length`, or a UEFI `node` — whole, or with `offset` and `length` counted from the node's first byte: a `find_bytes` match with `node` is `node` and `node_offset`. It is listed in the Annotations window and drawn over the bytes — a dashed outline, the note when the person rests the pointer on them — whenever the file is on screen, now or after it is opened later; it is kept when the file closes. Use it both to show what bytes are while you explain them and to leave a result for the person to check — with `survey`, one on each file that matches. Whenever it is about bytes you have already annotated — a pointer and its target, a size and the stretch it names, a checksum and what it covers — annotate the other end first and pass its id in `related_to`: the person sees the relation and cannot otherwise. `reveal: true` also brings the place on screen, opening the file in a tab if it is not. In a part — a fragment panel — it goes to the file the part came out of, at the same bytes where the part keeps the file's addresses, otherwise at the bytes the part was decoded from; `from_part` says where it was in the part. A place in bytes that are not the file's own — what a compressed section decompresses to, a LENV block decoded, given as a node there or as a part of them — is kept there: the annotation answers `decoded` (the section or block, the range in its bytes, the `codecs`), the person's double-click opens those bytes in a fragment panel at the place, and the card shows the codecs as badges, so the title need not name them. A place in a module's code — a `function`, or an instruction `address`, in a Code panel given as `document` or in a module's image `node` of a dump with a stored analysis — is a code annotation: the person's double-click opens the module's Code panel at that function or instruction, the panel shows the note beside it, and the answer has `code`. Annotations go with `remove_annotations` or when the person clears them.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "description": "Or an instruction's Ghidra address in that code — the place is the instruction.",
+          "type": "string"
+        },
+        "document": {
+          "description": "The document it is in. Default: the focused one.",
+          "type": "string"
+        },
+        "function": {
+          "description": "A function of a module's code, by name or Ghidra entry address: annotate it in the Code panel `document`, or in the module at image `node` of the dump `document`.",
+          "type": "string"
+        },
+        "length": {
+          "description": "How many bytes. Default 1.",
+          "type": ["integer", "string"]
+        },
+        "node": {
+          "description": "Or the UEFI node it is about, e.g. \"0.2.5\" — inside a compressed section too.",
+          "type": "string"
+        },
+        "note": {
+          "description": "A sentence or two: why they matter, or what was found. At most 600 characters.",
+          "type": "string"
+        },
+        "offset": {
+          "description": "The first byte: in the document, or with `node` from the node's first byte.",
+          "type": ["integer", "string"]
+        },
+        "path": {
+          "description": "Or the file it is in, by path, open or not.",
+          "type": "string"
+        },
+        "related_to": {
+          "description": "Ids of annotations this one is about, e.g. [\"a1\"] for the target of a pointer. Give it whenever there is such an annotation.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reveal": {
+          "description": "Also bring the place on screen. Default false.",
+          "type": "boolean"
+        },
+        "title": {
+          "description": "A few words: what the bytes are. At most 80 characters.",
+          "type": "string"
+        }
+      },
+      "required": ["title"],
+      "type": "object"
+    },
+    "name": "annotate",
+    "title": "Annotate a place"
+  }
+}

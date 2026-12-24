@@ -7,9 +7,7 @@
   "note": [
     "code_query, code_modules, open_code (G143). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
   ],
-  "unported": {
-    "ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.source": "later — annotate's code form, which reads the source through it (G143, 10d)"
-  },
+  "unported": {},
   "files": {
     "ByteRipperApp/Agent/AgentCodeTools.swift": "src/state/agent/agentCodeTools.ts"
   }

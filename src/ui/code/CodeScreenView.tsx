@@ -24,6 +24,7 @@ import {
   readCodeScreenFrom,
   showsCode,
   storedReading,
+  takeAskedCodeScreenPlace,
 } from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
 import { readCodeDependencies } from "@/state/firmwareStore";
@@ -187,7 +188,7 @@ export function paneFor(
   joins.set(pane, join);
   // A note on the code is the person's as one on the dump is: the same form, the same panel.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
-  pane.onAnnotate = (location, name) => annotateCode(seams.pane, pane, location, name);
+  pane.onAnnotate = (location, name) => annotateCode(seams.pane, location, name);
   pane.onOpenNote = (id) => {
     showNotesLeaving(seams.pane);
     revealAnnotationCards([id]);
@@ -210,6 +211,11 @@ export function paneFor(
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
   pane.loadModuleDescription(moduleDescription, screen.kept, screen.place);
+  // A place an opening asked of the panel before it was ever drawn — open but folded, or restored
+  // folded — is where it goes now, as a drawn panel is moved at once.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
+  const asked = takeAskedCodeScreenPlace(screen);
+  if (asked !== undefined) pane.goTo(asked);
   // The rows of the record sections, from the reading's review document.
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
   loadRecords(pane);
@@ -265,12 +271,7 @@ export function applyCodeNotes(pane: CodePaneController): void {
  * @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.annotateCode
  */
 // help: panel.code.annotate
-function annotateCode(
-  pane: PaneId,
-  controller: CodePaneController,
-  location: CodeLocation,
-  name: string
-): void {
+function annotateCode(pane: PaneId, location: CodeLocation, name: string): void {
   // The words upstream's, the window the panel it is here, as the dump's form says.
   askNote({
     message: L("Add Annotation"),
@@ -281,27 +282,18 @@ function annotateCode(
     title: name,
     note: "",
     done: (title, note) =>
-      void agentService.annotationTools
-        .addCodeNote(
-          title,
-          note,
-          location,
-          pane,
-          { manifest: controller.manifest, model: controller.model },
-          name
-        )
-        .then(
-          () => {
-            recordUsage({ kind: "noteAction", action: "add" });
-            showNotesLeaving(pane);
-          },
-          () =>
-            reportAlert(
-              L("Could not add the annotation"),
-              L("The module of this code was not found in the dump it was opened over."),
-              "problem"
-            )
-        ),
+      void agentService.annotationTools.addCodeNote(title, note, location, pane, name).then(
+        () => {
+          recordUsage({ kind: "noteAction", action: "add" });
+          showNotesLeaving(pane);
+        },
+        () =>
+          reportAlert(
+            L("Could not add the annotation"),
+            L("The module of this code was not found in the dump it was opened over."),
+            "problem"
+          )
+      ),
   });
 }
 

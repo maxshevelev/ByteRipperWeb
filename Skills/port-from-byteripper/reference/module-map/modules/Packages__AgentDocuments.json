@@ -13,7 +13,6 @@
     "Packages/AgentDocuments/Sources/AgentDocuments/GhidraCatalogOrigin.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
     "Packages/AgentDocuments/Sources/AgentDocuments/GhidraNodeOpen.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
     "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.Source.disk": "n/a — the web's documents carry no disk mark (`AgentDocument.disk`): a file of the web is no disk image",
-    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.imageNode": "later — open_code and annotate's code form, which ask it (G143, 10c and 10d); the worker's `imageNode` (uefiCodeOpening.ts) answers it",
     "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.hasPlaceholderReturn": "n/a — nothing upstream reads this copy: the readers ask `LibraryEntryReview.hasPlaceholderReturn` (libraryEntryReview.ts)"
   },
   "files": {

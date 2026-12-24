@@ -2262,6 +2262,7 @@ const imageNodeAsks = new Map<
  * tree is ready; nothing where the pane's bytes are no UEFI image or the tree has no such module.
  *
  * @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.imageNode
+ * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.imageNode
  * @upstream-differs asked of the worker that holds the tree
  */
 export async function readCodeImageNode(

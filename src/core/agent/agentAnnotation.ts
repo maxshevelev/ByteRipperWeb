@@ -122,11 +122,22 @@ export interface AnnotationDecoded {
  * the file's tree.
  *
  * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Site
- * @upstream-differs one label for the card and for an agent, the tree's names being the parser's
  */
 export interface AnnotationSite {
-  /** @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Site.label */
+  /**
+   * In the person's language, for the card.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Site.label
+   */
   readonly label: string;
+  /**
+   * In English, for an agent. Absent from what was kept before there was one: an agent is told
+   * `label` then.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Site.agentLabel
+   * @upstream-differs optional, so that what an earlier build kept still reads
+   */
+  readonly agentLabel?: string | undefined;
   /** @upstream ByteRipperApp/Agent/AgentAnnotation.swift#AgentAnnotation.Site.node */
   readonly node: string;
 }

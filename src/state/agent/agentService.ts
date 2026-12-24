@@ -279,7 +279,7 @@ export class AgentService {
     this.hostTools = new AgentHostTools(this.desk);
 
     this.dumpTools = new AgentDumpTools(this.desk, () => this.bridge);
-    this.annotationTools = new AgentAnnotationTools(this.desk, this.dumpTools);
+    this.annotationTools = new AgentAnnotationTools(this.desk, this.dumpTools, this.codeTools);
     this.dumpTools.toolNamed = (name) => this.allTools().find((tool) => tool.name === name);
     this.editTools = new AgentEditTools(this.desk);
     this.editTools.isAllowed = () => this.store.getSnapshot().editsAllowed;

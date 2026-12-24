@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toolListing } from "@/core/agent/agentTool";
-import type { Json } from "@/core/agent/json";
+import { type Json, member } from "@/core/agent/json";
 import { fixtureBytes } from "@/core/testing/fixtureFile";
 import { decodeUtf8 } from "@/core/text/utf";
 import { AgentService } from "@/state/agent/agentService";
@@ -71,5 +71,39 @@ describe("the code-analysis tools against upstream's list", () => {
   it("serves none of them in the browser, which reads no code analyses", () => {
     const browser = new AgentService(undefined, undefined, false);
     expect(browser.allTools().filter((tool) => everyName.includes(tool.name))).toEqual([]);
+  });
+});
+
+const ANNOTATE = JSON.parse(
+  decodeUtf8(fixtureBytes("src/state/agent/fixtures/upstreamAnnotate.json"))
+) as { readonly tool: { readonly description: string; readonly [key: string]: Json } };
+
+// `annotate` with its code form, `function` and `address`, as upstream's golden lists it.
+// @upstream ByteRipperTests/AgentToolListTests.swift#AgentToolListTests.testTheAppServesTheToolListItsAgentsPlanAgainst
+// @upstream-differs the description has the web's words for the Annotations panel and for the pane
+// a file opens in, as it had before the code form
+describe("annotate against upstream's list", () => {
+  const listed = (service: AgentService) => {
+    const tool = service.allTools().find((one) => one.name === "annotate");
+    if (tool === undefined) throw new Error("no annotate");
+    return toolListing(tool) as { readonly description: string; readonly [key: string]: Json };
+  };
+
+  it("lists the code form as upstream does", () => {
+    const golden = ANNOTATE.tool;
+    expect(listed(new AgentService(undefined, undefined, true))).toEqual({
+      ...golden,
+      description: golden.description
+        .replace("the Annotations window", "the Annotations panel")
+        .replace("opening the file in a tab", "opening the file in a pane"),
+    });
+  });
+
+  it("takes no place in code in the browser, which reads no code analyses", () => {
+    const browser = listed(new AgentService(undefined, undefined, false));
+    expect(
+      Object.keys(member(member(browser, "inputSchema"), "properties") as object)
+    ).not.toContain("function");
+    expect(browser.description).not.toContain("code annotation");
   });
 });

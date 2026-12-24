@@ -369,16 +369,22 @@ export function openedCodeScreen(
 
 /** The pane drawing a screen, told of a place an opening asks it to go to. */
 const placeListeners = new WeakMap<CodeScreen, (location: CodeLocation) => void>();
+/** The place an opening asked of a screen no pane has drawn yet: where the first one goes. */
+const placesAsked = new WeakMap<CodeScreen, CodeLocation>();
 
 /**
  * Moves the open screen `screen` to `location`, as an opening of the module at a place asks of a
  * panel already open.
  *
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
- * @upstream-differs the screen is a value the workspace holds: the pane drawing it is told
+ * @upstream-differs the screen is a value the workspace holds: the pane drawing it is told, and a
+ * screen not drawn yet — a panel open but never on screen — keeps the place for the pane that
+ * draws it first, as upstream's view, made with its panel, is moved at once
  */
 export function goToCodeScreenPlace(screen: CodeScreen, location: CodeLocation): void {
-  placeListeners.get(screen)?.(location);
+  const listener = placeListeners.get(screen);
+  if (listener === undefined) placesAsked.set(screen, location);
+  else listener(location);
 }
 
 /** The pane drawing each screen, once one is drawn. */
@@ -405,6 +411,16 @@ export function drawsCodeScreen(screen: CodeScreen, pane: CodePaneController): v
  */
 export function codeScreenPane(screen: CodeScreen): CodePaneController | undefined {
   return drawingPanes.get(screen);
+}
+
+/**
+ * The place an opening asked of `screen` before any pane drew it, taken: what the pane that draws
+ * it first goes to once it has opened on the screen's own place.
+ */
+export function takeAskedCodeScreenPlace(screen: CodeScreen): CodeLocation | undefined {
+  const asked = placesAsked.get(screen);
+  placesAsked.delete(screen);
+  return asked;
 }
 
 /** Tells `listener` of a place `screen` is asked to go to from now on. */
