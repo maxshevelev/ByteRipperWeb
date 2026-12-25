@@ -121,6 +121,19 @@ function ownStore(document: SessionView): BookmarkStore {
 }
 
 /**
+ * The marks a panel with a list of its own comes back with from the session.
+ *
+ * @upstream ByteRipperApp/Bookmarks/BookmarkStore.swift#BookmarkStore.seed
+ */
+export function seedOwnBookmarks(pane: PaneId, marks: readonly Bookmark[]): void {
+  const store = marksFor(pane)?.store;
+  if (store === undefined || store === bookmarks || marks.length === 0) return;
+  store.seed(marks);
+  ownMarks.set(store, [...store.bookmarks]);
+  bookmarksStore.update((state) => ({ ...state }));
+}
+
+/**
  * The marks of one pane, out of a snapshot the caller already has — what a
  * component subscribed to the store draws.
  *

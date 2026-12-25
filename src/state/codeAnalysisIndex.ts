@@ -16,10 +16,12 @@ import {
   throughRegistry,
 } from "@/core/codeAnalysis/libraryView";
 import { AnalysisManifest, ReviewHistory, type SHA256Digest } from "@/core/codeAnalysis/models";
+import type { CatalogPanelState } from "@/core/workspace/workspace";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   type CatalogModuleOpened,
+  type CatalogPanelRead,
   type CodeIndexSource,
   type CodeRegistries,
   type IndexReading,
@@ -237,6 +239,24 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       return { ok: false, failure: { kind: "unreadable", message } };
     }
   };
+  const restorePanel = async ({ module, code }: CatalogPanelState): Promise<CatalogPanelRead> => {
+    const told = await bridge.request({
+      op: "restoreCatalogPanel",
+      module,
+      manifest: code.manifest,
+    });
+    if (!told.atHand) return told;
+    const { bytes, wasHere, mayComeBack } = told;
+    const read = { atHand: true, bytes, wasHere, mayComeBack } as const;
+    if (told.analysis === undefined) return read;
+    const manifest = AnalysisManifest.decode(readJSON(told.analysis.manifest), "$");
+    const opened = CodeArtifact.fromData(told.analysis.artifact);
+    keep(manifest.artifact.sha256, Promise.resolve(opened));
+    return {
+      ...read,
+      analysis: { manifest, artifact: await throughRegistry(registry, opened) },
+    };
+  };
   // A module's history and a revision's code, for a Code panel's comparison (G141).
   const reviewHistory = async (module: SHA256Digest): Promise<ReviewHistory | undefined> => {
     const told = readJSON(await bridge.request({ op: "reviewHistory", module: module.hex }));
@@ -405,6 +425,7 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       revisionCode,
       restore,
       catalogModule,
+      restorePanel,
       guidRegistry,
       libraryIndex: registry.libraryIndex,
       registryChanges: () => registryChanges,

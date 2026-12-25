@@ -264,6 +264,7 @@ function reader() {
       }) as never,
     location: createStore({ available: false } as never),
     read: (module) => new Promise((answer) => readings.push({ module, answer })),
+    readPanel: async () => ({ atHand: false }),
     after: () => () => undefined,
   });
   return { tab, readings, cancelled };

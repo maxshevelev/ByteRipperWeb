@@ -485,8 +485,16 @@ export async function restoredCodeScreen(
       )
     );
   }
+  return codeScreenOf(record, found);
+}
+
+/** The screen `record` stands for, over the analysis read for it. */
+export function codeScreenOf(
+  record: CodeScreenState,
+  { manifest, artifact }: { readonly manifest: AnalysisManifest; readonly artifact: CodeArtifact }
+): CodeScreen {
   const { manifest: _written, ...kept } = record;
-  return { manifest: found.manifest, artifact: found.artifact, kept };
+  return { manifest, artifact, kept };
 }
 
 /**

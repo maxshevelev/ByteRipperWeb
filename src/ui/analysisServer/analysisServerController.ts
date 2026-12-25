@@ -2,8 +2,13 @@ import type { CatalogModule } from "@/core/codeAnalysis/catalogClient";
 import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
 import type { CatalogFailure, CatalogRead } from "@/core/codeAnalysis/codeAnalysisShell";
 import { L } from "@/core/localization/localization";
+import type { CatalogPanelState } from "@/core/workspace/workspace";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
-import { desktopOwnWindows, ownWindowKind } from "@/platform/desktop/desktopWindows";
+import { desktopOwnWindows, ownWindowKind, windowLaunch } from "@/platform/desktop/desktopWindows";
+import {
+  SessionPanels,
+  type SessionPanelsDependencies,
+} from "@/state/analysisServer/sessionPanels";
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
 import { openCatalogueCode, raiseCatalogueCode } from "@/state/openLinkedPart";
 import { createStore, type Store } from "@/state/store";
@@ -54,6 +59,8 @@ export interface AnalysisServerDependencies {
   readonly location: Pick<Store<CodeAnalysisSnapshot>, "getSnapshot" | "subscribe">;
   /** A module read as its Code panel opens (`CodeAnalyses.catalogModule`). */
   readonly read: (module: string, call: string) => Promise<CatalogModuleOpened>;
+  /** A panel the session kept, read again (`CodeAnalyses.restorePanel`). */
+  readonly readPanel: SessionPanelsDependencies["read"];
   /** Runs `work` after so many seconds, unless what it answers is called first. */
   readonly after: (seconds: number, work: () => void) => () => void;
 }
@@ -80,6 +87,8 @@ let calls = 0;
 export class AnalysisServerController {
   private readonly deps: AnalysisServerDependencies;
   readonly store: Store<AnalysisServerSnapshot>;
+  /** The tab's panels in the session. */
+  readonly session: SessionPanels;
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.roots */
   roots: readonly CatalogTreeNode[] = [];
   /** The branches open, by their rows' keys: one hidden by its board shut stays open under it. */
@@ -163,6 +172,11 @@ export class AnalysisServerController {
       reveal: undefined,
       card: undefined,
     });
+    this.session = new SessionPanels({
+      read: deps.readPanel,
+      storeHasAnswered: () => this.storeHasAnswered,
+      stateIsKnown: () => stateIsKnown(deps.location),
+    });
     this.heard = this.said();
     this.stop = deps.location.subscribe(() => {
       // The store changes for a settings' answer and a mirror's change too: those are not the
@@ -172,13 +186,17 @@ export class AnalysisServerController {
       this.heard = now;
       this.locationChanged();
     });
-    this.stopHearing = deps.bridge()?.onCatalogue(() => this.catalogueMayHaveChanged());
+    this.stopHearing = deps.bridge()?.onCatalogue(() => {
+      this.catalogueMayHaveChanged();
+      this.session.openWaitingPanels();
+    });
     this.showState();
   }
 
   /** The tab closed: its reads end, and nothing is read again, or opened. */
   close(): void {
     this.endOpening();
+    this.session.dropWaitingPanels();
     this.stop();
     this.stopHearing?.();
     this.retry?.();
@@ -247,6 +265,16 @@ export class AnalysisServerController {
     return this.deps.location.getSnapshot().status?.state.kind === "connected";
   }
 
+  /**
+   * The server, or with none set the copy on this PC, says what there is; while it is being reached
+   * or is out of reach, nobody does.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.storeHasAnswered
+   */
+  private get storeHasAnswered(): boolean {
+    return this.isConnected || this.deps.location.getSnapshot().status?.state.kind === "local";
+  }
+
   /** The connection's state in one string, to tell a change of it from any other. */
   private said(): string {
     const { status } = this.deps.location.getSnapshot();
@@ -260,6 +288,7 @@ export class AnalysisServerController {
     else this.catalogueShown = false;
     this.showState();
     if (this.isConnected && (!wasShowingTree || this.roots.length === 0)) this.loadCatalogue();
+    if (this.isConnected) this.session.openWaitingPanels();
   }
 
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showState */
@@ -700,6 +729,8 @@ export function analysisServerController(): AnalysisServerController {
     read: (module, call) =>
       codeAnalyses().catalogModule?.(module, call) ??
       Promise.resolve({ ok: false, failure: { kind: "noAnalysis" } }),
+    readPanel: (state) =>
+      codeAnalyses().restorePanel?.(state) ?? Promise.resolve({ atHand: false }),
     after: (seconds, work) => {
       const timer = setTimeout(work, seconds * 1000);
       return () => clearTimeout(timer);
@@ -720,7 +751,69 @@ export function showAnalysisServer(): void {
   else desktopOwnWindows()?.open("analysisServer", {});
 }
 
-/** The tab brought forward from another page: what failed to be read is asked for again. */
+/** Settles once `location` has the connection's state, as the main process says it. */
+function stateIsKnown(location: AnalysisServerDependencies["location"]): Promise<void> {
+  const isKnown = () => location.getSnapshot().status !== undefined;
+  if (isKnown()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = location.subscribe(() => {
+      if (!isKnown()) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+/** How often the tab's panels are looked at for what the workspace keeps of them. */
+const RECORD_INTERVAL_MS = 2000;
+
+/** What the shell was last told of the tab's panels; undefined until the session's are back. */
+let toldPanels: string | undefined;
+
+/**
+ * Tells the shell the tab's panels as they stand, which the workspace and an open project keep with
+ * the tab; nothing where they are what it was told last, or while the session's are not back yet.
+ *
+ * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.snapshot
+ */
+export async function recordServerPanels(): Promise<void> {
+  if (toldPanels === undefined) return;
+  const codePanels = analysisServerController().session.sessionPanels() ?? [];
+  const text = JSON.stringify(codePanels);
+  if (text === toldPanels) return;
+  toldPanels = text;
+  await desktopOwnWindows()?.setState?.({ codePanels });
+}
+
+/**
+ * The tab up: the panels the workspace kept come back, once, and what stands is recorded from then
+ * on; brought forward from another page, what failed to be read is asked for again.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreAppTabs
+ */
 export function startAnalysisServerWindow(): () => void {
-  return desktopOwnWindows()?.onShow(() => showAnalysisServer()) ?? (() => undefined);
+  if (toldPanels === undefined) {
+    // The shell checked what it handed over (`desktop/ownState.cjs`).
+    const shown = windowLaunch()?.show as
+      | { readonly codePanels?: readonly CatalogPanelState[] }
+      | undefined;
+    const kept = shown?.codePanels ?? [];
+    toldPanels = JSON.stringify(kept);
+    analysisServerController().session.restorePanels(kept);
+  }
+  const timer = setInterval(() => {
+    void recordServerPanels().catch(() => undefined);
+  }, RECORD_INTERVAL_MS);
+  const stopHearing = desktopOwnWindows()?.onShow(() => showAnalysisServer());
+  return () => {
+    clearInterval(timer);
+    stopHearing?.();
+  };
+}
+
+/** The tab's one controller and what it told forgotten, for a test. */
+export function resetAnalysisServerForTesting(): void {
+  shared?.close();
+  shared = undefined;
+  toldPanels = undefined;
 }

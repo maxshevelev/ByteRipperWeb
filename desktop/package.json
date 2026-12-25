@@ -34,6 +34,7 @@
       "codeAnalysis.cjs",
       "agent/code-analysis-host.cjs",
       "windows.cjs",
+      "ownState.cjs",
       "tabs.cjs",
       "appMenu.cjs",
       "tabstrip.html",

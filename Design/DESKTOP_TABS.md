@@ -153,7 +153,9 @@ driven through what the phase changed.
   Annotations, the Agent, Intel CPUID Lookup, the Analysis Server (since
   2026-12-25, G145) — are entries of the same list,
   with their kind (`own`) in place of an id and, for the Annotations, the cards
-  selected (`cards`); a launch makes them again at their places
+  selected (`cards`), for the Analysis Server its Code panels (`codePanels`,
+  since 2026-12-26; `desktop/ownState.cjs` says what is taken of either); a
+  launch makes them again at their places
   (`restoreOwnTab`), and a window that held only app tabs comes back as a window
   of them. A build before them passes over an entry with no id.
 - [x] **T3 — tabs between windows from the menu.** Window ▸ Move Tab to New

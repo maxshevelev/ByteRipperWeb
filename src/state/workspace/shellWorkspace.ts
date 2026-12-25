@@ -182,16 +182,18 @@ export async function forgetWorkspacesExcept(
 
 /**
  * A tab of the app's own with a dock joins the shell: it holds no workspace and records nothing,
- * but what its panels hold is asked about before it closes, and before the app goes.
+ * but what its panels hold is asked about before it closes, and before the app goes; `record`
+ * then tells the shell what the workspace keeps of the tab itself.
  *
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.tabsWithPanels
  * @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowShouldClose
  */
-export function startShellTab(): () => void {
+export function startShellTab(record: () => Promise<void> = async () => {}): () => void {
   const hooks = window as typeof window & { __byteripperShell?: ClosingAnswers };
   hooks.__byteripperShell = {
     quit: async () => {
       await panesLanded();
+      await record().catch(() => undefined);
       return { asks: unsavedPanesLostToLeaving().length > 0 };
     },
     unsaved: unsavedOnceLanded,

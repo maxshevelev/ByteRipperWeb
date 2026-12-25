@@ -72,7 +72,6 @@
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeStore": "n/a — object plumbing: the web follows the mirror through observeCodeAnalyses (CodeScreenView.tsx), not an object a dock holds",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.newTabStripTargetHeight": "n/a — a test's reading of an AppKit constraint",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.paneView": "n/a — an AppKit view lookup; React renders a panel's pane",
-    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.reopen": "later — the Analysis Server tab's code panels coming back with the session (G145)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.strip": "n/a — an AppKit view; the dock's strip is a component (FragmentDock)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.tab": "n/a — the dock's weak reference to its host; the page is the host",
     "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.canPutPanelsInTabs": "n/a — every page can open a tab beside itself; nothing to ask",

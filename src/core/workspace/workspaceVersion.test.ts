@@ -3,6 +3,7 @@ import { fixtureBytes, fixtureExists } from "@/core/testing/fixtureFile";
 import { version2Sample } from "@/core/testing/workspaceSamples";
 import { decodeUtf8 } from "@/core/text/utf";
 import {
+  type CatalogPanelState,
   type CodeScreenState,
   type SurfaceState,
   WORKSPACE_VERSION,
@@ -71,6 +72,35 @@ describe("every version kept", () => {
     expect(loadWorkspace(withRule)).toEqual({ ok: true, value: withRule });
     const none: SurfaceState = { minimapVisible: false };
     expect(JSON.stringify(none)).not.toContain("findCaseSensitive");
+  });
+
+  // The Analysis Server tab's panels are an added optional field of the tab's entry, which the
+  // shell writes: what it reads of it is in `desktop/test/projects.test.cjs`.
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testTheAnalysisServerTabsPanelsAreAnOptionalField
+  it("reads the Analysis Server tab's panels as an optional field", () => {
+    const panels: CatalogPanelState[] = [
+      {
+        module: "ab".repeat(32),
+        code: {
+          manifest: "{}",
+          place: { function: "0x1F2C0", instruction: "0x1F2C8" },
+          showsC: true,
+        },
+        bookmarks: [{ row: 0x100, name: "entry" }],
+        isRaised: false,
+      },
+      {
+        module: "cd".repeat(32),
+        code: { manifest: "{}", showsC: false },
+        bookmarks: [],
+        isRaised: true,
+      },
+    ];
+    const project = JSON.parse(
+      decodeUtf8(fixtureBytes("src/core/workspace/fixtures/v2-server-panels/Project.json"))
+    );
+    expect(project.version).toBe(WORKSPACE_VERSION);
+    expect(project.windows[0].codePanels).toEqual(panels);
   });
 
   // A Code screen written before `place` existed reads with its indices and no place; one written

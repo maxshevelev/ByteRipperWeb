@@ -3,6 +3,7 @@ import { languageStore } from "@/state/settingsStore";
 import { AnalysisServerView } from "@/ui/analysisServer/AnalysisServerView";
 import {
   analysisServerController,
+  recordServerPanels,
   startAnalysisServerWindow,
 } from "@/ui/analysisServer/analysisServerController";
 import type { PanelTab } from "@/ui/shell/panelTab";
@@ -24,6 +25,7 @@ export const ANALYSIS_SERVER_TAB: PanelTab = {
     />
   ),
   takeKeyboardBack: takeKeyboardToCatalogue,
+  record: recordServerPanels,
   start: startAnalysisServerWindow,
 };
 

@@ -1,3 +1,4 @@
+import type { Bookmark } from "@/core/bookmarks/bookmarkStore";
 import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeLocation } from "@/core/codeAnalysis/codeLocation";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
@@ -5,7 +6,9 @@ import { L } from "@/core/localization/localization";
 import { CopyPartCodec, type PartCodec, PartRefusal } from "@/core/parts/partCodec";
 import { IMAGE_LAYOUT, type UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import { agentShell } from "@/state/agent/agentShell";
+import { seedOwnBookmarks } from "@/state/bookmarksStore";
 import {
+  type CodeScreen,
   codeModuleOf,
   codeScreenDependencies,
   codeScreenPane,
@@ -286,7 +289,7 @@ export async function openCodePart(options: {
 }
 
 /** The Code panel of `module` (hex) that is a part of nothing: one opened from the catalogue. */
-function catalogueCodePanel(module: string): PartId | undefined {
+export function catalogueCodePanel(module: string): PartId | undefined {
   const open = Object.entries(workspaceStore.getSnapshot().parts).find(
     ([, held]) =>
       held !== undefined &&
@@ -330,6 +333,26 @@ export function openCatalogueCode(opening: {
   }
   const part = openPart(bytes, name === "" ? sha256.hex : name, undefined, true);
   setPaneCode(part, { kind: "screen", screen: openedCodeScreen(manifest, artifact) });
+  return part;
+}
+
+/**
+ * A panel of the catalogue the session brings back: `screen`, or the bytes alone when its analysis
+ * is gone, with its marks — up or as a pill. Whatever is up is left alone for a pill.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.reopen
+ */
+export function reopenCatalogueCode(reopened: {
+  readonly bytes: Uint8Array;
+  readonly name: string;
+  readonly screen: CodeScreen | undefined;
+  readonly marks: readonly Bookmark[];
+  readonly raising: boolean;
+}): PartId {
+  const { screen } = reopened;
+  const part = openPart(reopened.bytes, reopened.name, undefined, true, reopened.raising);
+  if (screen !== undefined) setPaneCode(part, { kind: "screen", screen });
+  seedOwnBookmarks(part, reopened.marks);
   return part;
 }
 

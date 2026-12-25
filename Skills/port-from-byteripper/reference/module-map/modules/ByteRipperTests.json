@@ -155,7 +155,8 @@
       "src/ui/code/codePaneNotes.test.ts",
       "src/state/agent/ghidraNodeImageHere.test.ts"
     ],
-    "AnalysisServerTreeTests.swift": "src/ui/analysisServer/analysisServerController.test.ts"
+    "AnalysisServerTreeTests.swift": "src/ui/analysisServer/analysisServerController.test.ts",
+    "AnalysisServerSessionTests.swift": "src/state/analysisServer/sessionPanels.test.ts"
   },
   "unported": {
     "ByteRipperTests/UEFIToolFlowTests.swift#UEFITestImage.nested": "n/a — test scaffolding",

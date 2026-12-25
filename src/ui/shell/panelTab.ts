@@ -23,6 +23,12 @@ export interface PanelTab {
    * @upstream ByteRipperApp/Fragments/PanelDockTab.swift#PanelDockTab.takeKeyboardBack
    */
   takeKeyboardBack(): void;
+  /**
+   * Tells the shell what the workspace keeps of this tab, as it stands now; settles once it has it.
+   *
+   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.snapshot
+   */
+  record?(): Promise<void>;
   /** Runs while the tab is up; answers how to stop. */
   start(): () => void;
 }

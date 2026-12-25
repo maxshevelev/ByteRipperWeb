@@ -130,8 +130,9 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   own: {
     open: (kind, message) => ipcRenderer.send("window:own", kind, message),
     onShow: (callback) => listen("own:show", callback),
-    // What the app's tab shows, which the workspace keeps: the Annotations' cards selected.
-    setState: (state) => ipcRenderer.send("own:state", state),
+    // What the app's tab shows, which the workspace keeps: the Annotations' cards selected, the
+    // Analysis Server's Code panels. Answered once the shell has it.
+    setState: (state) => ipcRenderer.invoke("own:state", state),
     // Through the shell, which keeps where the window stood: a page's own `window.close()` ends
     // the page and leaves the shell nothing to hear.
     close: () => ipcRenderer.send("window:close"),

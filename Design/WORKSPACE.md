@@ -50,6 +50,7 @@ Upstream's model (`Packages/Workspace`), one tab instead of windows of tabs:
 | untitled documents, unsaved changes | bytes in IndexedDB | W4 |
 | fragment panels, and a part let go on a pane | decoded again from their parents — a parent in another window of the shell is named `<workspace>#<pane>` and that window decodes the part once it is back (G112) | W5 |
 | tool panel, the Annotations panel | the parked state, the chosen cards | W6 |
+| the Code panels of the shell's Analysis Server tab | the module's SHA-256, the code screen, its bookmarks, whether it was up — in the tab's entry of the desktop's structure and of `Project.json` (`codePanels`) | read again from the analysis store; one not at hand waits for the server and stays in the record (G145, 11g) |
 
 Not kept, as upstream: undo history, search results, Back/Forward, app-wide
 settings.

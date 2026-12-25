@@ -240,6 +240,49 @@ describe("the page's index of code analyses", () => {
     expect(await open()).toEqual(told);
   });
 
+  /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#AnalysisServerViewController.read */
+  it("reads a panel the session kept, with its analysis or without", async () => {
+    const saved = swiftJSONString(AnalysisManifest.encode(manifest()));
+    const code = '{"script_version":2,"ghidra":"12.1.2","functions":[]}';
+    const analysis = { manifest: encodeUtf8(saved), artifact: encodeUtf8(code) };
+    let told: unknown = {
+      atHand: true,
+      bytes: MODULE,
+      wasHere: true,
+      analysis,
+      mayComeBack: false,
+    };
+    const asked: unknown[] = [];
+    const bridge = {
+      request: (request: { readonly op: string }) => {
+        if (request.op !== "restoreCatalogPanel") return Promise.resolve(encodeUtf8("[]"));
+        asked.push(request);
+        return Promise.resolve(told);
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    const module = manifest().module.sha256.hex;
+    const state = {
+      module,
+      code: { manifest: saved, showsC: true },
+      bookmarks: [],
+      isRaised: true,
+    };
+    const read = () => codeAnalyses().restorePanel?.(state);
+    const found = await read();
+    expect(asked).toEqual([{ op: "restoreCatalogPanel", module, manifest: saved }]);
+    if (found?.atHand !== true) throw new Error("not at hand");
+    expect(found).toMatchObject({ bytes: MODULE, wasHere: true, mayComeBack: false });
+    expect(found.analysis?.manifest.module.sha256.hex).toBe(module);
+    expect(found.analysis?.artifact.functions).toEqual([]);
+    told = { atHand: true, bytes: MODULE, wasHere: false, mayComeBack: true };
+    expect(await read()).toEqual(told);
+    told = { atHand: false };
+    expect(await read()).toEqual(told);
+  });
+
   it("asks for an artifact once, a refusal holding the panel's words and an agent's", async () => {
     // The panel's words in the interface's language, then the reason in English (`RefusalForms`).
     const asks: string[] = [];

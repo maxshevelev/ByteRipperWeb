@@ -1389,9 +1389,10 @@ export function openPart(
   bytes: Uint8Array,
   name: string,
   origin?: DocumentOrigin,
-  fromCatalogue = false
+  fromCatalogue = false,
+  raising = true
 ): PartId {
-  const opened = openPanel(workspaceStore.getSnapshot().dock);
+  const opened = openPanel(workspaceStore.getSnapshot().dock, raising);
   const pane = partPane(opened.id);
   // The bytes become a Blob and the part reads them back out of it, exactly as
   // an opened file does. Two reasons, and both are about what else asks for a

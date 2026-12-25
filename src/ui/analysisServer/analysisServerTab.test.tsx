@@ -11,6 +11,10 @@ import type { PartId } from "@/state/paneId";
 import { startShellTab } from "@/state/workspace/shellWorkspace";
 import { closePart, openPart, paneState, workspaceStore } from "@/state/workspaceStore";
 import {
+  recordServerPanels,
+  resetAnalysisServerForTesting,
+} from "@/ui/analysisServer/analysisServerController";
+import {
   ANALYSIS_SERVER_TAB,
   takeKeyboardToCatalogue,
 } from "@/ui/analysisServer/analysisServerTab";
@@ -127,5 +131,98 @@ describe("the Analysis Server tab as a tab with a dock", () => {
     }
     expect(focused).toBe(1);
     expect(looked[0]).toContain(":not([data-hidden])");
+  });
+});
+
+describe("the tab's panels in the session", () => {
+  const codePanels = [
+    {
+      module: "ab".repeat(32),
+      code: { manifest: "{}", showsC: true },
+      bookmarks: [{ row: 16, name: "entry" }],
+      isRaised: true,
+    },
+  ];
+  const said: unknown[] = [];
+  let stops: (() => void)[] = [];
+  const install = (show?: unknown) => {
+    resetWindowLaunchForTesting();
+    installDesktopWorkspaceForTesting({
+      launch: () => ({ adopt: false, own: "analysisServer", tab: true, show }) as never,
+      hold: () => {},
+    });
+    installDesktopOwnWindowsForTesting({
+      open: () => {},
+      onShow: () => () => {},
+      close: () => {},
+      setState: async (state) => {
+        said.push(state);
+      },
+    });
+  };
+  const start = () => stops.push(ANALYSIS_SERVER_TAB.start?.() ?? (() => {}));
+  beforeEach(() => {
+    vi.useFakeTimers();
+    said.length = 0;
+    resetAnalysisServerForTesting();
+  });
+  afterEach(() => {
+    for (const stop of stops) stop();
+    stops = [];
+    resetAnalysisServerForTesting();
+    vi.useRealTimers();
+  });
+
+  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreAppTabs
+  it("are the launch's, kept while the server is away, and told only as they change", async () => {
+    install({ codePanels });
+    // React runs an effect twice in development: the panels come back once.
+    start();
+    stops.pop()?.();
+    start();
+    await vi.advanceTimersByTimeAsync(10_000);
+    // Without a server none is at hand: the record is as it was, and nothing is said over it.
+    expect(said).toEqual([]);
+    await recordServerPanels();
+    expect(said).toEqual([]);
+    openPart(new Uint8Array(16), "module");
+    await vi.advanceTimersByTimeAsync(2000);
+    // Another panel is up: the one that waits comes as a pill.
+    expect(said).toEqual([{ codePanels: [{ ...codePanels[0], isRaised: false }] }]);
+    stops.pop()?.();
+    start();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(said, "started again, it knows what it told").toHaveLength(1);
+  });
+
+  it("are not told before the session's are back, or once the tab has stopped", async () => {
+    install({ codePanels });
+    await recordServerPanels();
+    expect(said).toEqual([]);
+    start();
+    for (const stop of stops) stop();
+    stops = [];
+    openPart(new Uint8Array(16), "module");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(said).toEqual([]);
+  });
+
+  it("are none for a tab the person opened, and are said as a quit is answered", async () => {
+    install();
+    start();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(said).toEqual([]);
+    vi.useRealTimers();
+    page.window = globalThis;
+    let recorded = 0;
+    const stop = startShellTab(async () => {
+      recorded += 1;
+      throw new Error("the shell is going");
+    });
+    const answers = page.__byteripperShell as Answers;
+    expect(await answers.quit()).toEqual({ asks: false });
+    expect(recorded).toBe(1);
+    stop();
+    expect(ANALYSIS_SERVER_TAB.record).toBe(recordServerPanels);
   });
 });

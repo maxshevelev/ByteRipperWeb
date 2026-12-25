@@ -1258,7 +1258,7 @@ export function AppShell({
     // A tab with no files of its own holds no workspace: it answers what closing it asks, and a
     // panel of it goes on in another tab.
     if (tab !== undefined) {
-      const stops = [startShellTab(), startPaneTransfer(), tab.start()];
+      const stops = [startShellTab(tab.record), startPaneTransfer(), tab.start()];
       return () => {
         for (const stop of stops) stop();
       };

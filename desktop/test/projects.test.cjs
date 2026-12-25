@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const { ownStateOf, writtenOwnState } = require("../ownState.cjs");
 const projects = require("../projects.cjs");
 
 const temporary = () => fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-projects-"));
@@ -34,6 +35,73 @@ test("a project keeps the app's tabs among its windows' tabs", () => {
   ];
   projects.write(folder, windows);
   assert.deepEqual(projects.read(folder), windows);
+});
+
+// @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testTheAnalysisServerTabsPanelsAreAnOptionalField
+test("the Analysis Server tab's panels are an optional field of its entry", () => {
+  const written = path.join(
+    __dirname,
+    "../../src/core/workspace/fixtures/v2-server-panels/Project.json"
+  );
+  const folder = path.join(temporary(), "Job.brw");
+  fs.mkdirSync(folder);
+  fs.copyFileSync(written, path.join(folder, "Project.json"));
+  const [entry] = projects.read(folder);
+  const { codePanels } = entry;
+  assert.deepEqual(
+    codePanels.map(({ module, isRaised }) => [module, isRaised]),
+    [
+      ["ab".repeat(32), false],
+      ["cd".repeat(32), true],
+    ]
+  );
+  // Taken from the record whole, and written back as it stands.
+  assert.deepEqual(ownStateOf("analysisServer", entry), { codePanels });
+  assert.deepEqual(writtenOwnState({ codePanels }), { codePanels });
+  // One from before has none, and a tab with none writes no field.
+  const { codePanels: _none, ...earlier } = entry;
+  assert.equal(ownStateOf("analysisServer", earlier), undefined);
+  assert.deepEqual(writtenOwnState({ codePanels: [] }), {});
+  assert.deepEqual(writtenOwnState(undefined), {});
+});
+
+test("a page's word on its tab is taken by its kind, what is no panel left out", () => {
+  const panel = {
+    module: "ab".repeat(32),
+    code: { manifest: "{}", showsC: true },
+    bookmarks: [{ row: 16, name: "" }],
+    isRaised: true,
+  };
+  const taken = (codePanels) => ownStateOf("analysisServer", { codePanels })?.codePanels;
+  assert.deepEqual(taken([{ ...panel, serverAddress: "http://stand-in", token: "t" }]), [panel]);
+  assert.deepEqual(
+    taken([
+      null,
+      { ...panel, module: "../x" },
+      { ...panel, code: undefined },
+      { ...panel, code: { showsC: true } },
+      { ...panel, code: { manifest: "{}" } },
+      panel,
+    ]),
+    [panel]
+  );
+  const marks = [{ row: -16, name: "" }, { row: 1.5, name: "" }, { row: 0 }, null, ...panel.bookmarks];
+  assert.deepEqual(taken([{ ...panel, bookmarks: marks }]), [panel]);
+  assert.deepEqual(taken([{ ...panel, bookmarks: undefined, isRaised: 1 }]), [
+    { ...panel, bookmarks: [], isRaised: false },
+  ]);
+  assert.deepEqual(taken([{ ...panel, module: panel.module.toUpperCase() }]), [panel]);
+  assert.deepEqual(taken([{ ...panel, module: [panel.module] }]), []);
+  // Too much is not taken: what was said before stands.
+  assert.equal(taken(new Array(1001).fill(panel)), undefined);
+  const long = { ...panel, code: { manifest: "x".repeat(33 * 1024 * 1024), showsC: true } };
+  assert.equal(taken([long]), undefined);
+  // Each kind has its own.
+  assert.equal(ownStateOf("agent", { cards: ["n"], codePanels: [panel] }), undefined);
+  assert.deepEqual(ownStateOf("notes", { cards: ["n", 1, "x".repeat(201)], codePanels: [panel] }), {
+    cards: ["n"],
+  });
+  assert.equal(ownStateOf("notes", { cards: new Array(10_001).fill("n") }), undefined);
 });
 
 // Upstream: WorkspaceVersionTests — a newer version is refused, and so is one from before

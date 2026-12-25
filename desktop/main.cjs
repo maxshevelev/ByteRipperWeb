@@ -1010,14 +1010,15 @@ app.whenReady().then(() => {
     // A tab of the kind opens in the window of the tab it was asked from, after its last tab.
     windows.openOwn(kind, ownMessage(message), true, frames.pageOf(event.sender));
   });
-  // An app tab's word on what it shows, kept with the workspace: the Annotations' cards selected.
-  ipcMain.on("own:state", (event, state) => {
+  // An app tab's word on what it shows, kept with the workspace: the Annotations' cards selected,
+  // the Analysis Server's Code panels.
+  ipcMain.handle("own:state", (event, state) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
-    const cards = state?.cards;
-    if (page === undefined || !Array.isArray(cards) || cards.length > 10_000) return;
-    windows.setOwnState(page, {
-      cards: cards.filter((one) => typeof one === "string" && one.length <= 200),
-    });
+    const taken = page === undefined ? undefined : windows.setOwnState(page, state);
+    // A page loaded again brings back the panels it said last, not those of the launch.
+    if (taken?.codePanels !== undefined) {
+      launches.set(event.sender, { ...launches.get(event.sender), show: taken });
+    }
   });
 
   // Projects (D3): every window's, written by this process into the folder of the one open. A page

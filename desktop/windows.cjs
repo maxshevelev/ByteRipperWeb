@@ -8,6 +8,8 @@
 // window asked first, the last snapshot written, then the exit; and the project the app has open,
 // which holds every window and is replaced whole (D3).
 
+const { ownStateOf, writtenOwnState } = require("./ownState.cjs");
+
 /** How far a new window stands off the one in front of it, down and to the right. */
 const CASCADE = 26;
 /** How long the structure waits after a move before it is written: a drag is many moves. */
@@ -100,11 +102,13 @@ function structureOf(entries, project, carried = []) {
  * the windows numbered front to back) and whether it is the one the window shows (`selected`).
  * Both are optional: a build before tabs reads each tab as a window of its own, and loses nothing
  * (Design/DESKTOP_TABS.md, T2). A tab of the app's own — the Annotations, the Agent, Intel CPUID
- * Lookup — is an entry with its `own` kind in place of an id, at its place in the strip, and for
- * the Annotations the cards it had selected (`cards`); a build before them passes over an entry
- * with no id, and loses nothing either.
+ * Lookup, the Analysis Server — is an entry with its `own` kind in place of an id, at its place in
+ * the strip, and for the Annotations the cards it had selected (`cards`), for the Analysis Server
+ * its Code panels (`codePanels`); a build before them passes over an entry with no id, and loses
+ * nothing either.
  *
  * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#AppTabState
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#AppTabState.codePanels
  * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#NotesState
  * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#WindowState.appTabs
  */
@@ -325,14 +329,15 @@ function register({
     return server === undefined ? live() : [...live(), server];
   }
 
-  /** An app tab's entry: its kind, and the Annotations' cards selected. */
+  /** An app tab's entry: its kind, and what its page said of itself (`ownState.cjs`). */
   function ownEntry(tab) {
-    const kind = ownKindOf(tab);
-    const cards = kind === "notes" ? ownStates.get(tab)?.cards : undefined;
-    return { own: kind, ...(Array.isArray(cards) && cards.length > 0 ? { cards } : {}) };
+    return { own: ownKindOf(tab), ...writtenOwnState(ownStates.get(tab)) };
   }
 
-  /** What an app tab's page last said of itself: the Annotations' cards selected. */
+  /**
+   * What an app tab's page last said of itself: the Annotations' cards selected, the Analysis
+   * Server's Code panels.
+   */
   const ownStates = new WeakMap();
 
   /** The structure as it stands now. */
@@ -1254,6 +1259,7 @@ function register({
     }
     if (quitting || leaving || switching) return;
     writeNow();
+    const frozen = structure();
     quitting = true;
     // A file saved under a new name in the questions is written by that name, as upstream's quit
     // takes one more snapshot once it is agreed.
@@ -1265,16 +1271,38 @@ function register({
       // A question that failed is no word to go, and the next Exit asks again.
       if (!agreed) {
         quitting = false;
+        // What the pages said while they were asked was not written then.
+        record();
         onStayed?.();
       }
     }
     if (!agreed) return;
+    writeLastPanels(frozen);
     leaving = true;
     await letGo([...live(), ...own.values()]);
     // Whatever stands all the same goes too: one window left would keep the app open, and Exit
     // does nothing any more.
     for (const one of [...live(), ...own.values()]) if (!one.isDestroyed()) one.destroy();
     app.quit();
+  }
+
+  /**
+   * The structure as it stood when the quit began, with the Analysis Server's Code panels as its
+   * page said them last, answering the quit. A project's file has them already (`askToClose`).
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.quitAfterLastSnapshot
+   */
+  function writeLastPanels(frozen) {
+    const server = own.get(PANELS_KIND);
+    const at = frozen.windows.findIndex((one) => one.own === PANELS_KIND);
+    if (server === undefined || server.isDestroyed() || at < 0) return;
+    const { codePanels: _before, ...entry } = frozen.windows[at];
+    const windows = frozen.windows.with(at, { ...entry, ...ownEntry(server) });
+    try {
+      store.write({ ...frozen, windows });
+    } catch {
+      // What was written as the quit began stays.
+    }
   }
 
   // ⌘Q from a Mac's application menu, and the system's own quit: the same walk as Exit.
@@ -1363,8 +1391,8 @@ function register({
   /**
    * An app tab a workspace kept, put back after `previous`, the tab before it in its window — or,
    * first in a window that holds only app tabs, in a window of its own at the frame kept — with the
-   * Annotations' cards selected again. A kind this build does not know, or one already open, is
-   * passed over.
+   * Annotations' cards selected again, or the Analysis Server's Code panels to bring back. A kind
+   * this build does not know, or one already open, is passed over.
    *
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreAppTabs
    * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.restore
@@ -1375,10 +1403,8 @@ function register({
   function restoreOwnTab(entry, previous) {
     const kind = entry.own;
     if (!OWN_TABS.includes(kind) || own.get(kind)?.isDestroyed() === false) return undefined;
-    const cards = Array.isArray(entry.cards)
-      ? entry.cards.filter((one) => typeof one === "string")
-      : [];
-    const message = kind === "notes" && cards.length > 0 ? { cards } : undefined;
+    const kept = writtenOwnState(ownStateOf(kind, entry));
+    const message = Object.keys(kept).length > 0 ? kept : undefined;
     const bounds =
       previous === undefined
         ? reachableFrame(
@@ -1392,7 +1418,7 @@ function register({
         : createOwn(kind, bounds ?? ownSizeOf(kind), message, true, undefined, true);
     if (tab === undefined) return undefined;
     // Kept as read until the page says otherwise: a quit before it is up loses nothing.
-    if (cards.length > 0) ownStates.set(tab, { cards });
+    if (message !== undefined) ownStates.set(tab, kept);
     keepOwnTab(kind, tab);
     return tab;
   }
@@ -1411,11 +1437,16 @@ function register({
     record();
   }
 
-  /** The page of an app tab says what it shows: the Annotations' cards selected. */
+  /**
+   * The page of an app tab says what it shows: the Annotations' cards selected, the Analysis
+   * Server's Code panels. Answers what was taken of it.
+   */
   function setOwnState(tab, state) {
-    if (ownKindOf(tab) === undefined) return;
-    ownStates.set(tab, state);
+    const taken = ownStateOf(ownKindOf(tab), state);
+    if (taken === undefined) return undefined;
+    ownStates.set(tab, taken);
     record();
+    return taken;
   }
 
   /** The windows a project holds, opened in place of every window open now. */
@@ -1550,6 +1581,11 @@ function register({
     // left out of the new project: it is let finish first. A tab that waits for its click is
     // recorded into the new project by its page, what waits included.
     await restoresEnded(live());
+    // The Analysis Server's Code panels go into the project as they stand now.
+    const server = own.get(PANELS_KIND);
+    if (server !== undefined && !server.isDestroyed() && !pageGone.has(server)) {
+      await callBriefly(server, "quit");
+    }
     // One that hangs would be left out, and what it holds with it: nothing is switched, and the
     // answer is upstream's own, whose recorder writes no project while a restore runs.
     if (live().some(runsRestore) || live().some((window) => pageGone.has(window))) {
@@ -1785,14 +1821,14 @@ function register({
     (shown ?? front())?.focus();
   }
 
-  /** An app tab's entry as read back: its kind, its window's place, and the cards selected. */
+  /** An app tab's entry as read back: its kind, its window's place, and what it showed. */
   function ownRestored(one) {
     return {
       own: one.own,
       ...(one.frame === undefined ? {} : { frame: one.frame }),
       ...(Number.isInteger(one.window) ? { window: one.window } : {}),
       ...(one.selected === true ? { selected: true } : {}),
-      ...(Array.isArray(one.cards) ? { cards: one.cards } : {}),
+      ...writtenOwnState(ownStateOf(one.own, one)),
     };
   }
 

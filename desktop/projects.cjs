@@ -129,7 +129,7 @@ function prepare(chosen, fallbackName) {
 
 /**
  * The windows the project holds, front to back — each `{ id?, frame?, workspace }`, or an app
- * tab's `{ own, frame?, cards? }` — written by
+ * tab's `{ own, frame?, cards?, codePanels? }` — written by
  * this build or by an earlier one and migrated; or why there are none to read: `{ failure }`,
  * `unreadable`, `tooOld` or `newer` with the version that is.
  *

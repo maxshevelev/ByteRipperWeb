@@ -10,6 +10,7 @@ import type { ECRegisterFile, ECRegisterPin } from "@/core/codeAnalysis/ecRegist
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import type { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import type { AnalysisManifest, ReviewHistory, SHA256Digest } from "@/core/codeAnalysis/models";
+import type { CatalogPanelState } from "@/core/workspace/workspace";
 
 /**
  * Where a tool-module reads the stored code analyses from: the index of the usable ones, and an
@@ -103,6 +104,14 @@ export interface CodeAnalyses {
   readonly catalogModule?:
     | ((module: string, call: string) => Promise<CatalogModuleOpened>)
     | undefined;
+  /**
+   * A Code panel of the catalogue's the session kept, read again from the store: the module's
+   * bytes, and its analysis as the store holds it now.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#AnalysisServerViewController.read
+   * @upstream-differs asked of the app, which asks the shell's main process
+   */
+  readonly restorePanel?: ((state: CatalogPanelState) => Promise<CatalogPanelRead>) | undefined;
   /**
    * The GUID registry of the store the code comes from: the names every review gives a GUID.
    *
@@ -221,6 +230,27 @@ export type CatalogModuleOpened =
       readonly bytes: Uint8Array;
     }
   | { readonly ok: false; readonly failure: CatalogModuleFailure };
+
+/**
+ * A kept panel of the catalogue as the store has it now: its module's bytes are not at hand, or
+ * they are — with the analysis its screen is drawn from, or without one, which may come back when
+ * the server did not say that it is gone.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#AnalysisServerViewController.PanelRead
+ */
+export type CatalogPanelRead =
+  | { readonly atHand: false }
+  | {
+      readonly atHand: true;
+      readonly bytes: Uint8Array;
+      /** The bytes were on this PC, not fetched just now. */
+      readonly wasHere: boolean;
+      readonly analysis?:
+        | { readonly manifest: AnalysisManifest; readonly artifact: CodeArtifact }
+        | undefined;
+      /** @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#CodeRestoreFailure.mayComeBack */
+      readonly mayComeBack: boolean;
+    };
 
 /** The index once read, or that it could not be (`failure`, in English, for a log). */
 export type IndexReading = { readonly index: CodeAnalysisIndex } | { readonly failure: string };

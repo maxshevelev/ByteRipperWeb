@@ -139,6 +139,8 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
   /** The pauses before a card's reads, apart from the tree's. */
   const cardPauses: Pause[] = [];
   const heard = new Set<() => void>();
+  /** The modules of the session's panels read again. */
+  const panelsAsked: string[] = [];
   const tab = new AnalysisServerController({
     bridge: () => ({
       request: server.request,
@@ -149,6 +151,10 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
     }),
     location,
     read: async () => ({ ok: false, failure: { kind: "noAnalysis" } }),
+    readPanel: async (state) => {
+      panelsAsked.push(state.module);
+      return { atHand: false };
+    },
     after: (seconds, run) => {
       const pause = { seconds, run, stopped: false };
       (seconds < 1 ? cardPauses : pauses).push(pause);
@@ -190,6 +196,7 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
   };
   return {
     server,
+    panelsAsked,
     location,
     tab,
     pauses,
@@ -910,5 +917,49 @@ describe("the card of the node chosen", () => {
     expect(again.server.cancelled).toEqual(again.server.cardAsked.map((one) => one.call));
     await cardPause();
     expect(server.cardAsked).toEqual([]);
+  });
+});
+
+describe("the session's panels still waiting", () => {
+  const state = {
+    module: "ab".repeat(32),
+    code: { manifest: "{}", showsC: true },
+    bookmarks: [],
+    isRaised: true,
+  };
+
+  it("are read once the shell has said how the connection stands", async () => {
+    const { tab, location, connection, panelsAsked } = setUp();
+    location.update((now) => ({ ...now, status: undefined }));
+    tab.session.restorePanels([state]);
+    await settle();
+    expect(panelsAsked).toEqual([]);
+    expect(tab.session.sessionPanels()).toEqual([state]);
+    location.update((now) => ({ ...now, changes: 1 }));
+    await settle();
+    expect(panelsAsked).toEqual([]);
+    connection({ kind: "local" });
+    await settle();
+    expect(panelsAsked).toHaveLength(1);
+  });
+
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#AnalysisServerViewController.openWaitingPanels
+  it("are asked for again once the server answers, and as its catalogue changes", async () => {
+    const { tab, connection, panelsAsked, heard } = setUp({ kind: "connecting" });
+    tab.session.restorePanels([state]);
+    await settle();
+    expect(panelsAsked).toHaveLength(1);
+    connection({ kind: "unreachable", reason: "away" });
+    await settle();
+    expect(panelsAsked, "nobody answers yet").toHaveLength(1);
+    connection({ kind: "connected", store: "s" });
+    await settle();
+    expect(panelsAsked).toHaveLength(2);
+    for (const one of heard) one();
+    await settle();
+    expect(panelsAsked).toHaveLength(3);
+    expect(tab.session.sessionPanels()).toEqual([state]);
+    tab.close();
+    expect(tab.session.sessionPanels()).toBeUndefined();
   });
 });

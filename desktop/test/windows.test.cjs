@@ -2378,6 +2378,118 @@ test("app tabs are kept with the workspace at their places, and a launch puts th
   assert.equal(again.made.filter((one) => one.launch.own === "notes").length, 1);
 });
 
+/** A Code panel of the catalogue's, as the server tab's page tells it. */
+const codePanel = (digits, isRaised = false) => ({
+  module: digits.repeat(32),
+  code: { manifest: "{}", showsC: true },
+  bookmarks: [{ row: 16, name: "entry" }],
+  isRaised,
+});
+
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreAppTabs
+test("the analysis server's panels are kept with its tab, and handed to its page at a launch", () => {
+  const { made, windows } = harness();
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  windows.hold(first, "t-one", true);
+  const server = windows.openOwn("analysisServer", undefined, true, first);
+  const codePanels = [codePanel("ab"), codePanel("cd", true)];
+  assert.deepEqual(windows.setOwnState(server, { codePanels }), { codePanels });
+  assert.equal(windows.setOwnState(server, { cards: ["n-1"] }), undefined, "another kind's word");
+  assert.equal(windows.setOwnState(first, { codePanels }), undefined, "a dump's tab has none");
+  const saved = JSON.parse(JSON.stringify(windows.structure()));
+  assert.deepEqual(saved.windows[1].codePanels, codePanels);
+
+  const again = harness({ saved });
+  again.windows.launch();
+  const back = again.made.find((one) => one.launch.own === "analysisServer");
+  assert.deepEqual(back.launch.show, { codePanels });
+  again.windows.hold(again.made.find((one) => one !== back), "t-one", true);
+  // Kept as read until the page says otherwise, whatever closes before it is up.
+  const entry = () => again.windows.structure().windows.find((one) => one.own !== undefined);
+  assert.deepEqual(entry().codePanels, codePanels);
+  again.windows.setOwnState(back, { codePanels: [] });
+  assert.equal("codePanels" in entry(), false);
+  assert.equal(made.length, 2);
+});
+
+/** A server tab whose page tells its panels as it answers a quit, as `startShellTab` does. */
+function tellingPanels(windows, server, codePanels) {
+  server.webContents.executeJavaScript = ((original) => async (code) => {
+    if (code.includes("quit")) windows.setOwnState(server, { codePanels });
+    return original(code);
+  })(server.webContents.executeJavaScript);
+}
+
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.quitAfterLastSnapshot
+test("a quit keeps the analysis server's panels as its page said them last", async () => {
+  const { app, made, windows, written } = harness();
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  windows.hold(first, "t-one", true);
+  const server = windows.openOwn("analysisServer", undefined, true, first);
+  windows.setOwnState(server, { codePanels: [codePanel("ab")] });
+  tellingPanels(windows, server, [codePanel("cd", true)]);
+  await windows.quit();
+  assert.equal(app.quitCalled, 1);
+  assert.deepEqual(written.at(-1).windows[1].codePanels, [codePanel("cd", true)]);
+  // The order and the tabs are those of the moment the quit began.
+  assert.deepEqual(
+    written.at(-1).windows.map((one) => one.id ?? one.own),
+    ["t-one", "analysisServer"]
+  );
+  assert.equal(made.length, 2);
+});
+
+test("a quit given up writes the panels its page said meanwhile", async () => {
+  const { app, windows, written } = harness();
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  windows.hold(first, "t-one", true);
+  const server = windows.openOwn("analysisServer", undefined, true, first);
+  windows.setOwnState(server, { codePanels: [codePanel("ab")] });
+  tellingPanels(windows, server, [codePanel("cd", true)]);
+  first.asks = true;
+  first.leaves = false;
+  await windows.quit();
+  assert.equal(app.quitCalled, 0);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.deepEqual(written.at(-1).windows[1].codePanels, [codePanel("cd", true)]);
+});
+
+test("a quit whose page closed its last panel keeps none", async () => {
+  const { windows, written } = harness();
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  windows.hold(first, "t-one", true);
+  const server = windows.openOwn("analysisServer", undefined, true, first);
+  windows.setOwnState(server, { codePanels: [codePanel("ab")] });
+  tellingPanels(windows, server, []);
+  await windows.quit();
+  assert.equal("codePanels" in written.at(-1).windows[1], false);
+});
+
+test("Save as Project has the analysis server's panels as they stand", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "Bench.brw");
+  const { windows } = harness({ toSave: target });
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  windows.hold(first, "t-one", true);
+  first.answers.projectChanged = true;
+  first.webContents.executeJavaScript = ((original) => async (code) => {
+    if (code.includes("projectChanged")) {
+      windows.projectRecorded(first, tab("one"));
+      windows.projectKeeps(first, []);
+    }
+    return original(code);
+  })(first.webContents.executeJavaScript);
+  const server = windows.openOwn("analysisServer", undefined, true, first);
+  tellingPanels(windows, server, [codePanel("ab", true)]);
+  assert.equal((await windows.saveAsProject(first, "Bench")).ok, true);
+  const entry = projects.read(target).find((one) => one.own === "analysisServer");
+  assert.deepEqual(entry.codePanels, [codePanel("ab", true)]);
+});
+
 // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showAnalysisServerWindow
 test("the analysis server's catalogue is a tab of the window it is asked from, one for the app", () => {
   const { made, windows } = harness();

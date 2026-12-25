@@ -311,6 +311,15 @@ export type CodeAnalysisRequest =
    * (`CatalogModuleRead`). `call` names the question for `cancel`.
    */
   | { readonly op: "openCatalogModule"; readonly module: string; readonly call?: string }
+  /**
+   * A Code panel of the catalogue's the session kept, read again from the store as it is now
+   * (`CatalogPanelAnswer`): its module (hex), and the manifest its screen was drawn from.
+   */
+  | {
+      readonly op: "restoreCatalogPanel";
+      readonly module: string;
+      readonly manifest: string;
+    }
   /** Ends the page's question named `call`, if it still waits. */
   | { readonly op: "cancel"; readonly call: string };
 
@@ -348,6 +357,25 @@ export type CatalogModuleRead =
       readonly bytes: Uint8Array;
     }
   | { readonly ok: false; readonly failure: CatalogModuleFailure };
+
+/**
+ * What a page is told of a kept panel of the catalogue: its module's bytes are not at hand, or they
+ * are — `wasHere`, on this PC already — with its analysis as the server writes it, or without one:
+ * gone, unless it `mayComeBack`, the server having given no answer.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#AnalysisServerViewController.PanelRead
+ */
+export type CatalogPanelAnswer =
+  | { readonly atHand: false }
+  | {
+      readonly atHand: true;
+      readonly bytes: Uint8Array;
+      readonly wasHere: boolean;
+      readonly analysis?:
+        | { readonly manifest: Uint8Array; readonly artifact: Uint8Array }
+        | undefined;
+      readonly mayComeBack: boolean;
+    };
 
 /** Why a module of the catalogue does not open; the page words it. */
 export type CatalogModuleFailure =
@@ -532,6 +560,43 @@ export async function restoredAnalysis(
     }
   }
   return found;
+}
+
+/**
+ * A kept panel of the catalogue: the module's bytes, which are its own or none, and the analysis
+ * its screen comes back on (`restoredAnalysis`). An analysis that does not read is gone, unless the
+ * server gave no answer about it.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#AnalysisServerViewController.read
+ * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#CodeScreenState.screen
+ * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#CodeScreenState.isNoAnswer
+ */
+export async function keptPanel(
+  store: ContentStore,
+  module: SHA256Digest,
+  manifest: unknown
+): Promise<CatalogPanelAnswer> {
+  const wasHere = await store.hasObject(module);
+  const bytes = await store.object(module).catch(() => undefined);
+  if (bytes === undefined || SHA256Digest.of(bytes).hex !== module.hex) return { atHand: false };
+  let saved: AnalysisManifest;
+  try {
+    if (typeof manifest !== "string") throw new Error("Not a manifest.");
+    saved = AnalysisManifest.decode(readJSON(encodeUtf8(manifest)), "$");
+  } catch {
+    return { atHand: true, bytes, wasHere, mayComeBack: false };
+  }
+  try {
+    const found = await restoredAnalysis(store, saved);
+    const analysis = {
+      manifest: encodeUtf8(swiftJSONString(AnalysisManifest.encode(found.manifest))),
+      artifact: found.artifact,
+    };
+    return { atHand: true, bytes, wasHere, analysis, mayComeBack: false };
+  } catch (error) {
+    const mayComeBack = error instanceof RemoteStoreFailure && error.reason.kind === "unreachable";
+    return { atHand: true, bytes, wasHere, mayComeBack };
+  }
 }
 
 const errorText = (error: unknown): string =>
@@ -1280,6 +1345,12 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
           }
           return { ok: false, failure: { kind: "unreadable", message } };
         });
+      }
+      case "restoreCatalogPanel": {
+        const module = digestOf(given.module);
+        const mirror = await store();
+        if (mirror === undefined) return { atHand: false } satisfies CatalogPanelAnswer;
+        return keptPanel(mirror, module, given.manifest);
       }
       case "cancel": {
         if (typeof given.call !== "string") throw new RequestRefused("Not a call.");

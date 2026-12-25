@@ -7,6 +7,7 @@ import {
   type CodeAnalysisState,
 } from "@/core/codeAnalysis/codeAnalysisLocation";
 import {
+  type CatalogPanelAnswer,
   type CodeAnalysisShellListener,
   type CodeAnalysisShellTokenStore,
   type CodeAnalysisShownSettings,
@@ -1185,6 +1186,45 @@ describe("the server's Ghidra, asked by a page", () => {
     expect(published).toBeDefined();
     expect(JSON.stringify([read, logged])).not.toContain(SECRET);
     await expect(open("../x")).rejects.toThrow("Not a SHA-256 digest.");
+    shell.close();
+  });
+
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#AnalysisServerViewController.read
+  it("reads a kept panel's module and analysis again, fetching what is not here", async () => {
+    let kept: AnalysisManifest | undefined;
+    const { shell, logged } = await connected(
+      () => undefined,
+      async ({ store }) => {
+        kept = await writeAnalysis(store, moduleOf("live"), recipe, artifact());
+        await store.putObject(encodeUtf8("live"));
+      }
+    );
+    if (kept === undefined) throw new Error("nothing written");
+    const manifest = swiftJSONString(AnalysisManifest.encode(kept));
+    const read = (module: string, given: unknown) =>
+      shell.request({ op: "restoreCatalogPanel", module, manifest: given });
+    const found = (await read(MODULE, manifest)) as Extract<CatalogPanelAnswer, { atHand: true }>;
+    expect(found).toMatchObject({ atHand: true, wasHere: false, mayComeBack: false });
+    expect(found.bytes).toEqual(encodeUtf8("live"));
+    expect(readJSON(found.analysis?.manifest ?? new Uint8Array())).toMatchObject({
+      module: { sha256: MODULE },
+    });
+    expect(await read(MODULE, manifest)).toMatchObject({ wasHere: true });
+    // A record that does not read: the bytes alone, and nothing to wait for.
+    const bare = { atHand: true, bytes: encodeUtf8("live"), wasHere: true, mayComeBack: false };
+    expect(await read(MODULE, "{")).toEqual(bare);
+    expect(await read(MODULE, 7)).toEqual(bare);
+    expect(await read(moduleOf("other").sha256.hex, manifest)).toEqual({ atHand: false });
+    await expect(read("../x", manifest)).rejects.toThrow("Not a SHA-256 digest.");
+    expect(JSON.stringify([found, logged])).not.toContain(SECRET);
+    shell.close();
+  });
+
+  it("has no kept panel at hand with no store at all", async () => {
+    const { shell } = await setUp();
+    expect(
+      await shell.request({ op: "restoreCatalogPanel", module: MODULE, manifest: "{}" })
+    ).toEqual({ atHand: false });
     shell.close();
   });
 

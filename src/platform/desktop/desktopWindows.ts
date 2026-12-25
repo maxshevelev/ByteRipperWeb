@@ -1,4 +1,4 @@
-import type { Workspace } from "@/core/workspace/workspace";
+import type { CatalogPanelState, Workspace } from "@/core/workspace/workspace";
 import type { ProjectBridge } from "@/platform/files/projectFolder";
 
 /**
@@ -58,8 +58,15 @@ export type OwnWindowKind = "help" | "notes" | "agent" | "cpuid" | "analysisServ
 export interface DesktopOwnWindowsBridge {
   open(kind: OwnWindowKind, message?: unknown): void;
   onShow(callback: (message: unknown) => void): () => void;
-  /** Tells the shell what this tab of the app shows, which the workspace keeps. */
-  setState?(state: { readonly cards: readonly string[] }): void;
+  /**
+   * Tells the shell what this tab of the app shows, which the workspace keeps: the Annotations'
+   * cards selected, or the Analysis Server's Code panels. Settles once the shell has it.
+   */
+  setState?(
+    state:
+      | { readonly cards: readonly string[] }
+      | { readonly codePanels: readonly CatalogPanelState[] }
+  ): Promise<void>;
   /** Closes this page's window, as its title bar's close does. */
   close(): void;
 }

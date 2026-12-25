@@ -456,7 +456,7 @@ export function startNotesWindow(first: unknown): () => void {
     const text = JSON.stringify(cards);
     if (text === told) return;
     told = text;
-    desktopOwnWindows()?.setState?.({ cards });
+    void desktopOwnWindows()?.setState?.({ cards });
   };
   const stopTelling = agentAnnotationStore.subscribe(tell);
   return () => {

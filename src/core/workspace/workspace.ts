@@ -1,3 +1,5 @@
+import type { Bookmark } from "@/core/bookmarks/bookmarkStore";
+
 /**
  * The session as it is written down: what the tab had open and where (`Design/WORKSPACE.md`).
  *
@@ -474,6 +476,29 @@ export interface CodeScreenSearch {
   readonly scope: string;
   /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.places */
   readonly places?: readonly string[] | undefined;
+}
+
+/**
+ * A Code panel of the Analysis Server's tab, as the tab's entry keeps it (`codePanels`): the
+ * module, by the SHA-256 of its bytes, its screen, its bookmarks, and whether it was the panel up.
+ * The bytes are not kept: they are the store's, and are read from it again. Nothing here says which
+ * server that was.
+ *
+ * An added optional field of the entry, so no version is raised: a build before it passes over it.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.init
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#AppTabState.codePanels
+ */
+export interface CatalogPanelState {
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.module */
+  readonly module: string;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.code */
+  readonly code: CodeScreenState;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.bookmarks */
+  readonly bookmarks: readonly Bookmark[];
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.isRaised */
+  readonly isRaised: boolean;
 }
 
 /**
