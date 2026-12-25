@@ -526,6 +526,11 @@ export class AgentRouter {
     }
   >();
   private nextCall = 1;
+  /**
+   * The windows whose pages are going: what each said last, and what it answered since, which is
+   * told only if it stays — an edit it made would go with it, answered as made.
+   */
+  private readonly leaving = new Map<string, { said: Runner | undefined; told: (() => void)[] }>();
 
   private readonly transport: RunnerTransport;
 
@@ -535,12 +540,37 @@ export class AgentRouter {
 
   /** A window said what it holds. */
   said(runner: string, said: Runner): void {
+    const leaving = this.leaving.get(runner);
+    if (leaving !== undefined) {
+      leaving.said = said;
+      return;
+    }
     this.runners.set(runner, { ids: [...said.ids], focusedAt: said.focusedAt });
+  }
+
+  /**
+   * A window's page is going: no call is sent to it any more. The ones it runs fail as it goes.
+   *
+   * @web-only upstream's documents close in the turn that agreed to it, with no call in between
+   */
+  leaves(runner: string): void {
+    if (this.leaving.has(runner)) return;
+    this.leaving.set(runner, { said: this.runners.get(runner), told: [] });
+    this.runners.delete(runner);
+  }
+
+  /** It stays after all: it is sent calls again, and what it answered meanwhile is told. */
+  stays(runner: string): void {
+    const leaving = this.leaving.get(runner);
+    this.leaving.delete(runner);
+    if (leaving?.said !== undefined) this.said(runner, leaving.said);
+    for (const tell of leaving?.told ?? []) tell();
   }
 
   /** A window has gone: the calls it was running fail. */
   gone(runner: string): void {
     this.runners.delete(runner);
+    this.leaving.delete(runner);
     for (const [id, one] of this.pending) {
       if (one.runner !== runner) continue;
       this.settle(id);
@@ -589,6 +619,11 @@ export class AgentRouter {
    */
   answered(from: string, id: number, answer: AgentAnswer | RunnerInternalAnswer): void {
     if (this.pending.get(id)?.runner !== from) return;
+    const leaving = this.leaving.get(from);
+    if (leaving !== undefined) {
+      leaving.told.push(() => this.answered(from, id, answer));
+      return;
+    }
     const one = this.settle(id);
     if (one === undefined) return;
     // An answer of the other kind than the call's is none: a call of the catalogue is never

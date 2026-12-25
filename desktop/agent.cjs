@@ -501,7 +501,14 @@ function register(
       }
     })().catch((error) => console.error("The agent service's end:", error));
   });
-  return core;
+  return {
+    ...core,
+    /** `page` is going, or stays after all: calls are sent to it no more, or again. */
+    leaves(page, going) {
+      if (going) core.router.leaves(String(page.id));
+      else core.router.stays(String(page.id));
+    },
+  };
 }
 
 module.exports = { register, expand, checkedCatalogue };

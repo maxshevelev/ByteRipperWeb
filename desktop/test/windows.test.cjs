@@ -49,6 +49,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
   const asked = [];
   const askedByShell = [];
   const written = [];
+  const going = [];
   let stayedHeard = 0;
   const displays = [{ workArea }];
   const framesWritten = [];
@@ -68,6 +69,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
       askedByShell.push(window);
       return window.leaves;
     },
+    onGoing: (window, on) => going.push([window, on]),
     onStayed: () => stayedHeard++,
     projects: {
       ...projects,
@@ -182,7 +184,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
     },
   };
   const windows = register(deps);
-  return { app, deps, made, asked, askedByShell, written, framesWritten, windows, stayed: () => stayedHeard };
+  return { app, deps, going, made, asked, askedByShell, written, framesWritten, windows, stayed: () => stayedHeard };
 }
 
 const settle = async () => {
@@ -499,7 +501,9 @@ test("a quit lets each page hear that it goes, and one that never does not hold 
 /** A project opened over one window, whose page is still going when `during` is done. */
 async function duringSwitch(during, { fails = false } = {}) {
   const frame = { x: 10, y: 35, width: 900, height: 700 };
-  const folder = projectFolder([{ workspace: tab("one"), frame }]);
+  const folder = projectFolder(
+    (fails ? ["one", "two"] : ["one"]).map((name) => ({ workspace: tab(name), frame }))
+  );
   const held = harness({ toOpen: folder });
   const { made, windows } = held;
   windows.makeWindow();
@@ -510,8 +514,10 @@ async function duringSwitch(during, { fails = false } = {}) {
   await settle();
   assert.equal(typeof release, "function", "its page is going");
   if (fails) {
+    // One of the project's two windows is made before the other cannot be.
     const { getAllDisplays } = held.deps.screen;
     held.deps.screen.getAllDisplays = () => {
+      if (made.length === 1) return getAllDisplays();
       held.deps.screen.getAllDisplays = getAllDisplays;
       throw new Error("no displays");
     };
@@ -581,6 +587,36 @@ test("the other ways in wait for a switch too, each once and in its order", asyn
   );
   assert.equal(made[3].tabFrame, made[1].tabFrame);
   assert.equal(windows.windows().length, 3);
+});
+
+test("a switch that failed leaves one empty window, and the project as its file holds it", async () => {
+  const { app, made, windows, folder } = await duringSwitch(() => undefined, { fails: true });
+  assert.deepEqual(windows.windows(), [made.at(-1)]);
+  assert.equal(made.at(-1).launch.project, undefined);
+  assert.equal(windows.currentProject(), undefined);
+  assert.equal(made.length, 3);
+  assert.equal(projects.read(folder).length, 2);
+  assert.equal(app.quitCalled, 0);
+});
+
+test("the agent's calls go to no page that is going, and to one that stays after all", async () => {
+  const { going, made, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  assert.equal(await windows.mayClose(made[0]), undefined);
+  assert.deepEqual(going, [[made[0], true]]);
+  windows.stays(made[0]);
+  assert.deepEqual(going.splice(0), [
+    [made[0], true],
+    [made[0], false],
+  ]);
+  made[0].unsaved = 1;
+  made[0].leaves = false;
+  assert.equal(await windows.mayClose(made[0]), false);
+  assert.deepEqual(going, [], "it said no, and was never going");
+  made[1].hangs = true;
+  await windows.quit();
+  assert.deepEqual(new Set(going.map(([window]) => window)), new Set(made));
 });
 
 test("what waited for a switch that failed waits no longer", async () => {

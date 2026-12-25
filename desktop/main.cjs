@@ -672,6 +672,8 @@ function createPage(bounds, launch, shown = true, beside = undefined) {
 
 /** The app's windows, once the app is ready. */
 let windows;
+/** The agent service, once it is up. */
+let agentService;
 
 app.whenReady().then(() => {
   loadMenuShape();
@@ -727,6 +729,7 @@ app.whenReady().then(() => {
       return canceled || !filePath ? undefined : filePath;
     },
     confirmLeave: async (window) => confirmLeave(window),
+    onGoing: (window, going) => agentService?.leaves(window.webContents, going),
     onStayed: () => updates.stayed(),
     createOwn: (kind, bounds, message, shown, beside, tabbed = false) => {
       const launch = {
@@ -1142,7 +1145,7 @@ app.whenReady().then(() => {
   // The agent service is the app's, and runs here, apart from every window and tab (the owner's
   // decision, 2026-12-09): a window turns it on, and it goes on whatever is closed. The tools the
   // pages last described are kept, so it answers before a window has come up.
-  agent.register(ipcMain, fromApp, app, {
+  agentService = agent.register(ipcMain, fromApp, app, {
     catalogue: {
       read: () => JSON.parse(fs.readFileSync(agentCatalogueFile(), "utf8")),
       write: (value) => fs.writeFileSync(agentCatalogueFile(), JSON.stringify(value)),

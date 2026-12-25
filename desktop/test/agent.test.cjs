@@ -973,6 +973,80 @@ test("a call sent to a window whose page crashed fails, and the next goes elsewh
   }
 });
 
+// A page told that it goes still runs what it is sent, for up to a second: a write it answered as
+// made would go with it.
+test("a page that is going is sent no call, and what it answers counts only if it stays", async () => {
+  const folder = temporary();
+  process.env.BYTERIPPER_AGENT_SOCKET = addressIn(folder);
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  const service = register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }), {
+    catalogue: { read: () => undefined, write: () => undefined },
+  });
+  const going = fakePage(1);
+  const behind = fakePage(2);
+  const post = (sender, channel, ...args) => ipc.emit(channel, { sender }, ...args);
+  const answers = (page, ran) => (sent) =>
+    post(page, "agent:answer", sent.id, { kind: "json", value: { ran } });
+  const call = (id) =>
+    throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id, method: "tools/call", params: { name: "bytes", arguments: {} } },
+      ],
+      id
+    );
+  const ran = (answer) => JSON.parse(answer.result.content[0].text).ran;
+  try {
+    post(going, "agent:catalogue", {
+      info: { name: "byteripper", version: "test" },
+      instructions: "Test.",
+      tools: [
+        {
+          name: "bytes",
+          description: "Writes bytes.",
+          inputSchema: { type: "object" },
+          annotations: { readOnly: false, destructive: false, idempotent: true },
+        },
+      ],
+    });
+    post(going, "agent:runner", { ids: ["d1"], focusedAt: 20 });
+    post(behind, "agent:runner", { ids: ["d2"], focusedAt: 10 });
+    going.on("sent:agent:call", answers(going, "going"));
+    behind.on("sent:agent:call", answers(behind, "behind"));
+    await handlers.get("agent:enable")({ sender: behind }, true);
+    assert.equal(ran(await call(2)), "going");
+
+    service.leaves(going, true);
+    // What it says of itself meanwhile does not bring it back.
+    post(going, "agent:runner", { ids: ["d1", "d3"], focusedAt: 30 });
+    assert.equal(ran(await call(3)), "behind");
+    service.leaves(going, false);
+    assert.equal(ran(await call(4)), "going", "it stays: sent to again");
+
+    // A call it was running as it began to go: told once it stays, and failed when it went.
+    const meanwhile = (then) =>
+      going.once("sent:agent:call", () => setImmediate(() => setImmediate(then)));
+    going.removeAllListeners("sent:agent:call");
+    going.on("sent:agent:call", (sent) => {
+      service.leaves(going, true);
+      answers(going, "going")(sent);
+    });
+    meanwhile(() => service.leaves(going, false));
+    assert.equal(ran(await call(5)), "going");
+    meanwhile(() => going.emit("destroyed"));
+    const lost = await call(6);
+    assert.equal(lost.result.isError, true);
+    assert.match(lost.result.content[0].text, /closed while it ran/);
+  } finally {
+    await handlers.get("agent:enable")({ sender: behind }, false);
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 // Upstream's `AgentUITests.testTheRelayHandedOutIsTheInstalledCopyOfThisBuildsHelper`, the shell's
 // half: what a client is told to run is this build's relay — not an installed copy beside the
 // endpoint (upstream's `AgentRelayInstall`), but the script beside the app's own executable, run

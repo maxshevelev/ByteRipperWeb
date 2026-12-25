@@ -172,6 +172,8 @@ function groupedWindows(entries) {
  * @param deps.pickProjectToSave asks, over a window, where to keep a project, suggesting a name
  * @param deps.confirmLeave asks, over a window whose page cannot ask itself, whether to leave its
  *   unsaved work; true to leave
+ * @param deps.onGoing hears that a window's page is going (`true`), or stays after all (`false`):
+ *   the agent's calls go to it no more
  * @param deps.onStayed hears that a quit or a close was given up because the reader stayed
  * @param deps.createOwn makes the window of one of the app's own kinds (`OWN_KINDS`) at the bounds
  *   given, handing its page what it is to show first — `(kind, bounds, message, shown, beside,
@@ -191,6 +193,7 @@ function register({
   pickProjectToOpen,
   pickProjectToSave,
   confirmLeave,
+  onGoing,
   onStayed,
   createOwn,
   ownFrames,
@@ -1165,18 +1168,22 @@ function register({
   /**
    * The page in `window` told that it goes: it records nothing any more, and what it was recording
    * is through. A record written on its way out would come after the one that forgets it, or that
-   * leaves in it only what it carries. A page known not to answer is not waited for.
+   * leaves in it only what it carries. No call of the agent's is sent to it either: an edit it
+   * answered as made would go with it. A page known not to answer is not waited for.
    *
    * @web-only a tab here writes a record of its own, where upstream's next snapshot leaves it out
    */
   async function leaves(window) {
+    if (!window.isDestroyed()) onGoing?.(window, true);
     if (silent.has(window) || pageGone.has(window)) return;
     await callBriefly(window, "leaves", true);
   }
 
-  /** Its own `beforeunload` kept `window` after all: it records as before. */
+  /** Its own `beforeunload` kept `window` after all: it records, and runs calls, as before. */
   function stays(window) {
-    if (window !== undefined && !window.isDestroyed()) void call(window, "leaves", false);
+    if (window === undefined || window.isDestroyed()) return;
+    onGoing?.(window, false);
+    void call(window, "leaves", false);
   }
 
   /**
@@ -1273,7 +1280,9 @@ function register({
   /**
    * Every window closed — what each holds is written or answered for already — and `windows`
    * opened in their place, the front one made last and focused. What is asked for from outside
-   * meanwhile, and the files no page has taken yet, wait for them (`outside`).
+   * meanwhile, and the files no page has taken yet, wait for them (`outside`). Where they cannot
+   * be made there is one empty window and no project: an empty one of the project's would be
+   * written over what its file holds.
    *
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.closeEverythingKept
    */
@@ -1290,11 +1299,16 @@ function register({
       switching = false;
       (shown ?? front())?.focus();
       writeNow();
+    } catch (error) {
+      project = undefined;
+      for (const one of [...live(), ...ownTabs()]) if (!one.isDestroyed()) one.destroy();
+      throw error;
     } finally {
       switching = false;
       const untaken = tabs.flatMap((tab) => handed.get(tab) ?? []);
       heldBack.unshift(...untaken.map(({ paths }) => () => handFiles(paths)));
       runHeldBack();
+      if (live().length === 0) makeWindow();
     }
   }
 
@@ -1714,7 +1728,9 @@ function register({
       const windows = projects.read(saved.project);
       if (windows !== undefined) {
         // None is open yet to go first: they are made here and now.
-        void openProjectWindows(saved.project, windows);
+        openProjectWindows(saved.project, windows).catch((error) => {
+          console.error("the project could not be opened at launch", error);
+        });
         return;
       }
     }
