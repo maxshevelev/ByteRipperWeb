@@ -951,8 +951,10 @@ test("the server's Ghidra is asked with the token in its header alone; nothing e
   }
 });
 
-test("a token kept with a line break in it is worded nowhere, by fetch or by http", async () => {
+test("a token kept that no header can carry is worded nowhere, by fetch or by http", async () => {
   const ODD = "CANARY-TOKEN\nX";
+  // Kept with the address it was given for (G151), a control character in it.
+  const KEPT = "CANARY-TOKEN\u0007X";
   const server = await localServer((_request, response) => {
     response.writeHead(404);
     response.end();
@@ -966,7 +968,7 @@ test("a token kept with a line break in it is worded nowhere, by fetch or by htt
       fs.mkdirSync(path.join(userData, "Analysis Server"), { recursive: true });
       fs.writeFileSync(
         path.join(userData, "Analysis Server", "token.sealed"),
-        fakeSafeStorage().encryptString(ODD)
+        fakeSafeStorage().encryptString(`${server.url}\n${KEPT}`)
       );
       fs.writeFileSync(
         path.join(userData, "code-analysis.json"),

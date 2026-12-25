@@ -55,7 +55,10 @@ export interface CodeAnalysisSettings {
 }
 
 /**
- * Where the token is kept: through `safeStorage` in the shell, in memory in tests.
+ * Where the token is kept: through `safeStorage` in the shell, in memory in tests. What is kept is
+ * the token with the address it was given for (`CodeAnalysisLocation.keptText`), one value, so that
+ * a crash between keeping the token and keeping the address never sends the token to the server
+ * of before; a token an earlier build kept alone is still read.
  *
  * @web-only upstream keeps the token in a file beside its store (`Server/token`, mode 0600), the
  * one its command-line tools read too; the shell keeps it encrypted by the system
@@ -732,8 +735,11 @@ export class CodeAnalysisLocation {
       if (address !== this.serverAddress || (given !== undefined && given !== kept)) {
         this.tell((listener) => listener.serverChanging?.());
       }
-      if (given !== undefined) await this.writeToken(given);
-      if (!(await this.hasToken())) {
+      // The token is kept with the address it is now for, before the address: a crash between
+      // the two leaves a token no longer the server's of the settings, which is then sent nowhere.
+      const keeping = given ?? kept;
+      if (keeping !== undefined) await this.writeToken(keeping, address);
+      if (!(await this.hasToken(address))) {
         throw new RemoteStoreFailure({ kind: "unexpected", text: L("Enter the server's token.") });
       }
       this.settings.setServerAddress(address);
@@ -1007,8 +1013,8 @@ export class CodeAnalysisLocation {
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.hasToken
    * @upstream-differs asynchronous, the token being read through a promise
    */
-  async hasToken(): Promise<boolean> {
-    const token = await this.readToken().catch(() => undefined);
+  async hasToken(address: string = this.serverAddress): Promise<boolean> {
+    const token = await this.readToken(address).catch(() => undefined);
     return token !== undefined && token !== "";
   }
 
@@ -1029,25 +1035,55 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * The token kept, trimmed; undefined when none is.
+   * The token kept for `address` — the server's of the settings unless told — trimmed; undefined
+   * when none is, or when the one kept was given for another address.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.readToken
+   * @upstream-differs read with the address it was kept for, and only for that address
    */
-  async readToken(): Promise<string | undefined> {
-    const token = (await this.token.read())?.trim();
-    if (token !== undefined && token !== "") this.secrets.add(token);
-    return token;
+  async readToken(address: string = this.serverAddress): Promise<string | undefined> {
+    const text = await this.token.read();
+    if (text === undefined) return undefined;
+    const kept = CodeAnalysisLocation.keptPair(text);
+    // The token kept is cut out of every text, the server's or not.
+    if (kept.token !== "") this.secrets.add(kept.token);
+    if (kept.address !== undefined && kept.address !== trimWhitespace(address)) return undefined;
+    return kept.token;
   }
 
   /**
-   * Keeps the token, trimmed.
+   * Keeps the token, trimmed, with the address it is given for.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.writeToken
    * @upstream-differs through the injected store, which keeps it encrypted, where upstream
-   * writes a file of mode 0600 with a line end
+   * writes a file of mode 0600 with a line end; and the address with it (`keptText`)
    */
-  async writeToken(token: string): Promise<void> {
+  async writeToken(token: string, address: string): Promise<void> {
     if (token.trim() !== "") this.secrets.add(token.trim());
-    await this.token.write(token.trim());
+    await this.token.write(CodeAnalysisLocation.keptText(trimWhitespace(address), token.trim()));
+  }
+
+  /**
+   * What is kept for a token: the address it was given for, a line end, the token. Neither can
+   * hold a line end — an address of the form `http://host:port`, a token a header carries
+   * (`isSendableToken`) — so the one value reads back as the two.
+   *
+   * @web-only a token and its address kept as one, for a crash between two writes (G151)
+   */
+  static keptText(address: string, token: string): string {
+    return `${address}\n${token}`;
+  }
+
+  /**
+   * `keptText` read back. A token an earlier build kept alone has no line end in it, and no
+   * address: it is the server's of the settings, as it was.
+   *
+   * @web-only the reading of `keptText`, the earlier form included
+   */
+  static keptPair(text: string): { readonly address?: string; readonly token: string } {
+    const end = text.indexOf("\n");
+    const token = end < 0 ? "" : text.slice(end + 1).trim();
+    if (end < 0 || token === "") return { token: text.trim() };
+    return { address: text.slice(0, end).trim(), token };
   }
 }

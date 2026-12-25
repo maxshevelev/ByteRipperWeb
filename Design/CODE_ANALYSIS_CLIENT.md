@@ -340,8 +340,13 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     token searched for in all of them, one with a line break kept from before
     among them (`desktop/test/codeAnalysis.test.cjs`).
     A server's refusal is worded the same way and keeps 4 KiB of its words; the
-    redaction is linear in the text's length. A crash between the token's write
-    and the address's leaves a mixed pair, as upstream's does (G151).
+    redaction is linear in the text's length. The token is kept with the
+    address it was given for, one value (`keptText`, `keptPair`), and is read
+    for that address alone: a crash between keeping the token and keeping the
+    address leaves a token no longer the settings' server's, sent nowhere, where
+    upstream's two files leave a mixed pair (G151). A token an earlier build
+    kept alone is read as the settings' server's, and kept with its address at
+    the next Connect.
   - **The address.** Connect refuses one with an `@` before its path — a user
     and a password, which `fetch` never sends to — or a port that is no number;
     one already kept is worded without them (`withoutCredentials`, a password

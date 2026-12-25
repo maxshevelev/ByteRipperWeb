@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
-import type {
-  CodeAnalysisClock,
-  CodeAnalysisSettings,
-  CodeAnalysisState,
+import {
+  type CodeAnalysisClock,
+  CodeAnalysisLocation,
+  type CodeAnalysisSettings,
+  type CodeAnalysisState,
 } from "@/core/codeAnalysis/codeAnalysisLocation";
 import {
   type CodeAnalysisShellListener,
@@ -375,7 +376,7 @@ describe("the code-analysis client in the shell", () => {
     expect(await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET })).toEqual({
       ok: true,
     });
-    expect(token.kept).toBe(SECRET);
+    expect(token.kept).toBe(CodeAnalysisLocation.keptText(ADDRESS, SECRET));
     await until("the connection", () => shell.status().state.kind === "connected");
     expect(shell.status()).toMatchObject({
       state: { kind: "connected", store: server.storeID },
@@ -1464,22 +1465,24 @@ describe("the server's Ghidra, asked by a page", () => {
     expect(
       await shell.request({ op: "connect", serverAddress: ADDRESS, token: `${SECRET}\n` })
     ).toEqual({ ok: true });
-    expect(token.kept).toBe(SECRET);
+    expect(token.kept).toBe(CodeAnalysisLocation.keptText(ADDRESS, SECRET));
     expect(settings.server).toBe(ADDRESS);
     expect(server.requests.every((request) => request.url.startsWith(ADDRESS))).toBe(true);
     shell.close();
   });
 
   it("tells no page or log a token already kept, nor an address's user and password", async () => {
-    const odd = "CANARY-TOKEN\nX";
+    // A token an earlier build kept alone, and one kept with its address that a header cannot
+    // carry.
+    const odd = "CANARY-TOKEN\u0007X";
     for (const kept of [
-      { address: "http://ann:SECRETPW/w@stub.invalid:8080", token: SECRET },
-      { address: ADDRESS, token: odd },
+      { address: "http://ann:SECRETPW/w@stub.invalid:8080", token: SECRET, text: SECRET },
+      { address: ADDRESS, token: odd, text: CodeAnalysisLocation.keptText(ADDRESS, odd) },
     ]) {
       const logged: string[] = [];
       const set = await setUp({ log: (line) => logged.push(line) });
       set.settings.server = kept.address;
-      set.token.kept = kept.token;
+      set.token.kept = kept.text;
       set.server.override = (request) => {
         throw new TypeError(
           `Headers.append: "${request.headers.Authorization}" is an invalid header value; ` +

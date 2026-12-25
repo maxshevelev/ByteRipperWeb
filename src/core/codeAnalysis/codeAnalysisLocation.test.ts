@@ -365,7 +365,7 @@ describe("CodeAnalysisLocation", () => {
     expect(location.root).toBe(mirrorRoot);
     expect(roots).toEqual([mirrorRoot]);
     expect(await location.readToken()).toBe("secret");
-    expect(token.kept).toBe("secret");
+    expect(token.kept).toBe(`${ADDRESS}\nsecret`); // kept with the address it was given for
     expect(changes).toEqual([undefined]); // the connection copied everything
 
     // What any reader opens by the root fetches the objects it lacks.
@@ -514,6 +514,67 @@ describe("CodeAnalysisLocation", () => {
     expect(server.requests[0]?.headers.Authorization).toBe("Bearer secret");
     await location.connect("http://127.0.0.1:8080", "");
     expect((await location.server())?.token).toBe("secret"); // the kept token is used
+    location.close();
+  });
+
+  // @web-only the token kept with its address (G151): a crash between the two writes never sends
+  // the new token to the server of before
+  it("sends a token only to the address it was kept with", async () => {
+    const { server, settings, token, location } = await setUp();
+    settings.server = "http://old.invalid:8080";
+    token.kept = "old-token"; // as an earlier build kept it: alone, the server's of the settings
+    expect(await location.server()).toEqual({ url: "http://old.invalid:8080", token: "old-token" });
+
+    // The new token is kept with its address, and the process ends before the address is.
+    const crash = new Error("the process ended");
+    settings.setServerAddress = () => {
+      throw crash;
+    };
+    await expect(location.connect(ADDRESS, "new-token")).rejects.toBe(crash);
+    expect(token.kept).toBe(`${ADDRESS}\nnew-token`);
+    expect(settings.server).toBe("http://old.invalid:8080");
+
+    // After the restart: neither token goes to the old server, and nothing is asked of it.
+    location.close();
+    const after = new CodeAnalysisLocation({
+      settings,
+      token,
+      files: new MemoryStoreFiles(),
+      mirrorsRoot: "/mirrors",
+      transport: server.transport,
+      clock: new FakeClock(),
+      network: new FakeNetwork(),
+    });
+    expect(await after.server()).toBeUndefined();
+    expect(await after.hasToken()).toBe(false);
+    await after.apply();
+    expect(after.state).toEqual({ kind: "local" });
+    expect(server.requests).toHaveLength(0);
+    // Nor is the token kept for another server taken for the old one's when nothing is given.
+    await expect(after.connect("http://old.invalid:8080")).rejects.toThrow(
+      L("Enter the server's token.")
+    );
+    // Connected again to the address it was given for, it is the token kept.
+    settings.setServerAddress = MemorySettings.prototype.setServerAddress;
+    settings.server = ADDRESS;
+    expect(await after.server()).toEqual({ url: ADDRESS, token: "new-token" });
+    after.close();
+  });
+
+  // @web-only the token kept with its address (G151)
+  it("keeps the token it already has with an address the person changes to", async () => {
+    const { settings, token, location } = await setUp();
+    await location.connect("http://first.invalid:8080", "secret");
+    await location.connect(ADDRESS);
+    expect(token.kept).toBe(`${ADDRESS}\nsecret`);
+    expect(settings.server).toBe(ADDRESS);
+    // What is kept reads back as the two, and a token kept alone as the settings' server's.
+    expect(CodeAnalysisLocation.keptPair(`${ADDRESS}\nsecret`)).toEqual({
+      address: ADDRESS,
+      token: "secret",
+    });
+    expect(CodeAnalysisLocation.keptPair(" secret ")).toEqual({ token: "secret" });
+    expect(CodeAnalysisLocation.keptPair("secret\n")).toEqual({ token: "secret" });
     location.close();
   });
 
