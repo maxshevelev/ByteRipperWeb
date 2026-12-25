@@ -45,6 +45,7 @@ import { AgentFindTools } from "@/state/agent/agentFindTools";
 import { AgentHostTools } from "@/state/agent/agentHostTools";
 import { AgentModuleTools } from "@/state/agent/agentModuleTools";
 import { AgentRefsTools } from "@/state/agent/agentRefsTools";
+import { setAnnotationPlaces } from "@/state/agent/annotationWindows";
 import {
   loadAgentSettings,
   onSettingsFromOtherWindows,
@@ -823,3 +824,6 @@ export class AgentService {
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentService
  */
 export const agentService = new AgentService();
+
+// The windows find an annotation's place and show it through the page's one service (G150).
+setAnnotationPlaces(agentService.annotationTools);

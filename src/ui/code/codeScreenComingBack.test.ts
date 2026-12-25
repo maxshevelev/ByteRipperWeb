@@ -45,8 +45,8 @@ import {
   workspaceStore,
 } from "@/state/workspaceStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
-import { paneFor } from "@/ui/code/CodeScreenView";
 import { CodeSearchPlaces } from "@/ui/code/codePaneController";
+import { paneFor } from "@/ui/code/codeScreenWiring";
 
 /**
  * A code screen written down by the workspace and put back by a relaunch, its pane drawn as

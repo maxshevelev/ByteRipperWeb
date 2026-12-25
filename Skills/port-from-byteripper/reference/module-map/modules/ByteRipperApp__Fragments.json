@@ -114,9 +114,9 @@
       "src/state/workspaceStore.ts"
     ],
     "FragmentPanels+Dependencies.swift": [
-      "src/ui/code/CodeScreenView.tsx",
       "src/state/firmwareStore.ts",
-      "src/workers/firmware.worker.ts"
+      "src/workers/firmware.worker.ts",
+      "src/ui/code/codeScreenWiring.ts"
     ],
     "PanelDockTab.swift": "src/ui/fragments/FragmentPanels.tsx",
     "PanelDockTab+Shared.swift": "src/ui/fragments/FragmentPanels.tsx",

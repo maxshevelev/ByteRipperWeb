@@ -21,9 +21,9 @@ import { setUpFirmwareAgent } from "@/state/testing/firmwareAgent";
 import { workspaceStore } from "@/state/workspaceStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
-import { applyCodeNotes } from "@/ui/code/CodeScreenView";
 import type { CodeNote } from "@/ui/code/codeNote";
 import { CodePaneController } from "@/ui/code/codePaneController";
+import { applyCodeNotes } from "@/ui/code/codeScreenWiring";
 
 /**
  * The annotations on a module's code in its Code panel (`Design/CODE_ANALYSIS_CLIENT.md`, stage

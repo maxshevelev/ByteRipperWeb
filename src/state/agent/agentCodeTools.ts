@@ -29,8 +29,8 @@ import { isSlot, type PaneId, paneState, workspaceStore } from "@/state/workspac
 import { codeAnalyses } from "@/tools/codeAnalysisSource";
 import { agentCatalogue } from "@/tools/uefi/agent/uefiAgentModule";
 import { codeOpeningCodec, failureText } from "@/tools/uefi/uefiCodeOpening";
-import { paneFor } from "@/ui/code/CodeScreenView";
 import type { CodePaneController } from "@/ui/code/codePaneController";
+import { paneFor } from "@/ui/code/codeScreenWiring";
 
 /**
  * A module's stored code analysis, as an agent's questions (`Design/CODE_ANALYSIS_CLIENT.md`,

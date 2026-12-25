@@ -40,7 +40,7 @@ import { closePart, foldParts, type PaneId, workspaceStore } from "@/state/works
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { agentGuids } from "@/tools/uefi/agent/uefiAgentModule";
 import { UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
-import { paneFor } from "@/ui/code/CodeScreenView";
+import { paneFor } from "@/ui/code/codeScreenWiring";
 
 /**
  * An annotation on a place in a module's code (`Design/CODE_ANALYSIS_CLIENT.md`, stage 9): kept

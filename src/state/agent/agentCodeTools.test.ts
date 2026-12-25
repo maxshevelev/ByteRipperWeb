@@ -35,8 +35,8 @@ import {
 } from "@/state/workspaceStore";
 import { type CodeAnalyses, codeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { codeOpeningCodec } from "@/tools/uefi/uefiCodeOpening";
-import { paneFor } from "@/ui/code/CodeScreenView";
 import type { CodePaneController } from "@/ui/code/codePaneController";
+import { paneFor } from "@/ui/code/codeScreenWiring";
 
 /**
  * `open_code` (`Design/CODE_ANALYSIS_CLIENT.md`, stage 10c): a module's Code panel opened over the

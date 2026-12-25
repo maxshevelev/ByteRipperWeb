@@ -36,9 +36,9 @@ import {
 import { CODE_RANGE_ZONE, clearZones, zonesFor } from "@/state/zoneStore";
 import { type CodeAnalyses, installCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { recipeSummary } from "@/ui/code/CodePane";
-import { codeStoreChanged, joinScreenSeams, paneFor } from "@/ui/code/CodeScreenView";
 import { type CodePaneController, NO_COMPARISON } from "@/ui/code/codePaneController";
 import { CodeRevisionSeen, SeenRecord } from "@/ui/code/codeRevisionSeen";
+import { codeStoreChanged, joinScreenSeams, paneFor } from "@/ui/code/codeScreenWiring";
 
 /**
  * A Code panel follows its analysis: published again, the panel open over the dump draws the new
