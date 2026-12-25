@@ -325,7 +325,12 @@ function register(
       page.on("render-process-gone", forget);
       page.on("did-navigate", forget);
     }
-    core.router.said(key, { ids: runner.ids.map(String), focusedAt: runner.focusedAt });
+    core.router.said(key, {
+      ids: runner.ids.map(String),
+      focusedAt: runner.focusedAt,
+      // The Analysis Server's tab with no panel up is no window the reader is in (`Runner`).
+      ...(typeof runner.holdsReader === "boolean" ? { holdsReader: runner.holdsReader } : {}),
+    });
   });
   ipcMain.on("agent:answer", (event, id, answer) => {
     // The window's own id: an answer is taken from the window the call was sent to alone.

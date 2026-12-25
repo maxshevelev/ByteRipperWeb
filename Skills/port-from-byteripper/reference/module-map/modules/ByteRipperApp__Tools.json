@@ -67,7 +67,6 @@
     "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.init": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
     "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.fileName": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
     "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.contentSize": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
-    "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isReadOnly": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
     "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.caret": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
     "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.selection": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
     "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.read": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
@@ -83,7 +82,6 @@
     "ByteRipperApp/Tools/PaneToolHost.swift#ToolHostError": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
     "ByteRipperApp/Tools/PaneToolHost.swift#ToolHostError.noFile": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
     "ByteRipperApp/Tools/PaneToolHost.swift#ToolHostError.outsideTheFile": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
-    "ByteRipperApp/Tools/PaneToolHost.swift#ToolHostError.readOnly": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",
     "ByteRipperApp/Tools/ToolController.swift#ToolController.surface": "n/a — the controller holds one session per surface, keyed by SurfaceId, rather than one controller per surface holding its own",
     "ByteRipperApp/Tools/ToolPanelView.swift#ToolPanelView.draggingEnded": "n/a — AppKit ends a drag twice, on exit and on end; a browser fires dragleave for the one and nothing for the other, and the drop handler takes the zone down itself",
     "ByteRipperApp/Tools/ToolPanelView.swift#ToolPanelView.dropZoneCaption": "n/a — upstream's read-back for its tests; here the caption is `paneDropTitle`'s own answer, tested where it is decided",
@@ -100,6 +98,7 @@
     "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.view": "n/a — AppKit host of the controls; a tool renders `ToolPatternQueryControls` and asks `toolPatternAttempts`",
     "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
-    "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isPart": "later — the code-analysis client, desktop shell only (G135–G144)"
+    "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isPart": "later — the code-analysis client, desktop shell only (G135–G144)",
+    "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isReadOnly": "later — a tool's controls greyed over a document open read-only (upstream's canWrite); what they write is refused already, applyTransaction (G145)"
   }
 }

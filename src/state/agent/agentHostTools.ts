@@ -70,7 +70,8 @@ export class AgentHostTools {
         'or a part opened over its parent file ("part", with the parent\'s id, the bytes of the ' +
         "parent it came from, and `decoded` — what the part's bytes are to those: `LZMA`, `XOR 77`, " +
         "`Read-only`…, absent for a plain copy — and `keeps_offsets`, whether byte n of the part is " +
-        "byte n of the source). A part is read, searched and analysed by every tool as a file of its " +
+        'byte n of the source; a "part" with no parent is a module whose code was opened from the analysis ' +
+        "server's catalogue). A part is read, searched and analysed by every tool as a file of its " +
         "own, from address 0, in its decoded form, and its tool panel is its own. The document the " +
         "reader is in is marked `focused`. Ids last as long as the file stays open.",
       run: async () => jsonAnswer(this.documents()),
@@ -95,7 +96,7 @@ export class AgentHostTools {
       if (place.isOnScreen) {
         entry.tab = 1;
         entry.unsaved_edits = place.document.isDirty;
-        entry.read_only = false;
+        entry.read_only = place.state?.readOnly === true;
       }
       const origin = place.state?.origin;
       if (origin !== undefined) {

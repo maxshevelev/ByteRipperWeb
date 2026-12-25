@@ -18,7 +18,12 @@ import {
   presentBlocking,
 } from "@/state/operationStore";
 import { applyDocumentTransaction, applyTransaction } from "@/state/toolEdits";
-import { linkedElsewhere, parentLinkHost, tellEdited } from "@/state/workspace/parentLinks";
+import {
+  describedSession,
+  linkedElsewhere,
+  parentLinkHost,
+  tellEdited,
+} from "@/state/workspace/parentLinks";
 import {
   askAlertChoice,
   type PaneId,
@@ -115,7 +120,7 @@ async function updateInParentNow(
   const asked = parentAsAsked(origin);
   if (!(await origin.hasChanges(slot.document))) return { kind: "nothing" };
 
-  const plan = await origin.planUpdate(slot.document);
+  const plan = await origin.planUpdate(slot.document, readOnlyElsewhere(origin));
   if (plan.kind === "refused") {
     reportAlert(plan.refusal.title.text, plan.refusal.messageText.text, "problem");
     return { kind: "refused" };
@@ -329,6 +334,10 @@ async function landUpdate(
   return { kind: "landed" };
 }
 
+/** Whether the window that shows the parent, another than this one, says it is read-only. */
+const readOnlyElsewhere = (origin: DocumentOrigin): boolean =>
+  origin.parent === undefined && describedSession(origin.parentSession)?.readOnly === true;
+
 /**
  * What the parent's Edit menu offers to undo after an update: in the app's language even when an
  * agent asked for the update in English.
@@ -369,7 +378,6 @@ export type QuietUpdateOutcome =
  * asks.
  *
  * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.updateInParentQuietly
- * @upstream-differs no read-only parent to refuse: a page edits every document it holds in memory
  */
 export function updateInParentQuietly(
   pane: PaneId,
@@ -400,7 +408,7 @@ async function updateInParentQuietlyNow(
   // upstream's, which reads its generation with nothing between it and the plan.
   const asked = parentAsAsked(origin);
   if (!(await origin.hasChanges(slot.document))) return { kind: "unchanged" };
-  const plan = await origin.planUpdate(slot.document);
+  const plan = await origin.planUpdate(slot.document, readOnlyElsewhere(origin));
   if (plan.kind === "refused") return { kind: "refused", refusal: plan.refusal };
   const parent = origin.parentView;
   if (parent === undefined || asked === undefined || parent !== asked.document) {

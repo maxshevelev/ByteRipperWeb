@@ -111,7 +111,6 @@
     "Packages/ByteRipperCore/Sources/ByteRipperCore/ClipboardCodec.swift#ClipboardCodec.data": "n/a — raw bytes on NSPasteboard; the web clipboard carries text",
     "Packages/ByteRipperCore/Sources/ByteRipperCore/SegmentWriter.swift#SegmentWriter.Part.init": "n/a — an object literal; there is nothing to construct",
     "Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.identity": "n/a — FileIdentity is inode-based; a browser cannot tell two handles to one file apart",
-    "Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.readOnly": "n/a — a browser save gets permission or asks for it; there is no read-only original to redirect to Save As",
     "Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.url": "n/a — a document has no URL; the pane keeps its File and handle (workspaceStore)",
     "Packages/ByteRipperCore/Sources/ByteRipperCore/EditOverlayStorage.swift#EditOverlayStorage.originalURL": "n/a — the base storage is the original; there is no URL",
     "Packages/ByteRipperCore/Sources/ByteRipperCore/FileIdentity.swift#*": "n/a — identity by inode and volume; a browser cannot see either (notApplicable DocumentArbitration)",

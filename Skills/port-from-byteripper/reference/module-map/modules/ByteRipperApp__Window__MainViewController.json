@@ -161,7 +161,6 @@
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeScreen": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.codeScreenView": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapVisibleBeforeCode": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Window/MainViewController.swift#MainViewController.catalogueDocument": "later — the Analysis Server tab, after stage 10 (G145)",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.isCatalogueCode": "later — the Analysis Server tab, after stage 10 (G145)",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.dialogs": "n/a — a lazy object of the window's; the web's dialogs are functions and components",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.menus": "n/a — a lazy object of the window's; the web's menus are paneMenus.ts functions",

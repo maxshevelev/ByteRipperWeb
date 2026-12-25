@@ -1781,7 +1781,6 @@
     "ByteRipperTests/ToolEditTests.swift#ToolEditTests.testTypingLeavesTheUndoItemUnnamed": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/ToolEditTests.swift#ToolEditTests.testAWritePastTheEndIsRefusedWithoutTouchingTheFile": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/ToolEditTests.swift#ToolEditTests.testATransactionThatWritesOverItselfIsRefused": "later — an app flow test; the port has no component or end-to-end test for it yet",
-    "ByteRipperTests/ToolEditTests.swift#ToolEditTests.testAReadOnlyFileRefusesTheTransaction": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/ToolEditTests.swift#ToolEditTests.testTheDumpAndTheStatusFollowTheWrite": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/ToolEditTests.swift#ToolEditTests.testTheSessionHearsAboutItsOwnWrite": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/ToolFileTests.swift#ToolFileTests.files": "n/a — test scaffolding",
@@ -1958,7 +1957,6 @@
     "ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.bytes": "n/a — test scaffolding",
     "ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.menuItem": "n/a — test scaffolding",
     "ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.contextItem": "n/a — test scaffolding",
-    "ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.testAReadOnlyDestinationIsRefused": "n/a — a page edits every document it holds in memory; no destination is read-only",
     "ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.testTheEditMenuOffersItOnOptionCommandC": "n/a — no ⌥⌘C: every browser on a Mac keeps the chord for its developer tools",
     "ByteRipperTests/ToolsMenuTests.swift#ToolsMenuTests.makeController": "n/a — test scaffolding",
     "ByteRipperTests/ToolsMenuTests.swift#ToolsMenuTests.item": "n/a — test scaffolding",
@@ -2358,6 +2356,7 @@
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testNewTabSitsInTheFileMenuUnderCommandT": "later — an app flow test: the shell's File menu is built in Toolbar.tsx, which no test renders (G24)",
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testATabIsLabelledByItsWindowsTitle": "n/a — the desktop shell's: desktop/test/tabs.test.cjs (a tab is labelled by its page's title, shown or not)",
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testNewTabAsksTheWindowItCameFrom": "n/a — the desktop shell's: desktop/test/windows.test.cjs (New Tab makes its tab in the window it was chosen in)",
-    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testTheTabBarsPlusButtonReachesTheWindowController": "n/a — the desktop shell's: desktop/test/tabs.test.cjs (the strip's + asks its own window for a tab)"
+    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testTheTabBarsPlusButtonReachesTheWindowController": "n/a — the desktop shell's: desktop/test/tabs.test.cjs (the strip's + asks its own window for a tab)",
+    "ByteRipperTests/AnalysisServerSessionTests.swift#AnalysisServerSessionTests.testTheClosedAnalysisServerTabIsNoTabToAnAgent": "n/a — the desktop shell's: a closed tab's page is destroyed, and the service forgets its runner (`desktop/agent.cjs`, `forget`; desktop/test/agent.test.cjs)"
   }
 }

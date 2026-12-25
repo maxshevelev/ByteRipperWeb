@@ -167,12 +167,22 @@ export interface PaneState {
    */
   readonly code?: PanelCode | undefined;
   /**
-   * A module opened from the analysis server's catalogue, with no dump behind it: the pane says it
-   * is read-only, which its bytes are, whatever is typed over them. Its marks are its own.
+   * The document was opened read-only: the pane says so, whatever is typed over its bytes, and a
+   * tool, an agent or another pane writes nothing into it. Saved somewhere, it no longer is.
+   *
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.isReadOnly
+   * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.readOnly
+   * @upstream-differs the pane's, where upstream's document says it: only a module of the analysis
+   *   server's catalogue is opened read-only here
+   */
+  readonly readOnly?: true | undefined;
+  /**
+   * A module opened from the analysis server's catalogue, with no dump behind it, or a copy of
+   * one. A panel's marks are then its own; a tab that holds nothing else is not kept for the
+   * session (`isCatalogueCode`).
    *
    * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.fromCatalogue
-   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.isReadOnly
-   * @upstream-differs one flag for both: only such a module is opened read-only
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.catalogueDocument
    */
   readonly fromCatalogue?: true | undefined;
 }
@@ -1101,6 +1111,8 @@ export async function savePane(pane: PaneId, as = false): Promise<SaveOutcome> {
       saved: savedStorageFor(outcome.file),
       untitled: false,
       writable: outcome.file.handle !== undefined,
+      // Its bytes have a file of their own to go to.
+      readOnly: undefined,
       // An image a join made is a file on disk now.
       joined: undefined,
     })
@@ -1394,7 +1406,7 @@ export function openPart(
         untitled: true,
         writable: false,
         origin,
-        ...(fromCatalogue ? { fromCatalogue: true as const } : {}),
+        ...(fromCatalogue ? { readOnly: true as const, fromCatalogue: true as const } : {}),
       },
     },
     dock: opened.dock,

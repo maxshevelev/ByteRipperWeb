@@ -29,7 +29,6 @@
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelClickViews.swift#ToolPanelOutlineView.keyDown": "n/a — a key moves over the rows in state, which are already where they will be",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelClickViews.swift#ToolPanelOutlineView.setFrameSize": "n/a — the list keeps its fading rows in its height (exitingExtent)",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolOutlineMotionTests.swift#ToolOutlineMotionTests.*": "n/a — tests of the queue of changes and the held key, which the web does not need (see ToolOutlineMotion*)",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.isReadOnly": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.caret": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.selection": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift#ToolModule.preferredPanelWidth": "n/a — one panel width for every tool (toolController.ts)",
@@ -87,7 +86,6 @@
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolDetailPaneTests.swift#ToolDetailPaneTests.*": "later — the card, its corner buttons and the pane it folds are components, which the port has no component test for (the state is unit-tested in `largeDetailStore.test.ts`)",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift#SeamTests.testStartingASessionPublishesItsMapThroughTheHost": "later — a session is a React component, which the port has no component test for (G24)",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift#SeamTests.testASessionReportsAConfirmationThroughTheHost": "later — a session is a React component, which the port has no component test for (G24)",
-    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift#SeamTests.testAReadOnlyFileRefusesTheWholeTransaction": "n/a — a page opens no file read-only: a file it may not write is saved as a download",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift#SeamTests.testASnapshotDoesNotMoveWhenTheContentDoes": "n/a — what a parse reads is a Blob, which does not move: a dirty document is materialised into a new one (`currentContent`)",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/SeamTests.swift#SeamTests.testTheReaderRefusesAReadPastTheEnd": "n/a — there is no ToolContentReader: the worker reads the pane's Blob (BlobByteSource)",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.applyFont": "n/a — the protocol of an AppKit view a tool hosts; ToolContext.patternQuery hands a tool the React controls and `toolPatternAttempts`",
@@ -129,7 +127,8 @@
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.draw": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.font": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelInfoButton.followZoom": "later — the Analysis Server tab, after stage 10 (G145): a reused AppKit row's (i) painted again at the zoom, which came with the tab's following View ▸ Zoom (f691ff6d); the web's rows are drawn afresh",
-    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAReusedRowsInfoFollowsTheZoom": "n/a — the tool panels have no zoom: their type sizes are CSS (ToolPanelFont is not applicable), and the (i) is a fixed size"
+    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAReusedRowsInfoFollowsTheZoom": "n/a — the tool panels have no zoom: their type sizes are CSS (ToolPanelFont is not applicable), and the (i) is a fixed size",
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.isReadOnly": "later — a tool's controls greyed over a document open read-only (upstream's canWrite); what they write is refused already, applyTransaction (G145)"
   },
   "files": {
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift": "src/tools/toolModule.ts",

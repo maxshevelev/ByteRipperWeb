@@ -121,6 +121,39 @@ describe("two updates of the same part asked at once", () => {
   });
 });
 
+describe("a parent open read-only", () => {
+  // @upstream ByteRipperTests/AgentEditToolsTests.swift#AgentEditToolsTests.testAReadOnlyParentIsRefused
+  it("is not written into: the update says it is read-only", async () => {
+    const codec = new GatedCopy();
+    codec.release();
+    const part = await editedPart(codec);
+    workspaceStore.update((state) =>
+      state.panes.a === undefined
+        ? state
+        : { ...state, panes: { ...state.panes, a: { ...state.panes.a, readOnly: true } } }
+    );
+    const outcome = await updateInParentQuietly(part, false);
+    if (outcome.kind !== "refused") throw new Error(outcome.kind);
+    expect(outcome.refusal.title.text).toBe("“bios.bin” is read-only");
+    expect(outcome.refusal.messageText.text).toBe(
+      "Its bytes cannot be changed, so “zone” cannot be put back into it."
+    );
+    expect(codec.asked).toBe(0);
+    expect(await parentBytes(0x10, 0x12)).toEqual([0x10, 0x11]);
+  });
+
+  it("is refused as well where another window shows it", async () => {
+    const codec = new GatedCopy();
+    codec.release();
+    const part = await editedPart(codec);
+    const origin = paneState(part)?.origin;
+    const child = paneState(part)?.document;
+    if (origin === undefined || child === undefined) throw new Error("no part");
+    expect((await origin.planUpdate(child, true)).kind).toBe("refused");
+    expect((await origin.planUpdate(child, false)).kind).not.toBe("refused");
+  });
+});
+
 describe("a parent that changes while the update is worked out", () => {
   it("is not written over: the update says so, and nothing lands", async () => {
     const codec = new GatedCopy();

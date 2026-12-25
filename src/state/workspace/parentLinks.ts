@@ -82,6 +82,8 @@ export interface SessionDescription {
   readonly session: SessionId;
   /** The file on disk it holds whole; nothing for a part or a document never saved. */
   readonly file?: FileIdentity | undefined;
+  /** It is open read-only: a part of it is not put back into it. */
+  readonly readOnly?: true | undefined;
   readonly part?:
     | {
         readonly parent: SessionId;

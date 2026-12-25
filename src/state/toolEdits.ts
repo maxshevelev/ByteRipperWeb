@@ -32,6 +32,8 @@ export async function applyTransaction(
 
   const slot = paneState(pane);
   if (slot === undefined) return L("That pane has no file open.");
+  // @upstream ByteRipperApp/Tools/PaneToolHost.swift#ToolHostError.readOnly
+  if (slot.readOnly === true) return L("This file is open read-only.");
   const problem = await applyDocumentTransaction(slot.document, checked.transaction);
   if (problem !== undefined) return problem;
   // Told as a typed byte is: the comparison, the search, the map and the cuts

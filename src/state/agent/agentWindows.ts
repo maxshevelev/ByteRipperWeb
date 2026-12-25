@@ -3,6 +3,7 @@ import type { RunnerCall, Runner as ServiceRunner } from "@/core/agent/agentHost
 import { AgentCancelled, AgentToolError, CancelSource } from "@/core/agent/agentTool";
 import type { Json } from "@/core/agent/json";
 import { type AgentServiceBridge, agentBridge } from "@/platform/desktop/agentBridge";
+import { tabHoldsFiles } from "@/platform/desktop/desktopWindows";
 import { fileIdentityOf } from "@/state/agent/agentAnnotationStore";
 import {
   type AgentPlace,
@@ -83,20 +84,31 @@ const running = new Map<number, CancelSource>();
 let focusedAt = 0;
 let lastRunner = "";
 
+/**
+ * Whether the reader can be in this window: a dump's window always; the Analysis Server's tab,
+ * whose panels lie over the catalogue, only while one of them is up.
+ *
+ * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.focused
+ */
+export function holdsReader(): boolean {
+  return tabHoldsFiles() || agentService.desk.focused() !== undefined;
+}
+
 function sendRunner(always: boolean): void {
   const places = agentService.desk.places();
   const runner: Runner = {
     ids: places.map((place) => place.id),
     focusedAt,
+    holdsReader: holdsReader(),
     documents: places.map(describe),
   };
   const text = JSON.stringify(runner);
   if (!always && text === lastRunner) return;
   lastRunner = text;
   post({ type: "runner", from: me, runner });
-  // The service hears which documents are here and when the window was in front: what it sends a
-  // call here by.
-  agentBridge()?.service?.runner({ ids: runner.ids, focusedAt });
+  // The service hears which documents are here, when the window was in front, and whether the
+  // reader can be in it: what it sends a call here by.
+  agentBridge()?.service?.runner({ ids: runner.ids, focusedAt, holdsReader: runner.holdsReader });
 }
 
 /** A call the service sent this window, run against its documents, and answered. */
@@ -256,12 +268,30 @@ function describe(place: AgentPlace): ElsewhereDocument {
   };
 }
 
-/** The windows of the workspace, this one among them, the one in front first. */
-function tabs(): string[] {
-  return [[me, focusedAt] as const, ...[...others].map(([id, one]) => [id, one.focusedAt] as const)]
+/**
+ * The windows of the workspace that hold a document on screen, this one (`own`) among them, the
+ * one in front first: the tabs a document's `tab` counts, as upstream counts only the tabs with a
+ * document. This one is asked only for a document of its own on screen, and is always among them.
+ *
+ * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.labelled
+ */
+export function windowTabs(
+  own: { readonly id: string; readonly focusedAt: number },
+  others: Iterable<readonly [string, Runner]>
+): string[] {
+  const onScreen = (one: Runner) =>
+    (one.documents ?? []).some((document) => document.slot !== "background");
+  return [
+    [own.id, own.focusedAt] as const,
+    ...[...others]
+      .filter(([, one]) => onScreen(one))
+      .map(([id, one]) => [id, one.focusedAt] as const),
+  ]
     .sort(([, one], [, other]) => other - one)
     .map(([id]) => id);
 }
+
+const tabs = (): string[] => windowTabs({ id: me, focusedAt }, others);
 
 /**
  * The other windows, as this window's desk asks them (D7d).

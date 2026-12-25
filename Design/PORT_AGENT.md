@@ -104,5 +104,7 @@ Each ends with the checks green and a commit.
   the Tools page of the Agent window over `AgentService.catalogue()` with each tool's use. The
   keyboard follows the Agent window's page and the tool panel that is picked
   (`src/ui/shell/activateTool.ts`); `MaskedSearch` anchors on a byte that is neither 0x00 nor 0xFF.
-  Different here: `copy_to_other_pane` has no read-only destination to refuse, and the arrow keys
-  walk a page's rows by a handler of the window, a React table having none of its own.
+  Different here: the arrow keys walk a page's rows by a handler of the window, a React table
+  having none of its own. `copy_to_other_pane`, `write` and the module edits refuse a document open
+  read-only, as upstream's do: here that is a module opened from the analysis server's catalogue
+  (`PaneState.readOnly`, 11h).

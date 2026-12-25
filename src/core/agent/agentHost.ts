@@ -465,7 +465,18 @@ const isStillRunning = (record: AgentCallRecord): boolean => record.outcome.kind
 export interface Runner {
   readonly ids: readonly string[];
   readonly focusedAt: number;
+  /**
+   * Whether the window is one the reader can be in: a dump's window always, the Analysis Server's
+   * tab only while one of its panels is up. One that is not is passed over for the window behind
+   * it, as the one in front; absent, it is one.
+   *
+   * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.focused
+   */
+  readonly holdsReader?: boolean | undefined;
 }
+
+/** Whether `runner` may be the window in front (`Runner.holdsReader`). */
+const holdsReader = (runner: Runner): boolean => runner.holdsReader !== false;
 
 /** A call sent to the window that is to run it. */
 export interface RunnerCall {
@@ -545,7 +556,11 @@ export class AgentRouter {
       leaving.said = said;
       return;
     }
-    this.runners.set(runner, { ids: [...said.ids], focusedAt: said.focusedAt });
+    this.runners.set(runner, {
+      ids: [...said.ids],
+      focusedAt: said.focusedAt,
+      ...(said.holdsReader === undefined ? {} : { holdsReader: said.holdsReader === true }),
+    });
   }
 
   /**
@@ -578,7 +593,15 @@ export class AgentRouter {
     }
   }
 
-  /** The windows of the workspace, the one in front first. */
+  /**
+   * The windows of the workspace, the one in front first: the order an agent is told about them
+   * in. The Analysis Server's tab is among them while it is open; closed, its page is gone, and
+   * its runner with it (`gone`).
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.tabsFrontmostFirst
+   * @upstream-differs each window says when it was last in front, where upstream reads the windows'
+   * order on screen
+   */
   frontToBack(): [string, Runner][] {
     return [...this.runners.entries()].sort(
       ([, one], [, other]) => other.focusedAt - one.focusedAt
@@ -591,7 +614,12 @@ export class AgentRouter {
       const answers = await Promise.all(
         windows.map(([runner]) => this.runIn(runner, "documents", call).catch(() => undefined))
       );
-      return jsonAnswer({ documents: documentsFrontToBack(answers) });
+      return jsonAnswer({
+        documents: documentsFrontToBack(
+          answers,
+          windows.map(([, runner]) => holdsReader(runner))
+        ),
+      });
     }
     return this.runIn(windowToRun(windows, call.arguments), tool, call);
   }
@@ -696,14 +724,21 @@ export class AgentRouter {
 }
 
 /**
- * The window a call is run in: the one holding the documents it names, or the one in front.
- * Two documents in two windows are refused: a comparison is made within one window.
+ * The window a call is run in: the one holding the documents it names, or the one in front — the
+ * first the reader can be in: the Analysis Server's tab with no panel up holds no document to be
+ * in, and is passed over for the window behind it (`Runner.holdsReader`). Two documents in two
+ * windows are refused: a comparison is made within one window.
+ *
+ * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.focused
+ * @upstream-differs the window, not the document: the window found runs the call and finds the
+ * document there
  */
 export function windowToRun(
   windows: readonly (readonly [string, Runner])[],
   args: AgentArguments
 ): string {
-  const front = windows[0];
+  // None the reader can be in: the first is asked, and answers that nothing is open.
+  const front = windows.find(([, runner]) => holdsReader(runner)) ?? windows[0];
   if (front === undefined) throw new AgentToolError("No window of ByteRipper is open.");
   const named = ["document", "against"].flatMap((name) => {
     const id = args.get(name);
@@ -721,22 +756,31 @@ export function windowToRun(
 }
 
 /**
- * Every window's `documents`, front to back: each window a tab of its own, numbered from the
- * front, and the front one's focus the focus.
+ * Every window's `documents`, front to back: each window holding a document on screen a tab of
+ * its own, numbered from the front, and the focus that of the first window the reader can be in
+ * (`holdsReader`, by the same index; absent, every window is one).
  *
  * @upstream ByteRipperApp/Agent/AgentHostTools.swift#AgentHostTools.documents
  * @upstream-differs each window answers for its own documents, and the answers are put together
  */
-export function documentsFrontToBack(answers: readonly (AgentAnswer | undefined)[]): Json[] {
+export function documentsFrontToBack(
+  answers: readonly (AgentAnswer | undefined)[],
+  holdsReader: readonly boolean[] = []
+): Json[] {
   const documents: Json[] = [];
+  const reader = answers.findIndex((_, index) => holdsReader[index] !== false);
+  let tabs = 0;
   answers.forEach((answer, index) => {
     if (answer?.kind !== "json") return;
     const listed = (answer.value as { documents?: unknown }).documents;
     if (!Array.isArray(listed)) return;
-    for (const entry of listed as { [key: string]: Json }[]) {
+    const entries = listed as { [key: string]: Json }[];
+    // A tab is counted as it is first met: one that lists nothing on screen has no number.
+    const tab = entries.some((entry) => entry.tab !== undefined) ? ++tabs : undefined;
+    for (const entry of entries) {
       const one: { [key: string]: Json } = { ...entry };
-      if (one.tab !== undefined) one.tab = index + 1;
-      if (index > 0) delete one.focused;
+      if (one.tab !== undefined && tab !== undefined) one.tab = tab;
+      if (index !== reader) delete one.focused;
       documents.push(one);
     }
   });

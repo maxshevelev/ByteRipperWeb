@@ -10,7 +10,7 @@ import {
 import { AgentCancelled, AgentToolError, jsonAnswer } from "@/core/agent/agentTool";
 import type { AgentServiceBridge } from "@/platform/desktop/agentBridge";
 import { AgentDesk } from "@/state/agent/agentDesk";
-import { runCall } from "@/state/agent/agentWindows";
+import { runCall, windowTabs } from "@/state/agent/agentWindows";
 import { openEmptyInPane, workspaceStore } from "@/state/workspaceStore";
 
 const windows: [string, Runner][] = [
@@ -37,6 +37,18 @@ describe("the window a call is run in (D7d)", () => {
     ).toThrow(AgentToolError);
   });
 
+  // 11h: the Analysis Server's tab with no panel up holds no document the reader is in.
+  it("passes over a window the reader is not in, as the one in front", () => {
+    const behindServer: [string, Runner][] = [
+      ["server", { ids: [], focusedAt: 30, holdsReader: false }],
+      ...windows,
+    ];
+    expect(windowToRun(behindServer, new AgentArguments({}))).toBe("front");
+    expect(windowToRun(behindServer, new AgentArguments({ document: "d2" }))).toBe("behind");
+    // With no other, it is asked, and answers that nothing is open.
+    expect(windowToRun(behindServer.slice(0, 1), new AgentArguments({}))).toBe("server");
+  });
+
   it("refuses when no window of the workspace is open", () => {
     expect(() => windowToRun([], new AgentArguments({}))).toThrow(AgentToolError);
   });
@@ -54,10 +66,30 @@ describe("every window's documents put together", () => {
       undefined,
       jsonAnswer({ documents: [{ id: "d2", tab: 1, focused: true }] }),
     ]);
+    // A window that answered nothing is no tab: the tabs are counted as upstream counts them.
     expect(listed).toEqual([
       { id: "d1", tab: 1, focused: true },
       { id: "d4", slot: "background" },
-      { id: "d2", tab: 3 },
+      { id: "d2", tab: 2 },
+    ]);
+  });
+
+  // 11h: with no panel up the Analysis Server's tab holds no document; the dump is tab 1, and the
+  // reader is in it.
+  it("numbers no tab with nothing on screen, and takes the focus of the first the reader can be in", () => {
+    const listed = documentsFrontToBack(
+      [
+        jsonAnswer({ documents: [] }),
+        jsonAnswer({ documents: [{ id: "d4", slot: "background" }] }),
+        jsonAnswer({ documents: [{ id: "d1", slot: "A", tab: 1, focused: true }] }),
+        jsonAnswer({ documents: [{ id: "d2", slot: "A", tab: 1, focused: true }] }),
+      ],
+      [false, true, true, true]
+    );
+    expect(listed).toEqual([
+      { id: "d4", slot: "background" },
+      { id: "d1", slot: "A", tab: 1 },
+      { id: "d2", slot: "A", tab: 2 },
     ]);
   });
 });
@@ -70,6 +102,46 @@ describe("documents of the same name in two windows (D7d)", () => {
     desk.others = {
       documents: () => [{ document: { id: "d9", name: "bios.bin", slot: "A" }, tab: 1 }],
       tab: () => 2,
+      ask: async () => null,
+    };
+    expect(desk.placeOf("a")?.label).toBe("bios.bin, tab 2");
+    desk.others = undefined;
+    expect(desk.placeOf("a")?.label).toBe("bios.bin");
+    workspaceStore.update((state) => ({ ...state, panes: { a: undefined, b: undefined } }));
+  });
+
+  // 11h: a window with nothing on screen — the Analysis Server's tab with no panel, a window
+  // holding background files alone — is no tab, and the tabs behind it count on without it.
+  it("count only the windows with a document on screen", () => {
+    const others: [
+      string,
+      Runner & { documents: { id: string; name: string; slot: "A" | "part" | "background" }[] },
+    ][] = [
+      ["server", { ids: [], focusedAt: 40, documents: [] }],
+      [
+        "background",
+        {
+          ids: ["d7"],
+          focusedAt: 30,
+          documents: [{ id: "d7", name: "x.bin", slot: "background" }],
+        },
+      ],
+      [
+        "dump",
+        { ids: ["d9"], focusedAt: 20, documents: [{ id: "d9", name: "bios.bin", slot: "A" }] },
+      ],
+      [
+        "panels",
+        { ids: ["d8"], focusedAt: 5, documents: [{ id: "d8", name: "CpuPei", slot: "part" }] },
+      ],
+    ];
+    const order = windowTabs({ id: "me", focusedAt: 10 }, others);
+    expect(order).toEqual(["dump", "me", "panels"]);
+    openEmptyInPane("a", "bios.bin");
+    const desk = new AgentDesk();
+    desk.others = {
+      documents: () => [{ document: { id: "d9", name: "bios.bin", slot: "A" }, tab: 1 }],
+      tab: () => order.indexOf("me") + 1,
       ask: async () => null,
     };
     expect(desk.placeOf("a")?.label).toBe("bios.bin, tab 2");
@@ -121,6 +193,39 @@ describe("a call the router has sent (D7d)", () => {
     });
     router.gone("front");
     await expect(answer).rejects.toBeInstanceOf(AgentToolError);
+  });
+});
+
+// 11h over 11f's going: the Analysis Server's tab told to go, which then stays, is what it last
+// said — the reader not in it while no panel is up, in it once one is.
+describe("a window told to go that stays (11h)", () => {
+  const unnamed = (router: AgentRouter) =>
+    void router
+      .route("bytes", {
+        tool: "bytes",
+        arguments: new AgentArguments({}),
+        progress: () => undefined,
+        signal: { aborted: false },
+      })
+      .catch(() => undefined);
+
+  it("keeps whether the reader can be in it", () => {
+    const sent: string[] = [];
+    const router = new AgentRouter({
+      call: (runner) => sent.push(runner),
+      cancel: () => undefined,
+    });
+    router.said("dump", { ids: ["d1"], focusedAt: 10 });
+    router.said("server", { ids: ["d2"], focusedAt: 30, holdsReader: true });
+    router.leaves("server");
+    // What it says while going is kept for when it stays: its panel folded meanwhile.
+    router.said("server", { ids: ["d2"], focusedAt: 30, holdsReader: false });
+    router.stays("server");
+    unnamed(router);
+    expect(sent).toEqual(["dump"]);
+    router.said("server", { ids: ["d2"], focusedAt: 30, holdsReader: true });
+    unnamed(router);
+    expect(sent).toEqual(["dump", "server"]);
   });
 });
 

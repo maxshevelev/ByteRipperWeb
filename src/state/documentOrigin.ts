@@ -537,9 +537,11 @@ export class DocumentOrigin {
    * What Update in Parent would do with the part's bytes (§3, §4): hand them to
    * the codec, or a refusal that says why there is nothing to hand them to.
    *
+   * `readOnlyElsewhere`: the parent, shown by another window, is read-only there.
+   *
    * @upstream ByteRipperApp/Documents/DocumentOrigin.swift#DocumentOrigin.planUpdate
    */
-  async planUpdate(child: SessionView): Promise<OriginUpdate> {
+  async planUpdate(child: SessionView, readOnlyElsewhere = false): Promise<OriginUpdate> {
     const state = await this.state();
     if (this.parentView === undefined || state === "parentClosed") {
       return {
@@ -549,6 +551,19 @@ export class DocumentOrigin {
           LocalizedText.of(
             "“%1$@” is no longer open, so there is nothing to put “%2$@” back into.",
             this.parentName,
+            this.partName
+          )
+        ),
+      };
+    }
+    const pane = this.parent;
+    if (readOnlyElsewhere || (pane !== undefined && paneState(pane)?.readOnly === true)) {
+      return {
+        kind: "refused",
+        refusal: new PartRefusal(
+          LocalizedText.of("“%1$@” is read-only", this.parentName),
+          LocalizedText.of(
+            "Its bytes cannot be changed, so “%1$@” cannot be put back into it.",
             this.partName
           )
         ),

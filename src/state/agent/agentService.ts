@@ -303,15 +303,17 @@ export class AgentService {
 
   /**
    * Where this page stands to the service (D7d). In the desktop shell the service is the main
-   * process's: a window of the workspace runs the calls it is sent against its own documents, and
-   * one of the app's own pages — the Agent tab, the annotations, the help — only shows what the
-   * service says. A page outside the shell, a test's, is all of it at once.
+   * process's: a window of the workspace runs the calls it is sent against its own documents — the
+   * Analysis Server's tab among them, against the modules opened from the catalogue in its dock
+   * (11h) — and one of the app's own pages — the Agent tab, the annotations, the help — only shows
+   * what the service says. A page outside the shell, a test's, is all of it at once.
    *
    * @web-only upstream's service and documents are in one process
    */
   get role(): "runner" | "view" | "whole" {
     if (this.bridge?.service === undefined) return "whole";
-    return ownWindowKind() === undefined ? "runner" : "view";
+    const own = ownWindowKind();
+    return own === undefined || own === "analysisServer" ? "runner" : "view";
   }
 
   /**

@@ -152,7 +152,6 @@
     "ByteRipperApp/Agent/AgentToolsPage.swift#AgentToolsPage.row": "n/a — React components (`AgentToolsPage`): the row of a tool is its element; a test hook of the AppKit page",
     "ByteRipperApp/Agent/AgentToolsPage.swift#AgentToolsPage.stats": "n/a — the page is handed the service's stats as a prop",
     "ByteRipperTests/AgentEditToolsTests.swift#AgentEditToolsTests.testACopyNamesThePartOfTheFirmwareItCovers": "n/a — the range is placed by the locators, which ask the firmware worker, which a unit test does not have; checked in a real page",
-    "ByteRipperTests/AgentEditToolsTests.swift#AgentEditToolsTests.testAFileOpenedReadOnlyIsNeverChanged": "n/a — the web edition has no file opened read-only",
     "ByteRipperTests/AgentServiceTests.swift#AgentServiceTests.testAClientReachesTheServiceThroughTheSocket": "n/a — the socket is the desktop shell's: `desktop/test/agent.test.cjs` sends a line through the real endpoint and relay and back, outside `src/`, which the anchor check reads; the page's half is the in-memory connection every agent test drives",
     "ByteRipperTests/AgentServiceTests.swift#AgentServiceTests.testTheMenuBarMarkFillsWhenAnAgentConnects": "n/a — the web edition has no menu bar extra: the toolbar button's and the dock pill's glyph is filled from the store's connection count (`AgentGlyph`), and that count is `testASilentConnectionIsNotCountedAsAnAgent`",
     "ByteRipperTests/AgentUITests.swift#AgentUITests.testTheKeyboardIsOnThePagesList": "later — an app flow test (G24): the keyboard on a page's list is the mounted window's",
@@ -187,7 +186,6 @@
     "ByteRipperApp/Agent/AgentService.swift#AgentService.label": "n/a — folded into `labelling`, which reads the place's label itself",
     "ByteRipperTests/AgentModuleToolsTests.swift#AgentModuleToolsTests.testANodeLinkIsOursOnlyWithAFileAndANodeID": "n/a — tests AgentNodeURLs",
     "ByteRipperTests/AgentModuleToolsTests.swift#AgentModuleToolsTests.testOpeningANodeLinkChoosesTheNodeInThePanel": "n/a — tests AgentService.openNode",
-    "ByteRipperTests/AgentEditToolsTests.swift#AgentEditToolsTests.testAReadOnlyParentIsRefused": "n/a — a page edits every document it holds in memory: there is no read-only parent to refuse",
     "ByteRipperApp/Agent/AgentAnnotationCards.swift#AnnotationRemoveBadge.click": "n/a — AppKit's NSButton plumbing: the badge is a React button, its hue a CSS custom property of the card, its size the CSS box",
     "ByteRipperApp/Agent/AgentAnnotationCards.swift#AnnotationRemoveBadge.hue": "n/a — AppKit's NSButton plumbing: the badge is a React button, its hue a CSS custom property of the card, its size the CSS box",
     "ByteRipperApp/Agent/AgentAnnotationCards.swift#AnnotationRemoveBadge.init": "n/a — AppKit's NSButton plumbing: the badge is a React button, its hue a CSS custom property of the card, its size the CSS box",
@@ -267,6 +265,6 @@
     "ByteRipperApp/Agent/AgentService.swift#AgentService.macName": "n/a — made in the main process, desktop/codeAnalysis.cjs (reviewKitMachineName), which the anchor check does not read: the host name up to its first dot (GAPS §2.2)",
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.readHost": "n/a — `AgentDocument`'s, the protocol by which the AgentDocuments package's tools reach a document on both hosts; the web has no server host, and its tools take a place's host from `AgentModuleTools.hostFor`",
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.documents": "n/a — `AgentDocumentSet`'s list for the AgentDocuments package's tools; the web's code tools resolve a document through `AgentDesk.placeNamed`, and `ghidra_create` by a node asks the window that holds it (`GhidraNodeDocuments`)",
-    "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.dumpTab": "n/a — every place is a dump tab's: the web has one kind of tab; a tab with a dock and no dump is G145"
+    "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.dumpTab": "n/a — a place is in the page that runs the call, and its slot says whether it is a dump tab's pane: A and B are, a part is not; the Analysis Server's tab has no panes, and `compare` refuses there (`agentDiffTools.ts`, 11h)"
   }
 }

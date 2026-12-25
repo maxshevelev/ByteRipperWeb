@@ -136,7 +136,9 @@ export class AgentDesk {
 
   /**
    * The document the reader is in: the pane in front — a part's panel when one is up, as every
-   * command aimed at "the active pane" takes it.
+   * command aimed at "the active pane" takes it. The Analysis Server's tab with no panel up has no
+   * document to be in — its panes are never shown, and hold none — and the service passes it over
+   * for the window behind it (`Runner.holdsReader`).
    *
    * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.focused
    */

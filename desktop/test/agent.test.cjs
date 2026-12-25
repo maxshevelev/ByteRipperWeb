@@ -386,6 +386,23 @@ test("a call is run by the window holding its document, and logged by the servic
     );
     assert.equal(called.result.isError ?? false, false);
     assert.deepEqual(JSON.parse(called.result.content[0].text), { ran: "bytes", document: "d2" });
+    // 11h: the Analysis Server's tab, in front with no panel up, is passed over for the window
+    // behind it: a call naming no document is the dump window's.
+    const server = fakePage(4);
+    server.on("sent:agent:call", (call) =>
+      post(server, "agent:answer", call.id, { kind: "json", value: { ran: "server" } })
+    );
+    post(server, "agent:runner", { ids: [], focusedAt: 30, holdsReader: false });
+    const unnamed = await throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "bytes", arguments: {} } },
+      ],
+      4
+    );
+    assert.equal(unnamed.result.isError, true, "the dump window in front of the others ran it");
+    assert.equal(server.sent.includes("agent:call"), false);
     for (let tries = 0; tries < 50 && !viewer.sent.includes("agent:log"); tries++) {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }

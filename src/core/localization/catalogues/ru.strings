@@ -2620,5 +2620,11 @@
 "The module's code could not be read: %1$@" = "Не удалось прочитать код модуля: %1$@";
 "Choose a board, a firmware or a module to see what it is. Double-click a module to open its code." = "Выберите плату, прошивку или модуль, чтобы увидеть сведения о них. Чтобы открыть код модуля, дважды кликните по нему.";
 
+/* M14 11f (G145): what is refused of a document open read-only; copied word for word from upstream. */
+"This file is open read-only." = "Файл открыт только для чтения.";
+"“%1$@” is open read-only, so nothing can be written into it." = "«%1$@» открыт только для чтения, записать в него ничего нельзя.";
+"“%1$@” is read-only" = "«%1$@» доступен только для чтения";
+"Its bytes cannot be changed, so “%1$@” cannot be put back into it." = "Его байты изменить нельзя, поэтому «%1$@» туда не записать.";
+
 /* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
 "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Несохранённое содержимое файла «%2$@» не найдено. Оно относится к вкладке, которая ещё не открыта снова: %1$@.";

@@ -171,8 +171,6 @@ export class AgentEditTools {
 
   /**
    * @upstream ByteRipperApp/Agent/AgentEditTools.swift#AgentEditTools.copyToOtherPane
-   * @upstream-differs no read-only refusal: a page edits every document it holds in memory, so
-   * there is no destination that cannot be written into
    */
   async copyToOtherPane(args: AgentArguments): Promise<Json> {
     const source = this.desk.placeNamed(args.optionalString("document"));
@@ -291,7 +289,6 @@ export class AgentEditTools {
 
   /**
    * @upstream ByteRipperApp/Agent/AgentEditTools.swift#AgentEditTools.updateInParent
-   * @upstream-differs no read-only parent to refuse: a page edits every document it holds in memory
    */
   async updateInParent(args: AgentArguments): Promise<Json> {
     const place = this.desk.placeNamed(args.optionalString("document"));
@@ -399,6 +396,9 @@ export class AgentEditTools {
       );
     }
     place.onScreen();
+    if (place.state?.readOnly === true) {
+      throw new AgentToolError(`${place.named} is open read-only; nothing in it can be changed.`);
+    }
   }
 
   /**

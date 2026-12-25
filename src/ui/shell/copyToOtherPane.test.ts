@@ -207,6 +207,22 @@ describe("the menu over a selection", () => {
     expect(nextUndo("a")?.label).toBe("Copy to Other Pane");
   });
 
+  // @upstream ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.testAReadOnlyDestinationIsRefused
+  it("writes nothing into a file open read-only, and says so", async () => {
+    comparison(filled(0xaa, 16), filled(0x00, 16));
+    workspaceStore.update((state) =>
+      state.panes.b === undefined
+        ? state
+        : { ...state, panes: { ...state.panes, b: { ...state.panes.b, readOnly: true } } }
+    );
+    await select("a", 0, 8);
+    await copySelectionToOtherPane("a");
+    const alert = workspaceStore.getSnapshot().alert;
+    expect(alert?.title).toBe("Copy to Other Pane");
+    expect(alert?.message).toBe("“b.bin” is open read-only, so nothing can be written into it.");
+    expect(await bytes("b")).toEqual([...filled(0x00, 16)]);
+  });
+
   // @upstream ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.testASingleFilesMenuDoesNotOfferIt
   it("does not offer it with one file", async () => {
     open("a", filled(0xaa, 16));

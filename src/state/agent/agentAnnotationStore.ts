@@ -202,6 +202,7 @@ parentLinkHost.describe = (): SessionDescription[] => {
       {
         session: state.document.id,
         ...(file === undefined ? {} : { file }),
+        ...(state.readOnly === true ? { readOnly: true as const } : {}),
         ...(origin === undefined || origin.parentView === undefined
           ? {}
           : {

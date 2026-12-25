@@ -1724,20 +1724,16 @@ export function AppShell({
   }, [revealIn, openInNewWindow]);
 
   // The agent service reads its switches and opens its endpoint if it was on, where there is a shell
-  // to serve through.
+  // to serve through. The Analysis Server's tab runs the calls on its panels as a window of the
+  // workspace runs them on its files (11h).
   useEffect(() => {
-    if (tab !== undefined) {
-      // One of the app's own pages only shows what the service says (`agentService.role`).
-      agentService.follow(false);
-      return;
-    }
     if (agentService.isAvailable) {
       void agentService.start();
-      // The desktop shell's service runs in the Agent window's page, and its calls on this
-      // window's documents are run here (D7d).
+      // The desktop shell's service runs in its main process, and its calls on this window's
+      // documents are run here (D7d).
       if (agentService.role === "runner") runAgentCallsForHost();
     }
-  }, [tab]);
+  }, []);
 
   const showSource = useCallback(
     (parent: PaneId, [start, end]: readonly [number, number]) => {
@@ -3037,7 +3033,7 @@ export function AppShell({
         // @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
         onOpenInTab={tearOffPart === undefined ? undefined : () => tearOffPart(pane)}
         staysHere={tab !== undefined}
-        readOnly={part.fromCatalogue}
+        readOnly={part.readOnly}
         badge={showsCode(part.code) ? codeBadge() : undefined}
         onSelectionChanged={onSelection}
         revealRequest={reveal[pane]}
