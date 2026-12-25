@@ -34,6 +34,13 @@ function relayScript(app) {
     : path.join(__dirname, "relay.cjs");
 }
 
+/**
+ * How long the quit waits for the calls under way to answer.
+ *
+ * @web-only upstream's service ends with the app's process
+ */
+const QUIT_WAIT_MS = 1000;
+
 /** The service's code, built from the app's TypeScript; a test hands its own. */
 function builtService() {
   return require("./agent/agent-host.cjs").shellService;
@@ -422,7 +429,31 @@ function register(
     }
   }
 
-  app.on("will-quit", () => stop());
+  // The quit lets the calls under way end first — the code-analysis client, closed before this,
+  // ends its own with what is known of them, a write's outcome not known among them — and their
+  // answers out, for at most `QUIT_WAIT_MS`; then it closes. A connection torn at once would leave
+  // its client to guess whether a write was carried out.
+  let quitting = false;
+  app.on("will-quit", (event) => {
+    if (quitting || !core.host.isRunning) {
+      stop();
+      return;
+    }
+    quitting = true;
+    event.preventDefault();
+    // No new connection meanwhile.
+    enabled = false;
+    server?.close();
+    let bound;
+    const waited = new Promise((resolve) => {
+      bound = setTimeout(resolve, QUIT_WAIT_MS);
+    });
+    void Promise.race([core.host.waitUntilIdle(), waited]).finally(() => {
+      clearTimeout(bound);
+      stop();
+      app.quit();
+    });
+  });
   return core;
 }
 

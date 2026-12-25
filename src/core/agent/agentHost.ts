@@ -177,7 +177,7 @@ export class AgentHost {
    */
   serve(options: {
     readonly info: AgentServerInfo;
-    readonly instructions: string;
+    readonly instructions?: string | undefined;
     readonly tools: readonly AgentTool[];
   }): void {
     const key = JSON.stringify({
@@ -283,6 +283,26 @@ export class AgentHost {
     if (!this.connections.delete(id)) return;
     this.clients.delete(id);
     this.setStatus({ connections: this.clients.size });
+  }
+
+  /**
+   * Whether a tool call is running on any connection.
+   *
+   * @web-only for the shell's quit (`desktop/agent.cjs`)
+   */
+  get isRunning(): boolean {
+    return [...this.connections.values()].some((connection) => connection.isRunning);
+  }
+
+  /**
+   * Returns once no tool call is running on any connection, its answer written.
+   *
+   * @web-only for the shell's quit, which ends the calls before it closes the connections
+   */
+  async waitUntilIdle(): Promise<void> {
+    await Promise.all(
+      [...this.connections.values()].map((connection) => connection.waitUntilIdle())
+    );
   }
 
   /** Every connection closed: the endpoint has stopped. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.stop */
@@ -605,7 +625,11 @@ export function documentsFrontToBack(answers: readonly (AgentAnswer | undefined)
  * made the service's own. Such a tool may be built by another of the shell's files (the
  * code-analysis client's, `desktop/agent/code-analysis-host.cjs`), whose copies of
  * `AgentToolError` and `AgentCancelled` are other classes than this file's: one is known by its
- * name, so the connection tells a refusal as the tool's words and a cancel as a cancel.
+ * name, so the connection tells a refusal as the tool's words and a cancel as a cancel. A call
+ * ends as cancelled only when its client withdrew it: a cancel the tool or the server made is a
+ * refusal, in its whole words — a write's `GhidraCallCancelled` saying its outcome is not known
+ * among them. The analysis server's refusal (`GhidraHostError`) is the tool's words, as
+ * upstream's `GhidraTools.answer` makes it one.
  *
  * @web-only upstream's tools and service are one program
  */
@@ -618,18 +642,33 @@ export function serviceTool(tool: AgentTool): AgentTool {
       try {
         return await tool.run(call);
       } catch (error) {
-        throw serviceError(error);
+        throw serviceError(error, call.signal.aborted);
       }
     },
   };
 }
 
-/** `error` as this file's own `AgentToolError` or `AgentCancelled` when it is one by its name. */
-function serviceError(error: unknown): unknown {
-  if (error instanceof AgentToolError || error instanceof AgentCancelled) return error;
+/** The names of the cancels a tool of another file may end with. */
+const CANCELS = new Set(["AgentCancelled", "GhidraCallCancelled"]);
+
+/**
+ * `error` as this file's own `AgentToolError` or `AgentCancelled` when it is one by its name; a
+ * cancel the client did not ask for (`withdrawn` false) a refusal in its words.
+ */
+function serviceError(error: unknown, withdrawn: boolean): unknown {
+  if (error instanceof AgentToolError) return error;
+  if (error instanceof AgentCancelled && withdrawn) return error;
   if (!(error instanceof Error)) return error;
-  if (error.name === "AgentCancelled") return new AgentCancelled();
+  if (CANCELS.has(error.name) || error instanceof AgentCancelled) {
+    return withdrawn ? new AgentCancelled() : new AgentToolError(error.message);
+  }
   if (error.name === "AgentToolError") return new AgentToolError(error.message);
+  if (error.name === "GhidraHostError") {
+    const code = (error as { code?: unknown }).code;
+    return new AgentToolError(
+      typeof code === "string" ? `\`${code}\`: ${error.message}` : error.message
+    );
+  }
   return error;
 }
 
@@ -696,7 +735,8 @@ export function shellService(
   // The service's own tools answer before any page has described the others, a window open or
   // not: the pages' list, with their words for how the tools go together, joins them when it comes.
   if (ownTools.length > 0) {
-    host.serve({ info, instructions: "", tools: ownTools });
+    // No words for how the tools go together until a page gives them.
+    host.serve({ info, tools: ownTools });
   }
   return { host, router, offer };
 }

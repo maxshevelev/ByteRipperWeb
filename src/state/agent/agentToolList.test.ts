@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { serviceTools } from "@/core/agent/agentHost";
 import { toolListing } from "@/core/agent/agentTool";
 import { type Json, member } from "@/core/agent/json";
+import type { GhidraBackend } from "@/core/codeAnalysis/ghidraBackend";
+import { GhidraTools } from "@/core/codeAnalysis/ghidraTools";
 import { fixtureBytes } from "@/core/testing/fixtureFile";
 import { decodeUtf8 } from "@/core/text/utf";
 import { AgentService } from "@/state/agent/agentService";
@@ -37,9 +40,20 @@ const NOT_YET: readonly string[] = [
 
 const everyName = [...FIXTURE.tools.map((tool) => tool.name), ...FIXTURE.notInGolden];
 
+/** A backend no call reaches: the list is read, nothing is run. */
+const NO_BACKEND = new Proxy({} as GhidraBackend, {
+  get: () => {
+    throw new Error("no call is made");
+  },
+});
+
 describe("the code-analysis tools against upstream's list", () => {
   const service = new AgentService(undefined, undefined, true);
-  const served = service.allTools().filter((tool) => everyName.includes(tool.name));
+  // The list the shell's agent service gives: the pages' tools, and its own (10f) — the Ghidra
+  // tools the main process runs.
+  const served = serviceTools(service.allTools(), GhidraTools.tools(NO_BACKEND), () => {
+    throw new Error("no call is made");
+  }).filter((tool) => everyName.includes(tool.name));
 
   it("serves each tool or names it as not served yet", () => {
     const names = served.map((tool) => tool.name);

@@ -396,7 +396,13 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   - **Who runs a call.** The service's own run in the main process, a window
     open or not, and never travel to a page. A client's cancel, the client
     going, the switch turned off and the app's close end them as any call
-    (the connection's cancel signal).
+    (the connection's cancel signal, which tells a tool waiting on the server
+    at once). The quit lets the calls under way answer first, for at most a
+    second, the code-analysis client ending its own with what is known of
+    them; and the relay tells a tool call the app took and never answered
+    that whether it was carried out is not known — after a crash or the
+    switch turned off too — where upstream's relay answers it as one never
+    sent (`CLOSED_DURING_CALL_MESSAGE`, `@web-only`).
   - **The same limits.** The answer's bound (96 KiB), the schema's check —
     an argument it does not name refused in upstream's words, a value of the
     wrong form — before the tool runs; a refusal or a cancel made by the
@@ -445,6 +451,29 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   own type under a name the archive holds as another board's, `other_board
   <board> <type>` (`ff2051dd`). The host's `take` became `takeForClient`
   (`ff2051dd`): the server's side, nothing the client sends.
+  - [x] **10g-1** — the reads (`src/core/codeAnalysis/ghidraTools.ts`, served by
+    the agent service in the main process, 10f): `ghidra_modules` (paged under
+    80 000 bytes, `busy`), `ghidra_sibling_match`, `ghidra_similar_match`,
+    `ghidra_sibling_hint`, `ghidra_type_uses`, `ghidra_functions`,
+    `ghidra_gaps`, `ghidra_function` (`c_from`, `c_limit`, `omit`),
+    `ghidra_disassembly`, `ghidra_xrefs`, `ghidra_bytes`, `ghidra_data`,
+    `ghidra_strings`, `ghidra_description`, `ghidra_interfaces`,
+    `ghidra_groups`, `ghidra_records`, `ghidra_unpublished`, `ghidra_profile`,
+    `ghidra_type_definition`, `ghidra_types`; the compact answers and `verbose`
+    (`GhidraTools+Compact.swift`, the writes' and proposals' forms with them).
+    Listed with no server named, a call then refused in upstream's words
+    ("this PC"). The server's answer goes to the service as its text, its
+    numbers whole (`GhidraValue`, `encodedGhidraValue`: an `Int64` as its digits,
+    as `JSONValue` keeps it); its refusal as the tool's words, `code` first; a
+    cancel or a client gone breaks the request off (`CancelSource` tells a
+    listener). Nothing of this PC or the person goes with a read: the module, the
+    call's own arguments and the token, in the header alone; the log holds the
+    arguments as for every call, never the answer. An answer past the 96 KiB
+    bound is refused whole by the service, as upstream's is, the tools' own
+    paging keeping under it (`ghidra_modules`' pages, `ghidra_function`'s
+    lines). `publishedModulesTool` is the server's, for its readers: unported.
+  - [ ] **10g-2** — `ghidra_create` (by module; by image is the server's, by
+    node 10j), `ghidra_publish`, `ghidra_take`, `ghidra_done`, `ghidra_forget`.
 - [ ] **10h** — `GhidraTools`: the writes. A new member of a held enum by
   `ghidra_equate` is refused with `taken_type` (`7902a310`): the server's
   refusal, passed through. At `28f560a1`: `ghidra_type`'s `came_along`, and a

@@ -44,6 +44,16 @@ const INTERNAL_ERROR = -32603;
 
 const address = endpoint();
 
+/**
+ * What a tool call the app took and never answered is told: it may have been carried out — a write
+ * on the analysis server, a publish — and is not to be sent again blind.
+ *
+ * @web-only upstream's relay answers it as one that never reached the app (`unavailableMessage`)
+ */
+const CLOSED_DURING_CALL_MESSAGE =
+  "ByteRipper closed before it answered this call. Whether the call was carried out is not known: " +
+  "read the state it would have changed before calling it again.";
+
 /** The app's own executable, when this relay was shipped with one: the app in its folder, or what the client was told. */
 function appExecutable() {
   if (process.env.BYTERIPPER_APP) return process.env.BYTERIPPER_APP;
@@ -164,9 +174,9 @@ async function attach() {
 }
 
 /**
- * The requests passed to the app and not answered yet, by their `id` as JSON. When the app goes,
- * each is answered with the reason: the app will never answer it, and a client would otherwise
- * wait out its own timeout.
+ * The requests passed to the app and not answered yet, by their `id` as JSON, each with whether it
+ * is a tool call (`isToolCall`). When the app goes, each is answered with the reason: the app will
+ * never answer it, and a client would otherwise wait out its own timeout.
  */
 const pending = new Map();
 
@@ -187,6 +197,11 @@ function requestID(line) {
   const message = messageOf(line);
   if (message === undefined || message.method === undefined) return undefined;
   return message.id === undefined || message.id === null ? undefined : message.id;
+}
+
+/** Whether a line is a call of a tool, which the app may have carried out before it went. */
+function isToolCall(line) {
+  return messageOf(line)?.method === "tools/call";
 }
 
 /** The `id` an answer from the app carries: a message with an id and no method. */
@@ -217,9 +232,9 @@ function answerWhileAway(line, id) {
 }
 
 /** The answer to one request when there is no app to pass it to: the reason, so the client shows the person something they can act on instead of a timeout. */
-function answerUnavailable(id) {
+function answerUnavailable(id, message = unavailableMessage) {
   writeToClient(
-    `${JSON.stringify({ jsonrpc: "2.0", id, error: { code: INTERNAL_ERROR, message: unavailableMessage } })}\n`
+    `${JSON.stringify({ jsonrpc: "2.0", id, error: { code: INTERNAL_ERROR, message } })}\n`
   );
 }
 
@@ -272,9 +287,12 @@ function adopt(socket) {
     // The app quit, or was switched off. The client is still there, and so are the requests the
     // app took and will now never answer.
     if (upstream === socket) upstream = undefined;
+    // A tool call the app took may have been carried out; anything else never was.
     const unanswered = [...pending.values()];
     pending.clear();
-    for (const id of unanswered) answerUnavailable(id);
+    for (const { id, call } of unanswered) {
+      answerUnavailable(id, call ? CLOSED_DURING_CALL_MESSAGE : unavailableMessage);
+    }
     if (!outlivesTheApp) {
       process.stdout.end(() => process.exit(0));
       return;
@@ -315,7 +333,7 @@ function serveClient() {
       return;
     }
     // On the list before it is written: if the app goes now, the socket's close answers it.
-    if (id !== undefined) pending.set(JSON.stringify(id), id);
+    if (id !== undefined) pending.set(JSON.stringify(id), { id, call: isToolCall(line) });
     upstream.write(Buffer.concat([bytes, Buffer.from("\n")]));
   });
   process.stdin.on("data", requests);

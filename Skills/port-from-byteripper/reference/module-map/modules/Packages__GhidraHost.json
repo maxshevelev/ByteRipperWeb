@@ -6,7 +6,8 @@
   ],
   "status": "in-progress",
   "note": [
-    "The agent's ghidra_* tool definitions (GhidraTools*), the remote backend that relays them to /ghidra/v1 (GhidraRemote), the request types they send, and the review kit the server hands out, offered to the agent as prompts and resources (G143). The host's own work — owners, projects, leases, publishing — runs on the server. Upstream's client and server code share this package file by file — the agent's tools and GhidraRemote are built on the host's request types and helpers — so its server-only files and tests are told apart, and listed in notApplicable, at the stage that ports it, from what the client's files import. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported (stage 10e, at e45f0c84): FormQuery whole, GhidraHostError, and GhidraRemote with GhidraLive in src/core/codeAnalysis/ghidraBackend.ts, run in the shell's main process (codeAnalysisShell's ghidra); the calls with typed request bodies, the catalogue's origin and the kit's cache come with the stages that build them."
+    "The agent's ghidra_* tool definitions (GhidraTools*), the remote backend that relays them to /ghidra/v1 (GhidraRemote), the request types they send, and the review kit the server hands out, offered to the agent as prompts and resources (G143). The host's own work — owners, projects, leases, publishing — runs on the server. Upstream's client and server code share this package file by file — the agent's tools and GhidraRemote are built on the host's request types and helpers — so its server-only files and tests are told apart, and listed in notApplicable, at the stage that ports it, from what the client's files import. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported (stage 10e, at e45f0c84): FormQuery whole, GhidraHostError, and GhidraRemote with GhidraLive in src/core/codeAnalysis/ghidraBackend.ts, run in the shell's main process (codeAnalysisShell's ghidra); the calls with typed request bodies, the catalogue's origin and the kit's cache come with the stages that build them.",
+    "Ported (stage 10g-1, at 28f560a1): GhidraTools' reads — ghidra_modules and readTools — with module, functionPart and answer, and GhidraTools+Compact whole, in src/core/codeAnalysis/ghidraTools.ts, served by the agent service in the shell's main process (codeAnalysisShell's agentTools, 10f). The rest of GhidraTools.swift (the lease and the publish, the writes, the library, issues, tickets, proposals, GUIDs, the catalogue) comes with 10g-2 to 10j under the GhidraTools*.swift entry; publishedModules and its tool are the server's."
   ],
   "unported": {
     "Packages/GhidraHost/Sources/GhidraHost/GhidraTools*.swift#*": "later — the agent's ghidra_* tool definitions, relayed to /ghidra/v1 (G143)",
@@ -31,9 +32,15 @@
     "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#PublishAnswer*": "n/a — the host's answer about a publish, written by the server; the client passes the server's JSON on",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraHost*": "n/a — the host's own backend, which runs on the server (the server stays upstream)",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.names": "later — an owner's refusal listing a taken_type's held types (G143, stage 10h)",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.writersWay": "later — a taken_type the writer's way may open (G143, stage 10h)"
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.writersWay": "later — a taken_type the writer's way may open (G143, stage 10h)",
+    "Packages/GhidraHost/Tests/GhidraHostTests/GhidraToolsCompactTests.swift#GhidraToolsCompactTests.testAReadersModulesAreThePublishedOnes": "n/a — publishedModules is the server's ghidra_modules for its readers (ServerTools)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.publishedModulesTool": "n/a — the server's ghidra_modules for its readers (ServerTools)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.publishedModules": "n/a — the server's ghidra_modules for its readers (ServerTools)"
   },
   "files": {
-    "Sources/GhidraHost/FormQuery.swift": "src/core/codeAnalysis/formQuery.ts"
+    "Sources/GhidraHost/FormQuery.swift": "src/core/codeAnalysis/formQuery.ts",
+    "Sources/GhidraHost/GhidraTools+Compact.swift": "src/core/codeAnalysis/ghidraTools.ts",
+    "Tests/GhidraHostTests/GhidraFunctionPartTests.swift": "src/core/codeAnalysis/ghidraTools.test.ts",
+    "Tests/GhidraHostTests/GhidraToolsCompactTests.swift": "src/core/codeAnalysis/ghidraTools.test.ts"
   }
 }

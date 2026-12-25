@@ -476,6 +476,81 @@ test("the service's own tools run here with no window, and join the pages' in on
   }
 });
 
+// 10f's review: a call under way when the app quits answers what is known of it — the
+// code-analysis client, closed first, ending it — before the connection closes.
+test("the quit lets a call under way answer before the connection closes", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  process.env.BYTERIPPER_AGENT_SOCKET = where;
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  const app = Object.assign(new EventEmitter(), { isPackaged: false, quits: 0 });
+  app.quit = () => {
+    app.quits += 1;
+  };
+  let closed = false;
+  let started = false;
+  // The code-analysis client's close, heard before the agent's (registered first, as in main.cjs).
+  app.on("will-quit", () => {
+    closed = true;
+  });
+  const own = {
+    name: "ghidra_publish",
+    description: "Publishes.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnly: false, destructive: false, idempotent: false },
+    run: async () => {
+      started = true;
+      while (!closed) await new Promise((resolve) => setTimeout(resolve, 5));
+      const error = new Error(
+        "The call was stopped: the app is closing. Whether the server carried the call out is not known: read what it holds before calling it again."
+      );
+      error.name = "GhidraHostError";
+      throw error;
+    },
+  };
+  register(ipc, () => true, app, {
+    catalogue: { read: () => undefined, write: () => undefined },
+    ownTools: [own],
+  });
+  const page = fakePage(1);
+  try {
+    assert.deepEqual(await handlers.get("agent:enable")({ sender: page }, true), {
+      ok: true,
+      endpoint: where,
+    });
+    const answered = throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "ghidra_publish" } },
+      ],
+      3
+    );
+    for (let tries = 0; tries < 200 && !started; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(started, true);
+    let prevented = false;
+    app.emit("will-quit", { preventDefault: () => (prevented = true) });
+    assert.equal(prevented, true, "the quit waits for the call");
+    const answer = await answered;
+    assert.equal(answer.result?.isError, true);
+    assert.match(
+      answer.result.content[0].text,
+      /Whether the server carried the call out is not known/
+    );
+    for (let tries = 0; tries < 200 && app.quits === 0; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(app.quits, 1, "and then quits");
+  } finally {
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 // A tab whose renderer crashed stays on its strip, blank, and can answer nothing: the call it was
 // running fails rather than waits for ever, and the next goes to a window that can answer.
 test("a call sent to a window whose page crashed fails, and the next goes elsewhere", async () => {

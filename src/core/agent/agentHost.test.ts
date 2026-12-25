@@ -268,4 +268,72 @@ describe("shellService's own tools", () => {
     expect((await answer(1)).result.isError).toBe(true);
     expect(host.logState().log.at(-1)?.outcome).toEqual({ kind: "overBound" });
   });
+  it("tells a cancel the client did not ask for as a refusal, in its whole words", async () => {
+    const words = "The call was cancelled. Whether the server carried the call out is not known.";
+    const foreign: AgentTool = {
+      ...describeTool(echo),
+      run: async () => {
+        const error = new Error(words);
+        error.name = "GhidraCallCancelled";
+        throw error;
+      },
+    };
+    const { say, answer, host } = service([foreign]);
+    say(callTool(1, "echo", { text: "a" }));
+    const refused = (await answer(1)).result;
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toBe(words);
+    expect(host.logState().log.at(-1)?.outcome).toEqual({ kind: "toolError", message: words });
+  });
+
+  it("gives the analysis server's refusal as the tool's words, its code first", async () => {
+    const foreign: AgentTool = {
+      ...describeTool(echo),
+      run: async () => {
+        const error = Object.assign(new Error("A publish is running."), {
+          code: "publish_running",
+        });
+        error.name = "GhidraHostError";
+        throw error;
+      },
+    };
+    const { say, answer } = service([foreign]);
+    say(callTool(1, "echo", { text: "a" }));
+    expect((await answer(1)).result.content[0]?.text).toBe(
+      "`publish_running`: A publish is running."
+    );
+  });
+
+  it("tells a tool waiting on something else that its call was withdrawn", async () => {
+    let heard = 0;
+    const waits: AgentTool = {
+      ...describeTool(echo),
+      run: (call) =>
+        new Promise((_resolve, reject) => {
+          call.signal.addEventListener?.("abort", () => {
+            heard += 1;
+            reject(call.signal.reason);
+          });
+        }),
+    };
+    const { say, host } = service([waits]);
+    say(callTool(1, "echo", { text: "a" }));
+    await Promise.resolve();
+    say({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 1 } });
+    for (let turn = 0; turn < 200; turn++) {
+      if (host.logState().log.at(-1)?.outcome.kind === "cancelled") break;
+      await Promise.resolve();
+    }
+    expect(heard).toBe(1);
+    expect(host.logState().log.at(-1)?.outcome).toEqual({ kind: "cancelled" });
+  });
+
+  it("gives no instructions before a page has any", async () => {
+    const { written, offer } = service([echo]);
+    const initialized = written.find((one) => (one as { id?: number }).id === 0) as {
+      result: { instructions?: string };
+    };
+    expect(initialized.result).not.toHaveProperty("instructions");
+    offer(pages("documents"));
+  });
 });

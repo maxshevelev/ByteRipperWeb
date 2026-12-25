@@ -22,6 +22,7 @@ import {
   GhidraCallCancelled,
   GhidraHostError,
 } from "@/core/codeAnalysis/ghidraBackend";
+import { GhidraTools } from "@/core/codeAnalysis/ghidraTools";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
@@ -307,8 +308,8 @@ export interface CodeAnalysisShell {
   /** `text` without the user and password of an address, nor any token held: for the log. */
   redact(text: string): string;
   /**
-   * The agent's tools the service runs here, in the main process, over `ghidra`: none until their
-   * step (`Design/CODE_ANALYSIS_CLIENT.md`, 10g–10j).
+   * The agent's tools the service runs here, in the main process, over `ghidra`: the reads of
+   * `GhidraTools` (10g-1), the rest as their step comes (`Design/CODE_ANALYSIS_CLIENT.md`, 10g–10j).
    *
    * @web-only the seam the service is handed them by: upstream's tools and service are one
    * program, where the pages here run the other tools
@@ -1051,7 +1052,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     },
     ghidra,
     redact: (text) => location.redact(text),
-    agentTools: () => [],
+    agentTools: () => GhidraTools.tools(ghidra),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

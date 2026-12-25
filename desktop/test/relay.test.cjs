@@ -200,6 +200,8 @@ test("the relay attaches to an app that comes and goes", async () => {
 });
 
 // @upstream ByteRipperTests/AgentRelayTests.swift#AgentRelayTests.testARequestInFlightWhenTheAppQuitsIsAnswered
+// @upstream-differs a tool call the app took is told it may have been carried out (`relay.cjs`,
+// CLOSED_DURING_CALL_MESSAGE), where upstream answers it as one that never reached the app
 test("a request in flight when the app quits is answered with the reason", async () => {
   const folder = temporary();
   const where = addressIn(folder);
@@ -208,12 +210,23 @@ test("a request in flight when the app quits is answered with the reason", async
   try {
     await waitUntil("the relay attaches to the app", () => app.isConnected);
     relay.send(7);
-    await waitUntil("the request reached the app", () => app.received.includes('"id":7'));
+    relay.write('{"jsonrpc":"2.0","id":8,"method":"tools/list"}');
+    await waitUntil("the requests reached the app", () => app.received.includes('"id":8'));
 
     await app.quit();
-    const answer = await relay.answer();
-    assert.equal(answer?.id, 7, "the request the app took is the one answered");
-    assert.equal(reason(answer), NOT_STARTED_MESSAGE);
+    const answers = [await relay.answer(), await relay.answer()].sort((a, b) => a.id - b.id);
+    assert.deepEqual(
+      answers.map((one) => one?.id),
+      [7, 8],
+      "the requests the app took are the ones answered"
+    );
+    assert.equal(
+      reason(answers[0]),
+      "ByteRipper closed before it answered this call. Whether the call was carried out is not " +
+        "known: read the state it would have changed before calling it again.",
+      "a tool call may have been carried out, and is not to be sent again blind"
+    );
+    assert.equal(reason(answers[1]), NOT_STARTED_MESSAGE, "a list was carried out by nobody");
   } finally {
     await relay.stop();
     fs.rmSync(folder, { recursive: true, force: true });
@@ -274,7 +287,13 @@ test("an app the person quits is not started again by the relay", {
     await waitUntil("the relay attaches to the open app", () => app.isConnected);
     await app.quit();
     relay.send(1);
-    assert.equal(reason(await relay.answer())?.includes("not running"), true);
+    // A call sent before the relay has heard the app go is one handed to it, and is answered as one.
+    const answered = reason(await relay.answer()) ?? "";
+    assert.equal(
+      answered.includes("not running") || answered.includes("closed before it answered"),
+      true,
+      answered
+    );
     await sleep(1_000);
     assert.equal(started.launches, 0, "the person quit it; the relay does not open it again");
   } finally {

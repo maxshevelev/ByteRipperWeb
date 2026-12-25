@@ -1,31 +1,10 @@
 {
-  "about": "The stage-10 (G143) tools of upstream's golden tool list, ByteRipperTests/AgentToolList.json at 28f560a1, copied verbatim and in its order. The golden was last written at b363e4f7, before e45f0c84; the Ghidra tools' definitions changed after it (ff2051dd, 20207afe, b6b7037e, a8dd976b among them), so every entry not yet served is in `fromSource`: refreshed from the Swift source at 28f560a1 as each is ported. `notInGolden` are G143 tools the golden lacks. agentToolList.test.ts compares what the app serves with this.",
+  "about": "The stage-10 (G143) tools of upstream's golden tool list, ByteRipperTests/AgentToolList.json at 28f560a1, copied verbatim and in its order. The golden was last written at b363e4f7, before e45f0c84; the Ghidra tools' definitions changed after it (ff2051dd, 20207afe, b6b7037e, a8dd976b among them), so every entry not yet served is in `fromSource`: refreshed from the Swift source at 28f560a1 as each is ported, by hand as upstream edits its golden. Refreshed so far: the descriptions of ghidra_type_uses (1992c7cc), ghidra_unpublished (0d24f90e, P16), ghidra_type_definition (1992c7cc) and ghidra_types (ff2051dd). `notInGolden` are G143 tools the golden lacks. agentToolList.test.ts compares what the app serves with this.",
   "upstream": "28f560a1",
   "goldenWrittenAt": "b363e4f7",
   "notInGolden": [],
   "fromSource": [
-    "ghidra_modules",
     "ghidra_create",
-    "ghidra_sibling_match",
-    "ghidra_similar_match",
-    "ghidra_sibling_hint",
-    "ghidra_type_uses",
-    "ghidra_functions",
-    "ghidra_gaps",
-    "ghidra_function",
-    "ghidra_disassembly",
-    "ghidra_xrefs",
-    "ghidra_bytes",
-    "ghidra_data",
-    "ghidra_strings",
-    "ghidra_description",
-    "ghidra_interfaces",
-    "ghidra_groups",
-    "ghidra_records",
-    "ghidra_unpublished",
-    "ghidra_profile",
-    "ghidra_type_definition",
-    "ghidra_types",
     "ghidra_rename",
     "ghidra_label",
     "ghidra_function_create",
@@ -607,7 +586,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Where every module's last published analysis names a type, whole identifiers only, by its name and its tag together: `modules`, each with `module`, `name`, `revision` and `uses` — `functions` (`entry`, `name`, `in_signature`, `line_count` and the first `lines` of C, comments included), `data` typed with it or whose comment names it, the module's other `types` that name it, and `holds_the_type`. For correcting a name across the modules, before or after `ghidra_type` withdraws it. It reads the store: a module with no project here is found, and writes not yet published are not seen. `functions` counts them all; `limit` bounds how many are listed, and `truncated` says some were left out. Slow on a large store: it reads every module. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "description": "Where every module's last published analysis names a type, whole identifiers only, by its name and its tag together: `modules`, each with `module`, `name`, `revision` and `uses` — `functions` (`entry`, `name`, `in_signature`, `line_count` and the first `lines` of C, comments included), `data` typed with it or whose comment names it, the module's other `types` that name it, and `holds_the_type`. For correcting a name across the modules, before or after `ghidra_type` withdraws it. It reads the store: a module with no project here is found, and writes not yet published are not seen. `modules` is every module that names it; analyses are opened until `limit` functions are listed or 30 s have passed, and the rest have `opened: false` and no `uses`, `not_opened` of them. `functions` counts those of the opened ones, and `truncated` says some were left out. `unreadable` lists modules whose analysis could not be read: whether they name it is not known. The server answers one such question at a time: `busy` means send it again. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1099,7 +1078,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "The writes the module's program took since its last publish, by where they went: `groups`, each a function (`entry` and its current `name`), an `address` outside any function, or `module: true` for writes of no address (a type, the description, registry calls); each with `writes`, the kinds of write and how many (`rename_function`, `rename_label`, `rename_variable`, `set_signature`, `set_comment`, `set_data`, `set_equate`, `create_function`, `set_code_mode`, `set_description`, `type`, …). A write counts under the places its call named. `total` adds them up. Survives an owner restart; a publish empties it. Check before a publish that every write is where it was meant to go. `function` or `addresses` keeps only those places' groups (`module` names the module group). Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "description": "The writes the module's program took since its last publish, by where they went: `groups`, each a function (`entry` and its current `name`), an `address` outside any function, or `module: true` for writes of no address (a type, the description, registry calls); each with `writes`, the kinds of write and how many (`rename_function`, `rename_label`, `rename_variable`, `set_signature`, `set_comment`, `set_data`, `set_equate`, `create_function`, `set_code_mode`, `set_description`, `type`, …). A write counts under the places its call named. `total` adds them up. Survives an owner restart; a publish empties it. Check before a publish that every write is where it was meant to go. `publish` says of a publish or done that runs its `phase`, or how the last one ended: its `revision` and `warnings`, or the refusal's `reason`. `function` or `addresses` keeps only those places' groups (`module` names the module group). Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1159,7 +1138,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "The type `name` three ways: as the module's program holds it (`program`), as the shared review archive holds it now (`shared`, what another review published), and as the EDK2 archive holds it (`edk2`); each is null where that place has no such type. Each has its C, `size`, and for a structure or union every field's `offset`, `size`, `name`, `type` and `comment`, with `packing` and `packing_value`; for a function type, or a pointer typedef of one, its calling `convention` (`__cdecl` is EFIAPI on IA32; `unknown` reads as the program's default). `same` says whether the program's and the shared one agree. A name and its tag find each other — `NAME` finds `_NAME` and the other way round; `resolved` gives the name that answered. `found` says whether any of the three has the type, and `near` lists close names when none does. For an EC module `shared_from` names the module whose board the shared one describes, and `shared_note` says to check it against this board. Read the types `ghidra_publish` reports in `type_conflicts` with it, and bring yours in line with `ghidra_type`. A shared type names the module that wrote the archive's version (`shared_writer`, `shared_writer_name`; `unknown` when not recorded) and whether this program holds it (`held`); `holders: true` also lists the other modules of its width that hold it — that reads every module of the store, so ask it of one type, never of a list. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base); each definition gives its `kind`, `size`, `fields` (`name`, `offset`, `type`, `size`, and `bits` and `bit_offset` for a bit-field), an enum's `values`, a typedef's `base` and a function's `convention`; `verbose` adds the C, the path, packing and alignment, and the comments.",
+      "description": "The type `name` three ways: as the module's program holds it (`program`), as the shared review archive holds it now (`shared`, what another review published), and as the EDK2 archive holds it (`edk2`); each is null where that place has no such type. Each has its C, `size`, and for a structure or union every field's `offset`, `size`, `name`, `type` and `comment`, with `packing` and `packing_value`; for a function type, or a pointer typedef of one, its calling `convention` (`__cdecl` is EFIAPI on IA32; `unknown` reads as the program's default). `same` says whether the program's and the shared one agree. A name and its tag find each other — `NAME` finds `_NAME` and the other way round; `resolved` gives the name that answered. `found` says whether any of the three has the type, and `near` lists close names when none does. For an EC module `shared_from` names the module whose board the shared one describes, and `shared_note` says to check it against this board. Read the types `ghidra_publish` reports in `type_conflicts` with it, and bring yours in line with `ghidra_type`. A shared type names the module that wrote the archive's version (`shared_writer`, `shared_writer_name`; `unknown` when not recorded) and whether this program holds it (`held`); `holders: true` also lists the other modules of its width that hold it, or says in `holders_unknown` why they are not known, which is not \"nobody\". Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base); each definition gives its `kind`, `size`, `fields` (`name`, `offset`, `type`, `size`, and `bits` and `bit_offset` for a bit-field), an enum's `values`, a typedef's `base` and a function's `convention`; `verbose` adds the C, the path, packing and alignment, and the comments.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1193,7 +1172,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "The types the program holds — what a review defined and what the module used — with `kind` (struct, union, enum, typedef, function, pointer, array), `size` and `source` (the program, or the archive the type came from). `contains` narrows by name, `kind` by what a type is — one kind, or several separated by commas — `source` by origin, and `builtin` adds Ghidra's own types, left out by default. `sources` lists every origin the program's types hold — the reviews' archive included — so `source` is named rather than guessed. Paged by `offset` and `limit`; `total` is how many match. With `contains`, `in_archives` lists what the review archive and EDK2 hold under that name and the program does not yet: it needs no definition, and is taken in when first used. One with `other_board` describes another EC's board: check it with `ghidra_type_definition`, and take it with `ghidra_type` and `take_shared`. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "description": "The types the program holds — what a review defined and what the module used — with `kind` (struct, union, enum, typedef, function, pointer, array), `size` and `source` (the program, or the archive the type came from). `contains` narrows by name, `kind` by what a type is — one kind, or several separated by commas — `source` by origin, and `builtin` adds Ghidra's own types, left out by default. `sources` lists every origin the program's types hold — the reviews' archive included — so `source` is named rather than guessed. Paged by `offset` and `limit`; `total` is how many match. With `contains`, `in_archives` lists what the review archive and EDK2 hold under that name and the program does not yet: it needs no definition, and is taken in when first used. One with `other_board` does not come by its name: in an EC module read it with `ghidra_type_definition` and take it with `ghidra_type` and `take_shared`; in a UEFI module, and where the take is refused, it is another board's or made of one. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

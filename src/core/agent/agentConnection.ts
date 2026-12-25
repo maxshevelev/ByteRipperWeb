@@ -145,6 +145,15 @@ export class AgentConnection {
     }
   }
 
+  /**
+   * Whether a tool call is running on this connection.
+   *
+   * @web-only for the shell's quit, which lets a running call's answer out first
+   */
+  get isRunning(): boolean {
+    return this.inFlight.size > 0;
+  }
+
   /** What this connection answers through. */
   get server(): AgentServer {
     return this.serving;
