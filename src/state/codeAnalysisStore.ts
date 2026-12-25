@@ -123,3 +123,33 @@ export async function removeCodeAnalysisToken(): Promise<CodeAnalysisSettingsAns
   if (bridge === undefined) return NO_CLIENT;
   return bridge.request({ op: "removeToken" });
 }
+
+/** The review agents' questions asked so far: each one's name for `cancel`. */
+let reviewAgentCalls = 0;
+
+/**
+ * Asks the shell whether Settings ▸ Code Analysis shows how to start the review agents: the shell
+ * asks the server for its kit again and answers with that alone — no kit, no address, no token.
+ * `cancel` ends the question there too; its answer is then never told. False in a browser.
+ */
+export function askReviewAgents(): { readonly answer: Promise<boolean>; cancel(): void } {
+  const bridge = followed ?? codeAnalysisBridge();
+  if (bridge === undefined) return { answer: Promise.resolve(false), cancel: () => {} };
+  reviewAgentCalls += 1;
+  const call = `review-agents-${reviewAgentCalls}`;
+  let settled = false;
+  const answer = bridge.request({ op: "reviewAgents", call }).then((shown) => {
+    if (typeof shown !== "boolean") throw new Error("Not an answer about the review agents.");
+    return shown;
+  });
+  const settle = (): void => {
+    settled = true;
+  };
+  answer.then(settle, settle);
+  return {
+    answer,
+    cancel: () => {
+      if (!settled) void bridge.request({ op: "cancel", call }).catch(() => undefined);
+    },
+  };
+}

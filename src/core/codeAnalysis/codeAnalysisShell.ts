@@ -272,6 +272,13 @@ export type CodeAnalysisRequest =
    * `cancel`.
    */
   | { readonly op: "ghidraLive"; readonly module: string; readonly call?: string }
+  /**
+   * Asks the server for its review kit again (`current(force: true)`) and says whether
+   * Settings ▸ Code Analysis shows how to start the review agents (`showsReviewAgents`): `true`
+   * or `false`, and nothing of the kit, the server's address or its token. `call` names the
+   * question for `cancel`.
+   */
+  | { readonly op: "reviewAgents"; readonly call?: string }
   /** Ends the page's question named `call`, if it still waits. */
   | { readonly op: "cancel"; readonly call: string };
 
@@ -342,6 +349,24 @@ export interface CodeAnalysisShell {
   agentContent(mac: () => string): AgentContent | undefined;
   subscribe(listener: CodeAnalysisShellListener): () => void;
   close(): void;
+}
+
+/**
+ * Whether a review can be started: the server is connected, and the last fetch of its kit took
+ * it — a token without `ghidra.use` is refused it — with the role in it, which an older server's
+ * kit has not got.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsReviewAgents
+ * @upstream-differs here rather than in the Settings page: the main process, which holds the kit,
+ * answers the question (`reviewAgents`)
+ */
+export function showsReviewAgents(
+  state: CodeAnalysisState,
+  kitFetched: boolean | undefined,
+  hasRole: boolean
+): boolean {
+  if (state.kind !== "connected") return false;
+  return kitFetched === true && hasRole;
 }
 
 /**
@@ -663,8 +688,19 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     () => location.server(),
     options.ghidraTransport ?? options.transport
   );
-  /** The review kit's copies, made when the service first asks for them. */
+  /** The review kit's copies, made when the service or the Settings page first asks for them. */
+  // help: agent.review-kit
   let reviewKit: ReviewKitCache | undefined;
+  const kitCache = (): ReviewKitCache | undefined => {
+    const disk = options.reviewKit;
+    if (disk === undefined) return undefined;
+    reviewKit ??= new ReviewKitCache({
+      disk,
+      source: () => ghidra.kitSource(),
+      now: () => options.clock.now(),
+    });
+    return reviewKit;
+  };
   /** A page's questions that wait, by the page and the question's name. */
   const waiting = new Map<string, CallSignal>();
   const waitingKey = (caller: string, call: string): string => `${caller}\u0000${call}`;
@@ -764,6 +800,23 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     }
     if (given !== appLanguage()) installCatalogue(await loadCatalogue(given));
     location.relocalize();
+  };
+
+  /**
+   * Asks the server for its kit again and says whether the commands show: not asked while the
+   * server is not connected, and told by the state when the answer comes.
+   *
+   * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.checkReviewAgents
+   * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewKit
+   * @upstream-differs the shell's half: the kit is the main process's, so the page asks for the
+   * answer alone (`CodeAnalysisTab`'s `checkReviewAgents` is the page's half)
+   */
+  const reviewAgentsShown = async (signal: CallSignal): Promise<boolean> => {
+    if (location.state.kind !== "connected") return false;
+    const kit = kitCache();
+    if (kit === undefined) return false;
+    const current = await kit.current({ force: true, signal });
+    return showsReviewAgents(location.state, kit.fetched, (current?.prompts.length ?? 0) > 0);
   };
 
   const answer = async (given: unknown, caller: string | undefined): Promise<unknown> => {
@@ -1053,6 +1106,25 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
           if (key !== undefined && waiting.get(key) === signal) waiting.delete(key);
         }
       }
+      case "reviewAgents": {
+        if (given.call !== undefined && typeof given.call !== "string") {
+          throw new RequestRefused("Not a call.");
+        }
+        const signal = new CallSignal();
+        const key =
+          caller === undefined || given.call === undefined
+            ? undefined
+            : waitingKey(caller, given.call);
+        if (key !== undefined) {
+          waiting.get(key)?.cancel();
+          waiting.set(key, signal);
+        }
+        try {
+          return await reviewAgentsShown(signal);
+        } finally {
+          if (key !== undefined && waiting.get(key) === signal) waiting.delete(key);
+        }
+      }
       case "cancel": {
         if (typeof given.call !== "string") throw new RequestRefused("Not a call.");
         if (caller !== undefined) waiting.get(waitingKey(caller, given.call))?.cancel();
@@ -1094,14 +1166,8 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         ? GhidraTools.tools(ghidra)
         : AgentGhidraTools.tools(ghidra, GhidraNodeOpen.windows(windows)),
     agentContent: (mac) => {
-      const disk = options.reviewKit;
-      if (disk === undefined) return undefined;
-      reviewKit ??= new ReviewKitCache({
-        disk,
-        source: () => ghidra.kitSource(),
-        now: () => options.clock.now(),
-      });
-      return new ReviewKitContent(reviewKit, mac);
+      const cache = kitCache();
+      return cache === undefined ? undefined : new ReviewKitContent(cache, mac);
     },
     subscribe(listener) {
       listeners.add(listener);

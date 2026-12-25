@@ -3,6 +3,7 @@ import { RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import type {
   CodeAnalysisClock,
   CodeAnalysisSettings,
+  CodeAnalysisState,
 } from "@/core/codeAnalysis/codeAnalysisLocation";
 import {
   type CodeAnalysisShellListener,
@@ -12,6 +13,7 @@ import {
   codeAnalysisPaths,
   codeAnalysisShell,
   restoredAnalysis,
+  showsReviewAgents,
   TokenNotKept,
 } from "@/core/codeAnalysis/codeAnalysisShell";
 import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
@@ -29,6 +31,7 @@ import {
 } from "@/core/codeAnalysis/models";
 import { PartedObject } from "@/core/codeAnalysis/partedObject";
 import type { StoreResponse, StoreSignal } from "@/core/codeAnalysis/remoteStore";
+import { ReviewKit, type ReviewKitDisk } from "@/core/codeAnalysis/reviewKit";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, PURE_STORE_CODEC } from "@/core/codeAnalysis/storeCodec";
 import { MemoryStoreFiles, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
@@ -148,6 +151,7 @@ async function setUp(
     files?: StoreFiles;
     log?: (text: string) => void;
     codec?: Parameters<typeof codeAnalysisShell>[0]["codec"];
+    reviewKit?: ReviewKitDisk;
   } = {}
 ) {
   const server = await StandInServer.make();
@@ -174,6 +178,7 @@ async function setUp(
     clock: stillClock,
     log: options.log,
     codec: options.codec,
+    reviewKit: options.reviewKit,
   });
   const told: { status: CodeAnalysisStatus[]; settings: CodeAnalysisShownSettings[] } = {
     status: [],
@@ -1297,3 +1302,146 @@ describe("the server's Ghidra, asked by a page", () => {
 });
 
 type StoreRequestOf = Parameters<StandInServer["transport"]>[0];
+
+describe("whether Settings ▸ Code Analysis shows the review agents", () => {
+  afterEach(() => {
+    forgetCatalogues();
+    installStoreCodec();
+  });
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhenTheReviewAgentsShow
+  it("shows them only while connected, with a kit fetched now that has the role", () => {
+    const connected: CodeAnalysisState = { kind: "connected", store: "s" };
+    expect(showsReviewAgents(connected, true, true)).toBe(true);
+    // A kept copy is not a right the token has now.
+    expect(showsReviewAgents(connected, false, true)).toBe(false);
+    // An older server's kit has no such role.
+    expect(showsReviewAgents(connected, true, false)).toBe(false);
+    expect(showsReviewAgents(connected, undefined, false)).toBe(false);
+    expect(showsReviewAgents({ kind: "unreachable", reason: "x" }, true, true)).toBe(false);
+    expect(showsReviewAgents({ kind: "local" }, true, true)).toBe(false);
+  });
+
+  /** The disk, in memory: a folder per server, each replaced whole. */
+  class MemoryKitDisk implements ReviewKitDisk {
+    readonly folders = new Map<string, Map<string, Uint8Array>>();
+    async read(server: string, path: string): Promise<Uint8Array | undefined> {
+      return this.folders.get(server)?.get(path);
+    }
+    async replace(server: string, files: ReadonlyMap<string, Uint8Array>): Promise<void> {
+      this.folders.set(server, new Map(files));
+    }
+  }
+
+  const WITH_ROLE = new ReviewKit(
+    new Map([
+      ["review-roles/roles/review.md", "Review · {{mac}}"],
+      ["ghidra-review/SKILL.md", "# Rules"],
+    ])
+  );
+  const OLDER = new ReviewKit(new Map([["ghidra-review/SKILL.md", "# Rules"]]));
+
+  /** A shell connected to the stand-in, whose kit routes `kit` answers. */
+  async function connected() {
+    const route: { kit: ReviewKit | "refused" | "away" | "waits" } = { kit: WITH_ROLE };
+    const set = await setUp({ reviewKit: new MemoryKitDisk() });
+    const cas = set.server.override;
+    set.server.override = (request) => {
+      const path = request.url.match(/\/ghidra\/v1\/kit(?:\/(.*))?$/u);
+      if (path === null) return cas?.(request);
+      const kit = route.kit;
+      if (kit === "refused") {
+        return answer(403, '{"error":"The token lacks the ghidra.use right."}');
+      }
+      if (kit === "away") return answer(503, '{"error":"no host"}');
+      if (kit === "waits") {
+        return {
+          status: 200,
+          bytes: () => untilAborted(request.signal),
+          chunks: async function* () {},
+        };
+      }
+      if (path[1] === undefined) {
+        return answer(
+          200,
+          JSON.stringify({ version: kit.manifest.version, files: kit.manifest.files })
+        );
+      }
+      return answer(200, kit.texts.get(decodeURIComponent(path[1])) ?? "");
+    };
+    await set.shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => set.shell.status().state.kind === "connected");
+    const kitCalls = () =>
+      set.server.requests.filter((one) => one.url.endsWith("/ghidra/v1/kit")).length;
+    return { ...set, route, kitCalls };
+  }
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheReviewAgentsShowWhenTheServerGivesTheirRoles
+  it("asks the server again each time, and says whether its kit gives this token the role", async () => {
+    const { shell, route, kitCalls } = await connected();
+    expect(await shell.request({ op: "reviewAgents" })).toBe(true);
+    expect(kitCalls()).toBe(1);
+
+    // The token without the right: the copy kept is no right the token has now.
+    route.kit = "refused";
+    expect(await shell.request({ op: "reviewAgents" })).toBe(false);
+    expect(kitCalls()).toBe(2);
+
+    // Asked again within the minute, the server is asked again (`current(force: true)`).
+    route.kit = WITH_ROLE;
+    expect(await shell.request({ op: "reviewAgents" })).toBe(true);
+    expect(kitCalls()).toBe(3);
+
+    // The server away: the copy is offered to the agents, but no review is started.
+    route.kit = "away";
+    expect(await shell.request({ op: "reviewAgents" })).toBe(false);
+
+    // An older server's kit has no such role.
+    route.kit = OLDER;
+    expect(await shell.request({ op: "reviewAgents" })).toBe(false);
+
+    // No review with the analyses on this PC, and nothing asked of the server.
+    route.kit = WITH_ROLE;
+    await shell.request({ op: "removeToken" });
+    const before = kitCalls();
+    expect(await shell.request({ op: "reviewAgents" })).toBe(false);
+    expect(kitCalls()).toBe(before);
+    shell.close();
+  });
+
+  it("answers false without a kit's disk, and never with the kit, the address or the token", async () => {
+    const set = await setUp();
+    await set.shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => set.shell.status().state.kind === "connected");
+    expect(await set.shell.request({ op: "reviewAgents" })).toBe(false);
+    set.shell.close();
+    const { shell } = await connected();
+    const told = JSON.stringify(await shell.request({ op: "reviewAgents" }));
+    expect(told).toBe("true");
+    await expect(shell.request({ op: "reviewAgents", call: 7 })).rejects.toThrow("Not a call.");
+    shell.close();
+  });
+
+  it("asks nothing of the server while it is not connected", async () => {
+    const { shell, server, kitCalls } = await connected();
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: "not-the-token" });
+    await until("the refusal", () => shell.status().state.kind === "refused");
+    const before = kitCalls();
+    expect(await shell.request({ op: "reviewAgents" })).toBe(false);
+    expect(kitCalls()).toBe(before);
+    expect(server.requests.length).toBeGreaterThan(0);
+    shell.close();
+  });
+
+  it("ends a question its page withdraws", async () => {
+    const { shell, route, server } = await connected();
+    route.kit = "waits";
+    const asked = shell.request({ op: "reviewAgents", call: "r1" }, "page-1");
+    await until("the fetch", () =>
+      server.requests.some((one) => one.url.endsWith("/ghidra/v1/kit"))
+    );
+    await shell.request({ op: "cancel", call: "r1" }, "page-1");
+    await expect(asked).rejects.toThrow();
+    shell.close();
+  });
+});

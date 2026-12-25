@@ -128,6 +128,11 @@ export interface CodeAnalysisBridge {
     readonly module: string;
     readonly call?: string;
   }): Promise<boolean | null>;
+  /**
+   * Whether Settings ▸ Code Analysis shows how to start the review agents, after the server was
+   * asked for its kit again; `call` names the question for `cancel`.
+   */
+  request(request: { readonly op: "reviewAgents"; readonly call?: string }): Promise<boolean>;
   /** Ends this page's question named `call`, if it still waits. */
   request(request: { readonly op: "cancel"; readonly call: string }): Promise<void>;
   /** The page's language: the client's reasons are said in it from then on. */

@@ -2071,7 +2071,7 @@
 "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis." = "Сервер розборів переспрямовує цей запит на іншу адресу: якщо це адреса вашого сервера, укажіть її в розділі «Налаштування ▸ Розбір коду».";
 "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@." = "Сервер розборів переспрямовує цей запит на іншу адресу: якщо це адреса вашого сервера, укажіть її в розділі «Налаштування ▸ Розбір коду». Адреса переспрямування: %1$@.";
 
-/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out, and the switches of its Display group and the review agents' block until what they change is ported. */
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out; the switches of its Display group and the review agents' block are in blocks of their own below. */
 "Code Analysis" = "Розбір коду";
 "Server:" = "Сервер:";
 "Token:" = "Токен:";
@@ -2545,3 +2545,12 @@
 /* M14 9b (G142): the code pane's Add Annotation… (desktop shell); copied from upstream, its Annotations window the panel here as in the dump's form. */
 "The annotation is shown beside the code and listed in the Annotations panel. A double-click on it opens the code here." = "Нотатка показується поруч із кодом і на панелі «Нотатки». Подвійний клік на ній відкриває код у цьому місці.";
 "The module of this code was not found in the dump it was opened over." = "Модуль цього коду не знайдено в дампі, над яким відкрито панель.";
+
+/* M14 10l (G143): the review agents' block in Settings ▸ Code Analysis (CodeAnalysisSettings, desktop shell); copied word for word from upstream. */
+"Review agents" = "Агенти розбору";
+"2. In the session, type the command of the review, then say which module to review:" = "2. У сеансі введіть команду розбору, а потім укажіть, який модуль розібрати:";
+"Show or hide how to start the review agents" = "Показати або сховати порядок запуску агентів розбору";
+"The session gives each module to an agent of its own and checks the result." = "Кожен модуль сеанс доручає окремому агентові й перевіряє результат.";
+
+/* M14 10l (G143), the web's own words (web-only): upstream's first step, "in a terminal" for its "in Terminal", the shell running on Windows and Linux too. */
+"1. Start Claude Code in a terminal:" = "1. Запустіть Claude Code у терміналі:";

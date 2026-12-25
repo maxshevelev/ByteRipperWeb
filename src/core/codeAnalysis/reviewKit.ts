@@ -389,6 +389,9 @@ export class ReviewKitCache {
    * named when the answer is given: after a fetch, the server is asked for again, and the
    * question begins again for another one. A fetch the caller withdrew, or one a change of the
    * server or the token broke off (`stopCalls`), counts as no try: the next question fetches.
+   * A forced question (`force`, the Settings page's) waits for a fetch under way even with a copy
+   * there, since it reads `fetched` by the answer, and when that fetch ends "again" it begins one
+   * of its own.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKitCache.current
    * @upstream-differs the server named is asked for again after a fetch, and a fetch broken off
@@ -402,7 +405,7 @@ export class ReviewKitCache {
     } = {}
   ): Promise<ReviewKit | undefined> {
     const signal = options.signal;
-    let force = options.force ?? false;
+    const force = options.force ?? false;
     // A few rounds at most: each is a fetch broken off or a server changed under it.
     for (let round = 0; ; round++) {
       if (withdrawn(signal)) throw new AgentCancelled();
@@ -429,7 +432,9 @@ export class ReviewKitCache {
           copy.fetching = this.fetchInto(copy, source, signal);
           started = true;
         }
-        if (copy.fetching !== undefined && (started || copy.kit === undefined)) {
+        // Forced, the question is the Settings page's, which reads `fetched` by the answer: a
+        // fetch under way is waited for, a copy there or not.
+        if (copy.fetching !== undefined && (started || force || copy.kit === undefined)) {
           waited = await copy.fetching;
         }
       } finally {
@@ -444,8 +449,9 @@ export class ReviewKitCache {
         return undefined;
       }
       const again = after.server !== source.server || waited === "again";
+      // Again, and forced still: a fetch that ended "again" is no answer to a forced question,
+      // which begins one of its own.
       if (!again || round >= 3) return after.server === source.server ? copy.kit : undefined;
-      force = false;
     }
   }
 
@@ -453,7 +459,10 @@ export class ReviewKitCache {
    * Lets the next question fetch at once, whatever was tried within the interval: the server's
    * address or its token changed, and what the server said before may not be what it says now.
    *
-   * @upstream-differs upstream's Settings page fetches again by `current(force: true)` (10l)
+   * @upstream-differs upstream's Settings page alone fetches again, by `current(force: true)` on
+   * each change of the connection while its view is loaded, and so does this one's
+   * (`reviewAgents`); the page's tab is made afresh each time Settings is shown, and an agent may
+   * ask before it is, so a change the page did not see does not leave an answer of before
    */
   forget(): void {
     for (const copy of this.copies.values()) copy.lastTry = undefined;

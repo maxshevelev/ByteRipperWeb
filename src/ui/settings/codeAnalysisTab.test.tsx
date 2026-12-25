@@ -24,13 +24,21 @@ import { CodeRevisionSeen } from "@/ui/code/codeRevisionSeen";
 import {
   askToRemoveToken,
   CodeAnalysisTab,
+  checkReviewAgents,
   codeAnalysisConnection,
   codeAnalysisShowsKeptToken,
   codeAnalysisStatusText,
   codeAnalysisTabDraft,
   connectFromTab,
+  REVIEW_AGENTS_EXPANDED_KEY,
+  REVIEW_COMMAND,
+  REVIEW_START_COMMAND,
   removeTokenFromTab,
   resetCodeAnalysisTabDraft,
+  resetReviewAgentsForTesting,
+  reviewAgentsExpanded,
+  reviewAgentsShown,
+  toggleReviewAgents,
 } from "@/ui/settings/CodeAnalysisTab";
 import { SettingsDialog } from "@/ui/settings/SettingsDialog";
 import { codeServerToolbarState } from "@/ui/shell/codeServerIndicator";
@@ -425,5 +433,195 @@ describe("Settings ▸ Code Analysis", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("Settings ▸ Code Analysis ▸ Review agents", () => {
+  const held = new Map<string, string>();
+  const stubStorage = (): void => {
+    held.clear();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => held.get(key) ?? null,
+      setItem: (key: string, value: string) => void held.set(key, value),
+      removeItem: (key: string) => void held.delete(key),
+    });
+    resetReviewAgentsForTesting();
+  };
+
+  afterEach(() => {
+    resetReviewAgentsForTesting();
+    vi.unstubAllGlobals();
+  });
+
+  /** A shell's bridge whose answers to `reviewAgents` are `answers`' next, and that keeps the requests. */
+  function shellAnswering(answers: (Promise<boolean> | boolean)[]): { readonly asked: unknown[] } {
+    const asked: unknown[] = [];
+    installCodeAnalysisBridgeForTesting({
+      request: (request: { readonly op: string }) => {
+        asked.push(request);
+        if (request.op !== "reviewAgents") return Promise.resolve(undefined);
+        return Promise.resolve(answers.shift() ?? false);
+      },
+      onStatus: () => () => undefined,
+      onSettings: () => () => undefined,
+      onChanged: () => () => undefined,
+    } as unknown as CodeAnalysisBridge);
+    return { asked };
+  }
+
+  const settle = async (): Promise<void> => {
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+  };
+
+  /** The texts of the copyable boxes. */
+  const commands = (html: string): string[] =>
+    [...html.matchAll(/<code class="copyable-text-body"[^>]*>([^<]*)<\/code>/g)].map((found) =>
+      unescaped(found[1] ?? "")
+    );
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheReviewAgentsShowWhenTheServerGivesTheirRoles
+  // @upstream-differs the page's half, read off the markup: the block follows what the shell
+  // answers; the shell's half — the kit fetched again, refused, without the role, the token
+  // removed — is in codeAnalysisShell.test.ts
+  it("shows how to start the review agents while the shell says a review can be started", async () => {
+    stubStorage();
+    const connected: CodeAnalysisState = { kind: "connected", store: "s1" };
+    shellSays(connected);
+    const { asked } = shellAnswering([true, false, true]);
+    expect(renderToStaticMarkup(<CodeAnalysisTab />)).not.toContain("Review agents");
+
+    checkReviewAgents(connected);
+    await settle();
+    expect(reviewAgentsShown.getSnapshot()).toBe(true);
+    if (!reviewAgentsExpanded()) toggleReviewAgents();
+    const html = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(html).toContain("Review agents");
+    expect(html).toContain("1. Start Claude Code in a terminal:");
+    expect(unescaped(html)).toContain(
+      "2. In the session, type the command of the review, then say which module to review:"
+    );
+    expect(html).toContain(
+      "The session gives each module to an agent of its own and checks the result."
+    );
+    expect(commands(html)).toEqual([REVIEW_START_COMMAND, REVIEW_COMMAND]);
+    expect(REVIEW_START_COMMAND).toBe("claude");
+    expect(REVIEW_COMMAND).toBe("/mcp__byteripper__review");
+    // A prompt is typed in the session, never given to claude at the start.
+    expect(commands(html).some((text) => text.startsWith('claude "/'))).toBe(false);
+    // The status line, then the block, then the Display group.
+    const at = (text: string): number => html.indexOf(text);
+    expect(at('role="status"')).toBeLessThan(at("Review agents"));
+    expect(at("Review agents")).toBeLessThan(at(">Display<"));
+
+    checkReviewAgents(connected);
+    await settle();
+    expect(reviewAgentsShown.getSnapshot()).toBe(false);
+    expect(renderToStaticMarkup(<CodeAnalysisTab />)).not.toContain("Review agents");
+
+    checkReviewAgents(connected);
+    await settle();
+    expect(reviewAgentsShown.getSnapshot()).toBe(true);
+
+    // No review with the analyses on this PC: hidden at once, nothing asked.
+    const before = asked.length;
+    checkReviewAgents({ kind: "local" });
+    expect(reviewAgentsShown.getSnapshot()).toBe(false);
+    checkReviewAgents({ kind: "unreachable", reason: "x" });
+    expect(asked.length).toBe(before);
+    // The page is asked for the answer alone: no address, no token.
+    expect(asked.filter((one) => JSON.stringify(one).includes("reviewAgents"))).toEqual([
+      { op: "reviewAgents", call: expect.any(String) },
+      { op: "reviewAgents", call: expect.any(String) },
+      { op: "reviewAgents", call: expect.any(String) },
+    ]);
+  });
+
+  it("stays as it is while the shell is asked, and drops a question a newer one replaced", async () => {
+    stubStorage();
+    const connected: CodeAnalysisState = { kind: "connected", store: "s1" };
+    let release: (shown: boolean) => void = () => undefined;
+    const waits = new Promise<boolean>((resolve) => {
+      release = resolve;
+    });
+    const { asked } = shellAnswering([true, waits, false]);
+    checkReviewAgents(connected);
+    await settle();
+    expect(reviewAgentsShown.getSnapshot()).toBe(true);
+
+    checkReviewAgents(connected);
+    await settle();
+    expect(reviewAgentsShown.getSnapshot()).toBe(true);
+    // A newer question ends the one that waits, in the shell too; its answer is never told.
+    checkReviewAgents(connected);
+    const first = asked[1] as { readonly call: string };
+    expect(asked[2]).toEqual({ op: "cancel", call: first.call });
+    release(true);
+    await settle();
+    expect(reviewAgentsShown.getSnapshot()).toBe(false);
+  });
+
+  it("hides the block when the shell cannot answer, and in a browser asks nothing", async () => {
+    stubStorage();
+    const connected: CodeAnalysisState = { kind: "connected", store: "s1" };
+    shellAnswering([true]);
+    checkReviewAgents(connected);
+    await settle();
+    expect(reviewAgentsShown.getSnapshot()).toBe(true);
+    installCodeAnalysisBridgeForTesting({
+      request: () => Promise.reject(plainInvokeError("The analysis server is away.")),
+      onStatus: () => () => undefined,
+      onSettings: () => () => undefined,
+      onChanged: () => () => undefined,
+    } as unknown as CodeAnalysisBridge);
+    checkReviewAgents(connected);
+    await settle();
+    expect(reviewAgentsShown.getSnapshot()).toBe(false);
+
+    installCodeAnalysisBridgeForTesting();
+    checkReviewAgents(connected);
+    await settle();
+    expect(reviewAgentsShown.getSnapshot()).toBe(false);
+  });
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabFitsTheScreenWithTheReviewAgentsUnfolded
+  // @upstream-differs the folding and the choice kept, read off the markup; the tab's height is
+  // the dialog's to take, which a page rendered to markup cannot measure
+  it("starts folded, keeps the choice, and opens a new tab as the last one was left", async () => {
+    stubStorage();
+    const connected: CodeAnalysisState = { kind: "connected", store: "s1" };
+    shellSays(connected);
+    shellAnswering([true]);
+    checkReviewAgents(connected);
+    await settle();
+    expect(reviewAgentsExpanded()).toBe(false);
+    const folded = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(folded).toContain("Review agents");
+    expect(folded).toContain('aria-expanded="false"');
+    // One button folds it, over the triangle and the title alike.
+    expect(folded.match(/aria-expanded=/g)?.length).toBe(1);
+    expect(folded).toMatch(
+      /<button[^>]*aria-expanded="false"[^>]*>(?:(?!<\/button>).)*Review agents/s
+    );
+    expect(commands(folded)).toEqual([]);
+    expect(unescaped(folded)).toContain('title="Show or hide how to start the review agents"');
+
+    toggleReviewAgents();
+    expect(reviewAgentsExpanded()).toBe(true);
+    // The choice is kept.
+    expect(held.get(REVIEW_AGENTS_EXPANDED_KEY)).toBe("true");
+    const full = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(full).toContain('aria-expanded="true"');
+    expect(commands(full)).toEqual([REVIEW_START_COMMAND, REVIEW_COMMAND]);
+
+    // A new tab opens as the last one was left.
+    resetReviewAgentsForTesting();
+    reviewAgentsShown.update(() => true);
+    expect(commands(renderToStaticMarkup(<CodeAnalysisTab />))).toEqual([
+      REVIEW_START_COMMAND,
+      REVIEW_COMMAND,
+    ]);
+    toggleReviewAgents();
+    expect(reviewAgentsExpanded()).toBe(false);
+    expect(held.get(REVIEW_AGENTS_EXPANDED_KEY)).toBe("false");
   });
 });

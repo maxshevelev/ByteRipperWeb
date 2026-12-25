@@ -683,8 +683,8 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     is, and waits only when there is none. The copy given is always that of the
     server named when the answer is given: after a fetch the server is asked for
     again. A change of the address or the token, and a read it broke off, let the
-    next question fetch at once (`forget`), where upstream's Settings page fetches
-    by `current(force: true)` (10l). The roles' description says "this PC's" for
+    next question fetch at once (`forget`), where upstream's Settings page alone
+    fetches again, by `current(force: true)`, as the web's does too (10l). The roles' description says "this PC's" for
     upstream's "this Mac's"; the server's files are served as they are.
   - **On disk** under `userData/Review Kit/<digest>`, one folder per server: the
     first 16 hex digits of the SHA-256 of the server's address without its user
@@ -710,8 +710,37 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     content tests), `relayStandIn.test.cjs` and `relay.test.cjs` (the three lists),
     and `desktop/test/reviewKit.test.cjs` through the real endpoint and relay
     against a loopback server.
-- [ ] **10l** — Settings ▸ Code Analysis's review agents' block, and the help's
-  "A review by an agent".
+- [x] **10l** — Settings ▸ Code Analysis's review agents' block, and the help's
+  "A review by an agent" (done 2026-12-25).
+  - **The block**, under the status line and above the Display group, as
+    upstream's: a disclosure triangle and the bold title **Review agents**, one
+    button over both, and
+    folded under them the two steps with `claude` and `/mcp__byteripper__review`
+    to copy (`CopyableText`, which puts the command alone on the clipboard), and
+    the line on what the session does. Folded unless the person opened it before
+    (`CodeAnalysisReviewAgentsExpanded`, in `localStorage`). The first step says
+    "in a terminal" for upstream's "in Terminal".
+  - **When it shows**: `showsReviewAgents` — connected, the last fetch of the kit
+    took it, with the role in it. The kit is the main process's: the page asks
+    `reviewAgents`, which the shell answers after `current(force: true)` with the
+    state at the answer, and with a boolean alone. Asked when the tab is shown and
+    on each change of the connection's state or of the heartbeat's doubt, as
+    upstream's `refresh` runs on `viewWillAppear` and `didChange`; a newer
+    question, or the tab's end, cancels the one that waits, in the shell too. Not
+    connected, the block is hidden at once and nothing is asked; while a question
+    waits, it stays as it is; the server away (the copy kept), the right lacking
+    (403), or an older server's kit without the role hide it. `forget` stays: an
+    agent may ask before the tab is ever shown. A forced question waits for a
+    fetch under way, a copy there or not, since it reads `fetched` by the answer,
+    and fetches for itself when that one ended "again".
+  - **The help**: upstream's section copied, "PC" for "Mac" and "in a terminal"
+    for "in Terminal", with one paragraph of the web's own on what ByteRipper lets
+    the agent do without asking (writes and publishes with the token's rights, whatever
+    **Let agents edit open files** says) and the name it signs with.
+  - Tests: `codeAnalysisShell.test.ts` (upstream's `testWhenTheReviewAgentsShow`
+    and the shell's half of `testTheReviewAgentsShowWhenTheServerGivesTheirRoles`),
+    `codeAnalysisTab.test.tsx` (the page's half, and
+    `testTheTabFitsTheScreenWithTheReviewAgentsUnfolded` without the height).
 
 ## What the browser edition does instead
 

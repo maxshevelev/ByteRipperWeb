@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { CodeAnalysisState } from "@/core/codeAnalysis/codeAnalysisLocation";
 import type {
   CodeAnalysisSettingsAnswer,
@@ -7,6 +7,7 @@ import type {
 import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
 import {
+  askReviewAgents,
   codeAnalysisStore,
   connectCodeAnalysis,
   removeCodeAnalysisToken,
@@ -17,7 +18,9 @@ import { useStore } from "@/state/useStore";
 import { CodeReadinessDisplay, useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
 import { CodeRevisionSeen } from "@/ui/code/codeRevisionSeen";
 import { HelpButton } from "@/ui/help/HelpButton";
+import { CopyableText } from "@/ui/settings/CopyableText";
 import { IdenticalGlyph } from "@/ui/shell/ToolbarIcons";
+import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 
 /**
  * One line on where the analyses are read from now.
@@ -186,12 +189,176 @@ export async function askToRemoveToken(): Promise<void> {
 }
 
 /**
+ * The prompt is typed in the session: Claude Code knows an MCP server's prompts only after
+ * connecting to it, so `claude "/mcp__…"` at the start answers "Unknown command".
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.startCommand
+ */
+export const REVIEW_START_COMMAND = "claude";
+/**
+ * The lead's role, which the app's MCP gives from the server's kit.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewCommand
+ */
+export const REVIEW_COMMAND = "/mcp__byteripper__review";
+
+/**
+ * Where the disclosure's state is kept between launches.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsExpandedKey
+ * @upstream-differs the page's `localStorage`, which every window of the shell shares, for
+ * upstream's user defaults
+ */
+export const REVIEW_AGENTS_EXPANDED_KEY = "CodeAnalysisReviewAgentsExpanded";
+
+/**
+ * Whether the commands are shown under the block's title: folded away unless the person opened
+ * it before.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsExpanded
+ */
+export function reviewAgentsExpanded(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(REVIEW_AGENTS_EXPANDED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The disclosure's state as the tab draws it, told to the tab on screen when it moves; undefined
+ * until it first moves, the kept choice standing for it.
+ */
+const reviewAgentsExpansion = createStore<boolean | undefined>(undefined);
+
+/**
+ * Opens or folds the commands, as a click on the triangle or on the title does, and keeps the
+ * choice for the next tab.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.toggleReviewAgentsForTesting
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsTitleClicked
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsToggled
+ * @upstream-differs the dialog takes the block's height by itself, where upstream's window is
+ * fitted to the tab (`fitToCurrentTab`)
+ */
+export function toggleReviewAgents(): void {
+  const expanded = !(reviewAgentsExpansion.getSnapshot() ?? reviewAgentsExpanded());
+  try {
+    globalThis.localStorage?.setItem(REVIEW_AGENTS_EXPANDED_KEY, expanded ? "true" : "false");
+  } catch {
+    // A page without storage keeps the choice for this tab alone.
+  }
+  reviewAgentsExpansion.update(() => expanded);
+}
+
+/**
+ * Whether the block shows: hidden until the shell says a review can be started. For the window's
+ * life, as upstream's view controller keeps it while Settings is closed and opened again.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgents
+ */
+export const reviewAgentsShown = createStore<boolean>(false);
+
+/** The question under way, which a newer one, or the tab's end, cancels. */
+let reviewCheck: { cancel(): void } | undefined;
+
+/**
+ * Asks the server for its kit again and shows or hides the commands. Not connected, they are
+ * hidden at once and nothing is asked; while the question waits, the block stays as it is.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.checkReviewAgents
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewCheck
+ * @upstream-differs the page's half: the shell fetches the kit and answers whether the block
+ * shows (`reviewAgents`); a question the shell could not answer hides it
+ */
+export function checkReviewAgents(state: CodeAnalysisState | undefined): void {
+  stopCheckingReviewAgents();
+  if (state?.kind !== "connected") {
+    if (reviewAgentsShown.getSnapshot()) reviewAgentsShown.update(() => false);
+    return;
+  }
+  let cancelled = false;
+  const asked = askReviewAgents();
+  reviewCheck = {
+    cancel: () => {
+      cancelled = true;
+      asked.cancel();
+    },
+  };
+  const show = (shown: boolean): void => {
+    if (cancelled) return;
+    reviewCheck = undefined;
+    if (reviewAgentsShown.getSnapshot() !== shown) reviewAgentsShown.update(() => shown);
+  };
+  asked.answer.then(show, () => show(false));
+}
+
+/** Ends the question under way, as upstream's `deinit` cancels its task. */
+export function stopCheckingReviewAgents(): void {
+  reviewCheck?.cancel();
+  reviewCheck = undefined;
+}
+
+/** Forgets what the block showed: a test's clean slate. */
+export function resetReviewAgentsForTesting(): void {
+  stopCheckingReviewAgents();
+  reviewAgentsShown.update(() => false);
+  reviewAgentsExpansion.update(() => undefined);
+}
+
+/**
+ * How to start the session that runs this PC's reviews, under a disclosure triangle. What it
+ * does, what it needs and why its command is typed in it is the help page's to say.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.buildReviewAgents
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsBody
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsDisclosure
+ * @upstream-differs "in a terminal" for upstream's "in Terminal": the shell runs on Windows and
+ * Linux too, where Terminal is no program's name
+ */
+function ReviewAgents({ expanded }: { readonly expanded: boolean }) {
+  return (
+    // help: settings.code-analysis.review-agents
+    <div className="settings-review-agents">
+      {/* One button over the triangle and the title: a click on either opens or folds. */}
+      <button
+        type="button"
+        className="settings-review-agents-header"
+        aria-expanded={expanded}
+        title={L("Show or hide how to start the review agents")}
+        onClick={toggleReviewAgents}
+      >
+        <span className="settings-review-agents-disclosure" aria-hidden="true">
+          <DisclosureChevron open={expanded} />
+        </span>
+        <span className="settings-review-agents-title">{L("Review agents")}</span>
+      </button>
+      {expanded ? (
+        <div className="settings-review-agents-body">
+          <p className="settings-review-agents-text">{L("1. Start Claude Code in a terminal:")}</p>
+          <CopyableText text={REVIEW_START_COMMAND} copyHelp={L("Copy to the clipboard")} />
+          <p className="settings-review-agents-text">
+            {L(
+              "2. In the session, type the command of the review, then say which module to review:"
+            )}
+          </p>
+          <CopyableText text={REVIEW_COMMAND} copyHelp={L("Copy to the clipboard")} />
+          <p className="settings-review-agents-text">
+            {L("The session gives each module to an agent of its own and checks the result.")}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * The Code Analysis tab of the Settings window, the desktop shell's only: the analysis server's
  * address and token, and whether it is reached. A token the shell keeps is shown as kept, never
  * its text, and can be removed: the tab then says that only the copy on this machine is read.
  *
- * Under it the Display group's two switches — the readiness circle and the New marks; the review
- * agents' block waits for the agent's tools (G143).
+ * Under the status line, while a review can be started, how to start the review agents; under it
+ * the Display group's two switches — the readiness circle and the New marks.
  *
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.location
@@ -210,9 +377,21 @@ export function CodeAnalysisTab() {
     CodeRevisionSeen.tracksNewMarks,
     CodeRevisionSeen.tracksNewMarks
   );
+  const showsReviewAgents = useStore(reviewAgentsShown);
+  const expanded = useStore(reviewAgentsExpansion) ?? reviewAgentsExpanded();
   const { settings, status } = snapshot;
   // The token typed stays in the field alone, never in a store; it goes once it is kept.
   const [token, setToken] = useState("");
+  // Asked again when the tab is shown and whenever the connection's state changes, as upstream's
+  // `refresh` runs on `viewWillAppear` and on `CodeAnalysisLocation.didChange`. Its runs after
+  // Connect and after the token's removal are these too: here the state they lead to comes from
+  // the shell after them, not at once.
+  const refreshKey = `${stateKey(status?.state)}|${status?.doubtful === true}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the state
+  useEffect(() => {
+    checkReviewAgents(codeAnalysisStore.getSnapshot().status?.state);
+  }, [refreshKey]);
+  useEffect(() => stopCheckingReviewAgents, []);
 
   if (!snapshot.available) return null;
   const address = draft.address ?? settings?.serverAddress ?? "";
@@ -298,6 +477,7 @@ export function CodeAnalysisTab() {
       <p className={bad ? "settings-caption settings-bad" : "settings-caption"} role="status">
         {statusLine}
       </p>
+      {showsReviewAgents ? <ReviewAgents expanded={expanded} /> : null}
       <CodeAnalysisDisplay showsReadiness={showsReadiness} tracksNewMarks={tracksNewMarks} />
     </section>
   );

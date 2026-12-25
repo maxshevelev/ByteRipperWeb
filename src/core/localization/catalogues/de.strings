@@ -2072,7 +2072,7 @@
 "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis." = "Der Analyseserver leitet diese Anfrage an eine andere Adresse um: Wenn es die Adresse Ihres Servers ist, geben Sie sie unter „Einstellungen ▸ Codeanalyse“ ein.";
 "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@." = "Der Analyseserver leitet diese Anfrage an eine andere Adresse um: Wenn es die Adresse Ihres Servers ist, geben Sie sie unter „Einstellungen ▸ Codeanalyse“ ein. Zieladresse: %1$@.";
 
-/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out, and the switches of its Display group and the review agents' block until what they change is ported. */
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out; the switches of its Display group and the review agents' block are in blocks of their own below. */
 "Code Analysis" = "Codeanalyse";
 "Server:" = "Server:";
 "Token:" = "Token:";
@@ -2546,3 +2546,12 @@
 /* M14 9b (G142): the code pane's Add Annotation… (desktop shell); copied from upstream, its Annotations window the panel here as in the dump's form. */
 "The annotation is shown beside the code and listed in the Annotations panel. A double-click on it opens the code here." = "Die Anmerkung erscheint neben dem Code und im Bereich „Anmerkungen“. Ein Doppelklick darauf öffnet den Code an dieser Stelle.";
 "The module of this code was not found in the dump it was opened over." = "Das Modul dieses Codes wurde in dem Dump, über dem der Bereich geöffnet ist, nicht gefunden.";
+
+/* M14 10l (G143): the review agents' block in Settings ▸ Code Analysis (CodeAnalysisSettings, desktop shell); copied word for word from upstream. */
+"Review agents" = "Agenten für die Durchsicht";
+"2. In the session, type the command of the review, then say which module to review:" = "2. In der Sitzung den Befehl für die Durchsicht eingeben, danach das Modul nennen:";
+"Show or hide how to start the review agents" = "Anzeigen oder ausblenden, wie die Agenten für die Durchsicht gestartet werden";
+"The session gives each module to an agent of its own and checks the result." = "Die Sitzung übergibt jedes Modul einem eigenen Agenten und prüft das Ergebnis.";
+
+/* M14 10l (G143), the web's own words (web-only): upstream's first step, "in a terminal" for its "in Terminal", the shell running on Windows and Linux too. */
+"1. Start Claude Code in a terminal:" = "1. Claude Code in einem Terminal starten:";

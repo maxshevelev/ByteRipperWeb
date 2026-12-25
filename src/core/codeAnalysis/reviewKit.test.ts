@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AgentToolError } from "@/core/agent/agentTool";
-import { GhidraHostError } from "@/core/codeAnalysis/ghidraBackend";
+import { CallSignal, GhidraHostError } from "@/core/codeAnalysis/ghidraBackend";
 import type { StoreSignal } from "@/core/codeAnalysis/remoteStore";
 import {
   ReviewKit,
@@ -532,7 +532,8 @@ describe("the kit's questions", () => {
 
   // A read broken off by a change of the server or its token is no try; nor is one refused
   // before the token changed, once the cache is told (`forget`): the next question fetches.
-  // @upstream-differs upstream's Settings page fetches again by current(force: true) (10l)
+  // @upstream-differs upstream's Settings page alone fetches again, by current(force: true), as
+  // this one's does too (`reviewAgents`); an agent may ask before the tab is shown
   it("fetches at once after a read broken off, or once told the token changed", async () => {
     const server = new FakeServer(fixture());
     const slow = held(server);
@@ -601,6 +602,80 @@ describe("the kit's questions", () => {
     expect(fourth?.prompt("review", "M")?.text).toContain("reads");
     slow.waiting[1]?.release();
     expect((await third)?.prompt("review", "M")?.text).toBe("Review · M, again");
+  });
+
+  // The Settings page's question (`force`) reads `fetched` by its answer: with a copy there and the
+  // cache told the token changed (`forget`), it waits for a fetch under way rather than answering
+  // at once with `fetched` still unknown, and begins its own when that one ended "again".
+  // @upstream-differs upstream has no fetch to share: each question fetches by itself
+  const setUp = async () => {
+    const server = new FakeServer(fixture());
+    const slow = held(server);
+    const cache = new ReviewKitCache({ disk: new MemoryDisk(), source: async () => slow.source });
+    const kept = cache.current();
+    await turns(() => slow.waiting.length > 0);
+    slow.waiting[0]?.release();
+    await kept;
+    cache.forget();
+    return { cache, slow };
+  };
+  const settled = (promise: Promise<unknown>) => {
+    const state = { done: false };
+    promise.then(
+      () => {
+        state.done = true;
+      },
+      () => {
+        state.done = true;
+      }
+    );
+    return state;
+  };
+
+  it("waits for a fetch under way when forced: an agent reads the kit as Settings asks", async () => {
+    const { cache, slow } = await setUp();
+    const agent = cache.current();
+    await turns(() => slow.waiting.length > 1);
+    const settings = cache.current({ force: true });
+    const told = settled(settings);
+    await turns(() => false);
+    expect(told.done, "Settings waits for the agent's fetch").toBe(false);
+    slow.waiting[1]?.release();
+    expect((await settings)?.manifest).toEqual(fixture().manifest);
+    expect(cache.fetched).toBe(true);
+    await agent;
+    expect(slow.waiting.length, "one fetch for both").toBe(2);
+  });
+
+  it("waits for a fetch under way when forced: two Settings pages ask at once", async () => {
+    const { cache, slow } = await setUp();
+    const one = cache.current({ force: true });
+    await turns(() => slow.waiting.length > 1);
+    const other = cache.current({ force: true });
+    const told = settled(other);
+    await turns(() => false);
+    expect(told.done, "the second page waits too").toBe(false);
+    slow.waiting[1]?.release();
+    await one;
+    expect(cache.fetched).toBe(true);
+    expect((await other)?.manifest).toEqual(fixture().manifest);
+    expect(cache.fetched).toBe(true);
+  });
+
+  it("waits for a fetch under way when forced: a new question comes right after the former was cancelled", async () => {
+    const { cache, slow } = await setUp();
+    const withdrawn = new CallSignal();
+    const former = cache.current({ force: true, signal: withdrawn });
+    await turns(() => slow.waiting.length > 1);
+    withdrawn.cancel();
+    const next = cache.current({ force: true });
+    slow.waiting[1]?.stop();
+    await expect(former).rejects.toThrow();
+    await turns(() => slow.waiting.length > 2);
+    expect(slow.waiting.length, "the new question fetches for itself").toBe(3);
+    slow.waiting[2]?.release();
+    expect((await next)?.manifest).toEqual(fixture().manifest);
+    expect(cache.fetched).toBe(true);
   });
 
   // The name is put in as it is: a `$&` in it is no pattern.

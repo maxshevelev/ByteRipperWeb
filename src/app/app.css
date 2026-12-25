@@ -5833,6 +5833,57 @@ button.uefi-title {
   justify-self: end;
 }
 
+/* Settings ▸ Code Analysis ▸ Review agents, under the status line as upstream's stands 8 points
+   under it: a disclosure triangle and the bold title, 4 points apart; under them, 8 points down,
+   the steps in small grey text and the two commands to copy, 6 points apart. */
+.settings-review-agents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 444px;
+  margin-top: 8px;
+}
+
+.settings-review-agents-header {
+  display: flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.settings-review-agents-disclosure {
+  display: grid;
+  place-items: center;
+  width: 14px;
+}
+
+.settings-review-agents-title {
+  font-weight: 600;
+}
+
+.settings-review-agents-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-review-agents-body > .copyable-text {
+  margin: 0;
+}
+
+.settings-review-agents-text {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 /* A kept token stands in the field's place: a check mark, the words, and Remove Token…. */
 .settings-code-analysis-kept {
   display: flex;
