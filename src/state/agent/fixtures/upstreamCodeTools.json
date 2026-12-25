@@ -1,16 +1,9 @@
 {
-  "about": "The stage-10 (G143) tools of upstream's golden tool list, ByteRipperTests/AgentToolList.json at 28f560a1, copied verbatim and in its order. The golden was last written at b363e4f7, before e45f0c84; the Ghidra tools' definitions changed after it (ff2051dd, 20207afe, b6b7037e, a8dd976b among them), so every entry not yet served is in `fromSource`: refreshed from the Swift source at 28f560a1 as each is ported, by hand as upstream edits its golden. Refreshed so far: the descriptions of ghidra_type_uses (1992c7cc), ghidra_unpublished (0d24f90e, P16), ghidra_type_definition (1992c7cc) and ghidra_types (ff2051dd), ghidra_publish (67fd57fa, ff2051dd, P16), ghidra_take (b6b7037e) and ghidra_done (0d24f90e, P16), ghidra_sibling_transfer (a8dd976b, ff2051dd) and ghidra_type (ff2051dd). ghidra_create is the app's (`GhidraNodeOpen`, 10j); until then the app serves upstream's `GhidraTools.openTool` by `module` in its place. `notInGolden` are G143 tools the golden lacks. agentToolList.test.ts compares what the app serves with this.",
+  "about": "The stage-10 (G143) tools of upstream's golden tool list, ByteRipperTests/AgentToolList.json at 28f560a1, copied verbatim and in its order. The golden was last written at b363e4f7, before e45f0c84; the Ghidra tools' definitions changed after it (ff2051dd, 20207afe, b6b7037e, a8dd976b among them), so every entry not yet served is in `fromSource`: refreshed from the Swift source at 28f560a1 as each is ported, by hand as upstream edits its golden. Refreshed so far: the descriptions of ghidra_type_uses (1992c7cc), ghidra_unpublished (0d24f90e, P16), ghidra_type_definition (1992c7cc) and ghidra_types (ff2051dd), ghidra_publish (67fd57fa, ff2051dd, P16), ghidra_take (b6b7037e) and ghidra_done (0d24f90e, P16), ghidra_sibling_transfer (a8dd976b, ff2051dd) and ghidra_type (ff2051dd); ghidra_ec_reapply's from 1f12efd7, the commit after 28f560a1 (a shorter eflash_data block grows). The library tools, the issue tools and ghidra_guid_add are unchanged since b363e4f7. ghidra_create is the app's (`GhidraNodeOpen`, 10j); until then the app serves upstream's `GhidraTools.openTool` by `module` in its place. `notInGolden` are G143 tools the golden lacks. agentToolList.test.ts compares what the app serves with this.",
   "upstream": "28f560a1",
   "goldenWrittenAt": "b363e4f7",
   "notInGolden": [],
   "fromSource": [
-    "ghidra_library",
-    "ghidra_library_cite",
-    "ghidra_library_apply",
-    "ghidra_library_candidate",
-    "ghidra_report_issue",
-    "ghidra_issues",
-    "ghidra_issue_confirm",
     "ghidra_tickets",
     "ghidra_ticket_remark",
     "ghidra_ticket_reply",
@@ -19,7 +12,6 @@
     "ghidra_type_propose",
     "ghidra_type_vote",
     "ghidra_type_library",
-    "ghidra_guid_add",
     "code_catalog",
     "code_catalog_link"
   ],
@@ -2056,7 +2048,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "EC only: adds to a module created before these were part of creation the flash references past the image extent, their FlashRef_ labels and plates, the eflash_data block over the flash data area, and refs_past_extent in the facts; removes a FlashRef_ label, its reference and plate an earlier rule made from a value the code never uses as an address, unless a review renamed it; on a Ghidra with nds32-standby-1 also disassembles the code after each standby and gives the functions it cut their whole body (standby_* in the answer); brings the register labels and the plates of single-interrupt ISRs the EC pass placed to the register and IRQ maps as they are now (IT8227E names from the firmware, IT8320 names marked unverified): a label is the pass's while it is IMPORTED and carries a name the map gives or gave that address (its # replaced: lines), a plate or a register's comment while it is word for word one the pass wrote; a label, plate or comment a review changed is kept and listed in `kept` (registers_renamed, registers_added, register_notes_refreshed, isr_plates_refreshed count the rest); on an 8051 module (ite-8051) only reads every Keil switch: the table after each call of ?C?CCASE/?C?ICASE made data, its targets decoded and the call a switch in its function (keil_case_* in the answer); touches nothing else; safe to repeat. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "description": "EC only: adds to a module created before these were part of creation the flash references past the image extent, their FlashRef_ labels and plates, the eflash_data block over the flash data area, and refs_past_extent in the facts; makes a shorter eflash_data block grow to the last flash address the code uses (block: grown, was_end), counting only a reference from an instruction the program holds (references_undecoded lists the others: once that code is decoded, call this again); removes a FlashRef_ label, its reference and plate an earlier rule made from a value the code never uses as an address, unless a review renamed it; on a Ghidra with nds32-standby-1 also disassembles the code after each standby and gives the functions it cut their whole body (standby_* in the answer); brings the register labels and the plates of single-interrupt ISRs the EC pass placed to the register and IRQ maps as they are now (IT8227E names from the firmware, IT8320 names marked unverified): a label is the pass's while it is IMPORTED and carries a name the map gives or gave that address (its # replaced: lines), a plate or a register's comment while it is word for word one the pass wrote; a label, plate or comment a review changed is kept and listed in `kept` (registers_renamed, registers_added, register_notes_refreshed, isr_plates_refreshed count the rest); on an 8051 module (ite-8051) only reads every Keil switch: the table after each call of ?C?CCASE/?C?ICASE made data, its targets decoded and the call a switch in its function (keil_case_* in the answer); touches nothing else; safe to repeat. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

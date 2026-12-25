@@ -9,8 +9,6 @@
     "The ghidra_* tools relayed to the server (G143). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported (stage 10e): CurrentGhidraBackend, in src/core/codeAnalysis/ghidraBackend.ts, in the shell's main process; the tools come with 10f–10j."
   ],
   "unported": {
-    "ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.reportIssue": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
-    "ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.addGuid": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
     "ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.typeProposals": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
     "ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.typeLibrary": "later — with the request type of the tool that builds its body (G143, stages 10g–10i)",
     "ByteRipperApp/Agent/AgentGhidraTools.swift#AgentGhidraTools*": "later — the ghidra_* tools relayed to the server (G143, stages 10f–10j)",

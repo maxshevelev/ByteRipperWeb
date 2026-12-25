@@ -689,6 +689,15 @@ describe("ToolArgumentChecksTests", () => {
     ).toBeDefined();
     expect(asked).toEqual([]);
   });
+
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/ToolArgumentChecksTests.swift#ToolArgumentChecksTests.testAnIdOrAReasonWithoutAnAddressIsRefusedAndNothingIsLinked
+  it("refuses an id or a reason without an address, and links nothing", async () => {
+    const { asked, backend } = recorded();
+    const refused = await refusal(backend, "ghidra_library_apply", { id: "e1" });
+    expect(refused).toContain("name it by `address`");
+    expect(await refusal(backend, "ghidra_library_apply", { reason: "why" })).toBeDefined();
+    expect(asked).toEqual([]);
+  });
 });
 
 // `ghidra_rename_variable` with `items`: an item carrying a key the tool does not take is refused

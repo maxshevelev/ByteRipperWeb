@@ -538,6 +538,26 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   `ghidra_type_propose`'s `description` is one text or an object of type name to
   text, with or without `c`, refused with `change` and when it names no type or
   one not a text (`20207afe`, `GhidraTools+TypeProposals.swift`).
+  The first part done 2026-12-25: the library's tools (`ghidra_library`,
+  `ghidra_library_cite`, `ghidra_library_apply` with `compactPlan`,
+  `ghidra_library_candidate`), the reports (`ghidra_report_issue`,
+  `ghidra_issues`, `ghidra_issue_confirm`) and `ghidra_guid_add`, listed word
+  for word as the golden has them, unchanged since it was written; and
+  `ghidra_ec_reapply`'s description as `1f12efd7` words it, a shorter
+  `eflash_data` block growing. What they send is their arguments and nothing
+  else: a report is its six fields, the reporter being whoever the server
+  knows the token as; no name of the app, the agent or this PC goes with any
+  of them. A write to the shared registries is held to upstream's guards
+  before anything is sent and never sent twice; a lost answer says its outcome
+  is not known. After it the app shows what upstream's does: nothing is read
+  again by the call — the mirror, the registries `guid_registry` and
+  `library_registry` read and the Code panel follow the store as it changes.
+  Compared with upstream by running the same calls through `GhidraTools` of
+  `28f560a1`, built in a copy outside the clone (`git archive 28f560a1
+  Packages`, an executable target over `GhidraRemote` with a `URLProtocol`
+  that records each request and answers from the case) and through the web's
+  over a recording transport: the method, the path, the body and the answer
+  or the refusal's words the same in every case.
 - [ ] **10j** — `AgentGhidraTools`, `ghidra_create` by node, and the catalogue
   origin. Every `ghidra_` tool listed whatever the server, through 10f's own
   tools; with no server named a call is refused in upstream's words ("Modules

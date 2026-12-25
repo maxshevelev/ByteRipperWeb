@@ -1,5 +1,9 @@
 import { FormQuery } from "@/core/codeAnalysis/formQuery";
 import {
+  type GuidAddRequest,
+  guidAddRequestBody,
+  type IssueReport,
+  issueReportBody,
   type LibraryRequest,
   libraryRequestBody,
   type TicketRequest,
@@ -359,6 +363,18 @@ export interface GhidraBackend {
    */
   tickets(request: TicketRequest, signal?: StoreSignal): Promise<Uint8Array>;
   /**
+   * A report about a tool, kept where the tools' maintainers read it.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.reportIssue
+   */
+  reportIssue(report: IssueReport, signal?: StoreSignal): Promise<Uint8Array>;
+  /**
+   * A review's name for a GUID, offered to the GUID registry.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.addGuid
+   */
+  addGuid(request: GuidAddRequest, signal?: StoreSignal): Promise<Uint8Array>;
+  /**
    * Whether the module's owner runs and holds a program the store has not got; undefined when no
    * owner runs for it.
    *
@@ -679,6 +695,16 @@ export class GhidraRemote implements GhidraBackend {
       timeout: 1800,
       signal,
     });
+  }
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.reportIssue */
+  reportIssue(report: IssueReport, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.call("POST", "issues", { body: issueReportBody(report), timeout: 30, signal });
+  }
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.addGuid */
+  addGuid(request: GuidAddRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.call("POST", "guids", { body: guidAddRequestBody(request), timeout: 30, signal });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.tickets */
@@ -1142,6 +1168,14 @@ export class CurrentGhidraBackend implements GhidraBackend {
 
   tickets(request: TicketRequest, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.tickets(request, linked));
+  }
+
+  reportIssue(report: IssueReport, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.run(signal, (backend, linked) => backend.reportIssue(report, linked));
+  }
+
+  addGuid(request: GuidAddRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.run(signal, (backend, linked) => backend.addGuid(request, linked));
   }
 
   myIssues(limit: number, signal?: StoreSignal): Promise<Uint8Array> {

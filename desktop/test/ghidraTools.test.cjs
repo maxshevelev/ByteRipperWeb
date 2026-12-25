@@ -712,3 +712,104 @@ test("the writes go as upstream's do: done, done in part, refused by the lease, 
     await server.close();
   }
 });
+
+// The library, the reports and the GUID registry (10i) through the real relay: each call goes
+// once, its body as upstream builds it and nothing beside it — no name of this PC, of the app or of
+// the agent, the token alone saying who calls — and the server's answer comes back as it is, an
+// apply's compact as upstream's; a GUID offer whose answer is lost is said to have an unknown
+// outcome, and is not sent again.
+test("the library, the reports and a GUID go as upstream's do, with nothing beside their arguments", {
+  timeout: 30_000,
+}, async () => {
+  const LOST = "ef".repeat(32);
+  const GUID = "9C98130A-8921-45EB-86F3-16041C6BB7AD";
+  const asked = [];
+  const server = await localServer(async (request, response) => {
+    const body = await bodyOf(request);
+    asked.push([request.method, request.url, body, request.headers]);
+    const url = request.url;
+    if (url === `/ghidra/v1/modules/${MODULE}/library`) {
+      return reply(
+        response,
+        200,
+        '{"applied":[{"address":"0x1"},{"address":"0x2","own_text":true}],"results":[{"address":"0x4","ok":true}]}'
+      );
+    }
+    if (url === "/ghidra/v1/issues") return reply(response, 200, '{"id":"r1","reporter":"canary"}');
+    if (url === "/ghidra/v1/guids") {
+      if (body.includes(LOST)) {
+        request.socket.destroy();
+        return undefined;
+      }
+      return reply(response, 200, '{"offered":"gX","outcome":"conflict"}');
+    }
+    return reply(response, 404, '{"error":"no such route"}');
+  });
+  const { invoke, connect, close } = shell();
+  const agentClient = client();
+  const said = async (id, name, args) => {
+    agentClient.call(id, name, args);
+    const { result } = await agentClient.answer(id);
+    return [result.isError === true, result.content[0].text];
+  };
+  const guid = { guid: GUID, name: "gX", kind: "ppi", address: "0x10" };
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    assert.deepEqual(await said(1, "ghidra_library_apply", { module: MODULE }), [
+      false,
+      '{"already_applied":2,"linked_over_text":[{"address":"0x2","own_text":true}],"results":[{"address":"0x4","ok":true}]}',
+    ]);
+    assert.deepEqual(
+      await said(2, "ghidra_report_issue", { tool: "ghidra_equate", expected: "the name" }),
+      [false, '{"id":"r1","reporter":"canary"}']
+    );
+    assert.deepEqual(await said(3, "ghidra_guid_add", { ...guid, module: MODULE }), [
+      false,
+      '{"offered":"gX","outcome":"conflict"}',
+    ]);
+    const [refused, words] = await said(4, "ghidra_guid_add", { ...guid, module: LOST });
+    assert.equal(refused, true);
+    assert.match(
+      words,
+      /^the analysis server cannot be reached: .+ Whether the server carried the call out is not known: read what it holds before calling it again\.$/
+    );
+    assert.deepEqual(
+      asked.map(([method, url, body]) => [method, url, body]),
+      [
+        [
+          "POST",
+          `/ghidra/v1/modules/${MODULE}/library`,
+          '{"action":"apply","takeText":false,"dryRun":false}',
+        ],
+        ["POST", "/ghidra/v1/issues", '{"tool":"ghidra_equate","expected":"the name"}'],
+        [
+          "POST",
+          "/ghidra/v1/guids",
+          `{"guid":"${GUID}","name":"gX","kind":"ppi","module":"${MODULE}","address":"0x10"}`,
+        ],
+        [
+          "POST",
+          "/ghidra/v1/guids",
+          `{"guid":"${GUID}","name":"gX","kind":"ppi","module":"${LOST}","address":"0x10"}`,
+        ],
+      ]
+    );
+    // Beside the body, only the token and what HTTP itself carries.
+    for (const [, , , headers] of asked) {
+      assert.equal(headers.authorization, `Bearer ${TOKEN}`);
+      assert.deepEqual(
+        Object.keys(headers).filter(
+          (name) => !["authorization", "content-length", "host", "connection"].includes(name)
+        ),
+        []
+      );
+      const text = JSON.stringify(headers);
+      assert.equal(text.includes(os.hostname()), false);
+    }
+  } finally {
+    await agentClient.end();
+    await close();
+    await server.close();
+  }
+});

@@ -16,6 +16,14 @@ import {
   GhidraCallCancelled,
   GhidraHostError,
 } from "@/core/codeAnalysis/ghidraBackend";
+import type {
+  GuidAddRequest,
+  IssueReport,
+  LibraryCandidate,
+  LibraryChange,
+  LibraryRequest,
+} from "@/core/codeAnalysis/ghidraRequests";
+import { GUID_KINDS, type GuidKind } from "@/core/codeAnalysis/guidRegistry";
 import { JSONNumber, readJSON } from "@/core/codeAnalysis/json";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
 import type { StoreSignal } from "@/core/codeAnalysis/remoteStore";
@@ -207,9 +215,9 @@ export const GhidraTools = {
    * each answering the service in text.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.tools
-   * @upstream-differs the reads, the lease and the publish, until the writes (10h) and the rest
-   * (10i, 10j) are ported; `ghidra_create` by `module` alone (`openTool`), until the app's own by a
-   * node takes its place (10j)
+   * @upstream-differs without the board's tickets, the type proposals and the catalogue, which
+   * come with the rest of 10i; `ghidra_create` by `module` alone (`openTool`), until the app's own
+   * by a node takes its place (10j)
    */
   tools(backend: GhidraBackend): AgentTool[] {
     const built = (on: GhidraBackend): GhidraTool[] =>
@@ -218,10 +226,15 @@ export const GhidraTools = {
         GhidraTools.openTool(on),
         ...GhidraTools.readTools(on),
         ...GhidraTools.writeTools(on),
+        ...GhidraTools.libraryTools(on),
         GhidraTools.publishTool(on),
         GhidraTools.takeTool(on),
         GhidraTools.doneTool(on),
         GhidraTools.forgetTool(on),
+        GhidraTools.reportIssueTool(on),
+        GhidraTools.issuesTool(on),
+        GhidraTools.confirmIssueTool(on),
+        GhidraTools.guidAddTool(on),
       ].map((tool) => GhidraTools.compacted(tool));
     return built(backend).map((tool, index) =>
       GhidraTools.agentTool({ ...tool, run: GhidraTools.inOneSession(backend, built, index) })
@@ -1812,7 +1825,7 @@ export const GhidraTools = {
         "ghidra_ec_reapply",
         "ec/reapply",
         "Bring an older EC module up to the EC pass",
-        "EC only: adds to a module created before these were part of creation the flash references past the image extent, their FlashRef_ labels and plates, the eflash_data block over the flash data area, and refs_past_extent in the facts; removes a FlashRef_ label, its reference and plate an earlier rule made from a value the code never uses as an address, unless a review renamed it; on a Ghidra with nds32-standby-1 also disassembles the code after each standby and gives the functions it cut their whole body (standby_* in the answer); brings the register labels and the plates of single-interrupt ISRs the EC pass placed to the register and IRQ maps as they are now (IT8227E names from the firmware, IT8320 names marked unverified): a label is the pass's while it is IMPORTED and carries a name the map gives or gave that address (its # replaced: lines), a plate or a register's comment while it is word for word one the pass wrote; a label, plate or comment a review changed is kept and listed in `kept` (registers_renamed, registers_added, register_notes_refreshed, isr_plates_refreshed count the rest); on an 8051 module (ite-8051) only reads every Keil switch: the table after each call of ?C?CCASE/?C?ICASE made data, its targets decoded and the call a switch in its function (keil_case_* in the answer); touches nothing else; safe to repeat.",
+        "EC only: adds to a module created before these were part of creation the flash references past the image extent, their FlashRef_ labels and plates, the eflash_data block over the flash data area, and refs_past_extent in the facts; makes a shorter eflash_data block grow to the last flash address the code uses (block: grown, was_end), counting only a reference from an instruction the program holds (references_undecoded lists the others: once that code is decoded, call this again); removes a FlashRef_ label, its reference and plate an earlier rule made from a value the code never uses as an address, unless a review renamed it; on a Ghidra with nds32-standby-1 also disassembles the code after each standby and gives the functions it cut their whole body (standby_* in the answer); brings the register labels and the plates of single-interrupt ISRs the EC pass placed to the register and IRQ maps as they are now (IT8227E names from the firmware, IT8320 names marked unverified): a label is the pass's while it is IMPORTED and carries a name the map gives or gave that address (its # replaced: lines), a plate or a register's comment while it is word for word one the pass wrote; a label, plate or comment a review changed is kept and listed in `kept` (registers_renamed, registers_added, register_notes_refreshed, isr_plates_refreshed count the rest); on an 8051 module (ite-8051) only reads every Keil switch: the table after each call of ?C?CCASE/?C?ICASE made data, its targets decoded and the call a switch in its function (keil_case_* in the answer); touches nothing else; safe to repeat.",
         {},
         [],
         () => ({})
@@ -2200,6 +2213,240 @@ export const GhidraTools = {
   },
 
   /**
+   * A citation of a body's constant, sent as the registry's change.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.change
+   */
+  async change(
+    call: AgentCall,
+    backend: GhidraBackend,
+    change: LibraryChange
+  ): Promise<GhidraAnswer> {
+    const digest = GhidraTools.module(call.arguments);
+    const request: LibraryRequest = {
+      action: "cite",
+      dryRun: call.arguments.bool("dry_run", false),
+      change,
+    };
+    return GhidraTools.answer(() => backend.library(digest, request, storeSignal(call.signal)));
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.libraryTools */
+  libraryTools(backend: GhidraBackend): GhidraTool[] {
+    return [
+      {
+        name: "ghidra_library",
+        title: "Match a module against the library registry",
+        description:
+          "The module's functions against the shared registry of reviewed library functions, matched by body (Ghidra's Function ID: the code with relocated addresses masked, and its constants). `applied`: functions carrying the current version of their entry. `to_apply`: matches that link by themselves — `ghidra_create` links them, and `ghidra_library_apply` without `address` does: the function takes the entry's number, name and signature, and what the project wrote on it stays. A body that differs from an entry only in the codes an assert routine is called with links as a variant of it. `edited`: linked and dirty, written on since: the next publish offers it to the entry. `short_candidate`: a body under four instructions with the same bytes as an entry, the bytes that encode a reference aside: nothing links by itself, and a review binds it with `ghidra_library_apply` from how it is called, or names it and proposes it as a new entry. `several`: several entries fit the body and nothing it calls or reads tells them apart: link the one it is by `id`. `waits_for`: the entry fits, and the function links by itself once the callee `why` names is bound; one linked already is stored as the module's own until then. `calls_unknown`: the registry does not know what the entry calls: link it if its calls show it is that function. `candidates`: bodies of an entry's shape with other constants, each difference listed (`value`, `entry_value`, `assert`): other functions unless a review says why the values make no difference; `state: callee_differs`, a body that calls another function where the entry's calls its callee — the body's hash leaves call targets out, so a ZeroMem wrapper has SetMem's — or whose other constant is in a call (another EFI_PEI_SERVICES slot, another service) is another function: no apply links it, and `why` names the call. `state: global`: the entry reads a global of a shared type where this function's global is untyped or of another type: `why` names both; type the global and the function links. `refuted`: linked in the project, while its calls, data or body say it is another function: a publish stores it as the module's own. `duplicates`: a further copy of a routine the module holds twice: it keeps a name of its own and needs no link. `declined`: entries a review refused for the function. With `id`: one entry — its index row, its review, its history and `gaps`, what its review lacks, read from the review itself; `library_registry` reads the `function_parts` left out of the review. A match's `gaps` are the function's own missing parts as the last published analysis recorded them, and `entry_gaps` the entry's, so a decision to link or take can be made without opening either — and the two are read in the same words.",
+        inputSchema: AgentSchema.object(
+          {
+            id: AgentSchema.string(
+              "An entry's id, as `library_registry` or a match lists it: read that entry."
+            ),
+            module: GhidraTools.moduleProperty,
+          },
+          ["module"]
+        ),
+        annotations: READ_ONLY,
+        run: async (call) => {
+          const digest = GhidraTools.module(call.arguments);
+          const id = call.arguments.optionalString("id");
+          if (id !== undefined) {
+            return GhidraTools.answer(() =>
+              backend.library(digest, { action: "entry", id }, storeSignal(call.signal))
+            );
+          }
+          return GhidraTools.answer(() =>
+            backend.library(digest, { action: "status" }, storeSignal(call.signal))
+          );
+        },
+      },
+      {
+        name: "ghidra_library_cite",
+        title: "Cite the source of a body's constant",
+        description:
+          "A body that refers to data enters the registry only if the data is a constant defined in its own library's source. Cite the file and line after comparing the bytes with that source; the registry cannot check it and keeps who said so. Give `id` for an entry's bodies, or `body` for one, also before its first publish: a publish's `library.not_library` names the key. A GUID never qualifies. A string an `amd`, `intel`, `ite` or `toolchain` body reads needs no citation: its bytes enter the entry and are compared byte for byte; an `edk2` body's string does. A body with two constants has two citations: another file or line adds one, the same file and line replaces it, `remove: true` takes it away. `citations` says which, with what was replaced; the registry keeps that. `dry_run: true` answers the same and writes nothing.",
+        inputSchema: AgentSchema.object(
+          {
+            body: AgentSchema.string("One body key."),
+            dry_run: AgentSchema.boolean("Answer what would be done and write nothing."),
+            file: AgentSchema.string("The source file, by its path in its tree."),
+            id: AgentSchema.string("The entry; omit when naming a `body`."),
+            line: AgentSchema.integer("The line that defines the constant."),
+            module: GhidraTools.moduleProperty,
+            note: AgentSchema.string("What was compared."),
+            remove: AgentSchema.boolean("Take this file and line away."),
+          },
+          ["module", "file", "line"]
+        ),
+        annotations: EDIT,
+        run: async (call) => {
+          const args = call.arguments;
+          const change: LibraryChange = {
+            action: "cite",
+            id: args.optionalString("id"),
+            body: args.optionalString("body"),
+            reason: args.optionalString("note"),
+            file: args.string("file"),
+            line: args.integer("line"),
+            remove: args.bool("remove", false) ? true : undefined,
+          };
+          return GhidraTools.change(call, backend, change);
+        },
+      },
+      {
+        name: "ghidra_library_apply",
+        title: "Link or decline a library registry entry",
+        description:
+          "Links functions to the registry's entries, each in a transaction of its own, and answers each in `results`: `renamed` (from, to), `filled`, `leftovers`, and `marked`. A linked function holds the entry's number, and its name and signature for its callers to print; what the project wrote on it stays in the project, and a reader is shown the entry. Without `address`: every match `ghidra_library` lists in `to_apply`. With `address`: that function — a candidate only with `reason` (why its other constants make no difference: it becomes a variant of the entry), several entries may fit, and `id` says which. A function holding text of a review — a dirty one, or one with `own_text` — is refused without `take_text`. With `take_text: true` the entry's text replaces what the project holds on the function: do this before adding to a function of the registry, so that an addition stands on the entry's text. `dry_run: true` answers the same, with `dry_run: true` at its top, and writes nothing: its `renamed` and `marked` are what an apply would do. `decline: true` refuses the entry for the function (`id`, or the one matched), and it is not offered again; a function linked to that entry is unlinked (`unmarked`) and publishes as the module's own, its names and text as the review wrote them. A caller linked to an entry that calls the declined one is no longer that entry's: it is unlinked in the same step, and its callers after it, each listed in `unlinked`: all of them or none, so one that cannot be unlinked refuses the decline. With `dry_run` they are listed and nothing is written.",
+        inputSchema: AgentSchema.object(
+          {
+            address: AgentSchema.string(
+              "The function's entry. Leave out to apply every match that applies by itself."
+            ),
+            decline: AgentSchema.boolean("Refuse the entry for the function at `address`."),
+            dry_run: AgentSchema.boolean("Answer what the apply would do, and write nothing."),
+            full: AgentSchema.boolean(
+              "Answer with the functions already carrying their entry before this call (`applied`); by default only their count, `already_applied`. What this call applied is `results`."
+            ),
+            id: AgentSchema.string("The entry, where several match the function."),
+            module: GhidraTools.moduleProperty,
+            reason: AgentSchema.string(
+              "Why a candidate's other constants make no difference, or why an entry is declined."
+            ),
+            take_text: AgentSchema.boolean(
+              "Replace what the project holds on the function at `address` with the entry's text."
+            ),
+          },
+          ["module"]
+        ),
+        annotations: EDIT,
+        run: async (call) => {
+          const args = call.arguments;
+          const digest = GhidraTools.module(args);
+          const address = args.optionalString("address");
+          const request: LibraryRequest = {
+            action: args.bool("decline", false) ? "decline" : "apply",
+            address,
+            id: args.optionalString("id"),
+            reason: args.optionalString("reason"),
+            dryRun: args.bool("dry_run", false),
+            takeText: args.bool("take_text", false),
+          };
+          if (request.action === "apply" && request.takeText === true && address === undefined) {
+            throw new AgentToolError("`take_text` names the function by `address`.");
+          }
+          if (request.action === "decline" && address === undefined) {
+            throw new AgentToolError("`decline` names the function by `address`.");
+          }
+          // Without `address` an apply links every match: an `id` or a `reason` meant for one
+          // would be dropped while all were linked.
+          if (address === undefined && (request.id !== undefined || request.reason !== undefined)) {
+            throw new AgentToolError(
+              "`id` and `reason` are for one function: name it by `address`. " +
+                "Without `address` every match in `to_apply` is linked."
+            );
+          }
+          const full = args.bool("full", false);
+          const reply = await GhidraTools.answer(() =>
+            backend.library(digest, request, storeSignal(call.signal))
+          );
+          return full ? reply : GhidraTools.compactPlan(reply);
+        },
+      },
+      {
+        name: "ghidra_library_candidate",
+        title: "Propose functions for the library registry",
+        description:
+          "Proposes reviewed functions for the shared registry: code the module statically links in, and whose — `edk2` (EDK2's MdePkg libraries: `CopyMem`, HobLib, PeiServicesLib, BaseLib's math), `amd` (AGESA's own libraries: LibAmd I/O, assert, IDS debug print) or `intel` (FSP and Reference Code libraries), or for an EC module `ite` (ITE's chip support code) or `toolchain` (the NDS32 compiler's runtime: memcpy, division helpers), by the criteria in the skill's \"Library functions\". This decides nothing and is kept in the project only. `ghidra_publish` decides, for all of them at once: either the registry takes every one, and the publish stores the module with links to the new entries, one revision; or it is refused whole, naming each function and why — short of the bar of a finished function, no body (a thunk or an external), data or a callee the registry does not hold, a name another entry holds, a change to what an entry says, a global not of the type the entry reads there — and nothing is stored. A module global a review named and typed with a type of the EDK2 or the shared archive (`gBS` as `EFI_BOOT_SERVICES *`) is no data: the entry keeps its type, and binds another module's body only where that module's global has the same; type and name such a global first. So is a global typed `EFI_GUID` under the GUID registry's name for its value (`gEfiPcdProtocolGuid`): the entry keeps that name and value, and binds another module's body only where its global has both. A `data` refusal names each datum by address, name and type, and the offset of the instruction that reads it. `ghidra_publish` with `dry_run: true` asks the registry without publishing. A refusal is resolved by bringing the function to the bar, renaming, or `remove`: a function the registry cannot hold is the module's. A function the registry already holds takes no candidate mark: if the project holds a review's text of it (`own_text` in `ghidra_library`), that text is offered as the entry's next version and the function is dirty; with no such text the call is refused. A change made from then on offers itself at a publish. A new function under a name the registry holds takes another name; renaming an entry is a proposal's. A body under four instructions is told by how it is called, not by its bytes: read `short_candidate` in `ghidra_library` first and bind an entry that fits with `ghidra_library_apply`; propose it only when none does. Answers `candidates`, the module's list now.",
+        inputSchema: AgentSchema.object(
+          {
+            functions: {
+              description: "The functions to propose.",
+              items: AgentSchema.object(
+                {
+                  address: AgentSchema.string("The function's entry."),
+                  assert_routine: AgentSchema.boolean(
+                    "An assert routine: the codes it is called with make variants of the entries that call it."
+                  ),
+                  kind: AgentSchema.string(
+                    "Whose library: edk2, amd or intel; for an EC module ite or toolchain."
+                  ),
+                },
+                ["address", "kind"]
+              ),
+              type: "array",
+            },
+            module: GhidraTools.moduleProperty,
+            remove: {
+              description: "The entries of functions that are candidates no longer.",
+              items: AgentSchema.string("The function's entry."),
+              type: "array",
+            },
+          },
+          ["module"]
+        ),
+        annotations: EDIT,
+        run: async (call) => {
+          const args = call.arguments;
+          const digest = GhidraTools.module(args);
+          const functions = args.get("functions");
+          const candidates = (Array.isArray(functions) ? functions : []).map(
+            (row): LibraryCandidate => {
+              const address = isObject(row) ? row.address : undefined;
+              const kind = isObject(row) ? row.kind : undefined;
+              if (typeof address !== "string" || typeof kind !== "string") {
+                throw new AgentToolError("Argument `functions`: each takes `address` and `kind`.");
+              }
+              const assertRoutine = isObject(row) ? row.assert_routine : undefined;
+              return {
+                address,
+                kind,
+                assertRoutine: typeof assertRoutine === "boolean" ? assertRoutine : undefined,
+              };
+            }
+          );
+          const removed = args.get("remove");
+          const remove = (Array.isArray(removed) ? removed : []).filter(
+            (one): one is string => typeof one === "string"
+          );
+          const request: LibraryRequest = { action: "candidate", candidates, remove };
+          return GhidraTools.answer(() =>
+            backend.library(digest, request, storeSignal(call.signal))
+          );
+        },
+      },
+    ];
+  },
+
+  /**
+   * A registry answer without the list of what was already current: the entries applied from
+   * before are noise beside what this call did. `full: true` asks for the list too. The count is
+   * `already_applied`, as an open's summary says it: it is the module's functions carrying their
+   * entry before this call, never what this call applied — that is `results`, one item per
+   * function, so an apply at one `address` answers one result beside however many were current
+   * already.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.compactPlan
+   */
+  compactPlan(answer: GhidraAnswer): GhidraAnswer {
+    if (answer.kind !== "json" || !isRecord(answer.value)) return answer;
+    const plan: { [key: string]: GhidraValue } = { ...answer.value };
+    if ("applied" in plan) {
+      const applied = plan.applied;
+      delete plan.applied;
+      if (Array.isArray(applied)) {
+        plan.already_applied = applied.length;
+        // Those still ask something of the review.
+        const over = applied.filter((one) => isRecord(one) && one.own_text === true);
+        if (over.length > 0) plan.linked_over_text = over;
+      }
+    }
+    return { kind: "json", value: plan };
+  },
+
+  /**
    * A publish's registry part without its unchanged list, which on a reviewed module is every
    * entry the publish did not touch. `full: true` asks for it.
    *
@@ -2374,6 +2621,159 @@ export const GhidraTools = {
       run: async (call) => {
         const module = GhidraTools.module(call.arguments);
         return GhidraTools.answer(() => backend.forgetModule(module, storeSignal(call.signal)));
+      },
+    };
+  },
+
+  /**
+   * A report about a tool, for whoever maintains them: kept on the analysis server, listed on its
+   * console.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.reportIssueTool
+   */
+  reportIssueTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_report_issue",
+      title: "Report a problem with a tool",
+      description:
+        "Reports a problem with one of these tools to the people who maintain them: a call that answered wrong, refused what it should take, or failed. The analysis server keeps the report with who sent it, and its console lists it; nothing is changed in any module, and nobody answers here. Give the `tool`, the `arguments` as you sent them (JSON text), the `answer` that came back (cut to what shows the problem), and what you `expected` instead; `module` when the call was about one, and a `note` for what you tried around it. Report once per problem, not per call, and go on with the review: a report does not wait for a fix. Leave out serial numbers, keys and personal paths. Answers the kept report, with its `id`; `ghidra_issues` reads where it stands and the answer.",
+      inputSchema: AgentSchema.object(
+        {
+          answer: AgentSchema.string("What came back, or the part of it that shows the problem."),
+          arguments: AgentSchema.string("The arguments as sent, as JSON text."),
+          expected: AgentSchema.string("What should have happened instead."),
+          module: GhidraTools.moduleProperty,
+          note: AgentSchema.string("What else was tried, or how the problem shows."),
+          tool: AgentSchema.string(
+            'The tool that showed the problem, e.g. "ghidra_rename_variable".'
+          ),
+        },
+        ["tool", "expected"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const args = call.arguments;
+        const report: IssueReport = {
+          tool: args.string("tool"),
+          arguments: args.optionalString("arguments"),
+          answer: args.optionalString("answer"),
+          expected: args.string("expected"),
+          module: args.optionalString("module"),
+          note: args.optionalString("note"),
+        };
+        return GhidraTools.answer(() => backend.reportIssue(report, storeSignal(call.signal)));
+      },
+    };
+  },
+
+  /**
+   * The reporter's own reports and their answers.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.issuesTool
+   */
+  issuesTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_issues",
+      title: "Read your reports and their answers",
+      description:
+        "The reports this connection's token sent with `ghidra_report_issue` — on the app, every session of this Mac shares one — newest first, open and closed. Each has its `status` and its `history`, every step with who took it, when, a note and, for an install, the build: `new`, `investigating`, `waiting_for_data` (the maintainers need more from you: the note says what — send it with a new `ghidra_report_issue` naming this id), `fixing`, `testing`, `awaiting_go`, `awaiting_window`, `deployed`, `awaiting_confirmation`, `resolved`, `no_change`. An answered one carries `resolved`: who answered, when, and in `note` what was fixed and in which build, or why nothing changes and what to do instead. Read it before reporting a problem again: a problem already reported, or already answered, is not reported twice. At `awaiting_confirmation`, do what the answer says — call again on the fixed build, read the field the answer names — and say with `ghidra_issue_confirm` whether it works; tell the person.",
+      inputSchema: AgentSchema.object(
+        { limit: AgentSchema.integer("How many reports, newest first. Default 50, at most 200.") },
+        []
+      ),
+      annotations: READ_ONLY,
+      run: async (call) => {
+        const limit =
+          call.arguments.get("limit") === undefined ? 50 : call.arguments.integer("limit");
+        return GhidraTools.answer(() =>
+          backend.myIssues(Math.min(Math.max(limit, 1), 200), storeSignal(call.signal))
+        );
+      },
+    };
+  },
+
+  /**
+   * The reporter's answer to a fix: it works, or it does not and why.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.confirmIssueTool
+   */
+  confirmIssueTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_issue_confirm",
+      title: "Confirm a fix of your report",
+      description:
+        "Says whether the fix of one of your reports works, once `ghidra_issues` lists it as `awaiting_confirmation`. Try first what failed — the same call on the same module, on the build the answer names — then `works: true` resolves the report; `works: false` sends it back to the maintainers, with a `note` saying what still goes wrong: the call, its arguments and what came back. Only the token that reported it confirms it. Answers the report with its new `status`.",
+      inputSchema: AgentSchema.object(
+        {
+          id: AgentSchema.string("The report's id, as `ghidra_issues` lists it."),
+          note: AgentSchema.string("What was tried; required when it does not work."),
+          works: AgentSchema.boolean("Whether what failed now works."),
+        },
+        ["id", "works"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const args = call.arguments;
+        const id = args.string("id");
+        if (args.get("works") === undefined) {
+          throw new AgentToolError(
+            "say `works`: true when what failed now works, false when it does not"
+          );
+        }
+        const works = args.bool("works", false);
+        const note = args.optionalString("note");
+        return GhidraTools.answer(() =>
+          backend.confirmIssue(id, works, note, storeSignal(call.signal))
+        );
+      },
+    };
+  },
+
+  /**
+   * A review's name for a GUID, offered to the shared GUID registry.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Guids.swift#GhidraTools.guidAddTool
+   */
+  guidAddTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_guid_add",
+      title: "Name a GUID in the GUID registry",
+      description:
+        "Gives a GUID the registry does not hold its name, read from a module's code: a vendor PPI or protocol, a HOB, a variable's vendor GUID, an event group, a configuration table. `guid_registry` reads what the registry holds; a GUID it names is named so in every review — in `ghidra_set_interfaces`, in a label on its bytes, in a comment. The name is in EDK2's variable form, `g`, the name, `Guid` (`gAmdFabricTopologyPpiGuid`); a PPI's says `Ppi` and a protocol's `Protocol`. `module` and `address` are where the code shows what the GUID is — the install with its descriptor, the call that uses the interface, the HOB's creation — not merely where its bytes lie; a name with no such place is a placeholder, `gUnknownPpi9C98130AGuid`. The answer's `outcome`: `added`; `same` (the registry already names it so: the place is cited); `addition` (a placeholder named properly, or a plain GUID given its kind); `conflict` — the registry names it otherwise and that name stands, `entry` and `why` say which and from where. A conflict you believe is the registry's mistake goes to the person, with the place that shows it: only an administrator renames. `dry_run` answers and writes nothing.",
+      inputSchema: AgentSchema.object(
+        {
+          address: AgentSchema.string("Where in the module the code shows what the GUID is."),
+          dry_run: AgentSchema.boolean("Answer what it would do and write nothing."),
+          guid: AgentSchema.string('The GUID, 8-4-4-4-12: "9C98130A-8921-45EB-86F3-16041C6BB7AD".'),
+          kind: AgentSchema.choice(
+            ["ppi", "protocol", "hob", "variable", "event", "table", "guid"],
+            "What it identifies; `guid` when none of the rest."
+          ),
+          module: GhidraTools.moduleProperty,
+          name: AgentSchema.string('Its name: "gAmdFactoryResetPpiGuid".'),
+          note: AgentSchema.string(
+            "A sentence on what it is, for the next reader, when the name alone does not say."
+          ),
+        },
+        ["guid", "name", "kind", "module", "address"]
+      ),
+      annotations: READ_ONLY,
+      run: async (call) => {
+        const args = call.arguments;
+        const kindText = args.string("kind");
+        if (!(GUID_KINDS as readonly string[]).includes(kindText)) {
+          throw new AgentToolError(`\`kind\` is one of ${GUID_KINDS.join(", ")}.`);
+        }
+        const request: GuidAddRequest = {
+          guid: args.string("guid"),
+          name: args.string("name"),
+          kind: kindText as GuidKind,
+          module: GhidraTools.module(args),
+          address: args.string("address"),
+          note: args.optionalString("note"),
+          dryRun: args.bool("dry_run", false) ? true : undefined,
+        };
+        return GhidraTools.answer(() => backend.addGuid(request, storeSignal(call.signal)));
       },
     };
   },
