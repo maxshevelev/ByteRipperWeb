@@ -609,10 +609,11 @@ function preparePage(contents, window, launch) {
   });
   contents.on("will-attach-webview", (event) => event.preventDefault());
   contents.on("context-menu", (_event, params) => showFieldMenu(window(), params));
-  // The page arms `beforeunload` while anything is unsaved. A browser asks the
-  // reader; Electron, given no handler, silently keeps the window open — Exit
-  // and the window's ✕ would do nothing. So the shell asks, in the system's
-  // language, and lets the window go when the answer is to leave.
+  // A close asks in the page itself, panel by panel (`windows.cjs`, `mayClose`). What is left is a
+  // page going some other way — loaded again — or holding something since it was asked: it arms
+  // `beforeunload` while anything is unsaved. A browser asks the reader; Electron, given no
+  // handler, silently keeps the page. So the shell asks, in the system's language, and lets it go
+  // when the answer is to leave.
   contents.on("will-prevent-unload", (event) => {
     // A tab asks about its own work in front, not over whichever tab the frame shows.
     frames?.pageOf(contents)?.show();
@@ -749,6 +750,7 @@ app.whenReady().then(() => {
   frames.connect({
     newTab: (beside) => windows.makeTab(beside),
     quit: () => windows.quit(),
+    mayClose: (page) => windows.mayClose(page),
     ownSize: {
       read: (kind) => windows.ownSizeOf(kind),
       keep: (kind, bounds) => windows.keepOwnSize(kind, bounds),

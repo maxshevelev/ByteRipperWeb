@@ -3,12 +3,12 @@ import {
   type ShellProject,
   windowLaunch,
 } from "@/platform/desktop/desktopWindows";
+import { confirmClose, stopConfirmingClose } from "@/state/closingWindow";
 import { settingsStore } from "@/state/settingsStore";
-import { unsavedPanesLostToLeaving } from "@/state/unsavedWork";
+import { unsavedPanes, unsavedPanesLostToLeaving } from "@/state/unsavedWork";
 import { startOpenOnce } from "@/state/workspace/openOnce";
 import {
   askToSaveSession,
-  confirmDiscardingSession,
   discardSessionForProject,
   followProject,
   projectSaved,
@@ -44,6 +44,14 @@ import {
 /** What the shell calls on the page's window (`desktop/windows.cjs`, `call`). */
 interface ShellAnswers {
   quit(): Promise<{ readonly asks: boolean }>;
+  /** How many documents closing this window alone would ask about. */
+  unsaved(): number;
+  /** The questions themselves, in the window; `keeping`, but for what the workspace holds. */
+  confirmClose(keeping: boolean): Promise<boolean>;
+  /** No answer to them is waited for any more. */
+  stopConfirming(): void;
+  /** Asked while a question waits for the person: the page is there. */
+  isThere(): boolean;
   forget(id: string): Promise<void>;
   keepCarried(id: string): Promise<void>;
   holdsAnything(): boolean;
@@ -60,7 +68,8 @@ interface ShellAnswers {
 
 /**
  * The quit's question to this window: its last snapshot written, and whether it holds work the
- * workspace could not keep, which the shell then asks about over it before any window goes.
+ * workspace could not keep, which the shell then has it ask about (`confirmClose`) before any
+ * window goes.
  *
  * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.recordFinal
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askBeforeQuitting
@@ -136,11 +145,15 @@ export function startShellWorkspace(): () => void {
   const hooks = window as typeof window & { __byteripperShell?: ShellAnswers };
   hooks.__byteripperShell = {
     quit: answerQuit,
+    unsaved: () => unsavedPanes().length,
+    confirmClose,
+    stopConfirming: stopConfirmingClose,
+    isThere: () => true,
     forget: forgetWorkspace,
     keepCarried,
     holdsAnything: sessionHoldsAnything,
     askSaveSession: askToSaveSession,
-    confirmDiscard: () => confirmDiscardingSession(),
+    confirmDiscard: () => confirmClose(),
     discard: discardSessionForProject,
     projectChanged: followProject,
     projectSaved,

@@ -37,19 +37,33 @@ let asks = 0;
  * which has no dark theme and stood light over a dark window (the owner's request, 2026-12-09);
  * the app's own dialog follows the theme everywhere
  */
-export async function askConfirm(question: ConfirmQuestion): Promise<boolean> {
-  return (await askChoice(question)) === "confirm";
+export async function askConfirm(
+  question: ConfirmQuestion,
+  withdrawn?: AbortSignal | undefined
+): Promise<boolean> {
+  return (await askChoice(question, withdrawn)) === "confirm";
 }
 
 /**
  * Asks `question`, which may carry a third answer, and answers which of the three the reader chose.
- * Questions asked while one is up wait their turn, as `askConfirm`'s do.
+ * Questions asked while one is up wait their turn, as `askConfirm`'s do. One whose asker needs no
+ * answer any more is taken off the screen, answered Cancel, once `withdrawn` says so.
  *
  * @web-only `askConfirm`'s question with a third button: what an `NSAlert` gets by adding one
  */
-export function askChoice(question: ConfirmQuestion): Promise<ConfirmChoice> {
+export function askChoice(
+  question: ConfirmQuestion,
+  withdrawn?: AbortSignal | undefined
+): Promise<ConfirmChoice> {
   return new Promise((resolve) => {
+    if (withdrawn?.aborted === true) {
+      resolve("cancel");
+      return;
+    }
+    const withdraw = () => settle("cancel");
+    withdrawn?.addEventListener("abort", withdraw, { once: true });
     const settle = (choice: ConfirmChoice) => {
+      withdrawn?.removeEventListener("abort", withdraw);
       confirmStore.update((current) => ({
         asked: current.asked.filter((one) => one !== asked),
       }));

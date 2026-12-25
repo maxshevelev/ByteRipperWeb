@@ -82,11 +82,15 @@ export function innermostFirst<D extends { readonly isDirty: boolean }>(
  * closing them here would throw them away for nothing if the question about the files is then
  * cancelled.
  *
+ * Stopped by `stopped` — nobody waits for the answer any more — it asks and closes nothing further,
+ * whatever it was waiting for, and answers `false`.
+ *
  * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeHoldingSomething
  */
 export async function closeHoldingSomething<D extends { readonly isDirty: boolean }>(
   host: ClosingHost<D>,
-  kept: (panel: ClosingPanel<D>) => boolean = () => false
+  kept: (panel: ClosingPanel<D>) => boolean = () => false,
+  stopped?: AbortSignal | undefined
 ): Promise<boolean> {
   for (;;) {
     let next: PartId | undefined;
@@ -98,7 +102,7 @@ export async function closeHoldingSomething<D extends { readonly isDirty: boolea
       }
     }
     if (next === undefined) return true;
-    if (!(await askAndClose(host, next))) return false;
+    if (!(await askAndClose(host, next, stopped))) return false;
   }
 }
 
@@ -111,22 +115,26 @@ export async function closeHoldingSomething<D extends { readonly isDirty: boolea
  */
 async function askAndClose<D extends { readonly isDirty: boolean }>(
   host: ClosingHost<D>,
-  id: PartId
+  id: PartId,
+  stopped: AbortSignal | undefined
 ): Promise<boolean> {
+  const isStopped = () => stopped?.aborted === true;
   const panel = host.panel(id);
   if (panel === undefined) return true;
   const origin = panel.origin;
   if (origin !== undefined && (await origin.hasChanges(panel.document))) {
     const answer = await host.askUnreturned(origin);
-    if (answer === "cancel") return false;
+    if (answer === "cancel" || isStopped()) return false;
     if (answer === "update") {
       await host.updateInParent(id);
+      if (isStopped()) return false;
       return closeIfPutBack(host.panel(id), () => host.close(id));
     }
   }
   if (panel.document.isDirty && origin === undefined && !(await host.askUnsaved(panel.name))) {
     return false;
   }
+  if (isStopped()) return false;
   host.close(id);
   return true;
 }
@@ -182,11 +190,12 @@ function alertAnswered(): Promise<void> {
 
 /**
  * The window's panels as the walk asks them: the dock's, the parts' documents and links, the app's
- * questions, and the update and the close the panel's own commands run.
+ * questions, taken off the screen once `withdrawn` says so, and the update and the close the
+ * panel's own commands run.
  *
  * @web-only what the walk is handed of a tab, so that it runs over another tab's panels as well
  */
-export function windowClosingHost(): ClosingHost {
+export function windowClosingHost(withdrawn?: AbortSignal | undefined): ClosingHost {
   const parts = () => workspaceStore.getSnapshot().parts;
   return {
     panels: () => workspaceStore.getSnapshot().dock.panels.map(partPane),
@@ -194,10 +203,13 @@ export function windowClosingHost(): ClosingHost {
     holding: (parent) =>
       (Object.keys(parts()) as PartId[]).find((id) => parts()[id]?.document === parent),
     askUnreturned: async (origin) => {
-      const answer = await askChoice(closingUnreturnedPart(origin.partName, origin.parentName));
+      const answer = await askChoice(
+        closingUnreturnedPart(origin.partName, origin.parentName),
+        withdrawn
+      );
       return answer === "confirm" ? "update" : answer === "other" ? "close" : "cancel";
     },
-    askUnsaved: (name) => askConfirm(closingUnsaved(name)),
+    askUnsaved: (name) => askConfirm(closingUnsaved(name), withdrawn),
     updateInParent: updateThenLetTheNoteBeRead,
     // What closing a panel by its cross lets go of in the page's stores, as `closeWithWarning` does.
     close: (id) => {

@@ -243,6 +243,7 @@ function setUp(more = {}) {
     newTab: () => undefined,
     quit: () => quits++,
     tabsChanged: (frame) => changed.push(frame),
+    mayClose: (one) => one.mayClose,
   });
   const page = (frame, after) => {
     const view = new electron.WebContentsView();
@@ -312,6 +313,55 @@ test("a tab whose reader stays is kept, and so is its frame, until it is closed 
   kept.webContents.asks = false;
   assert.equal(await kept.close(), true);
   assert.equal(frame.window.isDestroyed(), true);
+});
+
+// Upstream: PanelDockTab.mayClose, asked in the page (windows.cjs).
+test("a tab the app has asked goes without its page asking again, or stays", async () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const kept = page(frame);
+  // `beforeunload` would let it go, were it asked.
+  kept.mayClose = Promise.resolve(false);
+  assert.equal(await kept.close(), false);
+  assert.equal(kept.isDestroyed(), false);
+  // And here it would not.
+  kept.webContents.asks = true;
+  kept.mayClose = Promise.resolve(true);
+  assert.equal(await kept.close(), true);
+  assert.equal(kept.webContents.isDestroyed(), true);
+  assert.equal(frame.window.isDestroyed(), true);
+});
+
+test("a tab whose question fails stays, and holds up no other close", async (t) => {
+  t.mock.method(console, "error", () => undefined);
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const one = page(frame);
+  const other = page(frame);
+  one.mayClose = Promise.reject(new Error("no answer"));
+  assert.equal(await one.close(), false);
+  assert.equal(one.isDestroyed(), false);
+  assert.equal(await other.close(), true);
+  one.mayClose = Promise.resolve(true);
+  assert.equal(await one.close(), true);
+});
+
+test("a tab gone while the app was asking it is not closed again", async () => {
+  const { frames, page } = setUp();
+  const one = page(frames.newFrame());
+  let answer;
+  one.mayClose = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const closing = one.close();
+  await new Promise((resolve) => setImmediate(resolve));
+  one.destroy();
+  const again = [];
+  one.webContents.close = (options) => again.push(options);
+  answer(undefined);
+  assert.equal(await closing, true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(again, []);
 });
 
 test("closing a frame closes its tabs in turn and stops at the first whose reader stays", async () => {
@@ -631,6 +681,16 @@ test("a merge leaves alone a frame whose tab is asking, and closing it never clo
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(other.isDestroyed(), false);
   assert.equal(other.frame, front);
+});
+
+test("a page gone with its dialog up holds the strip no more", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const one = page(frame);
+  frames.setModal(one, true);
+  one.webContents.emit("render-process-gone");
+  assert.equal(frames.held(one), false);
+  assert.equal(frame.strip.webContents.sent.at(-1)[1].modal, false);
 });
 
 test("a dialog up in the selected tab holds the strip, the tab keys and the tab commands", () => {

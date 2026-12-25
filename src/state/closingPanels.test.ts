@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeIfPutBack, windowClosingHost } from "@/state/closingPanels";
+import { confirmClose, stopConfirmingClose } from "@/state/closingWindow";
 import { confirmStore } from "@/state/confirmStore";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { hasSomethingToLose } from "@/state/partChanges";
 import { openGivenPart } from "@/state/testing/givenParts";
-import { confirmDiscardingSession } from "@/state/workspace/projects";
 import {
   closePart,
   dismissAlert,
@@ -114,7 +114,7 @@ describe("closing the window", () => {
     await edit(part);
     const titles = answering(() => "cancel");
 
-    expect(await confirmDiscardingSession()).toBe(false);
+    expect(await confirmClose()).toBe(false);
 
     expect(titles).toEqual(["Close without saving?"]);
     expect(open(part)).toBe(true);
@@ -130,7 +130,7 @@ describe("closing the window", () => {
     await edit(part);
     const titles = answering(() => "confirm");
 
-    expect(await confirmDiscardingSession()).toBe(true);
+    expect(await confirmClose()).toBe(true);
 
     expect(titles).toHaveLength(2);
     expect(open(part)).toBe(false);
@@ -151,7 +151,7 @@ describe("closing the window", () => {
       queueMicrotask(() => asked.answer(false));
     });
 
-    expect(await confirmDiscardingSession()).toBe(false);
+    expect(await confirmClose()).toBe(false);
 
     expect(messages).toEqual(["The unsaved edits in dump.bin will be lost."]);
     expect(open(part)).toBe(true);
@@ -169,7 +169,7 @@ describe("closing the window", () => {
     await edit(outer);
     const titles = answering(() => "confirm");
 
-    expect(await confirmDiscardingSession()).toBe(true);
+    expect(await confirmClose()).toBe(true);
 
     expect(titles).toEqual(["Close without saving?"]);
   });
@@ -197,7 +197,7 @@ describe("a part its parent has not got back", () => {
     );
     readingNotes(titles);
 
-    expect(await confirmDiscardingSession()).toBe(true);
+    expect(await confirmClose()).toBe(true);
 
     expect(titles).toEqual([
       "Put “body” back into zone?",
@@ -221,7 +221,7 @@ describe("a part its parent has not got back", () => {
     await edit(part);
     const titles = answering(() => "confirm");
 
-    const walk = confirmDiscardingSession();
+    const walk = confirmClose();
     await vi.waitFor(() =>
       expect(workspaceStore.getSnapshot().alert?.title).toBe("Updated “bios.bin”")
     );
@@ -234,6 +234,19 @@ describe("a part its parent has not got back", () => {
     expect(open(part)).toBe(false);
   });
 
+  // Close Project's walk, once a quit has cancelled the command (`stopConfirmingClose`).
+  it("takes its question down when the walk is stopped", async () => {
+    await fileInA();
+    const part = await partOf("a", 0x10, 0x20, "zone");
+    await edit(part);
+    const walk = confirmClose();
+    await vi.waitFor(() => expect(confirmStore.getSnapshot().asked).toHaveLength(1));
+    stopConfirmingClose();
+    expect(await walk).toBe(false);
+    expect(confirmStore.getSnapshot().asked).toHaveLength(0);
+    expect(open(part)).toBe(true);
+  });
+
   /**
    * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeIfPutBack
    */
@@ -243,7 +256,7 @@ describe("a part its parent has not got back", () => {
     await paneState(part)?.document.insert(0, Uint8Array.from([0x01]));
     const titles = answering(() => "confirm");
 
-    expect(await confirmDiscardingSession()).toBe(false);
+    expect(await confirmClose()).toBe(false);
 
     expect(titles).toEqual(["Put “zone” back into bios.bin?"]);
     expect(workspaceStore.getSnapshot().alert?.title).toBe("The length changed");
@@ -261,7 +274,7 @@ describe("a part its parent has not got back", () => {
     await edit(part);
     const titles = answering((title) => (title.startsWith("Put") ? "other" : "confirm"));
 
-    expect(await confirmDiscardingSession()).toBe(true);
+    expect(await confirmClose()).toBe(true);
 
     expect(titles).toEqual(["Put “zone” back into bios.bin?", "Close without saving?"]);
     expect(open(part)).toBe(false);

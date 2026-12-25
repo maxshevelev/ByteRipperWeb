@@ -5,11 +5,9 @@ import {
   type ShellProject,
 } from "@/platform/desktop/desktopWindows";
 import { ProjectFolder } from "@/platform/files/projectFolder";
-import { type ClosingHost, closeHoldingSomething, windowClosingHost } from "@/state/closingPanels";
-import { askConfirm, closingUnsaved } from "@/state/confirmStore";
-import { isSlot, PANE_IDS } from "@/state/paneId";
+import { PANE_IDS } from "@/state/paneId";
 import { createStore } from "@/state/store";
-import { leaveWithoutAsking, unsavedPanes } from "@/state/unsavedWork";
+import { leaveWithoutAsking } from "@/state/unsavedWork";
 import {
   currentProject,
   loadRecentProjects,
@@ -140,38 +138,6 @@ export async function askToSaveSession(): Promise<"save" | "discard" | "cancel">
   );
   projectQuestionStore.update(() => ({ ask: undefined }));
   return answer;
-}
-
-/**
- * Don't Save: everything this window has to ask before its session can go — the panels holding
- * something a close would lose, innermost first, each asked what closing it asks (a part with bytes
- * its parent has not got back offered Update in Parent), then its files. Answers whether every one
- * may go; a question cancelled stops there, with what is still open left open.
- *
- * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmClose
- * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.confirmClose
- */
-export async function confirmDiscardingSession(
-  host: ClosingHost = windowClosingHost()
-): Promise<boolean> {
-  if (!(await closeHoldingSomething(host))) return false;
-  return confirmClosingFiles();
-}
-
-/**
- * The window's files with unsaved changes, each asked about.
- *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmClosingFiles
- * @upstream-differs one question a file, and no Save among the answers (`closingUnsaved`), where
- *   upstream asks one Save, Don't Save or Cancel naming them all
- */
-async function confirmClosingFiles(): Promise<boolean> {
-  for (const one of unsavedPanes()) {
-    if (!isSlot(one.pane)) continue;
-    if (!(await askConfirm(closingUnsaved(one.name)))) return false;
-  }
-  return true;
 }
 
 /** The session this window kept, discarded for a project; the window goes without asking again. */

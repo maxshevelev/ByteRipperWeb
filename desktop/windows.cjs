@@ -14,6 +14,8 @@ const CASCADE = 26;
 const WRITE_DELAY_MS = 500;
 /** How long a page is given to write its last snapshot and answer whether it asks. */
 const QUERY_TIMEOUT_MS = 5000;
+/** How many times in a row a page asking its person something may not answer before it has hung. */
+const MISSED_CALLS = 2;
 /**
  * How long Save as Project waits for the restores still running: a restore that hangs on a file
  * does not hold the command for good.
@@ -166,8 +168,9 @@ function groupedWindows(entries) {
  * @param deps.projects projects on disk (`projects.cjs`), with `recent` its list of recent ones
  * @param deps.pickProjectToOpen asks, over a window, for a folder to open a project from
  * @param deps.pickProjectToSave asks, over a window, where to keep a project, suggesting a name
- * @param deps.confirmLeave asks, over a window, whether to leave its unsaved work; true to leave
- * @param deps.onStayed hears that a quit was given up because the reader stayed
+ * @param deps.confirmLeave asks, over a window whose page cannot ask itself, whether to leave its
+ *   unsaved work; true to leave
+ * @param deps.onStayed hears that a quit or a close was given up because the reader stayed
  * @param deps.createOwn makes the window of one of the app's own kinds (`OWN_KINDS`) at the bounds
  *   given, handing its page what it is to show first — `(kind, bounds, message, shown, beside,
  *   tabbed)`: a tab after `beside`, or with `tabbed` a tab in a window of its own
@@ -749,11 +752,48 @@ function register({
   }
 
   /**
-   * A project command's question to the person in `window`, and its answer — or `undefined`, taken
-   * as Cancel, once the window has closed, its page's process has gone, or a quit has cancelled
-   * the command. No time limit: a person may think as long as they like.
+   * One of the page's questions, put to the person in it: `{ value }`, what the page answered, or
+   * nothing in it when there is no answer to come — the window has closed, its page's process has
+   * gone, or the page has hung — or `{ cancelled: true }` once `cancelled` settles. No time limit
+   * on the person, who may think as long as they like: the page itself is asked meanwhile whether
+   * it is there, and one that misses `MISSED_CALLS` in a row is taken as hung, so what waits for
+   * the answer is never held for good. A page whose answer is no longer waited for is told so, and
+   * its walk ends: its questions come down, and it closes nothing for a command that is over.
    */
-  async function question(window, name) {
+  async function putToPerson(window, name, args, cancelled = undefined) {
+    let over = false;
+    let answered = false;
+    const hung = async () => {
+      for (let missed = 0; !over && missed < MISSED_CALLS; ) {
+        await new Promise((resolve) => setTimeout(resolve, queryTimeoutMs));
+        if (over) return {};
+        missed = (await callBriefly(window, "isThere")) === true ? 0 : missed + 1;
+      }
+      return {};
+    };
+    try {
+      return await Promise.race([
+        call(window, name, ...args).then((value) => {
+          answered = true;
+          return { value };
+        }),
+        whenGone(window).then(() => ({})),
+        hung(),
+        ...(cancelled === undefined ? [] : [cancelled.then(() => ({ cancelled: true }))]),
+      ]);
+    } finally {
+      over = true;
+      if (!answered && !window.isDestroyed() && !pageGone.has(window)) {
+        void call(window, "stopConfirming");
+      }
+    }
+  }
+
+  /**
+   * Runs a project command's `ask`, handing it what settles when a quit cancels the command: its
+   * answer, or `undefined` — taken as Cancel — once the command was cancelled.
+   */
+  async function cancellable(ask) {
     if (quitWaits) {
       workCancelled = true;
       return undefined;
@@ -762,12 +802,22 @@ function register({
       cancelQuestion = resolve;
     });
     try {
-      const answer = await Promise.race([call(window, name), whenGone(window), cancelled]);
+      const answer = await ask(cancelled);
       // An answer after the cancel is no answer: the command does nothing with it.
       return workCancelled ? undefined : answer;
     } finally {
       cancelQuestion = undefined;
     }
+  }
+
+  /**
+   * A project command's question to the person in `window`, and its answer — or `undefined`, taken
+   * as Cancel, when none is to come (`putToPerson`) or a quit has cancelled the command.
+   */
+  async function question(window, name) {
+    return cancellable(
+      async (cancelled) => (await putToPerson(window, name, [], cancelled)).value
+    );
   }
 
   /**
@@ -910,32 +960,91 @@ function register({
   const silent = new WeakSet();
 
   /**
-   * Once a window was asked, what the pages hold is written once more, since an answer took time
-   * in which a window could change — and a window whose answer went from nothing to lose to
-   * something meanwhile is asked too, once. Answers whether every one agreed.
+   * What closing `window` asks, asked in its own page: each panel holding something a close would
+   * lose, innermost first, a part offered Update in Parent, and then its files — but for what the
+   * workspace holds as it is, with `keeping`. Answers whether it may go. A page that cannot ask —
+   * it hangs, before the question or under it, or its process has gone — does not hold the answer
+   * up: the shell asks its own question over the window instead.
    *
+   * @upstream ByteRipperApp/Fragments/PanelDockTab.swift#PanelDockTab.confirmClose
+   * @upstream-differs a page is a process of its own that may hang or go; upstream's window is asked
+   *   in the app's own
+   */
+  async function confirmClose(window, keeping, cancelled = undefined) {
+    if (!silent.has(window) && !pageGone.has(window)) {
+      const answer = await putToPerson(window, "confirmClose", [keeping], cancelled);
+      if (answer.cancelled === true) return false;
+      if (typeof answer.value === "boolean") return answer.value;
+      if (window.isDestroyed()) return true;
+    }
+    return confirmLeave(window);
+  }
+
+  /**
+   * Every window written and asked whether it holds work the workspace cannot keep, and each that
+   * does asked about it in turn, the one in front first, brought forward to ask: answers whether
+   * every one agreed, stopping at the first that says no. An answer takes time in which a window
+   * could change, or a new one open, so once any was asked everything is written and asked again: a
+   * window that holds something by then, and has not agreed yet, is asked too, once.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
    * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.recordFinal
    */
-  async function recordAfterQuestions(windows, asks) {
-    if (!asks.some(Boolean)) return true;
-    const again = await Promise.all(
-      windows.map(async (window) =>
-        window.isDestroyed() || silent.has(window)
-          ? false
-          : (await callBriefly(window, "quit"))?.asks === true
-      )
-    );
-    for (const [index, window] of windows.entries()) {
-      if (asks[index] || !again[index] || window.isDestroyed()) continue;
-      window.show();
-      window.focus();
-      if (!(await confirmLeave(window))) return false;
+  async function askToClose(ask) {
+    const agreed = new Set();
+    for (;;) {
+      const windows = live();
+      const asks = await Promise.all(
+        windows.map((window) => (agreed.has(window) && silent.has(window) ? false : query(window)))
+      );
+      // A project that cannot be written is left as upstream leaves it: its last snapshot is
+      // written in the background, and a failure there stops nothing.
+      // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.closeKept
+      writeProjectNow();
+      const asking = windows.filter((window, index) => asks[index] && !agreed.has(window));
+      if (asking.length === 0) return true;
+      for (const window of asking) {
+        if (window.isDestroyed()) continue;
+        window.show();
+        window.focus();
+        if (!(await ask(window))) return false;
+        agreed.add(window);
+      }
     }
-    // A project that cannot be written is left as upstream leaves it: its last snapshot is
-    // written in the background, and a failure there stops nothing.
-    // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.closeKept
-    writeProjectNow();
-    return true;
+  }
+
+  /**
+   * What a tab's own close asks (`tabs.cjs`): whether it may go now, asked in its page about
+   * everything it holds, since a tab closed on its own leaves the workspace — or nothing said, for
+   * a page with nothing to ask about, which closes in the ordinary way.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.mayClose
+   */
+  async function mayClose(window) {
+    if (!order.includes(window)) return undefined;
+    // A page still loading holds nothing yet, and what its restore would bring back is kept.
+    if (!pageGone.has(window) && window.webContents.isLoadingMainFrame?.() === true) {
+      return undefined;
+    }
+    let late;
+    silent.delete(window);
+    const said = pageGone.has(window)
+      ? { gone: true }
+      : await Promise.race([
+          call(window, "unsaved").then((count) => ({ count })),
+          whenGone(window).then(() => ({ gone: true })),
+          new Promise((resolve) => {
+            late = setTimeout(() => resolve({ gone: true }), queryTimeoutMs);
+          }),
+        ]);
+    clearTimeout(late);
+    if (window.isDestroyed()) return true;
+    if (said.gone === true) silent.add(window);
+    else if (!(said.count > 0)) return undefined;
+    window.show();
+    const agreed = await confirmClose(window, false);
+    if (!agreed) onStayed?.();
+    return agreed;
   }
 
   /**
@@ -945,8 +1054,7 @@ function register({
    * the windows go. An answer to stay keeps them all, as upstream's quit does.
    *
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.applicationShouldTerminate
-   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
-   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.recordFinal
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askBeforeQuitting
    * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.freezeOrder
    * @upstream-differs no "You have N documents…" question first: each window asks in turn, which
    *   is the Review Changes… path upstream's question leads to
@@ -960,32 +1068,28 @@ function register({
       cancelQuestion();
     }
     quitWaits = true;
-    while (projectWork !== undefined) await projectWork;
-    quitWaits = false;
+    try {
+      while (projectWork !== undefined) await projectWork;
+    } finally {
+      quitWaits = false;
+    }
     if (quitting || leaving || switching) return;
     writeNow();
     quitting = true;
-    const windows = live();
-    const asks = await Promise.all(windows.map(query));
-    writeProjectNow();
-    for (const [index, window] of windows.entries()) {
-      if (!asks[index] || window.isDestroyed()) continue;
-      window.show();
-      window.focus();
-      if (!(await confirmLeave(window))) {
-        quitting = false;
-        onStayed?.();
-        return;
-      }
-    }
     // A file saved under a new name in the questions is written by that name, as upstream's quit
     // takes one more snapshot once it is agreed.
     // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.quitAfterLastSnapshot
-    if (!(await recordAfterQuestions(windows, asks))) {
-      quitting = false;
-      onStayed?.();
-      return;
+    let agreed = false;
+    try {
+      agreed = await askToClose((window) => confirmClose(window, true));
+    } finally {
+      // A question that failed is no word to go, and the next Exit asks again.
+      if (!agreed) {
+        quitting = false;
+        onStayed?.();
+      }
     }
+    if (!agreed) return;
     leaving = true;
     for (const window of [...live(), ...own.values()]) {
       if (!window.isDestroyed()) window.destroy();
@@ -1148,8 +1252,8 @@ function register({
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.leaveCurrentSession
    */
   async function leaveCurrent(issuer, suggestedName) {
-    const windows = live();
     if (project !== undefined) return closeKept();
+    const windows = live();
     const holding = await Promise.all(
       windows.map((window) => callBriefly(window, "holdsAnything"))
     );
@@ -1159,10 +1263,29 @@ function register({
     const answer = await question(issuer, "askSaveSession");
     if (answer === "save") return (await saveAsProjectNow(issuer, suggestedName)).ok === true;
     if (answer !== "discard") return false;
-    for (const window of windows) {
-      if ((await question(window, "confirmDiscard")) !== true) return false;
+    // While one tab asks, the others are the person's still: a tab opened meanwhile is asked too,
+    // and one that holds more than it held when it agreed, again.
+    const agreed = new Map();
+    for (;;) {
+      const asking = [];
+      for (const window of live()) {
+        const held = await callBriefly(window, "unsaved");
+        if (!agreed.has(window) || held > agreed.get(window)) asking.push([window, held]);
+      }
+      if (asking.length === 0) break;
+      for (const [window, held] of asking) {
+        if (window.isDestroyed()) continue;
+        // In front to ask, where it has something to ask about.
+        if (held > 0) {
+          window.show();
+          window.focus();
+        }
+        if ((await question(window, "confirmDiscard")) !== true) return false;
+        // What it agreed to lose is still there, a file not saved.
+        agreed.set(window, (await callBriefly(window, "unsaved")) ?? 0);
+      }
     }
-    await Promise.all(windows.map((window) => answerOf(window, "discard")));
+    await Promise.all(live().map((window) => answerOf(window, "discard")));
     return true;
   }
 
@@ -1316,18 +1439,11 @@ function register({
    *
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.closeKept
    */
-  async function closeKept() {
-    const windows = live();
-    const asks = await Promise.all(windows.map(query));
-    writeProjectNow();
-    for (const [index, window] of windows.entries()) {
-      if (!asks[index] || window.isDestroyed()) continue;
-      window.show();
-      window.focus();
-      if (!(await confirmLeave(window))) return false;
-    }
-    // An edit made in another window while one was asked is in the project too.
-    return recordAfterQuestions(windows, asks);
+  function closeKept() {
+    return askToClose(
+      async (window) =>
+        (await cancellable((cancelled) => confirmClose(window, true, cancelled))) === true
+    );
   }
 
   /**
@@ -1500,6 +1616,7 @@ function register({
     openCarried,
     setMenu,
     quit,
+    mayClose,
     bringForward,
     openProject,
     saveAsProject,

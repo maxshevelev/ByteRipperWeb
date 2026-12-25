@@ -52,12 +52,14 @@ export function unsavedPanes(): UnsavedPane[] {
  * The message is the browser's own — every one of them ignores whatever text a
  * page supplies, and has for years — so this only decides *whether* to ask.
  *
+ * The desktop shell asks before it closes a tab or the app, in the page, panel by panel
+ * (`closingWindow.ts`), and closes it without coming here; what comes here is a page loaded again,
+ * or one holding something since it was asked, over which the shell asks its own question.
+ *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.windowShouldClose
- * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.mayClose
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveAllThen
- * @upstream-differs a page may only have the leaving asked about, by the browser or by the shell's
- *   own dialog, where upstream asks panel by panel and offers Update in Parent, as Close Project
- *   does here (`closeHoldingSomething`). A browser forces it; the shell does not (GAPS G160)
+ * @upstream-differs a page in a browser may only have the leaving asked about, by the browser, where
+ *   upstream asks panel by panel and offers Update in Parent
  */
 export function watchForUnsavedWork(): () => void {
   const onBeforeUnload = (event: BeforeUnloadEvent) => {

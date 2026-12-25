@@ -53,7 +53,7 @@ From upstream's `TABS_PLAN.md`, `PANE_DRAG_PLAN.md`, `WORKSPACE_PLAN.md` and
 | The window's title (`Empty`, the file, `A ↔ B`, `— project`) | Already the page's `document.title`; the shell's window follows it | D1 |
 | One menu bar, routed to the key window | A menu per window (Windows/Linux `setMenu`), the focused window's as the app's (macOS) | D1 |
 | Close Window (⇧⌘W), ⌘W stepping pane → window | ⌘W/Ctrl+W as upstream; Close Window closes the window | D1 |
-| Quit with several windows: each asked about unsaved work in turn, then the last snapshot | File ▸ Exit closes every window, each asking; the app quits after the last | D1 (asking), D2 (snapshot) |
+| Quit with several windows: each asked about unsaved work in turn, then the last snapshot | File ▸ Exit asks every window, each in its own page and panel by panel (`src/state/closingWindow.ts`), about what the workspace does not hold; the first Cancel keeps them all; the shell's own question is for a page that hangs or has gone | D1 (asking), D2 (snapshot) |
 | The workspace: `windows[]` front to back, each with its frame and its tab | Same, version up; each window records its own `TabState`, the main process the structure | D2 |
 | Restore at launch: every window, the front one last and key, frames | Same: the main process opens one window per recorded window, hands each its id | D2 |
 | Closing the last window quits, keeping it in the workspace | Same | D2 |

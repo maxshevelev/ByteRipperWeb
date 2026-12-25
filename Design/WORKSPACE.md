@@ -136,6 +136,8 @@ for meanwhile does nothing, and a quit waits for the one running — unless it s
 questions to the person — whether to save the session as a project, a window's about its unsaved
 changes — which a quit
 cancels instead: nothing has been switched there yet, and an answer given after it does nothing.
+A window's questions about its unsaved changes come down with the command, and nothing further is
+closed for it (`stopConfirmingClose`, `src/state/closingWindow.ts`); the quit then asks its own.
 A question has no time limit — a person may think as long as they like — and ends, as Cancel, when
 its window closes or its page's process goes. A folder panel up is the person's, and the quit waits
 for it; once it is closed the command goes on and ends, and the quit with it. After its wait a save checks

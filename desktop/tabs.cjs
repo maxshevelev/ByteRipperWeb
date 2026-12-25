@@ -158,6 +158,8 @@ function tabStep(input) {
  *   `cascadeFrom`, as New Window cascades)
  * @param deps.newTab makes a tab beside the page given, selected
  * @param deps.quit the app's quit walk, for the last frame closing
+ * @param deps.mayClose whether a tab may close now: asked in its page, or nothing said for a page
+ *   with nothing to ask about (`windows.cjs`)
  * @param deps.titled the window's title bar is the strip's (T7): the menu drawn in it, the
  *   system's window buttons over its right end
  * @param deps.titleHeight the height of that title row, so a frame is laid out right before its
@@ -208,6 +210,8 @@ function makeFrames({
   const bars = new Map();
   let newTab = () => undefined;
   let quit = () => undefined;
+  /** Whether a tab may close, asked in its page; nothing said, the page's own word is taken. */
+  let mayClose = () => undefined;
   /**
    * The size a tab of the app's own kinds last had in a window of its own (`ownSize.read(kind)`,
    * `ownSize.keep(kind, bounds)`), given by the windows once registered.
@@ -870,6 +874,8 @@ function makeFrames({
     // A page closed by itself leaves the frame as a closed tab does. (A crashed one stays, as a
     // window's crashed page did.)
     view.webContents.once("destroyed", () => finish(page));
+    // Its dialog has gone with it, and holds the strip no more: the tab can be closed.
+    view.webContents.on("render-process-gone", () => setModal(page, false));
     // A tab moves between frames (T3), so everything below asks for its frame as it is now.
     view.webContents.on("page-title-updated", () => {
       refresh(page.frame);
@@ -953,8 +959,26 @@ function makeFrames({
       };
     });
     page.closing = closing;
-    page.webContents.close({ waitForBeforeUnload: true });
+    void askPage(page);
     return closing;
+  }
+
+  /**
+   * `page` asked whether it may close: by the app, in the page itself (`windows.cjs`, `mayClose`),
+   * and by the page's own `beforeunload` where the app has nothing to ask of it.
+   */
+  async function askPage(page) {
+    let agreed = false;
+    try {
+      agreed = await mayClose(page);
+    } catch (error) {
+      // A question that failed is no word to go: the tab stays, and may be closed again.
+      console.error("a tab's close could not be asked:", error);
+    }
+    if (page.destroyed) return;
+    if (agreed === true) page.destroy();
+    else if (agreed === false) stayed(page.webContents);
+    else page.webContents.close({ waitForBeforeUnload: true });
   }
 
   /** The page's word on leaving was to stay: its close is over. */
@@ -1417,6 +1441,20 @@ function makeFrames({
     return frame.selected?.modal === true;
   }
 
+  /**
+   * The tab's page has a dialog up, or the last one went: while it is up the strip, the tab keys
+   * and the tab commands of its window do nothing, so the dialog is modal to the window.
+   */
+  function setModal(page, up) {
+    if (page.destroyed) return;
+    page.modal = up === true;
+    // A dialog up mid-drag ends the drag: the lifted strip would cover the dialog.
+    if (page.modal && page.frame.selected === page) endLift(page.frame);
+    if (page.frame.selected !== page) return;
+    refresh(page.frame);
+    tellBar(page.frame);
+  }
+
   /** The strip's request from `event`, for its own frame's tab `id`, unless a dialog holds it. */
   function stripTab(event, id) {
     const frame = strips.get(event.sender);
@@ -1685,19 +1723,7 @@ function makeFrames({
   return {
     newFrame,
     attach,
-    /**
-     * The tab's page has a dialog up, or the last one went: while it is up the strip, the tab keys
-     * and the tab commands of its window do nothing, so the dialog is modal to the window.
-     */
-    setModal(page, up) {
-      if (page.destroyed) return;
-      page.modal = up === true;
-      // A dialog up mid-drag ends the drag: the lifted strip would cover the dialog.
-      if (page.modal && page.frame.selected === page) endLift(page.frame);
-      if (page.frame.selected !== page) return;
-      refresh(page.frame);
-      tellBar(page.frame);
-    },
+    setModal,
     /** Whether a dialog in `page`'s window holds its tabs. */
     held: (page) => page !== undefined && !page.destroyed && held(page.frame),
     /** The tab's page says which colours its theme draws the strip in. */
@@ -1794,6 +1820,7 @@ function makeFrames({
     connect: (handlers) => {
       newTab = handlers.newTab;
       quit = handlers.quit;
+      if (handlers.mayClose !== undefined) mayClose = handlers.mayClose;
       ownSize = handlers.ownSize;
       if (handlers.tabsChanged !== undefined) tabsChanged = handlers.tabsChanged;
     },

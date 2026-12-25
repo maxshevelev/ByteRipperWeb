@@ -75,8 +75,10 @@
   and **Ctrl+Page Up**, in `before-input-event`, before the page sees them.
   **Ctrl+1…9 do not choose a tab:** they are the tools' (Tools ▸ …) in every
   profile, as upstream's ⌘1…⌘9 are.
-- On closing a tab with unsaved work, it asks the same question a window's close
-  asks today, scoped to that tab's sessions.
+- A tab with unsaved work is asked about it before it closes, in its own page:
+  panel by panel, a part offered Update in Parent, then its files, as upstream's
+  `mayClose` does (`windows.cjs`, `mayClose`; `src/state/closingWindow.ts`). A page
+  that hangs or has gone is asked about by the shell's own question over it.
 - The workspace structure it writes gains tabs (below).
 
 ## The workspace

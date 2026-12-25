@@ -47,6 +47,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
   const app = Object.assign(new EventEmitter(), { quitCalled: 0, quit: () => app.quitCalled++ });
   const made = [];
   const asked = [];
+  const askedByShell = [];
   const written = [];
   let stayedHeard = 0;
   const displays = [{ workArea }];
@@ -64,6 +65,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
     },
     confirmLeave: async (window) => {
       asked.push(window);
+      askedByShell.push(window);
       return window.leaves;
     },
     onStayed: () => stayedHeard++,
@@ -145,7 +147,15 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
             window.calls.push([name, ...values]);
             // A renderer gone answers nothing; a page that hangs never answers.
             if (window.crashed) throw new Error("the render process is gone");
-            if (window.hangs && name === "quit") return new Promise(() => undefined);
+            if (window.hangs) return new Promise(() => undefined);
+            if (name === "isThere") return true;
+            if (name === "unsaved") return window.unsaved;
+            // Asked in the page, about its panels and files.
+            if (name === "confirmClose") {
+              asked.push(window);
+              await window.thinks;
+              return window.leaves;
+            }
             // A page not up yet has no shell to answer with, for its first calls.
             if (name === "quit" && window.upAfter > 0) {
               window.upAfter--;
@@ -171,7 +181,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
     },
   };
   const windows = register(deps);
-  return { app, made, asked, written, framesWritten, windows, stayed: () => stayedHeard };
+  return { app, made, asked, askedByShell, written, framesWritten, windows, stayed: () => stayedHeard };
 }
 
 const settle = async () => {
@@ -294,7 +304,152 @@ test("a quit asks over a window whose page hangs, once its time is up", { timeou
   made[0].hangs = true;
   await windows.quit();
   assert.deepEqual(asked, [made[0]]);
+  assert.equal(
+    made[0].calls.some(([name]) => name === "confirmClose"),
+    false,
+    "a page known to hang is not waited for again"
+  );
   assert.equal(app.quitCalled, 1);
+});
+
+// Upstream: AppDelegate.askToClose, PanelDockTab.confirmClose.
+test("a quit has each window's own page ask, panel by panel, keeping what the workspace holds", async () => {
+  const { app, made, asked, askedByShell, windows } = harness();
+  windows.makeWindow();
+  made[0].asks = true;
+  await windows.quit();
+  assert.deepEqual(asked, [made[0]]);
+  assert.deepEqual(askedByShell, [], "the shell has no question of its own to ask");
+  assert.deepEqual(
+    made[0].calls.filter(([name]) => name === "confirmClose"),
+    [["confirmClose", true]]
+  );
+  assert.equal(app.quitCalled, 1);
+});
+
+test("the person may think as long as they like while the page is there", async () => {
+  const { app, made, askedByShell, windows } = harness();
+  windows.makeWindow();
+  made[0].asks = true;
+  let answer;
+  made[0].thinks = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const quitting = windows.quit();
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.deepEqual(askedByShell, [], "past the time a page has to answer, several times over");
+  answer();
+  await quitting;
+  assert.equal(app.quitCalled, 1);
+});
+
+test("a page that hangs or goes under its question ends in the shell's own", async () => {
+  for (const fails of ["hangs", "goes"]) {
+    const { app, made, askedByShell, windows } = harness();
+    windows.makeWindow();
+    made[0].asks = true;
+    made[0].thinks = new Promise(() => undefined);
+    made[0].leaves = false;
+    const quitting = windows.quit();
+    await settle();
+    if (fails === "hangs") made[0].hangs = true;
+    else made[0].page.emit("render-process-gone");
+    await quitting;
+    assert.deepEqual(askedByShell, [made[0]], fails);
+    assert.equal(
+      made[0].calls.some(([name]) => name === "stopConfirming"),
+      fails === "hangs",
+      "a page that comes round finds nobody waiting; one that has gone is not called"
+    );
+    assert.equal(app.quitCalled, 0, "and staying is the person's to choose");
+  }
+});
+
+test("a window that closes under its question has nothing left to ask", async () => {
+  const { app, made, askedByShell, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  made[0].asks = true;
+  made[0].thinks = new Promise(() => undefined);
+  const quitting = windows.quit();
+  await settle();
+  made[0].destroy();
+  await quitting;
+  assert.deepEqual(askedByShell, []);
+  assert.equal(app.quitCalled, 1);
+});
+
+test("a window opened while another is asked is asked before it goes", async () => {
+  const { app, made, asked, windows } = harness();
+  windows.makeWindow();
+  made[0].asks = true;
+  let answer;
+  made[0].thinks = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const quitting = windows.quit();
+  await settle();
+  windows.makeWindow();
+  made[1].asks = true;
+  made[1].leaves = false;
+  answer();
+  await quitting;
+  assert.deepEqual(asked, [made[0], made[1]]);
+  assert.equal(app.quitCalled, 0);
+});
+
+// Upstream: PanelDockTab.mayClose — a tab closed on its own.
+test("a tab's own close asks in its page about everything it holds", async () => {
+  const { made, asked, askedByShell, windows, stayed } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  assert.equal(await windows.mayClose(made[0]), undefined, "nothing to ask: the ordinary close");
+  made[0].unsaved = 2;
+  made[0].leaves = false;
+  assert.equal(await windows.mayClose(made[0]), false);
+  assert.equal(stayed(), 1);
+  assert.equal(made[0].isSelectedTab(), true, "brought to the front to ask");
+  made[0].leaves = true;
+  assert.equal(await windows.mayClose(made[0]), true);
+  assert.deepEqual(asked, [made[0], made[0]]);
+  assert.deepEqual(askedByShell, []);
+  assert.deepEqual(
+    made[0].calls.filter(([name]) => name === "confirmClose"),
+    [
+      ["confirmClose", false],
+      ["confirmClose", false],
+    ]
+  );
+});
+
+test("a tab whose page hangs or has gone closes by the shell's own question", async () => {
+  const { made, askedByShell, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  made[0].hangs = true;
+  made[1].page.emit("render-process-gone");
+  made[1].leaves = false;
+  assert.equal(await windows.mayClose(made[0]), true);
+  assert.equal(await windows.mayClose(made[1]), false);
+  assert.deepEqual(askedByShell, [made[0], made[1]]);
+});
+
+test("a tab still loading closes in the ordinary way, asking nothing", async () => {
+  const { made, asked, windows } = harness();
+  windows.makeWindow();
+  made[0].webContents.isLoadingMainFrame = () => true;
+  made[0].hangs = true;
+  assert.equal(await windows.mayClose(made[0]), undefined);
+  assert.deepEqual(asked, []);
+});
+
+test("a page of the app's own kinds has nothing the shell asks about", async () => {
+  const { made, asked, windows } = harness();
+  windows.makeWindow();
+  windows.openOwn("agent", undefined, true, made[0]);
+  made[1].unsaved = 1;
+  assert.equal(await windows.mayClose(made[1]), undefined);
+  assert.deepEqual(asked, []);
 });
 
 test("a quit asked of the app walks the windows instead of dropping them", async () => {
@@ -686,6 +841,52 @@ test("Don't Save asks every window about its changes, then discards each session
     );
   }
   assert.equal(windows.currentProject(), folder);
+});
+
+test("Don't Save asks a tab opened while another asked, and one that holds more by then", async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  windows.makeWindow();
+  const [behind, front] = made;
+  front.answers = { holdsAnything: true, askSaveSession: "discard", confirmDiscard: true };
+  let release;
+  behind.answers = { confirmDiscard: new Promise((resolve) => (release = resolve)) };
+  // A file agreed to be lost is held still, and is not asked about for ever.
+  front.unsaved = 1;
+  const opening = windows.openProject(front, undefined, "Project");
+  await settle();
+  const count = (window, call) => window.calls.filter(([name]) => name === call).length;
+  assert.equal(count(front, "confirmDiscard"), 1);
+  assert.equal(count(behind, "confirmDiscard"), 1);
+  windows.makeWindow();
+  const late = made[2];
+  late.unsaved = 1;
+  late.answers = { confirmDiscard: true };
+  front.unsaved = 2;
+  release(true);
+  await opening;
+  assert.equal(count(late, "confirmDiscard"), 1);
+  assert.equal(count(late, "discard"), 1);
+  assert.equal(count(front, "confirmDiscard"), 2);
+  assert.equal(count(behind, "confirmDiscard"), 1);
+  assert.equal(windows.currentProject(), folder);
+});
+
+test("a quit whose question fails stays, and the next one asks again", async () => {
+  const { app, made, windows, stayed } = harness();
+  windows.makeWindow();
+  made[0].asks = true;
+  const { show } = made[0];
+  made[0].show = () => {
+    throw new Error("no window to show");
+  };
+  await assert.rejects(windows.quit());
+  assert.equal(stayed(), 1);
+  assert.equal(app.quitCalled, 0);
+  made[0].show = show;
+  await windows.quit();
+  assert.equal(app.quitCalled, 1);
 });
 
 test("a window that will not lose its changes keeps the session", async () => {
@@ -1549,6 +1750,34 @@ test("Close Project asks about what the project does not hold, and staying keeps
   await windows.closeProject();
   assert.equal(windows.currentProject(), undefined);
   assert.notEqual(windows.windows()[0], window);
+});
+
+test("a quit asked while Close Project's question goes unanswered cancels the command", {
+  timeout: 5000,
+}, async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { app, made, askedByShell, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const window = windows.windows()[0];
+  window.asks = true;
+  window.thinks = new Promise(() => undefined);
+  const closing = windows.closeProject();
+  await settle();
+  // The quit asks on its own account, and this time the person leaves.
+  window.thinks = undefined;
+  await windows.quit();
+  await closing;
+  assert.deepEqual(askedByShell, [], "a question cancelled is not put again by the shell");
+  const names = window.calls.map(([name]) => name);
+  assert.equal(names.filter((name) => name === "stopConfirming").length, 1);
+  assert.ok(
+    names.indexOf("stopConfirming") < names.lastIndexOf("confirmClose"),
+    "the page is told the command is over before the quit asks"
+  );
+  assert.equal(app.quitCalled, 1);
+  assert.equal(windows.currentProject(), folder, "left open: it comes back at the next launch");
 });
 
 // Upstream: AppDelegate.closeKept — once a window was asked, everything is recorded again.
