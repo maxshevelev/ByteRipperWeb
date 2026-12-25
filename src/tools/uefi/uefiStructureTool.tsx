@@ -3183,9 +3183,8 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                             // help: panel.uefi.fix-checksum
                             label: L("Fix Checksum"),
                             onSelect: () => {
-                              void fixFirmwareChecksum(context.pane, node.id).then((count) => {
-                                if (count === 0)
-                                  context.report(L("There was nothing to put back."));
+                              void fixFirmwareChecksum(context.pane, node.id).then((problem) => {
+                                if (problem !== undefined) context.report(problem);
                               });
                             },
                           },

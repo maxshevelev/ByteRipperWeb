@@ -59,7 +59,13 @@ import {
   removeWorkspaceRecord,
   writeWorkspaceRecord,
 } from "@/state/workspace/workspaceRecords";
-import { keptJoinsOf, notesPanelIsUp, paneState, workspaceStore } from "@/state/workspaceStore";
+import {
+  isCatalogueCode,
+  keptJoinsOf,
+  notesPanelIsUp,
+  paneState,
+  workspaceStore,
+} from "@/state/workspaceStore";
 import { toolById } from "@/tools/registry";
 import { scrollLink } from "@/ui/pane/scrollLink";
 
@@ -739,6 +745,14 @@ export async function leaveWorkspace(on: boolean): Promise<void> {
 
 async function recordOnce(leaving: boolean): Promise<boolean> {
   if (paused || going) return false;
+  if (isLeftOutOfWorkspace()) {
+    // Written afresh once it holds anything else: the shell names it nowhere until then, and what
+    // its keeper wrote into a project goes from there.
+    lastWritten = undefined;
+    void projectKeeper?.keeper.forget();
+    projectKeeper = undefined;
+    return true;
+  }
   const project = currentProject();
   // A project waiting for a click to reach its files is not written over with the empty tab; a
   // new project is given what waits.
@@ -770,6 +784,19 @@ async function recordOnce(leaving: boolean): Promise<boolean> {
   else await keeper.commit(workspace, record, shownSessions()).catch(() => undefined);
   return true;
 }
+
+/**
+ * Whether this tab is left out of the session and of a project's file: a module of the analysis
+ * server's catalogue and nothing else, read from the server and not kept. A tab that carries what
+ * a restore could not open, or waits for a click, is recorded still.
+ *
+ * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.snapshot
+ * @upstream-differs upstream's carry is the app's; here it is a window's record, which is to stay
+ */
+export const isLeftOutOfWorkspace = (): boolean =>
+  !keepsWaiting &&
+  (carry === undefined || carry.isEmpty) &&
+  isCatalogueCode(workspaceStore.getSnapshot());
 
 /**
  * The keeper of the session's content, in the origin-private file system — one per workspace id;
@@ -1069,6 +1096,7 @@ export const readOwnWorkspace = () => readWorkspaceRecord(workspaceId());
  */
 export function workspaceHolds(document: SessionView): boolean {
   if (paused || keepsWaiting) return false;
+  if (isLeftOutOfWorkspace()) return false;
   // A project holds what it has written whatever the switch says.
   if (currentProject() === undefined && !keepsSession()) return false;
   return currentKeeper()?.holdsCurrentBytes(document) === true;

@@ -95,7 +95,8 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   // asked once as the page starts, and the page's word back on which it is and whether it records.
   workspace: {
     launch: () => ipcRenderer.sendSync("window:launch"),
-    hold: (id, restores) => ipcRenderer.send("workspace:hold", id, restores),
+    hold: (id, restores, leftOut) =>
+      ipcRenderer.send("workspace:hold", id, restores, leftOut === true),
     // Before a restore reads the window's workspace, a copy of it; after, how it went.
     copyBeforeRestore: (id, workspace) =>
       ipcRenderer.invoke("workspace:copy-before-restore", id, workspace),

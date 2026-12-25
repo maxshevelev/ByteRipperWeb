@@ -77,6 +77,11 @@ encoded value differs from the last one written. The record keeps `leftAt`,
 the time the tab was last seen, which is what "most recently left" sorts by.
 Records not seen for 30 days go, as the bookmarks' do.
 
+A tab that shows a module of the analysis server's catalogue and nothing else
+is not written, in the session or in a project (G145, `isLeftOutOfWorkspace`):
+its bytes are the server's, read again from there. It is written once
+something else stands in it.
+
 ## Restoring
 
 Before the first render (`main.tsx`), the identity is settled. Once the shell

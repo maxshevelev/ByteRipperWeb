@@ -1299,6 +1299,8 @@ export function Toolbar({
 
 /** The commands a tab with a dock and no files answers itself, whatever its panels. */
 const PANEL_TAB_COMMANDS: ReadonlySet<string> = new Set([
+  MenuCommandID.newWindow,
+  MenuCommandID.newTab,
   MenuCommandID.close,
   MenuCommandID.settings,
   MenuCommandID.back,

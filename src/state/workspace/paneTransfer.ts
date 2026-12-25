@@ -4,7 +4,7 @@ import type { SessionId } from "@/core/session/sessionProtocol";
 import type { CodeScreenState, PaneState } from "@/core/workspace/workspace";
 import { desktopWindowFocus, windowLaunch } from "@/platform/desktop/desktopWindows";
 import type { OpenedFile } from "@/platform/files/openedFile";
-import { adoptBookmarks, bookmarksStore } from "@/state/bookmarksStore";
+import { adoptBookmarks, bookmarksIn, bookmarksStore, seedBookmarks } from "@/state/bookmarksStore";
 import {
   codeComingBack,
   codeScreenAsItStands,
@@ -20,7 +20,7 @@ import {
   endDrag,
   paneDragStore,
 } from "@/state/paneDragStore";
-import { isSlot, type PaneId, type PartId, type SlotId } from "@/state/paneId";
+import { isSlot, PANE_IDS, type PaneId, type PartId, type SlotId } from "@/state/paneId";
 import { adoptSources, type CarriedSources, carriedSources } from "@/state/segmentSources";
 import { releaseSession, sessionsShared, showSession } from "@/state/sessions/pageSessions";
 import { activate, sessionOn, toolController } from "@/state/toolController";
@@ -32,14 +32,17 @@ import {
   closePane,
   closePart,
   copyName,
+  isCatalogueCode,
   openKeptUntitledInPane,
   type PaneState as PaneSlot,
+  paneShowing,
   paneState,
   setActivePane,
   setPaneCode,
   surfaceOf,
   swapPanes,
   WORKSPACE_SURFACE,
+  workspaceStore,
 } from "@/state/workspaceStore";
 import type { DependencyOutline } from "@/tools/dependencyOutline";
 
@@ -50,7 +53,7 @@ import type { DependencyOutline } from "@/tools/dependencyOutline";
  * Upstream moves the pane's object. Here the document is the session host's, which every window
  * reaches (`Design/FILE_SESSIONS.md`, S8), so a pane crosses as the name of its session and the
  * pane's own record around it — its file, where the reader was — over a `BroadcastChannel`, and
- * the window it left lets the pane go once it has handed it over; the session stays.
+ * the window it left lets the pane go once the other shows it; the session stays.
  *
  * The drag itself is announced on the same channel: a browser hides a drag's data from every
  * window until the drop, so the window the pointer reaches learns from the one it left what is in
@@ -89,6 +92,8 @@ export type TakenPane =
       /** An image a join made, not saved since (`PaneState.joined`); nothing from an older build. */
       readonly joined?: true | undefined;
       readonly writable: boolean;
+      /** Its bytes are not to be changed (`PaneState.readOnly`). */
+      readonly readOnly?: true | undefined;
       /** Whether its file holds what it was last saved as — nothing does for a joined image. */
       readonly saved: boolean;
       /** The files its pieces' links name, under the ids the session's partition knows them by. */
@@ -108,6 +113,13 @@ export type TakenPane =
        * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.dependencies
        */
       readonly dependencies?: DependencyOutline | undefined;
+      /**
+       * A module of the analysis server's catalogue with no dump behind it, which the tab it goes
+       * on in is not kept for.
+       *
+       * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.fromCatalogue
+       */
+      readonly fromCatalogue?: true | undefined;
       /**
        * The tool-module that was reading it, for a tab made for it to open again: the session
        * itself does not travel, and the tool reads afresh there.
@@ -133,6 +145,8 @@ export type TakenPane =
       /** The code screen goes with a copy too, and its dependency expression with it. */
       readonly code?: CodeScreenState | undefined;
       readonly dependencies?: DependencyOutline | undefined;
+      /** A copy is from the catalogue too. */
+      readonly fromCatalogue?: true | undefined;
     }
   /** Kept: it is gone, or the window holding it did not answer. */
   | {
@@ -177,6 +191,12 @@ type Message =
       readonly copy: boolean;
     }
   | { readonly kind: "taken"; readonly ask: string; readonly taken: TakenPane }
+  /** A window made for `slot` of `holder` is on its way to ask for it. */
+  | { readonly kind: "expected"; readonly holder: string; readonly slot: PaneId }
+  /** What `ask` was answered with is shown where it was asked: it may go here. */
+  | { readonly kind: "arrived"; readonly ask: string; readonly holder: string }
+  /** It went on elsewhere meanwhile: the window that asked so late lets it go again. */
+  | { readonly kind: "withdrawn"; readonly ask: string }
   | { readonly kind: "collect"; readonly ask: string; readonly holder: string }
   | {
       readonly kind: "collected";
@@ -195,9 +215,22 @@ export interface PaneChannel {
 
 /** What a window answers for: its own panes. */
 export interface PaneHolder {
-  take(pane: PaneId, copy: boolean): Promise<TakenPane>;
+  /** What another window is handed of `pane`, which stays here until it is let go. */
+  offer(pane: PaneId, copy: boolean): Promise<PaneOffer>;
   /** The marks a pane or files carried to a new window bring with them. */
   marks(): readonly Bookmark[];
+}
+
+/**
+ * A pane offered to another window. It stays where it is until that window shows it: a window that
+ * goes, or hangs, before it does leaves the pane where it was.
+ *
+ * @web-only upstream's pane is one object, in one tab or the other
+ */
+export interface PaneOffer {
+  readonly taken: TakenPane;
+  /** Lets the pane go. False when it has gone on somewhere else since, and is not this one's. */
+  letGo(): boolean;
 }
 
 /** How long a window waits for another to hand a pane over. */
@@ -213,6 +246,49 @@ export function paneTransferPeer(channel: PaneChannel, holder: PaneHolder) {
   const me = token();
   let remote: RemotePane | undefined;
   const offered = new Map<string, readonly OpenedFile[]>();
+  // The panes of this window on their way to another: by the ask they were answered to, and by
+  // name while the window they go to has not asked yet.
+  const given = new Map<string, { readonly slot: PaneId; readonly offer: PaneOffer }>();
+  // The ask a pane is being offered to: the latest, while its content is still being read.
+  const asked = new Map<PaneId, string>();
+  const flights = new Map<string, ReturnType<typeof setTimeout>>();
+  const waiting = new Set<() => void>();
+  /** The asks behind what this window was handed. */
+  const handed = new WeakMap<TakenPane, { readonly ask: string; readonly holder: string }>();
+
+  const landed = (flight: string) => {
+    clearTimeout(flights.get(flight));
+    if (!flights.delete(flight) || flights.size > 0) return;
+    for (const wake of [...waiting]) wake();
+  };
+  const takeOff = (flight: string) => {
+    clearTimeout(flights.get(flight));
+    flights.set(
+      flight,
+      setTimeout(() => landed(flight), TAKE_TIMEOUT_MS)
+    );
+  };
+  const give = async (ask: string, slot: PaneId, copy: boolean): Promise<TakenPane> => {
+    takeOff(ask);
+    landed(slot);
+    // Asked for again: the window that asked first has not shown it, and is not to have it.
+    if (!copy) {
+      asked.set(slot, ask);
+      for (const [other, one] of given) if (one.slot === slot) given.delete(other);
+    }
+    const offer = await holder.offer(slot, copy);
+    if (!copy) {
+      // Asked for again while it was read: the later ask is the one that has it.
+      if (asked.get(slot) !== ask) {
+        landed(ask);
+        return { kind: "refused", reason: "gone" };
+      }
+      asked.delete(slot);
+    }
+    if (offer.taken.kind === "refused") landed(ask);
+    else given.set(ask, { slot, offer });
+    return offer.taken;
+  };
   const listeners = new Set<() => void>();
   const changed = () => {
     for (const listener of listeners) listener();
@@ -233,11 +309,24 @@ export function paneTransferPeer(channel: PaneChannel, holder: PaneHolder) {
         return;
       case "take":
         if (message.holder !== me) return;
-        void holder
-          .take(message.slot, message.copy)
-          .catch((): TakenPane => ({ kind: "refused", reason: "gone" }))
+        void give(message.ask, message.slot, message.copy)
+          .catch((): TakenPane => {
+            landed(message.ask);
+            return { kind: "refused", reason: "gone" };
+          })
           .then((taken) => channel.postMessage({ kind: "taken", ask: message.ask, taken }));
         return;
+      case "expected":
+        if (message.holder === me) takeOff(message.slot);
+        return;
+      case "arrived": {
+        if (message.holder !== me) return;
+        const gone = given.get(message.ask)?.offer.letGo() === true;
+        given.delete(message.ask);
+        if (!gone) channel.postMessage({ kind: "withdrawn", ask: message.ask });
+        landed(message.ask);
+        return;
+      }
       case "collect": {
         if (message.holder !== me) return;
         const files = offered.get(message.ask) ?? [];
@@ -298,7 +387,48 @@ export function paneTransferPeer(channel: PaneChannel, holder: PaneHolder) {
       const ask = token();
       const reply = answer("taken", ask);
       channel.postMessage({ kind: "take", ask, holder: from, slot, copy });
-      return (await reply)?.taken ?? { kind: "refused", reason: "unanswered" };
+      takeOff(ask);
+      const taken = (await reply)?.taken ?? {
+        kind: "refused" as const,
+        reason: "unanswered" as const,
+      };
+      if (taken.kind === "refused") {
+        landed(ask);
+        return taken;
+      }
+      handed.set(taken, { ask, holder: from });
+      return taken;
+    },
+    /**
+     * `taken` is shown here: the window it was in lets it go — or says it went on elsewhere while
+     * this one was away, and `withdrawn` takes it off the screen again.
+     */
+    arrived(taken: TakenPane, withdrawn: () => void): void {
+      const of = handed.get(taken);
+      if (of === undefined) return;
+      void answer("withdrawn", of.ask).then((said) => {
+        if (said !== undefined) withdrawn();
+      });
+      channel.postMessage({ kind: "arrived", ...of });
+      landed(of.ask);
+    },
+    /** A window is being made for `slot` of `from`, which is not to go before it was asked for it. */
+    expect(from: string, slot: PaneId): void {
+      if (from === me) takeOff(slot);
+      else channel.postMessage({ kind: "expected", holder: from, slot });
+    },
+    /** Waits until no pane is on its way from this window or into it, or `limit` has passed. */
+    async settled(limit: number): Promise<void> {
+      if (flights.size === 0) return;
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          waiting.delete(done);
+          resolve();
+        };
+        const timer = setTimeout(done, limit);
+        waiting.add(done);
+      });
     },
     /** Files dropped on the New Window strip, kept for the new window to collect. */
     offerFiles(files: readonly OpenedFile[]): string {
@@ -316,6 +446,9 @@ export function paneTransferPeer(channel: PaneChannel, holder: PaneHolder) {
       return (await reply) ?? { files: [] as readonly OpenedFile[], marks: [] as Bookmark[] };
     },
     close(): void {
+      for (const timer of flights.values()) clearTimeout(timer);
+      flights.clear();
+      for (const wake of [...waiting]) wake();
       channel.removeEventListener("message", listener);
       channel.close();
     },
@@ -334,10 +467,12 @@ async function contentOf(pane: PaneSlot): Promise<Blob> {
 }
 
 /** This window's own panes, as the other windows — or a drop in this one — ask for them. */
-export const thisWindow: PaneHolder = {
+export const thisWindow: PaneHolder & {
+  take(pane: PaneId, copy: boolean): Promise<TakenPane>;
+} = {
   /**
-   * A pane or a panel let go, or read for a copy as it stays: its content, its marks, and its
-   * screen as the reader left it, read from the pane drawing it (`codeScreenRecord`).
+   * A pane or a panel as another window takes it up, or a copy of it: its content, its marks, and
+   * its screen as the reader left it, read from the pane drawing it (`codeScreenRecord`).
    *
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.releasePane
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copyPane
@@ -347,39 +482,78 @@ export const thisWindow: PaneHolder = {
    * @upstream-differs a screen is its pane's (`PaneState.code`) and goes with whichever pane
    *   holds it, where upstream's tab holds its one screen beside the first pane
    */
-  async take(slot, copy) {
+  async offer(slot, copy) {
+    const refused: PaneOffer = {
+      taken: { kind: "refused", reason: "gone" },
+      letGo: () => true,
+    };
     const pane = paneState(slot);
-    if (pane === undefined) return { kind: "refused", reason: "gone" };
-    const marks = isSlot(slot) ? bookmarksStore.getSnapshot().bookmarks : [];
-    // Its screen goes with it, a copy's too: a Code panel moved is still a Code panel.
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy
-    const code = codeScreenRecord(pane.code);
-    const dependencies = carriedDependencies(pane.code);
+    if (pane === undefined) return refused;
+    // A panel's too, at the part's own offsets: what it showed is what its new home shows.
+    const marks = bookmarksIn(bookmarksStore.getSnapshot(), slot);
+    const catalogue = isSlot(slot)
+      ? isCatalogueCode(workspaceStore.getSnapshot())
+      : pane.fromCatalogue === true;
     if (copy) {
+      // Its screen goes with a copy too: a Code panel copied is still a Code panel.
+      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy
+      const code = codeScreenRecord(pane.code);
+      const dependencies = carriedDependencies(pane.code);
       return {
-        kind: "copy",
-        content: await contentOf(pane),
-        name: pane.name,
-        marks,
-        ...(code === undefined ? {} : { code }),
-        ...(dependencies === undefined ? {} : { dependencies }),
+        taken: {
+          kind: "copy",
+          content: await contentOf(pane),
+          name: pane.name,
+          marks,
+          ...(code === undefined ? {} : { code }),
+          ...(dependencies === undefined ? {} : { dependencies }),
+          ...(catalogue ? { fromCatalogue: true as const } : {}),
+        },
+        letGo: () => true,
       };
     }
     // Read before the pane goes: releasing it ends the session bound to it.
     const tool = toolFollowing(slot);
-    const withTool = (taken: TakenPane): TakenPane =>
-      taken.kind === "pane" && tool !== undefined ? { ...taken, tool } : taken;
-    if (!isSlot(slot)) return withTool(releasePart(slot, pane));
     // A pane with parts open over it goes as any other: their way home is its session, which
     // they find wherever it is shown.
-    const record = await paneRecord(slot);
-    if (record === undefined) return { kind: "refused", reason: "gone" };
-    // The pane being handed over may be the one this window is dragging: its header goes with it,
-    // and a header taken out of the page hears no `dragend`, so the drag ends here.
-    if (localDrag === slot) endLocalPaneDrag();
-    const taken = released(slot, pane, record, marks);
-    closePane(slot);
-    return withTool(taken);
+    const record = isSlot(slot) ? await paneRecord(slot) : undefined;
+    if (isSlot(slot) && record === undefined) return refused;
+    const described = isSlot(slot)
+      ? describedPane(slot, pane, record, marks)
+      : describedPart(slot, pane, marks);
+    return {
+      taken: {
+        ...described,
+        ...(catalogue ? { fromCatalogue: true as const } : {}),
+        ...(tool === undefined ? {} : { tool }),
+      },
+      letGo: () => {
+        // Closed here since, or already on its way out: nothing to let go. Gone on in another
+        // pane, it is not the one that was offered any more.
+        if (paneState(slot)?.document !== pane.document) {
+          return paneShowing(pane.document.id) === undefined;
+        }
+        // The pane being handed over may be the one this window is dragging: its header goes with
+        // it, and a header taken out of the page hears no `dragend`, so the drag ends here.
+        if (localDrag === slot) endLocalPaneDrag();
+        // Its going here does not end its session, which is shown there next.
+        releaseSession(pane.document);
+        if (isSlot(slot)) closePane(slot);
+        else closePart(slot);
+        return true;
+      },
+    };
+  },
+  /** The same let go at once, for a pane of this very window, or a caller that has it in hand. */
+  async take(slot, copy) {
+    const { taken, letGo } = await this.offer(slot, copy);
+    // A part let go on a pane of this same window takes its codec as it is.
+    const pane = paneState(slot);
+    if (taken.kind === "pane" && pane?.origin !== undefined) {
+      leavingCodecs.set(taken.session, pane.origin.codec);
+    }
+    letGo();
+    return taken;
   },
   marks: () => bookmarksStore.getSnapshot().bookmarks,
 };
@@ -397,24 +571,28 @@ export function toolFollowing(pane: PaneId): string | undefined {
   return session.boundPane === pane ? session.activeIdentifier : undefined;
 }
 
+/** A pane handed over: its session, and the record of the pane around it. */
+type HandedPane = Extract<TakenPane, { readonly kind: "pane" }>;
+
 /**
- * A fragment panel let go: its document, and its way home with it — the link names the parent's
- * session, which the window it reaches finds wherever it is shown — and the panel closed.
+ * A fragment panel handed over: its document, and its way home with it — the link names the
+ * parent's session, which the window it reaches finds wherever it is shown.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.release
  * @upstream-differs the link crosses as a record, its parent by its session's name, where
  * upstream's pane carries its origin object along
  */
-function releasePart(part: PartId, pane: PaneSlot): TakenPane {
+function describedPart(part: PartId, pane: PaneSlot, marks: readonly Bookmark[]): HandedPane {
   const origin = pane.origin;
-  if (localDrag === part) endLocalPaneDrag();
-  const taken = released(part, { ...pane, untitled: true, writable: false }, undefined, []);
-  closePart(part);
-  if (origin === undefined || taken.kind !== "pane") return taken;
-  // A part let go on a pane of this same window takes its codec as it is.
-  leavingCodecs.set(pane.document.id, origin.codec);
+  const described = describedPane(
+    part,
+    { ...pane, untitled: true, writable: false },
+    undefined,
+    marks
+  );
+  if (origin === undefined) return described;
   return {
-    ...taken,
+    ...described,
     origin: { link: origin.carry(), codec: partCodecState(origin.codec) },
   };
 }
@@ -422,14 +600,13 @@ function releasePart(part: PartId, pane: PaneSlot): TakenPane {
 /** The codecs of the parts this window has let go, by session, for a pane here that takes one. */
 const leavingCodecs = new Map<SessionId, PartCodec>();
 
-/** A pane let go: its session named, and handed over so that its going here does not end it. */
-function released(
+/** A pane as it is handed over: its session named, and the pane's own record around it. */
+function describedPane(
   slot: PaneId,
   pane: PaneSlot,
   record: PaneState | undefined,
   marks: readonly Bookmark[]
-): TakenPane {
-  releaseSession(pane.document);
+): HandedPane {
   const code = codeScreenRecord(pane.code);
   const dependencies = carriedDependencies(pane.code);
   return {
@@ -443,6 +620,7 @@ function released(
     untitled: pane.untitled,
     ...(pane.joined === true ? { joined: true as const } : {}),
     writable: pane.writable,
+    ...(pane.readOnly === true ? { readOnly: true as const } : {}),
     saved: pane.saved !== undefined,
     sources: carriedSources(slot),
     marks,
@@ -595,7 +773,29 @@ export async function bringPane(
     kind: "refused" as const,
     reason: "unanswered" as const,
   };
-  await adoptTaken(into, taken, live);
+  const before = new Set(PANE_IDS.map((slot) => paneState(slot)?.document));
+  try {
+    await adoptTaken(into, taken, live);
+  } catch (error) {
+    if (from === undefined) throw error;
+    // What failed may have come after the pane did — its code screen, say: it is here, and the
+    // window it left has let it go. Otherwise its session ended on the way, and there is nothing
+    // left to show, here or there.
+    const arrived = PANE_IDS.some((slot) => {
+      const document = paneState(slot)?.document;
+      if (document === undefined) return false;
+      return taken.kind === "pane" ? document.id === taken.session : !before.has(document);
+    });
+    if (!arrived) return { kind: "refused", reason: "gone" };
+    console.error("a pane arrived without all it was handed with", error);
+  }
+  // A window left with nothing beside it takes a panel's marks, as a tab made for it does; one that
+  // holds a file keeps its own list, which the pane beside the part is read under.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performFragmentDrop
+  const alone = PANE_IDS.every((slot) => slot === into || paneState(slot) === undefined);
+  if (taken.kind === "pane" && !isSlot(fromSlot) && taken.code === undefined && alone) {
+    seedBookmarks(taken.marks);
+  }
   return taken;
 }
 
@@ -609,10 +809,17 @@ export async function adoptTaken(
   live?: PanelCode | undefined
 ): Promise<void> {
   if (taken.kind === "copy") {
-    await openKeptUntitledInPane(slot, taken.content, copyName(taken.name), true);
+    await openKeptUntitledInPane(
+      slot,
+      taken.content,
+      copyName(taken.name),
+      true,
+      taken.fromCatalogue
+    );
+    peer?.arrived(taken, () => {});
     setActivePane(slot);
     if (taken.code !== undefined) {
-      await adoptCode(slot, taken.code, live, copyName(taken.name), taken.dependencies);
+      await adoptCode(slot, taken.code, live, copyName(taken.name), taken);
     }
   } else if (taken.kind === "pane") {
     const view = await showSession(taken.session);
@@ -637,14 +844,23 @@ export async function adoptTaken(
         untitled: taken.untitled,
         joined: taken.joined,
         writable: taken.writable,
+        readOnly: taken.readOnly,
+        fromCatalogue: taken.fromCatalogue,
         saved: taken.saved,
         origin,
       },
       taken.pane
     );
     adoptSources(slot, taken.sources);
+    // It is shown here: it goes there, or it comes off the screen again.
+    peer?.arrived(taken, () => {
+      const at = paneShowing(view);
+      if (at === undefined || !isSlot(at)) return;
+      releaseSession(view);
+      closePane(at);
+    });
     if (taken.code !== undefined) {
-      await adoptCode(slot, taken.code, live, taken.name, taken.dependencies);
+      await adoptCode(slot, taken.code, live, taken.name, taken);
     }
   }
 }
@@ -659,7 +875,7 @@ function carriedDependencies(code: PanelCode | undefined): DependencyOutline | u
  * go, read again from the store when it crosses from another — and held as its record where the
  * analysis is not to be had, so that it is still written down, the reason said as a restore says
  * it. A code screen is the tab's whole view: put on pane B, it becomes pane A, and the file beside
- * it goes, the window single-file.
+ * it goes, the window single-file and its marks the ones the screen was read under.
  *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptPanel
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptCopy
@@ -672,7 +888,7 @@ async function adoptCode(
   record: CodeScreenState,
   live: PanelCode | undefined,
   name: string,
-  dependencies?: DependencyOutline
+  { dependencies, marks }: Pick<HandedPane, "dependencies" | "marks">
 ): Promise<void> {
   const back = live === undefined ? await codeComingBack(record) : { code: live };
   // A screen read again from the store takes the dependency expression the one let go showed.
@@ -690,6 +906,7 @@ async function adoptCode(
   if (slot === "b") swapPanes();
   const beside = paneState("b");
   if (beside !== undefined && !beside.document.isDirty && !beside.untitled) closePane("b");
+  if (paneState("b") === undefined) seedBookmarks(marks);
   setActivePane("a");
 }
 
@@ -717,7 +934,12 @@ export async function receiveHandover(): Promise<Handed> {
     const taken = await peer.take(handover.from, handover.slot, handover.copy);
     if (taken.kind === "refused") return { files: [] };
     adoptBookmarks(taken.marks);
-    await adoptTaken("a", taken);
+    try {
+      await adoptTaken("a", taken);
+    } catch {
+      // The session ended on the way: the tab stays empty.
+      return { files: [] };
+    }
     // A tab made for this pane starts with nothing in it, so there is nothing for its tool-module
     // to conflict with; the tool is opened again here and reads afresh. A code screen takes none.
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOff
@@ -750,6 +972,7 @@ export function paneToNewTab(slot: PaneId): void {
   const handover: Handover = { kind: "pane", from: peer.me, slot, copy: false };
   const url = new URL(location.href);
   url.hash = handoverHash(handover);
+  peer.expect(peer.me, slot);
   window.open(url.href, "_blank", "noopener");
 }
 

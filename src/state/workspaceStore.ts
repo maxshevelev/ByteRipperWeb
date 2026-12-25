@@ -599,6 +599,21 @@ export function paneShowing(document: SessionView | SessionId): PaneId | undefin
 }
 
 /**
+ * Whether this tab still shows the module of the analysis server's catalogue it was opened on, and
+ * nothing else: the workspace does not keep it, as it does not keep the Analysis Server's tab. A
+ * file opened into the tab since is kept.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.isCatalogueCode
+ */
+export function isCatalogueCode(state: WorkspaceState): boolean {
+  return (
+    state.panes.a?.fromCatalogue === true &&
+    state.panes.b === undefined &&
+    Object.keys(state.parts).length === 0
+  );
+}
+
+/**
  * Puts a pane's state back where that pane lives — a slot, or a part — for the
  * operations that are a document's rather than a slot's and so can be handed
  * either.
@@ -1248,7 +1263,8 @@ export async function openKeptUntitledInPane(
   pane: SlotId,
   bytes: Blob,
   name: string,
-  dirty: boolean
+  dirty: boolean,
+  fromCatalogue?: true
 ): Promise<void> {
   const { document, typing } = makeDocument({ kind: "file", source: bytes, scratch: false }, pane);
   endCodeScreen(pane);
@@ -1266,6 +1282,7 @@ export async function openKeptUntitledInPane(
         saved: undefined,
         untitled: true,
         writable: false,
+        ...(fromCatalogue === true ? { fromCatalogue } : {}),
       },
     },
   }));
@@ -1292,6 +1309,8 @@ export function adoptSessionInPane(
     /** An image a join made, not saved since: it goes on being one. */
     readonly joined?: true | undefined;
     readonly writable: boolean;
+    readonly readOnly?: true | undefined;
+    readonly fromCatalogue?: true | undefined;
     readonly saved: boolean;
     /** The way home of a part that becomes this pane: it goes on leading there. */
     readonly origin?: DocumentOrigin | undefined;
@@ -1312,6 +1331,8 @@ export function adoptSessionInPane(
         untitled: record.untitled,
         ...(record.joined === true ? { joined: true as const } : {}),
         writable: record.writable,
+        ...(record.readOnly === true ? { readOnly: true as const } : {}),
+        ...(record.fromCatalogue === true ? { fromCatalogue: true as const } : {}),
         ...(record.origin === undefined ? {} : { origin: record.origin }),
       },
     },
@@ -1852,6 +1873,8 @@ interface JoinMark {
   readonly writable: boolean;
   /** Whether what the pane held was already an image a join made, unsaved: an undo puts it back. */
   readonly wasJoined: true | undefined;
+  /** Whether the pane was read-only: the joined image is not, and an undo puts it back. */
+  readonly readOnly: true | undefined;
   /** What the join made of the pane, so a redo can detach it again. */
   readonly joined: { readonly name: string; readonly file: OpenedFile };
 }
@@ -1951,6 +1974,7 @@ async function performJoin(request: JoinRequest): Promise<void> {
     saved: slot.saved,
     writable: slot.writable,
     wasJoined: slot.joined,
+    readOnly: slot.readOnly,
   };
 
   // The join is about to take the document's file away from it (§22.2), so
@@ -1994,6 +2018,9 @@ async function performJoin(request: JoinRequest): Promise<void> {
       file,
       saved: undefined,
       writable: false,
+      // A never-saved document of its own, which may be changed.
+      // @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.detachIdentityOnly
+      readOnly: undefined,
       joined: true,
     });
     // The pane that took the join becomes the active one: the seam has sent the eyes there, and
@@ -2090,7 +2117,9 @@ export function syncJoinAttachment(pane: PaneId): void {
   const undone = marksIn(undoneJoins, pane);
   const applied = history.lastCommittedSerial ?? history.baseSerial;
 
-  let attachment: Pick<PaneState, "name" | "file" | "saved" | "writable" | "joined"> | undefined;
+  let attachment:
+    | Pick<PaneState, "name" | "file" | "saved" | "writable" | "readOnly" | "joined">
+    | undefined;
   // Undone: the join's step has left the history, so the file comes back.
   for (let mark = marks.at(-1); mark !== undefined && applied < mark.serial; mark = marks.at(-1)) {
     marks.pop();
@@ -2103,6 +2132,7 @@ export function syncJoinAttachment(pane: PaneId): void {
       // What the pane was before the join: its file, or an image an earlier join made and no
       // save has made a file since.
       joined: mark.wasJoined,
+      readOnly: mark.readOnly,
     };
   }
   // Redone: the step is back, and the pane is the joined image again.
@@ -2118,6 +2148,7 @@ export function syncJoinAttachment(pane: PaneId): void {
       file: mark.joined.file,
       saved: undefined,
       writable: false,
+      readOnly: undefined,
       joined: true,
     };
   }
@@ -2189,6 +2220,7 @@ export function restoreJoinMarks(
     saved: new FileBackedStorage(file.source, new ChunkCache()),
     writable: !kept.readOnly,
     wasJoined: (kept.wasJoined ?? earlier) ? true : undefined,
+    readOnly: undefined,
     joined: { name: slot.name, file: slot.file },
   });
   joinMarks.set(

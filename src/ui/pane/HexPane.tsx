@@ -248,8 +248,6 @@ export interface HexPaneProps {
    * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.lockLabel
    */
   readonly readOnly?: boolean | undefined;
-  /** The pane is not carried off by its header: its panel goes to no other tab (G145, 11f). */
-  readonly staysHere?: boolean | undefined;
   /** The comparison, when there are two files. */
   readonly differences?: DiffBlockIndex | undefined;
   /**
@@ -505,7 +503,6 @@ export function HexPane({
   onOpenInTab,
   badge: ownBadge,
   readOnly,
-  staysHere,
   differences,
   companionSize,
   peerSelection,
@@ -2116,7 +2113,7 @@ export function HexPane({
         // starts it is the browser's own: a drag begins after the pointer has
         // moved far enough and does not begin on a double click, which is the
         // threshold and the one-drag-per-press rule upstream keeps in code.
-        draggable={staysHere !== true}
+        draggable
         onDragStart={(event) => beginPaneDragFromEvent(event, paneId, name)}
         onDragEnd={endLocalPaneDrag}
         onContextMenu={onHeaderMenu === undefined ? undefined : (event) => onHeaderMenu(event)}

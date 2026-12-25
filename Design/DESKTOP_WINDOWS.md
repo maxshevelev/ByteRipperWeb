@@ -85,7 +85,10 @@ its pieces' links name — over `BroadcastChannel`; the window it reaches shows
 the same session. Nothing of the document is written out or rebuilt, so
 nothing can be left behind: Undo in the window a pane went to takes back what
 was done in the window it came from. Only once the target has the session does
-the source let the pane go, and its going does not end the session.
+the source let the pane go, and its going does not end the session. A target
+that goes or hangs before then leaves the pane where it was; one asked for
+twice is the later asker's, and the earlier takes it off its screen again; a
+window asked to close meanwhile waits for it, four seconds at most.
 
 A `FileSystemFileHandle`, a `File` and a `Blob` cross between same-origin
 windows over `BroadcastChannel` without a copy through the main process; the

@@ -7,6 +7,7 @@ import { confirmClose, stopConfirmingClose } from "@/state/closingWindow";
 import { settingsStore } from "@/state/settingsStore";
 import { unsavedPanes, unsavedPanesLostToLeaving } from "@/state/unsavedWork";
 import { startOpenOnce } from "@/state/workspace/openOnce";
+import { panePeer } from "@/state/workspace/paneTransfer";
 import {
   askToSaveSession,
   discardSessionForProject,
@@ -17,6 +18,7 @@ import {
 } from "@/state/workspace/projects";
 import { workspaceId } from "@/state/workspace/workspaceIdentity";
 import {
+  isLeftOutOfWorkspace,
   keepsSession,
   leaveWorkspace,
   onSessionLeftAlone,
@@ -30,6 +32,7 @@ import {
   removeWorkspaceRecord,
   writeWorkspaceRecord,
 } from "@/state/workspace/workspaceRecords";
+import { workspaceStore } from "@/state/workspaceStore";
 
 /**
  * This window's part in the desktop shell's one workspace over every window
@@ -52,7 +55,7 @@ interface ClosingAnswers {
    *
    * @upstream ByteRipperApp/Fragments/PanelDockTab.swift#PanelDockTab.unsavedDocumentCount
    */
-  unsaved(): number;
+  unsaved(): Promise<number>;
   /**
    * The questions themselves, in the window; `keeping`, but for what the workspace holds.
    *
@@ -85,6 +88,25 @@ interface ShellAnswers extends ClosingAnswers {
 }
 
 /**
+ * How long a window that is to go waits for a pane in flight: half the 5 s the shell waits for its
+ * answer (`QUERY_TIMEOUT_MS`), so that the last record has the rest.
+ */
+const LANDING_MS = 2_500;
+
+/**
+ * No pane is on its way from this window or into it any more: one still in flight as its window
+ * went would be shown nowhere.
+ *
+ * @web-only a pane crosses between two pages, where upstream's is one object handed over at once
+ */
+const panesLanded = async (): Promise<void> => panePeer()?.settled(LANDING_MS);
+
+const unsavedOnceLanded = async (): Promise<number> => {
+  await panesLanded();
+  return unsavedPanes().length;
+};
+
+/**
  * The quit's question to this window: its last snapshot written, and whether it holds work the
  * workspace could not keep, which the shell then has it ask about (`confirmClose`) before any
  * window goes.
@@ -94,6 +116,7 @@ interface ShellAnswers extends ClosingAnswers {
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
  */
 export async function answerQuit(): Promise<{ readonly asks: boolean }> {
+  await panesLanded();
   await recordWorkspace(true).catch(() => false);
   return { asks: unsavedPanesLostToLeaving().length > 0 };
 }
@@ -167,8 +190,11 @@ export async function forgetWorkspacesExcept(
 export function startShellTab(): () => void {
   const hooks = window as typeof window & { __byteripperShell?: ClosingAnswers };
   hooks.__byteripperShell = {
-    quit: async () => ({ asks: unsavedPanesLostToLeaving().length > 0 }),
-    unsaved: () => unsavedPanes().length,
+    quit: async () => {
+      await panesLanded();
+      return { asks: unsavedPanesLostToLeaving().length > 0 };
+    },
+    unsaved: unsavedOnceLanded,
     confirmClose,
     stopConfirming: stopConfirmingClose,
     isThere: () => true,
@@ -197,7 +223,7 @@ export function startShellWorkspace(): () => void {
   const hooks = window as typeof window & { __byteripperShell?: ShellAnswers };
   hooks.__byteripperShell = {
     quit: answerQuit,
-    unsaved: () => unsavedPanes().length,
+    unsaved: unsavedOnceLanded,
     confirmClose,
     stopConfirming: stopWorkspaceQuestions,
     isThere: () => true,
@@ -216,13 +242,23 @@ export function startShellWorkspace(): () => void {
   // which also decides whether closing the last window is a quit and whether quitting asks.
   // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.keepsWindowsAtQuit
   let holds = keepsSession();
-  bridge.hold(workspaceId(), holds);
+  // A tab showing a module of the server's catalogue and nothing else is left out of what the shell
+  // writes, and put back in once it holds anything else.
+  // @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.snapshot
+  let leftOut = isLeftOutOfWorkspace();
+  bridge.hold(workspaceId(), holds, leftOut);
   const resend = () => {
     const now = keepsSession();
-    if (now === holds) return;
+    const out = isLeftOutOfWorkspace();
+    if (now === holds && out === leftOut) return;
+    const turned = out !== leftOut;
     holds = now;
-    bridge.hold(workspaceId(), holds);
+    leftOut = out;
+    bridge.hold(workspaceId(), holds, leftOut);
+    // Its record goes, or is written, with its place among the windows rather than minutes after.
+    if (turned) void recordWorkspace(true);
   };
+  const stopWatching = workspaceStore.subscribe(resend);
   const stop = settingsStore.subscribe(resend);
   const stopHearing = onSessionLeftAlone(resend);
   const launch = windowLaunch();
@@ -231,6 +267,7 @@ export function startShellWorkspace(): () => void {
   }
   return () => {
     stop();
+    stopWatching();
     stopHearing();
     leaveOpenOnce();
     delete hooks.__byteripperShell;

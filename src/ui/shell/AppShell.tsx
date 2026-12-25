@@ -2213,9 +2213,12 @@ export function AppShell({
   const paneToNewWindow = useCallback((pane: StripPane) => {
     const peer = panePeer();
     if (peer === undefined) return;
+    const from = pane.from ?? peer.me;
+    // The window it is in stays until the new one has asked for it.
+    peer.expect(from, pane.slot);
     desktopBridge()?.newWindow({
       kind: "pane",
-      from: pane.from ?? peer.me,
+      from,
       slot: pane.slot,
       copy: pane.copy,
     });
@@ -2683,7 +2686,7 @@ export function AppShell({
       onRevert: doRevert,
       onDuplicate: doDuplicate,
       onOpenInNewWindow:
-        panePeer() === undefined || tab !== undefined
+        panePeer() === undefined
           ? undefined
           : inDesktopShell()
             ? (pane: PaneId) => paneToNewWindow({ from: undefined, slot: pane, copy: false })
@@ -2717,7 +2720,6 @@ export function AppShell({
       onMessage: showTransientMessage,
     }),
     [
-      tab,
       open,
       doSave,
       doRevert,
@@ -2920,6 +2922,7 @@ export function AppShell({
         typing={pane.typing}
         saved={pane.saved}
         untitled={pane.untitled}
+        readOnly={pane.readOnly}
         matches={resultsFor(search, id).matches}
         listedMatches={resultsFor(search, id).listed}
         currentMatch={resultsFor(search, id).current}
@@ -2990,14 +2993,15 @@ export function AppShell({
    */
   /**
    * A part's panel into a tab of its own, from its pill or its header (D6, T5); nothing where no
-   * tab can be made beside this one.
+   * tab can be made beside this one. The catalogue's goes the same way.
    *
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canMoveToNewTab
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.canMoveToNewTab
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.moveToNewTab
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.makeSiblingTab
    */
-  // The catalogue's panels go to a tab of their own with 11f (G145): nothing keeps such a tab out
-  // of the session yet.
   const tearOffPart: ((pane: PartId) => void) | undefined =
-    panePeer() === undefined || tab !== undefined
+    panePeer() === undefined
       ? undefined
       : inDesktopShell()
         ? (pane) => paneToNewWindow({ from: undefined, slot: pane, copy: false })
@@ -3032,7 +3036,6 @@ export function AppShell({
         // this one, no button.
         // @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
         onOpenInTab={tearOffPart === undefined ? undefined : () => tearOffPart(pane)}
-        staysHere={tab !== undefined}
         readOnly={part.readOnly}
         badge={showsCode(part.code) ? codeBadge() : undefined}
         onSelectionChanged={onSelection}

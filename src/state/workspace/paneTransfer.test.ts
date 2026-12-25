@@ -8,6 +8,7 @@ import {
   handoverOfHash,
   type PaneChannel,
   type PaneHolder,
+  type PaneOffer,
   paneTransferPeer,
   type TakenPane,
 } from "@/state/workspace/paneTransfer";
@@ -44,14 +45,21 @@ const marks: Bookmark[] = [{ row: 0x40, name: "Boot block" }];
 /** A window whose panes answer as `answers` says, recording what it was asked. */
 function holder(answers: Partial<Record<PaneId, TakenPane>> = {}) {
   const asked: [PaneId, boolean][] = [];
+  const left: PaneId[] = [];
   const own: PaneHolder = {
-    async take(slot, copy) {
+    async offer(slot, copy): Promise<PaneOffer> {
       asked.push([slot, copy]);
-      return answers[slot] ?? { kind: "refused", reason: "gone" };
+      return {
+        taken: answers[slot] ?? { kind: "refused", reason: "gone" },
+        letGo: () => {
+          left.push(slot);
+          return true;
+        },
+      };
     },
     marks: () => marks,
   };
-  return { own, asked };
+  return { own, asked, left };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -145,6 +153,177 @@ describe("a pane carried between windows", () => {
     expect(collected.marks).toEqual(marks);
     // Collected once: a second ask finds nothing left.
     expect((await opened.collect(source.me, ask)).files).toEqual([]);
+  });
+});
+
+// The pane stays where it is until the window it goes to shows it: a window that goes, hangs or is
+// closed on the way loses nothing and leaves nothing twice.
+describe("a pane on its way between windows", () => {
+  const pane = (name: string) =>
+    ({
+      kind: "pane",
+      session: name,
+      name,
+      file: { name },
+      untitled: true,
+      writable: false,
+      saved: false,
+      sources: { next: 0, records: [] },
+      marks,
+    }) as unknown as TakenPane;
+  const pair = () => {
+    const join = bus();
+    const source = holder({ "part:1": pane("part") });
+    return {
+      join,
+      source,
+      from: paneTransferPeer(join(), source.own),
+      to: paneTransferPeer(join(), holder().own),
+    };
+  };
+
+  it("is let go once the other window shows it, and no sooner", async () => {
+    const { source, from, to } = pair();
+    const taken = await to.take(from.me, "part:1", false);
+    await settle();
+    expect(source.left).toEqual([]);
+    const withdrawn = vi.fn();
+    to.arrived(taken, withdrawn);
+    await settle();
+    expect(source.left).toEqual(["part:1"]);
+    await settle();
+    expect(withdrawn).not.toHaveBeenCalled();
+  });
+
+  it("asked for by two windows at once goes to one of them, the later, and not to both", async () => {
+    const { join, source, from, to } = pair();
+    const late = paneTransferPeer(join(), holder().own);
+    const [first, second] = await Promise.all([
+      to.take(from.me, "part:1", false),
+      late.take(from.me, "part:1", false),
+    ]);
+    expect(first).toEqual({ kind: "refused", reason: "gone" });
+    expect(second.kind).toBe("pane");
+    const kept = vi.fn();
+    late.arrived(second, kept);
+    await settle();
+    await settle();
+    expect(source.left).toEqual(["part:1"]);
+    expect(kept).not.toHaveBeenCalled();
+    // Nothing is left on its way: neither window waits before it goes.
+    const waited = vi.fn();
+    void from.settled(1000).then(waited);
+    void to.settled(1000).then(waited);
+    await settle();
+    expect(waited).toHaveBeenCalledTimes(2);
+  });
+
+  it("is copied for two windows at once, each its own", async () => {
+    const { join, from, to } = pair();
+    const late = paneTransferPeer(join(), holder().own);
+    const taken = await Promise.all([
+      to.take(from.me, "part:1", true),
+      late.take(from.me, "part:1", true),
+    ]);
+    expect(taken.map((one) => one.kind)).toEqual(["pane", "pane"]);
+  });
+
+  it("asked for by two windows is the later one's, and the earlier takes it off again", async () => {
+    const { join, source, from, to } = pair();
+    const late = paneTransferPeer(join(), holder().own);
+    const first = await to.take(from.me, "part:1", false);
+    const second = await late.take(from.me, "part:1", false);
+    const [withdrawn, kept] = [vi.fn(), vi.fn()];
+    to.arrived(first, withdrawn);
+    await settle();
+    await settle();
+    expect(withdrawn).toHaveBeenCalledOnce();
+    expect(source.left).toEqual([]);
+    late.arrived(second, kept);
+    await settle();
+    await settle();
+    expect(source.left).toEqual(["part:1"]);
+    expect(kept).not.toHaveBeenCalled();
+  });
+
+  it("a copy on its way takes nothing from the pane's own", async () => {
+    const { source, from, to } = pair();
+    const taken = await to.take(from.me, "part:1", false);
+    await to.take(from.me, "part:1", true);
+    to.arrived(taken, () => {});
+    await settle();
+    expect(source.left).toEqual(["part:1"]);
+  });
+
+  it("keeps its window waiting until it has landed, from the making of the new one on", async () => {
+    const { from, to } = pair();
+    const settled = vi.fn();
+    await from.settled(1000).then(settled);
+    expect(settled).toHaveBeenCalledOnce();
+    from.expect(from.me, "part:1");
+    void from.settled(1000).then(settled);
+    const taken = await to.take(from.me, "part:1", false);
+    await settle();
+    expect(settled).toHaveBeenCalledOnce();
+    to.arrived(taken, () => {});
+    await settle();
+    await settle();
+    expect(settled).toHaveBeenCalledTimes(2);
+  });
+
+  it("is waited for no longer than a window takes to answer: its target may be gone", async () => {
+    vi.useFakeTimers();
+    try {
+      const { from, to } = pair();
+      const taken = to.take(from.me, "part:1", false);
+      await vi.advanceTimersByTimeAsync(10);
+      await taken;
+      let landed = false;
+      const settled = from.settled(60_000).then(() => {
+        landed = true;
+      });
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(landed).toBe(false);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(landed).toBe(true);
+      await settled;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is said to be expected to the window it is in, by a third that had the drop", async () => {
+    const { from, to } = pair();
+    to.expect(from.me, "part:1");
+    await settle();
+    const settled = vi.fn();
+    void from.settled(20).then(settled);
+    await settle();
+    expect(settled).not.toHaveBeenCalled();
+    // The window made for it never asks: no longer than its limit.
+    await vi.waitFor(() => expect(settled).toHaveBeenCalledOnce());
+  });
+
+  it("is waited for by the window it goes into, too", async () => {
+    const { from, to } = pair();
+    const taken = await to.take(from.me, "part:1", false);
+    const settled = vi.fn();
+    void to.settled(1000).then(settled);
+    await settle();
+    expect(settled).not.toHaveBeenCalled();
+    to.arrived(taken, () => {});
+    await settle();
+    expect(settled).toHaveBeenCalledOnce();
+  });
+
+  it("refused holds nobody up", async () => {
+    const { from, to } = pair();
+    await to.take(from.me, "b", false);
+    const settled = vi.fn();
+    void from.settled(1000).then(settled);
+    void to.settled(1000).then(settled);
+    await settle();
+    expect(settled).toHaveBeenCalledTimes(2);
   });
 });
 

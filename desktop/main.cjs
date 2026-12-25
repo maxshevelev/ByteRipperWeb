@@ -903,10 +903,10 @@ app.whenReady().then(() => {
     event.returnValue = fromApp(event) ? (launches.get(event.sender) ?? { adopt: false }) : null;
   });
   // The page says which workspace it is, and whether it records it.
-  ipcMain.on("workspace:hold", (event, id, restores) => {
+  ipcMain.on("workspace:hold", (event, id, restores, leftOut) => {
     if (!fromApp(event) || typeof id !== "string") return;
     const window = holderOf(event.sender);
-    if (window) windows.hold(window, id, restores === true);
+    if (window) windows.hold(window, id, restores === true, leftOut === true);
   });
   // A window's workspace, copied before its restore reads it, and its word on how the restore
   // went: the launch's copies stay while a restore has not opened everything.

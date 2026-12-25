@@ -823,6 +823,40 @@ test("a window closed while others stay leaves the workspace, its record forgott
 });
 
 // @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+test("a tab of the server's code alone is not among the windows written", () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  windows.makeTab(made[0]);
+  const ids = () => windows.structure().windows.map((one) => one.id);
+  windows.hold(made[0], "w-one", true);
+  windows.hold(made[1], "w-code", true, true);
+  assert.deepEqual(ids(), ["w-one"]);
+  windows.hold(made[1], "w-code", true, false);
+  assert.deepEqual(ids(), ["w-one", "w-code"]);
+});
+
+test("a tab of the server's code alone is not in the project's file, and is again once it holds a file", async () => {
+  const folder = projectFolder([{ id: "w-one", workspace: tab("one") }]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  await windows.openProject(made[0], undefined, "Project");
+  windows.makeTab(made[1]);
+  windows.hold(made[1], "w-one", true);
+  windows.hold(made[2], "w-code", true);
+  windows.projectRecorded(made[2], tab("code"), folder);
+  const inProject = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return projects.read(folder).map((one) => one.id);
+  };
+  assert.deepEqual(await inProject(), ["w-one", "w-code"]);
+  windows.hold(made[2], "w-code", true, true);
+  assert.deepEqual(await inProject(), ["w-one"]);
+  windows.hold(made[2], "w-code", true, false);
+  assert.deepEqual(await inProject(), ["w-one"], "not before it records what it holds now");
+  windows.projectRecorded(made[2], tab("file"), folder);
+  assert.deepEqual(await inProject(), ["w-one", "w-code"]);
+});
+
 test("a tab closed while it carries what did not open keeps its record, and the next launch opens it", async () => {
   const { made, windows } = harness();
   windows.makeWindow();

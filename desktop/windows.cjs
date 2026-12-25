@@ -338,7 +338,7 @@ function register({
   /** The structure as it stands now. */
   function structure() {
     return structureOf(
-      inStripOrder([...live(), ...ownTabs()]).map(({ window, index, selected }) => {
+      inStripOrder([...kept(), ...ownTabs()]).map(({ window, index, selected }) => {
         if (ownKindOf(window) !== undefined) {
           return { ...ownEntry(window), frame: frameOf(window), window: index, selected };
         }
@@ -391,7 +391,7 @@ function register({
     clearTimeout(pendingProjectWrite);
     pendingProjectWrite = undefined;
     if (project === undefined) return false;
-    const windows = live();
+    const windows = kept();
     const entries = inStripOrder([
       ...windows.filter((window) => projectTabs.has(window)),
       ...ownTabs(),
@@ -1029,11 +1029,26 @@ function register({
     return true;
   }
 
-  /** The window's page says which workspace it is, and whether it records it. */
-  function hold(window, id, restores) {
-    holds.set(window, { id: String(id), restores: restores === true });
+  /**
+   * The window's page says which workspace it is, whether it records it, and whether it is left out
+   * of what is written: a tab showing a module of the analysis server's catalogue alone.
+   */
+  function hold(window, id, restores, leftOut = false) {
+    holds.set(window, { id: String(id), restores: restores === true, leftOut });
+    // It is recorded into the project afresh once it holds anything else.
+    if (leftOut) {
+      projectTabs.delete(window);
+      projectKeys.delete(window);
+    }
     record();
   }
+
+  /**
+   * The tabs that are written: every one but those read from the analysis server.
+   *
+   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.snapshot
+   */
+  const kept = () => live().filter((window) => holds.get(window)?.leftOut !== true);
 
   /** The window's menu bar, from the page in it. */
   function setMenu(window, menu) {

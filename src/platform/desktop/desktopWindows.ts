@@ -175,7 +175,11 @@ export function takeDropFocus(): void {
 /** What the shell's preload script exposes for this. */
 export interface DesktopWorkspaceBridge {
   launch(): WindowLaunch | null;
-  hold(id: string, restores: boolean): void;
+  /**
+   * Says which workspace the window is, whether it records it, and with `leftOut` that it holds
+   * nothing to be written down.
+   */
+  hold(id: string, restores: boolean, leftOut?: boolean): void;
   /**
    * Copies the window's workspace, as it was saved, into the `Before restore` folder beside the
    * structure before the restore reads it — unless the copy there is of a launch whose restore did

@@ -1288,12 +1288,19 @@ export function scanFirmwareCode(
  * makes can be taken back with the same key the user's own typing is. Then the
  * image is parsed again: the tree describes bytes, and these bytes changed.
  *
+ * Returns the reason nothing was written, or nothing when it all was.
+ *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.fixChecksum
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onFixChecksum
  */
-export async function fixFirmwareChecksum(pane: PaneId, path: readonly number[]): Promise<number> {
+export async function fixFirmwareChecksum(
+  pane: PaneId,
+  path: readonly number[]
+): Promise<string | undefined> {
   const slot = paneState(pane);
-  if (slot === undefined) return 0;
+  const nothing = () => L("There was nothing to put back.");
+  if (slot === undefined) return nothing();
+  if (slot.readOnly === true) return L("This file is open read-only.");
 
   // The worker sums the bytes it was last handed, and a change still waiting
   // out its delay has not been handed over: a checksum worked out now would be
@@ -1310,15 +1317,14 @@ export async function fixFirmwareChecksum(pane: PaneId, path: readonly number[])
       node: path,
     });
   });
-  if (writes.length === 0) return 0;
+  if (writes.length === 0) return nothing();
   // An edit made while the sum was worked out leaves it a sum of other bytes.
-  if (generation !== contentGenerationOf(pane) || paneState(pane) !== slot) return 0;
+  if (generation !== contentGenerationOf(pane) || paneState(pane) !== slot) return nothing();
 
-  slot.document.beginEditGroup(L("Fix Checksum"));
-  for (const write of writes) await slot.document.overwrite(write.offset, write.bytes);
-  await slot.document.endEditGroup();
+  const problem = await applyTransaction(pane, { name: L("Fix Checksum"), writes });
+  if (problem !== undefined) return problem;
   await parsePaneFirmware(pane);
-  return writes.length;
+  return undefined;
 }
 
 /**

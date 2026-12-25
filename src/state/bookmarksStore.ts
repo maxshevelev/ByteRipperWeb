@@ -252,6 +252,18 @@ export function adoptBookmarks(marks: readonly Bookmark[]): void {
   publish();
 }
 
+/**
+ * The window's list from now on is `marks`: a panel that becomes its only pane brings the list it
+ * was read under.
+ *
+ * @upstream ByteRipperApp/Bookmarks/BookmarkStore.swift#BookmarkStore.seed
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptPanel
+ */
+export function seedBookmarks(marks: readonly Bookmark[]): void {
+  bookmarks.seed(marks);
+  publish();
+}
+
 // MARK: - What the commands do
 
 /**

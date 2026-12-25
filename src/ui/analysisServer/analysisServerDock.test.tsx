@@ -44,7 +44,7 @@ vi.mock("@/ui/dialogs/SegmentsDialog", () => ({ SegmentsDialog: () => null }));
  * `analysisServerTab.test.tsx`.
  *
  * @upstream ByteRipperTests/AnalysisServerDockTests.swift#AnalysisServerDockTests
- * @upstream-differs to a tab of its own (`DK8`) comes with 11f
+ * @upstream-differs to a tab of its own (`DK8`) is in `catalogueCodeLeaves.test.ts`
  */
 
 /** @upstream ByteRipperTests/AnalysisServerDockTests.swift#AnalysisServerDockTests.opening */
@@ -123,7 +123,7 @@ describe("the dock over the catalogue", () => {
     expect(html).toContain("fragment-pill");
   });
 
-  it("says in its title bar and status line that it is read-only code, and stays in its tab", () => {
+  it("says in its title bar and status line that it is read-only code, and is taken by its header", () => {
     const part = openCatalogueCode(opening());
     const pane = paneState(part);
     if (pane === undefined) throw new Error("no panel");
@@ -141,16 +141,17 @@ describe("the dock over the catalogue", () => {
           typing={pane.typing}
           badge={readOnly ? codeBadge() : undefined}
           readOnly={readOnly}
-          staysHere={readOnly}
         />
       );
     const html = draw(true);
     expect(html).toContain('<span class="pane-lock">🔒 Read-Only</span>');
     expect(html).toMatch(/class="part-badge"/);
     expect(html).toMatch(/class="hex-caret-readout".*Read-Only/);
-    expect(html).toMatch(/class="pane-header"[^>]*draggable="false"/);
+    // It is taken by its header, as any panel is.
+    // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.canMoveToNewTab
+    expect(html).toMatch(/class="pane-header"[^>]*draggable="true"/);
     const plain = draw(false);
-    for (const only of ["Read-Only", "part-badge", 'draggable="false"']) {
+    for (const only of ["Read-Only", "part-badge"]) {
       expect(plain).not.toContain(only);
     }
   });
@@ -217,6 +218,8 @@ describe("the menu over a tab with no files", () => {
       row(MenuCommandID.copy),
       row(MenuCommandID.close),
       row(MenuCommandID.back),
+      row(MenuCommandID.newWindow),
+      row(MenuCommandID.newTab),
       row(MenuCommandID.swapPanes),
       { ...row(MenuCommandID.undo), disabled: true },
     ];
@@ -230,6 +233,8 @@ describe("the menu over a tab with no files", () => {
       [MenuCommandID.copy, false],
       [MenuCommandID.close, false],
       [MenuCommandID.back, false],
+      [MenuCommandID.newWindow, false],
+      [MenuCommandID.newTab, false],
       [MenuCommandID.undo, true],
     ]);
     // With none up the text of the card is still copied, and the tab closed.
@@ -238,6 +243,8 @@ describe("the menu over a tab with no files", () => {
       [MenuCommandID.copy, false],
       [MenuCommandID.close, false],
       [MenuCommandID.back, false],
+      [MenuCommandID.newWindow, false],
+      [MenuCommandID.newTab, false],
       [MenuCommandID.undo, true],
     ]);
   });

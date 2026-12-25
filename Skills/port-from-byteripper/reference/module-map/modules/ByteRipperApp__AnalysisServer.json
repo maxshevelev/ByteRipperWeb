@@ -6,7 +6,7 @@
   ],
   "status": "in-progress",
   "note": [
-    "The Analysis Server tab, desktop shell only, as the rest of the code-analysis client (G145; the owner's decision of 2026-12-23: after stage 10). Ported (stage 11a, at 1d24671e): the tab, one for the app, opened by Window ▸ Analysis Server and by the cloud; the connection's line with Settings…; the catalogue as a tree, a firmware's modules read as it opens, read again after a failure while the connection holds, the branches and the choice kept across a read. The main process reads the server (`catalog` of src/core/codeAnalysis/codeAnalysisShell.ts over CatalogClient) and answers a page typed failures, which the page words. Read again in place when the server's feed says its catalogue may have changed (11b): the location tells the shell, the shell every page (`codeAnalysis:catalogue`). The card of the chosen node (11c, CatalogNodeCard.tsx over catalogCard): a module's own part, whether its code opens and its description, is `catalogModule` of the shell (src/core/codeAnalysis/catalogModuleOpening.ts), its firmware the catalogue's `module` question; the description is drawn by CodeDescriptionReader.tsx, which shares CodeDescriptionBlocks.tsx with the Code panel; Open with Code stays disabled until 11e. Left: the page under the workspace's shell with its closing questions (11d), a module's code opened from the catalogue in the tab's dock (11e), panels leaving and arriving (11f), kept with the session (11g), the agent's sight of them (11h)."
+    "The Analysis Server tab, desktop shell only, as the rest of the code-analysis client (G145; the owner's decision of 2026-12-23: after stage 10). Ported (stage 11a, at 1d24671e): the tab, one for the app, opened by Window ▸ Analysis Server and by the cloud; the connection's line with Settings…; the catalogue as a tree, a firmware's modules read as it opens, read again after a failure while the connection holds, the branches and the choice kept across a read. The main process reads the server (`catalog` of src/core/codeAnalysis/codeAnalysisShell.ts over CatalogClient) and answers a page typed failures, which the page words. Read again in place when the server's feed says its catalogue may have changed (11b): the location tells the shell, the shell every page (`codeAnalysis:catalogue`). The card of the chosen node (11c, CatalogNodeCard.tsx over catalogCard): a module's own part, whether its code opens and its description, is `catalogModule` of the shell (src/core/codeAnalysis/catalogModuleOpening.ts), its firmware the catalogue's `module` question; the description is drawn by CodeDescriptionReader.tsx, which shares CodeDescriptionBlocks.tsx with the Code panel; The page is the workspace's shell with no file slots (11d), a module's code opens in its dock (11e), and a panel leaves it for a tab of its own or a dump's, or arrives on its New Tab strip (11f: AppShell, paneTransfer.ts). Left: kept with the session (11g), the agent's sight of them (11h)."
   ],
   "unported": {
     "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#*": "later — the tab's code panels coming back with the session (G145, 11g)",
@@ -49,7 +49,6 @@
     "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.updateConfirm": "n/a — the seam for AppKit's modal panels and alerts under XCTest",
     "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.toolOpenPanel": "n/a — the seam for AppKit's modal panels and alerts under XCTest",
     "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.toolSavePanel": "n/a — the seam for AppKit's modal panels and alerts under XCTest",
-    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.makeSiblingTab": "later — a code panel taken out into a tab of its own (G145, 11f)",
     "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.navigateBack": "n/a — the page's own history, navigationStore, records and goes in every tab alike",
     "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.navigateForward": "n/a — the page's own history, navigationStore, records and goes in every tab alike",
     "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.caretLeftView": "n/a — the page's own history, navigationStore, records and goes in every tab alike",
@@ -69,6 +68,11 @@
     "CatalogNodeCard.swift": [
       "src/ui/analysisServer/CatalogNodeCard.tsx",
       "src/ui/analysisServer/catalogTree.ts"
+    ],
+    "AnalysisServerViewController+Dock.swift": [
+      "src/ui/shell/AppShell.tsx",
+      "src/ui/shell/panelTab.ts",
+      "src/state/workspace/paneTransfer.ts"
     ]
   }
 }

@@ -22,7 +22,7 @@ vi.mock("@/ui/dialogs/SegmentsDialog", () => ({ SegmentsDialog: () => null }));
 /** What the shell calls on the page (`desktop/windows.cjs`). */
 interface Answers {
   quit(): Promise<{ asks: boolean }>;
-  unsaved(): number;
+  unsaved(): Promise<number>;
   confirmClose(keeping: boolean): Promise<boolean>;
   isThere(): boolean;
 }
@@ -79,7 +79,7 @@ describe("the Analysis Server tab as a tab with a dock", () => {
      */
     it("asks about an edited panel, and Cancel keeps the tab", async () => {
       await paneState(part)?.document.overwrite(0, Uint8Array.from([9]));
-      expect(answers.unsaved()).toBe(1);
+      expect(await answers.unsaved()).toBe(1);
       expect(await answers.quit()).toEqual({ asks: true });
       const closing = answers.confirmClose(false);
       await settled();
@@ -98,7 +98,7 @@ describe("the Analysis Server tab as a tab with a dock", () => {
      * @upstream ByteRipperTests/AnalysisServerDockTests.swift#AnalysisServerDockTests.testACleanPanelIsNotAskedAbout
      */
     it("asks nothing about a clean one", async () => {
-      expect(answers.unsaved()).toBe(0);
+      expect(await answers.unsaved()).toBe(0);
       expect(await answers.quit()).toEqual({ asks: false });
       expect(await answers.confirmClose(false)).toBe(true);
       expect(asked()).toHaveLength(0);
