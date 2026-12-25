@@ -1,15 +1,19 @@
 import {
   type CatalogBoard,
   type CatalogCounts,
+  type CatalogDevice,
   type CatalogFirmware,
   type CatalogModule,
   type CatalogOverview,
   catalogTotal,
   isECFirmware,
+  isECModule,
 } from "@/core/codeAnalysis/catalogClient";
 import type { CatalogFailure } from "@/core/codeAnalysis/codeAnalysisShell";
 import { L } from "@/core/localization/localization";
+import { type CodeReadiness, codeReadinessOf, codeReadinessWords } from "@/tools/toolRowMarks";
 import { CodeNavigatorLook, type NavigatorMarkSpec } from "@/ui/code/codeNavigatorMarks";
+import { spelledKey } from "@/ui/code/navigatorKey";
 
 /**
  * What a row of the catalogue's tree is.
@@ -71,6 +75,15 @@ export class CatalogTreeNode {
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.loadsModules */
   get loadsModules(): boolean {
     return this.kind.kind === "firmware" || this.kind.kind === "unknown";
+  }
+
+  /**
+   * What the node says, to tell whether one chosen before a swap and after it says the same.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.signature
+   */
+  get signature(): string {
+    return JSON.stringify(this.kind);
   }
 
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.isPlaceholder */
@@ -235,6 +248,158 @@ export function catalogFailureText(failure: CatalogFailure): string {
   }
 }
 
+/**
+ * What a node's card shows.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.Content
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.Content.title
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.Content.mark
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.Content.fields
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.Content.sentence
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.Content.isModule
+ */
+export interface CatalogCardContent {
+  readonly title: string;
+  /**
+   * The mark before the title: a branch's own, or a module's readiness.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.Content.Mark
+   */
+  readonly mark:
+    | { readonly kind: "look"; readonly look: NavigatorMarkSpec }
+    | { readonly kind: "readiness"; readonly readiness: CodeReadiness };
+  readonly fields: readonly { readonly label: string; readonly value: string }[];
+  /** A sentence under the fields: what a node with no fields of its own is. */
+  readonly sentence?: string | undefined;
+  /** A module's card: the button to its code, and its description. */
+  readonly isModule?: boolean | undefined;
+}
+
+/**
+ * The card's content for a node; `parent` is the node it stands under. Where a module is listed
+ * and its description are read afterwards.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.card
+ */
+export function catalogCard(
+  node: CatalogTreeNode,
+  parent: CatalogTreeNode | undefined
+): CatalogCardContent | undefined {
+  const { kind } = node;
+  switch (kind.kind) {
+    case "board": {
+      const { board } = kind;
+      const devices = deviceNames(board.devices ?? []);
+      return {
+        title: board.title,
+        mark: { kind: "look", look: CodeNavigatorLook.board },
+        fields: [
+          { label: L("Board"), value: board.board },
+          ...(board.model === undefined ? [] : [{ label: L("Model"), value: board.model }]),
+          ...(devices.length === 0 ? [] : [{ label: L("Devices"), value: lines(devices) }]),
+          { label: L("Firmware"), value: lines(board.firmware.map(firmwareName)) },
+        ],
+      };
+    }
+    case "firmware": {
+      const { firmware } = kind;
+      const isEC = isECFirmware(firmware);
+      return {
+        title: firmwareName(firmware),
+        mark: { kind: "look", look: CodeNavigatorLook.firmware(isEC) },
+        fields: [
+          ...(parent?.kind.kind === "board"
+            ? [{ label: L("Board"), value: parent.kind.board.title }]
+            : []),
+          { label: L("Version"), value: firmware.version ?? L("Not known") },
+          { label: L("Kind"), value: isEC ? L("EC firmware") : L("UEFI firmware") },
+          ...(isEC ? [{ label: L("EC chip"), value: firmware.chip ?? L("Not known") }] : []),
+          { label: L("Modules"), value: countLines(firmware.counts) },
+        ],
+      };
+    }
+    case "unknown":
+      return {
+        title: L("Unknown"),
+        mark: { kind: "look", look: CodeNavigatorLook.unknown },
+        fields: [{ label: L("Modules"), value: countLines(kind.counts) }],
+        sentence: L(
+          "Published modules the catalogue does not yet tie to a board. The analysis server's administrator ties a module to its board on the console's Catalogue page."
+        ),
+      };
+    case "module": {
+      const { module } = kind;
+      const readiness = codeReadinessOf(module.readiness);
+      return {
+        title: node.name,
+        mark: { kind: "readiness", readiness },
+        fields: [
+          { label: L("Review"), value: codeReadinessWords(readiness) },
+          { label: L("Kind"), value: isECModule(module) ? L("EC image") : L("UEFI module") },
+          ...(module.revision === undefined
+            ? []
+            : [{ label: L("Revision"), value: String(module.revision) }]),
+          { label: "SHA-256", value: module.module },
+        ],
+        isModule: true,
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Where a module is listed, a line per firmware: the board, then the firmware's name.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.foundIn
+ */
+export function foundIn(ids: ReadonlySet<string>, roots: readonly CatalogTreeNode[]): string {
+  const found = roots.flatMap(({ kind }) =>
+    kind.kind === "board"
+      ? kind.board.firmware
+          .filter((firmware) => ids.has(firmware.id))
+          .map((firmware) => `${kind.board.title} · ${firmwareName(firmware)}`)
+      : []
+  );
+  return found.length === 0 ? L("No board yet") : found.join("\n");
+}
+
+/**
+ * The devices a board was read from: maker and model, each once.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.deviceNames
+ */
+function deviceNames(devices: readonly CatalogDevice[]): string[] {
+  const names = devices.map(({ vendor, model }) =>
+    [vendor, model].filter((part) => part !== undefined).join(" ")
+  );
+  return [...new Set(names)].filter((name) => name !== "");
+}
+
+/**
+ * A list, a line each, the first ten and how many more: a card has no scroller of its own.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.lines
+ */
+function lines(items: readonly string[]): string {
+  if (items.length <= 10) return items.join("\n");
+  return [...items.slice(0, 10), L("and %1$@ more", items.length - 10)].join("\n");
+}
+
+/**
+ * How far a set of modules is reviewed, a line per level.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.countLines
+ */
+function countLines(counts: CatalogCounts): string {
+  return [
+    L("%1$@ fully reviewed", counts.complete),
+    L("%1$@ partly reviewed", counts.partial),
+    L("%1$@ with Ghidra's analysis only", counts.mechanical),
+  ].join("\n");
+}
+
 /** The tree's roots: the boards, and "Unknown" only while it holds a module. */
 export function catalogRoots(overview: CatalogOverview): CatalogTreeNode[] {
   const boards = overview.boards.map((board) => new CatalogTreeNode({ kind: "board", board }));
@@ -276,7 +441,9 @@ export function catalogRows(
         (node.kind.kind === "module" ? node.kind.module.module : node.kind.kind);
       const before = seen.get(id) ?? 0;
       seen.set(id, before + 1);
-      const key = `${parent === undefined ? "" : `${parent}/`}${id}${before === 0 ? "" : `#${before}`}`;
+      // An id is the server's own text: spelled so that no id reads as a path of two.
+      const own = `${spelledKey(id)}${before === 0 ? "" : `#${before}`}`;
+      const key = parent === undefined ? own : `${parent}/${own}`;
       const isOpen = node.isContainer && open.has(key);
       rows.push({ key, node, depth, parent, open: isOpen });
       if (isOpen) walk(node.shownChildren, depth + 1, key);

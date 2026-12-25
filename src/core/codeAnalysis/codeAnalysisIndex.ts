@@ -47,16 +47,22 @@ export class CodeAnalysisIndex {
 
   /**
    * Reads the store's manifests and keeps the usable ones. A missing store is not an error: it is
-   * an image nobody has analysed yet.
+   * an image nobody has analysed yet. With `module`, that module's part of the index alone, read
+   * from its own folder: the same `newest` as the whole index gives for it.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisIndex.load
    * @upstream-differs handed the store, opened by whoever has the disk (the shell's main process),
    * where upstream opens the folder it is given; undefined stands for a store that is not there
    */
-  static async load(store: ContentStore | undefined): Promise<CodeAnalysisIndex> {
+  static async load(
+    store: ContentStore | undefined,
+    module?: SHA256Digest
+  ): Promise<CodeAnalysisIndex> {
     if (store === undefined) return CodeAnalysisIndex.empty;
     try {
-      return new CodeAnalysisIndex(await store.usableAnalyses());
+      return new CodeAnalysisIndex(
+        module === undefined ? await store.usableAnalyses() : await store.usableAnalysesOf(module)
+      );
     } catch {
       return CodeAnalysisIndex.empty;
     }

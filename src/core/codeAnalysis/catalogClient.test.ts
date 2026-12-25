@@ -283,6 +283,34 @@ describe("the catalogue client", () => {
   });
 
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CatalogClientTests.swift#CatalogClientTests.testFirmwareIDSPagesWithAfter
+  // @web-only upstream has it after 1d24671e (`SamePageAgain`)
+  it("takes a page that leads back to one already read for an error of the answer", async () => {
+    const page = (next: string) => ({
+      catalogue_version: 1,
+      boards: [],
+      unknown: counts(),
+      next,
+    });
+    for (const loop of [["gen.1"], ["gen.1", "gen.2"]]) {
+      for (const [answer, ask] of [
+        [page, (client: CatalogClient) => client.overview()],
+        [
+          (next: string) => ({ catalogue_version: 1, links: [], next }),
+          (client: CatalogClient) => client.firmwareIDs(inTwo),
+        ],
+      ] as const) {
+        let calls = 0;
+        const client = new CatalogClient(async () => {
+          if (calls > 9) throw new Error("read for ever");
+          calls += 1;
+          return encodeUtf8(JSON.stringify(answer(loop[(calls - 1) % loop.length] ?? "")));
+        });
+        await expect(ask(client)).rejects.toThrow("catalogue.next: a page already read");
+        expect(calls).toBe(loop.length + 1);
+      }
+    }
+  });
+
   it("pages a module's links", async () => {
     const fake = new FakeCatalog([linked(["fw-1"], { next: "gen.1" }), linked(["fw-2"])]);
     expect(await client(fake).firmwareIDs(inTwo)).toEqual(new Set(["fw-1", "fw-2"]));

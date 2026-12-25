@@ -228,6 +228,14 @@ export interface Changes {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Changes.registers
    */
   readonly registers?: readonly string[] | undefined;
+  /**
+   * The catalogue's book changed — a link, a device, a firmware: the app's catalogue reads it
+   * again. A module's own change is in `modules`. Undefined when it did not, and from a server
+   * that predates it.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Changes.catalogue
+   */
+  readonly catalogue?: boolean | undefined;
 }
 
 /**
@@ -343,6 +351,7 @@ export const ServedStoreProtocol = {
         library: c.decodeIfPresent("library", readBool),
         guids: c.decodeIfPresent("guids", readBool),
         registers: c.decodeIfPresent("registers", strings),
+        catalogue: c.decodeIfPresent("catalogue", readBool),
       };
     }) as Read<Changes>,
   },

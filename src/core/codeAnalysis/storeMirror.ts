@@ -80,30 +80,47 @@ export class StoreMirror {
   }
 
   /**
+   * Whether the last `follow` may have changed the server's catalogue: its book changed, a module
+   * changed (its review level, its revision), or the mirror was copied again from the start.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.catalogueMayHaveChanged
+   */
+  get catalogueMayHaveChanged(): boolean {
+    return this.catalogueChanged;
+  }
+
+  private catalogueChanged = false;
+
+  /**
    * Waits up to `wait` seconds for the server to change, and copies what changed. Returns the
    * modules copied.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.follow
    */
   async follow(wait = 25, signal?: StoreSignal): Promise<SHA256Digest[]> {
+    this.catalogueChanged = false;
     const store = this.mirror;
     const epoch = this.epoch;
     if (store === undefined || epoch === undefined) {
       await this.connect(signal);
+      this.catalogueChanged = true;
       return [];
     }
     const changes = await this.remote.changes(this.seq, epoch, wait, signal);
     if (changes.store !== this.storeID) {
       // The server now serves another store: start over in its mirror.
       await this.connect(signal);
+      this.catalogueChanged = true;
       return [];
     }
     if (changes.resync || changes.epoch !== epoch) {
       await this.syncAll(store, signal);
       this.epoch = changes.epoch;
       this.seq = changes.seq;
+      this.catalogueChanged = true;
       return [];
     }
+    this.catalogueChanged = changes.catalogue === true || changes.modules.length > 0;
     for (const module of changes.modules) {
       await store.mirror(await this.remote.module(module, signal));
     }

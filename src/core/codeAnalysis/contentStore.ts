@@ -883,10 +883,33 @@ export class ContentStore {
   async usableAnalyses(): Promise<AnalysisManifest[]> {
     const usable: AnalysisManifest[] = [];
     for (const manifest of await this.analyses()) {
-      if (
-        (await this.canRead(manifest.artifact.sha256)) &&
-        CodeArtifact.supportedScriptVersions.has(manifest.recipe.exporter)
-      ) {
+      if (await this.isUsable(manifest)) usable.push(manifest);
+    }
+    return usable;
+  }
+
+  private async isUsable(manifest: AnalysisManifest): Promise<boolean> {
+    return (
+      (await this.canRead(manifest.artifact.sha256)) &&
+      CodeArtifact.supportedScriptVersions.has(manifest.recipe.exporter)
+    );
+  }
+
+  /**
+   * One module's usable analyses, by the rule `usableAnalyses` keeps, read from that module's
+   * folder alone: what a screen that shows one module at a time asks, without decoding every
+   * manifest of the store.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.usableAnalyses(of:)
+   */
+  async usableAnalysesOf(module: SHA256Digest): Promise<AnalysisManifest[]> {
+    const usable: AnalysisManifest[] = [];
+    for (const recipe of await this.contents(joinPath(this.analysesURL, module.hex))) {
+      const path = joinPath(recipe, "manifest.json");
+      if (!(await this.hasFile(path))) continue;
+      // An unreadable manifest is left out.
+      const manifest = await this.decodeManifest(path).catch(() => undefined);
+      if (manifest?.module.sha256.equals(module) && (await this.isUsable(manifest))) {
         usable.push(manifest);
       }
     }

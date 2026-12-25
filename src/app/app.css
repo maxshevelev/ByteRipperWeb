@@ -8432,6 +8432,90 @@ body[data-pulling-panel] * {
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
   min-height: 0;
+  /* The marks the tree and the card draw. */
+  --nav-color-blue: var(--nav-mark-blue);
+  --nav-color-brown: var(--nav-mark-brown);
+  --nav-color-gray: var(--nav-mark-gray);
+  /* A printed circuit board's solder mask: one colour in light and dark, as the board is. */
+  --nav-color-solderMask: rgb(13 92 51);
+}
+
+/* The card of the node chosen (CatalogNodeCard), on the ground a document has. */
+.catalog-card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  /* A board's card taller than the tab is cut there: it has no scroller of its own. */
+  overflow: hidden;
+  background: var(--surface);
+  font-size: var(--code-body-size, 13px);
+}
+
+.catalog-card-hint {
+  grid-row: 1 / -1;
+  place-self: center;
+  max-width: calc(100% - 40px);
+  margin: 0;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.catalog-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px 10px;
+}
+
+.catalog-card-body p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.catalog-card-title {
+  --code-nav-mark: calc(var(--code-body-size, 13px) + 2px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: calc(var(--code-body-size, 13px) + 2px);
+  font-weight: 600;
+}
+
+.catalog-card-title > :is(.code-mark, .tool-row-code-badge) {
+  flex: none;
+  margin: 0;
+}
+
+.catalog-card-title > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A field of several lines: a board's firmware, how far the modules are reviewed. */
+.catalog-card .tool-detail-row dd {
+  white-space: pre-line;
+}
+
+.catalog-card-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The popover's action, where no popover gives it a button's shape. */
+.catalog-card-open .tool-panel-popover-action {
+  flex: none;
+  align-self: center;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  font: inherit;
+  white-space: nowrap;
 }
 
 .analysis-server-split[data-hidden] {
@@ -8509,11 +8593,6 @@ body[data-pulling-panel] * {
 /* The navigator's list with nothing over or under it, and the marks it draws. */
 .code-navigator.catalog-tree {
   grid-template-rows: minmax(0, 1fr);
-  --nav-color-blue: var(--nav-mark-blue);
-  --nav-color-brown: var(--nav-mark-brown);
-  --nav-color-gray: var(--nav-mark-gray);
-  /* A printed circuit board's solder mask: one colour in light and dark, as the board is. */
-  --nav-color-solderMask: rgb(13 92 51);
 }
 
 .code-navigator :is(.code-nav-table, .code-nav-tree-scroll):focus-within {
@@ -8821,7 +8900,7 @@ body[data-pulling-panel] * {
   line-height: 1;
 }
 
-.catalog-tree .code-mark > svg,
+.analysis-server-split .code-mark > svg,
 .code-pane .code-mark > svg {
   width: calc(var(--code-nav-mark, 15px) * 2 / 3);
   height: calc(var(--code-nav-mark, 15px) * 2 / 3);
@@ -8832,7 +8911,7 @@ body[data-pulling-panel] * {
   stroke-linejoin: round;
 }
 
-.catalog-tree .code-mark[data-glyph="bareSymbol"] > svg,
+.analysis-server-split .code-mark[data-glyph="bareSymbol"] > svg,
 .code-pane .code-mark[data-glyph="bareSymbol"] > svg {
   width: var(--code-nav-mark, 15px);
   height: var(--code-nav-mark, 15px);

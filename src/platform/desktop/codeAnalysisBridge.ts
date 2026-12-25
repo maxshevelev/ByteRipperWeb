@@ -1,4 +1,5 @@
 import type { CatalogModule, CatalogOverview } from "@/core/codeAnalysis/catalogClient";
+import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
 import type {
   CatalogRead,
   CodeAnalysisSettingsAnswer,
@@ -156,6 +157,19 @@ export interface CodeAnalysisBridge {
     readonly id: string;
     readonly call: string;
   }): Promise<CatalogRead<readonly CatalogModule[]>>;
+  /** The ids of the firmware a module (hex) is listed under. */
+  request(request: {
+    readonly op: "catalog";
+    readonly ask: "module";
+    readonly id: string;
+    readonly call: string;
+  }): Promise<CatalogRead<readonly string[]>>;
+  /** Whether a module (hex) of the catalogue can be opened with its code, and its description. */
+  request(request: {
+    readonly op: "catalogModule";
+    readonly module: string;
+    readonly call: string;
+  }): Promise<CatalogModuleState>;
   /** Ends this page's question named `call`, if it still waits. */
   request(request: { readonly op: "cancel"; readonly call: string }): Promise<void>;
   /** The page's language: the client's reasons are said in it from then on. */
@@ -164,6 +178,8 @@ export interface CodeAnalysisBridge {
   onSettings(callback: (settings: CodeAnalysisShownSettings) => void): () => void;
   /** The mirror changed: these modules (hex), or anything when null. */
   onChanged(callback: (modules: readonly string[] | null) => void): () => void;
+  /** The server's feed said its catalogue may have changed. */
+  onCatalogue(callback: () => void): () => void;
 }
 
 let installed: { readonly bridge: CodeAnalysisBridge | undefined } | undefined;
@@ -190,6 +206,7 @@ export function withPlainErrors(bridge: CodeAnalysisBridge): CodeAnalysisBridge 
     onStatus: (callback) => bridge.onStatus(callback),
     onSettings: (callback) => bridge.onSettings(callback),
     onChanged: (callback) => bridge.onChanged(callback),
+    onCatalogue: (callback) => bridge.onCatalogue(callback),
   };
 }
 

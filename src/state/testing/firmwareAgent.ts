@@ -1,4 +1,4 @@
-import { afterEach, beforeEach } from "vitest";
+import { afterEach, beforeAll, beforeEach } from "vitest";
 import { type Json, member, parseJson } from "@/core/agent/json";
 import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 import { GuidsCatalogue } from "@/firmware/uefi/guidsCatalogue";
@@ -97,6 +97,11 @@ class InProcessWorker {
     this.delivered = making;
   }
 
+  /** Done once the worker's module is loaded. */
+  async loaded(): Promise<void> {
+    await this.delivered;
+  }
+
   addEventListener(type: string, listener: (event: { data: unknown }) => void): void {
     if (type === "message") this.listeners.push(listener);
   }
@@ -174,6 +179,10 @@ export interface FirmwareAgent {
  */
 export function setUpFirmwareAgent(options: { readonly readsCode?: boolean } = {}): FirmwareAgent {
   let service: AgentService | undefined;
+
+  // The first worker loads the whole parser, slowly under a full run: on its own time, not the
+  // first case's.
+  beforeAll(() => new InProcessWorker("firmware.worker.ts").loaded(), 120_000);
 
   let catalogue: CatalogueSource | undefined;
   beforeEach(() => {

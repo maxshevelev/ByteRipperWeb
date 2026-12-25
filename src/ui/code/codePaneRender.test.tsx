@@ -148,6 +148,32 @@ describe("the code pane as drawn", () => {
   });
 });
 
+describe("the Functions list to a screen reader", () => {
+  it("says how deep each row stands, in every order", () => {
+    const pane = controller();
+    const levels = () =>
+      [...draw(pane).matchAll(/class="code-nav-row"[^>]*aria-level="(\d+)"/g)].map(
+        (each) => each[1]
+      );
+    expect(levels()).toEqual(["1", "1"]);
+    const [first] = pane.model.functions;
+    if (first === undefined) throw new Error("no function");
+    pane.indexNowForTests(
+      CodeNodes.make([], new Set(), [{ name: "Fan", description: "", functions: [first.entry] }])
+    );
+    pane.setFunctionOrder("groups");
+    // The group's heading with its function under it, and Other with the other one.
+    for (let at = 0; at < pane.state.rowCount; at++) {
+      const row = pane.state.functionRow(at);
+      if (row?.kind === "other" && !pane.state.isOtherExpanded) pane.toggleHeading(row);
+      if (row?.kind === "reviewGroup" && !pane.state.isReviewGroupExpanded(row.index)) {
+        pane.toggleHeading(row);
+      }
+    }
+    expect(levels()).toEqual(["1", "2", "1", "2"]);
+  });
+});
+
 describe("a long comment of the C as drawn", () => {
   const PLATE = `{"script_version":3,"program":{"image_base":"0x0"},
    "functions":[{"entry":"0x220","name":"F",

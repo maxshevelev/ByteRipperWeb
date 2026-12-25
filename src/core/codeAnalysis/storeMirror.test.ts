@@ -196,6 +196,55 @@ describe("StoreMirror", () => {
     expect(mirror.servedStoreID).toBe("store-two");
   });
 
+  // What the Analysis Server tab reads its catalogue again on.
+  // @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.catalogueMayHaveChanged
+  it("says when the catalogue may have changed, and only then", async () => {
+    const { server, mirror } = await setUp();
+    const first = await writeAnalysis(server.store, module("first"), recipe, artifact(1));
+    const answer = (given: Record<string, unknown>) => {
+      server.changes = {
+        store: server.storeID,
+        epoch: server.epoch,
+        seq: 1,
+        modules: [],
+        resync: false,
+        ...given,
+      } as typeof server.changes;
+    };
+    const follow = async () => {
+      await mirror.follow(25);
+      return mirror.catalogueMayHaveChanged;
+    };
+    // Never connected: the whole store is copied.
+    expect(await follow()).toBe(true);
+    expect(await follow()).toBe(false);
+    answer({ catalogue: true });
+    expect(await follow()).toBe(true);
+    // Said once: the next wait, with nothing new, does not say it again.
+    expect(await follow()).toBe(false);
+    answer({ catalogue: false });
+    expect(await follow()).toBe(false);
+    answer({ modules: [first.module.sha256.hex] });
+    expect(await follow()).toBe(true);
+    server.guids = GuidRegistry.encode(GuidRegistry.make());
+    answer({ guids: true });
+    expect(await follow()).toBe(false);
+    answer({ resync: true });
+    expect(await follow()).toBe(true);
+    server.epoch = "epoch-two";
+    answer({});
+    expect(await follow()).toBe(true);
+    server.storeID = "store-two";
+    answer({});
+    expect(await follow()).toBe(true);
+    // A follow that fails says nothing of before.
+    server.override = () => {
+      throw new Error("the network is down");
+    };
+    await expect(mirror.follow(25)).rejects.toThrow();
+    expect(mirror.catalogueMayHaveChanged).toBe(false);
+  });
+
   // @web-only what was mirrored reads without the network; what was never fetched says so
   it("reads what was mirrored while the server is out of reach", async () => {
     const { server, files, mirror } = await setUp();

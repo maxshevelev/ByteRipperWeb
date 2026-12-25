@@ -1,4 +1,4 @@
-@source-sha 6610d87eb38be7e937a9d5a76227e1bf494b5adf9a241441e0eff92456bb5fa0
+@source-sha 99fd132505bbe11a972900d4a49a8505d671e58d261567736be7a04fba0f98de
 # Codeanalysen und der Analyseserver
 
 > Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines Embedded Controllers (EC) gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
@@ -10,6 +10,7 @@
 @covers menu.window.analysis-server
 @covers window.analysis-server.settings
 @covers window.analysis-server.row-menu
+@covers window.analysis-server.card
 @covers agent.review-kit
 @covers settings.code-analysis.review-agents
 @covers settings.code-analysis.readiness
@@ -78,7 +79,9 @@ Solange ein Server verbunden ist, zeigt die Symbolleiste nach **?** den Zustand 
 
 Der Katalog ist ein Baum. Die oberste Ebene bilden die Platinen, mit ihrem Namen oder, wo sich die Firmware einer Platine zwischen den Modellen unterscheidet, mit Platine und Modell. Unter einer Platine stehen ihre Firmware-Images, nach ihrer Version benannt; ein Firmware-Image ohne bekannte Version heißt **BIOS-Dump** oder **EC-Dump**. Die Zahl hinter einem Firmware-Image ist die Anzahl seiner Module. **Unbekannt**, der letzte Knoten, enthält die veröffentlichten Module, die noch keiner Platine zugeordnet sind, und erscheint nur, solange es solche Module gibt.
 
-Die Module eines Firmware-Images werden vom Server gelesen, wenn es aufgeklappt wird. Jedes Modul trägt hinter seinem Namen den Kreis des Analysestands. Das Kontextmenü einer Zeile bietet **Namen kopieren**. Ein Katalog, der sich nicht lesen ließ, wird selbsttätig erneut gelesen, solange die Verbindung besteht.
+Rechts zeigt der Tab eine Karte zu dem im Baum ausgewählten Knoten. Die Karte einer Platine nennt die Platine, ihr Modell, wo sich die Firmware der Platine zwischen den Modellen unterscheidet, die Geräte, von denen ihre Dumps ausgelesen wurden, soweit sie bekannt sind, und ihre Firmware-Images. Die Karte eines Firmware-Images nennt seine Platine, Version und Art, bei einer EC-Firmware den Chip, und wie viele seiner Module vollständig analysiert, teilweise analysiert oder nur von Ghidra analysiert sind. Die Karte eines Moduls zeigt den Stand seiner Analyse, seine Art, Revision und SHA-256, die Firmware-Images, unter denen der Katalog es führt, und seine vollständige Beschreibung.
+
+Die Module eines Firmware-Images werden vom Server gelesen, wenn es aufgeklappt wird. Jedes Modul trägt hinter seinem Namen den Kreis des Analysestands. Das Kontextmenü einer Zeile bietet **Namen kopieren**. Der Baum folgt dem Server selbsttätig: Ein veröffentlichtes Modul oder eine in der Konsole des Servers geänderte Zuordnung oder Beschreibung erscheint binnen etwa einer Sekunde; aufgeklappte Zweige und der ausgewählte Knoten bleiben dabei erhalten. Ein Katalog, der sich nicht lesen ließ, wird selbsttätig erneut gelesen, solange die Verbindung besteht.
 
 ## Durchsicht durch einen Agenten
 

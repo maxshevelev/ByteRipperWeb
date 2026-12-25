@@ -99,6 +99,7 @@ function standIn(...answers: unknown[]): { readonly asked: unknown[] } {
     onStatus: () => () => undefined,
     onSettings: () => () => undefined,
     onChanged: () => () => undefined,
+    onCatalogue: () => () => undefined,
   } as unknown as CodeAnalysisBridge;
   installCodeAnalysisBridgeForTesting(bridge);
   return { asked };
@@ -232,6 +233,7 @@ describe("Settings ▸ Code Analysis", () => {
       onStatus: () => () => undefined,
       onSettings: () => () => undefined,
       onChanged: () => () => undefined,
+      onCatalogue: () => () => undefined,
     } as unknown as CodeAnalysisBridge;
     installCodeAnalysisBridgeForTesting(bridge);
 
@@ -341,6 +343,7 @@ describe("Settings ▸ Code Analysis", () => {
       onStatus: () => () => undefined,
       onSettings: () => () => undefined,
       onChanged: () => () => undefined,
+      onCatalogue: () => () => undefined,
     } as unknown as CodeAnalysisBridge);
     installCodeAnalysisBridgeForTesting(throwing);
     shellSays({ kind: "local" });
@@ -467,6 +470,7 @@ describe("Settings ▸ Code Analysis ▸ Review agents", () => {
       onStatus: () => () => undefined,
       onSettings: () => () => undefined,
       onChanged: () => () => undefined,
+      onCatalogue: () => () => undefined,
     } as unknown as CodeAnalysisBridge);
     return { asked };
   }
@@ -574,6 +578,7 @@ describe("Settings ▸ Code Analysis ▸ Review agents", () => {
       onStatus: () => () => undefined,
       onSettings: () => () => undefined,
       onChanged: () => () => undefined,
+      onCatalogue: () => () => undefined,
     } as unknown as CodeAnalysisBridge);
     checkReviewAgents(connected);
     await settle();

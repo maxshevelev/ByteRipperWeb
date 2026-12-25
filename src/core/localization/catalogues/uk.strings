@@ -2595,3 +2595,26 @@
 
 /* M14 11a (G145), the web's own words (web-only): upstream's sentence, "this PC" for its "this Mac". */
 "No analysis server is set: the analyses are kept on this PC." = "Сервер розборів не задано: розбори зберігаються на цьому ПК.";
+
+/* M14 11c (G145): the card of the Analysis Server tab (CatalogNodeCard, desktop shell); copied word for word from upstream. */
+"Devices" = "Пристрої";
+"Not known" = "Невідомо";
+"EC firmware" = "Прошивка EC";
+"UEFI firmware" = "Прошивка UEFI";
+"EC chip" = "Чип EC";
+"Published modules the catalogue does not yet tie to a board. The analysis server's administrator ties a module to its board on the console's Catalogue page." = "Опубліковані модулі, які в каталозі ще не прив’язано до плати. Адміністратор сервера розборів прив’язує модуль до плати на сторінці Catalogue у консолі.";
+"Review" = "Розбір";
+"EC image" = "Образ EC";
+"UEFI module" = "Модуль UEFI";
+"Listed under" = "Віднесено до";
+"No board yet" = "Плату ще не вказано";
+"and %1$@ more" = "і ще %1$@";
+"%1$@ fully reviewed" = "розібрано повністю: %1$@";
+"%1$@ partly reviewed" = "розібрано частково: %1$@";
+"%1$@ with Ghidra's analysis only" = "лише аналіз Ghidra: %1$@";
+"Opens the module's code, read from the analysis server" = "Відкриває код модуля, прочитаний із сервера розборів";
+"The store holds no analysis of this module." = "У сховищі немає розбору цього модуля.";
+"The analysis server keeps no bytes of this module. Open it from a dump that holds it." = "На сервері розборів немає байтів цього модуля. Відкрийте модуль із дампу, який його містить.";
+
+/* M14 11c (G145), the web's own words (web-only): upstream's hint without its last sentence, on opening a module's code, which comes with 11e. */
+"Choose a board, a firmware or a module to see what it is." = "Виберіть плату, прошивку або модуль, щоб переглянути відомості про них.";

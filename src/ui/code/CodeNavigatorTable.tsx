@@ -3,12 +3,14 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
 } from "react";
 import { useCodeFonts } from "@/ui/code/codeFonts";
 import type { NavigatorMarkSpec, NavigatorSymbol } from "@/ui/code/codeNavigatorMarks";
+import { spelledKey } from "@/ui/code/navigatorKey";
 import { rowsToDraw, useScrollWindow } from "@/ui/code/scrollWindow";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
@@ -124,6 +126,8 @@ export interface NavigatorRowModel {
   readonly openPlace?: boolean | undefined;
   /** Nothing to choose: a line that only says something. */
   readonly inert?: boolean | undefined;
+  /** How deep in its tree the row stands, 1 at the top, as a screen reader says it; by default 1. */
+  readonly level?: number | undefined;
   readonly onChoose?: (() => void) | undefined;
   readonly onContextMenu?: ((event: ReactMouseEvent) => void) | undefined;
 }
@@ -330,6 +334,25 @@ export function CodeNavigatorCell({ cell }: { readonly cell: NavigatorCellModel 
   );
 }
 
+/** A row's id on the page, for the list to name the one chosen: its key, as an id may be spelled. */
+const navigatorRowID = (list: string, key: string): string => `${list}-${spelledKey(key)}`;
+
+/** Whether the row's branch is open; undefined for a row with nothing to open. */
+const openOf = (row: NavigatorRowModel): boolean | undefined => {
+  for (const { disclosure } of row.cells)
+    if (typeof disclosure === "object") return disclosure.open;
+  return undefined;
+};
+
+/**
+ * The id of the row chosen, which the list tells a screen reader as its active one: the keyboard
+ * stays on the list while the arrows walk its rows. Undefined while it is not among `drawn`.
+ */
+const activeRowID = (list: string, drawn: readonly NavigatorRowModel[]): string | undefined => {
+  const chosen = drawn.find((row) => row.selected === true);
+  return chosen === undefined ? undefined : navigatorRowID(list, chosen.key);
+};
+
 /**
  * A row as every list of the navigator draws it: its cells, the selection the inset list gives
  * it — the system's rounded block clear of the panel's edges — and the click that chooses it.
@@ -339,18 +362,26 @@ function NavigatorRow({
   top,
   exiting,
   columns,
+  list,
+  level = row.level ?? 1,
 }: {
   readonly row: NavigatorRowModel;
+  /** The list's own id, which its rows' ids start with (`navigatorRowID`). */
+  readonly list: string;
+  readonly level?: number | undefined;
   readonly top?: number | undefined;
   readonly exiting?: { readonly index: number } | undefined;
   readonly columns: boolean;
 }) {
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the list takes the arrows itself
+    // biome-ignore lint/a11y/useFocusableInteractive: a click leaves the keyboard on the list, which names the row chosen
     <div
       className="code-nav-row"
       role="treeitem"
-      tabIndex={-1}
+      id={exiting === undefined ? navigatorRowID(list, row.key) : undefined}
+      aria-level={level}
+      aria-expanded={openOf(row)}
       aria-selected={row.selected === true}
       data-selected={row.selected && exiting === undefined ? "" : undefined}
       data-open-place={row.openPlace ? "" : undefined}
@@ -417,6 +448,7 @@ export function CodeNavigatorTable({
   readonly onCopy?: ((event: React.ClipboardEvent) => void) | undefined;
   readonly scrollerRef?: React.RefObject<HTMLDivElement | null>;
 }) {
+  const list = useId();
   const ownScroller = useRef<HTMLDivElement>(null);
   const scroller = scrollerRef ?? ownScroller;
   const spacer = useRef<HTMLDivElement>(null);
@@ -453,6 +485,7 @@ export function CodeNavigatorTable({
     return <div className="code-navigator-empty">{empty}</div>;
   }
   const { first, last } = rowsToDraw(scrollTop, height, rowHeight, rows.length);
+  const drawn = rows.slice(first, last);
   const template = headed
     ? columns
         .map((column) => (column.width === undefined ? "minmax(0, 1fr)" : `${column.width}px`))
@@ -467,6 +500,7 @@ export function CodeNavigatorTable({
       className="code-nav-table"
       role="tree"
       aria-label={label}
+      aria-activedescendant={activeRowID(list, drawn)}
       tabIndex={0}
       data-selection={selection}
       data-scrolls-sideways={scrollsSideways ? "" : undefined}
@@ -511,14 +545,16 @@ export function CodeNavigatorTable({
             top={gone.index * rowHeight}
             exiting={{ index: gone.index }}
             columns={headed}
+            list={list}
           />
         ))}
-        {rows.slice(first, last).map((row, offset) => (
+        {drawn.map((row, offset) => (
           <NavigatorRow
             key={row.key}
             row={row}
             top={(first + offset) * rowHeight}
             columns={headed}
+            list={list}
           />
         ))}
       </div>
@@ -531,6 +567,7 @@ const ROW_INSET = 8;
 
 /** Where a shown row of a tree stands: the row it is under, and whether it opens and is open. */
 interface TreePlace {
+  readonly level: number;
   readonly parent: number | undefined;
   readonly opens: boolean;
   readonly open: boolean;
@@ -576,6 +613,7 @@ export function CodeNavigatorTree({
   /** Whether the tree is the table its panel's details belong to (`data-key-table`). */
   readonly keyTable?: boolean;
 }) {
+  const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   // Made again only when the tree or what is open changes: the motion plays each change of the
@@ -596,6 +634,7 @@ export function CodeNavigatorTree({
       rows.push(node.row(isOpen, toggle));
       where.push({
         parent,
+        level: parent === undefined ? 1 : (where[parent]?.level ?? 0) + 1,
         open: isOpen,
         opens: node.expandable ?? (node.children?.length ?? 0) > 0,
         toggle,
@@ -700,12 +739,19 @@ export function CodeNavigatorTree({
         className="code-nav-tree"
         role="tree"
         aria-label={label}
+        aria-activedescendant={activeRowID(id, shown)}
         tabIndex={0}
         data-key-table={keyTable ? "" : undefined}
         onKeyDown={onKeyDown}
       >
-        {shown.map((row) => (
-          <NavigatorRow key={row.key} row={row} columns={false} />
+        {shown.map((row, at) => (
+          <NavigatorRow
+            key={row.key}
+            row={row}
+            columns={false}
+            list={id}
+            level={places[at]?.level}
+          />
         ))}
         {motion.exiting.map((gone) => (
           <NavigatorRow
@@ -714,6 +760,7 @@ export function CodeNavigatorTree({
             top={gone.top}
             exiting={{ index: gone.index }}
             columns={false}
+            list={id}
           />
         ))}
       </div>

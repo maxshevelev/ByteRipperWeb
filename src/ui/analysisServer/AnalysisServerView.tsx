@@ -9,6 +9,7 @@ import type {
   AnalysisServerController,
   AnalysisServerMessage,
 } from "@/ui/analysisServer/analysisServerController";
+import { CatalogNodeCard } from "@/ui/analysisServer/CatalogNodeCard";
 import { type CatalogRow, catalogFailureText } from "@/ui/analysisServer/catalogTree";
 import {
   CodeNavigatorTable,
@@ -89,6 +90,7 @@ export function catalogRowModel(
   return {
     key: row.key,
     selected: row.key === chosen,
+    level: row.depth + 1,
     cells: [
       {
         indent: row.depth * DISCLOSURE_ROOM,
@@ -129,7 +131,8 @@ export function catalogRowModel(
 
 /**
  * The Analysis Server tab's content: the connection's state with a way to Settings, and the
- * catalogue as a tree on the left. The list is the code navigator's own.
+ * catalogue as a tree on the left with the card of the row chosen on the right. The list is the
+ * code navigator's own.
  *
  * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.loadView
  * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.zoomChanged
@@ -195,6 +198,7 @@ export function AnalysisServerView({
               onSideArrow={(right) => controller.side(right)}
             />
           </div>
+          <CatalogNodeCard card={state.card} />
         </div>
         {message === undefined ? null : (
           <p className="analysis-server-message">{messageText(message, words.message)}</p>

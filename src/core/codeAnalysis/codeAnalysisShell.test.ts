@@ -964,9 +964,13 @@ describe("the server's Ghidra, asked by a page", () => {
   const MODULE = moduleOf("live").sha256.hex;
 
   /** A shell connected to the stand-in, whose `live/` route `live` answers. */
-  async function connected(live: (request: StoreRequestOf) => StoreResponse | undefined) {
+  async function connected(
+    live: (request: StoreRequestOf) => StoreResponse | undefined,
+    prepare?: (server: StandInServer) => Promise<unknown>
+  ) {
     const logged: string[] = [];
     const set = await setUp({ log: (line) => logged.push(line) });
+    await prepare?.(set.server);
     const cas = set.server.override;
     set.server.override = (request) =>
       request.url.includes("/ghidra/v1/") ? live(request) : cas?.(request);
@@ -1080,6 +1084,48 @@ describe("the server's Ghidra, asked by a page", () => {
       await expect(shell.request({ op: "catalog", ...wrong })).rejects.toThrow(/^Not a /);
     }
     expect(ghidraCalls(server).length).toBe(before);
+    shell.close();
+  });
+
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showCard
+  it("answers a module's card: where it is listed, whether it opens, its description", async () => {
+    const links = [
+      { firmware: { id: "fw1" } },
+      { firmware: { id: "fw2" } },
+      { firmware: { id: "fw1" } },
+    ];
+    const { shell, server, logged } = await connected(
+      () => answer(200, JSON.stringify({ catalogue_version: 1, links, next: null })),
+      async ({ store }) => {
+        const description = await store.putObject(encodeUtf8("# Live"));
+        await writeAnalysis(store, moduleOf("live"), recipe, artifact(), {
+          reading: { rev: 1, description },
+        });
+      }
+    );
+    const listed = await shell.request({ op: "catalog", ask: "module", id: MODULE, call: "c1" });
+    expect(listed).toEqual({ ok: true, value: ["fw1", "fw2"] });
+    expect(readJSON(ghidraCalls(server)[0]?.body as Uint8Array)).toMatchObject({ module: MODULE });
+    const state = () => shell.request({ op: "catalogModule", module: MODULE, call: "c2" });
+    // The server is asked for the bytes it alone could keep.
+    expect(await state()).toEqual({ opens: "noBytes", description: "# Live" });
+    expect(server.requests.some((one) => one.method === "HEAD" && one.url.endsWith(MODULE))).toBe(
+      true
+    );
+    await server.store.putObject(encodeUtf8("live"));
+    const read = await state();
+    expect(read).toEqual({ opens: "ready", description: "# Live" });
+    expect(
+      await shell.request({ op: "catalogModule", module: moduleOf("other").sha256.hex })
+    ).toEqual({ opens: "noAnalysis" });
+    expect(JSON.stringify([listed, read, logged])).not.toContain(SECRET);
+    for (const wrong of [
+      { op: "catalogModule", module: "../x" },
+      { op: "catalogModule" },
+      { op: "catalog", ask: "module", id: "x" },
+    ]) {
+      await expect(shell.request(wrong)).rejects.toThrow("Not a SHA-256 digest.");
+    }
     shell.close();
   });
 

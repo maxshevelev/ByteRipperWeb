@@ -119,6 +119,13 @@ export interface CodeAnalysisLocationListener {
    */
   readonly storeChanged?: (modules: readonly SHA256Digest[] | undefined) => void;
   /**
+   * The server's feed said its catalogue may have changed — a link, a device, a module published —
+   * for the Analysis Server tab, which reads the catalogue again at once.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.catalogueMayHaveChanged
+   */
+  readonly catalogueMayHaveChanged?: () => void;
+  /**
    * The server or its token is about to change — another address, a new token, the token removed —
    * before anything is changed: what still waits on the pair of before ends now.
    *
@@ -813,6 +820,9 @@ export class CodeAnalysisLocation {
           if (modules.length > 0) this.storeChanged(modules);
           // The feed started over, or brought a registry: the copy changed, and no list says what.
           else if (this.files.changes !== before) this.storeChanged(undefined);
+          if (mirror.catalogueMayHaveChanged) {
+            this.tell((listener) => listener.catalogueMayHaveChanged?.());
+          }
         }
       } catch (error) {
         if (signal.aborted) return;

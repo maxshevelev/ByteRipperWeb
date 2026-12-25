@@ -58,6 +58,7 @@ function view(given: Partial<AnalysisServerSnapshot>): string {
       rows: [],
       chosen: undefined,
       reveal: undefined,
+      card: undefined,
       ...given,
     }),
     refresh: () => undefined,
@@ -139,6 +140,27 @@ describe("the Analysis Server tab's words", () => {
   });
 });
 
+describe("the rows' keys", () => {
+  // @web-only a row is named by its path, upstream's by its item's identity
+  it("tells apart rows whose ids spell each other's paths", () => {
+    const board = (id: string, rows: CatalogFirmware[]) =>
+      new CatalogTreeNode({ kind: "board", board: { id, board: id, title: id, firmware: rows } });
+    const roots = [
+      board("b", [firmware({ id: "f" })]),
+      board("b/firmware:f", []),
+      board("b#1", []),
+    ];
+    const all = catalogRows([...roots, board("b", [])], new Set(["board:b"]));
+    expect(all.map((row) => row.key)).toEqual([
+      "board:b",
+      "board:b/firmware:f",
+      "board:b%2F;firmware:f",
+      "board:b%23;1",
+      "board:b#1",
+    ]);
+  });
+});
+
 describe("the Analysis Server tab as it is drawn", () => {
   const board = new CatalogTreeNode({
     kind: "board",
@@ -159,6 +181,9 @@ describe("the Analysis Server tab as it is drawn", () => {
       settings,
     }));
     const drawn = view({ rows: catalogRows([board], new Set(["board:b"])), chosen: "board:b" });
+    expect(
+      [...drawn.matchAll(/role="treeitem"[^>]*aria-level="(\d)"/g)].map((each) => each[1])
+    ).toEqual(["1", "2", "2"]);
     expect(drawn).toContain("The analysis server is available: http://stand-in:1");
     expect(drawn).toContain(
       'title="Opens Settings ▸ Code Analysis, where the server and its token are set"'

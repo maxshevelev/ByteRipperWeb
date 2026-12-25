@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogBoard, CatalogModule } from "@/core/codeAnalysis/catalogClient";
+import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
 import type { CatalogRead } from "@/core/codeAnalysis/codeAnalysisShell";
 import { ReviewProgress } from "@/core/codeAnalysis/models";
 import type { CodeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import type { CodeAnalysisSnapshot } from "@/state/codeAnalysisStore";
 import { createStore } from "@/state/store";
 import { AnalysisServerController } from "@/ui/analysisServer/analysisServerController";
+import { foundIn } from "@/ui/analysisServer/catalogTree";
 
 /**
  * The Analysis Server tab's tree while the catalogue changes under it: a branch that is open shows
@@ -16,8 +18,9 @@ import { AnalysisServerController } from "@/ui/analysisServer/analysisServerCont
 
 type Asked = {
   op: string;
-  ask?: "overview" | "unknown" | "firmware";
+  ask?: "overview" | "unknown" | "firmware" | "module";
   id?: string;
+  module?: string;
   call: string;
 };
 
@@ -36,6 +39,8 @@ const moduleRow = (at: number): CatalogModule => ({
 /** The server as the shell answers for it: one board, one firmware, its modules. */
 class Server {
   modules = 1;
+  /** The revision every module is at. */
+  revision = 1;
   unknown = 0;
   /** How many of the next reads of a firmware's modules fail. */
   failures = 0;
@@ -43,6 +48,15 @@ class Server {
   refusal: CatalogRead<never> | undefined;
   boards: CatalogBoard[] | undefined;
   readonly asked: Asked[] = [];
+  /** The questions of the card: where a module is listed, and whether it opens. */
+  readonly cardAsked: Asked[] = [];
+  /** The firmware every module is listed under; undefined, the question fails. */
+  listed: string[] | undefined = ["fw9"];
+  opening: CatalogModuleState = { opens: "ready", description: "# What it is" };
+  /** The shell refuses the question about a module. */
+  refusesCard = false;
+  /** While set, the card's questions wait until `release`. */
+  cardHeld = false;
   readonly cancelled: string[] = [];
   /** While set, a question about a firmware waits until `release`. */
   held = false;
@@ -50,6 +64,7 @@ class Server {
 
   release(): void {
     this.held = false;
+    this.cardHeld = false;
     for (const go of this.waiting.splice(0)) go();
   }
 
@@ -58,9 +73,22 @@ class Server {
       this.cancelled.push(given.call);
       return undefined;
     }
+    if (given.op === "catalogModule" || given.ask === "module") {
+      this.cardAsked.push(given);
+      const { listed, opening } = this;
+      if (this.cardHeld) await new Promise<void>((go) => this.waiting.push(go));
+      if (given.op === "catalogModule") {
+        if (this.refusesCard) throw new Error("refused");
+        return opening;
+      }
+      return listed === undefined
+        ? { ok: false, failure: { kind: "other", message: "down" } }
+        : { ok: true, value: listed };
+    }
     this.asked.push(given);
-    const { modules, unknown } = this;
-    const rows = (count: number) => Array.from({ length: count }, (_, at) => moduleRow(at));
+    const { modules, unknown, revision } = this;
+    const rows = (count: number) =>
+      Array.from({ length: count }, (_, at) => ({ ...moduleRow(at), revision }));
     if (given.ask === "overview") {
       if (this.refusal !== undefined) return this.refusal;
       return {
@@ -106,13 +134,23 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
     changes: 0,
     changedModules: undefined,
   });
-  const pauses: { seconds: number; run: () => void; stopped: boolean }[] = [];
+  type Pause = { seconds: number; run: () => void; stopped: boolean };
+  const pauses: Pause[] = [];
+  /** The pauses before a card's reads, apart from the tree's. */
+  const cardPauses: Pause[] = [];
+  const heard = new Set<() => void>();
   const tab = new AnalysisServerController({
-    bridge: () => ({ request: server.request }),
+    bridge: () => ({
+      request: server.request,
+      onCatalogue: (callback) => {
+        heard.add(callback);
+        return () => heard.delete(callback);
+      },
+    }),
     location,
     after: (seconds, run) => {
       const pause = { seconds, run, stopped: false };
-      pauses.push(pause);
+      (seconds < 1 ? cardPauses : pauses).push(pause);
       return () => {
         pause.stopped = true;
       };
@@ -133,7 +171,39 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
     tab.store.getSnapshot().rows.find((one) => one.key === tab.store.getSnapshot().chosen)?.node
       .name;
   const message = () => tab.store.getSnapshot().message;
-  return { server, location, tab, pauses, connection, names, row, chosen, message };
+  /** The server's feed says its catalogue may have changed. */
+  const feed = () => {
+    for (const hear of heard) hear();
+  };
+  const card = () => tab.store.getSnapshot().card;
+  /** What the card says of where its module is listed. */
+  const listedUnder = () => {
+    const listed = card()?.listed;
+    return listed === undefined ? undefined : foundIn(listed.ids, listed.roots);
+  };
+  /** The moment before a card's reads passes, unless it was cut short. */
+  const cardPause = async () => {
+    const pause = cardPauses.at(-1);
+    if (pause !== undefined && !pause.stopped) pause.run();
+    await settle();
+  };
+  return {
+    server,
+    location,
+    tab,
+    pauses,
+    cardPauses,
+    cardPause,
+    card,
+    listedUnder,
+    heard,
+    feed,
+    connection,
+    names,
+    row,
+    chosen,
+    message,
+  };
 }
 
 /** A tab with its one firmware open. */
@@ -217,6 +287,65 @@ describe("the analysis server's tree while the catalogue changes", () => {
     server.release();
     await settle();
     expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0", "M1", "M2"]);
+  });
+});
+
+// @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.catalogueMayHaveChanged
+describe("the analysis server's tree as the server's feed speaks", () => {
+  it("reads the catalogue again a moment later, once for a run of changes, in place", async () => {
+    const { server, tab, feed, pauses, names, row, chosen } = await opened();
+    tab.choose(row("M0").key);
+    const before = server.asked.length;
+    server.modules = 3;
+    feed();
+    feed();
+    await settle();
+    expect(server.asked.length).toBe(before);
+    expect(pauses.map(({ seconds, stopped }) => [seconds, stopped])).toEqual([
+      [1, true],
+      [1, false],
+    ]);
+    pauses.at(-1)?.run();
+    await settle();
+    expect(server.asked.slice(before).map((one) => one.ask)).toEqual(["overview", "firmware"]);
+    expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0", "M1", "M2"]);
+    expect(chosen()).toBe("M0");
+    // Nothing is brought on screen: the scroll stays where the person left it.
+    expect(tab.store.getSnapshot().reveal).toBeUndefined();
+  });
+
+  it("tries a failed read again now, and leaves a first read under way alone", async () => {
+    const { server, tab, feed, pauses, names, message } = setUp();
+    server.refusal = { ok: false, failure: { kind: "other", message: "down" } };
+    tab.refresh();
+    feed();
+    expect(pauses).toEqual([]);
+    await settle();
+    expect(message()).toMatchObject({ kind: "failure" });
+    server.refusal = undefined;
+    feed();
+    expect(pauses.map((pause) => pause.seconds)).toEqual([2, 1]);
+    pauses.at(-1)?.run();
+    await settle();
+    expect(names()).toEqual(["NM-D711"]);
+  });
+
+  it("reads nothing out of reach of the server, nor once the tab is closed", async () => {
+    const { server, tab, feed, pauses, heard, connection } = await opened();
+    feed();
+    const before = server.asked.length;
+    connection({ kind: "unreachable", reason: "down" });
+    pauses.at(-1)?.run();
+    await settle();
+    feed();
+    expect(pauses.length).toBe(1);
+    connection({ kind: "connected", store: "s" });
+    await settle();
+    expect(server.asked.length).toBeGreaterThan(before);
+    feed();
+    tab.close();
+    expect(pauses.at(-1)?.stopped).toBe(true);
+    expect(heard.size).toBe(0);
   });
 });
 
@@ -380,6 +509,20 @@ describe("the analysis server's tree", () => {
     expect(names()).toEqual([]);
     expect(message()).toMatchObject({ kind: "failure", failure: { kind: "otherVersion" } });
     expect(pauses).toEqual([]);
+  });
+
+  it("reads an id of half a surrogate pair, and takes an answer it cannot draw for a failed read", async () => {
+    const { server, tab, row } = setUp();
+    server.boards = [{ id: "b\ud800", board: "B", title: "B", firmware: [] }];
+    tab.loadCatalogue();
+    await settle();
+    expect(row("B").key).toBe("board:b\ud800");
+
+    const other = setUp();
+    other.server.refusal = { ok: true, value: {} } as unknown as CatalogRead<never>;
+    other.tab.loadCatalogue();
+    await settle();
+    expect(other.tab.store.getSnapshot().message?.kind).toBe("failure");
   });
 
   it("takes a question the shell refuses for a failed read", async () => {
@@ -559,5 +702,212 @@ describe("the analysis server's tree", () => {
     server.release();
     await settle();
     expect(pauses).toEqual([]);
+  });
+});
+
+/**
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showCard
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.swap
+ */
+describe("the card of the node chosen", () => {
+  it("shows a node at once, the node it stands under with it, and reads nothing for a branch", async () => {
+    const { server, tab, row, card, cardPauses } = await opened();
+    expect(card()).toBeUndefined();
+    tab.choose(row("NM-D711").key);
+    expect(card()?.node.name).toBe("NM-D711");
+    expect(card()?.parent).toBeUndefined();
+    tab.choose(row("H1CN56WW").key);
+    expect(card()?.node.name).toBe("H1CN56WW");
+    expect(card()?.parent?.name).toBe("NM-D711");
+    expect(cardPauses).toEqual([]);
+    expect(server.cardAsked).toEqual([]);
+  });
+
+  it("reads a module after a moment, both answers shown together", async () => {
+    const { server, tab, row, card, cardPauses, cardPause, listedUnder } = await opened();
+    server.cardHeld = true;
+    tab.choose(row("M0").key);
+    expect(card()?.node.name).toBe("M0");
+    expect(card()?.read).toBeUndefined();
+    expect(server.cardAsked).toEqual([]);
+    expect(cardPauses.map((pause) => pause.seconds)).toEqual([0.15]);
+    await cardPause();
+    const hex = moduleRow(0).module;
+    expect(server.cardAsked).toEqual([
+      { op: "catalogModule", module: hex, call: expect.any(String) },
+      { op: "catalog", ask: "module", id: hex, call: expect.any(String) },
+    ]);
+    // A question ends the one before it under the same name.
+    expect(new Set(server.cardAsked.map((one) => one.call)).size).toBe(2);
+    expect(card()?.read).toBeUndefined();
+    server.release();
+    await settle();
+    expect(card()?.read).toEqual({ opens: "ready", description: "# What it is" });
+    expect(listedUnder()).toBe("NM-D711 · H1CN56WW");
+  });
+
+  it("reads only the module a run of arrows stops at, and ends the reads of one left", async () => {
+    const { server, tab, row, card, cardPauses, cardPause } = await opened();
+    server.modules = 3;
+    tab.loadCatalogue();
+    await settle();
+    tab.choose(row("M0").key);
+    tab.walk(1);
+    tab.walk(1);
+    expect(cardPauses.map((pause) => pause.stopped)).toEqual([true, true, false]);
+    server.cardHeld = true;
+    await cardPause();
+    const calls = server.cardAsked.map((one) => one.call);
+    expect(server.cardAsked[0]?.module).toBe(moduleRow(2).module);
+    // The same row again is no other choice.
+    tab.choose(row("M2").key);
+    expect(server.cancelled).toEqual([]);
+    tab.choose(row("H1CN56WW").key);
+    expect(server.cancelled).toEqual(calls);
+    server.release();
+    await settle();
+    expect(card()).toEqual({ node: row("H1CN56WW").node, parent: row("NM-D711").node });
+  });
+
+  it("says nothing of where a module is listed when that cannot be read", async () => {
+    const { server, tab, row, card, cardPause } = await opened();
+    server.listed = undefined;
+    server.opening = { opens: "noBytes" };
+    tab.choose(row("M0").key);
+    await cardPause();
+    expect(card()?.read).toEqual({ opens: "noBytes" });
+    expect(card()?.listed).toBeUndefined();
+  });
+
+  it("asks only what this PC holds while the server is away", async () => {
+    const { server, tab, row, card, cardPause, connection } = await opened();
+    tab.choose(row("M0").key);
+    connection({ kind: "unreachable", reason: "no answer" });
+    await cardPause();
+    expect(server.cardAsked.map((one) => one.op)).toEqual(["catalogModule"]);
+    expect(card()?.read?.opens).toBe("ready");
+  });
+
+  it("takes a question the shell refused for no word against the code", async () => {
+    const { server, tab, row, card, cardPause } = await opened();
+    server.refusesCard = true;
+    tab.choose(row("M0").key);
+    await cardPause();
+    expect(card()?.read).toEqual({ opens: "ready" });
+  });
+
+  it("shows no card while the branch its row stands in is read again", async () => {
+    const { server, tab, row, card, chosen, cardPause } = await opened();
+    tab.choose(row("M0").key);
+    await cardPause();
+    server.failures = 1;
+    server.held = true;
+    tab.loadCatalogue();
+    await settle();
+    // The read with the catalogue fails; the branch, open again, is read by itself.
+    server.release();
+    server.held = true;
+    await settle();
+    expect(chosen()).toBeUndefined();
+    expect(card()).toBeUndefined();
+    server.release();
+    await settle();
+    expect(chosen()).toBe("M0");
+    expect(card()?.node.name).toBe("M0");
+  });
+
+  it("shows no card once the row chosen is shut away", async () => {
+    const { server, tab, row, card, cardPause } = await opened();
+    tab.choose(row("M0").key);
+    await cardPause();
+    tab.toggle(row("H1CN56WW"));
+    expect(card()).toBeUndefined();
+    expect(server.cardAsked.length).toBe(2);
+  });
+
+  it("stays through a swap that changes nothing of its module, where it is listed read again", async () => {
+    const { server, tab, row, card, cardPause, cardPauses, listedUnder } = await opened();
+    tab.choose(row("M0").key);
+    await cardPause();
+    const seen: unknown[] = [];
+    tab.store.subscribe(() => seen.push(card()?.read));
+    server.modules = 2;
+    server.listed = [];
+    tab.loadCatalogue();
+    await settle();
+    expect(seen.every((read) => read !== undefined)).toBe(true);
+    expect(cardPauses.length).toBe(1);
+    expect(server.cardAsked.map((one) => one.op)).toEqual(["catalogModule", "catalog", "catalog"]);
+    expect(listedUnder()).toBe("No board yet");
+  });
+
+  it("leaves the card's own reads running through such a swap", async () => {
+    const { server, tab, row, card, cardPause } = await opened();
+    server.cardHeld = true;
+    tab.choose(row("M0").key);
+    await cardPause();
+    tab.loadCatalogue();
+    await settle();
+    expect(server.cancelled).toEqual([]);
+    server.release();
+    await settle();
+    expect(card()?.read?.description).toBe("# What it is");
+  });
+
+  // @web-only upstream's older answer can land last
+  it("keeps the later word on where the module is listed, the first answer coming last", async () => {
+    const { server, tab, row, card, cardPause, listedUnder } = await opened();
+    server.cardHeld = true;
+    tab.choose(row("M0").key);
+    await cardPause();
+    server.cardHeld = false;
+    server.listed = [];
+    tab.loadCatalogue();
+    await settle();
+    expect(listedUnder()).toBe("No board yet");
+    server.release();
+    await settle();
+    expect(card()?.read?.description).toBe("# What it is");
+    expect(listedUnder()).toBe("No board yet");
+  });
+
+  it("is drawn and read again when a swap changes what its node says", async () => {
+    const { server, tab, row, card, cardPause, cardPauses } = await opened();
+    tab.choose(row("H1CN56WW").key);
+    server.modules = 2;
+    tab.loadCatalogue();
+    await settle();
+    expect(card()?.node.title).toBe("H1CN56WW (2)");
+    tab.choose(row("M1").key);
+    await cardPause();
+    expect(card()?.read).toBeDefined();
+    server.revision = 2;
+    tab.loadCatalogue();
+    await settle();
+    expect(card()?.node.kind).toMatchObject({ module: { revision: 2 } });
+    expect(card()?.read).toBeUndefined();
+    expect(cardPauses.length).toBe(2);
+    await cardPause();
+    expect(card()?.read).toBeDefined();
+    // The module gone from the catalogue: the card with it.
+    server.modules = 1;
+    tab.loadCatalogue();
+    await settle();
+    expect(card()).toBeUndefined();
+  });
+
+  it("ends its reads and its pause with the tab", async () => {
+    const { server, tab, row, cardPause, cardPauses } = await opened();
+    tab.choose(row("M0").key);
+    tab.close();
+    expect(cardPauses.at(-1)?.stopped).toBe(true);
+    const again = await opened();
+    again.server.cardHeld = true;
+    again.tab.choose(again.row("M0").key);
+    await again.cardPause();
+    again.tab.close();
+    expect(again.server.cancelled).toEqual(again.server.cardAsked.map((one) => one.call));
+    await cardPause();
+    expect(server.cardAsked).toEqual([]);
   });
 });

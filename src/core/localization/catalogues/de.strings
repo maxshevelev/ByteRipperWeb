@@ -2596,3 +2596,26 @@
 
 /* M14 11a (G145), the web's own words (web-only): upstream's sentence, "this PC" for its "this Mac". */
 "No analysis server is set: the analyses are kept on this PC." = "Kein Analyseserver eingerichtet: Die Analysen liegen auf diesem PC.";
+
+/* M14 11c (G145): the card of the Analysis Server tab (CatalogNodeCard, desktop shell); copied word for word from upstream. */
+"Devices" = "Geräte";
+"Not known" = "Nicht bekannt";
+"EC firmware" = "EC-Firmware";
+"UEFI firmware" = "UEFI-Firmware";
+"EC chip" = "EC-Chip";
+"Published modules the catalogue does not yet tie to a board. The analysis server's administrator ties a module to its board on the console's Catalogue page." = "Veröffentlichte Module, die der Katalog noch keiner Platine zuordnet. Der Administrator des Analyseservers ordnet ein Modul auf der Seite Catalogue der Konsole seiner Platine zu.";
+"Review" = "Analysestand";
+"EC image" = "EC-Image";
+"UEFI module" = "UEFI-Modul";
+"Listed under" = "Geführt unter";
+"No board yet" = "Noch keiner Platine zugeordnet";
+"and %1$@ more" = "und %1$@ weitere";
+"%1$@ fully reviewed" = "%1$@ vollständig analysiert";
+"%1$@ partly reviewed" = "%1$@ teilweise analysiert";
+"%1$@ with Ghidra's analysis only" = "%1$@ nur mit der Analyse von Ghidra";
+"Opens the module's code, read from the analysis server" = "Öffnet den Code des Moduls vom Analyseserver";
+"The store holds no analysis of this module." = "Der Speicher enthält keine Analyse dieses Moduls.";
+"The analysis server keeps no bytes of this module. Open it from a dump that holds it." = "Der Analyseserver hat keine Bytes dieses Moduls. Öffnen Sie es aus einem Dump, der es enthält.";
+
+/* M14 11c (G145), the web's own words (web-only): upstream's hint without its last sentence, on opening a module's code, which comes with 11e. */
+"Choose a board, a firmware or a module to see what it is." = "Wählen Sie eine Platine, ein Firmware-Image oder ein Modul aus, um zu sehen, was es ist.";

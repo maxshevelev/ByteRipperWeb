@@ -341,12 +341,17 @@ export class CatalogClient {
     }
   }
 
-  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.pagesOnce */
+  /**
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.pagesOnce
+   * @upstream-differs a `next` already asked for is an error of the answer: upstream takes it so
+   * only after 1d24671e (`SamePageAgain`), and there reads the same pages again without end
+   */
   private async pagesOnce<P extends { catalogueVersion: number; next: string | undefined }>(
     question: Question,
     read: Read<P>
   ): Promise<P[]> {
     const pages: P[] = [];
+    const asked = new Set<string>();
     let after: string | undefined;
     do {
       const request = { ...question, limit: 200, ...(after === undefined ? {} : { after }) };
@@ -357,6 +362,10 @@ export class CatalogClient {
       }
       pages.push(page);
       after = page.next;
+      if (after !== undefined && asked.has(after)) {
+        throw new DecodingError("a page already read", "catalogue.next");
+      }
+      if (after !== undefined) asked.add(after);
     } while (after !== undefined);
     return pages;
   }

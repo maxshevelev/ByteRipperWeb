@@ -1,4 +1,5 @@
 import type { CatalogModule } from "@/core/codeAnalysis/catalogClient";
+import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
 import type { CatalogFailure, CatalogRead } from "@/core/codeAnalysis/codeAnalysisShell";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { desktopOwnWindows, ownWindowKind } from "@/platform/desktop/desktopWindows";
@@ -17,6 +18,19 @@ export type AnalysisServerMessage =
   | { readonly kind: "reading" }
   | { readonly kind: "failure"; readonly failure: CatalogFailure };
 
+/** The card beside the tree: the node chosen, and what has been read of it since. */
+export interface AnalysisServerCard {
+  readonly node: CatalogTreeNode;
+  /** The node it stands under. */
+  readonly parent: CatalogTreeNode | undefined;
+  /** The firmware the server lists the module under, and the roots their names are read from. */
+  readonly listed?:
+    | { readonly ids: ReadonlySet<string>; readonly roots: readonly CatalogTreeNode[] }
+    | undefined;
+  /** Whether the module's code opens, and its description; undefined until read. */
+  readonly read?: CatalogModuleState | undefined;
+}
+
 export interface AnalysisServerSnapshot {
   /** The message in place of the tree; undefined while the tree shows. */
   readonly message: AnalysisServerMessage | undefined;
@@ -25,11 +39,13 @@ export interface AnalysisServerSnapshot {
   readonly chosen: string | undefined;
   /** The row to bring on screen, by its place: the one just chosen; undefined after a reload. */
   readonly reveal: number | undefined;
+  /** The card of the row chosen; undefined shows what to do. */
+  readonly card: AnalysisServerCard | undefined;
 }
 
 /** What a test stands in for: the shell, the connection and the pauses. */
 export interface AnalysisServerDependencies {
-  readonly bridge: () => Pick<CodeAnalysisBridge, "request"> | undefined;
+  readonly bridge: () => Pick<CodeAnalysisBridge, "request" | "onCatalogue"> | undefined;
   readonly location: Pick<Store<CodeAnalysisSnapshot>, "getSnapshot" | "subscribe">;
   /** Runs `work` after so many seconds, unless what it answers is called first. */
   readonly after: (seconds: number, work: () => void) => () => void;
@@ -78,6 +94,12 @@ export class AnalysisServerController {
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.retry */
   private retry: (() => void) | undefined;
   /**
+   * The read a change of the catalogue asked for, a moment after it: a run of changes is one read.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.feedRead
+   */
+  private feedRead: (() => void) | undefined;
+  /**
    * A read again after a failed one, sooner first: 2 s, then twice as long each time up to a
    * minute.
    *
@@ -97,8 +119,27 @@ export class AnalysisServerController {
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.pendingChoice
    */
   private pendingChoice: string | undefined;
+  /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.card */
+  private card: AnalysisServerCard | undefined;
+  /**
+   * The card's reads under way, and the pause before them.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.cardReads
+   */
+  private cardReads: Reading[] = [];
+  private cardPause: (() => void) | undefined;
+  /** The chosen module's listing was read again after `cardReads` began: theirs is the older. */
+  private listedLater = false;
+  /**
+   * A read again of where the chosen module is listed, after a swap.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.listedRead
+   */
+  private listedRead: Reading | undefined;
   private heard: string | undefined;
   private readonly stop: () => void;
+  /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.catalogueObserver */
+  private readonly stopHearing: (() => void) | undefined;
 
   constructor(deps: AnalysisServerDependencies) {
     this.deps = deps;
@@ -107,6 +148,7 @@ export class AnalysisServerController {
       rows: [],
       chosen: undefined,
       reveal: undefined,
+      card: undefined,
     });
     this.heard = this.said();
     this.stop = deps.location.subscribe(() => {
@@ -117,17 +159,21 @@ export class AnalysisServerController {
       this.heard = now;
       this.locationChanged();
     });
+    this.stopHearing = deps.bridge()?.onCatalogue(() => this.catalogueMayHaveChanged());
     this.showState();
   }
 
   /** The tab closed: its reads end, and nothing is read again. */
   close(): void {
     this.stop();
+    this.stopHearing?.();
     this.retry?.();
+    this.feedRead?.();
     for (const reading of [...this.branches, ...(this.loading ? [this.loading] : [])]) {
       this.cancel(reading);
     }
     this.loading = undefined;
+    this.endCardReads();
   }
 
   /**
@@ -197,6 +243,20 @@ export class AnalysisServerController {
     });
   }
 
+  /**
+   * The server's feed said the catalogue may have changed. A tab showing it reads it again, in
+   * place; one showing a failed read tries again now.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.catalogueMayHaveChanged
+   */
+  private catalogueMayHaveChanged(): void {
+    if (!this.catalogueShown && !(this.isConnected && this.loading === undefined)) return;
+    this.feedRead?.();
+    this.feedRead = this.deps.after(1, () => {
+      if (this.catalogueShown || this.isConnected) this.loadCatalogue();
+    });
+  }
+
   // MARK: - The catalogue
 
   private begin(): Reading {
@@ -246,8 +306,12 @@ export class AnalysisServerController {
     if (this.roots.length === 0) this.showMessage({ kind: "reading" });
     const reading = this.begin();
     this.loading = reading;
-    void this.read(bridge, reading).finally(() => {
-      if (this.loading === reading) this.loading = undefined;
+    void this.read(bridge, reading).catch((error: unknown) => {
+      // An answer that could not be drawn is a failed read, not one that never ends.
+      if (reading.cancelled) return;
+      this.loading = undefined;
+      const message = error instanceof Error ? error.message : String(error);
+      this.failed({ kind: "other", message });
     });
   }
 
@@ -301,12 +365,14 @@ export class AnalysisServerController {
 
   /**
    * The tree becomes `roots` in one step: the branches that were open open again, the node chosen
-   * is chosen again, the scroll stays.
+   * is chosen again, the scroll stays. The card is left as it is when the node chosen is the same
+   * and says the same; otherwise it is drawn for what is chosen now.
    *
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.swap
    */
   private swap(roots: readonly CatalogTreeNode[], open: ReadonlySet<string>): void {
     const chosen = this.pendingChoice ?? this.chosen;
+    const before = this.chosenNode()?.signature;
     this.roots = roots;
     this.message = undefined;
     this.reopen(open);
@@ -317,7 +383,17 @@ export class AnalysisServerController {
     if (found) this.chosen = chosen;
     this.pendingChoice = found ? undefined : chosen;
     this.draw();
+    const node = this.chosenNode();
     if (this.pendingChoice !== undefined) this.chooseAgain();
+    else if (node === undefined || node.signature !== before) this.showCard();
+    // The same module, saying the same: a link may still have changed where the catalogue lists
+    // it, which only its reads say.
+    else if (node.kind.kind === "module") this.listAgain(node.kind.module);
+  }
+
+  private chosenNode(): CatalogTreeNode | undefined {
+    if (this.chosen === undefined) return undefined;
+    return catalogRows(this.roots, this.open).find((row) => row.key === this.chosen)?.node;
   }
 
   /**
@@ -399,9 +475,11 @@ export class AnalysisServerController {
   }
 
   private chooseRow(key: string): void {
+    const same = this.chosen === key;
     this.chosen = key;
     this.reveal = catalogRows(this.roots, this.open).findIndex((row) => row.key === key);
     this.draw();
+    if (!same) this.showCard();
   }
 
   /** ↑ (-1) or ↓ (1): the row beside the one chosen; the first or the last when none is. */
@@ -436,8 +514,104 @@ export class AnalysisServerController {
       this.chooseRow(key);
       return;
     }
-    if (rows.some((row) => row.node.isLoading && key.startsWith(`${row.key}/`))) return;
+    if (rows.some((row) => row.node.isLoading && key.startsWith(`${row.key}/`))) {
+      this.showCard();
+      return;
+    }
     this.pendingChoice = undefined;
+    this.showCard();
+  }
+
+  // MARK: - The card
+
+  /**
+   * The card of the node chosen: what the tree already knows at once, and for a module what has
+   * to be read — where it is listed, its description, whether its code opens from here.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showCard
+   */
+  private showCard(): void {
+    this.endCardReads();
+    const rows = catalogRows(this.roots, this.open);
+    const row = rows.find((one) => one.key === this.chosen);
+    this.card =
+      row === undefined
+        ? undefined
+        : { node: row.node, parent: rows.find((one) => one.key === row.parent)?.node };
+    this.draw();
+    if (row?.node.kind.kind !== "module") return;
+    const { module } = row.node.kind.module;
+    // A moment's pause first: a run of arrow keys through a firmware's modules reads only the one
+    // it stops at.
+    this.cardPause = this.deps.after(0.15, () => {
+      const bridge = this.deps.bridge();
+      if (bridge === undefined) return;
+      const { roots } = this;
+      const reading = this.begin();
+      const state: Promise<CatalogModuleState> = bridge
+        .request({ op: "catalogModule", module, call: reading.call })
+        // Nobody said it cannot be opened.
+        .catch(() => ({ opens: "ready" }));
+      const listing = this.isConnected ? this.begin() : undefined;
+      this.listedLater = false;
+      this.cardReads = listing === undefined ? [reading] : [reading, listing];
+      const listed = listing === undefined ? undefined : this.firmwareIDs(bridge, module, listing);
+      void Promise.all([listed, state]).then(([ids, read]) => {
+        if (reading.cancelled || this.card === undefined) return;
+        this.cardReads = [];
+        this.card = {
+          ...this.card,
+          read,
+          listed: ids === undefined || this.listedLater ? this.card.listed : { ids, roots },
+        };
+        this.draw();
+      });
+    });
+  }
+
+  /**
+   * The card on screen is the chosen module's and stays, its own reads running: only where the
+   * catalogue lists the module is read again, after a swap.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showCard
+   */
+  private listAgain({ module }: CatalogModule): void {
+    if (this.listedRead !== undefined) this.cancel(this.listedRead);
+    this.listedRead = undefined;
+    const bridge = this.deps.bridge();
+    if (bridge === undefined || !this.isConnected) return;
+    const { roots } = this;
+    const reading = this.begin();
+    this.listedRead = reading;
+    void this.firmwareIDs(bridge, module, reading).then((ids) => {
+      if (reading.cancelled) return;
+      this.listedRead = undefined;
+      if (ids === undefined || this.card === undefined) return;
+      this.listedLater = true;
+      this.card = { ...this.card, listed: { ids, roots } };
+      this.draw();
+    });
+  }
+
+  /** The ids of the firmware a module is listed under; undefined when that could not be read. */
+  private async firmwareIDs(
+    bridge: Pick<CodeAnalysisBridge, "request">,
+    module: string,
+    { call }: Reading
+  ): Promise<ReadonlySet<string> | undefined> {
+    const read = await this.ask(() =>
+      bridge.request({ op: "catalog", ask: "module", id: module, call })
+    );
+    return read.ok ? new Set(read.value) : undefined;
+  }
+
+  private endCardReads(): void {
+    this.cardPause?.();
+    this.cardPause = undefined;
+    for (const reading of this.cardReads) this.cancel(reading);
+    if (this.listedRead !== undefined) this.cancel(this.listedRead);
+    this.cardReads = [];
+    this.listedRead = undefined;
   }
 
   private draw(): void {
@@ -445,12 +619,16 @@ export class AnalysisServerController {
     if (this.chosen !== undefined && !rows.some((row) => row.key === this.chosen)) {
       this.chosen = undefined;
       this.reveal = undefined;
+      // Draws again, the choice gone.
+      this.showCard();
+      return;
     }
     this.store.update(() => ({
       message: this.message,
       rows,
       chosen: this.chosen,
       reveal: this.reveal,
+      card: this.card,
     }));
   }
 }

@@ -27,7 +27,6 @@
   },
   "unported": {
     "ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.analysisLocation": "n/a — the toolbars read the page's one view of the shell's client (`codeAnalysisStore`), which a test fills itself",
-    "ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.localRoot": "n/a — the shell keeps no store of its own: without a token it reads the copy of the store last read from a server, or nothing (Design/CODE_ANALYSIS_CLIENT.md)",
-    "ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.catalogueMayHaveChanged": "later — the Analysis Server tab, after stage 10 (G145): the catalogue it reads, and the redraw when the server says it changed"
+    "ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.localRoot": "n/a — the shell keeps no store of its own: without a token it reads the copy of the store last read from a server, or nothing (Design/CODE_ANALYSIS_CLIENT.md)"
   }
 }

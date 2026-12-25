@@ -848,6 +848,7 @@ function register(ipcMain, fromApp, app, options = {}) {
     status: (status) => broadcast("codeAnalysis:status", status),
     settings: (settings) => broadcast("codeAnalysis:settings", settings),
     changed: (modules) => broadcast("codeAnalysis:changed", modules ?? null),
+    catalogue: () => broadcast("codeAnalysis:catalogue"),
   });
 
   // Every question goes through one handler, the client's own whitelist; a page that is not the

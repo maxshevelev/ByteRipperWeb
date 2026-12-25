@@ -7,6 +7,7 @@ import {
   CatalogOtherVersion,
   type CatalogOverview,
 } from "@/core/codeAnalysis/catalogClient";
+import { catalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
   type CodeAnalysisClock,
@@ -287,17 +288,24 @@ export type CodeAnalysisRequest =
   | { readonly op: "reviewAgents"; readonly call?: string }
   /**
    * The server's catalogue, for the Analysis Server tab: the boards with their firmware and
-   * counts (`overview`), the published modules no board holds (`unknown`), or the modules of the
-   * firmware `id` names. Every page of it is read here; the page is told the rows, or why there
+   * counts (`overview`), the published modules no board holds (`unknown`), the modules of the
+   * firmware `id` names, or the ids of the firmware the module `id` (hex) is listed under
+   * (`module`). Every page of it is read here; the page is told the rows, or why there
    * are none (`CatalogRead`), and never the server's token. `call` names the question for
    * `cancel`.
    */
   | {
       readonly op: "catalog";
-      readonly ask: "overview" | "unknown" | "firmware";
+      readonly ask: "overview" | "unknown" | "firmware" | "module";
       readonly id?: string;
       readonly call?: string;
     }
+  /**
+   * What the card of a module (hex) of the catalogue says beyond its row (`CatalogModuleState`):
+   * whether it can be opened with its code, and its description. `call` names the question for
+   * `cancel`.
+   */
+  | { readonly op: "catalogModule"; readonly module: string; readonly call?: string }
   /** Ends the page's question named `call`, if it still waits. */
   | { readonly op: "cancel"; readonly call: string };
 
@@ -349,6 +357,8 @@ export interface CodeAnalysisShellListener {
   readonly settings?: (settings: CodeAnalysisShownSettings) => void;
   /** The mirror changed: these modules (hex), or anything when undefined. */
   readonly changed?: (modules: readonly string[] | undefined) => void;
+  /** The server's catalogue may have changed: the Analysis Server tab reads it again. */
+  readonly catalogue?: () => void;
 }
 
 /** The client as the shell holds it. @web-only */
@@ -839,6 +849,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       const named = modules?.map((module) => module.hex);
       tell((listener) => listener.changed?.(named));
     },
+    catalogueMayHaveChanged: () => tell((listener) => listener.catalogue?.()),
   });
 
   /** The mirror's store, opened without making its folders; undefined while there is none. */
@@ -1203,17 +1214,29 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         return whileWaiting(caller, given.call, reviewAgentsShown);
       case "catalog": {
         const { ask, id } = given;
-        if (ask !== "overview" && ask !== "unknown" && ask !== "firmware") {
+        if (ask !== "overview" && ask !== "unknown" && ask !== "firmware" && ask !== "module") {
           throw new RequestRefused("Not a question about the catalogue.");
         }
         if (ask === "firmware" && (typeof id !== "string" || id.length > LONGEST_CATALOG_ID)) {
           throw new RequestRefused("Not a firmware of the catalogue.");
+        }
+        if (ask === "module") {
+          const module = digestOf(id);
+          return whileWaiting(caller, given.call, (signal) =>
+            readCatalogue(async (client) => [...(await client.firmwareIDs(module))], signal)
+          );
         }
         return whileWaiting(caller, given.call, (signal) =>
           readCatalogue<CatalogOverview | readonly CatalogModule[]>((client) => {
             if (ask === "overview") return client.overview();
             return ask === "unknown" ? client.unknownModules() : client.modules(id as string);
           }, signal)
+        );
+      }
+      case "catalogModule": {
+        const module = digestOf(given.module);
+        return whileWaiting(caller, given.call, async (signal) =>
+          catalogModuleState(await store(), module, location.remote, signal)
         );
       }
       case "cancel": {

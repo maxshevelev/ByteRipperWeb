@@ -1216,6 +1216,7 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
     let cell: NavigatorCellModel;
     let address: string | undefined;
     let title: string | undefined;
+    let level = 1;
     const heading = (
       text: string,
       open: boolean,
@@ -1298,6 +1299,7 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
         };
         ({ cell, title } = marked(cell, title, controller.notesOnFunction(row.index)));
         address = model.displayAddress(fn.entry);
+        level = row.level + 1;
         break;
       }
       case "group":
@@ -1316,6 +1318,7 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
           CodeNavigatorIcon.library(libraryBadge(row.section)),
           GROUP_MEMBER_INDENT
         );
+        level = 2;
         break;
       case "reviewGroup":
         cell = heading(
@@ -1353,6 +1356,7 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
           };
           ({ cell, title } = marked(cell, title, controller.notesOnRecord(CodeNodes.key(node))));
           address = node.address === undefined ? undefined : model.displayAddress(node.address);
+          level = node.library !== undefined ? 3 : 2;
           break;
         }
         cell = {
@@ -1377,6 +1381,7 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
           ({ cell, title } = marked(cell, title, controller.notesOnRecord(CodeNodes.key(node))));
         }
         address = node?.address === undefined ? undefined : model.displayAddress(node.address);
+        level = state.listsOneGroup && node?.kind !== "peripheral" ? 1 : 2;
         break;
       }
       case "callsCut":
@@ -1392,6 +1397,7 @@ function functionTable(controller: CodePaneController, size: number): NavigatorT
       selected: selected.has(index),
       openPlace: calls && state.isOpenPlace(index),
       inert: row.kind === "callsCut",
+      level,
       onChoose: () => controller.chooseRow(at),
       onContextMenu: (event) => {
         const menu = controller.rowMenu(at);

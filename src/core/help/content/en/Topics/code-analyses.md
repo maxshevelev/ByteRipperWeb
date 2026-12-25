@@ -9,6 +9,7 @@
 @covers menu.window.analysis-server
 @covers window.analysis-server.settings
 @covers window.analysis-server.row-menu
+@covers window.analysis-server.card
 @covers agent.review-kit
 @covers settings.code-analysis.review-agents
 @covers settings.code-analysis.readiness
@@ -78,7 +79,9 @@ While a server is connected, the toolbar shows the state of the server after the
 
 The catalogue is a tree. The top level is the board: by its name, or by the board and the model where firmware for one board differs between models. Under a board are its firmware, named by the version; a firmware whose version is not known is named **BIOS dump** or **EC dump**. The number after a firmware is the number of its modules. **Unknown**, the last node, holds the published modules not yet tied to any board, and is there only while it holds one.
 
-The modules of a firmware are read from the server when the firmware is expanded. Each module carries the readiness circle after its name. A right click on a row offers **Copy Name**. A catalogue that could not be read is read again by itself while the connection holds.
+The right side shows a card for the node selected in the tree. A board's card gives the board, its model where the board's firmware differ between models, the devices its dumps were read from where they are known, and its firmware. A firmware's card gives its board, version, kind, the chip of an EC firmware, and how many of its modules are fully reviewed, partly reviewed or have Ghidra's analysis only. A module's card gives how far its review has got, its kind, revision and SHA-256, the firmware the catalogue lists it under, and its whole description.
+
+The modules of a firmware are read from the server when the firmware is expanded. Each module carries the readiness circle after its name. A right click on a row offers **Copy Name**. The tree follows the server by itself: a module published, a link or a description changed in the server's console shows within a second or so, with the open branches and the selected node kept. A catalogue that could not be read is read again by itself while the connection holds.
 
 ## A review by an agent
 

@@ -134,6 +134,58 @@ describe("loading the index", () => {
     await files.write(store.manifestURL(key), encodeUtf8("not a manifest"));
 
     expect((await CodeAnalysisIndex.load(store)).isEmpty).toBe(true);
+    expect((await CodeAnalysisIndex.load(store, written.module.sha256)).isEmpty).toBe(true);
+  });
+
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeAnalysisIndexTests.swift#CodeAnalysisIndexTests.testOneModulesIndexIsWhatTheWholeIndexHoldsForIt
+  it("holds for one module what the whole index holds for it", async () => {
+    const files = new MemoryStoreFiles();
+    const store = await memoryStore("/store", files);
+    const written = (label: string, id: string, analyzedAt: string) =>
+      writeAnalysis(
+        store,
+        module(label),
+        recipe(id),
+        encodeUtf8(`{"script_version":2,"of":"${label} ${id}"}`),
+        { analyzedAt }
+      );
+    const first = await written("one", "code-v2-ghidra-12.1.2", "2026-01-02T00:00:00Z");
+    await written("one", "code-v1-ghidra-12.1.2", "2026-01-01T00:00:00Z");
+    const second = await written("two", "code-v2-ghidra-12.1.2", "2026-01-02T00:00:00Z");
+    const unread = await written("three", "code-v2-ghidra-12.1.2", "2026-01-02T00:00:00Z");
+    await files.remove(store.objectURL(unread.artifact.sha256));
+    const whole = await CodeAnalysisIndex.load(store);
+    for (const { sha256 } of [first.module, second.module, unread.module]) {
+      const part = await CodeAnalysisIndex.load(store, sha256);
+      const ids = (index: CodeAnalysisIndex) =>
+        index
+          .manifestsFor(sha256)
+          .map((each) => each.recipe.id)
+          .sort();
+      expect(ids(part)).toEqual(ids(whole));
+      expect(part.newest(sha256)).toEqual(whole.newest(sha256));
+      expect(part.manifests.every((each) => each.module.sha256.equals(sha256))).toBe(true);
+    }
+    expect((await CodeAnalysisIndex.load(store, first.module.sha256)).manifests.length).toBe(2);
+    expect((await CodeAnalysisIndex.load(store, unread.module.sha256)).isEmpty).toBe(true);
+    expect((await CodeAnalysisIndex.load(undefined, first.module.sha256)).isEmpty).toBe(true);
+
+    // Another module's manifest strayed into the second's folder is not the second's.
+    const key = store.key(first);
+    if (key === undefined) throw new Error("no key");
+    await files.write(
+      store
+        .manifestURL(key)
+        .replace(first.module.sha256.hex, second.module.sha256.hex)
+        .replace("v2", "v9"),
+      (await files.read(store.manifestURL(key))) ?? new Uint8Array()
+    );
+    const strayed = await CodeAnalysisIndex.load(store, second.module.sha256);
+    expect(strayed.manifests.map((each) => each.recipe.id)).toEqual(["code-v2-ghidra-12.1.2"]);
+    // One that cannot be read leaves the others.
+    await files.write(store.manifestURL(key).replace("v2", "v0"), encodeUtf8("not a manifest"));
+    const damaged = await CodeAnalysisIndex.load(store, first.module.sha256);
+    expect(damaged.manifests.length).toBe(2);
   });
 });
 

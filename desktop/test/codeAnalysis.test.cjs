@@ -656,6 +656,45 @@ test("a page asks, connects, and is told the changes; the token never reaches it
   }
 });
 
+test("a page hears that the server's catalogue may have changed", async () => {
+  const answers = {
+    hello: { protocol: 1, store: "s1", epoch: "e1", seq: 0 },
+    analyses: { modules: [] },
+    registers: [],
+  };
+  let polls = 0;
+  const { app, sent, page, ask } = harness({
+    transport: async ({ url, signal }) => {
+      const route = url.replace(/^.*\/cas\/v1\//, "").split("?")[0];
+      let value = answers[route];
+      if (route === "changes") {
+        polls += 1;
+        if (polls > 1) await new Promise((_, stop) => signal?.addEventListener("abort", stop));
+        value = { ...answers.hello, seq: 1, modules: [], resync: false, catalogue: true };
+        delete value.protocol;
+      }
+      const bytes = Buffer.from(JSON.stringify(value ?? { error: "none" }));
+      return {
+        status: value === undefined ? 404 : 200,
+        bytes: async () => new Uint8Array(bytes),
+        chunks: async function* () {},
+      };
+    },
+  });
+  try {
+    await ask(page("one"), {
+      op: "connect",
+      serverAddress: "http://127.0.0.1:9",
+      token: SECRET,
+    });
+    for (let turn = 0; turn < 50 && polls < 2; turn++) await settle();
+    const told = sent.filter((one) => one.channel === "codeAnalysis:catalogue");
+    assert.deepEqual(told, [{ page: "one", channel: "codeAnalysis:catalogue", value: undefined }]);
+  } finally {
+    app.emit("will-quit");
+  }
+});
+
 test("without the system's encryption the token is refused, and the page is told why", async () => {
   const { app, userData, page, ask } = harness({ storage: fakeSafeStorage({ available: false }) });
   try {

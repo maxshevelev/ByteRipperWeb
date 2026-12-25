@@ -410,6 +410,42 @@ describe("CodeAnalysisLocation", () => {
     expect(server.requests.length).toBe(asked);
   });
 
+  // @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.follow
+  it("tells those who listen that the server's catalogue may have changed", async () => {
+    const { server, feed, location, changes } = await setUp();
+    let told = 0;
+    location.subscribe({
+      catalogueMayHaveChanged: () => {
+        told += 1;
+      },
+    });
+    await location.connect(ADDRESS, "secret");
+    await until("the feed's long poll", () => feed.polls === 1);
+    expect(told).toBe(0);
+    const answer = async (catalogue: boolean | undefined, seq: number) => {
+      server.seq = seq;
+      server.changes = {
+        store: server.storeID,
+        epoch: server.epoch,
+        seq,
+        modules: [],
+        resync: false,
+        ...(catalogue === undefined ? {} : { catalogue }),
+      };
+      const asked = server.requests.length;
+      feed.answer();
+      await until("the next long poll", () => server.requests.length > asked);
+    };
+    await answer(true, 1);
+    expect(told).toBe(1);
+    // A feed with nothing of the catalogue's, as an older server's.
+    await answer(undefined, 2);
+    expect(told).toBe(1);
+    // The mirror's own copy did not change: no reader of it is told.
+    expect(changes).toEqual([undefined]);
+    location.close();
+  });
+
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheMirrorIsAMirrorBeforeTheServerIsConnected
   it("makes the mirror a mirror before the server is connected", async () => {
     const { server, files, settings, location } = await setUp();
