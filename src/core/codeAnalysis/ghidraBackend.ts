@@ -7,7 +7,11 @@ import {
   type LibraryRequest,
   libraryRequestBody,
   type TicketRequest,
+  type TypeLibraryRequest,
+  type TypeProposalRequest,
   ticketRequestBody,
+  typeLibraryRequestBody,
+  typeProposalRequestBody,
 } from "@/core/codeAnalysis/ghidraRequests";
 import { type Read, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import type { SHA256Digest } from "@/core/codeAnalysis/models";
@@ -375,6 +379,18 @@ export interface GhidraBackend {
    */
   addGuid(request: GuidAddRequest, signal?: StoreSignal): Promise<Uint8Array>;
   /**
+   * The shared-definition proposals, as `request` asks.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.typeProposals
+   */
+  typeProposals(request: TypeProposalRequest, signal?: StoreSignal): Promise<Uint8Array>;
+  /**
+   * The library of shared types named, or the types with none listed.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.typeLibrary
+   */
+  typeLibrary(request: TypeLibraryRequest, signal?: StoreSignal): Promise<Uint8Array>;
+  /**
    * Whether the module's owner runs and holds a program the store has not got; undefined when no
    * owner runs for it.
    *
@@ -705,6 +721,24 @@ export class GhidraRemote implements GhidraBackend {
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.addGuid */
   addGuid(request: GuidAddRequest, signal?: StoreSignal): Promise<Uint8Array> {
     return this.call("POST", "guids", { body: guidAddRequestBody(request), timeout: 30, signal });
+  }
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.typeProposals */
+  typeProposals(request: TypeProposalRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.call("POST", "type-proposals", {
+      body: typeProposalRequestBody(request),
+      timeout: 3600,
+      signal,
+    });
+  }
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.typeLibrary */
+  typeLibrary(request: TypeLibraryRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.call("POST", "type-library", {
+      body: typeLibraryRequestBody(request),
+      timeout: 120,
+      signal,
+    });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.tickets */
@@ -1176,6 +1210,14 @@ export class CurrentGhidraBackend implements GhidraBackend {
 
   addGuid(request: GuidAddRequest, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.addGuid(request, linked));
+  }
+
+  typeProposals(request: TypeProposalRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.run(signal, (backend, linked) => backend.typeProposals(request, linked));
+  }
+
+  typeLibrary(request: TypeLibraryRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.run(signal, (backend, linked) => backend.typeLibrary(request, linked));
   }
 
   myIssues(limit: number, signal?: StoreSignal): Promise<Uint8Array> {

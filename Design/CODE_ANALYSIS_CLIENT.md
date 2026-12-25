@@ -531,7 +531,7 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   JavaScript numbers; the same number in a field the tool takes as JSON text
   goes whole. A key repeated in such a text keeps its last value here, its
   first upstream.
-- [ ] **10i** — `GhidraTools`: library, issues, tickets, type proposals, GUIDs,
+- [x] **10i** — `GhidraTools`: library, issues, tickets, type proposals, GUIDs,
   the catalogue (`code_catalog`, `code_catalog_link`). A new entry names what it
   calls by what it is, an address taken counting as a call (`a5ec14ab`): the
   server's work, in answers the tools pass through. At `28f560a1`:
@@ -558,6 +558,28 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   that records each request and answers from the case) and through the web's
   over a recording transport: the method, the path, the body and the answer
   or the refusal's words the same in every case.
+  The second part done 2026-12-25: the review board (`ghidra_tickets`, paged
+  as upstream's `AgentPage` pages it, `ghidra_ticket_remark`,
+  `ghidra_ticket_reply`, `ghidra_ticket_close`), the shared-definition
+  proposals (`ghidra_type_proposals`, `ghidra_type_propose`,
+  `ghidra_type_vote`, `ghidra_type_library`) and the catalogue
+  (`code_catalog`, `code_catalog_link`). A remark, a reply, a close, a
+  proposal and a vote are signed by the `agent` the call gives, the agent's
+  own name; the app adds nothing to it. Upstream's names of the form
+  "Reviewer · Bench-Mac" come from its review kit's roles, which put the Mac's
+  name in the name they tell an agent to use (`AgentService.macName`, with the
+  kit, 10k); the server signs nothing from the token but the holder. A type's
+  C goes as the text it is, never parsed; a description as one text or an
+  object of type name to text (`20207afe`). The catalogue's calls send the
+  call's arguments as the agent gave them, `verbose` taken off: nothing of the
+  open dump — no file name, path or hash — unless the agent puts it in an
+  argument (`dump`, a dump's SHA-256). Every tool's text says "PC" where
+  upstream's says "Mac" (`ghidra_issues`, `ghidra_type_vote`), by the
+  decision above; `agentToolList.test.ts`'s `PC_FOR_MAC` names each place, and
+  nothing else differs from the golden. `ghidra_guid_add` and
+  `ghidra_type_library` are listed read-only as upstream lists them
+  (`GAPS.md` G153). A page's cursor carries this app's own fingerprint of the
+  question, as every `AgentPage` here does; its index is upstream's.
 - [ ] **10j** — `AgentGhidraTools`, `ghidra_create` by node, and the catalogue
   origin. Every `ghidra_` tool listed whatever the server, through 10f's own
   tools; with no server named a call is refused in upstream's words ("Modules

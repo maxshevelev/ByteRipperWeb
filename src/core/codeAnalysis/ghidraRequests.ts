@@ -51,19 +51,7 @@ export function libraryRequestBody(request: LibraryRequest): Uint8Array {
         assert_routine: candidate.assertRoutine,
       })),
       remove: request.remove,
-      change:
-        request.change === undefined
-          ? undefined
-          : {
-              action: request.change.action,
-              id: request.change.id,
-              body: request.change.body,
-              name: request.change.name,
-              reason: request.change.reason,
-              file: request.change.file,
-              line: request.change.line,
-              remove: request.change.remove,
-            },
+      change: libraryChangeValue(request.change),
       takeText: request.takeText,
       dryRun: request.dryRun,
     })
@@ -100,6 +88,22 @@ export interface LibraryChange {
   readonly line?: number | undefined;
   /** With `cite`: take this file and line away rather than add it. */
   readonly remove?: boolean | undefined;
+}
+
+/** `change` as its members go. */
+function libraryChangeValue(change: LibraryChange | undefined) {
+  return change === undefined
+    ? undefined
+    : {
+        action: change.action,
+        id: change.id,
+        body: change.body,
+        name: change.name,
+        reason: change.reason,
+        file: change.file,
+        line: change.line,
+        remove: change.remove,
+      };
 }
 
 /**
@@ -165,19 +169,133 @@ export function guidAddRequestBody(request: GuidAddRequest): Uint8Array {
  * A call of the review board.
  *
  * @upstream Packages/GhidraHost/Sources/GhidraHost/TicketBook.swift#TicketBook.Request
- * @upstream-differs the actions and members `ghidra_create` and `ghidra_take` send; `remark` and
- * `status`, and the actions that send them, come with the board's tools (10i)
  */
 export interface TicketRequest {
   readonly action: TicketRequestAction;
   readonly agent?: string | undefined;
-  readonly module?: string;
-  readonly state?: string;
-  readonly author?: string;
-  readonly id?: string;
-  readonly text?: string;
-  readonly revision?: number;
-  readonly note?: string;
+  readonly module?: string | undefined;
+  readonly state?: string | undefined;
+  readonly author?: string | undefined;
+  readonly remark?: NewRemark;
+  readonly id?: string | undefined;
+  readonly text?: string | undefined;
+  readonly status?: TicketStatus | undefined;
+  readonly revision?: number | undefined;
+  readonly note?: string | undefined;
+}
+
+/**
+ * How much a remark matters.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/TicketBook.swift#TicketBook.Severity
+ */
+export type TicketSeverity = "wrong" | "misleading" | "cosmetic";
+
+/** @upstream Packages/GhidraHost/Sources/GhidraHost/TicketBook.swift#TicketBook.Severity */
+export const TICKET_SEVERITIES: readonly TicketSeverity[] = ["wrong", "misleading", "cosmetic"];
+
+/**
+ * Where a remark stands.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/TicketBook.swift#TicketBook.Status
+ */
+export type TicketStatus = "open" | "answered" | "fixed" | "wont_fix" | "verified";
+
+/** @upstream Packages/GhidraHost/Sources/GhidraHost/TicketBook.swift#TicketBook.Status */
+export const TICKET_STATUSES: readonly TicketStatus[] = [
+  "open",
+  "answered",
+  "fixed",
+  "wont_fix",
+  "verified",
+];
+
+/**
+ * A remark a verifier adds to a module's ticket.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/TicketBook.swift#TicketBook.NewRemark
+ */
+export interface NewRemark {
+  readonly severity: TicketSeverity;
+  readonly text: string;
+  readonly function?: string | undefined;
+  readonly address?: string | undefined;
+  readonly revision?: number | undefined;
+}
+
+/**
+ * A call of the shared-definition proposals.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/TypeProposalBook.swift#TypeProposalBook.Request
+ */
+export interface TypeProposalRequest {
+  readonly action: "list" | "read" | "propose" | "vote" | "withdraw";
+  readonly agent?: string | undefined;
+  readonly module?: string | undefined;
+  readonly id?: string | undefined;
+  readonly state?: string | undefined;
+  readonly choice?: "agree" | "object" | undefined;
+  readonly text?: string | undefined;
+  readonly reason?: string | undefined;
+  /** How much of a proposal an answer carries; undefined is all of it, as the console reads it. */
+  readonly view?: "summary" | "proposal" | undefined;
+  /** With `id`: one registry entry of the proposal, in full. */
+  readonly entry?: string | undefined;
+  /** With `propose`: an entry taken out, a body restored or split off. */
+  readonly change?: LibraryChange | undefined;
+  /** With `propose`: the C of types the module took from the archive, as they should be. */
+  readonly c?: string | undefined;
+  /** With `c`: the one type's description as it should be. */
+  readonly description?: string | undefined;
+  /** Descriptions of several types by name, with `c` or without it. */
+  readonly descriptions?: { readonly [name: string]: string } | undefined;
+}
+
+/** `request` as the server reads it. */
+export function typeProposalRequestBody(request: TypeProposalRequest): Uint8Array {
+  return encodeUtf8(
+    swiftJSONString({
+      action: request.action,
+      agent: request.agent,
+      module: request.module,
+      id: request.id,
+      state: request.state,
+      choice: request.choice,
+      text: request.text,
+      reason: request.reason,
+      view: request.view,
+      entry: request.entry,
+      change: libraryChangeValue(request.change),
+      c: request.c,
+      description: request.description,
+      descriptions: request.descriptions === undefined ? undefined : { ...request.descriptions },
+    })
+  );
+}
+
+/**
+ * `ghidra_type_library`'s question: the library of types the shared archive holds, named — or,
+ * with no names, the types it holds with none.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+TakenTypes.swift#GhidraHost.TypeLibraryRequest
+ */
+export interface TypeLibraryRequest {
+  readonly bits: string;
+  readonly names: readonly string[];
+  readonly library?: string | undefined;
+  readonly reason?: string | undefined;
+}
+
+/** `request` as the server reads it. */
+export function typeLibraryRequestBody(request: TypeLibraryRequest): Uint8Array {
+  return encodeUtf8(
+    swiftJSONString({
+      bits: request.bits,
+      names: [...request.names],
+      library: request.library,
+      reason: request.reason,
+    })
+  );
 }
 
 /** @upstream Packages/GhidraHost/Sources/GhidraHost/TicketBook.swift#TicketBook.Request.Action */
@@ -192,8 +310,19 @@ export function ticketRequestBody(request: TicketRequest): Uint8Array {
       module: request.module,
       state: request.state,
       author: request.author,
+      remark:
+        request.remark === undefined
+          ? undefined
+          : {
+              severity: request.remark.severity,
+              text: request.remark.text,
+              function: request.remark.function,
+              address: request.remark.address,
+              revision: request.remark.revision,
+            },
       id: request.id,
       text: request.text,
+      status: request.status,
       revision: request.revision,
       note: request.note,
     })

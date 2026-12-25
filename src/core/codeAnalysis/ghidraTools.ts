@@ -1,4 +1,5 @@
 import { AgentArguments, AgentSchema } from "@/core/agent/agentArguments";
+import { AgentPage } from "@/core/agent/agentPage";
 import {
   type AgentAnswer,
   type AgentCall,
@@ -9,6 +10,7 @@ import {
   agentTool as checkedTool,
   EDIT,
   READ_ONLY,
+  VIEW,
 } from "@/core/agent/agentTool";
 import { isObject, type Json, utf8Length } from "@/core/agent/json";
 import {
@@ -16,12 +18,20 @@ import {
   GhidraCallCancelled,
   GhidraHostError,
 } from "@/core/codeAnalysis/ghidraBackend";
-import type {
-  GuidAddRequest,
-  IssueReport,
-  LibraryCandidate,
-  LibraryChange,
-  LibraryRequest,
+import {
+  type GuidAddRequest,
+  type IssueReport,
+  type LibraryCandidate,
+  type LibraryChange,
+  type LibraryRequest,
+  type NewRemark,
+  TICKET_SEVERITIES,
+  TICKET_STATUSES,
+  type TicketRequest,
+  type TicketSeverity,
+  type TicketStatus,
+  type TypeLibraryRequest,
+  type TypeProposalRequest,
 } from "@/core/codeAnalysis/ghidraRequests";
 import { GUID_KINDS, type GuidKind } from "@/core/codeAnalysis/guidRegistry";
 import { JSONNumber, readJSON } from "@/core/codeAnalysis/json";
@@ -215,9 +225,9 @@ export const GhidraTools = {
    * each answering the service in text.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.tools
-   * @upstream-differs without the board's tickets, the type proposals and the catalogue, which
-   * come with the rest of 10i; `ghidra_create` by `module` alone (`openTool`), until the app's own
-   * by a node takes its place (10j)
+   * @upstream-differs `ghidra_create` by `module` alone (`openTool`), until the app's own by a node
+   * takes its place (10j); "PC" where upstream's texts say "Mac" (`ghidra_issues`,
+   * `ghidra_type_vote`), the owner's decision of 2026-12-18
    */
   tools(backend: GhidraBackend): AgentTool[] {
     const built = (on: GhidraBackend): GhidraTool[] =>
@@ -234,7 +244,10 @@ export const GhidraTools = {
         GhidraTools.reportIssueTool(on),
         GhidraTools.issuesTool(on),
         GhidraTools.confirmIssueTool(on),
+        ...GhidraTools.ticketTools(on),
+        ...GhidraTools.typeProposalTools(on),
         GhidraTools.guidAddTool(on),
+        ...GhidraTools.catalogTools(on),
       ].map((tool) => GhidraTools.compacted(tool));
     return built(backend).map((tool, index) =>
       GhidraTools.agentTool({ ...tool, run: GhidraTools.inOneSession(backend, built, index) })
@@ -2676,7 +2689,7 @@ export const GhidraTools = {
       name: "ghidra_issues",
       title: "Read your reports and their answers",
       description:
-        "The reports this connection's token sent with `ghidra_report_issue` — on the app, every session of this Mac shares one — newest first, open and closed. Each has its `status` and its `history`, every step with who took it, when, a note and, for an install, the build: `new`, `investigating`, `waiting_for_data` (the maintainers need more from you: the note says what — send it with a new `ghidra_report_issue` naming this id), `fixing`, `testing`, `awaiting_go`, `awaiting_window`, `deployed`, `awaiting_confirmation`, `resolved`, `no_change`. An answered one carries `resolved`: who answered, when, and in `note` what was fixed and in which build, or why nothing changes and what to do instead. Read it before reporting a problem again: a problem already reported, or already answered, is not reported twice. At `awaiting_confirmation`, do what the answer says — call again on the fixed build, read the field the answer names — and say with `ghidra_issue_confirm` whether it works; tell the person.",
+        "The reports this connection's token sent with `ghidra_report_issue` — on the app, every session of this PC shares one — newest first, open and closed. Each has its `status` and its `history`, every step with who took it, when, a note and, for an install, the build: `new`, `investigating`, `waiting_for_data` (the maintainers need more from you: the note says what — send it with a new `ghidra_report_issue` naming this id), `fixing`, `testing`, `awaiting_go`, `awaiting_window`, `deployed`, `awaiting_confirmation`, `resolved`, `no_change`. An answered one carries `resolved`: who answered, when, and in `note` what was fixed and in which build, or why nothing changes and what to do instead. Read it before reporting a problem again: a problem already reported, or already answered, is not reported twice. At `awaiting_confirmation`, do what the answer says — call again on the fixed build, read the field the answer names — and say with `ghidra_issue_confirm` whether it works; tell the person.",
       inputSchema: AgentSchema.object(
         { limit: AgentSchema.integer("How many reports, newest first. Default 50, at most 200.") },
         []
@@ -2774,6 +2787,668 @@ export const GhidraTools = {
           dryRun: args.bool("dry_run", false) ? true : undefined,
         };
         return GhidraTools.answer(() => backend.addGuid(request, storeSignal(call.signal)));
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.ticketTools */
+  ticketTools(backend: GhidraBackend): GhidraTool[] {
+    return [
+      GhidraTools.ticketsTool(backend),
+      GhidraTools.remarkTool(backend),
+      GhidraTools.replyTool(backend),
+      GhidraTools.closeTicketTool(backend),
+    ];
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.ticketsTool */
+  ticketsTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_tickets",
+      title: "Read the review board",
+      description:
+        "The review board: one ticket per module, holding the remarks verifying agents made on its review, each with its author, severity (`wrong`, `misleading`, `cosmetic`), status (`open`, `answered`, `fixed`, `wont_fix`, `verified`) and thread of replies. With `module`, that module's ticket (`state: \"none\"` when it has none): each remark's id, severity, status, author, place and revision, its text cut at 200 characters, and `replies`, how many its thread has. Without, the tickets under `tickets`, newest activity first, each as its module, name, state, reviewer, `remarks` and `open_remarks` counts and, when closed, `closed` (at, by, note); paged by `limit` and `after`, with `total`. They are narrowed by `state` — `open` (a remark is still to be dealt with), `settled` (none is, not yet closed), `closed` — and by `author`, an agent's name: a reviewer reads `author` = its own name to find the remarks on its work, and `state: \"open\"` for what waits. A ticket's `reviewer` is the agent that took the module into work last. `verbose: true` gives the tickets whole: every remark's full text and thread.",
+      inputSchema: AgentSchema.object(
+        {
+          after: AgentSchema.string("The `next` of the page before."),
+          author: AgentSchema.string(
+            "Only tickets where this agent wrote, replied or is the reviewer."
+          ),
+          limit: {
+            description:
+              'The most items one page holds — a ceiling: a page stops sooner when the answer would pass the size bound, and says so with `truncated: "size"`. Default 50, at most 500.',
+            maximum: 500,
+            minimum: 1,
+            type: "integer",
+          },
+          module: GhidraTools.moduleProperty,
+          state: AgentSchema.choice(["open", "settled", "closed"], "Only tickets in this state."),
+          verbose: AgentSchema.boolean(
+            "The tickets whole: every remark's full text and its thread."
+          ),
+        },
+        []
+      ),
+      annotations: READ_ONLY,
+      run: async (call) => {
+        const args = call.arguments;
+        const module = args.optionalString("module");
+        const request: TicketRequest = {
+          action: module === undefined ? "list" : "read",
+          module,
+          state: args.optionalString("state"),
+          author: args.optionalString("author"),
+        };
+        const verbose = args.bool("verbose", false);
+        const answered = await GhidraTools.answer(() =>
+          backend.tickets(request, storeSignal(call.signal))
+        );
+        if (answered.kind !== "json") return answered;
+        return {
+          kind: "json",
+          value: GhidraTools.ticketsAnswer(answered.value, module !== undefined, verbose, args),
+        };
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.remarkTool */
+  remarkTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_ticket_remark",
+      title: "Write a remark on a module's review",
+      description:
+        "Writes a remark on the module's ticket — made if the module has none, opened again if it was closed: a closed module is open again until a verifier closes it once more. One remark per finding: what the review says, what the code does, where (`function`, `address`), and `severity`: `wrong` (the review says what the code does not do), `misleading` (true, but a reader gets a wrong idea), `cosmetic` (wording, a name's style). The remark is raised against the module's published revision unless `revision` names another. It stays open across revisions until a verifier marks it `verified`. Answers with the new remark and the ticket's state and counts; `ghidra_tickets` with `module` and `verbose: true` reads the whole ticket.",
+      inputSchema: AgentSchema.object(
+        {
+          address: AgentSchema.string("The address it is about, hex."),
+          agent: GhidraTools.agentProperty,
+          function: AgentSchema.string("The function it is in, by name or entry."),
+          module: GhidraTools.moduleProperty,
+          revision: AgentSchema.integer("The revision read, when not the last published."),
+          severity: AgentSchema.choice(["wrong", "misleading", "cosmetic"], "How much it matters."),
+          text: AgentSchema.string(
+            "The finding: what the review says, what the code does, what it should say."
+          ),
+        },
+        ["agent", "module", "severity", "text"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const args = call.arguments;
+        const severity = args.string("severity");
+        if (!(TICKET_SEVERITIES as readonly string[]).includes(severity)) {
+          throw new AgentToolError("`severity` is wrong, misleading or cosmetic.");
+        }
+        const remark: NewRemark = {
+          severity: severity as TicketSeverity,
+          text: args.string("text"),
+          function: args.optionalString("function"),
+          address: args.optionalString("address"),
+          revision: args.get("revision") === undefined ? undefined : args.integer("revision"),
+        };
+        const request: TicketRequest = {
+          action: "add",
+          agent: args.string("agent"),
+          module: args.string("module"),
+          remark,
+        };
+        return GhidraTools.answer(async () =>
+          GhidraTools.ticketWrite(await backend.tickets(request, storeSignal(call.signal)), {
+            last: true,
+          })
+        );
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.replyTool */
+  replyTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_ticket_reply",
+      title: "Reply to a remark",
+      description:
+        "Replies in a remark's thread and, with `status`, moves it on. The reviewer sets `answered` (a reply, the review unchanged — say why), `fixed` (with the `revision` the fix is published in) or `wont_fix` (say why). Another agent — not the one that took the module into work — sets `verified` after reading the fix or accepting the answer, or `open` when it is not right yet; the reviewer setting either is refused. A reply with no `status` is part of the conversation. Answers with that remark (its last reply) and the ticket's state and counts.",
+      inputSchema: AgentSchema.object(
+        {
+          agent: GhidraTools.agentProperty,
+          id: AgentSchema.string("The remark's `id`, as `ghidra_tickets` lists it."),
+          module: GhidraTools.moduleProperty,
+          revision: AgentSchema.integer("For `fixed`: the revision the fix is published in."),
+          status: AgentSchema.choice(
+            ["open", "answered", "fixed", "wont_fix", "verified"],
+            "The remark's new status."
+          ),
+          text: AgentSchema.string("The reply."),
+        },
+        ["agent", "module", "id"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const args = call.arguments;
+        let status: TicketStatus | undefined;
+        const text = args.optionalString("status");
+        if (text !== undefined) {
+          if (!(TICKET_STATUSES as readonly string[]).includes(text)) {
+            throw new AgentToolError(`\`status\` is one of: ${TICKET_STATUSES.join(", ")}.`);
+          }
+          status = text as TicketStatus;
+        }
+        const request: TicketRequest = {
+          action: "reply",
+          agent: args.string("agent"),
+          module: args.string("module"),
+          id: args.string("id"),
+          text: args.optionalString("text"),
+          status,
+          revision: args.get("revision") === undefined ? undefined : args.integer("revision"),
+        };
+        const id = args.string("id");
+        return GhidraTools.answer(async () =>
+          GhidraTools.ticketWrite(await backend.tickets(request, storeSignal(call.signal)), { id })
+        );
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.closeTicketTool */
+  closeTicketTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_ticket_close",
+      title: "Close a module's review",
+      description:
+        "Closes the module's ticket: its review is checked and stands. Refused while a remark is `open`, `answered` or `fixed` and not yet `verified`, naming them, and refused to the agent that took the module into work — another verifier closes it. A module with no remarks is closed with none: checked and found right. A later remark opens it again. Answers with the ticket's state, counts and closing.",
+      inputSchema: AgentSchema.object(
+        {
+          agent: GhidraTools.agentProperty,
+          module: GhidraTools.moduleProperty,
+          note: AgentSchema.string("What was checked, in a line."),
+        },
+        ["agent", "module"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const args = call.arguments;
+        const request: TicketRequest = {
+          action: "close",
+          agent: args.string("agent"),
+          module: args.string("module"),
+          note: args.optionalString("note"),
+        };
+        return GhidraTools.answer(async () =>
+          GhidraTools.ticketWrite(
+            await backend.tickets(request, storeSignal(call.signal)),
+            undefined
+          )
+        );
+      },
+    };
+  },
+
+  /**
+   * What `ghidra_tickets` answers. With a module, its ticket — each remark in a line unless
+   * `verbose`. Without, a page of the list: each ticket in a row (`ticketRow`) unless `verbose`, so
+   * the board stays readable when it holds many closed tickets with long threads.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.ticketsAnswer
+   */
+  ticketsAnswer(
+    value: GhidraValue,
+    module: boolean,
+    verbose: boolean,
+    args: AgentArguments
+  ): GhidraValue {
+    if (module) {
+      if (verbose) return value;
+      return GhidraTools.ticketSummary(value) ?? value;
+    }
+    if (!Array.isArray(value)) return value;
+    const rows = verbose ? value : value.map((ticket) => GhidraTools.ticketRow(ticket));
+    const limit = args.limit(50, 500);
+    const page = new AgentPage(
+      args,
+      AgentPage.fingerprint([
+        encodedGhidraValue(value),
+        args.optionalString("state"),
+        args.optionalString("author"),
+        verbose,
+      ]),
+      "The board changed since that page, or the question did; ask again without `after`."
+    );
+    const envelope: { [key: string]: GhidraValue } = { total: rows.length };
+    if (!verbose) {
+      envelope.read =
+        "ghidra_tickets with a module reads its remarks; verbose: true gives the tickets whole";
+    }
+    return page.answer<GhidraValue>(
+      envelope,
+      "tickets",
+      rows.slice(page.first, page.first + limit),
+      rows.length,
+      args.answerBound,
+      undefined,
+      (item) => utf8Length(encodedGhidraValue(item as GhidraValue))
+    );
+  },
+
+  /**
+   * One ticket of the list: who and where it stands, without its remarks.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.ticketRow
+   */
+  ticketRow(ticket: GhidraValue): GhidraValue {
+    if (!isRecord(ticket)) return ticket;
+    const row: { [key: string]: GhidraValue } = {};
+    for (const key of ["module", "name", "state", "reviewer", "open_remarks"]) {
+      const value = ticket[key];
+      if (value !== undefined) row[key] = value;
+    }
+    row.remarks = Array.isArray(ticket.remarks) ? ticket.remarks.length : 0;
+    const closed = ticket.closed;
+    if (isRecord(closed)) {
+      const kept: { [key: string]: GhidraValue } = {};
+      for (const [key, value] of Object.entries(closed)) {
+        if (["at", "by", "note", "forced"].includes(key)) kept[key] = value;
+      }
+      row.closed = kept;
+    }
+    return row;
+  },
+
+  /**
+   * What `ghidra_tickets` with `module` answers by default: the ticket's state and counts and
+   * every remark in a line — its text cut at 200 characters and its thread counted, not sent.
+   * `verbose` is the ticket whole. Undefined where upstream answers the data as it came: a ticket
+   * that is no object, or remarks that are not objects.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.ticketSummary
+   */
+  ticketSummary(value: GhidraValue): GhidraValue | undefined {
+    if (!isRecord(value)) return undefined;
+    const remarks = value.remarks;
+    if (!Array.isArray(remarks) || !remarks.every(isRecord)) return undefined;
+    return {
+      ...value,
+      remarks: remarks.map((remark) => {
+        const line: { [key: string]: GhidraValue } = {};
+        for (const key of [
+          "id",
+          "severity",
+          "status",
+          "author",
+          "function",
+          "address",
+          "revision",
+        ]) {
+          const kept = remark[key];
+          if (kept !== undefined) line[key] = kept;
+        }
+        const text = typeof remark.text === "string" ? remark.text : "";
+        line.text = characters(text).length > 200 ? `${prefixCharacters(text, 199)}…` : text;
+        line.replies = Array.isArray(remark.thread) ? remark.thread.length : 0;
+        return line;
+      }),
+      read: "ghidra_tickets with this module and verbose: true gives the full texts and the threads",
+    };
+  },
+
+  /**
+   * What a write on the board answers: the ticket's state and counts and the remark the call wrote
+   * or moved — not every remark's text, which a run of remarks would send again and again. The
+   * ticket itself is `ghidra_tickets` with `module`.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.ticketWrite
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.WrittenRemark
+   */
+  ticketWrite(
+    data: Uint8Array,
+    which: { readonly last: true } | { readonly id: string } | undefined
+  ): GhidraAnswer | Uint8Array {
+    const ticket = parsed(data);
+    if (!isRecord(ticket)) return data;
+    const remarks =
+      Array.isArray(ticket.remarks) && ticket.remarks.every(isRecord) ? ticket.remarks : [];
+    const answer: { [key: string]: GhidraValue } = { remarks: remarks.length };
+    for (const key of ["module", "name", "reviewer", "state", "open_remarks", "closed"]) {
+      const value = ticket[key];
+      if (value !== undefined) answer[key] = value;
+    }
+    const written =
+      which === undefined
+        ? undefined
+        : "last" in which
+          ? remarks.at(-1)
+          : remarks.find((remark) => remark.id === which.id);
+    if (written !== undefined) {
+      const remark: { [key: string]: GhidraValue } = { ...written };
+      const thread =
+        Array.isArray(remark.thread) && remark.thread.every(isRecord) ? remark.thread : [];
+      delete remark.thread;
+      const text = remark.text;
+      if (typeof text === "string" && characters(text).length > 240) {
+        remark.text = `${prefixCharacters(text, 239)}…`;
+      }
+      remark.replies = thread.length;
+      const last = thread.at(-1);
+      if (last !== undefined) remark.last_reply = last;
+      answer.remark = remark;
+    }
+    answer.read = "ghidra_tickets with this module and verbose: true reads the whole ticket";
+    return { kind: "json", value: answer };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+TypeProposals.swift#GhidraTools.typeProposalTools */
+  typeProposalTools(backend: GhidraBackend): GhidraTool[] {
+    return [
+      GhidraTools.typeProposalsTool(backend),
+      GhidraTools.typeProposeTool(backend),
+      GhidraTools.typeVoteTool(backend),
+      GhidraTools.typeLibraryTool(backend),
+    ];
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+TypeProposals.swift#GhidraTools.typeLibraryTool */
+  typeLibraryTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_type_library",
+      title: "Name a shared type's library",
+      description:
+        "A shared type belongs to one library, as a library function does: the specification or reference code (edk2, amd, intel), the firmware vendor (insyde, ami, phoenix, byosoft), the laptop maker, the ODM, the chip vendor (ite, nuvoton, ene, …), or board:<board> for what only one board's images share. With `bits` alone: the types of that shared archive — Ia32, X64, Nds32 or I8051 — that have no library yet (`without_library`). With `names` and `library`: their library named, as the archive's next version; the typedef and its structure go together, and a library named before is replaced and recorded. No module is taken. Name only a library the type's source or its uses show; a type you cannot place stays without one. A module's own new type gets its library from `ghidra_type`, beside its `c`.",
+      inputSchema: AgentSchema.object(
+        {
+          bits: AgentSchema.choice(
+            ["Ia32", "X64", "Nds32", "I8051"],
+            "The shared archive: Ia32, X64, Nds32 or I8051."
+          ),
+          library: AgentSchema.string("Their library."),
+          names: AgentSchema.strings("The types to name the library of."),
+          reason: AgentSchema.string("What shows it: a header, a GUID, the modules that use it."),
+        },
+        ["bits"]
+      ),
+      annotations: READ_ONLY,
+      run: async (call) => {
+        const args = call.arguments;
+        const names = args.strings("names");
+        const library = args.optionalString("library");
+        if ((names.length === 0) !== (library === undefined)) {
+          throw new AgentToolError(
+            "`names` and `library` go together; `bits` alone lists the types with no library."
+          );
+        }
+        const request: TypeLibraryRequest = {
+          bits: args.string("bits"),
+          names,
+          library,
+          reason: args.optionalString("reason"),
+        };
+        return GhidraTools.answer(() => backend.typeLibrary(request, storeSignal(call.signal)));
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+TypeProposals.swift#GhidraTools.typeProposalsTool */
+  typeProposalsTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_type_proposals",
+      title: "Read the shared-definition proposals",
+      description:
+        "Proposals to replace shared types and library registry entries, newest first. Each has the module that proposes; the types, each as the module defines it (`module_c`) and as the shared types hold it (`shared_c`), with the module that wrote the shared copy (`origins`); the registry entries by id (`entries`), each with every field the module's review changes, as the entry holds it (`held`) and as the module offers it (`offered`), and the module whose review the entry is (`held_by`); the author's `reason`, the votes, and its `state`: `open` (waiting, or held by an objection), `agreed` (2 agents other than the author agree and none objects: the module's next publish applies it), `applied`, `rejected` (by the person), `withdrawn`. Without `id`: the proposals narrowed by `state` and `module`, each with its types by name and its entries by id — the `fields` each changes and their size in `bytes` — but no texts. With `id`: that proposal, the types' C included, the entries as in the list. With `id` and `entry`: that entry's fields in full, `held` and `offered` — read each before you vote. A verifier reads `state: \"open\"` for what waits for its vote.",
+      inputSchema: AgentSchema.object(
+        {
+          entry: AgentSchema.string(
+            "With `id`: one registry entry's id, as the proposal lists it, for its fields in full."
+          ),
+          id: AgentSchema.string("One proposal's `id`."),
+          module: GhidraTools.moduleProperty,
+          state: AgentSchema.choice(
+            ["open", "agreed", "applied", "rejected", "withdrawn"],
+            "Only proposals in this state."
+          ),
+        },
+        []
+      ),
+      annotations: READ_ONLY,
+      run: async (call) => {
+        const args = call.arguments;
+        const id = args.optionalString("id");
+        const entry = args.optionalString("entry");
+        if (entry !== undefined && id === undefined) {
+          throw new AgentToolError("`entry` reads one entry of the proposal `id` names.");
+        }
+        const request: TypeProposalRequest = {
+          action: id === undefined ? "list" : "read",
+          module: args.optionalString("module"),
+          id,
+          state: args.optionalString("state"),
+          view: id === undefined ? "summary" : "proposal",
+          entry,
+        };
+        return GhidraTools.answer(() => backend.typeProposals(request, storeSignal(call.signal)));
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+TypeProposals.swift#GhidraTools.typeProposeTool */
+  typeProposeTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_type_propose",
+      title: "Propose replacing shared types or registry entries",
+      description:
+        "When this module's publish is refused because it would replace shared types or library registry entries (`library.conflicts`, or a link to an entry whose review differs), and the shared definitions are the wrong ones: proposes this module's as the shared ones — every type and every entry the publish would replace, in one proposal. Only the module's holder proposes, with the module in work. The proposal keeps each type as the module defines it now and as the shared types hold it, each entry's changed fields as the entry holds them and as this module offers them, and `reason` — the evidence: the instructions, offsets and callers that prove the module's layout and disprove the shared one. Other agents vote with `ghidra_type_vote`. Once 2 agents other than you agree and none objects, this module's next publish (`ghidra_publish`, `ghidra_done`) replaces them — the types as the shared types' next version, each entry as its next version with the reason and the voters in its history — provided the module still defines them as proposed and nobody changed the shared ones meanwhile; otherwise it is refused as before, and you propose again. With `c`, the proposal is a change of types this module took from the shared types instead — the way a taken type is changed, since its copy cannot be edited. The modules that wrote the replaced definitions, and every other module whose review uses them, then get a remark on their tickets. One live proposal per module, and per type: a refusal names the one in the way. The person can agree or reject any proposal in the server's console. With `change`, the proposal is a change of the registry itself instead, the only way one is made: `take_out` takes the entry `id` out of the registry (or only its `body`) — its functions are each module's own again; `restore` puts a taken-out `body` back, as `module`'s function where `module` holds it — under `name`, the name its function has now, when another entry took the old one since; `split` makes the `body` an entry of its own under `name`. `module` is where the review found it; no lease is needed. What the registry would refuse is refused before it is proposed. It is voted the same way, and the server applies it the moment it is agreed — no publish waits for it; one the registry no longer takes by then is closed as rejected, saying why. Answers with the proposal's `id` and `state`, its types by name, its entries by id and its `change`, as `ghidra_type_proposals` lists it. The whole rule is the review skill's \"Changing a shared type\".",
+      inputSchema: AgentSchema.object(
+        {
+          agent: GhidraTools.agentProperty,
+          body: AgentSchema.string(
+            "With `change`: one body key — the one taken out, restored or split off."
+          ),
+          c: AgentSchema.string(
+            "Instead of what a publish would replace: the C of types this module took from the shared types (`take_shared`), as they should be — EDK2's field names, a corrected layout. Checked like a `ghidra_type` definition and kept as the owner prints it, nothing written; agreed, this module's next publish makes it the shared types' next version."
+          ),
+          change: AgentSchema.choice(
+            ["take_out", "restore", "split"],
+            "A change of the registry itself, instead of this module's definitions."
+          ),
+          description: {
+            additionalProperties: { type: "string" },
+            description:
+              "What a type is and its source file, as it should read: one text for the one type `c` defines, or an object, type name to text, for several. A type whose description alone changes is named in the object and need not be in `c`; `c` may then be left out. This module's own copy shows an agreed description from its next publish after the one that applied it.",
+            type: ["string", "object"],
+          },
+          id: AgentSchema.string("With `change`: the entry, for `take_out` and `split`."),
+          module: GhidraTools.moduleProperty,
+          name: AgentSchema.string(
+            "With `split`: the new entry's name. With `restore`: the name the entry comes back under, when its old one is taken."
+          ),
+          reason: AgentSchema.string(
+            "Why the shared definitions are wrong and this module's right: the evidence, with addresses."
+          ),
+        },
+        ["agent", "module", "reason"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const args = call.arguments;
+        let change: LibraryChange | undefined;
+        const action = args.optionalString("change");
+        if (action !== undefined) {
+          if (!["take_out", "restore", "split"].includes(action)) {
+            throw new AgentToolError("`change` is take_out, restore or split.");
+          }
+          change = {
+            action: action as LibraryChange["action"],
+            id: args.optionalString("id"),
+            body: args.optionalString("body"),
+            name: args.optionalString("name"),
+          };
+        } else if (args.has("id") || args.has("body") || args.has("name")) {
+          throw new AgentToolError("`id`, `body` and `name` go with `change`.");
+        }
+        const c = args.optionalString("c");
+        if (c !== undefined && change !== undefined) {
+          throw new AgentToolError("`c` and `change` are two kinds of proposal: give one.");
+        }
+        let request: TypeProposalRequest = {
+          action: "propose",
+          agent: args.string("agent"),
+          module: args.string("module"),
+          reason: args.string("reason"),
+          view: "summary",
+          change,
+          c,
+        };
+        const said = args.get("description");
+        if (said !== undefined) {
+          if (isObject(said)) {
+            const texts: Record<string, string> = {};
+            for (const [name, value] of Object.entries(said)) {
+              if (typeof value !== "string") {
+                throw new AgentToolError(`\`description\` of ${name} is a text.`);
+              }
+              texts[name] = value;
+            }
+            if (Object.keys(texts).length === 0) {
+              throw new AgentToolError("`description` names no type.");
+            }
+            request = { ...request, descriptions: texts };
+          } else {
+            request = { ...request, description: args.string("description") };
+          }
+          if (change !== undefined) {
+            throw new AgentToolError("`description` goes with types, not with `change`.");
+          }
+        }
+        const sent = request;
+        return GhidraTools.answer(() => backend.typeProposals(sent, storeSignal(call.signal)));
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+TypeProposals.swift#GhidraTools.typeVoteTool */
+  typeVoteTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_type_vote",
+      title: "Vote on a shared-definition proposal",
+      description:
+        "Votes on a proposal to replace shared types or library registry entries (`ghidra_type_proposals`). Read both definitions and check the author's evidence against the code first — the module's instructions and those of the modules that use the shared type (`ghidra_type_uses`) or link to the entry (`library_registry`). `agree` when the module's layout is right; `object` with `text` saying what is wrong, with evidence: an objection holds the proposal until you vote again. Object only to wrong evidence, never to hold a proposal back; if the code does not settle it, do not vote. Every agent's vote counts the same, on the server or through ByteRipper on any PC; agents are told apart by `agent` alone, so vote under one name. Your later vote replaces your earlier one. The author does not vote. `withdraw` is the author's: it takes the proposal back. The whole rule is the review skill's \"Changing a shared type\". Answers with the proposal as `ghidra_type_proposals` lists it: its `state`, `agrees` and `objections`.",
+      inputSchema: AgentSchema.object(
+        {
+          agent: GhidraTools.agentProperty,
+          choice: AgentSchema.choice(
+            ["agree", "object", "withdraw"],
+            "Your vote, or the author's withdrawal."
+          ),
+          id: AgentSchema.string("The proposal's `id`."),
+          text: AgentSchema.string("Why: required to object; a note otherwise."),
+        },
+        ["agent", "id", "choice"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const args = call.arguments;
+        const choice = args.string("choice");
+        let request: TypeProposalRequest = {
+          action: "vote",
+          agent: args.string("agent"),
+          id: args.string("id"),
+          text: args.optionalString("text"),
+          view: "summary",
+        };
+        if (choice === "withdraw") {
+          request = { ...request, action: "withdraw" };
+        } else {
+          if (choice !== "agree" && choice !== "object") {
+            throw new AgentToolError("`choice` is agree, object or withdraw.");
+          }
+          request = { ...request, choice };
+        }
+        const sent = request;
+        return GhidraTools.answer(() => backend.typeProposals(sent, storeSignal(call.signal)));
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Catalog.swift#GhidraTools.catalogTools */
+  catalogTools(backend: GhidraBackend): GhidraTool[] {
+    return [GhidraTools.catalogTool(backend), GhidraTools.catalogLinkTool(backend)];
+  },
+
+  /**
+   * The call's arguments as JSON, as the catalogue's routes read them: what the agent gave, and
+   * nothing of the app's.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Catalog.swift#GhidraTools.arguments
+   */
+  arguments(call: AgentCall): Uint8Array {
+    return encodeUtf8(encodedGhidraValue(call.arguments.values as GhidraValue));
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Catalog.swift#GhidraTools.catalogTool */
+  catalogTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "code_catalog",
+      title: "Read the catalogue of reviewed firmware",
+      description:
+        "What firmware this server has reviewed, by board. With no argument: every board, each with its firmware and their modules' counts by readiness, and `unknown`, the count of published modules not yet tied to a board. A board's node is named by the board (`LA-L181P`), or by the board and a model (`LA-L181P (Acer Nitro 5)`) where the board's firmware differ between models. A firmware is named by its `version`, or, with none known, by `instance` (\"BIOS dump\", \"EC dump\", or \"Not identified\": a dump whose modules differ from the board's other firmware and that nothing named yet tells apart). `board` lists one board node's firmware with their modules; `firmware` one firmware's modules; `module` (a SHA-256, or a prefix only one module has) the firmware it stands under and the dumps it was made from; `unknown: true` the published modules with no board. Each module has its `readiness`: `mechanical` (Ghidra's analysis only), `partial` (a review begun) or `complete`. Give at most one of `board`, `firmware`, `module`, `unknown`. A list comes in pages: pass `next` back as `after` until it is null. It writes nothing.",
+      inputSchema: AgentSchema.object(
+        {
+          after: AgentSchema.string("The `next` of the page before."),
+          board: AgentSchema.string("A board node's `id`, as a list gave it."),
+          firmware: AgentSchema.string("A firmware's `id`, as a list gave it."),
+          limit: AgentSchema.integer("How many in a page: 1 to 200, default 50."),
+          module: AgentSchema.string("A module's SHA-256, or a prefix only one module has."),
+          unknown: AgentSchema.boolean("True: the published modules not yet tied to a board."),
+        },
+        []
+      ),
+      annotations: READ_ONLY,
+      run: async (call) => {
+        return GhidraTools.answer(() =>
+          backend.catalog(GhidraTools.arguments(call), storeSignal(call.signal))
+        );
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Catalog.swift#GhidraTools.catalogLinkTool */
+  catalogLinkTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "code_catalog_link",
+      title: "Name a module's board and firmware",
+      description:
+        "Names the board and firmware of the dump a module was made from, so the module stands in the catalogue under its board (`code_catalog`). Call it when `ghidra_create`'s `catalog` has a null `source.firmware` — the dump is not described — or carries `identify: true`. Give `module`, and `device`: `board` always, and `vendor`, `model`, `version`, `chip` where they are shown; or `firmware`, the id of a firmware already listed. `board` is required: where nothing names it, do not call — ask the person (a subagent says so in its report). With `identify: true` the dump's modules differ from the board's other firmware: name what tells it apart, its `version` (the BIOS version string; for an EC build, what the person gives: the date of the read, the BIOS version it came with, a label of theirs) or its `model`, or both. `word` says where it comes from: `dump` (the dump's own bytes: an SMBIOS/DMI product name, a board id, a version string; DMI names a model, seldom a board), `person` (the person said it in this session) or `context` (the session's context: a note the person wrote to the document, the person's words a brief passes on); a file's name and a sibling module are no evidence. `quote` is the evidence, at most 200 characters, with the node or address for `dump`. A dump the administrator described is corrected in the console (`described`); an agent's description is replaced only with `word: person`. `withdraw: true` with `firmware` takes that link away, only on the person's word. `dump` picks the module's source when it has several with no firmware known.",
+      inputSchema: AgentSchema.object(
+        {
+          device: AgentSchema.object(
+            {
+              board: AgentSchema.string(
+                "The board, as its maker names it (NM-D562, LA-L181P). Required."
+              ),
+              chip: AgentSchema.string("The chip, where it matters (IT8227E)."),
+              model: AgentSchema.string("The model as it is sold."),
+              vendor: AgentSchema.string("The maker (Lenovo, Acer)."),
+              version: AgentSchema.string("The firmware's version; none makes an instance."),
+            },
+            ["board"]
+          ),
+          dump: AgentSchema.string(
+            "Which source, by its dump's SHA-256; needed when several have no firmware."
+          ),
+          firmware: AgentSchema.string("A listed firmware's id; or give `device`."),
+          module: AgentSchema.string("The module's SHA-256, or a prefix only one module has."),
+          quote: AgentSchema.string("The evidence, at most 200 characters."),
+          withdraw: AgentSchema.boolean(
+            "True: the link to `firmware` is withdrawn, on the person's word."
+          ),
+          word: AgentSchema.string("`dump`, `person` or `context`."),
+        },
+        ["module", "word", "quote"]
+      ),
+      annotations: VIEW,
+      run: async (call) => {
+        return GhidraTools.answer(() =>
+          backend.catalogLink(GhidraTools.arguments(call), storeSignal(call.signal))
+        );
       },
     };
   },

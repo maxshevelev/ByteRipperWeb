@@ -813,3 +813,125 @@ test("the library, the reports and a GUID go as upstream's do, with nothing besi
     await server.close();
   }
 });
+
+// The board, the proposals and the catalogue (10i) through the real relay: each call goes once,
+// its body as upstream builds it — a remark signed by the `agent` the call names and nothing of
+// this PC, a type's C as the text it is (its `/` escaped, as Swift's encoder writes it), the catalogue's arguments as the agent gave them — and a
+// vote whose answer is lost is said to have an unknown outcome and is not sent again.
+test("the board, a proposal, a vote and a catalogue link go as upstream's do, with nothing beside their arguments", {
+  timeout: 30_000,
+}, async () => {
+  const asked = [];
+  const server = await localServer(async (request, response) => {
+    const body = await bodyOf(request);
+    asked.push([request.method, request.url, body, request.headers]);
+    if (request.url === "/ghidra/v1/tickets") {
+      return reply(
+        response,
+        200,
+        '{"module":"m","state":"open","open_remarks":1,"remarks":[{"id":"r1","text":"t","thread":[]}]}'
+      );
+    }
+    if (request.url === "/ghidra/v1/type-proposals") {
+      if (body.includes('"vote"')) {
+        request.socket.destroy();
+        return undefined;
+      }
+      return reply(response, 200, '{"id":"p1","state":"open"}');
+    }
+    if (request.url === "/ghidra/v1/catalog/link") return reply(response, 200, '{"linked":true}');
+    return reply(response, 404, '{"error":"no such route"}');
+  });
+  const { invoke, connect, close } = shell();
+  const agentClient = client();
+  const said = async (id, name, args) => {
+    agentClient.call(id, name, args);
+    const { result } = await agentClient.answer(id);
+    return [result.isError === true, result.content[0].text];
+  };
+  const c = 'typedef struct { UINT8 a; } X; /* {"not":"json"} */';
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    assert.deepEqual(
+      await said(1, "ghidra_ticket_remark", {
+        agent: "Verifier · bench",
+        module: MODULE,
+        severity: "wrong",
+        text: "t",
+      }),
+      [
+        false,
+        '{"module":"m","open_remarks":1,"read":"ghidra_tickets with this module and verbose: true reads the whole ticket","remark":{"id":"r1","replies":0,"text":"t"},"remarks":1,"state":"open"}',
+      ]
+    );
+    assert.deepEqual(
+      await said(2, "ghidra_type_propose", {
+        agent: "A",
+        module: MODULE,
+        reason: "r",
+        c,
+        description: "d",
+      }),
+      [false, '{"id":"p1","state":"open"}']
+    );
+    const [refused, words] = await said(3, "ghidra_type_vote", {
+      agent: "A",
+      id: "p1",
+      choice: "agree",
+    });
+    assert.equal(refused, true);
+    assert.match(
+      words,
+      /^the analysis server cannot be reached: .+ Whether the server carried the call out is not known: read what it holds before calling it again\.$/
+    );
+    assert.deepEqual(
+      await said(4, "code_catalog_link", {
+        module: MODULE,
+        word: "person",
+        quote: "q",
+        device: { board: "NM-D562" },
+      }),
+      [false, '{"linked":true}']
+    );
+    assert.deepEqual(
+      asked.map(([method, url, body]) => [method, url, body]),
+      [
+        [
+          "POST",
+          "/ghidra/v1/tickets",
+          `{"action":"add","agent":"Verifier · bench","module":"${MODULE}","remark":{"severity":"wrong","text":"t"}}`,
+        ],
+        [
+          "POST",
+          "/ghidra/v1/type-proposals",
+          `{"action":"propose","agent":"A","module":"${MODULE}","reason":"r","view":"summary","c":${JSON.stringify(c).replaceAll("/", "\\/")},"description":"d"}`,
+        ],
+        [
+          "POST",
+          "/ghidra/v1/type-proposals",
+          '{"action":"vote","agent":"A","id":"p1","choice":"agree","view":"summary"}',
+        ],
+        [
+          "POST",
+          "/ghidra/v1/catalog/link",
+          `{"device":{"board":"NM-D562"},"module":"${MODULE}","quote":"q","word":"person"}`,
+        ],
+      ]
+    );
+    for (const [, , body, headers] of asked) {
+      assert.equal(headers.authorization, `Bearer ${TOKEN}`);
+      assert.deepEqual(
+        Object.keys(headers).filter(
+          (name) => !["authorization", "content-length", "host", "connection"].includes(name)
+        ),
+        []
+      );
+      assert.equal(`${body}${JSON.stringify(headers)}`.includes(os.hostname()), false);
+    }
+  } finally {
+    await agentClient.end();
+    await close();
+    await server.close();
+  }
+});

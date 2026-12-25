@@ -45,6 +45,27 @@ const NOT_YET: readonly string[] = [
  */
 const NOT_THE_GOLDENS_YET: readonly string[] = ["ghidra_create"];
 
+/**
+ * The words the app says otherwise than upstream's golden, each where it says them and nowhere
+ * else: "PC" for upstream's "Mac", the owner's decision of 2026-12-18 (`Design/CODE_ANALYSIS_CLIENT.md`,
+ * "The owner's decisions") — the shell runs on Windows and Linux too.
+ */
+const PC_FOR_MAC: readonly (readonly [string, string, string])[] = [
+  ["ghidra_issues", "every session of this Mac shares one", "every session of this PC shares one"],
+  ["ghidra_type_vote", "through ByteRipper on any Mac;", "through ByteRipper on any PC;"],
+];
+
+/** `golden` as the app lists it: upstream's words, with `PC_FOR_MAC` in their places. */
+function asTheAppSaysIt(golden: { readonly name: string; readonly [key: string]: Json }) {
+  let text = JSON.stringify(golden);
+  for (const [name, upstream, ours] of PC_FOR_MAC) {
+    if (name !== golden.name) continue;
+    expect(text.split(upstream), `${name}: ${upstream}`).toHaveLength(2);
+    text = text.replace(upstream, ours);
+  }
+  return JSON.parse(text) as Json;
+}
+
 const everyName = [...FIXTURE.tools.map((tool) => tool.name), ...FIXTURE.notInGolden];
 
 /** A backend no call reaches: the list is read, nothing is run. */
@@ -73,7 +94,16 @@ describe("the code-analysis tools against upstream's list", () => {
       expect(FIXTURE.fromSource, tool.name).not.toContain(tool.name);
       if (NOT_THE_GOLDENS_YET.includes(tool.name)) continue;
       const golden = FIXTURE.tools.find((one) => one.name === tool.name);
-      expect(toolListing(tool), tool.name).toEqual(golden);
+      expect(golden, tool.name).toBeDefined();
+      if (golden === undefined) continue;
+      expect(toolListing(tool), tool.name).toEqual(asTheAppSaysIt(golden));
+    }
+  });
+
+  it('says "PC" for upstream\'s "Mac" in the tools it serves, and nowhere else does it differ', () => {
+    for (const [name] of PC_FOR_MAC) expect(served.map((tool) => tool.name)).toContain(name);
+    for (const tool of served) {
+      expect(JSON.stringify(toolListing(tool)), tool.name).not.toMatch(/\bMac\b/u);
     }
   });
 

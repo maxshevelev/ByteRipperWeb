@@ -458,7 +458,7 @@ describe("GhidraTools' reads", () => {
     ).toEqual({ kind: "text", text: "not json" });
   });
 
-  it("serves the reads, the writes, the library, the lease, the publish, the reports and the GUIDs in upstream's order, each compact by default", () => {
+  it("serves the reads, the writes, the library, the lease, the publish, the reports, the board, the proposals, the GUIDs and the catalogue in upstream's order, each compact by default", () => {
     const tools = GhidraTools.tools(recording(() => encodeUtf8("{}")).backend);
     expect(tools.map((one) => one.name)).toEqual([
       "ghidra_modules",
@@ -516,7 +516,17 @@ describe("GhidraTools' reads", () => {
       "ghidra_report_issue",
       "ghidra_issues",
       "ghidra_issue_confirm",
+      "ghidra_tickets",
+      "ghidra_ticket_remark",
+      "ghidra_ticket_reply",
+      "ghidra_ticket_close",
+      "ghidra_type_proposals",
+      "ghidra_type_propose",
+      "ghidra_type_vote",
+      "ghidra_type_library",
       "ghidra_guid_add",
+      "code_catalog",
+      "code_catalog_link",
     ]);
     for (const one of tools) {
       expect(JSON.stringify(one.inputSchema), one.name).toContain('"verbose"');
