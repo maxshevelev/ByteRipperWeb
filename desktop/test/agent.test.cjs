@@ -385,6 +385,97 @@ test("a call is run by the window holding its document, and logged by the servic
   }
 });
 
+// 10f: the service's own tools — the code-analysis client's — are listed and run with no window
+// open, never sent to a page; the pages' tools join them in one list, no name twice.
+test("the service's own tools run here with no window, and join the pages' in one list", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  process.env.BYTERIPPER_AGENT_SOCKET = where;
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  const own = {
+    name: "ghidra_modules",
+    description: "Lists modules.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnly: true, destructive: false, idempotent: true },
+    run: async () => {
+      // Built by another file: its refusal is known by its name.
+      const error = new Error("Connected to none.");
+      error.name = "AgentToolError";
+      throw error;
+    },
+  };
+  register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }), {
+    catalogue: { read: () => undefined, write: () => undefined },
+    ownTools: [own],
+  });
+  const page = fakePage(1);
+  const post = (sender, channel, ...args) => ipc.emit(channel, { sender }, ...args);
+  const sentCalls = [];
+  page.on("sent:agent:call", (call) => sentCalls.push(call.tool));
+  const list = async () =>
+    (
+      await throughRelay(
+        [INITIALIZE, INITIALIZED, { jsonrpc: "2.0", id: 2, method: "tools/list" }],
+        2
+      )
+    ).result.tools.map((one) => one.name);
+  try {
+    assert.deepEqual(await handlers.get("agent:enable")({ sender: page }, true), {
+      ok: true,
+      endpoint: where,
+    });
+    assert.deepEqual(await list(), ["ghidra_modules"], "listed before any window has described");
+    const called = await throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "ghidra_modules" } },
+      ],
+      3
+    );
+    assert.equal(called.result.isError, true);
+    assert.equal(called.result.content[0].text, "Connected to none.");
+
+    const described = (name) => ({
+      name,
+      description: `The page's ${name}.`,
+      inputSchema: { type: "object" },
+      annotations: { readOnly: true, destructive: false, idempotent: true },
+    });
+    post(page, "agent:catalogue", {
+      info: { name: "byteripper", version: "test" },
+      instructions: "Test.",
+      tools: [described("documents"), described("ghidra_modules")],
+    });
+    post(page, "agent:runner", { ids: ["d1"], focusedAt: 1 });
+    assert.deepEqual(await list(), ["documents", "ghidra_modules"]);
+    await throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "ghidra_modules" } },
+      ],
+      4
+    );
+    assert.deepEqual(sentCalls, [], "the service's own tool never travels to a page");
+    const log = await handlers.get("agent:log")({ sender: page });
+    assert.deepEqual(
+      log.log.map((one) => [one.tool, one.outcome.kind]),
+      [
+        ["ghidra_modules", "toolError"],
+        ["ghidra_modules", "toolError"],
+      ]
+    );
+    assert.deepEqual(Object.keys(log.toolStats), ["ghidra_modules"]);
+  } finally {
+    await handlers.get("agent:enable")({ sender: page }, false);
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 // A tab whose renderer crashed stays on its strip, blank, and can answer nothing: the call it was
 // running fails rather than waits for ever, and the next goes to a window that can answer.
 test("a call sent to a window whose page crashed fails, and the next goes elsewhere", async () => {

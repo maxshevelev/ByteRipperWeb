@@ -1121,6 +1121,10 @@ app.whenReady().then(() => {
     fromApp,
     () => void windows.quit()
   );
+  // The code-analysis client is the app's too (Design/CODE_ANALYSIS_CLIENT.md): one connection
+  // and one mirror for every window, the token kept here, never in a page. Made before the agent
+  // service, which runs the client's tools itself (10f).
+  const codeAnalysisShell = codeAnalysis.register(ipcMain, fromApp, app);
   // The agent service is the app's, and runs here, apart from every window and tab (the owner's
   // decision, 2026-12-09): a window turns it on, and it goes on whatever is closed. The tools the
   // pages last described are kept, so it answers before a window has come up.
@@ -1129,11 +1133,8 @@ app.whenReady().then(() => {
       read: () => JSON.parse(fs.readFileSync(agentCatalogueFile(), "utf8")),
       write: (value) => fs.writeFileSync(agentCatalogueFile(), JSON.stringify(value)),
     },
+    ownTools: codeAnalysisShell.agentTools(),
   });
-
-  // The code-analysis client is the app's too (Design/CODE_ANALYSIS_CLIENT.md): one connection
-  // and one mirror for every window, the token kept here, never in a page.
-  codeAnalysis.register(ipcMain, fromApp, app);
 
   // Files handed to the app (`handedFiles.cjs`): what came before the windows were up, and
   // what this launch's own command line names, open once the launch has made its windows.

@@ -13,6 +13,8 @@ import {
   type AgentToolAnnotations,
   AgentToolError,
   jsonAnswer,
+  refuseMalformedValues,
+  refuseUnknownArguments,
 } from "@/core/agent/agentTool";
 import { type AgentToolStats, addToStats } from "@/core/agent/agentToolCatalogue";
 import type { Json } from "@/core/agent/json";
@@ -598,14 +600,85 @@ export function documentsFrontToBack(answers: readonly (AgentAnswer | undefined)
 }
 
 /**
- * The service as the desktop shell's main process runs it: the host, its router, and the tools the
- * app's pages describe, each run by the router.
+ * A tool the service runs itself, in the main process: its run, with the checks every tool's way
+ * in meets — an argument the schema does not name, a value of the wrong form — and its refusals
+ * made the service's own. Such a tool may be built by another of the shell's files (the
+ * code-analysis client's, `desktop/agent/code-analysis-host.cjs`), whose copies of
+ * `AgentToolError` and `AgentCancelled` are other classes than this file's: one is known by its
+ * name, so the connection tells a refusal as the tool's words and a cancel as a cancel.
+ *
+ * @web-only upstream's tools and service are one program
+ */
+export function serviceTool(tool: AgentTool): AgentTool {
+  return {
+    ...describeTool(tool),
+    run: async (call) => {
+      refuseUnknownArguments(call.arguments, tool.name, tool.inputSchema);
+      refuseMalformedValues(call.arguments, tool.name, tool.inputSchema);
+      try {
+        return await tool.run(call);
+      } catch (error) {
+        throw serviceError(error);
+      }
+    },
+  };
+}
+
+/** `error` as this file's own `AgentToolError` or `AgentCancelled` when it is one by its name. */
+function serviceError(error: unknown): unknown {
+  if (error instanceof AgentToolError || error instanceof AgentCancelled) return error;
+  if (!(error instanceof Error)) return error;
+  if (error.name === "AgentCancelled") return new AgentCancelled();
+  if (error.name === "AgentToolError") return new AgentToolError(error.message);
+  return error;
+}
+
+/**
+ * The one list the service gives an agent: the tools the app's pages describe, in their order,
+ * each run in a window by the router — but one the service runs itself (`own`) in its place,
+ * never sent to a page — and then the service's own the pages do not name. No name twice: the
+ * first describing a name keeps it.
+ *
+ * @web-only upstream's catalogue is built in one process
+ */
+export function serviceTools(
+  described: readonly AgentToolDescriptor[],
+  own: readonly AgentTool[],
+  route: (tool: string, call: AgentCall) => Promise<AgentAnswer>
+): AgentTool[] {
+  const owned = new Map(own.map((tool) => [tool.name, tool]));
+  const named = new Set<string>();
+  const tools: AgentTool[] = [];
+  for (const tool of described) {
+    if (named.has(tool.name)) continue;
+    named.add(tool.name);
+    tools.push(
+      owned.get(tool.name) ?? {
+        ...describeTool(tool),
+        run: (call: AgentCall) => route(tool.name, call),
+      }
+    );
+  }
+  for (const tool of owned.values()) {
+    if (named.has(tool.name)) continue;
+    named.add(tool.name);
+    tools.push(tool);
+  }
+  return tools;
+}
+
+/**
+ * The service as the desktop shell's main process runs it: the host, its router, the tools the
+ * app's pages describe, each run by the router in a window, and the service's own (`own`), run
+ * here whatever window is open (`serviceTools`).
  *
  * @web-only the shell's; upstream's service and windows share one process
  */
 export function shellService(
   transport: RunnerTransport,
-  changed: (what: "status" | "log") => void
+  changed: (what: "status" | "log") => void,
+  own: readonly AgentTool[] = [],
+  info: AgentServerInfo = { name: "byteripper", version: "" }
 ): {
   readonly host: AgentHost;
   readonly router: AgentRouter;
@@ -613,14 +686,17 @@ export function shellService(
 } {
   const host = new AgentHost(changed);
   const router = new AgentRouter(transport);
+  const ownTools = own.map(serviceTool);
   const offer = (catalogue: AgentCatalogueOffer) =>
     host.serve({
       info: catalogue.info,
       instructions: catalogue.instructions,
-      tools: catalogue.tools.map((tool) => ({
-        ...describeTool(tool),
-        run: (call: AgentCall) => router.route(tool.name, call),
-      })),
+      tools: serviceTools(catalogue.tools, ownTools, (tool, call) => router.route(tool, call)),
     });
+  // The service's own tools answer before any page has described the others, a window open or
+  // not: the pages' list, with their words for how the tools go together, joins them when it comes.
+  if (ownTools.length > 0) {
+    host.serve({ info, instructions: "", tools: ownTools });
+  }
   return { host, router, offer };
 }

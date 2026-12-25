@@ -105,16 +105,15 @@ and every stage keeps the module map and `GAPS.md` current.
 What the agent's code and Ghidra tools are ported in (G143), each step one
 reviewable change. `src/state/agent/agentToolList.test.ts` holds the step's
 measure: the stage's tools from upstream's golden tool list
-(`ByteRipperTests/AgentToolList.json` at `3353d9c4`, copied to
-`src/state/agent/fixtures/upstreamCodeTools.json`) — 69 there, and three upstream
-added after the golden was last written (`607ade76`): `code_catalog`,
-`code_catalog_link`, `ghidra_type_library`. Every one the app serves is listed
-as the golden has it; every one it does not serve yet is named in the test's
-`NOT_YET`, which each step shortens. The golden's `ghidra_*` entries are older
-than their definitions at `3353d9c4` and are refreshed from the Swift source as
-each is ported. Upstream renewed its golden in `e0dcb3c4`, and stage 10 takes the
-agent's and the store's code at `e45f0c84`, which the server runs: each step
-takes its tools' entries from the golden there (`library_registry`'s already).
+(`ByteRipperTests/AgentToolList.json` at `28f560a1`, copied to
+`src/state/agent/fixtures/upstreamCodeTools.json`) — all 72 there, in its
+order. Every one the app serves is listed as the golden has it; every one it
+does not serve yet is named in the test's `NOT_YET`, which each step shortens.
+The golden was last written at `b363e4f7`, and the Ghidra tools' definitions
+changed after it (`ff2051dd`, `20207afe`, `b6b7037e`, `a8dd976b`): every entry
+not yet served is refreshed from the Swift source at `28f560a1` as it is
+ported. Stage 10 takes the agent's and the store's code at `28f560a1` from
+step 10f on (at `e45f0c84` before it, which the server runs).
 
 - [x] **10a-1** — `CodeReadings` without the code index: `code_modules` served;
   `code_query` built and tested on the artifact's lists (functions, instructions,
@@ -386,12 +385,41 @@ takes its tools' entries from the golden there (`library_registry`'s already).
     leaves both out when it cannot be known.
   - The machine's name goes nowhere in this step: upstream sends it with the
     review kit's prompt (10k).
-- [ ] **10f** — the agent service runs tools of its own in the main process.
-  With it, the list by the account's level (`ba786f45`, `SERVER_ACCOUNTS.md` §8,
-  upstream's rule with no code yet at `e45f0c84`): `hello`'s `agent_tools` —
-  `none`, `reading` or `review`, a word not known read as `none` — decides which
-  of the tools that need the server are listed, and a change sends
-  `list_changed`. Ported once upstream builds it.
+- [x] **10f** — the agent service runs tools of its own in the main process
+  (`shellService`'s `own`, `serviceTools`, `serviceTool` in
+  `src/core/agent/agentHost.ts`; the code-analysis client hands them over as
+  `agentTools()`, none until 10g). As upstream's one catalogue has it:
+  - **One list.** The pages' tools in their order, the service's own in the
+    place of one a page names too, then the rest of its own; no name twice.
+    The service's own are listed before any window has described the others,
+    and stay when a window describes them again.
+  - **Who runs a call.** The service's own run in the main process, a window
+    open or not, and never travel to a page. A client's cancel, the client
+    going, the switch turned off and the app's close end them as any call
+    (the connection's cancel signal).
+  - **The same limits.** The answer's bound (96 KiB), the schema's check —
+    an argument it does not name refused in upstream's words, a value of the
+    wrong form — before the tool runs; a refusal or a cancel made by the
+    code-analysis client's file (other classes than the service's) told by its
+    name. The statistics by the tool's name, the log as for every call:
+    arguments as given, never the answer; nothing secret is an argument.
+  - **The person's settings.** The agent turned off closes the endpoint for
+    these as for the others. Upstream's "allow edits" bears on the dump edits
+    alone (`AgentEditTools.isAllowed`); a Ghidra write is the server's, gated
+    by the token's rights, so here too.
+  - **The Agent tab** shows these calls as the others: the log and the
+    statistics are the service's.
+  - **The list does not change with the server** (`AgentGhidraTools`, 28f560a1:
+    "The list is fixed while the app runs, like every list here; which server
+    answers is decided at each call"): no `list_changed` when the server is
+    set, changed or removed. With no server named every `ghidra_` tool is
+    listed, and a call says so (10j).
+  - **Still open: the list by the account's level** (`ba786f45`,
+    `SERVER_ACCOUNTS.md` §8): `hello`'s `agent_tools` — `none`, `reading` or
+    `review`, a word not known read as `none` — decides which of the tools that
+    need the server are listed, and a change sends `list_changed`. Upstream has
+    built neither the server's word nor the app's part at `28f560a1`
+    ("Not built: `agent_tools` and the app's part"); ported once it does.
 - [ ] **10g** — `GhidraTools`: the definitions, the reads, the lease and the publish.
   The texts at `e45f0c84`: `ghidra_publish` and `ghidra_done` answer
   `publish_running` after 40 s and go on, the same call joining it, `kept` and
@@ -404,15 +432,41 @@ takes its tools' entries from the golden there (`library_registry`'s already).
   P17) is the server's, from the token: nothing the client sends. A take of a
   shared type gives the program's own the archive's content (`2c315f0c`), and one
   that cannot have its name back is refused as `set_aside` (`e45f0c84`).
+  The texts at `28f560a1` (the definitions and the golden from there,
+  `fixtures/upstreamCodeTools.json`): `ghidra_create` and `ghidra_modules` —
+  a write saved within ten seconds as a rule, `writes_lost` naming what an
+  owner killed outright lost, `ghidra_take` naming each (`b6b7037e`);
+  `ghidra_take` refused with `writes_lost` until the session that holds the
+  lease takes the module again, its answer's `writes_lost` listing each lost
+  write with its place, kind and holder (`b6b7037e`); a done refused after its
+  revision was stored names that revision (`GhidraHostError.storedRevision`,
+  `b6b7037e`); `ghidra_types`' `other_board` (`ff2051dd`); `ghidra_publish`
+  answers `types_came_along` (`PublishAnswer.typesCameAlong`) and keeps an
+  own type under a name the archive holds as another board's, `other_board
+  <board> <type>` (`ff2051dd`). The host's `take` became `takeForClient`
+  (`ff2051dd`): the server's side, nothing the client sends.
 - [ ] **10h** — `GhidraTools`: the writes. A new member of a held enum by
   `ghidra_equate` is refused with `taken_type` (`7902a310`): the server's
-  refusal, passed through.
+  refusal, passed through. At `28f560a1`: `ghidra_type`'s `came_along`, and a
+  type of another board, or made of one, refused as `other_board` with its board
+  and the way out (`ff2051dd`); `ghidra_sibling_transfer` leaves the computed
+  columns out, takes first the shared types a carried item names between two EC
+  modules of one board, a copy an earlier carry wrote giving way and one changed
+  since a conflict, and leaves another board's shared type behind as
+  `other_board` (`a8dd976b`, `ff2051dd`).
 - [ ] **10i** — `GhidraTools`: library, issues, tickets, type proposals, GUIDs,
   the catalogue (`code_catalog`, `code_catalog_link`). A new entry names what it
   calls by what it is, an address taken counting as a call (`a5ec14ab`): the
-  server's work, in answers the tools pass through.
+  server's work, in answers the tools pass through. At `28f560a1`:
+  `ghidra_type_propose`'s `description` is one text or an object of type name to
+  text, with or without `c`, refused with `change` and when it names no type or
+  one not a text (`20207afe`, `GhidraTools+TypeProposals.swift`).
 - [ ] **10j** — `AgentGhidraTools`, `ghidra_create` by node, and the catalogue
-  origin.
+  origin. Every `ghidra_` tool listed whatever the server, through 10f's own
+  tools; with no server named a call is refused in upstream's words ("Modules
+  are reviewed on an analysis server, and this Mac is connected to none: enter
+  the server's address and token in Settings ▸ Code Analysis." — the web's
+  machine word as its other texts have it).
 - [ ] **10k** — the review kit as prompts and resources.
 - [ ] **10l** — Settings ▸ Code Analysis's review agents' block, and the help's
   "A review by an agent".

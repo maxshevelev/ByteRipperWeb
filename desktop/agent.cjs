@@ -66,8 +66,15 @@ function checkedCatalogue(given) {
  *   told when it changes; the built one by default
  * @param options.catalogue reads and writes the tools the pages last described (`read()`,
  *   `write(value)`), so the service answers before any window has
+ * @param options.ownTools the tools the service runs itself, here, with no window: never sent to
+ *   a page (`serviceTools`)
  */
-function register(ipcMain, fromApp, app, { service = undefined, catalogue = undefined } = {}) {
+function register(
+  ipcMain,
+  fromApp,
+  app,
+  { service = undefined, catalogue = undefined, ownTools = [] } = {}
+) {
   let server;
   let address;
   let enabled = false;
@@ -112,7 +119,9 @@ function register(ipcMain, fromApp, app, { service = undefined, catalogue = unde
         if (page !== undefined && !page.isDestroyed()) page.send("agent:cancel", id);
       },
     },
-    changed
+    changed,
+    ownTools,
+    { name: "byteripper", version: String(app?.getVersion?.() ?? ""), title: "ByteRipper" }
   );
   try {
     const kept = checkedCatalogue(catalogue?.read());

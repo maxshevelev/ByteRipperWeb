@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AgentSchema } from "@/core/agent/agentArguments";
-import { AgentHost } from "@/core/agent/agentHost";
-import { type AgentTool, agentTool, jsonAnswer } from "@/core/agent/agentTool";
+import { AgentHost, APP_ANSWER_BOUND, describeTool, shellService } from "@/core/agent/agentHost";
+import { AgentCancelled, type AgentTool, agentTool, jsonAnswer } from "@/core/agent/agentTool";
 import { type Json, jsonText, parseJson } from "@/core/agent/json";
 import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 
@@ -99,5 +99,173 @@ describe("AgentHost.usageCalls", () => {
       { tool: "uefi_find", client: "other", calls: 1 },
     ]);
     expect(host.usageCalls()).toEqual([]);
+  });
+});
+
+describe("shellService's own tools", () => {
+  const routed: string[] = [];
+  const transport = {
+    call: (_runner: string, call: { tool: string }) => routed.push(call.tool),
+    cancel: () => undefined,
+  };
+  const described = (name: string) => ({
+    name,
+    description: `The page's ${name}.`,
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnly: true, destructive: false, idempotent: true },
+  });
+  const pages = (...names: string[]) => ({
+    info,
+    instructions: "The pages'.",
+    tools: names.map(described),
+  });
+  const callTool = (id: number, name: string, args: Json = {}): Json => ({
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name, arguments: args },
+  });
+
+  /** The service with `own`, one connection adopted, and what was written to it. */
+  function service(own: AgentTool[]) {
+    routed.length = 0;
+    const core = shellService(transport, () => undefined, own, info);
+    const written: Json[] = [];
+    core.host.adopt(1, (line) => written.push(parseJson(decodeUtf8(line).trimEnd())));
+    const say = (message: Json) => core.host.receive(1, encodeUtf8(`${jsonText(message)}\n`));
+    const answer = async (id: number) => {
+      for (let turn = 0; turn < 200; turn++) {
+        const found = written.find((one) => (one as { id?: number }).id === id);
+        if (found !== undefined)
+          return found as {
+            result: { content: { text: string }[]; isError?: boolean; tools: { name: string }[] };
+          };
+        await Promise.resolve();
+      }
+      throw new Error(`no answer to ${id}`);
+    };
+    say(initialize);
+    return { ...core, written, say, answer };
+  }
+
+  it("lists its own tools with no window open, and runs them here", async () => {
+    const { say, answer } = service([echo]);
+    say(listTools(1));
+    expect(toolNames(await answer(1))).toEqual(["echo"]);
+    say(callTool(2, "echo", { text: "here" }));
+    expect(JSON.parse((await answer(2)).result.content[0]?.text ?? "")).toEqual({ said: "here" });
+    expect(routed).toEqual([]);
+  });
+
+  it("gives one list: the pages' tools, then its own, no name twice", async () => {
+    const { offer, say, answer, written } = service([echo]);
+    offer(pages("documents", "echo", "documents", "read"));
+    expect(listChanged(written)).toHaveLength(1);
+    say(listTools(1));
+    expect(toolNames(await answer(1))).toEqual(["documents", "echo", "read"]);
+    // The service's own `echo` answers in the page's place, never sent to a window.
+    say(callTool(2, "echo", { text: "own" }));
+    expect(JSON.parse((await answer(2)).result.content[0]?.text ?? "")).toEqual({ said: "own" });
+    expect(routed).toEqual([]);
+  });
+
+  it("keeps its own tools when the pages describe theirs again, or none", async () => {
+    const { offer, say, answer } = service([echo]);
+    offer(pages("documents"));
+    offer(pages());
+    say(listTools(1));
+    expect(toolNames(await answer(1))).toEqual(["echo"]);
+  });
+
+  it("refuses an argument the schema does not name, and runs nothing", async () => {
+    let ran = 0;
+    const counted: AgentTool = {
+      ...describeTool(echo),
+      run: async () => {
+        ran += 1;
+        return jsonAnswer({});
+      },
+    };
+    const { say, answer } = service([counted]);
+    say(callTool(1, "echo", { text: "a", txet: "b" }));
+    const refused = (await answer(1)).result;
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toBe("`echo` takes no argument `txet`. It takes: text.");
+    expect(ran).toBe(0);
+  });
+
+  it("tells a refusal made by another file's AgentToolError as the tool's words", async () => {
+    const foreign: AgentTool = {
+      ...describeTool(echo),
+      run: async () => {
+        const error = new Error("Modules are reviewed on an analysis server.");
+        error.name = "AgentToolError";
+        throw error;
+      },
+    };
+    const { say, answer, host } = service([foreign]);
+    say(callTool(1, "echo", { text: "a" }));
+    const refused = (await answer(1)).result;
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toBe("Modules are reviewed on an analysis server.");
+    expect(host.logState().log.at(-1)?.outcome).toEqual({
+      kind: "toolError",
+      message: "Modules are reviewed on an analysis server.",
+    });
+  });
+
+  it("ends a call its client cancels, and logs it cancelled, by the tool's name", async () => {
+    let started = false;
+    const waits: AgentTool = {
+      ...describeTool(echo),
+      run: async (call) => {
+        started = true;
+        while (!call.signal.aborted) await Promise.resolve();
+        const error = new Error("The call was cancelled.");
+        error.name = "AgentCancelled";
+        throw error;
+      },
+    };
+    const { say, host, written } = service([waits]);
+    say(callTool(1, "echo", { text: "a" }));
+    for (let turn = 0; turn < 50 && !started; turn++) await Promise.resolve();
+    expect(started).toBe(true);
+    say({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 1 } });
+    for (let turn = 0; turn < 200; turn++) {
+      if (host.logState().log.at(-1)?.outcome.kind === "cancelled") break;
+      await Promise.resolve();
+    }
+    expect(host.logState().log.at(-1)?.outcome).toEqual({ kind: "cancelled" });
+    expect(Object.keys(host.logState().toolStats)).toEqual(["echo"]);
+    expect(written.some((one) => (one as { id?: number }).id === 1)).toBe(false);
+  });
+
+  it("ends a call when its client goes", async () => {
+    let ended = false;
+    const waits: AgentTool = {
+      ...describeTool(echo),
+      run: async (call) => {
+        while (!call.signal.aborted) await Promise.resolve();
+        ended = true;
+        throw new AgentCancelled();
+      },
+    };
+    const { say, host } = service([waits]);
+    say(callTool(1, "echo", { text: "a" }));
+    await Promise.resolve();
+    host.release(1);
+    for (let turn = 0; turn < 50 && !ended; turn++) await Promise.resolve();
+    expect(ended).toBe(true);
+  });
+
+  it("holds its answers to the service's bound", async () => {
+    const big: AgentTool = {
+      ...describeTool(echo),
+      run: async () => jsonAnswer({ text: "x".repeat(APP_ANSWER_BOUND + 1) }),
+    };
+    const { say, answer, host } = service([big]);
+    say(callTool(1, "echo", { text: "a" }));
+    expect((await answer(1)).result.isError).toBe(true);
+    expect(host.logState().log.at(-1)?.outcome).toEqual({ kind: "overBound" });
   });
 });

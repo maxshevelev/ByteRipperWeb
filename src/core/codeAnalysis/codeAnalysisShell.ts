@@ -1,3 +1,4 @@
+import type { AgentTool } from "@/core/agent/agentTool";
 import { agentIndexWords, RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
@@ -305,6 +306,14 @@ export interface CodeAnalysisShell {
   readonly ghidra: GhidraBackend;
   /** `text` without the user and password of an address, nor any token held: for the log. */
   redact(text: string): string;
+  /**
+   * The agent's tools the service runs here, in the main process, over `ghidra`: none until their
+   * step (`Design/CODE_ANALYSIS_CLIENT.md`, 10g–10j).
+   *
+   * @web-only the seam the service is handed them by: upstream's tools and service are one
+   * program, where the pages here run the other tools
+   */
+  agentTools(): readonly AgentTool[];
   subscribe(listener: CodeAnalysisShellListener): () => void;
   close(): void;
 }
@@ -1042,6 +1051,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     },
     ghidra,
     redact: (text) => location.redact(text),
+    agentTools: () => [],
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
