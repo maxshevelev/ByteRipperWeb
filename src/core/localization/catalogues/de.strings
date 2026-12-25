@@ -128,6 +128,7 @@
 "Already a favourite, as “%1$@”." = "Bereits als Favorit vorhanden, unter „%1$@“.";
 "Also the shortcut of %1$@. Only %2$@ responds to it." = "Auch %1$@ zugewiesen. Nur %2$@ reagiert darauf.";
 "Analyzing the ME firmware…" = "ME-Firmware wird analysiert…";
+"Append" = "Anhängen";
 "Apple ROM information" = "Apple-ROM-Informationen";
 "Append at End" = "Am Ende anhängen";
 "Append File…" = "Datei anhängen…";
@@ -677,6 +678,8 @@
 "It writes at 0x%1$@ inside a %2$@: the hash the firmware checks it against no longer matches." = "Geändert sind Bytes bei 0x%1$@ im Bereich „%2$@“: Der Hash, mit dem die Firmware ihn prüft, stimmt nicht mehr.";
 "Its bytes there are no longer the ones this part was opened from. Updating overwrites those changes with this part's bytes." = "Die Bytes dort sind nicht mehr die, aus denen dieses Fragment geöffnet wurde. Das Aktualisieren überschreibt jene Änderungen mit den Bytes dieses Fragments.";
 "JEDEC ID" = "JEDEC ID";
+"Join with unsaved changes?" = "Mit ungesicherten Änderungen zusammenfügen?";
+"Join “%1$@” to itself?" = "„%1$@“ mit sich selbst zusammenfügen?";
 "Keep" = "Behalten";
 "Keep All Mine" = "Alle lokalen behalten";
 "Keep All Theirs" = "Alle aus der Bibliothek behalten";
@@ -1033,6 +1036,7 @@
 "There is nothing to open here." = "Hier gibt es nichts zu öffnen.";
 "These files will be replaced:" = "Diese Dateien werden ersetzt:";
 "This cannot be put back" = "Das lässt sich nicht zurückschreiben";
+"This doubles the content: the same bytes twice, one copy after the other." = "Das verdoppelt den Inhalt: dieselben Bytes zweimal, eine Kopie nach der anderen.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another folder." = "Dieser Dump hat ein Segment aus %1$@, und ein Schreiben dorthin würde die Datei ersetzen, gegen die dieses Segment gemessen wird. Wählen Sie einen anderen Ordner.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another name." = "Dieser Dump hat ein Segment aus %1$@, und ein Schreiben dorthin würde die Datei ersetzen, gegen die dieses Segment gemessen wird. Wählen Sie einen anderen Namen.";
 "This dump has segments that came from %1$@, and writing there would replace the files those segments are measured against. Choose another folder." = "Dieser Dump hat Segmente aus %1$@, und ein Schreiben dorthin würde die Dateien ersetzen, gegen die diese Segmente gemessen werden. Wählen Sie einen anderen Ordner.";
@@ -1098,6 +1102,7 @@
 "“%1$@” cannot be written in %2$@." = "„%1$@“ lässt sich in %2$@ nicht schreiben.";
 "“%1$@” changed" = "„%1$@“ hat sich geändert";
 "“%1$@” has changed in %2$@" = "„%1$@“ hat sich in %2$@ geändert";
+"“%1$@” has unsaved changes. They will be included in the joined image; the file on disk keeps its saved bytes." = "„%1$@“ hat ungesicherte Änderungen. Sie werden in das zusammengefügte Image übernommen; die Datei auf dem Volume behält ihre gesicherten Bytes.";
 "“%1$@” is a segment's source" = "„%1$@“ ist die Quelle eines Segments";
 "“%1$@” is no longer open, so there is nothing to put “%2$@” back into." = "„%1$@“ ist nicht mehr geöffnet, es gibt also nichts, wohin „%2$@“ zurückkönnte.";
 "“%1$@” is not hex — use pairs like DE AD BE EF." = "„%1$@“ ist kein Hex — verwenden Sie Paare wie DE AD BE EF.";

@@ -606,6 +606,8 @@ async function paneSnapshot(
           file: await keptStamp(stampOf(file, slot, handles), kept, file, keeper),
         },
     ...(!pane.untitled && kept !== undefined ? { kept } : {}),
+    // Written either way: a record without it is one from before it, read by the joins it keeps.
+    ...(pane.untitled ? {} : { joined: pane.joined === true }),
     ...(undo === undefined ? {} : { undo }),
     ...(segments === undefined ? {} : { segments }),
     selectionStart: start,

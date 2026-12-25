@@ -5,6 +5,7 @@ import { DocumentOrigin } from "@/state/documentOrigin";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { openLinkedPart } from "@/state/openLinkedPart";
 import { takeOpensTopLevelRows } from "@/state/opensTopLevelRows";
+import { WORKSPACE_SURFACE } from "@/state/paneId";
 import {
   partsLinkedTo,
   strandingCloseButton,
@@ -12,12 +13,14 @@ import {
   updateInParent,
   updateInParentItem,
 } from "@/state/partUpdate";
+import { resultsFor, searchedPane, searchStore } from "@/state/searchStore";
 import { releaseSession } from "@/state/sessions/pageSessions";
 import { openGivenPart } from "@/state/testing/givenParts";
 import { sessionOn, toolController } from "@/state/toolController";
 import { bringPane } from "@/state/workspace/paneTransfer";
 import {
   closePart,
+  foldParts,
   openEmptyInPane,
   type PartId,
   paneState,
@@ -342,6 +345,32 @@ describe("a part opened with a tool on", () => {
 
     expect(sessionOn(toolController.getSnapshot(), part).activeIdentifier).toBeUndefined();
     expect(takeOpensTopLevelRows(part)).toBe(false);
+  });
+});
+
+describe("a panel let go on a pane of its own tab", () => {
+  /**
+   * The pane gets the tab's own view, not the one the dock built for the panel, which goes with
+   * the panel: the panel is no longer in the dock, the pane is the tab's active one, and the
+   * tab's Find and its results panel act on it rather than on the part it was.
+   *
+   * @upstream ByteRipperTests/FragmentPanelTests.swift#FragmentPanelTests.testAPanelLetGoOnItsOwnTabGetsTheTabsView
+   */
+  it("is the tab's pane, and its results are the tab's", async () => {
+    await fileInA();
+    const part = await partOfA(0x10, 0x30);
+    const document = paneState(part)?.document;
+    foldParts();
+
+    await bringPane(undefined, part, "b", false);
+
+    const state = workspaceStore.getSnapshot();
+    expect(state.parts).toEqual({});
+    expect(state.dock.panels).toEqual([]);
+    expect(paneState("b")?.document.size).toBe(document?.size);
+    expect(state.activePane).toBe("b");
+    expect(searchedPane(WORKSPACE_SURFACE)).toBe("b");
+    expect(resultsFor(searchStore.getSnapshot(), part).resultsShown).toBe(false);
   });
 });
 

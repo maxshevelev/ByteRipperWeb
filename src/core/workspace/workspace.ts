@@ -133,6 +133,13 @@ export interface PaneState {
    * what is written down
    */
   readonly undo?: PaneUndoState | undefined;
+  /**
+   * An image a join made, never saved: no file on disk holds it, though the record names the
+   * file it reads as. Nothing in a record written before it, read as "a join is kept with it".
+   *
+   * @web-only see {@link KeptJoin.wasJoined}
+   */
+  readonly joined?: boolean | undefined;
 }
 
 /**
@@ -302,6 +309,15 @@ export interface KeptJoin {
    * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.KeptJoin.readOnly
    */
   readonly readOnly: boolean;
+  /**
+   * Whether the document was already an image an earlier join made, never saved since: undoing
+   * this join leaves it one. Nothing in a record written before it, read as "an earlier join is
+   * kept with it".
+   *
+   * @web-only the mark a join leaves is the pane's here (`PaneState.joined`), where upstream's
+   *   document is untitled after it
+   */
+  readonly wasJoined?: boolean | undefined;
 }
 
 /**

@@ -41,8 +41,9 @@ import { openFileAtPath } from "@/state/fileReopen";
 import { noteFirmwareOperations } from "@/state/firmwareStore";
 import { forgetReopeningInBrowser } from "@/state/forgetReopening";
 import { startHelpAddress } from "@/state/helpAddress";
+import { askBeforeJoin, type JoinDonor } from "@/state/joinQuestions";
 import { forgetPartMinimap, noteMinimapEdit, watchForMinimap } from "@/state/minimapStore";
-import { noteCaretIfOnScreen, recordJump } from "@/state/navigationStore";
+import { focusDump, noteCaretIfOnScreen, recordJump } from "@/state/navigationStore";
 import {
   type OpenPanePlacement,
   type OpenPlan,
@@ -167,11 +168,13 @@ import { AlertDialog } from "@/ui/dialogs/AlertDialog";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
 import { ConfirmHost } from "@/ui/dialogs/ConfirmHost";
 import { CutDialog } from "@/ui/dialogs/CutDialog";
+import { keyboardToDump } from "@/ui/dialogs/Dialog";
 import { FillDialog } from "@/ui/dialogs/FillDialog";
 import { GoToDialog } from "@/ui/dialogs/GoToDialog";
 import { OperationDialog } from "@/ui/dialogs/OperationDialog";
 import { SegmentsDialog } from "@/ui/dialogs/SegmentsDialog";
 import { SelectBlockDialog } from "@/ui/dialogs/SelectBlockDialog";
+import { selectBlockIn } from "@/ui/dialogs/selectBlockCommand";
 import {
   dragCarriesPane,
   fragmentDropOutcome,
@@ -195,6 +198,7 @@ import {
 } from "@/ui/drag/PaneDropBands";
 import { SingleFileDrop } from "@/ui/drag/SingleFileDrop";
 import { FragmentPanels } from "@/ui/fragments/FragmentPanels";
+import { releaseKeyboardFromPanels } from "@/ui/fragments/FragmentPanelView";
 import { usePartLink } from "@/ui/fragments/usePartLink";
 import { MinimapPanel } from "@/ui/minimap/MinimapPanel";
 import { NoteFormDialog } from "@/ui/notes/NoteFormDialog";
@@ -208,6 +212,7 @@ import { ContextMenuHost, openContextMenu } from "@/ui/shell/ContextMenu";
 import { desktopBridge } from "@/ui/shell/desktopMenu";
 import { EmptyState } from "@/ui/shell/EmptyState";
 import { windowTitle } from "@/ui/shell/emptyWindow";
+import { foldOnEscape } from "@/ui/shell/escapeFold";
 import { ignoredFilesAlert } from "@/ui/shell/ignoredFiles";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 import { animateSplit, clampFraction, PaneDivider } from "@/ui/shell/PaneDivider";
@@ -1033,7 +1038,12 @@ export function AppShell() {
   }, [nameA, nameB, bookmarkCount, projectName]);
   const projectQuestion = useStore(projectQuestionStore).ask;
   /** Go To, and which half of it the keyboard starts in. */
-  const [goTo, setGoTo] = useState<"offset" | "bookmarks" | undefined>(undefined);
+  // Go To is asked for in a pane, and goes there: a panel that comes up over the form is not what
+  // it was asked about.
+  // @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.presentGoToForm
+  const [goTo, setGoTo] = useState<
+    { readonly focus: "offset" | "bookmarks"; readonly pane: PaneId } | undefined
+  >(undefined);
   /** The pane and address a Select Block was asked for from, or nothing. */
   const [selectBlock, setSelectBlock] = useState<
     { pane: PaneId; start: number | undefined } | undefined
@@ -1262,6 +1272,11 @@ export function AppShell() {
       return true;
     };
     if (take()) return;
+    // Folded with no dump to take the keyboard — a tab with no file — the panel still loses it:
+    // the panel folding into its pill is on the page until it is gone, and would go on taking
+    // the keys meant for the tab.
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.takeKeyboardBack
+    if (raised === undefined) releaseKeyboardFromPanels();
     // A new panel arrives once the one it replaces has folded away, so its dump is not on
     // the page yet: the keyboard goes to it when it is, and not after something else moved.
     const watch = new MutationObserver(() => {
@@ -1275,28 +1290,9 @@ export function AppShell() {
     };
   }, [raised]);
 
-  /**
-   * Escape folds the panel that is up.
-   *
-   * Escape means "let me see what is behind this", so it folds the panel into
-   * its pill rather than closing it: nothing is lost, and the pill is right
-   * there to bring it back.
-   *
-   * On the bubble phase, and never over an event something else has already
-   * answered — a rename field, an open menu, a dialog, the find bar's own
-   * pattern field. That is upstream's responder chain written out: there the
-   * key reaches the window only after the view it was pressed in has declined
-   * it.
-   *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.cancelOperation
-   */
+  // Escape folds the panel that is up, unless something else has the key (`foldOnEscape`).
   useEffect(() => {
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (workspaceStore.getSnapshot().dock.expanded === undefined) return;
-      event.preventDefault();
-      foldParts();
-    };
+    const onEscape = (event: KeyboardEvent) => foldOnEscape(event);
     window.addEventListener("keydown", onEscape);
     return () => window.removeEventListener("keydown", onEscape);
   }, []);
@@ -1412,12 +1408,11 @@ export function AppShell() {
    * @upstream ByteRipperApp/Window/SurfaceHost+GoTo.swift#SurfaceHost.goTo
    * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.goToFormPresenter
    */
-  const doGoTo = useCallback((offset: number) => {
-    // An address means the document in front. In one of the workspace's own
-    // panes it is shown in both, the way difference navigation shows one: the
-    // offset is the same row of both files. A part has no pane beside it, and
-    // the dump behind the panel is not what was asked about.
-    const target = paneInFront();
+  const doGoTo = useCallback((offset: number, target: PaneId) => {
+    // An address means the document the form was opened in. In one of the
+    // workspace's own panes it is shown in both, the way difference navigation
+    // shows one: the offset is the same row of both files. A part has no pane
+    // beside it, and the dump behind the panel is not what was asked about.
     // The place the jump leaves is a way back (§10.6).
     // @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.recordJump
     recordJump(target);
@@ -1430,6 +1425,9 @@ export function AppShell() {
     } else {
       setReveal({ [target]: { offset, token: ++revealToken.current } });
     }
+    // The row is where the person is looking, and the keyboard goes with it.
+    // @upstream ByteRipperApp/Window/SurfaceHost+GoTo.swift#SurfaceHost.goTo
+    keyboardToDump(target);
   }, []);
 
   /**
@@ -1836,20 +1834,26 @@ export function AppShell() {
    * @upstream ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.joinFile
    * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.appendFileInPane
    * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.insertFileAtStartInPane
-   * @upstream-differs upstream asks before a self-join and before a join into a dirty pane; the web
-   * joins without asking, as its menu's Append File… already does
    */
   const joinInto = useCallback(
     async (
-      pane: SlotId,
+      pane: PaneId,
       position: JoinPosition,
+      donor: JoinDonor,
       source: ByteStorage,
       sourceName: string,
       sourceFile?: OpenedFile | undefined
     ) => {
+      // Asked before anything else: whether the join was meant at all, then what it does to the
+      // edits not yet saved.
+      if (!(await askBeforeJoin(pane, position, donor))) return;
       try {
         await joinIntoPane({ pane, source, sourceName, position, sourceFile });
         revealSeam(pane);
+        // A panel's pane is not one of the tab's two: it keeps the keyboard, and the tab's active
+        // pane stays what it was.
+        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activate
+        if (!isSlot(pane)) focusDump(pane);
       } catch (error) {
         if (error instanceof JoinEmpty) {
           reportAlert(
@@ -1887,7 +1891,9 @@ export function AppShell() {
    * source pane may be edited afterwards
    */
   const paneJoinInto = useCallback(
-    async (pane: SlotId, position: JoinPosition, source: PaneState) => {
+    async (pane: SlotId, position: JoinPosition, from: SlotId) => {
+      const source = paneState(from);
+      if (source === undefined) return;
       let sourceFile: OpenedFile | undefined;
       if (OpfsScratchStore.isAvailable()) {
         try {
@@ -1903,7 +1909,14 @@ export function AppShell() {
           // bytes it never had: the join still copies, and goes on without a link.
         }
       }
-      await joinInto(pane, position, source.document.storage, source.name, sourceFile);
+      await joinInto(
+        pane,
+        position,
+        { kind: "pane", pane: from },
+        source.document.storage,
+        source.name,
+        sourceFile
+      );
     },
     [joinInto]
   );
@@ -1919,7 +1932,7 @@ export function AppShell() {
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.insertFileAtStart
    */
   const doJoin = useCallback(
-    async (pane: SlotId, position: JoinPosition) => {
+    async (pane: PaneId, position: JoinPosition) => {
       try {
         const [picked] = await openFiles({
           multiple: false,
@@ -1929,6 +1942,7 @@ export function AppShell() {
         await joinInto(
           pane,
           position,
+          { kind: "file", file: picked },
           new FileBackedStorage(picked.source, new ChunkCache()),
           picked.name,
           picked
@@ -2066,6 +2080,7 @@ export function AppShell() {
         await joinInto(
           target,
           outcome.at,
+          { kind: "carried" },
           new FileBackedStorage(taken.content, new ChunkCache()),
           taken.name,
           {
@@ -2210,12 +2225,9 @@ export function AppShell() {
           // the pair moves together.
           swapPanes();
           return;
-        case "join": {
-          const source = panes[dragging];
-          if (source === undefined) return;
-          void paneJoinInto(target, outcome.at, source);
+        case "join":
+          void paneJoinInto(target, outcome.at, dragging);
           return;
-        }
         case "duplicate": {
           const occupant = panes[target];
           // Replacing an occupied pane throws away whatever is unsaved in it,
@@ -2315,6 +2327,7 @@ export function AppShell() {
         void joinInto(
           target,
           band === "insertAtStart" ? "start" : "end",
+          { kind: "file", file: first },
           new FileBackedStorage(first.source, new ChunkCache()),
           first.name,
           first
@@ -2343,6 +2356,7 @@ export function AppShell() {
         void joinInto(
           target,
           band === "insertAtStart" ? "start" : "end",
+          { kind: "file", file: first },
           new FileBackedStorage(first.source, new ChunkCache()),
           first.name,
           first
@@ -2600,8 +2614,8 @@ export function AppShell() {
         panePeer() === undefined
           ? undefined
           : inDesktopShell()
-            ? (slot: SlotId) => paneToNewWindow({ from: undefined, slot, copy: false })
-            : (slot: SlotId) => paneToNewTab(slot),
+            ? (pane: PaneId) => paneToNewWindow({ from: undefined, slot: pane, copy: false })
+            : (pane: PaneId) => paneToNewTab(pane),
       onClose: (pane) => void closeWithWarning(pane),
       onFill: () => setFillOpen(true),
       onDeleteBytes: doDeleteBytes,
@@ -3052,8 +3066,8 @@ export function AppShell() {
           // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
           if (slot !== undefined) setSelectBlock({ pane: inFront, start: undefined });
         }}
-        onGoTo={() => setGoTo("offset")}
-        onBookmarks={() => setGoTo("bookmarks")}
+        onGoTo={() => setGoTo({ focus: "offset", pane: paneInFront() })}
+        onBookmarks={() => setGoTo({ focus: "bookmarks", pane: paneInFront() })}
         // Joining a donor file into a pane is a pane's command: a panel has one
         // pane and none beside it.
         onJoin={(position) => void doJoin(activePane, position)}
@@ -3223,11 +3237,11 @@ export function AppShell() {
 
       <GoToDialog
         open={goTo !== undefined}
-        pane={front}
-        fileSize={paneIn(state, front)?.document.size ?? 0}
-        document={paneIn(state, front)?.document}
-        focus={goTo ?? "offset"}
-        onGo={doGoTo}
+        pane={goTo?.pane ?? front}
+        fileSize={paneIn(state, goTo?.pane ?? front)?.document.size ?? 0}
+        document={paneIn(state, goTo?.pane ?? front)?.document}
+        focus={goTo?.focus ?? "offset"}
+        onGo={(offset) => doGoTo(offset, goTo?.pane ?? front)}
         onClose={() => setGoTo(undefined)}
       />
       <FillDialog
@@ -3240,15 +3254,9 @@ export function AppShell() {
         open={selectBlock !== undefined}
         fileSize={paneIn(state, selectBlock?.pane ?? front)?.document.size ?? 0}
         presetStart={selectBlock?.start}
-        onSelect={(start, end) => {
-          const pane = selectBlock?.pane ?? front;
-          recordJump(pane);
-          void paneIn(state, pane)?.typing.setSelection(start, end);
-          // The block is shown by scrolling to its start, not by moving the
-          // caret there — a caret move would collapse the selection just made.
-          // @upstream ByteRipperApp/Hex/HexView.swift#HexView.revealOffsetCentered
-          revealIn(pane, start, false);
-        }}
+        onSelect={(start, end) =>
+          void selectBlockIn(selectBlock?.pane ?? front, start, end, revealIn)
+        }
         onClose={() => setSelectBlock(undefined)}
       />
       <TransientNotice />

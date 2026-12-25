@@ -60,10 +60,7 @@
     "ByteRipperApp/Window/SurfaceHost+Alerts.swift#AlertRecord": "n/a — a test seam: upstream's tests read the last alert from the tab; the web's tests read the alert store",
     "ByteRipperApp/Window/SurfaceHost+Alerts.swift#AlertRecord.message": "n/a — a test seam: upstream's tests read the last alert from the tab; the web's tests read the alert store",
     "ByteRipperApp/Window/SurfaceHost+Alerts.swift#AlertRecord.outcome": "n/a — a test seam: upstream's tests read the last alert from the tab; the web's tests read the alert store",
-    "ByteRipperApp/Window/SurfaceHost+Alerts.swift#AlertRecord.title": "n/a — a test seam: upstream's tests read the last alert from the tab; the web's tests read the alert store",
-    "ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.confirmSelfJoin": "later — the questions before a join: “Join “%1$@” to itself?” and “Join with unsaved changes?”, as upstream asks them; ported in P2b (G155)",
-    "ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.confirmJoinToItself": "later — the questions before a join: “Join “%1$@” to itself?” and “Join with unsaved changes?”, as upstream asks them; ported in P2b (G155)",
-    "ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.confirmJoinWithUnsavedChanges": "later — the questions before a join: “Join “%1$@” to itself?” and “Join with unsaved changes?”, as upstream asks them; ported in P2b (G155)"
+    "ByteRipperApp/Window/SurfaceHost+Alerts.swift#AlertRecord.title": "n/a — a test seam: upstream's tests read the last alert from the tab; the web's tests read the alert store"
   },
   "files": {
     "ByteRipperApp/Window/SurfaceHost.swift": "src/state/workspaceStore.ts",

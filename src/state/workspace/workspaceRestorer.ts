@@ -105,6 +105,7 @@ import {
   paneState,
   raisePart,
   reportAlert,
+  restoreJoined,
   restoreJoinMarks,
   setActivePane,
   setPaneCode,
@@ -538,7 +539,10 @@ export async function restoreFrom(
         try {
           if (view === undefined) throw new Error("No pane to lay it on.");
           await keeper.apply(view, kept);
-          await adoptKept(slot, kept, one.file.name, true, keeper, record);
+          const joins = await adoptKept(slot, kept, one.file.name, true, keeper, record);
+          // An image a join made comes back as one, whether or not the files it was joined from
+          // are found again; a record from before the mark was written says it by its joins.
+          if (saved.joined ?? joins > 0) restoreJoined(slot);
         } catch {
           issues.push({ kind: "keptUnreadable", name: one.file.path ?? one.file.name });
         } finally {
@@ -1094,9 +1098,9 @@ async function adoptKept(
   dirty: boolean,
   keeper: KeptContentClient | undefined,
   record: WorkspaceRecord
-): Promise<void> {
+): Promise<number> {
   const document = paneState(pane)?.document;
-  if (document === undefined || keeper === undefined) return;
+  if (document === undefined || keeper === undefined) return 0;
   const { joins, undoneJoins } = await keeper.adopt(document, content, name, dirty);
   if (joins.length > 0 || undoneJoins.length > 0) {
     const files = async (kept: readonly KeptJoin[]) => {
@@ -1115,6 +1119,7 @@ async function adoptKept(
     restoreJoinMarks(pane, await files(joins), await files(undoneJoins));
   }
   await keptContentLaid(pane);
+  return joins.length;
 }
 
 const parsed = <T>(text: string | undefined): T | undefined => {

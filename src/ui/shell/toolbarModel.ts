@@ -196,12 +196,16 @@ export function paneLayoutOffer(layout: PaneLayout): {
 }
 
 export interface ToolbarContext {
-  /** A file is open in the active pane. */
+  /** A file is open in the pane in front: the part of the panel that is up, or the active pane. */
   readonly activeOpen: boolean;
   /** Both panes are open. */
   readonly comparison: boolean;
-  /** A file is open in either pane: the window is not the empty one. */
-  readonly windowOpen: boolean;
+  /**
+   * The surface in front may show a map: not a code screen, which is functions and code.
+   *
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.minimapAllowed
+   */
+  readonly minimapAllowed: boolean;
   /** Where difference navigation has somewhere to go from the caret. */
   readonly navigation: { readonly previousDifference: boolean; readonly nextDifference: boolean };
   /** Whether Back and Forward have somewhere to go (§10.6). */
@@ -212,10 +216,12 @@ export interface ToolbarContext {
  * Whether an item can act. The document commands and Tools need a dump in the
  * active pane; the arrows need a change in their direction; the arrangement
  * needs two panes; the word size is a view setting, live on an empty window, and
- * the minimap is not — with no file open there is no map to draw, and the toggle
- * has nothing to switch.
+ * the minimap is not — with no file in front there is no map to draw, and the
+ * toggle has nothing to switch. A panel up over a window with no file has its
+ * own map, which the toggle shows and hides.
  *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateToolbarItem
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateToolbarItem
  * @upstream ByteRipperApp/App/MainWindowController.swift#ControlToolbarItem
  * @upstream ByteRipperApp/App/MainWindowController.swift#ControlToolbarItem.validate
  */
@@ -242,7 +248,7 @@ export function toolbarItemEnabled(
     case "paneLayout":
       return context.comparison;
     case "toggleMinimap":
-      return context.windowOpen;
+      return context.activeOpen && context.minimapAllowed;
     default:
       return true;
   }

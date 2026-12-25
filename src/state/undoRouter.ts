@@ -1,4 +1,4 @@
-import { isSlot, type PaneId, paneState, syncJoinAttachment } from "@/state/workspaceStore";
+import { type PaneId, paneState, syncJoinAttachment } from "@/state/workspaceStore";
 
 /**
  * Which of a pane's histories `Cmd/Ctrl+Z` takes back is the session's to decide
@@ -109,9 +109,8 @@ async function undoStep(pane: PaneId, batch: boolean): Promise<boolean> {
   if (slot?.document.canUndo !== true) return false;
   await slot.typing.undo(batch);
   // A join is one of those steps, and taking it back gives the pane its file and its name back
-  // with it (§22.2). Only a slot can have been joined: a part is opened over a file, never out of
-  // two.
-  if (isSlot(pane)) syncJoinAttachment(pane);
+  // with it (§22.2) — a slot's or a part's alike.
+  syncJoinAttachment(pane);
   return true;
 }
 
@@ -135,6 +134,6 @@ async function redoStep(pane: PaneId): Promise<boolean> {
   if (slot?.document.canRedo !== true) return false;
   await slot.typing.redo();
   // Redoing a join detaches the pane from its file again (§22.2).
-  if (isSlot(pane)) syncJoinAttachment(pane);
+  syncJoinAttachment(pane);
   return true;
 }

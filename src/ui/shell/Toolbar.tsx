@@ -93,7 +93,7 @@ import {
 import { TOOLS } from "@/tools/registry";
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
 import { activateTool } from "@/ui/shell/activateTool";
-import { pasteFromClipboard } from "@/ui/shell/clipboardCommands";
+import { pasteFromClipboard, selectAllOfPane } from "@/ui/shell/clipboardCommands";
 import { codeServerToolbarState } from "@/ui/shell/codeServerIndicator";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
 import { desktopBridge, publishNativeMenu, publishNativeMenuState } from "@/ui/shell/desktopMenu";
@@ -619,7 +619,7 @@ export function Toolbar({
       onSelect: () => {
         if (selectAllInTextField()) return;
         if (notesUp) selectAnnotations(orderedAnnotations().map((one) => one.id));
-        else void active?.typing.selectAll();
+        else void selectAllOfPane(front);
       },
     },
     { kind: "separator" },
@@ -824,10 +824,12 @@ export function Toolbar({
       // help: menu.view.minimap
       label: minimap.visible ? L("Hide Minimap") : L("Show Minimap"),
       ...bound(MenuCommandID.minimap),
-      // No file open, no map to show: the empty window's panel is hidden and
+      // No file in front, no map to show: the empty window's panel is hidden and
       // the item has nothing to switch. Nor over a code screen, which has no map.
+      // A panel up over a window with no file has a map of its own, which this
+      // shows and hides.
       // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.minimapAllowed
-      disabled: (state.panes.a === undefined && state.panes.b === undefined) || codeScreenInFront(),
+      disabled: active === undefined || codeScreenInFront(),
       onSelect: () => toggleMinimap(),
     },
     { kind: "separator" },
@@ -953,7 +955,7 @@ export function Toolbar({
   const context: ToolbarContext = {
     activeOpen: active !== undefined,
     comparison: bothOpen,
-    windowOpen: state.panes.a !== undefined || state.panes.b !== undefined,
+    minimapAllowed: !codeScreenInFront(),
     navigation,
     history,
   };

@@ -18,8 +18,7 @@
     "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.handles": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built",
     "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.init": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built",
     "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pane": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built",
-    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateMenuItem": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built",
-    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateToolbarItem": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built"
+    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateMenuItem": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built"
   },
   "files": {
     "ByteRipperApp/Window/SurfaceCommands.swift": "src/ui/shell/AppShell.tsx"

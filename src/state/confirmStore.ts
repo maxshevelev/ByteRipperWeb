@@ -75,3 +75,35 @@ export function replacing(name: string, by: string): ConfirmQuestion {
     destructive: true,
   };
 }
+
+/**
+ * The question before a document is joined to itself — a file dropped on the pane that already
+ * holds it, or a pane dropped on its own bands alike: it is the same act and deserves the same
+ * words. `verb` is the join's, Insert or Append.
+ *
+ * @upstream ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.confirmJoinToItself
+ */
+export function joiningItself(name: string, verb: string): ConfirmQuestion {
+  return {
+    title: L("Join “%1$@” to itself?", name),
+    message: L("This doubles the content: the same bytes twice, one copy after the other."),
+    confirmLabel: verb,
+  };
+}
+
+/**
+ * The question before a join into a pane with unsaved edits (§22.2): they go into the joined image,
+ * and the file on disk keeps its saved bytes.
+ *
+ * @upstream ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.confirmJoinWithUnsavedChanges
+ */
+export function joiningWithUnsavedChanges(name: string, verb: string): ConfirmQuestion {
+  return {
+    title: L("Join with unsaved changes?"),
+    message: L(
+      "“%1$@” has unsaved changes. They will be included in the joined image; the file on disk keeps its saved bytes.",
+      name
+    ),
+    confirmLabel: verb,
+  };
+}

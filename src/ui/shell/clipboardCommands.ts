@@ -1,5 +1,6 @@
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { readPastedBytes } from "@/platform/clipboard/byteClipboard";
+import { focusDump } from "@/state/navigationStore";
 import type { PaneId } from "@/state/paneId";
 import { isTextEntry } from "@/state/textFocusStore";
 import { paneInFront, paneState } from "@/state/workspaceStore";
@@ -19,6 +20,19 @@ export async function pasteFromClipboard(pane: PaneId, insert: boolean): Promise
   const bytes = await readPastedBytes();
   if (bytes === undefined || bytes.length === 0) return;
   await paneState(pane)?.typing.pasteBytes(bytes, insert);
+}
+
+/**
+ * Edit ▸ Select All with the dump in front: every byte of `pane` — the pane in front, the part of
+ * the panel that is up — and the keyboard to that pane, not to the dump behind a panel.
+ *
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectAll
+ */
+export async function selectAllOfPane(pane: PaneId): Promise<void> {
+  const slot = paneState(pane);
+  if (slot === undefined) return;
+  await slot.typing.selectAll();
+  focusDump(pane);
 }
 
 /**

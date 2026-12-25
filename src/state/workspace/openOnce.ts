@@ -6,7 +6,7 @@ import {
   thisWindow as panesHere,
   type TakenPane,
 } from "@/state/workspace/paneTransfer";
-import { paneState, setActivePane } from "@/state/workspaceStore";
+import { type PaneState, paneState, setActivePane } from "@/state/workspaceStore";
 
 /**
  * A file is open in one place in the app at a time (`Design/DESKTOP_WINDOWS.md`, D4), across the
@@ -158,17 +158,29 @@ export const openOnceHooks: {
   ask: ((name: string) => Promise<OpenElsewhereChoice>) | undefined;
 } = { ask: undefined };
 
+/**
+ * Whether `pane` holds `file`: the file it was opened from, by its path or its handle. A document
+ * with no file behind it — an untitled one, a joined image — holds none.
+ *
+ * @upstream ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.location
+ * @upstream-differs a path or a handle names the file, where upstream compares its inode and volume
+ */
+export async function holdsFile(
+  pane: Pick<PaneState, "untitled" | "file"> | undefined,
+  file: FileRef
+): Promise<boolean> {
+  if (pane === undefined || pane.untitled) return false;
+  if (file.path !== undefined && pane.file.path === file.path) return true;
+  const handle = pane.file.handle;
+  if (file.handle === undefined || handle === undefined) return false;
+  return handle.isSameEntry(file.handle).catch(() => false);
+}
+
 /** This window's own panes, as the other windows ask about them. */
 const thisWindow: OpenOnceWindow = {
   async holding(file) {
     for (const slot of PANE_IDS) {
-      const pane = paneState(slot);
-      if (pane === undefined || pane.untitled) continue;
-      if (file.path !== undefined && pane.file.path === file.path) return slot;
-      const handle = pane.file.handle;
-      if (file.handle !== undefined && handle !== undefined) {
-        if (await handle.isSameEntry(file.handle).catch(() => false)) return slot;
-      }
+      if (await holdsFile(paneState(slot), file)) return slot;
     }
     return undefined;
   },

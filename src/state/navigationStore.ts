@@ -486,8 +486,13 @@ function go(place: NavigationPlace): void {
   changed();
 }
 
-/** The dump is found in the document: a pane says which one it is (`data-pane`). */
-function focusDump(pane: PaneId): void {
+/**
+ * Gives `pane`'s dump the keyboard. The dump is found in the document: a pane says which one it is
+ * (`data-pane`).
+ *
+ * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.focusHexView
+ */
+export function focusDump(pane: PaneId): void {
   if (typeof document === "undefined") return;
   const dump = document.querySelector(`.hex-pane[data-pane="${pane}"] .hex-scroller`);
   if (dump instanceof HTMLElement) dump.focus();

@@ -101,7 +101,8 @@ export function revertItem(pane: PaneState | undefined): {
   if (pane === undefined) return { title: L("Revert to Saved"), enabled: false };
   const dirty = pane.document.isDirty;
   if (canRevertToOriginal(pane)) return { title: L("Revert to Original"), enabled: dirty };
-  return { title: L("Revert to Saved"), enabled: dirty && !pane.untitled };
+  // Nothing on disk to revert an untitled document to, nor an image a join made.
+  return { title: L("Revert to Saved"), enabled: dirty && !pane.untitled && pane.joined !== true };
 }
 
 /** What the shell can do, handed in so this module holds no state of its own. */
@@ -119,7 +120,7 @@ export interface PaneMenuActions {
    * a browser whose tabs share the session host; nothing where they do not, and the menu leaves
    * the item out.
    */
-  readonly onOpenInNewWindow?: ((pane: SlotId) => void) | undefined;
+  readonly onOpenInNewWindow?: ((pane: PaneId) => void) | undefined;
   /** Closes a pane, or a part with the panel it is in. */
   readonly onClose: (pane: PaneId) => void;
   readonly onFill: (pane: PaneId) => void;
@@ -133,8 +134,8 @@ export interface PaneMenuActions {
   readonly onSegments: (pane: PaneId) => void;
   /** Opens the segments form with this piece's name field focused (§21.4). */
   readonly onEditSegment: (pane: PaneId, pieceIndex: number) => void;
-  /** Append File… / Insert File at Start… (§22). */
-  readonly onJoin: (pane: SlotId, position: "start" | "end") => void;
+  /** Append File… / Insert File at Start… (§22), into this pane: a slot's or a part's. */
+  readonly onJoin: (pane: PaneId, position: "start" | "end") => void;
   /** A problem: a title and a message, in the window's own alert. */
   readonly onProblem: (title: string, message: string) => void;
   /** Something that happened and needs no answer, in the pane's own line. */
@@ -144,17 +145,16 @@ export interface PaneMenuActions {
 /**
  * The header's File menu, for a pane of either kind.
  *
- * Upstream hands a fragment panel's header this very menu — `view.paneMenu =
- * makePaneMenu(for: pane)` — because there a panel *is* a pane, one of a list
- * the window keeps. Here the workspace has two named slots and a part is not
- * one of them, so the items that mean a slot — opening a file into it, joining
- * one on, duplicating it into the pane beside it, swapping the two — are left
- * out over a part rather than pointed somewhere arbitrary. What stays is what
- * belongs to the document: the saves, the name, and closing it.
+ * A fragment panel's header gets this very menu: a panel is a pane. What acts
+ * on the pane alone acts on a part as on a file — the saves, the name, the
+ * joins, a tab of its own, closing it. New File, Open… and Duplicate are about
+ * the tab's own two panes, which a part is not one of, so over a part they are
+ * there and refused, and refuse themselves if sent all the same: they would
+ * put a document into a pane of the tab, the file behind the panel.
  *
  * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.makePaneMenu
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.validateMenuItem
  * @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
- * @upstream-differs the slot-only items are dropped for a part, the workspace having named slots rather than a list of panes
  */
 export function paneFileMenu(
   state: WorkspaceState,
@@ -173,20 +173,22 @@ export function paneFileMenu(
   const dirty = slot.document.isDirty;
   const bothOpen = state.panes.a !== undefined && state.panes.b !== undefined;
   const revert = revertItem(slot);
-  // A part has no file behind it: nothing to open one into, and no pane beside
-  // it to be duplicated into or swapped with.
+  // A part is not one of the tab's two panes: nothing is opened into it, and it
+  // has no pane beside it to be duplicated into or swapped with.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateMenuItem
   const inSlot = isSlot(pane) ? pane : undefined;
-
-  /** The items only a slot has, built where there is one to name. */
-  const ofSlot = (make: (slot: SlotId) => (MenuEntry | undefined)[]): (MenuEntry | undefined)[] =>
-    inSlot === undefined ? [] : make(inSlot);
+  /** One of the tab's commands about its own panes: refused over a part, and refusing it. */
+  const ofTab = (act: (slot: SlotId) => void) => ({
+    disabled: inSlot === undefined,
+    onSelect: () => {
+      if (inSlot !== undefined) act(inSlot);
+    },
+  });
 
   return [
-    ...ofSlot((slot) => [
-      { label: L("New File"), onSelect: actions.onNew },
-      { label: L("Open…"), onSelect: () => actions.onOpen(slot) },
-      { kind: "separator" },
-    ]),
+    { label: L("New File"), ...ofTab(() => actions.onNew()) },
+    { label: L("Open…"), ...ofTab((slot) => actions.onOpen(slot)) },
+    { kind: "separator" },
     {
       label: verb === "Save" ? L("Save") : L("Download"),
       disabled: !dirty && savesInPlace,
@@ -210,25 +212,27 @@ export function paneFileMenu(
     { kind: "separator" },
     // The join twins (§22.1). Insert is grouped with the edit commands above;
     // Append sits with it, both acting on THIS pane rather than the active one.
-    ...ofSlot((slot) => [
-      { label: L("Insert File at Start…"), onSelect: () => actions.onJoin(slot, "start") },
-      { label: L("Append File…"), onSelect: () => actions.onJoin(slot, "end") },
-      { kind: "separator" },
-      { label: L("Duplicate"), onSelect: () => actions.onDuplicate(slot) },
-      // The same subject as Duplicate, pointing the other way: the document itself goes out to a
-      // window of its own, leaving the comparison behind as a single file — so only in one.
-      // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openPaneInNewTab
-      ...(actions.onOpenInNewWindow === undefined
-        ? []
-        : [
-            {
-              label: L("Open in New Tab"),
-              disabled: !bothOpen,
-              onSelect: () => actions.onOpenInNewWindow?.(slot),
-            },
-          ]),
-      { kind: "separator" },
-    ]),
+    // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.insertFileAtStartInPane
+    // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.appendFileInPane
+    { label: L("Insert File at Start…"), onSelect: () => actions.onJoin(pane, "start") },
+    { label: L("Append File…"), onSelect: () => actions.onJoin(pane, "end") },
+    { kind: "separator" },
+    { label: L("Duplicate"), ...ofTab((slot) => actions.onDuplicate(slot)) },
+    // The same subject as Duplicate, pointing the other way: the document itself goes out to a
+    // window of its own — a panel always can, a pane of the tab leaving the comparison behind as
+    // a single file, so only in one.
+    // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openPaneInNewTab
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canMoveToNewTab
+    ...(actions.onOpenInNewWindow === undefined
+      ? []
+      : [
+          {
+            label: L("Open in New Tab"),
+            disabled: inSlot !== undefined && !bothOpen,
+            onSelect: () => actions.onOpenInNewWindow?.(pane),
+          },
+        ]),
+    { kind: "separator" },
     // A part's way home, beside the saves: putting the bytes back where they
     // came from is the other thing a reader does with a part, and for a part
     // taken out to be edited it is the *only* one that matters.
@@ -242,9 +246,10 @@ export function paneFileMenu(
     // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.copyPaneFileName
     { label: L("Copy File Name"), onSelect: () => void copyText(slot.name) },
     { label: L("Close"), onSelect: () => actions.onClose(pane) },
-    ...ofSlot(() =>
-      bothOpen ? [{ kind: "separator" }, { label: L("Swap Panes"), onSelect: swapPanes }] : []
-    ),
+    // Swap is the comparison's: over a part, which covers the tab's panes, it is refused.
+    ...(bothOpen
+      ? [{ kind: "separator" as const }, { label: L("Swap Panes"), ...ofTab(() => swapPanes()) }]
+      : []),
   ];
 }
 

@@ -63,7 +63,6 @@
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.bounceFindIndicator": "n/a — the web edition's find indicator is a flat yellow plate with an outline: no lift, bounce or shadow (GAPS.md G9)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.onMatchesChanged": "n/a — views subscribe to the search store",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.init": "n/a — AppKit view plumbing",
-    "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.focusHexView": "n/a — focus is the grid element's own",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.layout": "n/a — CSS lays it out",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.onHeaderChanged": "n/a — the header re-renders with its props",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.renameFieldForTesting": "n/a — a test seam",

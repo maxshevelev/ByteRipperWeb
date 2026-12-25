@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { HelpLink } from "@/core/help/helpIds";
+import { focusDump } from "@/state/navigationStore";
+import type { PaneId } from "@/state/paneId";
+import { frontPane, workspaceStore } from "@/state/workspaceStore";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { CloseButton } from "@/ui/shell/CloseButton";
 import { desktopBridge } from "@/ui/shell/desktopMenu";
@@ -65,11 +68,95 @@ export interface DialogProps {
 let dialogsUp = 0;
 function dialogOpened(): void {
   dialogsUp += 1;
-  if (dialogsUp === 1) desktopBridge()?.setModal?.(true);
+  if (dialogsUp === 1) {
+    keyboardBefore = lastHolder;
+    desktopBridge()?.setModal?.(true);
+  }
 }
 function dialogClosed(): void {
   dialogsUp = Math.max(0, dialogsUp - 1);
   if (dialogsUp === 0) desktopBridge()?.setModal?.(false);
+}
+
+/**
+ * Whether one of the page's dialogs is up: a key pressed under it is the dialog's, as a key
+ * pressed under a sheet is the sheet's.
+ */
+export function aDialogIsUp(): boolean {
+  return dialogsUp > 0;
+}
+
+/**
+ * What last had the keyboard outside a menu and a dialog — a dump, a tool's tree, a list — and
+ * what had it when the first dialog came up: a dialog chosen from a menu is opened from what had
+ * the keyboard before the menu did.
+ */
+let lastHolder: HTMLElement | undefined;
+let keyboardBefore: HTMLElement | undefined;
+/** The dump a command asked to have the keyboard once its dialog has gone (`keyboardToDump`). */
+let dumpAsked: PaneId | undefined;
+
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "focusin",
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.closest("dialog, [role=menu], .menu-popup") !== null) return;
+      lastHolder = target;
+    },
+    true
+  );
+}
+
+/**
+ * `pane`'s dump takes the keyboard — at once, or once the dialog the command was given in has
+ * gone: a command that moves the dump gives it the keyboard by name, as upstream's Go To does.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.focusActiveHexView
+ */
+export function keyboardToDump(
+  pane: PaneId,
+  dialogUp = dialogsUp > 0,
+  focus: (pane: PaneId) => void = focusDump
+): void {
+  if (dialogUp) dumpAsked = pane;
+  else focus(pane);
+}
+
+/**
+ * A dialog has closed, and the browser gave the keyboard back to nothing — what had it last was a
+ * menu's item, gone with the menu. It goes back to what had it before the dialog, or before the
+ * menu that opened it — a dump, a tool's tree, a list — while that is still there and can take
+ * it; to the dump in front only when nothing had it, or what had it has gone. Keys typed after a
+ * dialog land where the person was, never in bytes they were not at. A command that named the dump
+ * (`keyboardToDump`) has it given there.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.focusActiveHexView
+ * @upstream-differs a `<dialog>` gives the focus back to what had it before it opened, which a
+ *   menu's item may have been, where a sheet never took the window's first responder
+ */
+export function keyboardBackAfterDialog(
+  page: Pick<Document, "activeElement" | "body"> = document,
+  before: { focus(): void } | undefined = keyboardBefore,
+  give: (pane?: PaneId) => void = (pane) =>
+    focusDump(pane ?? frontPane(workspaceStore.getSnapshot()))
+): void {
+  if (dialogsUp > 0) return;
+  const asked = dumpAsked;
+  dumpAsked = undefined;
+  keyboardBefore = undefined;
+  if (asked !== undefined) {
+    give(asked);
+    return;
+  }
+  if (page.activeElement !== null && page.activeElement !== page.body) return;
+  const holder = before as (HTMLElement & { isConnected?: boolean }) | undefined;
+  if (holder !== undefined && holder.isConnected !== false) {
+    holder.focus();
+    if (page.activeElement === holder) return;
+  }
+  give();
 }
 
 export function Dialog({
@@ -94,14 +181,23 @@ export function Dialog({
       // from closing it. The dialog takes the focus itself instead: the keyboard
       // is inside it, Escape and Tab work, and nothing is picked out.
       if (closeButton === true) element.focus();
-    } else if (!open && element.open) element.close();
+    } else if (!open && element.open) {
+      element.close();
+      keyboardBackAfterDialog();
+    }
   }, [open, closeButton]);
 
-  // Counted while it is open, and on unmount if it was.
+  // Counted while it is open, and on unmount if it was. A dialog taken off the page while it is
+  // open — a question answered, its host shown the next — gives the keyboard back to nothing.
   useEffect(() => {
     if (!open) return;
     dialogOpened();
-    return dialogClosed;
+    return () => {
+      dialogClosed();
+      // After the effect that closes it, which runs later in this same pass and gives the
+      // keyboard back itself; this one is for a dialog removed while open.
+      queueMicrotask(() => keyboardBackAfterDialog());
+    };
   }, [open]);
 
   return (

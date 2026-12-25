@@ -52,6 +52,8 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
   const displays = [{ workArea }];
   const framesWritten = [];
   const deps = {
+    // A page's time to answer, short here: what is under test is what is done once it is up.
+    queryTimeoutMs: 300,
     BrowserWindow: { getFocusedWindow: () => undefined },
     Menu: { setApplicationMenu: () => undefined },
     screen: { getDisplayMatching: () => ({ workArea }), getAllDisplays: () => displays },
@@ -72,7 +74,8 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
         path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-recent-")), "Recent.json")
       ),
     },
-    pickProjectToOpen: async () => toOpen,
+    // A folder, or what answers the next one picked.
+    pickProjectToOpen: async () => (typeof toOpen === "function" ? toOpen() : toOpen),
     pickProjectToSave: async () => toSave,
     createOwn: (kind, bounds, message, shown, beside, tabbed) => {
       const window = deps.create(
@@ -140,9 +143,19 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
             const [, name, args] = /__byteripperShell\?\.(\w+)\?\.\((.*)\)$/s.exec(code) ?? [];
             const values = args ? JSON.parse(`[${args}]`) : [];
             window.calls.push([name, ...values]);
+            // A renderer gone answers nothing; a page that hangs never answers.
+            if (window.crashed) throw new Error("the render process is gone");
+            if (window.hangs && name === "quit") return new Promise(() => undefined);
+            // A page not up yet has no shell to answer with, for its first calls.
+            if (name === "quit" && window.upAfter > 0) {
+              window.upAfter--;
+              return undefined;
+            }
             if (name === "quit") {
               window.lastSnapshot++;
-              return { asks: window.asks };
+              const answer = { asks: window.asks };
+              window.asksNext?.();
+              return answer;
             }
             if (name === "forget") window.forgot.push(values[0]);
             return window.answers[name];
@@ -215,6 +228,73 @@ test("a window holding work it cannot keep asks, and staying keeps every window"
   await windows.quit();
   assert.deepEqual(asked, [made[1], made[1], made[0]]);
   assert.equal(windows.windows().length, 0);
+});
+
+// Upstream: AppDelegate.quitAfterLastSnapshot — agreed, the quit takes one more snapshot.
+test("a quit that asked has every window write its snapshot again before they go", async () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  made[0].asks = true;
+  await windows.quit();
+  assert.deepEqual(
+    made.map((window) => window.lastSnapshot),
+    [2, 2],
+    "an edit made in the other window while one was asked is written too"
+  );
+  assert.equal(windows.windows().length, 0);
+});
+
+// A window that cannot say what it holds is not one with nothing to lose: it is asked, by the
+// shell's own question, which it cannot hold up.
+test("a quit asks over a window whose page cannot answer, and leaving it is the person's", async () => {
+  const { app, made, asked, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  made[0].crashed = true;
+  made[0].leaves = false;
+  await windows.quit();
+  assert.deepEqual(asked, [made[0]], "the window that could not say is asked; the other is not");
+  assert.equal(windows.windows().length, 2, "staying keeps every window");
+  made[0].leaves = true;
+  await windows.quit();
+  assert.equal(windows.windows().length, 0, "and leaving quits");
+  assert.equal(app.quitCalled, 1);
+});
+
+test("a page not up yet is given its time, and asks nothing once it answers", async () => {
+  const { app, made, asked, windows } = harness();
+  windows.makeWindow();
+  made[0].upAfter = 1;
+  await windows.quit();
+  assert.deepEqual(asked, [], "its answer came within the time, and it holds nothing");
+  assert.equal(app.quitCalled, 1);
+});
+
+test("a window that comes to hold something while another is asked is asked too, once", async () => {
+  const { app, made, asked, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  made[1].asks = true;
+  // made[0] answers no first, and yes from the next call on: an edit made under the question.
+  made[0].asksNext = () => {
+    made[0].asksNext = undefined;
+    made[0].asks = true;
+  };
+  made[0].leaves = false;
+  await windows.quit();
+  assert.deepEqual(asked, [made[1], made[0]]);
+  assert.equal(windows.windows().length, 2, "its stay keeps every window");
+  assert.equal(app.quitCalled, 0);
+});
+
+test("a quit asks over a window whose page hangs, once its time is up", { timeout: 15000 }, async () => {
+  const { app, made, asked, windows } = harness();
+  windows.makeWindow();
+  made[0].hangs = true;
+  await windows.quit();
+  assert.deepEqual(asked, [made[0]]);
+  assert.equal(app.quitCalled, 1);
 });
 
 test("a quit asked of the app walks the windows instead of dropping them", async () => {
@@ -1448,6 +1528,82 @@ test("Close Project leaves one empty window and no project", async () => {
   assert.equal(left[0].launch.project, undefined);
   assert.equal(left[0].launch.adopt, false);
   assert.equal(windows.currentProject(), undefined);
+});
+
+// Upstream: ProjectTests.testClosingAProjectAsksAboutWhatItDoesNotHold.
+test("Close Project asks about what the project does not hold, and staying keeps it open", async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { made, asked, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const window = windows.windows()[0];
+  window.asks = true;
+  window.leaves = false;
+  await windows.closeProject();
+  assert.deepEqual(asked, [window], "the window holding what the project does not is asked");
+  assert.equal(windows.currentProject(), folder, "cancelled, the project stays open");
+  assert.deepEqual(windows.windows(), [window], "and nothing closes");
+  // Agreed, it goes, as Close Project does.
+  window.leaves = true;
+  await windows.closeProject();
+  assert.equal(windows.currentProject(), undefined);
+  assert.notEqual(windows.windows()[0], window);
+});
+
+// Upstream: AppDelegate.closeKept — once a window was asked, everything is recorded again.
+test("Close Project that asked has every window write again before the project closes", async () => {
+  const folder = projectFolder([{ workspace: tab("one") }, { workspace: tab("two") }]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const [one, two] = windows.windows();
+  one.asks = true;
+  const before = [one.lastSnapshot, two.lastSnapshot];
+  await windows.closeProject();
+  assert.deepEqual(
+    [one.lastSnapshot - before[0], two.lastSnapshot - before[1]],
+    [2, 2],
+    "asked once before the question, and again after it"
+  );
+  assert.equal(windows.currentProject(), undefined);
+});
+
+test("Close Project asks over a window whose page cannot answer", async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { made, asked, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const window = windows.windows()[0];
+  window.crashed = true;
+  window.leaves = false;
+  await windows.closeProject();
+  assert.deepEqual(asked, [window]);
+  assert.equal(windows.currentProject(), folder, "a stay keeps the project open");
+  window.leaves = true;
+  await windows.closeProject();
+  assert.equal(windows.currentProject(), undefined);
+});
+
+// Upstream: AppDelegate.closeKept — leaving a project for another asks the same question first.
+test("opening another project over one that does not hold everything asks first", async () => {
+  const first = projectFolder([{ workspace: tab("one") }]);
+  const second = projectFolder([{ workspace: tab("two") }]);
+  const picked = [first, second];
+  const { made, asked, windows } = harness({ toOpen: () => picked.shift() });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  assert.equal(windows.currentProject(), first);
+  const window = windows.windows()[0];
+  window.asks = true;
+  window.leaves = false;
+  await windows.openProject(window, undefined, "Project");
+  assert.deepEqual(asked, [window]);
+  assert.equal(windows.currentProject(), first, "a stay opens nothing");
+  assert.deepEqual(windows.windows(), [window]);
 });
 
 // Upstream: RecentProjectsStore.lastProject — the project open at the last quit opens again.

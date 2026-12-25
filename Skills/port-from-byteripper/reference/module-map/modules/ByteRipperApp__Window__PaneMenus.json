@@ -40,8 +40,7 @@
     "ByteRipperApp/Window/PaneMenus.swift#ZoneContextTarget.init": "n/a — window controller plumbing; the shell's components read the stores",
     "ByteRipperApp/Window/PaneMenus.swift#ZoneContextTarget.pane": "n/a — window controller plumbing; the shell's components read the stores",
     "ByteRipperApp/Window/PaneMenus.swift#ZoneContextTarget.zone": "n/a — window controller plumbing; the shell's components read the stores",
-    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.init": "n/a — AppKit object plumbing and menu validation: a web menu is built with each item's state and closure, and the shell holds no menu or dialog object per tab",
-    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.validateMenuItem": "n/a — AppKit object plumbing and menu validation: a web menu is built with each item's state and closure, and the shell holds no menu or dialog object per tab"
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.init": "n/a — AppKit object plumbing and menu validation: a web menu is built with each item's state and closure, and the shell holds no menu or dialog object per tab"
   },
   "files": {
     "ByteRipperApp/Window/PaneMenus.swift": "src/ui/shell/paneMenus.ts"

@@ -86,6 +86,8 @@ export type TakenPane =
       readonly name: string;
       readonly file: OpenedFile;
       readonly untitled: boolean;
+      /** An image a join made, not saved since (`PaneState.joined`); nothing from an older build. */
+      readonly joined?: true | undefined;
       readonly writable: boolean;
       /** Whether its file holds what it was last saved as — nothing does for a joined image. */
       readonly saved: boolean;
@@ -432,6 +434,7 @@ function released(
     name: pane.name,
     file: pane.file,
     untitled: pane.untitled,
+    ...(pane.joined === true ? { joined: true as const } : {}),
     writable: pane.writable,
     saved: pane.saved !== undefined,
     sources: carriedSources(slot),
@@ -625,6 +628,7 @@ export async function adoptTaken(
         name: taken.name,
         file: taken.file,
         untitled: taken.untitled,
+        joined: taken.joined,
         writable: taken.writable,
         saved: taken.saved,
         origin,

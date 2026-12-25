@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { agentService } from "@/state/agent/agentService";
 import { codeAnalysisStore, stopFollowingCodeAnalysis } from "@/state/codeAnalysisStore";
+import { EMPTY_DOCK } from "@/state/fragmentDock";
+import { closePart, openPart, workspaceStore } from "@/state/workspaceStore";
 import { Toolbar } from "@/ui/shell/Toolbar";
 import { TOOLBAR_COMMANDS } from "@/ui/shell/toolbarState";
 
@@ -27,6 +29,28 @@ describe("the toolbar on an empty window", () => {
     const button = html.match(/<button[^>]*aria-label="Toggle Minimap"[^>]*>/)?.[0];
     expect(button).toBeDefined();
     expect(button).toContain("disabled");
+  });
+});
+
+describe("the toolbar with a panel up over a window with no file", () => {
+  /**
+   * The panel has a map of its own, so the toggle is live: it shows and hides the panel's map.
+   *
+   * @upstream ByteRipperTests/FragmentMinimapTests.swift#FragmentMinimapTests.testTheToggleShowsTheStateOfTheMapInFront
+   */
+  it("draws the minimap toggle live", () => {
+    const part = openPart(new Uint8Array(0x40), "part.bin");
+    try {
+      const state = workspaceStore.getSnapshot();
+      expect(state.panes.a ?? state.panes.b).toBeUndefined();
+      const html = renderToStaticMarkup(<Toolbar {...props} />);
+      const button = html.match(/<button[^>]*aria-label="Toggle Minimap"[^>]*>/)?.[0];
+      expect(button).toBeDefined();
+      expect(button).not.toContain("disabled");
+    } finally {
+      closePart(part);
+      workspaceStore.update((state) => ({ ...state, parts: {}, dock: EMPTY_DOCK }));
+    }
   });
 });
 

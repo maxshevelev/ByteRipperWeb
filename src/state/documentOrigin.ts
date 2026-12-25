@@ -146,6 +146,8 @@ export interface CarriedOrigin {
   readonly layout: UEFIRootLayout;
   readonly sourceBytes: Blob | undefined;
   readonly content: Blob;
+  /** The part's bytes as they were taken out (`DocumentOrigin.original`). */
+  readonly original?: Blob | undefined;
 }
 
 /**
@@ -212,6 +214,14 @@ export class DocumentOrigin {
    * @upstream-differs the bytes rather than their digest, for the reason above
    */
   private content: Blob;
+  /**
+   * The part's bytes as they were taken out: what Revert to Original goes back to. It does not
+   * move on an update — putting the bytes into the parent does not make them the ones the part
+   * was opened with.
+   *
+   * @upstream ByteRipperApp/Documents/DocumentOrigin.swift#DocumentOrigin.original
+   */
+  readonly original: Blob;
   /** Where the part and its snapshot last differed — the witness `same` checks first. */
   private childDifference: number | undefined;
   /**
@@ -233,7 +243,8 @@ export class DocumentOrigin {
     codec: PartCodec,
     layout: UEFIRootLayout,
     sourceBytes: Blob | undefined,
-    content: Blob
+    content: Blob,
+    original: Blob = content
   ) {
     this.parentDocument = parentDocument;
     this.lastParentName = parentName;
@@ -243,6 +254,7 @@ export class DocumentOrigin {
     this.layout = layout;
     this.sourceBytes = sourceBytes;
     this.content = content;
+    this.original = original;
     this.checked = {
       generation: parentDocument.contentGeneration,
       state: sourceBytes === undefined ? "sourceChanged" : "intact",
@@ -307,7 +319,8 @@ export class DocumentOrigin {
       carried.codec,
       carried.layout,
       carried.sourceBytes,
-      carried.content
+      carried.content,
+      carried.original ?? carried.content
     );
   }
 
@@ -356,6 +369,7 @@ export class DocumentOrigin {
       layout: this.layout,
       sourceBytes: this.sourceBytes,
       content: this.content,
+      original: this.original,
     };
   }
 

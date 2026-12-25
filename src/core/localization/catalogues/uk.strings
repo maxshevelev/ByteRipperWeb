@@ -128,6 +128,7 @@
 "Already a favourite, as “%1$@”." = "Уже є у вибраному під іменем «%1$@».";
 "Also the shortcut of %1$@. Only %2$@ responds to it." = "Призначено також команді %1$@. Спрацьовує лише %2$@.";
 "Analyzing the ME firmware…" = "Аналіз прошивки ME…";
+"Append" = "Дописати в кінець";
 "Apple ROM information" = "Відомості про ROM Apple";
 "Append at End" = "Дописати в кінець";
 "Append File…" = "Дописати файл у кінець…";
@@ -677,6 +678,8 @@
 "It writes at 0x%1$@ inside a %2$@: the hash the firmware checks it against no longer matches." = "Запис за адресою 0x%1$@ змінює діапазон %2$@: хеш, за яким прошивка його перевіряє, більше не збігається.";
 "Its bytes there are no longer the ones this part was opened from. Updating overwrites those changes with this part's bytes." = "Байти в цьому місці вже не ті, з яких відкрито фрагмент. Запис замінить ці зміни байтами фрагмента.";
 "JEDEC ID" = "JEDEC ID";
+"Join with unsaved changes?" = "Об’єднати з незбереженими змінами?";
+"Join “%1$@” to itself?" = "Об’єднати «%1$@» із самим собою?";
 "Keep" = "Залишити";
 "Keep All Mine" = "Залишити всі локальні";
 "Keep All Theirs" = "Залишити всі з бібліотеки";
@@ -1033,6 +1036,7 @@
 "There is nothing to open here." = "Тут немає що відкривати.";
 "These files will be replaced:" = "Ці файли буде замінено:";
 "This cannot be put back" = "Це неможливо записати назад";
+"This doubles the content: the same bytes twice, one copy after the other." = "Вміст подвоїться: ті самі байти йтимуть двічі, одна копія за іншою.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another folder." = "У цьому дампі є сегмент, узятий із %1$@. Якщо записати дані туди, буде замінено файл, з яким порівнюється цей сегмент. Виберіть іншу папку.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another name." = "У цьому дампі є сегмент, узятий із %1$@. Якщо записати дані туди, буде замінено файл, з яким порівнюється цей сегмент. Виберіть інше ім’я.";
 "This dump has segments that came from %1$@, and writing there would replace the files those segments are measured against. Choose another folder." = "У цьому дампі є сегменти, узяті з %1$@. Якщо записати дані туди, буде замінено файли, з якими порівнюються ці сегменти. Виберіть іншу папку.";
@@ -1098,6 +1102,7 @@
 "“%1$@” cannot be written in %2$@." = "Рядок «%1$@» неможливо записати в кодуванні %2$@.";
 "“%1$@” changed" = "Файл «%1$@» змінився";
 "“%1$@” has changed in %2$@" = "Фрагмент «%1$@» змінився в %2$@";
+"“%1$@” has unsaved changes. They will be included in the joined image; the file on disk keeps its saved bytes." = "У «%1$@» є незбережені зміни. Вони ввійдуть до об’єднаного образу; файл на диску залишиться таким, яким його збережено.";
 "“%1$@” is a segment's source" = "«%1$@» — джерело сегмента";
 "“%1$@” is no longer open, so there is nothing to put “%2$@” back into." = "Файл «%1$@» уже закрито, тому «%2$@» немає куди записати.";
 "“%1$@” is not hex — use pairs like DE AD BE EF." = "«%1$@» не є шістнадцятковим записом — уводьте байти парами цифр, наприклад DE AD BE EF.";

@@ -15,6 +15,36 @@ import { type Box, playCardMotion, prefersReducedMotion } from "@/ui/toolPanel/c
  */
 
 /**
+ * What a raised panel's host covers: the shell's children before it — the find bar, the tool
+ * panel, the workspace, the minimap — but the toolbar, which stands over the panel, and anything
+ * already inert, which is someone else's to give back.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.covered
+ */
+export function coveredBy(host: HTMLElement | null): HTMLElement[] {
+  const covered: HTMLElement[] = [];
+  for (let at = host?.previousElementSibling; at != null; at = at.previousElementSibling) {
+    if (at instanceof HTMLElement && !at.classList.contains("toolbar") && !at.inert) {
+      covered.push(at);
+    }
+  }
+  return covered;
+}
+
+/**
+ * Takes the keyboard out of the panels: the one folding away, which is on the page until it is
+ * gone, keeps it otherwise, with nothing behind it to give it to.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.focusChanged
+ */
+export function releaseKeyboardFromPanels(): void {
+  const holder = document.activeElement;
+  if (holder instanceof HTMLElement && holder.closest(".fragment-panel-host") !== null) {
+    holder.blur();
+  }
+}
+
+/**
  * The area a fragment panel lies over: exactly the part of the window the panes
  * occupy, so the panel never covers the toolbar above it nor the dock below.
  *
@@ -75,6 +105,23 @@ export function FragmentPanelHost({
     observer.observe(area);
     return () => observer.disconnect();
   }, []);
+
+  // While a panel is up, what it covers does not have the keyboard (DK5): Tab would walk into
+  // the panes behind it, the page's tab order having no notion of one box lying over another.
+  // The covered are the shell's rows the host is laid over — everything before it but the
+  // toolbar. Undone in a layout effect's cleanup, so that what is uncovered as the panel folds
+  // or closes can take the keyboard back the moment the shell gives it.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.guardKeyboard
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.returnKeyboard
+  // @upstream-differs the covered views are made inert, which the browser keeps the keyboard and the pointer out of, rather than watched and the keyboard handed back from them
+  useLayoutEffect(() => {
+    if (folding) return;
+    const covered = coveredBy(host.current);
+    for (const element of covered) element.inert = true;
+    return () => {
+      for (const element of covered) element.inert = false;
+    };
+  }, [folding]);
 
   /**
    * Nothing is on offer here: the drag is answered, refused, and kept from the

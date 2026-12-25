@@ -14,7 +14,7 @@ import {
 const context = (overrides: Partial<ToolbarContext> = {}): ToolbarContext => ({
   activeOpen: false,
   comparison: false,
-  windowOpen: false,
+  minimapAllowed: true,
   navigation: { previousDifference: false, nextDifference: false },
   history: { back: false, forward: false },
   ...overrides,
@@ -161,7 +161,15 @@ describe("what each item can do", () => {
   // @upstream ByteRipperTests/MinimapTests.swift#MinimapTests.testViewMenuCarriesTheMinimapToggle
   it("greys the minimap toggle out with no file open", () => {
     expect(toolbarItemEnabled("toggleMinimap", context())).toBe(false);
-    expect(toolbarItemEnabled("toggleMinimap", context({ windowOpen: true }))).toBe(true);
+    expect(toolbarItemEnabled("toggleMinimap", context({ activeOpen: true }))).toBe(true);
+  });
+
+  // A code screen has no map: the toggle is grey over one.
+  // @upstream ByteRipperTests/FragmentMinimapTests.swift#FragmentMinimapTests.testTheToggleShowsTheStateOfTheMapInFront
+  it("greys the minimap toggle out over a code screen", () => {
+    expect(
+      toolbarItemEnabled("toggleMinimap", context({ activeOpen: true, minimapAllowed: false }))
+    ).toBe(false);
   });
 
   // @upstream ByteRipperTests/ToolbarValidationTests.swift#ToolbarValidationTests.testTheArrowsFollowTheCaretsPositionInTheComparison
