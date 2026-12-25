@@ -32,6 +32,7 @@ import {
 } from "@/state/agent/annotationWindows";
 import { toggleBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarksStore, restoreBookmarks } from "@/state/bookmarksStore";
+import { closeIfPutBack } from "@/state/closingPanels";
 import { showsCode, tabCodeScreen } from "@/state/codeScreen";
 import { askConfirm, closingUnreturnedPart, closingUnsaved, replacing } from "@/state/confirmStore";
 import { diffStore, noteEdit, watchWorkspaceForComparison } from "@/state/diffStore";
@@ -391,6 +392,38 @@ export interface RevealRequest {
  * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.contentFitSlack
  */
 const CONTENT_FIT_SLACK = 16;
+
+/** The closing of a pane or a panel itself, once every question is answered. */
+function closePaneNow(pane: PaneId): void {
+  // §3.5 promotion: closing the first pane while the second holds a file keeps
+  // that file, now in the first — upstream's pane-2-becomes-pane-1, and the
+  // reason a lone file always sits in the first slot, so a new or second file
+  // takes the second one. The file we set out to close is the one in the pane
+  // named; after the swap it is in the second, which is what gets cleared.
+  //
+  // @upstream ByteRipperApp/Window/WindowViewModel.swift#WindowViewModel.closePane
+  let closing = pane;
+  if (isSlot(pane) && pane === "a" && paneState("b") !== undefined) {
+    panesSwapped();
+    swapPanes();
+    closing = "b";
+  }
+  // Before the workspace forgets which file this was: a session bound to it
+  // has nothing left to read.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performClosePane
+  paneClosed(closing);
+  // Closed on purpose, not remounted: the next file in an empty workspace
+  // opens at its top rather than at where this one was.
+  scrollLink.forget(closing);
+  forgetTransientMessage(closing);
+  // A part's own map goes with it, worker and all: nothing will ask about a
+  // panel that has closed (G50).
+  forgetPartMinimap(closing);
+  // A part goes with its panel; a slot stays and is emptied.
+  // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.closeFragment
+  if (isSlot(closing)) closePane(closing);
+  else closePart(closing);
+}
 
 /**
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.loadView
@@ -1495,10 +1528,11 @@ export function AppShell() {
       setCloseAsk(undefined);
       if (choice === "cancel") return;
       if (choice === "confirm") {
-        const outcome = await updateInParent(pane as PartId);
+        await updateInParent(pane as PartId);
         // A refusal has said why; the panel stays, so the bytes are still there
-        // to do something else with.
-        if (outcome.kind !== "updated") return;
+        // to do something else with. Whether they went back is asked of the link.
+        await closeIfPutBack(paneState(pane), () => closePaneNow(pane));
+        return;
       }
     } else if (slot?.document.isDirty === true && origin === undefined) {
       // The ordinary question, and only for a document with nowhere to put its
@@ -1507,34 +1541,7 @@ export function AppShell() {
       const lose = await askConfirm(closingUnsaved(slot.name));
       if (!lose) return;
     }
-    // §3.5 promotion: closing the first pane while the second holds a file keeps
-    // that file, now in the first — upstream's pane-2-becomes-pane-1, and the
-    // reason a lone file always sits in the first slot, so a new or second file
-    // takes the second one. The file we set out to close is the one in the pane
-    // named; after the swap it is in the second, which is what gets cleared.
-    //
-    // @upstream ByteRipperApp/Window/WindowViewModel.swift#WindowViewModel.closePane
-    let closing = pane;
-    if (isSlot(pane) && pane === "a" && paneState("b") !== undefined) {
-      panesSwapped();
-      swapPanes();
-      closing = "b";
-    }
-    // Before the workspace forgets which file this was: a session bound to it
-    // has nothing left to read.
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performClosePane
-    paneClosed(closing);
-    // Closed on purpose, not remounted: the next file in an empty workspace
-    // opens at its top rather than at where this one was.
-    scrollLink.forget(closing);
-    forgetTransientMessage(closing);
-    // A part's own map goes with it, worker and all: nothing will ask about a
-    // panel that has closed (G50).
-    forgetPartMinimap(closing);
-    // A part goes with its panel; a slot stays and is emptied.
-    // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.closeFragment
-    if (isSlot(closing)) closePane(closing);
-    else closePart(closing);
+    closePaneNow(pane);
   }, []);
 
   /**

@@ -2,11 +2,12 @@ import type { SessionView } from "@/core/session/sessionView";
 import { askChoice, askConfirm, closingUnreturnedPart, closingUnsaved } from "@/state/confirmStore";
 import { forgetPartMinimap } from "@/state/minimapStore";
 import { type PartId, partPane } from "@/state/paneId";
-import { hasSomethingToLose } from "@/state/partChanges";
+import { hasSomethingToLose, refreshPartChanges } from "@/state/partChanges";
 import { updateInParent } from "@/state/partUpdate";
 import { paneClosed } from "@/state/toolController";
 import { forgetTransientMessage } from "@/state/transientMessageStore";
 import { closePart, workspaceStore } from "@/state/workspaceStore";
+import { scrollLink } from "@/ui/pane/scrollLink";
 
 /**
  * What a close asks of the panels of the tab, as the tab goes: each panel holding something a close
@@ -120,7 +121,7 @@ async function askAndClose<D extends { readonly isDirty: boolean }>(
     if (answer === "cancel") return false;
     if (answer === "update") {
       await host.updateInParent(id);
-      return closeIfPutBack(host, id);
+      return closeIfPutBack(host.panel(id), () => host.close(id));
     }
   }
   if (panel.document.isDirty && origin === undefined && !(await host.askUnsaved(panel.name))) {
@@ -133,19 +134,20 @@ async function askAndClose<D extends { readonly isDirty: boolean }>(
 /**
  * Closes the panel only if the bytes really did go back. An update can be refused, and it says so
  * in an alert of its own; closing anyway would throw away the bytes the reader has just been told
- * could not be put back.
+ * could not be put back. A panel that stays is asked about again, so its pill says it still holds
+ * them. Whether the panel went.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeIfPutBack
  */
-async function closeIfPutBack<D extends { readonly isDirty: boolean }>(
-  host: ClosingHost<D>,
-  id: PartId
+export async function closeIfPutBack<D extends { readonly isDirty: boolean }>(
+  panel: Pick<ClosingPanel<D>, "document" | "origin"> | undefined,
+  close: () => void
 ): Promise<boolean> {
-  const panel = host.panel(id);
   if (panel?.origin !== undefined && (await panel.origin.hasChanges(panel.document))) {
+    void refreshPartChanges();
     return false;
   }
-  host.close(id);
+  close();
   return true;
 }
 
@@ -171,6 +173,7 @@ export function windowClosingHost(): ClosingHost {
     // What closing a panel by its cross lets go of in the page's stores, as `closeWithWarning` does.
     close: (id) => {
       paneClosed(id);
+      scrollLink.forget(id);
       forgetTransientMessage(id);
       forgetPartMinimap(id);
       closePart(id);

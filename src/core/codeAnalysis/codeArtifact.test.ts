@@ -234,7 +234,7 @@ describe("the code artifact", () => {
       {"address": "0x14", "function": "0x10", "port": "0x80", "value": "0x20320120", "width": 4,
        "via": [{"function": "0x40", "name": "Halt"}], "text": "CALL 0x40"},
       {"address": "0x44", "function": "0x40", "port": "0x80", "value": null, "width": 4,
-       "unresolved": "value-computed", "via": [], "text": "OUT DX,EAX"}],
+       "unresolved": "value-computed", "branch_undecided": true, "via": [], "text": "OUT DX,EAX"}],
      "port_writes": [{"address": "0x50", "function": "0x10", "port": "0x70", "value": "0x8F",
                       "width": 1, "via": [], "text": "OUT 0x70,AL"}]}`);
     const sent = artifact.postCodes[0];
@@ -245,6 +245,7 @@ describe("the code artifact", () => {
     expect(sent?.unresolved).toBeUndefined();
     expect(artifact.postCodes[1]?.value).toBeUndefined();
     expect(artifact.postCodes[1]?.unresolved).toBe("value-computed");
+    expect(artifact.postCodes.map((code) => code.branchUndecided)).toEqual([false, true]);
     expect(artifact.portWrites.map(CodePostCode.portNumber)).toEqual([0x70n]);
     const site = artifact.functions[0]?.cSites[0];
     expect([site?.start, site?.length]).toEqual([2, 4]);

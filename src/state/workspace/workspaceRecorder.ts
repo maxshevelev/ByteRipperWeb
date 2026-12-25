@@ -27,7 +27,7 @@ import type { ProjectFolder } from "@/platform/files/projectFolder";
 import { actFrom, operate } from "@/platform/sessions/sessionOperations";
 import { BYTES_PER_ROW } from "@/render/hexGrid/hexLayout";
 import { agentAnnotationStore } from "@/state/agent/agentAnnotationStore";
-import { codeScreenRecord } from "@/state/codeScreen";
+import { codeScreenRecord, tabCodeScreen } from "@/state/codeScreen";
 import { mapOn, minimapStore } from "@/state/minimapStore";
 import {
   PANE_IDS,
@@ -256,11 +256,17 @@ export async function snapshotWorkspace(keeper?: KeptContentClient): Promise<{
     new Set(PANE_IDS.filter((_, index) => panes[index] !== undefined)),
     keeper
   );
-  // The tab's code screen as it stands.
+  // The tab's code screen as it stands, while the tab shows it; else, but in a comparison, the
+  // record a screen that could not come back is held by.
   // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.currentCodeScreen
-  // @upstream-differs the first pane's screen, or the record it holds, written whenever that pane is
-  //   open, a comparison too, where upstream writes the screen only while the tab shows it
-  const tabCode = panes[0] === undefined ? undefined : codeScreenRecord(paneState("a")?.code);
+  // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.heldCode
+  const first = paneState("a")?.code;
+  const tabCode =
+    tabCodeScreen(state.panes) === "a"
+      ? codeScreenRecord(first)
+      : first?.kind === "held" && panes[0] !== undefined && panes[1] === undefined
+        ? first.record
+        : undefined;
   const tab: TabState = {
     panes,
     activePane: state.activePane === "b" ? 1 : 0,

@@ -809,6 +809,13 @@ export interface CodePostCode {
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.PostCode.unresolved */
   readonly unresolved?: PostCodeUnresolved | undefined;
   /**
+   * A helper's branch chooses between this and other rows of the same call, and the call's
+   * arguments do not say which (§19 P4).
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.PostCode.branchUndecided
+   */
+  readonly branchUndecided: boolean;
+  /**
    * The functions between this place and the OUT, outermost first.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeArtifact.swift#CodeArtifact.PostCode.via
@@ -837,6 +844,7 @@ const readPostCode: Read<CodePostCode> = (value, path) => {
       word !== undefined && unresolvedWords.includes(word)
         ? (word as PostCodeUnresolved)
         : undefined,
+    branchUndecided: c.decodeIfPresent("branch_undecided", readBool) ?? false,
     via:
       c.decodeIfPresent(
         "via",

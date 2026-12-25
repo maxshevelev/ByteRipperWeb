@@ -89,4 +89,54 @@ describe("what closing the tab would ask about", () => {
 
     expect(names()).toEqual(["part"]);
   });
+
+  /**
+   * Saved to a file of its own before the answer comes, a part with a parent still counts: its
+   * own file says nothing of what the parent has got back.
+   */
+  it("counts a part with a parent edited and saved since it was asked about", async () => {
+    openEmptyInPane("a", "bios.bin");
+    await paneState("a")?.document.insert(0, new Uint8Array(0x40));
+    await paneState("a")?.document.markSaved();
+    const part = await openGivenPart({
+      parent: "a",
+      bytes: new Uint8Array(0x10),
+      name: "zone",
+      source: [0x10, 0x20],
+    });
+    await refreshPartChanges();
+    expect(names()).toEqual([]);
+
+    await paneState(part)?.document.overwrite(0, Uint8Array.from([0xaa]));
+    await paneState(part)?.document.markSaved();
+    expect(paneState(part)?.document.isDirty).toBe(false);
+
+    expect(names(), "until the answer comes").toEqual(["zone"]);
+    await refreshPartChanges();
+    expect(names(), "and after it").toEqual(["zone"]);
+  });
+
+  /** A part that cannot be asked counts as holding, and the others are still asked. */
+  it("counts a part whose link fails as holding, and asks the rest", async () => {
+    openEmptyInPane("a", "bios.bin");
+    await paneState("a")?.document.insert(0, new Uint8Array(0x40));
+    await paneState("a")?.document.markSaved();
+    const given = (name: string, start: number) =>
+      openGivenPart({
+        parent: "a",
+        bytes: new Uint8Array(0x10),
+        name,
+        source: [start, start + 0x10],
+      });
+    const failing = await given("failing", 0x00);
+    const edited = await given("edited", 0x20);
+    await paneState(edited)?.document.overwrite(0, Uint8Array.from([0xff]));
+    const origin = paneState(failing)?.origin;
+    if (origin === undefined) throw new Error("the part should have its link");
+    vi.spyOn(origin, "hasChanges").mockRejectedValue(new Error("the session host has gone"));
+
+    await refreshPartChanges();
+
+    expect(names()).toEqual(["failing", "edited"]);
+  });
 });

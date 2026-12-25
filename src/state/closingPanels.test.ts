@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { closeIfPutBack, windowClosingHost } from "@/state/closingPanels";
 import { confirmStore } from "@/state/confirmStore";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { hasSomethingToLose } from "@/state/partChanges";
@@ -13,6 +14,7 @@ import {
   paneState,
   workspaceStore,
 } from "@/state/workspaceStore";
+import { scrollLink } from "@/ui/pane/scrollLink";
 
 /**
  * What a window asks of its panels as its session goes (G157): each panel holding something a
@@ -230,5 +232,39 @@ describe("a part its parent has not got back", () => {
     await edit(part);
     expect(await hasSomethingToLose(workspaceStore.getSnapshot().parts[part])).toBe(true);
     expect(await hasSomethingToLose(undefined)).toBe(false);
+  });
+
+  /**
+   * Whether the bytes went back is asked of the link, not read off the update's outcome: the
+   * panel's ✕ and the walk close the same way.
+   *
+   * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeIfPutBack
+   */
+  it("goes only once the link says the bytes are back", async () => {
+    await fileInA();
+    const part = await partOf("a", 0x10, 0x20, "zone");
+    await edit(part);
+    const close = vi.fn();
+    expect(await closeIfPutBack(paneState(part), close)).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+
+    const origin = paneState(part)?.origin;
+    if (origin === undefined) throw new Error("the part should have its link");
+    vi.spyOn(origin, "hasChanges").mockResolvedValue(false);
+    expect(await closeIfPutBack(paneState(part), close)).toBe(true);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a panel the walk closes", () => {
+  // Closed on purpose, as its ✕ closes it: the scroll place goes with it.
+  it("lets go of what the page's stores hold of it", async () => {
+    await fileInA();
+    const part = await partOf("a", 0x10, 0x20, "zone");
+    const forget = vi.spyOn(scrollLink, "forget");
+    windowClosingHost().close(part);
+    expect(forget).toHaveBeenCalledWith(part);
+    expect(open(part)).toBe(false);
+    forget.mockRestore();
   });
 });

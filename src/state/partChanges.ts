@@ -42,13 +42,17 @@ export const partChangesStore = createStore<PartChanges>({ held: new Set(), aske
 
 /**
  * Whether `part` holds something to lose, as far as is known now. A part edited since it was last
- * asked about counts by its own unsaved edits until the answer comes: the door asks now, and an
- * answer a keystroke old must not let unsaved work go without a word.
+ * asked about counts as holding until the answer comes — a part with a parent whatever its own
+ * file says, since saving it to a file of its own puts nothing back: the door asks now, and an
+ * answer a keystroke old must not let unsaved work go without a word. A part not asked about yet
+ * counts by its own unsaved edits.
  */
 export function holdsSomethingToLose(part: PartId, slot: PaneState): boolean {
   const { held, askedAt } = partChangesStore.getSnapshot();
-  if (askedAt.get(part) !== slot.document.contentGeneration) {
-    return held.has(part) || slot.document.isDirty;
+  const asked = askedAt.get(part);
+  if (asked === undefined) return held.has(part) || slot.document.isDirty;
+  if (slot.document.contentGeneration > asked) {
+    return slot.origin !== undefined || slot.document.isDirty;
   }
   return held.has(part);
 }
@@ -70,7 +74,13 @@ export function refreshPartChanges(): Promise<void> {
       for (const [id, slot] of Object.entries(workspaceStore.getSnapshot().parts)) {
         const part = id as PartId;
         askedAt.set(part, slot.document.contentGeneration);
-        if (await hasSomethingToLose(slot)) held.add(part);
+        // A part that cannot be asked counts as holding: the question is the safe side of not
+        // knowing, and one part's failure must not leave every other part unanswered.
+        try {
+          if (await hasSomethingToLose(slot)) held.add(part);
+        } catch {
+          held.add(part);
+        }
       }
       partChangesStore.update(() => ({ held, askedAt }));
     } while (askAgain);

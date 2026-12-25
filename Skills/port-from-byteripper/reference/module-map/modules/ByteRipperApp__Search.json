@@ -111,10 +111,10 @@
     "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.findAgain": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
     "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.returnsFocusTo": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
     "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.Request.text": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchTabPane": "later — the code-analysis client, desktop shell only (G141)",
-    "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.attachCodeSearch": "later — the code-analysis client, desktop shell only (G141)",
     "ByteRipperApp/Search/FindBarView.swift#FindBarView.findAllButtonForTests": "n/a — a test accessor",
     "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.findPasteboardWatch": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
-    "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.findPasteboardChanged": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history"
+    "ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.findPasteboardChanged": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
+    "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchTabPane": "n/a — the Search tab's query controls are each code pane's own (CodeSearchPanel, its @upstream-differs), so there is no one set whose pane is remembered",
+    "ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.attachCodeSearch": "n/a — nothing is handed to a pane: its controls are its own (CodeSearchPanel); what attaching wires is the pane's — a search that found something kept (CodePaneController.searchToRecord) and a restored search shown in the field (restoreSearchTab)"
   }
 }

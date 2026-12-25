@@ -35,6 +35,7 @@ export interface CodeAnalyses {
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.artifactToShow
    * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.artifact
+   * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.analysisCode
    * @upstream-differs asked of the app, which reads it from the shell's mirror over IPC; given
    * `asked`, the module an agent asked about, a refusal is the reason alone, in English
    */

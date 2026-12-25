@@ -18,8 +18,8 @@ const objectsOf = (value: unknown): JSONObject[] | undefined =>
   Array.isArray(value) && value.every(isObject) ? value : undefined;
 
 /**
- * Ghidra's placeholders, `param_1`, `local_8`, `uVar3`, `FUN_00001000`, `extraout_EAX`, `in_EAX`,
- * `unaff_EBP`.
+ * Ghidra's placeholders, `param_1`, `local_8`, `local_res10`, `uStack_c4`, `uVar3`, `FUN_00001000`,
+ * `extraout_EAX`, `in_EAX`, `unaff_EBP`.
  *
  * ICU's reading of upstream's pattern, spelled for JavaScript: `\d` is any Unicode decimal digit
  * (`\p{Nd}`), `.` stops at any of ICU's line terminators, and `$` also matches before a line
@@ -28,7 +28,7 @@ const objectsOf = (value: unknown): JSONObject[] | undefined =>
  * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryEntryReview.swift#LibraryEntryReview.placeholder
  */
 const placeholder =
-  /^(param_\p{Nd}+|local_[0-9a-fA-F]+|FUN_[0-9a-fA-F]+|[A-Za-z_][A-Za-z0-9_]*Var\p{Nd}+|extraout_[A-Z0-9]+|in_[A-Z0-9]+|unaff_[A-Z0-9]+|undefined[^\n\v\f\r\u0085\u2028\u2029]*)(?:\r\n|[\n\v\f\r\u0085\u2028\u2029])?$/u;
+  /^(param_\p{Nd}+|(local_(res)?[0-9a-fA-F]+|[pa]*[A-Za-z_]?Stack([XY]?_[0-9a-fA-F]+|[0-9a-fA-F]{8,16}))(_x?[0-9]{2,5})?|FUN_[0-9a-fA-F]+|[A-Za-z_][A-Za-z0-9_]*Var\p{Nd}+|extraout_[A-Z0-9]+|in_[A-Z0-9]+|in_stack_[0-9a-fA-F]+|unaff_[A-Z0-9]+|undefined[^\n\v\f\r\u0085\u2028\u2029]*)(?:\r\n|[\n\v\f\r\u0085\u2028\u2029])?$/u;
 
 /**
  * The characters Foundation's `.whitespacesAndNewlines` holds: Unicode's White_Space, which

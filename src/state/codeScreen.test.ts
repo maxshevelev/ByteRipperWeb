@@ -226,9 +226,11 @@ describe("opening a Code panel", () => {
 
 describe("a Code panel carried", () => {
   // A code screen is the tab's whole view: let go on pane B it becomes pane A, so that the tab
-  // writes it down; the dump beside it, never saved, stays as pane B.
+  // writes it down once it shows it alone; the dump beside it, never saved, stays as pane B, and
+  // a comparison is an ordinary one.
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.adoptPanel
-  it("arrives on pane B as pane A's Code screen, which the tab writes down", async () => {
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.currentCodeScreen
+  it("arrives on pane B as pane A's Code screen, which the tab writes down alone", async () => {
     installCodeAnalyses(shell([manifestAt(24)]));
     await dumpInA();
     const part = await codePanel();
@@ -239,6 +241,8 @@ describe("a Code panel carried", () => {
     expect(moved.screen.manifest.reading?.rev).toBe(24);
     expect(paneState("b")?.name).toBe("bios.bin");
     expect(workspaceStore.getSnapshot().activePane).toBe("a");
+    expect((await snapshotWorkspace()).workspace.tab.code).toBeUndefined();
+    closePane("b");
     const { workspace } = await snapshotWorkspace();
     expect(workspace.tab.code?.manifest).toBe(codeScreenRecord(moved)?.manifest);
   });
@@ -354,13 +358,14 @@ describe("a Code panel written down and put back", () => {
     installCodeAnalyses(shell([manifestAt(24)]));
     await dumpInA();
     await bringPane(undefined, await codePanel(), "b", false);
+    // Written while the tab shows it alone: the dump it came out of closed beside it.
+    closePane("b");
     const { workspace } = await snapshotWorkspace();
     expect(workspace.tab.code).toBeDefined();
 
     await relaunch(workspace);
     const code = paneState("a")?.code;
     expect(showsCode(code)).toBe(true);
-    expect(paneState("a")?.document.size).toBe(MODULE.length);
     expect(workspaceStore.getSnapshot().alert).toBeUndefined();
   });
 

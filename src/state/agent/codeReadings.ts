@@ -1461,6 +1461,7 @@ export class CodeReadings {
             };
             if (code.width !== undefined) entry.width = code.width;
             if (code.unresolved !== undefined) entry.unresolved = code.unresolved;
+            if (code.branchUndecided) entry.branch_undecided = true;
             return entry;
           }),
           [search]

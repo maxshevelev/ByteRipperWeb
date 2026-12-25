@@ -336,9 +336,16 @@ async function contentOf(pane: PaneSlot): Promise<Blob> {
 /** This window's own panes, as the other windows — or a drop in this one — ask for them. */
 export const thisWindow: PaneHolder = {
   /**
+   * A pane or a panel let go, or read for a copy as it stays: its content, its marks, and its
+   * screen as the reader left it, read from the pane drawing it (`codeScreenRecord`).
+   *
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.releasePane
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copyPane
    * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.release
+   * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.content
+   * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.releasePanel
+   * @upstream-differs a screen is its pane's (`PaneState.code`) and goes with whichever pane
+   *   holds it, where upstream's tab holds its one screen beside the first pane
    */
   async take(slot, copy) {
     const pane = paneState(slot);

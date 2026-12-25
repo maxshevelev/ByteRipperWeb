@@ -55,7 +55,6 @@
     "ByteRipperApp/Fragments/FragmentPanelView.swift#CoveringToolTip.*": "n/a — AppKit shows a covered view's tooltip through a view over it (0f3fa55b); a browser's tooltip is the element under the pointer, which is the panel",
     "ByteRipperApp/Fragments/PanelContent.swift#PanelContent.bookmarks": "n/a — a Code panel has no bookmark space of its own: its codec is read-only and a part's bookmarks are its parent's",
     "ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.bytes": "not ported — the bytes are the part's own document, read through its read-only codec",
-    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.content": "later — a panel's screen read back for the rest of the code panel (G141); the screen is the pane's (`PaneState.code`) meanwhile\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.borrowedByToolPanel": "n/a — AppKit layout; CSS lays the window out",
     "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.hostShowing": "n/a — window controller plumbing; the shell's components read the stores",
     "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.dumpAreaSlack": "n/a — AppKit layout; CSS lays the window out",
