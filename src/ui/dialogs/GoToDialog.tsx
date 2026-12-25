@@ -352,7 +352,7 @@ export function GoToDialog({
    * file the marks are about. Saying so is the point — an empty list would read
    * as "you have not made any", which is a different thing entirely.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.bookmarksUnavailableMessage
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.bookmarksUnavailableMessage
    */
   const unavailable = bookmarksUnavailable(pane);
 

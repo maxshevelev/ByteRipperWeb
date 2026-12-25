@@ -116,10 +116,8 @@
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.verify": "n/a — the store's write path: the app never writes a store, the server is its only writer (Design/CODE_ANALYSIS_CLIENT.md)",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.decoder": "n/a — a JSONDecoder; the web decodes through json.ts's readers",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.withLock": "n/a — the store's lock: the mirror's main process is its only writer, a server writes a store of its own",
-    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Served.swift#ContentStore.identity": "n/a — a store's identity is minted by the server; a mirror reads its server's",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Served.swift#ContentStore.fingerprints": "n/a — answered by the served store; the mirror asks it",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.addToBundle": "n/a — the store's write path: the app never writes a store, the server is its only writer (Design/CODE_ANALYSIS_CLIENT.md)",
-    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.takeRoot": "n/a — the store's write path: the app never writes a store, the server is its only writer (Design/CODE_ANALYSIS_CLIENT.md)",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+CodeIndex.swift#ContentStore.makeCodeIndex": "n/a — the index is made by the server; a mirror asks it (PartSource.index)",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+CodeIndex.swift#ContentStore.usageKey": "n/a — names what makeCodeIndex makes, the server's",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+CodeIndex.swift#ContentStore.withIndexLock": "n/a — the index lock of the store that makes indexes, the server",
@@ -344,6 +342,7 @@
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LinkOrOwnTests.swift#LinkOrOwnTests.testAnUnreadableCodeStopsTheWriteThatNeedsIt": "n/a — a case of what a write decides, refuses or repairs (§7.7, S1–S4), the server's: the app never writes a store; the reading cases are ported (linkOrOwn.test.ts)",
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LinkOrOwnTests.swift#LinkOrOwnTests.testTheSameAnalysisPutAgainRepairsItsDamagedPart": "n/a — a case of what a write decides, refuses or repairs (§7.7, S1–S4), the server's: the app never writes a store; the reading cases are ported (linkOrOwn.test.ts)",
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LinkOrOwnTests.swift#LinkOrOwnTests.testTheWriteThatReplacesADamagedAnalysisIsTheRepair": "n/a — a case of what a write decides, refuses or repairs (§7.7, S1–S4), the server's: the app never writes a store; the reading cases are ported (linkOrOwn.test.ts)",
-    "Packages/CodeAnalysis/Tests/CodeAnalysisTests/RevisionPublisherTests.swift#RevisionPublisherTests.testTheHistoryKeepsWhoPublishedEachRevision": "n/a — what a publish records (ContentStore.recordRevision) is the server's: the app never writes a store; the reading cases are ported (revisionPublisher.test.ts)"
+    "Packages/CodeAnalysis/Tests/CodeAnalysisTests/RevisionPublisherTests.swift#RevisionPublisherTests.testTheHistoryKeepsWhoPublishedEachRevision": "n/a — what a publish records (ContentStore.recordRevision) is the server's: the app never writes a store; the reading cases are ported (revisionPublisher.test.ts)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Form.swift#ContentStore.identity": "n/a — a store's identity is minted by the server; a mirror reads its server's"
   }
 }

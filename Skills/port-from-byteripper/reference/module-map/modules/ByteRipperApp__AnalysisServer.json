@@ -12,6 +12,7 @@
     "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
     "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
     "ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
-    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#*": "later — the Analysis Server tab, after stage 10 (G145)"
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.open": "later — the Analysis Server tab, after stage 10 (G145)"
   }
 }

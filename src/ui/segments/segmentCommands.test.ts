@@ -3,7 +3,7 @@
  * what the link's standing says, and what a revert puts back.
  *
  * Upstream drives these through `PaneViewModel.revertSegment` and the
- * length-change question in `MainViewController.revertPiece`; the web drives
+ * length-change question in `PaneDialogs.revertPiece`; the web drives
  * them through the command, which asks and swaps in one step. The one test
  * that upstream expresses as a throw (`…RefusesALengthChange`) is expressed
  * here as the question being declined: a refused length change changes nothing.

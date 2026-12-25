@@ -485,7 +485,7 @@ export interface WireRebuildTarget {
  * protected ranges it checks against come from the tree this worker holds.
  *
  * @upstream Packages/UEFIImage/Sources/UEFIImage/UEFIRebuild.swift#UEFIRebuild.plan
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
  */
 export interface FirmwareRebuildRequest {
   readonly kind: "firmwareRebuild";

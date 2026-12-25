@@ -1487,7 +1487,7 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
       // as it is now, reading the protected ranges in the parse it makes anyway
       // (`Design/UEFI/UPDATE_IN_PARENT.md` §6, §6.4).
       //
-      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
+      // @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
       // @upstream Packages/UEFIContentSource/Sources/UEFIContentSource/UEFIPartCodec.swift#UEFIPartCodec.encode
       case "firmwareRebuild": {
         const file = new BlobByteSource(request.content);

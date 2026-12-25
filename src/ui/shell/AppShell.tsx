@@ -243,7 +243,7 @@ import { ToolPanel } from "@/ui/toolPanel/ToolPanel";
  * worked out off the render (`usePartLink`) — and a hook cannot be called from
  * a function the shell runs only while a panel happens to be up.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireFragmentPaneView
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
  */
 function PartDump({
   headerMenu,
@@ -918,13 +918,13 @@ export function AppShell() {
     selections[pane] ?? paneIn(state, pane)?.document.selection ?? { start: 0, end: 0 };
 
   /**
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveDocument
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.savePaneDocument
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveDocumentOfPane
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveDocumentAs
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.savePaneDocumentAs
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentSaveAs
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.savePane
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.saveDocument
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.savePaneDocument
+   * @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.saveDocument
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.saveDocumentAs
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.savePaneDocumentAs
+   * @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.presentSaveAs
+   * @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.savePane
    */
   const doSave = useCallback(
     async (as: boolean) => {
@@ -966,10 +966,10 @@ export function AppShell() {
    * acts on its own pane rather than on whichever is active; the command menu
    * names none and means the pane in front, as its saves do.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revertDocument
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revertPaneDocument
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revertDocumentOfPane
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revertToOriginal
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.revertDocument
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.revertPaneDocument
+   * @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.revertDocument
+   * @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.revertToOriginal
    */
   const doRevert = useCallback(async (of?: PaneId) => {
     const target = of ?? paneInFront();
@@ -1250,7 +1250,7 @@ export function AppShell() {
    * the panel's pane is rendered by the panel and the shell has nothing to hold
    * — which is why a pane says which one it is (`data-pane`).
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.fragmentFocusChanged
+   * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.focusChanged
    */
   const raised = state.dock.expanded;
   useEffect(() => {
@@ -1356,7 +1356,7 @@ export function AppShell() {
    * The bar is the surface in front's: the fragment panel's that is up, over its dump, or the
    * tab's over its panes — each its own (§11).
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleFindBar
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleFindBar
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.frontFind
    * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.show
    */
@@ -1382,7 +1382,7 @@ export function AppShell() {
    * waits on it: the refusal plate, where there is one, is shown by the command
    * itself.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.findPattern
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.findPattern
    * @upstream-differs ⌘E is folded into ⌘F rather than ported as an action of its own; the toolbar's Find button is not this command, but the switch above
    */
   const openFind = useCallback(() => {
@@ -1395,9 +1395,9 @@ export function AppShell() {
   }, [showFindBar]);
 
   /**
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.fillSelectionWithBytes
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.fillPaneSelection
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentFillSheet
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.fillSelectionWithBytes
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.fillPaneSelection
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.presentFillSheet
    */
   const doFill = useCallback((pattern: Uint8Array) => {
     void paneState(paneInFront())?.typing.fillSelection(pattern);
@@ -1406,11 +1406,11 @@ export function AppShell() {
   /**
    * Moves the caret, and shows it: a Go To that did not scroll would be a lie.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.goToPosition
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openGoToForm
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentGoToForm
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.goTo
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.goToFormPresenter
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.goToPosition
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.openGoToForm
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.presentGoToForm
+   * @upstream ByteRipperApp/Window/SurfaceHost+GoTo.swift#SurfaceHost.goTo
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.goToFormPresenter
    */
   const doGoTo = useCallback((offset: number) => {
     // An address means the document in front. In one of the workspace's own
@@ -1419,7 +1419,7 @@ export function AppShell() {
     // the dump behind the panel is not what was asked about.
     const target = paneInFront();
     // The place the jump leaves is a way back (§10.6).
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.recordJump
+    // @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.recordJump
     recordJump(target);
     if (isSlot(target)) {
       setReveal({
@@ -1439,8 +1439,9 @@ export function AppShell() {
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closeDocument
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closePane
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performClosePane
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closePaneDocument
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmSaveDiscardCancel
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.closePaneDocument
+   * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.askAndClose
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.confirmSaveDiscardCancel
    */
   const closeWithWarning = useCallback(async (pane: PaneId) => {
     const slot = paneState(pane);
@@ -1449,7 +1450,7 @@ export function AppShell() {
     // its own bytes. Folded into one dialog they read as a single warning and
     // the second half goes unread — which is the same as not asking.
     //
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmStranding
+    // @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.confirmStranding
     const stranded = await partsLinkedAnywhere(pane);
     if (stranded > 0) {
       const answered = await new Promise<boolean>((resolve) =>
@@ -1466,7 +1467,7 @@ export function AppShell() {
     // A part holding bytes the parent has not got back is offered the thing it
     // was opened for rather than a save panel for a file nobody wants on disk.
     //
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmClosingUnreturnedPart
+    // @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.confirmClosingUnreturnedPart
     const origin = slot?.origin;
     if (slot !== undefined && origin !== undefined && (await origin.hasChanges(slot.document))) {
       const choice = await new Promise<CloseChoice>((resolve) =>
@@ -1493,7 +1494,7 @@ export function AppShell() {
     } else if (slot?.document.isDirty === true && origin === undefined) {
       // The ordinary question, and only for a document with nowhere to put its
       // bytes back: a part whose parent has them is not losing anything.
-      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmSaveDiscardCancel
+      // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.confirmSaveDiscardCancel
       const lose = await askConfirm(closingUnsaved(slot.name));
       if (!lose) return;
     }
@@ -1522,7 +1523,7 @@ export function AppShell() {
     // panel that has closed (G50).
     forgetPartMinimap(closing);
     // A part goes with its panel; a slot stays and is emptied.
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closeFragment
+    // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.closeFragment
     if (isSlot(closing)) closePane(closing);
     else closePart(closing);
   }, []);
@@ -1548,10 +1549,10 @@ export function AppShell() {
    * shell's own confirmation rather than `window.confirm`, which cannot show a
    * preview of several lines.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveAllPieces
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmSegmentWrite
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.runSegmentWrite
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentWriteRunner
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.saveAllPieces
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.confirmSegmentWrite
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.runSegmentWrite
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.segmentWriteRunner
    */
   const doSaveAllSegments = useCallback(async (pane: PaneId) => {
     await saveAllPieces(
@@ -1620,12 +1621,12 @@ export function AppShell() {
    * The link in a part's header was clicked: the parent comes to the front with
    * the source selected in its dump. Nothing at all once the parent is gone.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealOrigin
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealOrigin
    */
   // What an agent's `reveal` does: the same as a tool's reveal — the pane in front, the range
   // selected and shown, the caret alone when nothing is selected — and not a step of the history by
   // itself, the tool having recorded the place it left (`Design/PORT_AGENT.md`).
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealForTool
+  // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealForTool
   useEffect(() => {
     // One of a comparison's two panes becomes the active one, as `activateOwnPane` does.
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateOwnPane
@@ -1724,8 +1725,8 @@ export function AppShell() {
    * stage cleared where the parent is one of the workspace's own panes, and the
    * bytes that just landed are selected.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealUpdateDestination
+   * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealUpdateDestination
    */
   const putBack = useCallback(
     async (pane: PaneId) => {
@@ -1744,7 +1745,7 @@ export function AppShell() {
    * there and only scrolls. The other pane is not asked: the link follows the
    * scroll, and its caret is not the join's business.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateJoinedPane
+   * @upstream ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.join
    * @upstream-differs upstream's join notifies the view to centre its caret; here the shell asks the pane
    */
   const revealSeam = useCallback((pane: PaneId) => {
@@ -1800,7 +1801,7 @@ export function AppShell() {
    * The caret and the selection are deliberately untouched, because looking
    * somewhere is not the same as putting the insertion point there.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showZoneStartForTool
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.showZoneStartForTool
    * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.revealOffsetIfOffScreen
    */
   useEffect(() => {
@@ -1831,11 +1832,10 @@ export function AppShell() {
    * already copies, which is what makes a pane-to-pane join the same act as a
    * file's rather than a second operation.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.join
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.joinFile
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.appendFileInPane
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.insertFileAtStartInPane
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateJoinedPane
+   * @upstream ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.join
+   * @upstream ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.joinFile
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.appendFileInPane
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.insertFileAtStartInPane
    * @upstream-differs upstream asks before a self-join and before a join into a dirty pane; the web
    * joins without asking, as its menu's Append File… already does
    */
@@ -2125,8 +2125,8 @@ export function AppShell() {
    * A pane, or files, let go on the New Window strip: a new window, cascaded off this one, that
    * takes them up as it comes up.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOffPaneToNewTab
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openFilesInNewTab
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.tearOffPaneToNewTab
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openFilesInNewTab
    */
   const paneToNewWindow = useCallback((pane: StripPane) => {
     const peer = panePeer();
@@ -2358,13 +2358,13 @@ export function AppShell() {
   );
 
   /**
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteBytes
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deletePaneSelection
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.deleteBytes
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.deletePaneSelection
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.deleteSelectionOrCaret
    */
   const doDeleteBytes = useCallback(() => {
     // With nothing selected, the byte at the caret, as upstream's Delete Bytes takes it.
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
+    // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.deleteSelectionOrCaret
     void paneState(paneInFront())?.typing.deleteBytes("forward");
   }, []);
 
@@ -2585,7 +2585,7 @@ export function AppShell() {
    * right-click menu acts on the pane it was opened over — which the click has
    * just made active, but the item says so rather than assuming it.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.offsetContextTarget
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.offsetContextTarget
    */
   const menuActions = useMemo<PaneMenuActions>(
     () => ({
@@ -2621,7 +2621,7 @@ export function AppShell() {
         // The bytes are the host's half; telling the tool that published the
         // zone is the other one, and it is the only side that knows what the
         // zone stands for.
-        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectZone
+        // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.selectZone
         zoneSelected(pane, zone.id);
       },
       onJoin: (pane, position) => void doJoin(pane, position),
@@ -2894,13 +2894,13 @@ export function AppShell() {
    * and nothing is dropped on it, the panel being the wall over the panes
    * rather than a target of its own.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireFragmentPaneView
+   * @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
    */
   /**
    * A part's panel into a tab of its own, from its pill or its header (D6, T5); nothing where no
    * tab can be made beside this one.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canTearOffFragment
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canMoveToNewTab
    */
   const tearOffPart: ((pane: PartId) => void) | undefined =
     panePeer() === undefined
@@ -2932,7 +2932,7 @@ export function AppShell() {
         onCollapse={foldParts}
         // The pill's Open in New Tab, on the panel that is up: where no tab can be made beside
         // this one, no button.
-        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireFragmentPaneView
+        // @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
         onOpenInTab={tearOffPart === undefined ? undefined : () => tearOffPart(pane)}
         onSelectionChanged={onSelection}
         revealRequest={reveal[pane]}
@@ -2969,7 +2969,7 @@ export function AppShell() {
               // Not a step of the navigation history by itself: a tool reveals on every row its
               // tree's arrow keys pass, and the tool says which of its moves are the reader's
               // choices (`ToolHost.noteNavigationStep`, §10.6).
-              // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealForTool
+              // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealForTool
               if (!select || start >= end) {
                 // Going there without selecting: the caret moves to the start and the
                 // dump shows it, the selection the user may have untouched.
@@ -3049,7 +3049,7 @@ export function AppShell() {
           const inFront = paneInFront();
           const slot = paneState(inFront);
           // No preset: the form opens empty, in End mode, as upstream's does.
-          // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectBlock
+          // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
           if (slot !== undefined) setSelectBlock({ pane: inFront, start: undefined });
         }}
         onGoTo={() => setGoTo("offset")}
@@ -3102,7 +3102,7 @@ export function AppShell() {
         <ToolPanel
           onReveal={(pane, start, end) => {
             // Not a step of the navigation history by itself (§10.6).
-            // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealForTool
+            // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealForTool
             const slot = paneState(pane);
             if (slot !== undefined) {
               void slot.typing.setSelection(start, end);
@@ -3140,8 +3140,8 @@ export function AppShell() {
             : {}),
           // The strip's own height above the panes while it is up, which they glide down to
           // make (`.app-workspace`'s transition).
-          // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.setNewTabStripVisible
-          // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.newTabDropStripHeight
+          // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.setNewTabStripVisible
+          // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.newTabStripHeight
           paddingTop: stripShown ? NEW_WINDOW_STRIP_HEIGHT : 0,
         }}
       >
@@ -3177,6 +3177,7 @@ export function AppShell() {
         ) : null}
         {/* Last, so the panes stay the first of their kind for the grid's rules (D5). */}
         {/* The shell's alone: a browser opens a tab only inside a click, and a drop is not one. */}
+        {/* @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.newTabStrip */}
         {panes.length > 0 && panePeer() !== undefined && inDesktopShell() ? (
           <NewWindowStrip onPane={paneToNewWindow} onFiles={filesToNewWindow} />
         ) : null}
@@ -3274,7 +3275,7 @@ export function AppShell() {
         onCut={(offset, name) => {
           const pane = cutAt?.pane ?? front;
           if (!addCut(pane, offset, name)) return;
-          // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentCutEditPopover
+          // @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.presentCutEditPopover
           if (cutAt?.landsCaret === true) revealIn(pane, offset);
         }}
         onClose={() => setCutAt(undefined)}

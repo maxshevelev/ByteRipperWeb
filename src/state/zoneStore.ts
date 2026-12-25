@@ -32,7 +32,7 @@ export const zoneStore = createStore<ZoneState>({
  *
  * Set once by the app; absent under tests.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showZoneStartForTool
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.showZoneStartForTool
  * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.revealOffsetIfOffScreen
  */
 export const zoneHooks: {

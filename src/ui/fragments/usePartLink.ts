@@ -25,7 +25,7 @@ import {
  *
  * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.updateLink
  * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.observeParent
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateUpdateInParent
  */
 export interface PartLink {
   /** The file the part was taken out of — what the header's link is named after. */
@@ -99,7 +99,7 @@ export function usePartLink(pane: PaneId): PartLink | undefined {
  * own fallback and the only honest answer for a document nothing is waiting
  * for.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.fragmentHasSomethingToLose
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.hasSomethingToLose
  */
 export function usePartsWithChanges(parts: readonly PartId[]): ReadonlySet<PartId> {
   const version = useSettledEdits();

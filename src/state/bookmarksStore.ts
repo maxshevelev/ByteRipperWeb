@@ -294,7 +294,7 @@ export function pointerRow(y: number, comingFrom: number, rowHeight: number): nu
   return y <= (raw + 1) * rowHeight - BOOKMARK_DRAG_HYSTERESIS ? raw : comingFrom;
 }
 
-/** @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.bookmarkRowBytes */
+/** @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.bookmarkRowBytes */
 export function bookmarkAt(pane: PaneId, offset: number): Bookmark | undefined {
   return marksFor(pane)?.at(offset);
 }

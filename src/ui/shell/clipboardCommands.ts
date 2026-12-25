@@ -10,8 +10,8 @@ import { inDump, registerKeyAction } from "@/ui/shell/shortcutDispatcher";
  * key the profile gives the command that is not the browser's own paste chord — HxD's ⌘B. The
  * clipboard is read as the page may read it, which a browser asks the reader about first.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteWrite
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteInsert
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteWrite
  * @upstream-differs the clipboard read is a promise a browser may refuse; a refusal or a clipboard
  * that holds no bytes pastes nothing, where upstream reports the error
  */

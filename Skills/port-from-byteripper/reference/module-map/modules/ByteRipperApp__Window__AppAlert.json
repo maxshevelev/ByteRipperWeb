@@ -1,0 +1,14 @@
+{
+  "swift": "ByteRipperApp/Window/AppAlert",
+  "web": [
+    "src/ui/dialogs/ConfirmDialog.tsx",
+    "src/state/workspaceStore.ts"
+  ],
+  "status": "in-progress",
+  "note": [
+    "The confirmation and the error alert every tab shares (6cee7f48), formerly MainViewController.confirmAlert and presentError. The web's ConfirmDialog and the window's alert."
+  ],
+  "files": {
+    "ByteRipperApp/Window/AppAlert.swift": "src/ui/dialogs/ConfirmDialog.tsx"
+  }
+}

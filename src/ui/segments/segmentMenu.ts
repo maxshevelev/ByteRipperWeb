@@ -74,7 +74,7 @@ export function pieceMenu(options: {
  *
  * Shared, so the strip and the form put the same thing on screen.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentMenuSelectSegment
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.segmentMenuSelectSegment
  */
 export function selectPiece(pane: PaneId, piece: Segment): void {
   const slot = paneState(pane);

@@ -240,7 +240,7 @@ export function paneFor(
  * Hands the code pane the annotations on its module's code, from whatever dump they were made on:
  * a note is about the code, and the same module's code is the same wherever it is.
  *
- * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.applyCodeNotes
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.applyCodeNotes
  * @upstream-differs one pane at a time, each listening for itself: the web's panes are not held in
  * one list the tab walks
  */
@@ -268,7 +268,7 @@ export function applyCodeNotes(pane: CodePaneController): void {
  * puts them on the place in the code, in the dump the panel was opened over; the Annotations panel
  * then comes up.
  *
- * @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.annotateCode
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.annotateCode
  */
 // help: panel.code.annotate
 function annotateCode(pane: PaneId, location: CodeLocation, name: string): void {
@@ -353,7 +353,7 @@ function joinScreen(
   });
   // A place an opening of the module asks the open panel to go to: a link to the code from the
   // UEFI tree's run-time data.
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+  // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openCode
   onCodeScreenPlace(screen, (location) => pane.goTo(location));
   // The names every review gives a GUID, for the Interfaces tab: an answer for a reading the pane
   // has since left is let go.
@@ -553,7 +553,7 @@ function loadRecords(pane: CodePaneController): void {
  * it is. Of several asks for one screen the last asked is the one drawn, in whatever order the
  * store answers: an earlier one's answer, or its failure, is let go.
  *
- * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+ * @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.changed
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis
@@ -572,8 +572,8 @@ export async function codeStoreChanged(pane: PaneId): Promise<void> {
   if (controller === undefined) return;
   const analyses = codeAnalyses();
   // The newest reading the page's index holds, read as the change is seen: no look at the store
-  // that began earlier can name an older one after it (`codeStoreScans`).
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.codeStoreScans
+  // that began earlier can name an older one after it (`CodeStoreFollower.scans`).
+  // @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.scans
   const manifest = storedReading(analyses.index, shown.manifest);
   if (manifest === undefined) return;
   const ask = (redraws.get(shown) ?? 0) + 1;
@@ -797,7 +797,7 @@ export function CodeScreenView({
 
   // An annotation on code changed: the panel shows it, as upstream's window does on the agent
   // service's news.
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.applyCodeNotes
+  // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.applyCodeNotes
   useEffect(() => {
     if (controller === undefined) return;
     applyCodeNotes(controller);
@@ -828,7 +828,7 @@ export function CodeScreenView({
 
   // The store changed — a review published again, a re-run that replaced it: the screen is drawn
   // from the reading it holds now, where the reader was.
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.followCodeStore
+  // @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.follow
   // @upstream-differs also looked at as the pane is drawn: a panel folded into its pill is not on
   // the page, so it hears nothing while folded — upstream's folded panel keeps its view and is
   // drawn again with the rest of the tab

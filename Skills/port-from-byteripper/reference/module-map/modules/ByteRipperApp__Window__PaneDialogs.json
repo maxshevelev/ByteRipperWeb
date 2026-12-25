@@ -1,0 +1,31 @@
+{
+  "swift": "ByteRipperApp/Window/PaneDialogs",
+  "web": [
+    "src/ui/segments/segmentCommands.ts",
+    "src/state/bookmarkEditStore.ts",
+    "src/ui/dialogs/GoToDialog.tsx"
+  ],
+  "status": "in-progress",
+  "note": [
+    "Go To, Select Block, the bookmark and cut popovers, the segments form and the writing of segments, told the pane each time, moved out of MainViewController (0e7dd8a5). The anchors moved with the code (P1a)."
+  ],
+  "unported": {
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.CutEditRequest": "n/a — a mark is renamed in place in the Go To list; a cut is added in its dialog",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.CutEditRequest.anchoredToOffset": "n/a — a mark is renamed in place in the Go To list; a cut is added in its dialog",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.CutEditRequest.commit": "n/a — a mark is renamed in place in the Go To list; a cut is added in its dialog",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.CutEditRequest.pane": "n/a — a mark is renamed in place in the Go To list; a cut is added in its dialog",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.CutEditRequest.prefillOffset": "n/a — a mark is renamed in place in the Go To list; a cut is added in its dialog",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.bookmarkEditPresenter": "n/a — a test seam",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.presentSegmentSourceChange": "n/a — the Reload / Keep prompt a changed source would raise; a page holds its bytes in memory, so no source changes behind its back",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.segmentDirectoryPanel": "n/a — AppKit panels and alerts; the browser's file pickers and the port's dialogs",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.segmentOpenPanel": "n/a — AppKit panels and alerts; the browser's file pickers and the port's dialogs",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.segmentSavePanel": "n/a — AppKit panels and alerts; the browser's file pickers and the port's dialogs",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.segmentWriteConfirm": "n/a — AppKit panels and alerts; the browser's file pickers and the port's dialogs",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.segmentWriteOperation": "n/a — the stores own their workers, their cancellation and their progress",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.segmentWriteTask": "n/a — the stores own their workers, their cancellation and their progress",
+    "ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.init": "n/a — AppKit object plumbing and menu validation: a web menu is built with each item's state and closure, and the shell holds no menu or dialog object per tab"
+  },
+  "files": {
+    "ByteRipperApp/Window/PaneDialogs.swift": "src/state/bookmarkEditStore.ts"
+  }
+}

@@ -115,8 +115,8 @@ export interface ToolContext {
    * default; going to a thing's place is the other.
    *
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.reveal
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealForTool
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showZoneStartForTool
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealForTool
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.showZoneStartForTool
    * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.reveal
    */
   readonly reveal: (start: number, end: number, select?: boolean) => void;

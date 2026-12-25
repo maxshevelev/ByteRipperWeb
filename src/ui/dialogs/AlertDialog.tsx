@@ -19,16 +19,16 @@ import { TintedSymbol } from "@/ui/theme/TintedSymbol";
  * failed — and a pair of buttons on a message that reports a fact invents a
  * decision that nobody has.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentAlert
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentModal
+ * @upstream ByteRipperApp/Window/SurfaceHost+Alerts.swift#SurfaceHost.presentAlert
+ * @upstream ByteRipperApp/Window/AppModal.swift#AppModal.present
  * An alert that says how an operation ended wears its icon — a green check for
  * what was done, a red octagon for what was refused — beside the message; one
  * that only informs wears the information circle, and one that asks before
  * going on the caution triangle.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentSheetAlert
+ * @upstream ByteRipperApp/Window/SurfaceHost+Alerts.swift#SurfaceHost.presentSheetAlert
  * @upstream-differs `alertStyle` has no CSS counterpart; every alert is the
- * same plate, where upstream draws a critical one for `presentError`, and the
+ * same plate, where upstream draws a critical one for `AppAlert.error`, and the
  * icon sits in the plate's own row rather than in a system alert's corner
  */
 export interface AlertDialogProps {

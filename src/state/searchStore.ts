@@ -1256,7 +1256,7 @@ export function stageFindPattern(
 /**
  * How long a selection may be to be used as a pattern.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.maxSelectionFindBytes
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.maxSelectionFindBytes
  */
 export const MAX_SELECTION_FIND_BYTES = 1024;
 
@@ -1269,7 +1269,7 @@ export const MAX_SELECTION_FIND_BYTES = 1024;
  * Where the caret was typing is where the selection was made (§7): the hex column asks about
  * bytes, the decoded-text column about text.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.useSelectionForFind
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.useSelectionForFind
  * @upstream-differs the web has no action of its own for this: the command is folded into ⌘F
  * (`AppShell`), which takes the selection before it opens the bar. The refusal plate and the
  * region rule are upstream's.
@@ -1738,7 +1738,7 @@ export function showsSearchableCode(surface: SurfaceId = frontSurface()): boolea
  * code search — ready to type over.
  *
  * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showSearchInFunctions
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.findInFunctions
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.findInFunctions
  * @upstream-differs no find pasteboard, which the web does not keep
  */
 export function showSearchInFunctions(surface: SurfaceId = frontSurface()): void {

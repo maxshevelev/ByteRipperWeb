@@ -60,7 +60,7 @@ import type { MenuEntry } from "@/ui/shell/menuModel";
 /**
  * The menus that act on one pane.
  *
- * Upstream builds these in `MainViewController` rather than in the pane, for
+ * Upstream builds these in `PaneMenus`, one per tab, rather than in the pane, for
  * the reason that decides it here too: every item must resolve **the pane it
  * was opened on**, which may not be the active one. The shell knows both; a
  * pane knows only itself.
@@ -75,7 +75,7 @@ import type { MenuEntry } from "@/ui/shell/menuModel";
  * What Update in Parent is called for one part and whether it can act — worked
  * out where the bytes can be read, and handed to the menu ready to draw.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateUpdateInParent
  */
 export interface UpdateItem {
   readonly title: string;
@@ -91,7 +91,7 @@ export interface UpdateItem {
  * duplicate are refused, and a part is not, because a part's bytes are the ones
  * it was opened with (`canRevertToOriginal`).
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateRevert
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateRevert
  * @upstream-differs also disabled with nothing to throw away, as every other command here is titled and enabled by what it would do
  */
 export function revertItem(pane: PaneState | undefined): {
@@ -152,8 +152,8 @@ export interface PaneMenuActions {
  * out over a part rather than pointed somewhere arbitrary. What stays is what
  * belongs to the document: the saves, the name, and closing it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.makePaneMenu
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireFragmentPaneView
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.makePaneMenu
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
  * @upstream-differs the slot-only items are dropped for a part, the workspace having named slots rather than a list of panes
  */
 export function paneFileMenu(
@@ -198,7 +198,7 @@ export function paneFileMenu(
     },
     // With the Saves: the third thing that decides what this document is
     // called, and the only one that writes nothing. A file's name is its file's.
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.renamePaneDocument
+    // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.renamePaneDocument
     {
       label: L("Rename"),
       disabled: !slot.untitled,
@@ -217,7 +217,7 @@ export function paneFileMenu(
       { label: L("Duplicate"), onSelect: () => actions.onDuplicate(slot) },
       // The same subject as Duplicate, pointing the other way: the document itself goes out to a
       // window of its own, leaving the comparison behind as a single file — so only in one.
-      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openPaneInNewTab
+      // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openPaneInNewTab
       ...(actions.onOpenInNewWindow === undefined
         ? []
         : [
@@ -232,13 +232,14 @@ export function paneFileMenu(
     // A part's way home, beside the saves: putting the bytes back where they
     // came from is the other thing a reader does with a part, and for a part
     // taken out to be edited it is the *only* one that matters.
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.updateInParent
+    // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.updateInParent
     update === undefined
       ? undefined
       : { label: update.title, disabled: !update.enabled, onSelect: update.onSelect },
     update === undefined ? undefined : { kind: "separator" },
     // Upstream's Copy Full Path and Show in Finder have no counterpart: a
     // browser is told a file's name and nothing else about where it came from.
+    // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.copyPaneFileName
     { label: L("Copy File Name"), onSelect: () => void copyText(slot.name) },
     { label: L("Close"), onSelect: () => actions.onClose(pane) },
     ...ofSlot(() =>
@@ -256,7 +257,7 @@ export function paneFileMenu(
  * read again at click time, which a running scan may have changed under the
  * open menu.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.makeSizeMenu
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.makeSizeMenu
  * @upstream-differs the payload is the closure's rather than a menu item's
  * `representedObject`, and what reaches the clipboard is the same string either way
  */
@@ -276,7 +277,7 @@ export function statusSizeMenu(size: number, form: SizeForm): MenuEntry[] {
  * the same number. The padding is harmless where the value goes next: an offset
  * field takes `0x` followed by hex, and leading zeros are hex.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.makeStatusOffsetMenu
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.makeStatusOffsetMenu
  */
 export function statusOffsetMenu(digits: string): MenuEntry[] {
   return [{ label: L("Copy offset %1$@", digits), onSelect: () => void copyText(digits) }];
@@ -310,9 +311,9 @@ export function textMenu(selected: string): MenuEntry[] {
  * work: on the selection it is about the selection, anywhere else it is about
  * the byte under the pointer.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.makeOffsetMenu
- * @upstream ByteRipperApp/Window/MainViewController.swift#OffsetContextTarget
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copyOffset
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.makeOffsetMenu
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#OffsetContextTarget
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.copyOffset
  * @upstream-differs Copy Offset copies the address as the dump writes it, eight hex digits
  */
 export function dumpMenu(
@@ -330,7 +331,7 @@ export function dumpMenu(
 
   // The annotations' items stand with Add Annotation…, at the end of the selection's block — or,
   // with no selection under the pointer, where that block would be.
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.makeOffsetMenu
+  // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.makeOffsetMenu
   const notes = noteItems(pane, offset);
   return [
     ...(inSelection ? selectionItems(slot, pane, actions) : []),
@@ -371,9 +372,9 @@ export function dumpMenu(
  * Greyed where the command cannot run. There is no collapsed panel to open first:
  * the panel is open exactly while a session runs.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addToolMenuItems
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performToolDumpAction
- * @upstream ByteRipperApp/Window/MainViewController.swift#ToolDumpActionTarget
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addToolMenuItems
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.performToolDumpAction
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#ToolDumpActionTarget
  * @upstream ByteRipperApp/Tools/ToolController.swift#ToolController.perform
  * @upstream-differs one item per command named "tool ▸ command", where upstream has the tool's name as an item with a submenu: this menu has none
  */
@@ -403,12 +404,12 @@ function toolItems(pane: PaneId, offset: number): (MenuEntry | undefined)[] {
  * same read-only export Save Selection as… makes, the source file never
  * written.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addZoneMenuItems
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectZone
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openZoneInPanel
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveZone
- * @upstream ByteRipperApp/Window/MainViewController.swift#ZoneContextTarget
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapMenuSelectZone
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addZoneMenuItems
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.selectZone
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openZoneInPanel
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.saveZone
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#ZoneContextTarget
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.minimapMenuSelectZone
  * @web-only several zones become one item per zone rather than a submenu: this menu has no submenus, and a command that has to be named twice beats one that cannot be reached
  */
 function zoneItems(
@@ -457,12 +458,12 @@ function zoneItems(
  * Edit) plus Merge, and, where the piece came from a file, Revert back to it: the
  * source file's item, so it shows even with no cuts.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addSegmentMenuItems
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentMenuSaveSegment
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentMenuReplaceSegment
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentMenuSelectSegment
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentMenuEditSegment
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentMenuRemoveSegment
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addSegmentMenuItems
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.segmentMenuSaveSegment
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.segmentMenuReplaceSegment
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.segmentMenuSelectSegment
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.segmentMenuEditSegment
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.segmentMenuRemoveSegment
  */
 function segmentItems(
   pane: PaneId,
@@ -532,7 +533,7 @@ function segmentItems(
  * **row's**, not the clicked byte's: a right-click on a byte marks its row, and
  * the title is what says so.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addBookmarkMenuItems
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addBookmarkMenuItems
  */
 function bookmarkItems(pane: PaneId, offset: number): (MenuEntry | undefined)[] {
   // A pane with no list at all — a panel showing a decompressed body — gets no
@@ -558,9 +559,9 @@ function bookmarkItems(pane: PaneId, offset: number): (MenuEntry | undefined)[] 
 }
 
 /**
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addSelectionMenuItems
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectBlockFromHere
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectBlock
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addSelectionMenuItems
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.selectBlockFromHere
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
  */
 function selectionItems(
   slot: PaneState,
@@ -578,7 +579,7 @@ function selectionItems(
     // Only where there is another pane to copy into: a comparison, and a pane
     // of the workspace's own rather than a fragment panel's. It copies from the
     // pane that was right-clicked, whether or not it is the active one.
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addSelectionMenuItems
+    // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addSelectionMenuItems
     // help: menu.edit.copy-to-other-pane
     canCopyToOtherPane(workspaceStore.getSnapshot(), pane)
       ? {
@@ -602,7 +603,7 @@ function selectionItems(
     { label: L("Fill Selection with…"), onSelect: () => actions.onFill(pane) },
     { label: L("Delete Bytes…"), onSelect: () => actions.onDeleteBytes(pane), destructive: true },
     // A note of the person's own on the selected bytes.
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addSelectionMenuItems
+    // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addSelectionMenuItems
     { kind: "separator" },
     {
       // help: menu.offset.note
@@ -621,7 +622,7 @@ function selectionItems(
  * whether or not the pane is writable, and what is saved is what is shown,
  * edits and all.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveRange
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.saveRange
  * @upstream-differs the picker is the browser's, and a browser without one — or without
  * somewhere to put what the picker would return — hands the bytes to the download flow (D7)
  */
@@ -639,9 +640,9 @@ function selectionItems(
  * and the name the zone has there — which is what Update in Parent puts the
  * bytes through (G4).
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openZone
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openZoneInPanel
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapMenuOpenZone
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openZone
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openZoneInPanel
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.minimapMenuOpenZone
  */
 export function openZone(pane: PaneId, zone: Zone): void {
   // A scattered zone opens as its stretches gathered in the owner's order — for
@@ -731,7 +732,7 @@ function saveRangesAs(
  * *after* the last one — because that is what upstream writes and what a size
  * can be read off at a glance.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.exportName
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.exportName
  */
 export function selectionFileName(base: string, start: number, end: number): string {
   return `${fileStem(base)}_${hexAddress(start)}-${hexAddress(end)}.bin`;
@@ -743,7 +744,7 @@ export function selectionFileName(base: string, start: number, end: number): str
  * offsets are not. A nameless zone falls back to its range, so the export still
  * cannot silently land on the file that is open.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.zoneExportName
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.zoneExportName
  */
 export function zoneFileName(base: string, zoneName: string, start: number, end: number): string {
   if (zoneName.length === 0) return selectionFileName(base, start, end);
@@ -754,7 +755,7 @@ export function zoneFileName(base: string, zoneName: string, start: number, end:
  * A file's name without its extension — up to the **last** dot, as upstream's
  * `deletingPathExtension` reads it, and the whole of a dotless name.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.exportName
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.exportName
  */
 function fileStem(name: string): string {
   const dot = name.lastIndexOf(".");
@@ -762,9 +763,9 @@ function fileStem(name: string): string {
 }
 
 /**
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copy
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copyPaneSelection
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copySelectionBytes
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.copy
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.copyPaneSelection
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.copySelection
  */
 async function copySelection(slot: PaneState, actions: PaneMenuActions): Promise<void> {
   const { start, end } = slot.document.selection;
@@ -787,7 +788,7 @@ async function copySelection(slot: PaneState, actions: PaneMenuActions): Promise
  * the menu was built, rather than a value read again at click time, which a
  * running scan may have changed under the open menu (§3.4).
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copyStatusValue
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.copyStatusValue
  * @upstream-differs one helper for every string a menu copies, where upstream's action reads
  * the payload out of the item's `representedObject`; the item's own closure carries it here,
  * and it is the same string either way
@@ -800,9 +801,9 @@ function copyText(text: string): Promise<boolean> {
  * Offset menu ▸ Open Annotation “title”, for every annotation whose place holds the clicked byte,
  * the innermost — the shortest — first: the Annotations panel comes up with that card selected.
  *
- * @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.addNoteMenuItems
- * @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.openNoteFromMenu
- * @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#NoteMenuTarget
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addNoteMenuItems
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openNoteFromMenu
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#NoteMenuTarget
  */
 function noteItems(pane: PaneId, offset: number): MenuEntry[] {
   return drawnIn(pane)
@@ -822,7 +823,7 @@ function noteItems(pane: PaneId, offset: number): MenuEntry[] {
  * Offset menu ▸ Add Annotation…: asks for a title and a note and puts them on the pane's
  * selection.
  *
- * @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.addNoteToSelection
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addNoteToSelection
  */
 export function addNoteToSelection(pane: PaneId, start: number, end: number): void {
   if (end <= start) return;
@@ -840,7 +841,7 @@ export function addNoteToSelection(pane: PaneId, start: number, end: number): vo
       void agentService.annotationTools.addNote(title, note, pane, start, end).then(
         (made) => {
           if (!made) return;
-          // @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.addNoteToSelection
+          // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addNoteToSelection
           recordUsage({ kind: "noteAction", action: "add" });
           showNotesLeaving(pane);
         },

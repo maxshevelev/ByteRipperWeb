@@ -21,8 +21,8 @@ import { dumpMenu, type PaneMenuActions } from "@/ui/shell/paneMenus";
  * opened; here the menu is a value and the panel is a part in the workspace, so
  * the item is picked and the part it left behind is read.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openZone
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addZoneMenuItems
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openZone
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addZoneMenuItems
  */
 
 afterEach(() => {

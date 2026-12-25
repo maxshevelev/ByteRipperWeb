@@ -1,0 +1,49 @@
+{
+  "swift": "ByteRipperApp/Window/PaneMenus",
+  "web": [
+    "src/ui/shell/paneMenus.ts",
+    "src/ui/shell/AppShell.tsx"
+  ],
+  "status": "in-progress",
+  "note": [
+    "The context menus of the dump, the minimap and the status bar, and the header's File menu, moved out of MainViewController (a1d77db9, 894986d4). The web's paneMenus.ts already mirrors it by name; the anchors moved with the code (P1a)."
+  ],
+  "unported": {
+    "ByteRipperApp/Window/PaneMenus.swift#NoteMenuTarget.id": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
+    "ByteRipperApp/Window/PaneMenus.swift#NoteMenuTarget.init": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
+    "ByteRipperApp/Window/PaneMenus.swift#NoteMenuTarget.pane": "n/a — the menu item's closure carries the annotation, where upstream's item carries a target object",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.SegmentMenuAnchor": "n/a — the web's Edit opens the segments form, not an anchored popover; there is no view and rect to point it at",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.SegmentMenuAnchor.rect": "n/a — the web's Edit opens the segments form, not an anchored popover",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.SegmentMenuAnchor.view": "n/a — the web's Edit opens the segments form, not an anchored popover",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.SegmentMenuTarget": "n/a — a web menu is a closure that captures the pane and piece directly; there is no target object carried in an NSMenuItem",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.SegmentMenuTarget.anchor": "n/a — the web's Edit opens the segments form, not an anchored popover; there is no rect to hang it off",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.SegmentMenuTarget.init": "n/a — a web menu is a closure that captures the pane and piece directly; there is no target object carried in an NSMenuItem",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.SegmentMenuTarget.pane": "n/a — a web menu is a closure that captures the pane and piece directly; there is no target object carried in an NSMenuItem",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.SegmentMenuTarget.pieceIndex": "n/a — a web menu is a closure that captures the pane and piece directly; there is no target object carried in an NSMenuItem",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.ZoneMenuTarget": "n/a — the minimap panel reads the stores itself (MinimapPanel.tsx)",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.ZoneMenuTarget.init": "n/a — the minimap panel reads the stores itself (MinimapPanel.tsx)",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.ZoneMenuTarget.pane": "n/a — the minimap panel reads the stores itself (MinimapPanel.tsx)",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.ZoneMenuTarget.zoneID": "n/a — the minimap panel reads the stores itself (MinimapPanel.tsx)",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.copyPaneFullPath": "n/a — a browser cannot name the path a file came from (see `showPaneInFinder`)",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.copyableURL": "n/a — a browser cannot reveal, name the path of, or watch a file on disk",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.makeMinimapSegmentMenu": "n/a — the minimap panel reads the stores itself (MinimapPanel.tsx)",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.makeMinimapZoneMenu": "n/a — the minimap panel reads the stores itself (MinimapPanel.tsx)",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.revertSegmentAtOffset": "n/a — the AppKit action behind the offset menu's revert; the web's offset menu builds its own Revert item that calls `revertPiece`",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.segmentMenuRevertSegment": "n/a — the AppKit action behind the strip's revert; the web's strip menu is the shared piece menu (`pieceMenu`) that calls `revertPiece`",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.selectionSavePanel": "n/a — AppKit panels and alerts; the browser's file pickers and the port's dialogs",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.showPaneInFinder": "n/a — a browser cannot reveal, name the path of, or watch a file on disk",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.updatePaneInParent": "n/a — window controller plumbing; the shell's components read the stores",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.wireStatusBar": "ported — a React status line wires its own parts where it draws them: the size and the offset open paneMenus.statusSizeMenu / statusOffsetMenu, and the mode box's click toggles the mode (src/ui/pane/PaneStatusLine.tsx, src/ui/shell/paneMenus.ts)",
+    "ByteRipperApp/Window/PaneMenus.swift#OffsetContextTarget.init": "n/a — window controller plumbing; the shell's components read the stores",
+    "ByteRipperApp/Window/PaneMenus.swift#OffsetContextTarget.offset": "n/a — window controller plumbing; the shell's components read the stores",
+    "ByteRipperApp/Window/PaneMenus.swift#OffsetContextTarget.pane": "n/a — window controller plumbing; the shell's components read the stores",
+    "ByteRipperApp/Window/PaneMenus.swift#ZoneContextTarget.init": "n/a — window controller plumbing; the shell's components read the stores",
+    "ByteRipperApp/Window/PaneMenus.swift#ZoneContextTarget.pane": "n/a — window controller plumbing; the shell's components read the stores",
+    "ByteRipperApp/Window/PaneMenus.swift#ZoneContextTarget.zone": "n/a — window controller plumbing; the shell's components read the stores",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.init": "n/a — AppKit object plumbing and menu validation: a web menu is built with each item's state and closure, and the shell holds no menu or dialog object per tab",
+    "ByteRipperApp/Window/PaneMenus.swift#PaneMenus.validateMenuItem": "n/a — AppKit object plumbing and menu validation: a web menu is built with each item's state and closure, and the shell holds no menu or dialog object per tab"
+  },
+  "files": {
+    "ByteRipperApp/Window/PaneMenus.swift": "src/ui/shell/paneMenus.ts"
+  }
+}

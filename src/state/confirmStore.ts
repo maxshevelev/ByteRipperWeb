@@ -49,7 +49,7 @@ export function askConfirm(question: ConfirmQuestion): Promise<boolean> {
 /**
  * The question before a document with unsaved edits goes: closed, or its session discarded.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmSaveDiscardCancel
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.confirmSaveDiscardCancel
  * @upstream-differs no Save among the answers: the web asks before throwing away, as it did
  */
 export function closingUnsaved(name: string): ConfirmQuestion {

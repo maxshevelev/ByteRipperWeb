@@ -696,8 +696,8 @@ export interface Handed {
  * window's marks, which then go their own way. Answers the files to open, if that is what was
  * handed over, and the place to go to once they are.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOffPaneToNewTab
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openFilesInNewTab
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.tearOffPaneToNewTab
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openFilesInNewTab
  */
 export async function receiveHandover(): Promise<Handed> {
   const handover = (windowLaunch()?.handover as Handover | undefined) ?? tabHandover();
@@ -728,7 +728,7 @@ const HANDOVER_KEY = "handover";
  * it is still going on, which is the one moment a browser lets a page open one; it then asks for
  * the pane itself.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openPaneInNewTab
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openPaneInNewTab
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOffFragment
  * @upstream-differs a tab of the browser, which the page opens and the pane goes on in
  */

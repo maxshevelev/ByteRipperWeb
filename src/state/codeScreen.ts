@@ -128,8 +128,8 @@ export function tabCodeScreen(
  * screen is a fixed reader — functions and code — so neither a tool-module nor a map may be put
  * over it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toolSelectionAllowed
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapAllowed
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toolSelectionAllowed
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.minimapAllowed
  */
 export function codeScreenInFront(surface: SurfaceId = frontSurface()): boolean {
   if (surface !== WORKSPACE_SURFACE) return showsCode(paneState(surface)?.code);
@@ -195,7 +195,7 @@ export function readCodeScreenFrom(
 /**
  * The record a workspace writes of `code`, or of nothing.
  *
- * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.workspaceCodeScreen
+ * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#CodeScreenState.init
  */
 export function codeScreenRecord(code: PanelCode | undefined): CodeScreenState | undefined {
   if (code === undefined) return undefined;
@@ -270,7 +270,7 @@ export function codeScreenDependencies(screen: CodeScreen): DependencyOutline | 
 /**
  * Gives an open screen the expression an opening read from the tree, and the pane drawing it.
  *
- * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openCode
  * @upstream-differs the screen is a value the workspace holds: the expression given later is kept
  * beside it, and the pane told
  */
@@ -295,7 +295,7 @@ export function onCodeScreenDependencies(
  * stays as it is. A new reading over the same artifact — a description, a comment — is a new
  * revision to show too.
  *
- * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+ * @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.changed
  * @upstream-differs read from the page's index of the mirror's usable analyses, where upstream
  * opens the store's folder: an analysis the index lists is one whose artifact the store can read
  */
@@ -376,7 +376,7 @@ const placesAsked = new WeakMap<CodeScreen, CodeLocation>();
  * Moves the open screen `screen` to `location`, as an opening of the module at a place asks of a
  * panel already open.
  *
- * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openCode
  * @upstream-differs the screen is a value the workspace holds: the pane drawing it is told, and a
  * screen not drawn yet — a panel open but never on screen — keeps the place for the pane that
  * draws it first, as upstream's view, made with its panel, is moved at once

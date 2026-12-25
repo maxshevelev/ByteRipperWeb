@@ -40,8 +40,8 @@ function stand(canGoBack: boolean, answersFindNext = false) {
 afterEach(() => setFocusedCodePane(undefined));
 
 describe("the code pane with the keyboard", () => {
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigateBack
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canNavigateBack
+  // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.navigateBack
+  // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.canNavigateBack
   it("takes View ▸ Back first, and leaves the tab's history the rest", () => {
     const pane = stand(true);
     setFocusedCodePane(pane);

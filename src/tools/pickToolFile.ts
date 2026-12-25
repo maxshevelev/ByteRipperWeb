@@ -7,7 +7,7 @@
  * only ever read.
  *
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.requestFile
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.requestFileForTool
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.requestFileForTool
  * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.requestFile
  */
 export function pickToolFile(): Promise<{ name: string; bytes: Uint8Array } | undefined> {

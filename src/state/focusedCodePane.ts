@@ -6,7 +6,7 @@ import { workspaceStore } from "@/state/workspaceStore";
  * What the window's commands ask of the code pane that has the keyboard: Back and Forward walk the
  * code's own jumps first, and Find Next and Find Previous step through a highlighted name.
  *
- * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.focusedCodePane
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.focusedCodePane
  * @upstream-differs the page has no responder chain: the pane says when it takes the keyboard and
  * when it gives it to something else
  */
@@ -49,7 +49,7 @@ export function setFocusedCodePane(
  * panel that is up — with the keyboard somewhere else, as after a click on a link — and with no
  * panel up, the tab's code screen.
  *
- * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.focusedCodePane
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.focusedCodePane
  */
 export function focusedCodePane(): FocusedCodePane | undefined {
   if (focused !== undefined) return focused;

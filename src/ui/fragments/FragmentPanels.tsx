@@ -56,11 +56,11 @@ import { documentGlyphElement } from "@/ui/pane/DocumentIcon";
  * same wiring it gives its own panes — the two context menus, the search
  * results, the reveal, the saves — because that wiring is the shell's to give
  * and a panel that assembled its own would be a second, quieter pane
- * (`wireFragmentPaneView`). What is here is what the panel *is*: which part is
+ * (`FragmentPanels.wirePaneView`). What is here is what the panel *is*: which part is
  * up, and the pills of the ones that are not.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireFragmentPaneView
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
  */
 // help: shell.fragments
 export function FragmentPanels({

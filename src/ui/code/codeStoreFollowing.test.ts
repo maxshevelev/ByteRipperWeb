@@ -548,7 +548,7 @@ describe("a Code panel following the store", () => {
     expect(pane.manifest.reading?.rev).toBe(25);
   });
 
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  // @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.changed
   it("leaves a screen whose analysis is unchanged, or gone, as it is", async () => {
     const data = artifactData([["0x0", "entry"]]);
     const first = manifestOf(data, 3);
@@ -700,7 +700,7 @@ describe("a Code panel following the store", () => {
 
   // Several looks at the store while it answers: each asks, the last is the one drawn, and the
   // reader's moves meanwhile are kept.
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  // @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.changed
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.codeRedraws
   it("asks for every change that comes while the store answers, and draws the last once", async () => {
     const before = artifactData([
@@ -860,7 +860,7 @@ describe("the reading a screen follows", () => {
   const data = artifactData([["0x0", "entry"]]);
   const other = artifactData([["0x0", "renamed"]]);
 
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  // @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.changed
   it("follows the reading to a later revision under another recipe", () => {
     const shown = manifestOf(data, 4);
     const newer = manifestOf(other, 5, "code-v3-ghidra-12.1.2");
@@ -868,14 +868,14 @@ describe("the reading a screen follows", () => {
     expect(storedReading(index, shown)?.recipe.id).toBe("code-v3-ghidra-12.1.2");
   });
 
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  // @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.changed
   it("takes a new reading over the same artifact as a revision to show", () => {
     const shown = manifestOf(data, 4);
     const described = manifestOf(data, 5);
     expect(storedReading(new CodeAnalysisIndex([described]), shown)?.reading?.rev).toBe(5);
   });
 
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeStoreChanged
+  // @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.changed
   it("names nothing while the store holds the same analysis, or none", () => {
     const shown = manifestOf(data, 4);
     expect(storedReading(new CodeAnalysisIndex([shown]), shown)).toBeUndefined();

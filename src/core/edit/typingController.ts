@@ -243,7 +243,7 @@ export class TypingController {
     return this.breakRun();
   }
 
-  /** @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleInsertMode */
+  /** @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleInsertMode */
   toggleInsertMode(): Promise<void> {
     return this.setInsertMode(!this.insertMode);
   }
@@ -671,9 +671,9 @@ export class TypingController {
    * in insert mode they go in and the tail shifts. Either way it is one undo
    * step, because it was one gesture.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.paste
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteWrite
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.paste
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteWrite
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteInsert
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pasteWrite
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pasteInsert
    */
@@ -762,7 +762,7 @@ export class TypingController {
    * takes the byte before it.
    *
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.deleteBytes
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.deleteSelectionOrCaret
    */
   deleteBytes(atCaret?: "forward" | "backward"): Promise<void> {
     return this.run(async () => {

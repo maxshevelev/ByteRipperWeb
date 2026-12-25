@@ -384,7 +384,7 @@ export interface WorkspaceState {
  * pair in one alert and the web keeps the pair, rather than folding one into the
  * other: the title is what a person reads first and needs fewest words in.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentAlert
+ * @upstream ByteRipperApp/Window/SurfaceHost+Alerts.swift#SurfaceHost.presentAlert
  */
 export interface Alert {
   readonly title: string;
@@ -404,7 +404,7 @@ export interface Alert {
    * button that offers it beside Cancel, and the answer the asker waits for — `true` for the
    * button, `false` for Cancel, Escape or anything else that dismisses the alert.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentRefusal
+   * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.presentRefusal
    * @upstream-differs the answer comes back to the asker as a promise, where upstream's alert
    * calls a retry closure
    */
@@ -902,7 +902,7 @@ function adoptSettings(stored: WorkspaceSettings): void {
  * Shows a modal alert: a title, a message and one button that dismisses it.
  *
  * Upstream spells this as three methods, and the web keeps one because the
- * difference between them is a difference the web does not have: `presentError`
+ * difference between them is a difference the web does not have: `AppAlert.error`
  * and `presentFileError` take an `NSError` (here an error is thrown and caught,
  * and its message arrives as the message), and `presentFileError`'s own upgrade
  * of a sandbox denial to "Access denied — choose the file again to grant
@@ -913,9 +913,9 @@ function adoptSettings(stored: WorkspaceSettings): void {
  * the next thing that happens does not erase it: a successful open does not
  * clear a failure the user has not read yet.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentAlert
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentError
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentFileError
+ * @upstream ByteRipperApp/Window/SurfaceHost+Alerts.swift#SurfaceHost.presentAlert
+ * @upstream ByteRipperApp/Window/AppAlert.swift#AppAlert.error
+ * @upstream ByteRipperApp/Window/SurfaceHost+Alerts.swift#SurfaceHost.presentFileError
  * @upstream-differs one entry point for upstream's three, and no `isSandboxAccessDenied` upgrade
  */
 export function reportAlert(title: string, message: string, outcome?: AlertOutcome): void {
@@ -923,7 +923,7 @@ export function reportAlert(title: string, message: string, outcome?: AlertOutco
 }
 
 /**
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentModal
+ * @upstream ByteRipperApp/Window/AppModal.swift#AppModal.present
  * @upstream-differs the button's own answer to a one-button alert, rather than a
  * modal response a caller reads
  */
@@ -937,7 +937,7 @@ export function dismissAlert(): void {
  * A caution with the choice to go on past it: Cancel, and `button`, which does the risky thing and
  * is therefore not the default. Answers whether `button` was chosen.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentRefusal
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.presentRefusal
  */
 export function askAlertChoice(
   title: string,
@@ -1007,7 +1007,7 @@ export function renamePane(pane: PaneId, raw: string): boolean {
  * or a zone's and never a file's — `Intel ME v11.8.50` is not a file with the
  * extension `50` — so it always gets one.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveAsName
+ * @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.saveAsName
  * @upstream-differs offered to whichever route the browser saves by — the
  * picker, or the download a browser without one falls back to
  */
@@ -1324,7 +1324,7 @@ export async function exportKeptEdits(pane: SlotId): Promise<OverlayEdits | unde
  * file happens here — no placement rule, no join, no active-pane change, and
  * the workspace's own panes stay exactly where they are behind it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openFragment
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openFragment
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
  * @upstream ByteRipperApp/Documents/DocumentOrigin.swift#DocumentOrigin.original
  * @upstream-differs a part's document is built over a Blob of the bytes it opened with, so those bytes are its own saved storage and the link keeps no second copy of them
@@ -1569,7 +1569,7 @@ export function syncNotesPanel(hasAnnotations: boolean): void {
  * Raises the Annotations panel, when there is one — or, in the desktop shell, opens the
  * Annotations window (`Design/DESKTOP_WINDOWS.md`, D7c).
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showNotesWindow
+ * @upstream ByteRipperApp/Window/SurfaceHost.swift#SurfaceHost.showNotesWindow
  */
 export function openNotesPanel(): void {
   const own = desktopOwnWindows();
@@ -1913,6 +1913,9 @@ async function performJoin(request: JoinRequest): Promise<void> {
         // is unsaved, and the readout says so.
         [pane]: { ...current, name, file, saved: undefined, writable: false },
       },
+      // The pane that took the join becomes the active one: the seam has sent
+      // the eyes there, and the keys go with them.
+      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activate
       activePane: pane,
     };
   });

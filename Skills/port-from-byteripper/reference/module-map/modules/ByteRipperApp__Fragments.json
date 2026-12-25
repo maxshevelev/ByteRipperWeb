@@ -62,7 +62,22 @@
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontCodePane": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontIsCode": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
     "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.codePane": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
-    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "later — the screen is the pane's (`PaneState.code`) until the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)"
+    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen": "later — the screen is the pane's (`PaneState.code`) until the rest of the code panel (G141)\n(in ByteRipperApp/Fragments)",
+    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.borrowedByToolPanel": "n/a — AppKit layout; CSS lays the window out",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.hostShowing": "n/a — window controller plumbing; the shell's components read the stores",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.dumpAreaSlack": "n/a — AppKit layout; CSS lays the window out",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#SidePanelWidth.grantedByScreen": "n/a — AppKit layout: no window grows for a panel here; CSS takes the panel's room from the dump",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.minimapWindowResize": "n/a — AppKit split furniture: the web lays the surface out in CSS, and its widths live in the stores keyed by SurfaceId",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.setNewTabStripVisibleEverywhere": "n/a — one workspace per browser tab (D11): no tabs or windows",
+    "ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.settleStrip": "n/a — the dock's row collapses when nothing is in it, so there is no height to settle",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#ToolFileLimit.standard": "n/a — AppKit layout; CSS lays the window out",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#ToolFileLimit.inForce": "n/a — a test seam",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.toolPanelWindowResize": "n/a — AppKit layout; CSS lays the window out",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.unsavedName": "n/a — window controller plumbing; the shell's components read the stores",
+    "ByteRipperApp/Fragments/PanelDockTab+Shared.swift#SidePanelWidth.windowDelta": "n/a — AppKit layout; CSS lays the window out",
+    "ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.init": "n/a — object plumbing: the web follows the mirror through observeCodeAnalyses (CodeScreenView.tsx), not an object a dock owns",
+    "ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.rootObserver": "n/a — object plumbing: the web follows the mirror through observeCodeAnalyses (CodeScreenView.tsx), not an object a dock owns",
+    "ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.watcher": "n/a — object plumbing: the web follows the mirror through observeCodeAnalyses (CodeScreenView.tsx), not an object a dock owns"
   },
   "files": {
     "FragmentDock.swift": "src/state/fragmentDock.ts",
@@ -79,6 +94,11 @@
       "src/ui/code/CodeScreenView.tsx",
       "src/state/firmwareStore.ts",
       "src/workers/firmware.worker.ts"
-    ]
+    ],
+    "PanelDockTab.swift": "src/ui/fragments/FragmentPanels.tsx",
+    "PanelDockTab+Shared.swift": "src/ui/fragments/FragmentPanels.tsx",
+    "FragmentPanels+Closing.swift": "src/ui/fragments/FragmentPanels.tsx",
+    "FragmentPanels+Wiring.swift": "src/ui/fragments/FragmentPanels.tsx",
+    "CodeStoreFollower.swift": "src/ui/fragments/FragmentPanels.tsx"
   }
 }

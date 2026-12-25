@@ -74,7 +74,9 @@ Nothing open: the last row, G7, is in [Closed](#3-closed).
 
 ### 1.5 Dump and minimap
 
-Nothing open: the last row, G93, is in [Closed](#3-closed).
+| ID | Gap | Size | Depends on | Priority | Status |
+|---|---|---|---|---|---|
+| G155 | **A join asks nothing first.** Upstream asks two questions before a join (`SurfaceHost+Joining.swift`): "Join “…” to itself?", when the file chosen is the one the pane holds, and "Join with unsaved changes?", when the pane holds edits. The web joins without asking (`joinInto`, AppShell.tsx, under an `@upstream-differs`). Found in P1's review, ported in P2b. | 3 | — | P2 | open |
 
 ### 1.6 The window's chrome: the readout and the palette
 

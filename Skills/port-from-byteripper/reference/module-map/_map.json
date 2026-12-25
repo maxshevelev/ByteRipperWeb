@@ -107,6 +107,12 @@
     "Packages__HelpIDs",
     "ByteRipperApp__AnalysisServer",
     "LICENSE",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "ByteRipperApp__Window__SurfaceCommands",
+    "ByteRipperApp__Window__SurfaceHost",
+    "ByteRipperApp__Window__PaneMenus",
+    "ByteRipperApp__Window__PaneDialogs",
+    "ByteRipperApp__Window__AppAlert",
+    "ByteRipperApp__Window__AppModal"
   ]
 }

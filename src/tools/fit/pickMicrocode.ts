@@ -10,7 +10,7 @@
  * before anything is written, which means holding all of it anyway.
  *
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.requestFile
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.requestFileForTool
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.requestFileForTool
  * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.requestFile
  */
 export function pickMicrocode(): Promise<Uint8Array | undefined> {

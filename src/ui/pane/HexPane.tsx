@@ -1332,7 +1332,7 @@ export function HexPane({
    * A mark just made is where the eye lands once it is named — on the commit,
    * after the popover has let the keyboard go, so the move is not lost behind it.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealBookmark
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.revealBookmark
    */
   const onBookmarkCommitted = useCallback(
     (session: BookmarkEditSession, row: number) => {
@@ -1959,8 +1959,8 @@ export function HexPane({
    *
    * @upstream ByteRipperApp/Hex/HexView.swift#HexView.onOffsetDoubleClick
    * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.onOffsetDoubleClick
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.handleOffsetDoubleClick
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireBookmarkDoubleClick
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.handleOffsetDoubleClick
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.wireBookmarkDoubleClick
    */
   const onDoubleClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
@@ -2161,7 +2161,7 @@ export function HexPane({
            * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.linkSymbolName
            * @upstream-differs which of the two glyphs is showing is said by `data-state` on the button, which the glyph follows, rather than by the symbol's name kept beside its image
            * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.linkTapped
-           * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealOrigin
+           * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealOrigin
            */
           <button
             type="button"
@@ -2264,7 +2264,7 @@ export function HexPane({
       data-header-hoisted={headerHost === undefined ? undefined : ""}
       // Which pane this is, for the one thing that has to find a dump without
       // holding a reference to it: the keyboard, when a panel is raised or
-      // folded (`fragmentFocusChanged`).
+      // folded (`FragmentPanels.focusChanged`).
       data-pane={paneId}
       data-active={isActive ? "" : undefined}
       onPointerDownCapture={onActivate}

@@ -26,7 +26,7 @@ import type { CutHistory } from "@/core/session/sessionCuts";
  * partition it left, taken the moment it is undone, and a redo ends on exactly that; a group
  * remembers the one it started from, and an undo of it ends there.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.undo
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.undo
  * @upstream-differs upstream's window routes between the pane's two histories; here the session
  * does, so every window showing it routes alike
  */

@@ -226,7 +226,7 @@ export const isPanelVisible = (session: ToolSession): boolean =>
  * None.
  *
  * @upstream ByteRipperApp/Tools/ToolController.swift#ToolController.activate
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateTool
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.activateTool
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tools
  */
 export function activate(identifier: string | undefined, surface = frontSurface()): void {
@@ -270,7 +270,7 @@ export function activate(identifier: string | undefined, surface = frontSurface(
  * function list is the screen's own structure — so the Tools list is disabled over one: a Code
  * panel, or the tab's own code screen.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toolSelectionAllowed
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toolSelectionAllowed
  */
 export function toolSelectionAllowed(surface: SurfaceId = frontSurface()): boolean {
   return !codeScreenInFront(surface);

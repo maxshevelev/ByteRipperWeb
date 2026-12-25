@@ -7391,7 +7391,7 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.searchTabState
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+SearchTab.swift#CodePaneView.SearchTabState
-   * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.workspaceCodeScreen
+   * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#CodeScreenState.init
    * @upstream ByteRipperApp/Fragments/PanelContent.swift#CodeScreen.search
    */
   searchRecord(): CodeScreenSearch | undefined {
@@ -7433,7 +7433,7 @@ export class CodePaneController {
   /**
    * The places the Search tab looks in, by name, as the workspace keeps them.
    *
-   * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.searchPlaceNames
+   * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#CodeScreenState.searchPlaceNames
    */
   static searchPlaceNames(places: number): string[] {
     const names: [number, string][] = [
@@ -7448,7 +7448,7 @@ export class CodePaneController {
    * The places as a build before them reads them: the scope nearest that leaves none of them out
    * — the description with anything else is everywhere.
    *
-   * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.searchScope
+   * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#CodeScreenState.searchScope
    */
   static searchScope(places: number): string {
     if (places === CodeSearchPlaces.description) return "description";
@@ -7459,7 +7459,7 @@ export class CodePaneController {
   /**
    * The places a kept search looks in: its names, or the scope of a screen written before them.
    *
-   * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.searchPlaces
+   * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#CodeScreenState.searchPlaces
    */
   static searchPlaces(search: CodeScreenSearch): number {
     // A record no build wrote reads as its scope's places, as one written before them did.

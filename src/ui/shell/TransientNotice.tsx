@@ -124,7 +124,7 @@ function Plate({ notice, leaving }: { readonly notice: Notice; readonly leaving:
  *
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/SearchWrapSigns.swift#SearchWrapSigns.forward
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/SearchWrapSigns.swift#SearchWrapSigns.backward
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.useSelectionForFind
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.useSelectionForFind
  * @upstream-differs inline SVG in place of named system symbols, so there is no fallback to choose
  */
 function Glyph({ glyph, size }: { readonly glyph: NoticeGlyph; readonly size: number }) {

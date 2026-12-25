@@ -684,7 +684,7 @@ function MinimapCanvas({
 
   // The marks of the pane this map is about: a part's are its own, and the
   // workspace's would name rows of a file this map is not drawing.
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.syncFragmentMinimapBookmarks
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.bookmarksChanged
   const marks = bookmarksIn(useStore(bookmarksStore), pane);
   /** The piece the pointer is over, so the strip can say which it would act on. */
   const [hoveredPiece, setHoveredPiece] = useState<number | undefined>(undefined);
@@ -1290,7 +1290,7 @@ function MinimapCanvas({
           if (zone !== undefined) {
             // The gutter's own menu: the commands that act on the zone under
             // the pointer (§19.4.5).
-            // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapZoneMenu The zone's name is in the title, so the
+            // @upstream ByteRipperApp/Window/SurfaceHost.swift#SurfaceHost.minimapZoneMenu The zone's name is in the title, so the
             // menu says what it will act on; an unnamed zone is named by where
             // it starts, which is all there is.
             const named =
@@ -1309,7 +1309,7 @@ function MinimapCanvas({
                   // The bytes are the host's half; telling the tool that
                   // published the zone is the other one, and it is the only
                   // side that knows what the zone stands for.
-                  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapMenuSelectZone
+                  // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.minimapMenuSelectZone
                   zoneSelected(pane, zone.id);
                 },
               },
@@ -1317,7 +1317,7 @@ function MinimapCanvas({
                 // The same act the dump's own menu performs, on the zone looked
                 // up again: a tool-module may have republished between the menu
                 // opening and the item being picked.
-                // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapMenuOpenZone
+                // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.minimapMenuOpenZone
                 label: L("Open Zone %1$@", named),
                 onSelect: () => {
                   const slot = paneState(pane);
@@ -1334,7 +1334,7 @@ function MinimapCanvas({
           // The strip's own menu, for the pane this map shows — a fragment
           // panel's map offers it for its part, as the window's does for its
           // files.
-          // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapSegmentMenu
+          // @upstream ByteRipperApp/Window/SurfaceHost.swift#SurfaceHost.minimapSegmentMenu
           openContextMenu(
             event,
             pieceMenu({

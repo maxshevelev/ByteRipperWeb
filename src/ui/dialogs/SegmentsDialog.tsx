@@ -70,10 +70,10 @@ export interface SegmentsDialogProps {
  * @upstream ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.cancelEdit
  * @upstream ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.handleDoubleClick
  * @upstream-differs a dialog; a piece is renamed in place with a double-click rather than in a popover
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showSegments
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openSegmentsForm
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentSegmentsForm
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentsFormPresenter
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.showSegments
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.openSegmentsForm
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.presentSegmentsForm
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.segmentsFormPresenter
  */
 export function SegmentsDialog({
   open,

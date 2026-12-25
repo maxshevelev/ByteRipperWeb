@@ -20,7 +20,7 @@ import { favoriteNameProblem, keepingDescription, type MenuSearch } from "@/ui/s
  * @upstream ByteRipperApp/Search/NamePatternSheetController.swift#NamePatternSheetController.loadView
  * @upstream ByteRipperApp/Search/NamePatternSheetController.swift#NamePatternSheetController.nameField
  * @upstream ByteRipperApp/Search/NamePatternSheetController.swift#NamePatternSheetController.firstField
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.askToKeepPattern
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.askToKeepPattern
  * @upstream-differs a dialog over the favourites store
  */
 export function AddFavoriteDialog({

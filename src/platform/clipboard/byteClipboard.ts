@@ -117,7 +117,7 @@ export type ClipboardCopyOutcome = "copied" | "tooLarge" | "unreadable" | "refus
  * alone where the browser takes only that. Called while the gesture that asked for the copy is
  * handled, which the clipboard write is made inside.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copySelectionBytes
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.copySelection
  * @upstream-differs the clipboard is a promise a browser may refuse, and a copy has a ceiling
  */
 export async function copyBytesToClipboard(
@@ -177,12 +177,12 @@ export function clipboardCopyProblem(outcome: Exclude<ClipboardCopyOutcome, "cop
  * `undefined` when there is nothing that unambiguously reads as bytes — which
  * is not a failure, only a paste of something that was not bytes.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#pasteboardBytes
- * @upstream ByteRipperApp/Window/MainViewController.swift#PasteError
- * @upstream ByteRipperApp/Window/MainViewController.swift#PasteError.noClipboardData
- * @upstream ByteRipperApp/Window/MainViewController.swift#PasteError.errorDescription
- * @upstream ByteRipperApp/Window/MainViewController.swift#NSPasteboard.PasteboardType
- * @upstream ByteRipperApp/Window/MainViewController.swift#NSPasteboard.PasteboardType.rawBytes
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#pasteboardBytes
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#PasteError
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#PasteError.noClipboardData
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#PasteError.errorDescription
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#NSPasteboard.PasteboardType
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#NSPasteboard.PasteboardType.rawBytes
  */
 export async function readBytes(): Promise<Uint8Array | undefined> {
   if (typeof navigator === "undefined" || navigator.clipboard?.read === undefined) return undefined;
@@ -213,7 +213,7 @@ export function bytesFromClipboardData(data: DataTransfer): Uint8Array | undefin
  * `undefined` when there is nothing that reads as bytes, or the browser refused to let the page
  * read the clipboard.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#pasteboardBytes
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#pasteboardBytes
  * @upstream-differs a browser asks before a page reads the clipboard, so this is a promise
  */
 export async function readPastedBytes(): Promise<Uint8Array | undefined> {

@@ -1,0 +1,27 @@
+{
+  "swift": "ByteRipperApp/Window/SurfaceCommands",
+  "web": [
+    "src/ui/shell/AppShell.tsx",
+    "src/ui/shell/Toolbar.tsx",
+    "src/state/undoRouter.ts",
+    "src/ui/shell/clipboardCommands.ts",
+    "src/state/navigationStore.ts"
+  ],
+  "status": "in-progress",
+  "note": [
+    "The commands of the surface in front — edit, save, find, minimap, tools, Go To, bookmarks, cuts, segments, Back and Forward — moved out of MainViewController by the dock refactoring (6cee7f48, 00a12ca2, 2feecd7e, 0e7dd8a5, b9c7c155). The web routes the same commands to the front surface through frontPane() and frontSurface() (workspaceStore.ts), where upstream forwards the tab's action to a responder of the surface; the anchors moved with the code (P1a)."
+  ],
+  "unported": {
+    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.findNextMatch": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
+    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.findPreviousMatch": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
+    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.actions": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built",
+    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.handles": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built",
+    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.init": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built",
+    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pane": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built",
+    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateMenuItem": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built",
+    "ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateToolbarItem": "n/a — AppKit's responder chain: the tab forwards an action and its validation to the surface in front; the web's menus, toolbar and shortcuts reach the front pane through frontPane() and compute each item's state as they are built"
+  },
+  "files": {
+    "ByteRipperApp/Window/SurfaceCommands.swift": "src/ui/shell/AppShell.tsx"
+  }
+}

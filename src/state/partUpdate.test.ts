@@ -172,7 +172,7 @@ class CautiousCopy extends CopyPartCodec {
 
 describe("a codec's caution", () => {
   // The quiet update goes past a caution only when told to, as the agent's `update_anyway` does.
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.updateInParentQuietly
+  // @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.updateInParentQuietly
   it("is a refusal that offers to go on, and is gone past when the caller says so", async () => {
     const part = await editedPart(new CautiousCopy());
     const refused = await updateInParentQuietly(part, false);
@@ -186,7 +186,7 @@ describe("a codec's caution", () => {
 
   // The command asks with Cancel and the codec's button; Cancel writes nothing, the button runs the
   // update again past the caution.
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentRefusal
+  // @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.presentRefusal
   it("asks, and writes only after its button", async () => {
     const part = await editedPart(new CautiousCopy());
     const cancelled = updateInParent(part);

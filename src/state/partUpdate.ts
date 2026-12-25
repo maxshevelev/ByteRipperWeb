@@ -39,8 +39,8 @@ import {
  * compressed again and the image laid out around it. What is left here is the
  * asking and the writing.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.writeUpdate
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.writeUpdate
  */
 
 /** What an update did, for the caller that has to decide what happens next. */
@@ -58,7 +58,7 @@ export type UpdateOutcome =
  * The question asked when the source has changed in the parent since the part
  * was taken out of it: overwriting those changes is the reader's call.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmOverwritingChangedSource
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.confirmOverwritingChangedSource
  * @upstream-differs the browser's own confirmation, which carries one message
  * rather than a title and a body
  */
@@ -86,8 +86,8 @@ function confirmOverwritingChangedSource(origin: DocumentOrigin): Promise<boolea
  * over the parent's bytes as they were when it was asked for, and a change
  * landing under it would only be thrown away with it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.beginUpdateOperation
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.beginUpdateOperation
  * @upstream-differs one window: upstream's sheet hangs on the parent's window
  * and brings that window to the front first, where this modal is the one
  * window's own
@@ -100,7 +100,7 @@ export function updateInParent(pane: PaneId): Promise<UpdateOutcome> {
  * A refusal that is the codec's caution (`PartRefusal.override`) offers to go on; chosen, the
  * update runs again with `overrides` holding it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
  * @upstream-differs the update runs again inside the same call, so its caller is told how the
  * second run ended, where upstream's alert starts a new one
  */
@@ -150,7 +150,7 @@ async function updateInParentNow(
  * The slow half: the codec's work behind a modal, and what it worked out
  * written only if the parent is still what it was when the work began.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
  */
 async function encodeBehindModal(
   codec: PartCodec,
@@ -163,9 +163,9 @@ async function encodeBehindModal(
 ): Promise<UpdateOutcome> {
   // What upstream's `UpdateHandle` carries — the task and the operation the (×) reaches it
   // through — is this closure and the flag it sets: one thread, nothing to cancel but the wait.
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.UpdateHandle
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.UpdateHandle.task
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.UpdateHandle.operation
+  // @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#UpdateHandle
+  // @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#UpdateHandle.task
+  // @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#UpdateHandle.operation
   let abandoned = false;
   const operation = new BackgroundOperation(L("Getting ready"), () => {
     abandoned = true;
@@ -201,7 +201,7 @@ async function encodeBehindModal(
 /**
  * What is said when the parent changed under an update: nothing was written, and why.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
  */
 function reportParentChanged(origin: DocumentOrigin): void {
   reportAlert(
@@ -219,7 +219,7 @@ function reportParentChanged(origin: DocumentOrigin): void {
  * the write announces already finds it intact with nothing left to put back —
  * and is put back as it was if the write does not land.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.finishUpdate
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.finishUpdate
  * @upstream-differs showing where the update landed is the caller's
  * (`putBack` in the shell), which holds the panels
  */
@@ -266,8 +266,8 @@ async function finishUpdate(
  * last wait and right before the write: the read of the source is a wait, and upstream's landing,
  * which has none, cannot be overtaken where this one could.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.landUpdate
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.writeUpdate
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.landUpdate
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.writeUpdate
  * @upstream-differs `parentChanged` when the parent moved during the read of the source
  */
 async function landUpdate(
@@ -330,7 +330,7 @@ async function landUpdate(
  * What the parent's Edit menu offers to undo after an update: in the app's language even when an
  * agent asked for the update in English.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.updateStepName
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.updateStepName
  */
 export const updateStepName = (partName: string): string =>
   LIn("Update from %1$@", appLanguage(), partName);
@@ -339,7 +339,7 @@ export const updateStepName = (partName: string): string =>
  * What Update in Parent came to, for a caller that asks no questions and shows no dialogs — the
  * agent: every case the command answers with an alert is a value here.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.QuietUpdateOutcome
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#QuietUpdateOutcome
  */
 export type QuietUpdateOutcome =
   /** The part holds nothing the parent has not got back. */
@@ -365,7 +365,7 @@ export type QuietUpdateOutcome =
  * back instead of shown. `overwritingChangedSource` is the answer to the one question the command
  * asks.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.updateInParentQuietly
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.updateInParentQuietly
  * @upstream-differs no read-only parent to refuse: a page edits every document it holds in memory
  */
 export function updateInParentQuietly(
@@ -383,7 +383,7 @@ export function updateInParentQuietly(
  * the update goes on past it, as Update Anyway does. Without it the caution comes back as a
  * refusal that offers it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.updateInParentQuietly
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.updateInParentQuietly
  */
 async function updateInParentQuietlyNow(
   pane: PaneId,
@@ -465,7 +465,7 @@ async function updateInParentQuietlyNow(
  * update was asked for: read before the first wait, so that nothing which lands while the part is
  * compared, planned or encoded passes unseen.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.updateInParentQuietly
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.updateInParentQuietly
  * @upstream-differs a value of its own: upstream reads `contentGeneration` into a local with no
  * wait before it
  */
@@ -549,7 +549,7 @@ export const aDialogIsOpen = (): boolean =>
  * Why a part did not go back, in the codec's words — and, when it is the codec's caution rather
  * than an impossibility, the choice to go on, which `retry` makes with the override's token.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentRefusal
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.presentRefusal
  */
 async function presentRefusal(
   error: unknown,
@@ -581,7 +581,7 @@ async function presentRefusal(
  * What an update says last: where it can be taken back. The update is one undo
  * step in the parent, not in the part it was made in.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.undoLine
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.undoLine
  * @upstream-differs Undo rather than ⌘Z: the key is the platform's
  */
 function undoLine(origin: DocumentOrigin): string {
@@ -593,7 +593,7 @@ function undoLine(origin: DocumentOrigin): string {
  * named after the parent, enabled while there is something to put back into a
  * parent that is still open.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateUpdateInParent
  */
 export async function updateInParentItem(pane: PaneId): Promise<{
   readonly title: string;
@@ -654,7 +654,7 @@ export async function partsLinkedAnywhere(pane: PaneId): Promise<number> {
  * closing. Their link does not follow it anywhere: it stops leading somewhere,
  * and Update in Parent stops being on offer for them.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.strandingSentence
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.strandingSentence
  */
 export const strandingSentence = (count: number): string =>
   count === 1
@@ -666,6 +666,6 @@ export const strandingSentence = (count: number): string =>
         count
       );
 
-/** @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.strandingCloseButton */
+/** @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.strandingCloseButton */
 export const strandingCloseButton = (count: number): string =>
   count === 1 ? L("Close and Break Link") : L("Close and Break Links");

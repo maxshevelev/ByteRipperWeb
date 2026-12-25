@@ -1169,7 +1169,7 @@ export interface PartReading {
  *
  * Nothing is written: the plan comes back, and the caller decides.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
  */
 export async function askFirmwareRebuild(
   pane: PaneId,

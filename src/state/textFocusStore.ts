@@ -7,7 +7,7 @@ import { createStore } from "@/state/store";
  * no focus, and the page's own menu takes it to its button. So the field is remembered while the
  * focus is in it or has gone only into a menu, and forgotten when it goes anywhere else.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.editedText
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.editedText
  * @upstream-differs remembered across a menu's own focus, where AppKit's menus take none
  */
 export const textFocusStore = createStore<{ readonly field: HTMLElement | undefined }>({
@@ -45,8 +45,8 @@ export function editedTextField(): HTMLElement | undefined {
  * Edit ▸ Undo or Redo on the field being typed in, through the field's own history. True when
  * there was one to act on, so the dump's is left alone.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.undo
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.redo
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.undo
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.redo
  */
 export function undoInTextField(redo: boolean): boolean {
   const field = editedTextField();

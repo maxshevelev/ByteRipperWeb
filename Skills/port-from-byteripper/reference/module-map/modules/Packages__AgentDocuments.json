@@ -20,8 +20,7 @@
     "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#Host": "n/a — the suite's stand-in for a document host of the shared document set, which the app does not use",
     "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#Host.openUEFIRows": "n/a — the suite's stand-in for a document host of the shared document set, which the app does not use",
     "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#Host.setOpenUEFIRows": "n/a — the suite's stand-in for a document host of the shared document set, which the app does not use",
-    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#Host.uefiTree": "n/a — the suite's stand-in for a document host of the shared document set, which the app does not use",
-    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#CodeReadingsTests.testTheRegistryCountsWhatEveryModuleHolds": "n/a — `library_registry`'s `show: \"modules\"`, which upstream took out at b363e4f7; the web is at the later state"
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#Host.uefiTree": "n/a — the suite's stand-in for a document host of the shared document set, which the app does not use"
   },
   "files": {
     "Sources/AgentDocuments/CodeReadings.swift": [

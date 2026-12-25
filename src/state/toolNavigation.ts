@@ -78,7 +78,7 @@ export function registerToolNavigation(
  * The tool's choice in `pane` as the history records it: the open session's, or the closed
  * one's.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigationPlace
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.navigationPlace
  */
 export function toolChoiceOf(pane: PaneId): ToolChoice | undefined {
   const session = open.get(pane);
@@ -96,7 +96,7 @@ export function toolChoiceOf(pane: PaneId): ToolChoice | undefined {
  * tool to choose it in the choice is carried, so the place Back or Forward leaves next still
  * has it. A place whose tool is no longer the one open on the pane gives back the dump alone.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.go
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.go
  */
 export function showToolChoice(pane: PaneId, choice: ToolChoice | undefined): boolean {
   const session = open.get(pane);

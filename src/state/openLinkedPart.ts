@@ -50,8 +50,8 @@ import type { DependencyOutline } from "@/tools/dependencyOutline";
  * Resolves to the part, or to nothing when the bytes could not be decoded —
  * which has then been said.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openPart
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openFragment
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openPart
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openFragment
  * @upstream-differs every decode is awaited: a quick one settles at once, and a
  * body to decompress comes back from the worker, so the two need no separate
  * paths
@@ -74,7 +74,7 @@ export async function openLinkedPart(options: {
    * A tool to switch on in the part's panel — UEFI Structure for a node taken out of its tree,
    * with the tree's first level open.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openPart
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openPart
    */
   readonly tool?: string | undefined;
   /**
@@ -89,7 +89,7 @@ export async function openLinkedPart(options: {
    * open — its node selected, its zone outlined — rather than a selection of bytes. A part of the
    * same bytes already open is raised and focused in, as with `selecting`.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openPart
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openPart
    * @upstream Packages/UEFIContentSource/Sources/UEFIContentSource/UEFIPartOpening.swift#UEFIPartOpening.openPart
    */
   readonly focusing?: number | undefined;
@@ -186,7 +186,7 @@ async function select(part: PartId, range: readonly [number, number]): Promise<v
  * Resolves to the panel's part, or to nothing when the bytes could not be read, which has then
  * been said.
  *
- * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openCode
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanel
  * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.openCode

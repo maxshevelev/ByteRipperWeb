@@ -28,22 +28,22 @@ import { type PaneId, paneInFront } from "@/state/workspaceStore";
  */
 
 /**
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.BookmarkEditRequest
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openEditing
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.BookmarkEditRequest
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.openEditing
  */
 export interface BookmarkEditSession {
   /**
    * The pane whose dump the popover hangs off, or `undefined` when it hangs off
    * a row of the Go To form's bookmark list.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.BookmarkEditRequest.pane
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.BookmarkEditRequest.pane
    */
   readonly pane: PaneId | undefined;
   /**
    * The row the popover opened on — where the bookmark is now.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.BookmarkEditRequest.row
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.editingRow
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.BookmarkEditRequest.row
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.editingRow
    * @upstream ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.row
    */
   readonly row: number;
@@ -51,7 +51,7 @@ export interface BookmarkEditSession {
    * The name to edit, or `undefined` when the mark was just made — which is
    * also what makes Esc mean "remove it again", and what leaves Delete out.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.BookmarkEditRequest.existingName
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.BookmarkEditRequest.existingName
    * @upstream ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.initialName
    */
   readonly existingName: string | undefined;
@@ -75,7 +75,7 @@ function close(): void {
  * Opens the popover on `pane`'s mark, replacing any session already on screen
  * — ⌘D on another row while one is open would otherwise leave two panels up.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentBookmarkEditPopover
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.presentBookmarkEditPopover
  */
 function present(pane: PaneId | undefined, row: number, existingName: string | undefined): void {
   bookmarkEditStore.update(() => ({
@@ -88,8 +88,8 @@ function present(pane: PaneId | undefined, row: number, existingName: string | u
  * calls for: unmarks a marked row on the spot, and marks and names an unmarked
  * one.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleBookmarkInPane
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleBookmark
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.toggleBookmarkInPane
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleBookmark
  */
 export function toggleBookmarkInPane(pane: PaneId, offset: number): void {
   if (removeBookmark(pane, offset)) return;
@@ -101,7 +101,7 @@ export function toggleBookmarkInPane(pane: PaneId, offset: number): void {
  * the pane that was, and opens the naming popover on it as ⌘D does. Nothing on
  * a row that already carries a mark, or in a pane with no list to mark in.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addBookmarkAtOffset
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addBookmarkAtOffset
  */
 export function addBookmarkAtOffset(pane: PaneId, offset: number): void {
   if (marksFor(pane) === undefined || bookmarkAt(pane, offset) !== undefined) return;
@@ -112,7 +112,7 @@ export function addBookmarkAtOffset(pane: PaneId, offset: number): void {
  * The dump menu's Delete Bookmark at…: removes the right-clicked row's mark,
  * asking nothing.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteBookmarkAtOffset
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.deleteBookmarkAtOffset
  */
 export function deleteBookmarkAtOffset(pane: PaneId, offset: number): void {
   removeBookmark(pane, offset);
@@ -122,7 +122,7 @@ export function deleteBookmarkAtOffset(pane: PaneId, offset: number): void {
  * Marks the row first, so the mark is visible while its name is typed, then
  * opens the naming popover on it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.markAndNameBookmark
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.markAndNameBookmark
  */
 export function markAndNameBookmark(pane: PaneId, offset: number): void {
   const row = rowContaining(offset);
@@ -134,9 +134,9 @@ export function markAndNameBookmark(pane: PaneId, offset: number): void {
  * ⇧⌘D, and the dump menu's Edit Bookmark…: the popover on the row's existing
  * mark. Nothing for a row that carries none — ⌘D is how a mark is made.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.editBookmarkInPane
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.editBookmark
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.editBookmarkAtOffset
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.editBookmarkInPane
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.editBookmark
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.editBookmarkAtOffset
  */
 export function editBookmarkInPane(pane: PaneId, offset: number): void {
   const existing = bookmarkAt(pane, offset);
@@ -171,7 +171,7 @@ export function abandonBookmarkEdit(): void {
  * names the row otherwise. It never unmarks — the pointer covers the mark it is
  * aimed at, so a toggle here would take a bookmark away on a click a row off.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.handleOffsetDoubleClick
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.handleOffsetDoubleClick
  */
 export function handleOffsetDoubleClick(pane: PaneId, offset: number): void {
   if (bookmarkAt(pane, offset) !== undefined) editBookmarkInPane(pane, offset);
@@ -201,7 +201,7 @@ export function editedBookmarkRow(offset: number | undefined, row: number): numb
  * the session it closed, so the pane can land the caret on a mark just made.
  *
  * @upstream ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.onCommit
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.BookmarkEditRequest.commit
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.BookmarkEditRequest.commit
  * @upstream ByteRipperApp/Bookmarks/BookmarkSpace.swift#BookmarkSpace.edit
  */
 export function commitBookmarkEdit(target: number, name: string): BookmarkEditSession | undefined {
@@ -217,7 +217,7 @@ export function commitBookmarkEdit(target: number, name: string): BookmarkEditSe
  * exactly as it was.
  *
  * @upstream ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.onCancel
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.BookmarkEditRequest.cancel
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.BookmarkEditRequest.cancel
  */
 export function cancelBookmarkEdit(): void {
   const session = current();
@@ -231,7 +231,7 @@ export function cancelBookmarkEdit(): void {
  * Removes the bookmark and closes — offered only for one that already existed.
  *
  * @upstream ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.onDelete
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.BookmarkEditRequest.delete
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.BookmarkEditRequest.delete
  */
 export function deleteEditedBookmark(): void {
   const session = current();
@@ -244,7 +244,7 @@ export function deleteEditedBookmark(): void {
  * Closes the popover when the mark it is editing disappears, whichever path
  * removed it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.dismissEditPopoverIfItsMarkIsGone
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.dismissEditPopoverIfItsMarkIsGone
  * @upstream ByteRipperApp/Bookmarks/BookmarkEditPopover.swift#BookmarkEditPopoverController.abandon
  */
 bookmarksStore.subscribe(() => {

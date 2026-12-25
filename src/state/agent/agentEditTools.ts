@@ -369,8 +369,8 @@ export class AgentEditTools {
         // for a body compressed again is the image laid out anew around the section and can reach
         // well past the bytes the part stands for. The menu's Update in Parent shows the same.
         //
-        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealUpdateDestination
-        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealOrigin
+        // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealUpdateDestination
+        // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealOrigin
         const [start, end] = origin.sourceRange;
         // A parent another window shows is shown there, that window brought forward.
         if (origin.parent !== undefined) {

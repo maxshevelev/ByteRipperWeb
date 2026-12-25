@@ -442,7 +442,7 @@ describe("a Code panel's choices written down", () => {
   // A link to the code from the UEFI tree's run-time data opens the panel at the address it names,
   // and moves one already open there.
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
-  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.openCode
+  // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openCode
   it("opens the code at a place, and moves an open panel there", async () => {
     await dumpInA();
     const at = { address: new CodeAddress(0n) };

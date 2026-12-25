@@ -231,7 +231,7 @@ describe("saving a document", () => {
 
   // A document with no file behind it — a part, a New File — has nothing to write back to: its
   // Save asks where, as Save As does, rather than downloading a copy where there is a picker.
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveDocumentOfPane
+  // @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.saveDocument
   it("saves a document with no file to the file the picker chose", async () => {
     const storage = new EditOverlayStorage(new MemoryBackedStorage());
     await storage.append(new Uint8Array([0xab, 0xcd]));

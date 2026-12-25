@@ -183,7 +183,7 @@ export function Toolbar({
   /**
    * Edit ▸ Select Block…: the form for the pane in front, opened with no preset.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectBlock
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
    */
   readonly onSelectBlock: () => void;
   readonly onGoTo: () => void;
@@ -200,7 +200,7 @@ export function Toolbar({
    * switch that opens the bar and takes nothing from the dump, where the menu
    * item and ⌘F take the selection for a pattern (§11).
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleFindBar
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleFindBar
    */
   readonly onToggleFind: () => void;
   readonly onClose: () => void;
@@ -596,7 +596,7 @@ export function Toolbar({
     // reads the clipboard as the page may, which the browser asks the reader about; the key —
     // HxD's ⌘V — pastes from the browser's own paste event.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
+    // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteInsert
     {
       label: L("Paste Insert…"),
       ...bound(MenuCommandID.pasteInsert),
@@ -610,7 +610,7 @@ export function Toolbar({
       // Windows the page hears Ctrl+A first, and the dump's is run by the dispatcher.
       // help: menu.edit.select-all
       // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
-      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectAll
+      // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectAll
       // @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.selectAll
       label: L("Select All"),
       ...bound(MenuCommandID.selectAll),
@@ -662,7 +662,7 @@ export function Toolbar({
     // Insert Mode, ticked while the pane in front inserts: the Insert key and the status line's
     // OVR/INS switch it too.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleInsertMode
+    // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleInsertMode
     {
       label: L("Insert Mode"),
       ...bound(MenuCommandID.insertMode),
@@ -743,7 +743,7 @@ export function Toolbar({
     // Edit Bookmark…: the name and address of the mark on the row the selection starts in — the
     // row the form opens, so the row is on only where there is a mark to edit.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.editBookmark
+    // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.editBookmark
     {
       label: L("Edit Bookmark…"),
       ...bound(MenuCommandID.editBookmark),
@@ -826,7 +826,7 @@ export function Toolbar({
       ...bound(MenuCommandID.minimap),
       // No file open, no map to show: the empty window's panel is hidden and
       // the item has nothing to switch. Nor over a code screen, which has no map.
-      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.minimapAllowed
+      // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.minimapAllowed
       disabled: (state.panes.a === undefined && state.panes.b === undefined) || codeScreenInFront(),
       onSelect: () => toggleMinimap(),
     },
@@ -974,7 +974,7 @@ export function Toolbar({
   // `compactEntries` does with a separator nothing follows.
   //
   // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeToolsMenu
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateTool
+  // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.activateTool
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateMenuItem
   // Over a code screen there is no choice at all, None included: the screen is the tool.
   const toolsChosen = toolSelectionAllowed();

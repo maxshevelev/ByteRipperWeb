@@ -71,7 +71,6 @@
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.analysisServerWindowIfMade": "later — the Analysis Server tab, after stage 10 (G145)",
-    "ByteRipperApp/App/AppDelegate.swift#AppDelegate.showAnalysisServerWindow": "later — the Analysis Server tab, after stage 10 (G145)",
-    "ByteRipperApp/App/AppDelegate.swift#AppDelegate.openCodeTab": "later — the Analysis Server tab, after stage 10 (G145)"
+    "ByteRipperApp/App/AppDelegate.swift#AppDelegate.showAnalysisServerWindow": "later — the Analysis Server tab, after stage 10 (G145)"
   }
 }
