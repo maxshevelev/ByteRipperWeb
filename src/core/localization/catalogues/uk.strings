@@ -1427,7 +1427,7 @@
 "Pattern library: in this browser only" = "Бібліотека шаблонів: лише в цьому браузері";
 "Patterns you keep, with the encoding they are read in. They appear under Search Patterns in the Find bar's search menu, where picking one fills the bar and searches. Drag rows to reorder them — the menu lists them in this order." = "Збережені шаблони та кодування, у якому вони читаються. Шаблони доступні в розділі «Шаблони пошуку» меню рядка пошуку: вибраний шаблон підставляється в рядок, і починається пошук. Щоб змінити порядок шаблонів у меню, перетягніть рядки.";
 "Remove this browser's file from the old folder?" = "Видалити файл цього браузера з попередньої папки?";
-"Reopen the workspace" = "Відновлювати робочу сесію";
+"Reopen the workspace" = "Відкрити робочу сесію знову";
 "Reorder" = "Змінити порядок";
 "Stop publishing to the folder and keep the pattern library in this browser — your other machines stop seeing your changes" = "Припинити публікацію в папку та зберігати бібліотеку шаблонів у цьому браузері — інші комп’ютери більше не отримуватимуть ваших змін";
 "Take the patterns other machines keep in a library folder, without writing to it" = "Узяти шаблони, які інші комп’ютери зберігають у папці бібліотеки, нічого туди не записуючи";
@@ -2618,3 +2618,6 @@
 
 /* M14 11c (G145), the web's own words (web-only): upstream's hint without its last sentence, on opening a module's code, which comes with 11e. */
 "Choose a board, a firmware or a module to see what it is." = "Виберіть плату, прошивку або модуль, щоб переглянути відомості про них.";
+
+/* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
+"The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Незбережений вміст файлу «%2$@» не знайдено. Він належить до вкладки, яку ще не відкрито знову: %1$@.";

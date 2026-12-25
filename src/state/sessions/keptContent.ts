@@ -46,15 +46,20 @@ export class KeptContentClient {
 
   /**
    * Copies the kept files `files` into `to`, for a tab of its own to read them there; `required`,
-   * a file not there fails the copy rather than being passed over.
+   * a file not there is not passed over: nothing is copied, and the files not there are answered.
    */
-  async copyFiles(to: KeptFolderRef, files: Iterable<string>, required = false): Promise<void> {
-    await operateHost("keeper.copyFiles", {
+  async copyFiles(
+    to: KeptFolderRef,
+    files: Iterable<string>,
+    required = false
+  ): Promise<readonly string[]> {
+    const absent = await operateHost("keeper.copyFiles", {
       from: this.folder,
       to,
       files: [...files],
       ...(required ? { required } : {}),
     });
+    return Array.isArray(absent) ? absent.filter((name) => typeof name === "string") : [];
   }
 
   async hasPending(): Promise<boolean> {

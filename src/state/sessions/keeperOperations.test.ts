@@ -49,9 +49,13 @@ describe("kept files copied into another folder", () => {
     expect([...to.keys()]).toEqual(["a.log"]);
   });
 
-  it("fail on it when every one is required", async () => {
-    await expect(copy({ ...refs, files: ["a.log", "gone.log"], required: true })).rejects.toThrow(
-      "gone.log"
-    );
+  it("copy none of them when every one is required, and name the ones not there", async () => {
+    to.clear();
+    expect(await copy({ ...refs, files: ["a.log", "gone.log"], required: true })).toEqual([
+      "gone.log",
+    ]);
+    expect([...to.keys()]).toEqual([]);
+    expect(await copy({ ...refs, files: ["a.log"], required: true })).toEqual([]);
+    expect([...to.keys()]).toEqual(["a.log"]);
   });
 });

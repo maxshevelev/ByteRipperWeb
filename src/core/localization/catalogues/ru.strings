@@ -2618,3 +2618,6 @@
 
 /* M14 11c (G145), the web's own words (web-only): upstream's hint without its last sentence, on opening a module's code, which comes with 11e. */
 "Choose a board, a firmware or a module to see what it is." = "Выберите плату, прошивку или модуль, чтобы увидеть сведения о них.";
+
+/* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
+"The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Несохранённое содержимое файла «%2$@» не найдено. Оно относится к вкладке, которая ещё не открыта снова: %1$@.";

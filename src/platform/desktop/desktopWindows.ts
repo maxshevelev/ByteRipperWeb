@@ -108,6 +108,13 @@ export interface ProjectRefusal {
    */
   readonly error?: "unreadable" | "unwritable" | "newer" | "tooOld" | undefined;
   readonly name?: string | undefined;
+  /**
+   * What a tab waiting for its click could not be saved without: the tab's files, as it names
+   * them, and the document whose kept content is gone (G147).
+   *
+   * @web-only upstream's restore never waits for a click
+   */
+  readonly lacks?: { readonly tab: readonly string[]; readonly file: string } | undefined;
 }
 
 /**

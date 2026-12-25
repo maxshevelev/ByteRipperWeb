@@ -2619,3 +2619,6 @@
 
 /* M14 11c (G145), the web's own words (web-only): upstream's hint without its last sentence, on opening a module's code, which comes with 11e. */
 "Choose a board, a firmware or a module to see what it is." = "Wählen Sie eine Platine, ein Firmware-Image oder ein Modul aus, um zu sehen, was es ist.";
+
+/* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
+"The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Der ungesicherte Inhalt von „%2$@“ fehlt. Er gehört zu dem Tab, der noch nicht wieder geöffnet ist: %1$@.";

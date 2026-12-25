@@ -18,6 +18,8 @@ import {
   letGoForGood,
   recordInto,
   recordWorkspace,
+  takeWaitingLack,
+  type WaitingLack,
   waitingSaved,
   workspaceRecorderPaused,
 } from "@/state/workspace/workspaceRecorder";
@@ -59,7 +61,20 @@ function report(refusal: ProjectRefusal): void {
   const name = refusal.name ?? "";
   if (refusal.error === "unreadable")
     reportAlert(L("The project could not be read."), name, "problem");
-  if (refusal.error === "unwritable")
+  // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.saveSession
+  // @upstream-differs a tab waiting for its click whose kept content is gone is named, with the
+  //   file (G147): upstream's restore never waits
+  if (refusal.error === "unwritable" && refusal.lacks !== undefined) {
+    reportAlert(
+      L("The project could not be written."),
+      L(
+        "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@.",
+        refusal.lacks.tab.join(", "),
+        refusal.lacks.file
+      ),
+      "problem"
+    );
+  } else if (refusal.error === "unwritable")
     reportAlert(L("The project could not be written."), name, "problem");
   // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.openProject
   if (refusal.error === "newer") {
@@ -140,6 +155,16 @@ export async function askToSaveSession(): Promise<"save" | "discard" | "cancel">
   return answer;
 }
 
+/**
+ * Nobody waits for the answer any more — a quit cancelled the command that asked: the question
+ * comes off the screen, as Cancel (G147).
+ *
+ * @web-only the shell's commands run in another process, which may give up on a page's answer
+ */
+export function stopAskingToSaveSession(): void {
+  projectQuestionStore.getSnapshot().ask?.("cancel");
+}
+
 /** The session this window kept, discarded for a project; the window goes without asking again. */
 export async function discardSessionForProject(): Promise<void> {
   leaveWithoutAsking();
@@ -166,6 +191,8 @@ export function sessionHoldsAnything(): boolean {
  * says the app's project changed: saved as a new one, or `back` to where it was when the new one
  * could not be written. The session the window kept before is discarded only once the shell says
  * the project holds it (`projectSaved`), as upstream discards it after the project is on disk.
+ * Answers whether the window was recorded there; a tab waiting for its click that could not be,
+ * its kept content gone, answers which tab and which file (G147).
  *
  * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.switchTo
  * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.saveSession
@@ -174,7 +201,8 @@ export async function followProject(
   project: ShellProject | null | undefined,
   fromSession: boolean,
   back = false
-): Promise<boolean> {
+): Promise<boolean | { readonly lacks: WaitingLack }> {
+  takeWaitingLack();
   enterProject(project ?? undefined, back);
   let wrote = await recordWorkspace(true);
   // A pane taken over from another window holds the recorder still for a moment: the window is
@@ -187,7 +215,8 @@ export async function followProject(
   }
   sessionLeftFor = project && fromSession && wrote ? project.path : undefined;
   await loadRecentProjects();
-  return wrote;
+  const lacks = wrote ? undefined : takeWaitingLack();
+  return lacks === undefined ? wrote : { lacks };
 }
 
 /** How long a switch waits for the recorder held still, and how often it looks. */
@@ -221,5 +250,14 @@ export function enterProject(project: ShellProject | undefined, back = false): v
     recordInto(undefined, back);
     return;
   }
-  recordInto({ id: project.path, folder: new ProjectFolder(project.name, bridge) }, back);
+  // A record the shell refuses, the project no longer the one open, finds the window still in it
+  // only when it missed the way back — a page that hung through the switch and the step back —
+  // and the window follows the shell then (G147).
+  const notOpen = (open: ShellProject | null) => {
+    if (currentProject()?.id === project.path) void followProject(open, false, true);
+  };
+  recordInto(
+    { id: project.path, folder: new ProjectFolder(project.name, bridge, project.path, notOpen) },
+    back
+  );
 }

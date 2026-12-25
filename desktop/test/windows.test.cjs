@@ -2135,3 +2135,115 @@ test("a structure whose dumps do not all restore keeps no app tab either", () =>
   windows.openOwn("agent", undefined, true, first);
   assert.deepEqual(windows.structure().windows, []);
 });
+
+// G147: what the reviews of Save as Project and Open Project left.
+
+test("a tab waiting for its click whose kept content is gone is named, with the file", async () => {
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toSave: target });
+  windows.makeWindow();
+  windows.makeWindow();
+  windows.hold(made[0], "w-one", true);
+  windows.hold(made[1], "w-waits", true);
+  recordsInto(windows, made[0], "one");
+  made[1].answers.projectChanged = { lacks: { tab: ["chip.bin", "ec.bin"], file: "chip.bin" } };
+  const answer = await windows.saveAsProject(made[0], "New");
+  assert.deepEqual(answer, {
+    ok: false,
+    error: "unwritable",
+    name: "New",
+    lacks: { tab: ["chip.bin", "ec.bin"], file: "chip.bin" },
+  });
+  assert.equal(windows.currentProject(), undefined, "the save did not hold");
+  // What a page says that is no such answer is not passed on.
+  for (const lacks of [
+    { tab: "chip.bin", file: "chip.bin" },
+    { tab: ["chip.bin"], file: 7 },
+  ]) {
+    made[1].answers.projectChanged = { lacks };
+    const odd = await windows.saveAsProject(made[0], "New");
+    assert.equal(odd.error, "unwritable");
+    assert.equal(odd.lacks, undefined, JSON.stringify(lacks));
+  }
+});
+
+test("Open Project says why the session it was to save first could not be", async () => {
+  const other = projectFolder([{ id: "w-other", workspace: tab("other") }]);
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "New.brw");
+  const { made, windows } = harness({ toOpen: other, toSave: target });
+  windows.makeWindow();
+  windows.hold(made[0], "w-waits", true);
+  made[0].answers.holdsAnything = true;
+  made[0].answers.askSaveSession = "save";
+  made[0].answers.projectChanged = { lacks: { tab: ["chip.bin"], file: "chip.bin" } };
+  const answer = await windows.openProject(made[0], undefined, "Project");
+  assert.deepEqual(answer, {
+    error: "unwritable",
+    name: "New",
+    lacks: { tab: ["chip.bin"], file: "chip.bin" },
+  });
+  assert.equal(windows.currentProject(), undefined, "nothing opened");
+});
+
+test("a page's record for a project no longer open is not taken, and the page is told which is", async () => {
+  const folder = projectFolder([{ id: "w-one", workspace: tab("one") }]);
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-save-")), "Bad.brw");
+  const { made, windows } = harness({
+    toOpen: folder,
+    toSave: target,
+    projectsWith: { holdsProject: (one) => one !== target && projects.holdsProject(one) },
+  });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const [one] = windows.windows();
+  windows.hold(one, "w-one", true);
+  windows.setRestoring(one, false, false);
+  assert.equal(windows.projectRecorded(one, tab("one, recorded"), folder), undefined);
+  windows.projectKeeps(one, [], folder);
+  // While the save runs, a record for the project being left is not taken into the new one, and
+  // the page is not sent anywhere: the command does that.
+  let meanwhile;
+  one.webContents.executeJavaScript = ((original) => async (code) => {
+    if (code.includes("projectChanged") && !code.includes(", false, true)")) {
+      meanwhile = windows.projectRecorded(one, tab("one, late"), folder);
+      windows.projectRecorded(one, tab("one, in Bad"), target);
+      windows.projectKeeps(one, ["doc-9.log"], target);
+    }
+    return original(code);
+  })(one.webContents.executeJavaScript);
+  one.answers.projectChanged = true;
+  assert.equal((await windows.saveAsProject(one, "Bad")).ok, false);
+  assert.deepEqual(meanwhile, { notOpen: true });
+  assert.equal(windows.currentProject(), folder, "back where it was");
+  // The page's answer coming after the step back — or a page that never heard of it — is not taken
+  // into the project open, and the page is told which one that is.
+  assert.deepEqual(windows.projectRecorded(one, tab("one, after"), target), {
+    notOpen: true,
+    open: { path: folder, name: projects.projectName(folder) },
+  });
+  assert.deepEqual(windows.projectStanding(target), {
+    notOpen: true,
+    open: { path: folder, name: projects.projectName(folder) },
+  });
+  assert.equal(windows.projectStanding(folder), undefined);
+  windows.projectKeeps(one, ["doc-9.log"], target);
+  assert.deepEqual(windows.projectRecorded(one, tab("one, unnamed"), null), {
+    notOpen: true,
+    open: { path: folder, name: projects.projectName(folder) },
+  });
+  await windows.closeProject();
+  assert.deepEqual(
+    projects.read(folder).map((entry) => [entry.id, entry.workspace.tab.name]),
+    [["w-one", "one, recorded"]]
+  );
+});
+
+test("a page's record with no project open is not taken, and the page is told there is none", () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  assert.deepEqual(windows.projectRecorded(made[0], tab("one"), "/bench/Gone.brw"), {
+    notOpen: true,
+    open: null,
+  });
+});

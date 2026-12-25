@@ -13,6 +13,7 @@ import {
   followProject,
   projectSaved,
   sessionHoldsAnything,
+  stopAskingToSaveSession,
 } from "@/state/workspace/projects";
 import { workspaceId } from "@/state/workspace/workspaceIdentity";
 import {
@@ -20,6 +21,7 @@ import {
   onSessionLeftAlone,
   recordWorkspace,
   removeKeptFolder,
+  type WaitingLack,
 } from "@/state/workspace/workspaceRecorder";
 import {
   allWorkspaceRecords,
@@ -75,7 +77,7 @@ interface ShellAnswers extends ClosingAnswers {
     project: ShellProject | null,
     fromSession: boolean,
     back?: boolean
-  ): Promise<boolean>;
+  ): Promise<boolean | { readonly lacks: WaitingLack }>;
   projectSaved(): Promise<void>;
 }
 
@@ -174,6 +176,17 @@ export function startShellTab(): () => void {
   };
 }
 
+/**
+ * Nobody waits for the answer to this window's question any more: whichever is up comes down — a
+ * window's about what it would lose, or whether to save the session as a project (G147).
+ *
+ * @web-only the shell's commands run in another process, which may give up on a page's answer
+ */
+export function stopWorkspaceQuestions(): void {
+  stopConfirmingClose();
+  stopAskingToSaveSession();
+}
+
 /** Joins the shell's workspace: says which this window is, and answers the shell's questions. */
 export function startShellWorkspace(): () => void {
   const bridge = desktopWorkspace();
@@ -183,7 +196,7 @@ export function startShellWorkspace(): () => void {
     quit: answerQuit,
     unsaved: () => unsavedPanes().length,
     confirmClose,
-    stopConfirming: stopConfirmingClose,
+    stopConfirming: stopWorkspaceQuestions,
     isThere: () => true,
     forget: forgetWorkspace,
     keepCarried,

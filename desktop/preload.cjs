@@ -110,9 +110,10 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   // Projects (D3): every window's, kept by the shell in the folder of the one open.
   project: {
     window: () => ipcRenderer.invoke("project:window"),
-    record: (workspace) => ipcRenderer.invoke("project:record", workspace),
-    keeps: (keys) => ipcRenderer.invoke("project:keeps", keys),
-    kept: (request) => ipcRenderer.invoke("project:kept", request),
+    record: (workspace, into) => ipcRenderer.invoke("project:record", workspace, into),
+    standing: (into) => ipcRenderer.invoke("project:standing", into),
+    keeps: (keys, into) => ipcRenderer.invoke("project:keeps", keys, into),
+    kept: (request, into) => ipcRenderer.invoke("project:kept", request, into),
     open: (path, suggestedName) => ipcRenderer.invoke("project:open", path, suggestedName),
     saveAs: (suggestedName) => ipcRenderer.invoke("project:save-as", suggestedName),
     close: () => ipcRenderer.invoke("project:close"),

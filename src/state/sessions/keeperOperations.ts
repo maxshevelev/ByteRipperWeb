@@ -104,8 +104,9 @@ export function installKeeperOperations(
   );
   /**
    * Copies kept files into another workspace's folder: what a tab carried and hands to a tab of
-   * its own goes on being read there. A file not there is passed over — or, `required`, the copy
-   * fails on it: what waits for a click is moved whole or not at all.
+   * its own goes on being read there. A file not there is passed over — or, `required`, nothing is
+   * copied and the files not there are answered: what waits for a click is moved whole or not at
+   * all, and the tab can say what it no longer has.
    */
   define<{
     from: KeptFolderRef;
@@ -116,6 +117,13 @@ export function installKeeperOperations(
     const source = folderOf(from);
     const target = folderOf(to);
     if (source === undefined || target === undefined) throw new Error("No such folder.");
+    if (required === true) {
+      const absent: string[] = [];
+      for (const name of files) {
+        if ((await source.file(name).size()) === undefined) absent.push(name);
+      }
+      if (absent.length > 0) return absent;
+    }
     for (const name of files) {
       const bytes = await readWholeKeptFile(source.file(name));
       if (bytes === undefined && required === true) throw new Error(`${name} is not there.`);
@@ -126,6 +134,7 @@ export function installKeeperOperations(
       await file.synchronize();
       file.close();
     }
+    return [];
   });
   define<{ folder: KeptFolderRef }>(
     "keeper.hasPending",

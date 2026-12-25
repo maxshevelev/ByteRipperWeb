@@ -1266,7 +1266,8 @@ function register({
    * Clears the app for another project: the open project is written and goes, asked only about
    * what it does not hold (`closeKept`); the session without a project, when it holds anything, is
    * offered to be saved as one, and otherwise each window asks about what would be lost. Answers
-   * whether to go on.
+   * whether to go on — or, the session saved as a project that did not hold, what the page is to
+   * say of it.
    *
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.leaveCurrentSession
    */
@@ -1280,7 +1281,14 @@ function register({
     // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.sessionHoldsAnything
     if (!holding.some((one) => one === true) && ownTabs().length === 0) return true;
     const answer = await question(issuer, "askSaveSession");
-    if (answer === "save") return (await saveAsProjectNow(issuer, suggestedName)).ok === true;
+    // A save that did not hold says why, as the command it was asked for would (G147).
+    if (answer === "save") {
+      const saved = await saveAsProjectNow(issuer, suggestedName);
+      if (saved.ok === true) return true;
+      return saved.error === undefined
+        ? false
+        : { error: saved.error, name: saved.name, ...(saved.lacks ? { lacks: saved.lacks } : {}) };
+    }
     if (answer !== "discard") return false;
     // While one tab asks, the others are the person's still: a tab opened meanwhile is asked too,
     // and one that holds more than it held when it agreed, again.
@@ -1333,7 +1341,8 @@ function register({
       return { error: loaded.failure.kind, name: projects.projectName(chosen) };
     }
     if (folder === project) return {};
-    if (!(await leaveCurrent(issuer, suggestedName))) return {};
+    const left = await leaveCurrent(issuer, suggestedName);
+    if (left !== true) return left === false ? {} : left;
     projects.recent.record(folder);
     openProjectWindows(folder, windows);
     return {};
@@ -1427,6 +1436,8 @@ function register({
     const unrecorded = windows.some(
       (window, index) => answers[index] !== true && !window.isDestroyed()
     );
+    // A tab waiting for its click whose kept content is gone says which it is, and which file.
+    const lacks = answers.map(lackOf).find((one) => one !== undefined);
     if (unrecorded || !writeProjectNow()) {
       project = was;
       // What the windows had recorded there, and the files they named, as before.
@@ -1439,7 +1450,12 @@ function register({
       await Promise.all(
         windows.map((window) => answerOf(window, "projectChanged", back, false, true))
       );
-      return { ok: false, error: "unwritable", name: projects.projectName(folder) };
+      return {
+        ok: false,
+        error: "unwritable",
+        name: projects.projectName(folder),
+        ...(lacks === undefined ? {} : { lacks }),
+      };
     }
     // The next launch is told of the project before the session goes: stopped between the two, it
     // opens the project, not a session of empty tabs.
@@ -1449,6 +1465,18 @@ function register({
     // discards it once the project is on disk.
     await Promise.all(windows.map((window) => answerOf(window, "projectSaved")));
     return { ok: true };
+  }
+
+  /**
+   * What a page's answer to `projectChanged` says a tab waiting for its click could not be saved
+   * without — its files' names and the file whose kept content is gone — or nothing.
+   */
+  function lackOf(answer) {
+    const lacks = answer?.lacks;
+    const text = (one) => typeof one === "string" && one.length <= 1024;
+    if (!Array.isArray(lacks?.tab) || lacks.tab.length > 64 || !lacks.tab.every(text)) return;
+    if (!text(lacks.file)) return;
+    return { tab: [...lacks.tab], file: lacks.file };
   }
 
   /**
@@ -1490,16 +1518,31 @@ function register({
     return seed;
   }
 
-  /** The window's page recorded its workspace into the project. */
-  function projectRecorded(window, workspace) {
-    if (project === undefined) return;
+  /**
+   * The window's page recorded its workspace into project `into`. Taken only while that is the
+   * project open: a page's record that comes after a Save as Project went back, or one a page
+   * sends that never heard of the way back, would put into the open project what was meant for
+   * another (G147). Refused, the page is told so — and, when no command is moving the app between
+   * projects, which one is open, for a page that missed the way back to follow.
+   */
+  function projectRecorded(window, workspace, into = project) {
+    const refused = projectStanding(into);
+    if (refused !== undefined) return refused;
     projectTabs.set(window, workspace);
     recordProject();
+    return undefined;
   }
 
-  /** The window's page says which bytes it keeps in the project. */
-  function projectKeeps(window, keys) {
-    if (project === undefined) return;
+  /** What a page is told of project `into` when it is not the one open; nothing while it is. */
+  function projectStanding(into) {
+    if (project !== undefined && into === project) return undefined;
+    if (projectWork !== undefined || quitting || leaving || switching) return { notOpen: true };
+    return { notOpen: true, open: projectInfo() ?? null };
+  }
+
+  /** The window's page says which bytes it keeps in project `into` — taken while it is open. */
+  function projectKeeps(window, keys, into = project) {
+    if (project === undefined || into !== project) return;
     projectKeys.set(window, new Set(keys.filter(projects.isKeptName)));
   }
 
@@ -1644,6 +1687,7 @@ function register({
     projectWindow,
     projectRecorded,
     projectKeeps,
+    projectStanding,
     currentProject: () => project,
     windows: live,
     structure,

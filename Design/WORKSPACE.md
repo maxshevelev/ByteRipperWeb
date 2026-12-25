@@ -137,7 +137,8 @@ questions to the person — whether to save the session as a project, a window's
 changes — which a quit
 cancels instead: nothing has been switched there yet, and an answer given after it does nothing.
 A window's questions about its unsaved changes come down with the command, and nothing further is
-closed for it (`stopConfirmingClose`, `src/state/closingWindow.ts`); the quit then asks its own.
+closed for it (`stopConfirmingClose`, `src/state/closingWindow.ts`), as does the question whether
+to save the session as a project (`stopWorkspaceQuestions`); the quit then asks its own.
 A question has no time limit — a person may think as long as they like — and ends, as Cancel, when
 its window closes or its page's process goes. A folder panel up is the person's, and the quit waits
 for it; once it is closed the command goes on and ends, and the quit with it. After its wait a save checks
@@ -149,7 +150,14 @@ has nothing to record and does not. A pane being taken over from another window 
 recorder still for a moment, and the page records once it is through rather than answering that it
 could not. A Save as Project that does not hold puts back what the shell held of the project being
 left — each window's workspace and the kept files it named — with the place, and says "The project
-could not be written."
+could not be written." A tab waiting for its click whose kept content is gone says which tab and
+which file under it; Open Project that saves the session first says the same of that save.
+
+Every record, kept list and kept file a page sends to the shell names the project it is meant for,
+and is taken only while that project is the one open: a page's answer that comes after a save went
+back does not reach the project open. Refused when no command is moving the app between projects,
+the page is told which project is open, and a page still recording into the refused one — it missed
+the way back — follows it.
 
 Save as Project over the project that is open — the same folder, links followed — writes the
 project where it stands, with the windows' latest state, and empties nothing: emptied first, it

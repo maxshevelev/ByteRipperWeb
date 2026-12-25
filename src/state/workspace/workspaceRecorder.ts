@@ -1,3 +1,4 @@
+import { L } from "@/core/localization/localization";
 import type { Segmentation } from "@/core/segments/segmentation";
 import type { RecordedAct } from "@/core/session/sessionActs";
 import { partitionFrom } from "@/core/session/sessionCuts";
@@ -15,6 +16,7 @@ import {
   type SurfaceState,
   type TabState,
   type ToolState,
+  tabAllPanes,
   tabKeptFiles,
   type UndoActState,
   WORKSPACE_VERSION,
@@ -771,7 +773,8 @@ let session: { readonly id: string; readonly keeper: KeptContentClient } | undef
 /**
  * Writes the window into the open project — always, whatever the switch says: it is a folder the
  * person made to keep. The shell writes the project's file from every window's record and says
- * which project a launch opens again. Answers whether the window was recorded.
+ * which project a launch opens again. Answers whether the window was recorded; where a kept file
+ * could not be written it was not, and the shell is asked whether the project is open at all.
  *
  * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.record
  * @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.isProject
@@ -789,18 +792,21 @@ async function recordProject(project: {
   const keeper = projectKeeper.keeper;
   await keeper.beginSnapshot();
   const { workspace } = await snapshotWorkspace(keeper);
+  let recorded = false;
   try {
     await keeper.commit(
       workspace,
       async (filled) => {
         await project.folder.write(filled);
+        recorded = true;
       },
       shownSessions()
     );
   } catch {
-    return false;
+    recorded = false;
   }
-  return true;
+  if (!recorded) await project.folder.askWhetherOpen().catch(() => undefined);
+  return recorded;
 }
 
 /**
@@ -823,16 +829,63 @@ async function recordWaitingInto(project: {
   const here = placeOf(keeper);
   if (here === placeOf(from) || held.copies.has(here)) return false;
   const { workspace } = held;
-  const files = new Set([workspace.tab, ...(workspace.unopened ?? [])].flatMap(tabKeptFiles));
+  const tabs = [workspace.tab, ...(workspace.unopened ?? [])];
+  const files = new Set(tabs.flatMap(tabKeptFiles));
   try {
-    await from.copyFiles(keeper.folder, files, true);
+    const absent = await from.copyFiles(keeper.folder, files, true);
+    if (absent.length > 0) {
+      waitingLack = lackOf(tabs, absent);
+      return false;
+    }
     await project.folder.write(workspace);
     await project.folder.kept.removeExcept(files);
   } catch {
+    await project.folder.askWhetherOpen().catch(() => undefined);
     return false;
   }
   held.copies.set(here, keeper);
+  waitingLack = undefined;
   return true;
+}
+
+/**
+ * What the workspace waiting for its click could not be recorded without, the last time it could
+ * not: the tab's files, named as it names them, and the document whose kept content is no longer
+ * there — for the save to say which tab and which file (G147).
+ *
+ * @web-only Save as Project while a tab waits for its click: upstream's restore asks for nothing
+ */
+export interface WaitingLack {
+  readonly tab: readonly string[];
+  readonly file: string;
+}
+
+let waitingLack: WaitingLack | undefined;
+
+/** What the waiting workspace lacked when it last could not be recorded, said once. */
+export function takeWaitingLack(): WaitingLack | undefined {
+  const lack = waitingLack;
+  waitingLack = undefined;
+  return lack;
+}
+
+/** The tab and the document the first of `absent` belongs to. */
+function lackOf(tabs: readonly TabState[], absent: readonly string[]): WaitingLack {
+  const name = (pane: PaneState): string => {
+    const { document } = pane;
+    if (document.kind === "file") return document.file.name;
+    if (document.kind === "part") return document.part.name;
+    return document.untitled.name ?? L("Untitled");
+  };
+  for (const tab of tabs) {
+    const pane = tabAllPanes(tab).find((one) =>
+      tabKeptFiles({ ...tab, panes: [one, undefined], fragments: [] }).some((file) =>
+        absent.includes(file)
+      )
+    );
+    if (pane !== undefined) return { tab: tabAllPanes(tab).map(name), file: name(pane) };
+  }
+  return { tab: [], file: absent[0] ?? "" };
 }
 
 /**

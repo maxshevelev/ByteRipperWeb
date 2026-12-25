@@ -1026,13 +1026,18 @@ app.whenReady().then(() => {
     const window = sender(event);
     return window ? windows.projectWindow(window) : undefined;
   });
-  ipcMain.handle("project:record", (event, workspace) => {
+  // Each names the project the page means it for, taken only while that one is open (G147).
+  const projectNamed = (into) => (typeof into === "string" ? into : null);
+  ipcMain.handle("project:record", (event, workspace, into) => {
     const window = sender(event);
-    if (window) windows.projectRecorded(window, workspace);
+    if (window) return windows.projectRecorded(window, workspace, projectNamed(into));
   });
-  ipcMain.handle("project:keeps", (event, keys) => {
+  ipcMain.handle("project:standing", (event, into) => {
+    if (sender(event)) return windows.projectStanding(projectNamed(into));
+  });
+  ipcMain.handle("project:keeps", (event, keys, into) => {
     const window = sender(event);
-    if (window && Array.isArray(keys)) windows.projectKeeps(window, keys);
+    if (window && Array.isArray(keys)) windows.projectKeeps(window, keys, projectNamed(into));
   });
   // A kept document's content (P5–P6 of the persistent-undo port): its log, its base, written,
   // read, cut back and put on the disk by name, under the open project's `Kept/` and nowhere else.
@@ -1049,9 +1054,10 @@ app.whenReady().then(() => {
     );
     event.sender.postMessage("host:port", null, [port2]);
   });
-  ipcMain.handle("project:kept", (event, request) => {
+  ipcMain.handle("project:kept", (event, request, into) => {
     if (!sender(event)) throw new Error("Not the app's page.");
     const folder = openFolder();
+    if (projectNamed(into) !== folder) throw new Error("That project is not open.");
     const at = Number(request?.at ?? 0);
     if (!Number.isSafeInteger(at) || at < 0) throw new Error("Not a place in a kept file.");
     switch (request?.op) {

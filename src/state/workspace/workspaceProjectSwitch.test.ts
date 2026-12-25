@@ -8,7 +8,15 @@ import {
 } from "@/platform/desktop/desktopWindows";
 import { KeptContentClient } from "@/state/sessions/keptContent";
 import { operateHost } from "@/state/sessions/pageSessions";
-import { enterProject, followProject, projectSaved } from "@/state/workspace/projects";
+import { currentProject } from "@/state/workspace/projectRecords";
+import {
+  askToSaveSession,
+  enterProject,
+  followProject,
+  projectSaved,
+  saveAsProject,
+} from "@/state/workspace/projects";
+import { stopWorkspaceQuestions } from "@/state/workspace/shellWorkspace";
 import { workspaceId } from "@/state/workspace/workspaceIdentity";
 import {
   keepWaitingWorkspace,
@@ -18,6 +26,7 @@ import {
   waitingKeeper,
 } from "@/state/workspace/workspaceRecorder";
 import { restoreWorkspace } from "@/state/workspace/workspaceRestorer";
+import { workspaceStore } from "@/state/workspaceStore";
 
 // The host's keeper, as the page reaches it: every request answered here and written down.
 vi.mock("@/state/sessions/pageSessions", async (importOriginal) => ({
@@ -29,9 +38,19 @@ const asked = vi.mocked(operateHost);
 const askedFor = (name: string) => asked.mock.calls.filter(([one]) => one === name);
 
 /** A project of the shell's, answering every record with `record`. */
-function project(path: string, record: () => Promise<void> = async () => {}) {
+function project(
+  path: string,
+  record: () => Promise<
+    | {
+        notOpen?: boolean;
+        open?: { path: string; name: string } | null;
+      }
+    | undefined
+  > = async () => undefined
+) {
   const bridge = {
-    record: vi.fn(record),
+    record: vi.fn(async (_workspace: Workspace, _into?: string) => (await record()) ?? undefined),
+    standing: vi.fn(async (_into: string) => (await record()) ?? undefined),
     keeps: vi.fn(async () => {}),
     kept: vi.fn(async () => undefined),
     window: async () => undefined,
@@ -153,8 +172,8 @@ describe("a tab waiting for its click when the app's project changes", () => {
         },
       ],
     ]);
-    expect(bridge.record).toHaveBeenCalledWith(waitingWorkspace);
-    expect(bridge.keeps).toHaveBeenCalledWith(["edits-1.log"]);
+    expect(bridge.record).toHaveBeenCalledWith(waitingWorkspace, "/bench/New.brw");
+    expect(bridge.keeps).toHaveBeenCalledWith(["edits-1.log"], "/bench/New.brw");
     expect(waitingKeeper(found)?.folder).toEqual({ kind: "project", project: "/bench/New.brw" });
     // Once: the project holds it now.
     expect(await recordWorkspace(true)).toBe(false);
@@ -216,6 +235,100 @@ describe("a tab waiting for its click when the app's project changes", () => {
     expect(copiedFrom()).toHaveLength(2);
     expect(back.bridge.record, "B holds it as it waits").not.toHaveBeenCalled();
     expect(waitingKeeper(found)?.folder).toEqual({ kind: "project", project: "/bench/B.brw" });
+  });
+});
+
+describe("what Save as Project and Open Project left (G147)", () => {
+  it("a tab waiting for its click whose kept content is gone answers which tab and which file", async () => {
+    const found = new KeptContentClient({ kind: "session", workspace: "w-waits" });
+    keepWaitingWorkspace(true, { workspace: waitingWorkspace, keeper: found });
+    asked.mockImplementation(async (name: string) =>
+      name === "keeper.copyFiles" ? ["edits-1.log"] : undefined
+    );
+    const { bridge, shell } = project("/bench/New.brw");
+    expect(await followProject(shell, true)).toEqual({
+      lacks: { tab: ["chip.bin"], file: "chip.bin" },
+    });
+    expect(bridge.record, "nothing written that names what is gone").not.toHaveBeenCalled();
+    // Once: the next answer is the next record's.
+    pauseWorkspaceRecorder(true);
+    expect(await followProject(shell, true, true)).toBe(false);
+    pauseWorkspaceRecorder(false);
+    asked.mockImplementation(async () => []);
+    expect(await followProject(shell, true)).toBe(true);
+  });
+
+  it("says which tab and which file when the save did not hold for it", async () => {
+    installDesktopProjectForTesting({
+      ...project("/bench/New.brw").bridge,
+      saveAs: async () => ({
+        ok: false,
+        error: "unwritable",
+        name: "New",
+        lacks: { tab: ["chip.bin", "ec.bin"], file: "chip.bin" },
+      }),
+    });
+    await saveAsProject();
+    expect(workspaceStore.getSnapshot().alert).toMatchObject({
+      title: "The project could not be written.",
+      message:
+        "The unsaved content of “chip.bin” is missing. It belongs to the tab not yet reopened: chip.bin, ec.bin.",
+    });
+    workspaceStore.update((state) => ({ ...state, alert: undefined }));
+  });
+
+  it("sends every request with the project it is meant for", async () => {
+    const { bridge, shell } = project("/bench/New.brw");
+    enterProject(shell);
+    expect(await recordWorkspace(true)).toBe(true);
+    expect(bridge.record.mock.calls[0]?.[1]).toBe("/bench/New.brw");
+  });
+
+  it("follows the shell to the project open when a record of its is refused for one that is not", async () => {
+    const a = { path: "/bench/A.brw", name: "/bench/A" };
+    const { shell } = project("/bench/B.brw", async () => ({ notOpen: true, open: a }));
+    enterProject(shell);
+    expect(await recordWorkspace(true)).toBe(false);
+    await vi.waitFor(() => expect(currentProject()?.id).toBe("/bench/A.brw"));
+  });
+
+  it("follows the shell too when its kept files are refused, and no record is ever sent", async () => {
+    const a = { path: "/bench/A.brw", name: "/bench/A" };
+    // The host writes the kept files first; one refused leaves the snapshot without a record.
+    asked.mockImplementation(async (name: string) =>
+      name === "keeper.commit" ? { ticket: 1 } : undefined
+    );
+    const { bridge, shell } = project("/bench/B.brw", async () => ({ notOpen: true, open: a }));
+    enterProject(shell);
+    expect(await recordWorkspace(true)).toBe(false);
+    expect(bridge.record).not.toHaveBeenCalled();
+    expect(bridge.standing).toHaveBeenCalledWith("/bench/B.brw");
+    await vi.waitFor(() => expect(currentProject()?.id).toBe("/bench/A.brw"));
+  });
+
+  it("stays in the project open when a kept file could not be written, and says it was not recorded", async () => {
+    asked.mockImplementation(async (name: string) =>
+      name === "keeper.commit" ? { ticket: 1 } : undefined
+    );
+    const { shell } = project("/bench/B.brw");
+    enterProject(shell);
+    expect(await recordWorkspace(true)).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(currentProject()?.id).toBe("/bench/B.brw");
+  });
+
+  it("goes nowhere when the shell refuses a record while a command moves the app", async () => {
+    const { shell } = project("/bench/B.brw", async () => ({ notOpen: true }));
+    enterProject(shell);
+    expect(await recordWorkspace(true)).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(currentProject()?.id).toBe("/bench/B.brw");
+  });
+
+  it("takes its question to save the session down, as Cancel, when a quit cancelled the command", async () => {
+    const answer = askToSaveSession();
+    stopWorkspaceQuestions();
+    expect(await answer).toBe("cancel");
   });
 });
 
