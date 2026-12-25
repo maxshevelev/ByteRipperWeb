@@ -727,11 +727,15 @@ export class CodeAnalysisLocation {
           text: L("The token holds characters a request cannot carry."),
         });
       }
-      const kept = await this.readToken().catch(() => undefined);
+      const address = trimWhitespace(server);
+      // The token the settings' server has — or, none, the one kept for the address typed: what a
+      // crash between the two writes left kept is the token of the server it was given for.
+      const kept =
+        (await this.readToken().catch(() => undefined)) ??
+        (await this.readToken(address).catch(() => undefined));
       if (given === undefined && (kept === undefined || kept === "")) {
         throw new RemoteStoreFailure({ kind: "unexpected", text: L("Enter the server's token.") });
       }
-      const address = trimWhitespace(server);
       if (address !== this.serverAddress || (given !== undefined && given !== kept)) {
         this.tell((listener) => listener.serverChanging?.());
       }
@@ -739,7 +743,8 @@ export class CodeAnalysisLocation {
       // the two leaves a token no longer the server's of the settings, which is then sent nowhere.
       const keeping = given ?? kept;
       if (keeping !== undefined) await this.writeToken(keeping, address);
-      if (!(await this.hasToken(address))) {
+      const sent = await this.readToken(address).catch(() => undefined);
+      if (sent === undefined || sent === "") {
         throw new RemoteStoreFailure({ kind: "unexpected", text: L("Enter the server's token.") });
       }
       this.settings.setServerAddress(address);
@@ -1008,14 +1013,18 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * Whether this machine keeps a token.
+   * Whether this machine keeps a token — for whichever address: what **Remove Token…** removes.
+   * The one sent is the token kept for the settings' server (`readToken`).
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.hasToken
    * @upstream-differs asynchronous, the token being read through a promise
    */
-  async hasToken(address: string = this.serverAddress): Promise<boolean> {
-    const token = await this.readToken(address).catch(() => undefined);
-    return token !== undefined && token !== "";
+  async hasToken(): Promise<boolean> {
+    const text = await this.token.read().catch(() => undefined);
+    if (text === undefined) return false;
+    const { token } = CodeAnalysisLocation.keptPair(text);
+    if (token !== "") this.secrets.add(token);
+    return token !== "";
   }
 
   /**

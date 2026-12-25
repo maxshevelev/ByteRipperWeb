@@ -344,9 +344,12 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     address it was given for, one value (`keptText`, `keptPair`), and is read
     for that address alone: a crash between keeping the token and keeping the
     address leaves a token no longer the settings' server's, sent nowhere, where
-    upstream's two files leave a mixed pair (G151). A token an earlier build
-    kept alone is read as the settings' server's, and kept with its address at
-    the next Connect.
+    upstream's two files leave a mixed pair (G151). Settings still shows that a
+    token is kept, and offers Remove Token…, whichever address it is for; the
+    state is the pair's. Connect with the field left empty uses the token kept
+    for the settings' server, or else the one kept for the address typed. A
+    token an earlier build kept alone is read as the settings' server's, and
+    kept with its address at the next Connect.
   - **The address.** Connect refuses one with an `@` before its path — a user
     and a password, which `fetch` never sends to — or a port that is no number;
     one already kept is worded without them (`withoutCredentials`, a password

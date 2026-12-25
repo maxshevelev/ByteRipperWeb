@@ -608,6 +608,21 @@ describe("the code-analysis client in the shell", () => {
     shell.close();
   });
 
+  // @web-only the token kept with its address (G151)
+  it("says a token is kept, for Remove Token…, when it was kept for another address", async () => {
+    const { settings, token, shell } = await setUp();
+    settings.server = "http://old.invalid:8080";
+    token.kept = CodeAnalysisLocation.keptText(ADDRESS, SECRET);
+    expect(await shell.request({ op: "settings" })).toEqual({
+      serverAddress: "http://old.invalid:8080",
+      tokenKept: true,
+      tokenCanBeKept: true,
+    });
+    await shell.start();
+    expect(shell.status().state.kind).toBe("local");
+    shell.close();
+  });
+
   it("removes the token, disconnects, and reads the copy it has", async () => {
     const { server, token, shell, told } = await setUp();
     const first = moduleOf("first");

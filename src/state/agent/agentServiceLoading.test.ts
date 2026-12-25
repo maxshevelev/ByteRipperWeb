@@ -154,3 +154,36 @@ describe("the windows' annotations, once the service is loaded", () => {
     LOADING_MS
   );
 });
+
+describe("the Code panel's Add Annotation…", () => {
+  const location = {};
+  it(
+    "puts the note on the code through the page's one service, once it is loaded",
+    async () => {
+      vi.resetModules();
+      const { agentService } = await import("@/state/agent/agentService");
+      const { annotateCode } = await import("@/ui/code/codeScreenWiring");
+      const { noteFormStore } = await import("@/state/noteFormStore");
+      const add = vi.spyOn(agentService.annotationTools, "addCodeNote").mockResolvedValue("n1");
+      annotateCode("a", location, "entry");
+      noteFormStore.getSnapshot()?.done("Mine", "a note");
+      expect(add).toHaveBeenCalledWith("Mine", "a note", location, "a", "entry");
+    },
+    LOADING_MS
+  );
+
+  it(
+    "adds nothing, and says nothing, where there is no service",
+    async () => {
+      vi.resetModules();
+      const { annotateCode } = await import("@/ui/code/codeScreenWiring");
+      const { noteFormStore } = await import("@/state/noteFormStore");
+      const { workspaceStore } = await import("@/state/workspaceStore");
+      annotateCode("a", location, "entry");
+      noteFormStore.getSnapshot()?.done("Mine", "");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(workspaceStore.getSnapshot().alert).toBeUndefined();
+    },
+    LOADING_MS
+  );
+});

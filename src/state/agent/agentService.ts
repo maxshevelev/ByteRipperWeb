@@ -66,6 +66,7 @@ import {
 } from "@/state/workspaceStore";
 import { TOOLS } from "@/tools/registry";
 import type { ToolModule } from "@/tools/toolModule";
+import { setCodeNotes } from "@/ui/code/codeScreenWiring";
 import { appVersionText } from "@/ui/shell/appVersion";
 
 /**
@@ -825,5 +826,9 @@ export class AgentService {
  */
 export const agentService = new AgentService();
 
-// The windows find an annotation's place and show it through the page's one service (G150).
+// The windows find an annotation's place and show it, and the Code panel puts a note on its code,
+// through the page's one service (G150).
 setAnnotationPlaces(agentService.annotationTools);
+setCodeNotes((title, note, location, pane, name) =>
+  agentService.annotationTools.addCodeNote(title, note, location, pane, name)
+);

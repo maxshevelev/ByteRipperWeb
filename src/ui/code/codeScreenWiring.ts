@@ -266,6 +266,26 @@ export function applyCodeNotes(pane: CodePaneController): void {
 }
 
 /**
+ * The service's way to put a note on a place in the code: given by the service as it is made — it
+ * is built from the agent's code tools, which reach the pane through here, so this module cannot
+ * load it (G150) — and absent, as where there is no service: nothing is added.
+ */
+export type CodeNotes = (
+  title: string,
+  note: string,
+  location: CodeLocation,
+  pane: PaneId,
+  name: string
+) => Promise<unknown>;
+
+let codeNotes: CodeNotes | undefined;
+
+/** Hands the Code panel the service's way to put a note on the code. */
+export function setCodeNotes(given: CodeNotes | undefined): void {
+  codeNotes = given;
+}
+
+/**
  * The code pane's Add Annotation…: asks for a title and a note — the place's name suggested — and
  * puts them on the place in the code, in the dump the panel was opened over; the Annotations panel
  * then comes up.
@@ -273,7 +293,7 @@ export function applyCodeNotes(pane: CodePaneController): void {
  * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.annotateCode
  */
 // help: panel.code.annotate
-function annotateCode(pane: PaneId, location: CodeLocation, name: string): void {
+export function annotateCode(pane: PaneId, location: CodeLocation, name: string): void {
   // The words upstream's, the window the panel it is here, as the dump's form says.
   askNote({
     message: L("Add Annotation"),
@@ -283,25 +303,21 @@ function annotateCode(pane: PaneId, location: CodeLocation, name: string): void 
     button: L("Add"),
     title: name,
     note: "",
-    // The service is reached when the note is added, not when this module loads: the service is
-    // built from the agent's code tools, which reach the pane through here (G150).
-    done: (title, note) =>
-      void import("@/state/agent/agentService")
-        .then(({ agentService }) =>
-          agentService.annotationTools.addCodeNote(title, note, location, pane, name)
-        )
-        .then(
-          () => {
-            recordUsage({ kind: "noteAction", action: "add" });
-            showNotesLeaving(pane);
-          },
-          () =>
-            reportAlert(
-              L("Could not add the annotation"),
-              L("The module of this code was not found in the dump it was opened over."),
-              "problem"
-            )
-        ),
+    done: (title, note) => {
+      if (codeNotes === undefined) return;
+      void codeNotes(title, note, location, pane, name).then(
+        () => {
+          recordUsage({ kind: "noteAction", action: "add" });
+          showNotesLeaving(pane);
+        },
+        () =>
+          reportAlert(
+            L("Could not add the annotation"),
+            L("The module of this code was not found in the dump it was opened over."),
+            "problem"
+          )
+      );
+    },
   });
 }
 

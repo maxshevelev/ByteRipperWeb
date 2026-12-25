@@ -546,7 +546,9 @@ describe("CodeAnalysisLocation", () => {
       network: new FakeNetwork(),
     });
     expect(await after.server()).toBeUndefined();
-    expect(await after.hasToken()).toBe(false);
+    // A token is kept all the same — Remove Token… removes it — but not the server's of the
+    // settings.
+    expect(await after.hasToken()).toBe(true);
     await after.apply();
     expect(after.state).toEqual({ kind: "local" });
     expect(server.requests).toHaveLength(0);
@@ -554,10 +556,15 @@ describe("CodeAnalysisLocation", () => {
     await expect(after.connect("http://old.invalid:8080")).rejects.toThrow(
       L("Enter the server's token.")
     );
-    // Connected again to the address it was given for, it is the token kept.
+    expect(server.requests).toHaveLength(0);
+    // Connect with nothing typed to the address it was given for uses the token kept for it.
     settings.setServerAddress = MemorySettings.prototype.setServerAddress;
-    settings.server = ADDRESS;
+    await after.connect(ADDRESS);
+    expect(settings.server).toBe(ADDRESS);
+    expect(token.kept).toBe(`${ADDRESS}\nnew-token`);
     expect(await after.server()).toEqual({ url: ADDRESS, token: "new-token" });
+    await after.removeToken();
+    expect(await after.hasToken()).toBe(false);
     after.close();
   });
 
