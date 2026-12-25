@@ -379,6 +379,13 @@ export interface PartOrigin {
   readonly size: number;
   /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#PartOrigin.edits */
   readonly edits?: UntitledStamp | undefined;
+  /**
+   * True when the part's bytes were put back into the parent: undone there, they are the part's
+   * alone again. Absent for a part never put back, and in a record an earlier build wrote.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#PartOrigin.putBack
+   */
+  readonly putBack?: boolean | undefined;
 }
 
 /**

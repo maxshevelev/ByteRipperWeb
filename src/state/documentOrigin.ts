@@ -15,8 +15,9 @@ import { type PaneId, paneShowing, paneState } from "@/state/workspaceStore";
  * host: the link goes wherever the part goes and finds the parent wherever it is
  * shown, in this window or another, as upstream's holds the parent pane itself. A
  * session that has ended — its pane closed, another file opened over it — is no
- * longer the parent. The link lives in memory with the documents and is never
- * written down — a part saved to disk is a file, and a file has no parent.
+ * longer the parent. The link lives in memory with the documents; a part saved to
+ * disk is a file, and a file has no parent. A session keeps what it takes to make
+ * the link again (`PartOrigin`).
  *
  * @upstream ByteRipperApp/Documents/DocumentOrigin.swift#DocumentOrigin
  */
@@ -243,7 +244,11 @@ export class DocumentOrigin {
    *
    * @upstream ByteRipperApp/Documents/DocumentOrigin.swift#DocumentOrigin.wasPutBack
    */
-  private wasPutBack = false;
+  private putBack = false;
+
+  get wasPutBack(): boolean {
+    return this.putBack;
+  }
 
   private constructor(
     parentDocument: SessionView,
@@ -286,6 +291,8 @@ export class DocumentOrigin {
     /** What a panel opened on the part should read its bytes as. */
     readonly layout?: UEFIRootLayout;
     readonly content: Uint8Array;
+    /** Of a part a session brings back: the update can still be undone in the parent. */
+    readonly wasPutBack?: boolean | undefined;
   }): Promise<DocumentOrigin | undefined> {
     const slot = paneState(options.parent);
     if (slot === undefined) return undefined;
@@ -296,7 +303,7 @@ export class DocumentOrigin {
       return undefined;
     }
     const held = await readRange(view, options.source[0], options.source[1]);
-    return new DocumentOrigin(
+    const origin = new DocumentOrigin(
       view,
       slot.name,
       options.source,
@@ -306,6 +313,8 @@ export class DocumentOrigin {
       held === undefined ? undefined : snapshotOf(held),
       snapshotOf(options.content)
     );
+    origin.putBack = options.wasPutBack === true;
+    return origin;
   }
 
   /**
@@ -332,7 +341,7 @@ export class DocumentOrigin {
       carried.content,
       carried.original ?? carried.content
     );
-    origin.wasPutBack = carried.wasPutBack === true;
+    origin.putBack = carried.wasPutBack === true;
     // The source may have changed before the part was carried: nothing is known of it here yet.
     origin.checked = undefined;
     return origin;
@@ -353,6 +362,8 @@ export class DocumentOrigin {
     readonly codec: PartCodec;
     readonly layout?: UEFIRootLayout | undefined;
     readonly content: Uint8Array;
+    /** Of a part a session brings back: the update can still be undone in the parent. */
+    readonly wasPutBack?: boolean | undefined;
   }): Promise<DocumentOrigin | undefined> {
     let view: SessionView;
     try {
@@ -361,7 +372,7 @@ export class DocumentOrigin {
       return undefined;
     }
     const held = await readRange(view, options.source[0], options.source[1]);
-    return new DocumentOrigin(
+    const origin = new DocumentOrigin(
       view,
       options.parentName,
       options.source,
@@ -371,6 +382,8 @@ export class DocumentOrigin {
       held === undefined ? undefined : snapshotOf(held),
       snapshotOf(options.content)
     );
+    origin.putBack = options.wasPutBack === true;
+    return origin;
   }
 
   /** The link as it leaves for another window; `release` lets this window's hold on it go. */
@@ -578,7 +591,7 @@ export class DocumentOrigin {
     this.sourceBytes = snapshotOf(sourceBytes);
     this.content = snapshotOf(partBytes);
     this.source = source;
-    this.wasPutBack = true;
+    this.putBack = true;
     this.checked = undefined;
     this.childChecked = undefined;
     this.childDifference = undefined;
@@ -590,7 +603,7 @@ export class DocumentOrigin {
     this.sourceBytes = snapshot.sourceBytes;
     this.content = snapshot.content;
     this.source = snapshot.source;
-    this.wasPutBack = snapshot.wasPutBack;
+    this.putBack = snapshot.wasPutBack;
     this.checked = undefined;
     this.childChecked = undefined;
     this.childDifference = undefined;

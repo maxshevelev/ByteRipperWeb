@@ -426,6 +426,7 @@ async function partOriginOf(
     ...(content === undefined
       ? {}
       : { edits: { content, name: held.name, size: held.document.size, dirty: true } }),
+    ...(origin.wasPutBack ? { putBack: true } : {}),
   };
 }
 

@@ -780,6 +780,7 @@ async function linkHere(
     codec,
     ...(layout === undefined ? {} : { layout }),
     content: bytes,
+    wasPutBack: origin.putBack,
   });
   return link === undefined ? undefined : { bytes, link };
 }
@@ -815,6 +816,7 @@ async function linkElsewhere(
     codec: codecOf(state, { session: answer.session }),
     layout: parsed<UEFIRootLayout>(origin.layout),
     content: answer.bytes,
+    wasPutBack: origin.putBack,
   });
   return link === undefined ? undefined : { bytes: answer.bytes, link };
 }
@@ -954,6 +956,7 @@ async function restoreFragments(
           source: [origin.sourceStart, origin.sourceEnd],
           codec: codecOf(codec, parent.pane),
           ...(layout === undefined ? {} : { layout }),
+          wasPutBack: origin.putBack,
         });
       } else if (parent === undefined) {
         // Its parent is a pane of another window, which takes it out of its own.

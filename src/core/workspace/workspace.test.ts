@@ -170,4 +170,29 @@ describe("the workspace", () => {
     });
     expect(files).toEqual(["f.bin", "f.log", "u.bin", "u.log"]);
   });
+
+  // A part put back into its parent says so; a record of an earlier build, without the key, reads.
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testAPartSaysThatItWasPutBack
+  it("says of a part that it was put back", () => {
+    const read = (putBack: { putBack?: true }) => {
+      const part = {
+        parent: "p1",
+        sourceStart: 0,
+        sourceEnd: 1,
+        name: "zone",
+        size: 1,
+        ...putBack,
+      };
+      const slot = { ...pane(0, 0, 0), document: { kind: "part" as const, part } };
+      const surface = { minimapVisible: false };
+      const tab = { panes: [slot, undefined], activePane: 0, surface, fragments: [] };
+      const text = JSON.stringify({ version: WORKSPACE_VERSION, tab });
+      const loaded = loadWorkspace(JSON.parse(text) as unknown);
+      const document = loaded.ok ? loaded.value.tab.panes[0]?.document : undefined;
+      return document?.kind === "part" ? document.part : undefined;
+    };
+    expect(read({ putBack: true })?.putBack).toBe(true);
+    expect(read({})?.name).toBe("zone");
+    expect(read({})?.putBack).toBeUndefined();
+  });
 });

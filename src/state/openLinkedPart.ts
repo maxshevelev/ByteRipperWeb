@@ -93,6 +93,8 @@ export async function openLinkedPart(options: {
    * @upstream Packages/UEFIContentSource/Sources/UEFIContentSource/UEFIPartOpening.swift#UEFIPartOpening.openPart
    */
   readonly focusing?: number | undefined;
+  /** Of a part a session brings back: its bytes had been put back into the parent. */
+  readonly wasPutBack?: boolean | undefined;
 }): Promise<PartId | undefined> {
   const { parent, name, source } = options;
   const slot = paneState(parent);
@@ -152,6 +154,7 @@ export async function openLinkedPart(options: {
     codec,
     ...(options.layout === undefined ? {} : { layout: options.layout }),
     content: bytes,
+    wasPutBack: options.wasPutBack,
   });
   const part = openPart(bytes, name, origin);
   if (options.tool !== undefined) {
