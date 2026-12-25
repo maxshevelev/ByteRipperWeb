@@ -271,6 +271,23 @@ test("a new tab goes after the one it is made beside, and is selected", () => {
   assert.deepEqual(frame.window.children, [between.view, frame.strip]);
 });
 
+// The strip's `+`, and New Tab on a tab's menu, ask for the tab beside the tab they were pressed
+// in front of, in their own window — not another window's.
+// @upstream ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testTheTabBarsPlusButtonReachesTheWindowController
+test("the strip's + asks its own window for a tab, beside the one selected there", () => {
+  const { electron, frames, page } = setUp();
+  const asked = [];
+  frames.connect({ newTab: (beside) => asked.push(beside), quit: () => undefined });
+  const one = frames.newFrame();
+  const first = page(one);
+  const other = frames.newFrame();
+  const elsewhere = page(other);
+  electron.handlers.get("strip:new")({ sender: one.strip.webContents });
+  assert.deepEqual(asked, [first]);
+  electron.handlers.get("strip:tabcommand")({ sender: other.strip.webContents }, elsewhere.id, "new");
+  assert.deepEqual(asked, [first, elsewhere]);
+});
+
 test("a window's focus heard after it has lost the front does not take the front back", () => {
   const { frames, page } = setUp();
   const frame = frames.newFrame();
@@ -493,6 +510,25 @@ test("the strip hears the frame's tabs and which is selected", () => {
   );
   assert.equal(state.selected, second.id);
   assert.equal(frame.window.title, `Tab ${second.id}`);
+});
+
+// A tab is labelled by its page's title — the name of its files — whether or not it is the one
+// shown, and anew when the page names itself again; the window takes the title of the one shown.
+// @upstream ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testATabIsLabelledByItsWindowsTitle
+test("a tab is labelled by its page's title, shown or not", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const behind = page(frame);
+  const shown = page(frame);
+  behind.webContents.getTitle = () => "bios.bin";
+  behind.webContents.emit("page-title-updated");
+  const [, state] = frame.strip.webContents.sent.at(-1);
+  assert.deepEqual(
+    state.tabs.map((one) => one.title),
+    ["bios.bin", `Tab ${shown.id}`]
+  );
+  assert.equal(frame.window.title, `Tab ${shown.id}`, "the window's title is the shown tab's");
+  assert.equal(frame.tabs.length, 2);
 });
 
 test("the strip's choice selects a tab of its own frame only", () => {

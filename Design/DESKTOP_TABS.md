@@ -212,12 +212,17 @@ driven through what the phase changed.
   2026-12-10): Open in New Tab, Move/Duplicate to New Tab and a pane or panel
   dragged into a new tab hand something over, and their tab opens next to the
   one it came from (`createPage`, a launch with a `handover`).
-- [ ] **T6 — the rest.** These cannot wait until after the work, because every
+- [x] **T6 — the rest.** These cannot wait until after the work, because every
   phase above changes what they say:
-  - The agent lists tabs and addresses them.
-  - The help, in en, ru and de: pages with edition phrases for
+  - The agent lists tabs and addresses them: `documents` gives each document its
+    window's tab, front to back from 1, as upstream's (`agentWindows.ts`).
+  - The help, in en, ru, de and uk: `opening-files` with edition phrases for
     `menu.file.new-tab` and the Window menu, and the chords as `[[key:…]]`.
     `help_names` and `help_editions` are clean.
+  - Upstream's tab tests in `MultiWindowTests`: the tab labelled by its page's
+    title, New Tab asking the window it was chosen in, the strip's `+` reaching its
+    own window (`tabs.test.cjs`, `windows.test.cjs`). New Tab under Ctrl+T in the
+    File menu waits for the File menu's flow tests (G24).
 
 - [ ] **T7 — the menu in the title bar** (the owner's decision, 2026-12-08). On Windows
   the window's title bar is the strip's: the menu at its left, the system's minimise, maximise and close over its right end

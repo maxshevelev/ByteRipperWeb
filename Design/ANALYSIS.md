@@ -134,7 +134,7 @@ How every part of the desktop app lands here. Four verdicts:
 
 | Feature | Verdict | Notes |
 | --- | --- | --- |
-| In-app tabs (⌘T), each a whole comparison | Dropped in a browser | A second comparison is a second browser tab. The desktop shell's tabs are issue #1 (`DESKTOP_WINDOWS.md`). |
+| In-app tabs (⌘T), each a whole comparison | Dropped in a browser | A second comparison is a second browser tab. The desktop shell's windows hold tabs, as upstream's do (issue #1, `DESKTOP_TABS.md`). |
 | Multiple windows, dragging a tab out | Dropped in a browser; **the desktop shell has several windows** | One process, several windows, one workspace, as upstream's (`DESKTOP_WINDOWS.md`, the owner's decision of 2026-10-22). |
 | ⌘W stepping down pane → tab → window | Dropped in a browser | Replaced by an explicit Close Pane control. The shell steps down from the pane to the window. |
 | "This file is already open" arbitration, moving a pane between tabs | Dropped, but for Open in New Tab | A pane goes on in a new tab by **Open in New Tab** (row above); no arbitration — a page cannot bring another tab to the front, so there is nothing for Show in Its Window to do. Two browser tabs holding the same dump are two independent workspaces, and the app cannot know. **This is a real loss** — the desktop guarantees a file is open in one place at a time, and we cannot make that guarantee. |

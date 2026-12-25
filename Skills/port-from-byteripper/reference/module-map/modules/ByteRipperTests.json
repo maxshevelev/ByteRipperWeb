@@ -1327,10 +1327,6 @@
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testASecondWindowOpensAtAUsableSize": "n/a — the desktop shell's: desktop/test/windows.test.cjs (a new window is cascaded at the size of the one in front, within the screen), outside src/",
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testTheWindowIsNamedAfterItsFiles": "n/a — one workspace per browser tab (D11)",
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testOpeningAFileRenamesTheWindow": "n/a — one workspace per browser tab (D11)",
-    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testATabIsLabelledByItsWindowsTitle": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
-    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testNewTabSitsInTheFileMenuUnderCommandT": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
-    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testNewTabAsksTheWindowItCameFrom": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
-    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testTheTabBarsPlusButtonReachesTheWindowController": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.registry": "n/a — test scaffolding",
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.twoWindowsOneFile": "n/a — test scaffolding",
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.answerAlerts": "n/a — test scaffolding",
@@ -2358,6 +2354,10 @@
     "ByteRipperTests/AgentRelayTests.swift#*": "n/a — the relay is the shell's (desktop/relay.cjs), outside src/, which the anchor check reads; its tests are ported in desktop/test/relay.test.cjs against a stand-in app over an endpoint of the test's own, each under its upstream name",
     "ByteRipperTests/FragmentMinimapTests.swift#FragmentMinimapTests.testTheOverviewSwitchMeansThePanelWhileItIsUp": "n/a — the web has no Minimap Overview command (no menu shows it and shortcutCatalog binds MenuCommandID.minimapOverview to none): the overview switch is the minimap header's own, which sets the mode of its own surface (minimapStore.setMinimapMode), so it cannot act on the map a panel covers (upstream 280809c1)",
     "ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testTheDescriptionOpensAtItsTop": "n/a — what it checks is the drawn description's scroll in the panel's real place; the web's is the browser's (scrollTop 0 for a view mounted with its text or given it after, moved only where the pane asks, CodePaneController.descriptionScroll), and no test here lays a page out",
-    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the New marks and a function's comparison following a Code panel moved or copied to another tab or window of the shell, which a screen reaches only as its record, and the window's zoom fitted to the code (G141); a copy within the page keeps them (codeScreenAsItStands)"
+    "ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPanelKeepsItsMarksHoweverItIsShown": "later — the New marks and a function's comparison following a Code panel moved or copied to another tab or window of the shell, which a screen reaches only as its record, and the window's zoom fitted to the code (G141); a copy within the page keeps them (codeScreenAsItStands)",
+    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testNewTabSitsInTheFileMenuUnderCommandT": "later — an app flow test: the shell's File menu is built in Toolbar.tsx, which no test renders (G24)",
+    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testATabIsLabelledByItsWindowsTitle": "n/a — the desktop shell's: desktop/test/tabs.test.cjs (a tab is labelled by its page's title, shown or not)",
+    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testNewTabAsksTheWindowItCameFrom": "n/a — the desktop shell's: desktop/test/windows.test.cjs (New Tab makes its tab in the window it was chosen in)",
+    "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testTheTabBarsPlusButtonReachesTheWindowController": "n/a — the desktop shell's: desktop/test/tabs.test.cjs (the strip's + asks its own window for a tab)"
   }
 }

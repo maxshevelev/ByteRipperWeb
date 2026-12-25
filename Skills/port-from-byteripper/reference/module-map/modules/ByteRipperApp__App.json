@@ -49,7 +49,6 @@
     "ByteRipperApp/App/MainWindowController.swift#MainWindowController.frameAutosaveName": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
     "ByteRipperApp/App/MainWindowController.swift#MainWindowController.init": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindowForTab": "n/a — the desktop shell's main process (desktop/tabs.cjs, windows.cjs `makeTab`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
-    "ByteRipperApp/App/MainWindowController.swift#MainWindowController.newWindowForTab": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
     "ByteRipperApp/App/MainWindowController.swift#MainWindowController.launchWidth": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
     "ByteRipperApp/App/MainWindowController.swift#MainWindowController.showWindow": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.increaseHexFontSize": "n/a — no zoom of the app's own: the browser's page zoom (Ctrl/Cmd + / −) is the zoom (ANALYSIS.md)",
@@ -71,6 +70,7 @@
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.tabsFrontmostFirst": "later — every tab that holds documents is a dump's until the Analysis Server tab has a dock (G145); the windows are ordered by agentWindows",
-    "ByteRipperApp/App/AppDelegate.swift#AppDelegate.analysisServerWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`), outside src/, which the anchor check reads"
+    "ByteRipperApp/App/AppDelegate.swift#AppDelegate.analysisServerWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`), outside src/, which the anchor check reads",
+    "ByteRipperApp/App/MainWindowController.swift#MainWindowController.newWindowForTab": "n/a — the desktop shell's main process: the strip's + (desktop/tabs.cjs, strip:new), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
   }
 }

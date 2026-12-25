@@ -1982,6 +1982,21 @@ test("the app's own windows are not the workspace's", () => {
   );
 });
 
+// File ▸ New Tab asks the window it was chosen in: the tab joins that window's frame, beside it,
+// not the window in front.
+// @upstream ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testNewTabAsksTheWindowItCameFrom
+test("New Tab makes its tab in the window it was chosen in", () => {
+  const { made, windows } = harness();
+  const asking = windows.makeWindow();
+  const front = windows.makeWindow();
+  front.focus();
+  const tab = windows.makeTab(asking);
+  assert.equal(tab, made.at(-1));
+  assert.equal(tab.tabFrame, asking.tabFrame, "in the window it was asked from");
+  assert.notEqual(tab.tabFrame, front.tabFrame);
+  assert.deepEqual(asking.tabFrame.tabs, [asking, tab], "beside it");
+});
+
 test("an own window opens where it stood when it was closed", () => {
   const { made, windows, framesWritten } = harness({
     ownFrames: { help: { x: 300, y: 200, width: 700, height: 600 } },

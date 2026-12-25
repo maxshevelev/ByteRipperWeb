@@ -70,7 +70,7 @@ From upstream's `TABS_PLAN.md`, `PANE_DRAG_PLAN.md`, `WORKSPACE_PLAN.md` and
 | App-wide: the annotations, the find string, the settings | Kept in step across windows (`BroadcastChannel`, `storage` events) | D7 |
 | The Annotations, Agent, Help and Intel CPUID Lookup windows (singletons, the app's and not a window's) | **One each.** The help a window of its own (the owner's decision, 2026-10-22); the Annotations, the Agent and Intel CPUID Lookup tabs beside the dumps, as upstream's (the owner's decisions, 2026-12-09; `Design/DESKTOP_TABS.md`, G130): Window ▸ Annotations, Agent, Intel CPUID Lookup and Analysis Server (a tab since 2026-12-25, G145) bring the one there is into the window asked from — with no window of the workspace open, beside the app tab open, or standing alone in a window of its own (G130) — Help brings its window forward; an app tab taken out into a window of its own takes the size it last had standing alone, as upstream's `AppTabToolbar.keepOwnSize`; in the browser they stay panels of the dock | D7b–D7d |
 | The Settings window | Stays the dialog of the window it was opened from; the settings themselves are the app's (D7a) | — |
-| Tabs: New Tab, the tab bar, Merge All Windows, Move Tab to New Window | Not here — issue #1, `DESKTOP_TABS.md` | — |
+| Tabs: New Tab, the tab bar, Merge All Windows, Move Tab to New Window | Ported — issue #1, `DESKTOP_TABS.md` (G105, closed) | T1–T9 |
 
 ## How a pane crosses from one window to another
 

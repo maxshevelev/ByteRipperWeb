@@ -1715,6 +1715,8 @@ function makeFrames({
     layout(frame);
     if (!frame.barCovered) keyboardToPage(frame);
   });
+  // The strip's `+`: a tab beside the one shown in its own window.
+  // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.newWindowForTab
   ipcMain.on("strip:new", (event) => {
     const frame = stripTab(event);
     if (frame?.selected !== undefined) newTab(frame.selected);
