@@ -41,22 +41,35 @@ import {
  * @web-only a browser tab is one workspace of its own; the shell's windows are one
  */
 
-/** What the shell calls on the page's window (`desktop/windows.cjs`, `call`). */
-interface ShellAnswers {
+/** What the shell calls on the window of a page with a dock (`desktop/windows.cjs`, `call`). */
+interface ClosingAnswers {
   quit(): Promise<{ readonly asks: boolean }>;
-  /** How many documents closing this window alone would ask about. */
+  /**
+   * How many documents closing this window alone would ask about.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelDockTab.swift#PanelDockTab.unsavedDocumentCount
+   */
   unsaved(): number;
-  /** The questions themselves, in the window; `keeping`, but for what the workspace holds. */
+  /**
+   * The questions themselves, in the window; `keeping`, but for what the workspace holds.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelDockTab.swift#PanelDockTab.confirmClose
+   */
   confirmClose(keeping: boolean): Promise<boolean>;
   /** No answer to them is waited for any more. */
   stopConfirming(): void;
   /** Asked while a question waits for the person: the page is there. */
   isThere(): boolean;
+  /** Everything asked about before the session goes, unsaved work included. */
+  confirmDiscard(): Promise<boolean>;
+}
+
+/** And of a page of the workspace. */
+interface ShellAnswers extends ClosingAnswers {
   forget(id: string): Promise<void>;
   keepCarried(id: string): Promise<void>;
   holdsAnything(): boolean;
   askSaveSession(): Promise<"save" | "discard" | "cancel">;
-  confirmDiscard(): Promise<boolean>;
   discard(): Promise<void>;
   projectChanged(
     project: ShellProject | null,
@@ -73,6 +86,7 @@ interface ShellAnswers {
  *
  * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.recordFinal
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askBeforeQuitting
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
  */
 export async function answerQuit(): Promise<{ readonly asks: boolean }> {
   await recordWorkspace(true).catch(() => false);
@@ -136,6 +150,28 @@ export async function forgetWorkspacesExcept(
   for (const { id, record } of await allWorkspaceRecords()) {
     if (!held.has(id) && record.leftAt < before) await forgetWorkspace(id);
   }
+}
+
+/**
+ * A tab of the app's own with a dock joins the shell: it holds no workspace and records nothing,
+ * but what its panels hold is asked about before it closes, and before the app goes.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.tabsWithPanels
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowShouldClose
+ */
+export function startShellTab(): () => void {
+  const hooks = window as typeof window & { __byteripperShell?: ClosingAnswers };
+  hooks.__byteripperShell = {
+    quit: async () => ({ asks: unsavedPanesLostToLeaving().length > 0 }),
+    unsaved: () => unsavedPanes().length,
+    confirmClose,
+    stopConfirming: stopConfirmingClose,
+    isThere: () => true,
+    confirmDiscard: () => confirmClose(),
+  };
+  return () => {
+    delete hooks.__byteripperShell;
+  };
 }
 
 /** Joins the shell's workspace: says which this window is, and answers the shell's questions. */

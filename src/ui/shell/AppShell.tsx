@@ -11,6 +11,7 @@ import { type ShiftingEdit, type ShiftWarning, shiftWarning } from "@/core/text/
 import { inDesktopShell } from "@/platform/desktop/desktopFiles";
 import {
   desktopHanded,
+  desktopOwnWindows,
   desktopWindowFocus,
   type HandedPaths,
   takeDropFocus,
@@ -123,7 +124,7 @@ import {
 import { parentLinkHost, revealElsewhere } from "@/state/workspace/parentLinks";
 import { loadRecentProjects, projectsStore } from "@/state/workspace/projectRecords";
 import { projectQuestionStore } from "@/state/workspace/projects";
-import { startShellWorkspace } from "@/state/workspace/shellWorkspace";
+import { startShellTab, startShellWorkspace } from "@/state/workspace/shellWorkspace";
 import { startWorkspaceRecorder } from "@/state/workspace/workspaceRecorder";
 import { restoreWorkspace, whenRestored } from "@/state/workspace/workspaceRestorer";
 import {
@@ -221,6 +222,7 @@ import { ignoredFilesAlert } from "@/ui/shell/ignoredFiles";
 import { joinEmptyAlert, joinNote } from "@/ui/shell/joinNote";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 import { animateSplit, clampFraction, PaneDivider } from "@/ui/shell/PaneDivider";
+import type { PanelTab } from "@/ui/shell/panelTab";
 import {
   dumpMenu,
   type PaneMenuActions,
@@ -229,7 +231,7 @@ import {
   type UpdateItem,
 } from "@/ui/shell/paneMenus";
 import { installPressFocus, selectableText } from "@/ui/shell/pressFocus";
-import { Toolbar } from "@/ui/shell/Toolbar";
+import { AppTabToolbar, Toolbar } from "@/ui/shell/Toolbar";
 import { TransientNotice } from "@/ui/shell/TransientNotice";
 import { UpdateDialogs } from "@/ui/shell/UpdateDialogs";
 import { ToolPanel } from "@/ui/toolPanel/ToolPanel";
@@ -438,7 +440,15 @@ function closePaneNow(pane: PaneId): void {
  * @upstream ByteRipperApp/Window/ComparisonView.swift#ComparisonView.paneView2
  * @upstream-differs the shell is a React component over the stores
  */
-export function AppShell() {
+export function AppShell({
+  tab,
+}: {
+  /**
+   * What stands where the panes do, for a tab with no files of its own; without it, the tab is the
+   * workspace's. Such a tab opens, takes and records no file, and keeps no list of its own.
+   */
+  readonly tab?: PanelTab | undefined;
+} = {}) {
   // **The chrome is rebuilt when the language changes, and nothing else is.**
   //
   // A label, a menu item and a column heading are all words read when they were
@@ -522,7 +532,7 @@ export function AppShell() {
   // The address names the help page that is up, and a link to one opens it (G65).
   useEffect(() => startHelpAddress(), []);
   // A newer version is offered at launch, once the session is back, and then on a daily check.
-  useEffect(() => startUpdateChecks(whenRestored()), []);
+  useEffect(() => (tab === undefined ? startUpdateChecks(whenRestored()) : undefined), [tab]);
   // A crash or a killed tab leaves scratch files nothing will ever read again.
   useEffect(() => {
     void sweepOrphanedScratch();
@@ -565,6 +575,9 @@ export function AppShell() {
    */
   const accept = useCallback(
     async (files: OpenedFile[], into?: SlotId, placement: OpenPanePlacement = "fillFree") => {
+      // Files open in a tab that holds them, and in no other.
+      // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.openFiles
+      if (tab !== undefined) return;
       // Two files chosen at once fill both slots, which is how a comparison is
       // opened in one gesture — but only into an empty workspace: with a file
       // already open, a second one would land on top of it. Where the file goes
@@ -624,7 +637,7 @@ export function AppShell() {
         reportAlert(ignored.title, ignored.message);
       }
     },
-    []
+    [tab]
   );
 
   /** @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentOpenPanel */
@@ -870,6 +883,12 @@ export function AppShell() {
       }
       if (!dragCarriesFiles(event.dataTransfer)) return;
       event.preventDefault();
+      // A tab with no files of its own takes none: the pointer says so, and nothing lights up.
+      // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.fileDragPresenceChanged
+      if (tab !== undefined) {
+        if (event.dataTransfer !== null) event.dataTransfer.dropEffect = "none";
+        return;
+      }
       // The session is raised here as well as from a pane's own region, because
       // this is the only thing that hears a file coming in where no band is —
       // the toolbar, the divider, or a window with no panes at all.
@@ -930,7 +949,7 @@ export function AppShell() {
       window.removeEventListener("dragleave", onDragLeave);
       window.removeEventListener("drop", onDrop);
     };
-  }, [accept]);
+  }, [accept, tab]);
 
   /**
    * Steps to the next or previous difference, or matching block, from the
@@ -1070,10 +1089,12 @@ export function AppShell() {
   // The open project's name follows the files', as every window of a project carries it.
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.projectName
   const projectName = useStore(projectsStore).current?.name;
+  const tabTitle = tab?.title();
   useEffect(() => {
-    const title = windowTitle({ a: nameA, b: nameB }, bookmarkCount);
-    document.title = projectName === undefined ? title : `${title} — ${projectName}`;
-  }, [nameA, nameB, bookmarkCount, projectName]);
+    const title = tabTitle ?? windowTitle({ a: nameA, b: nameB }, bookmarkCount);
+    document.title =
+      projectName === undefined || tabTitle !== undefined ? title : `${title} — ${projectName}`;
+  }, [tabTitle, nameA, nameB, bookmarkCount, projectName]);
   const projectQuestion = useStore(projectQuestionStore).ask;
   /** Go To, and which half of it the keyboard starts in. */
   // Go To is asked for in a pane, and goes there: a panel that comes up over the form is not what
@@ -1206,12 +1227,13 @@ export function AppShell() {
   // Bookmarks). Read once; a failure to read is a workspace with no marks yet,
   // which is what it looks like anyway.
   useEffect(() => {
-    void restoreBookmarks();
+    if (tab === undefined) void restoreBookmarks();
     // The favourites and this browser's identity, from the last visit.
     void restoreFavorites();
     // The annotations, with the order of their cards, from the last visit.
     // In the desktop shell they are the app's, held alike by every window (D7c).
     void restoreAnnotations().then(shareAnnotationsAcrossWindows);
+    if (tab !== undefined) return;
     // What reopens files on its own is the desktop shell's (`inDesktopShell`): a browser keeps
     // none of it, and forgets what an earlier build of the page kept.
     if (inDesktopShell()) {
@@ -1220,7 +1242,7 @@ export function AppShell() {
       // The projects opened lately, for File ▸ Open Recent Project.
       void loadRecentProjects();
     } else void forgetReopeningInBrowser();
-  }, []);
+  }, [tab]);
 
   // The usage statistics' own reports: the settings, once — in the shell after the restore, below
   // — and the agent's tool calls, summed up as they come.
@@ -1233,6 +1255,14 @@ export function AppShell() {
   // again, with the setting on (`Design/WORKSPACE.md`). The desktop shell's alone.
   useEffect(() => {
     if (!inDesktopShell()) return;
+    // A tab with no files of its own holds no workspace: it answers what closing it asks, and a
+    // panel of it goes on in another tab.
+    if (tab !== undefined) {
+      const stops = [startShellTab(), startPaneTransfer(), tab.start()];
+      return () => {
+        for (const stop of stops) stop();
+      };
+    }
     const stop = startWorkspaceRecorder();
     // One workspace over the shell's windows (`Design/DESKTOP_WINDOWS.md`, D2).
     const leave = startShellWorkspace();
@@ -1265,8 +1295,8 @@ export function AppShell() {
       leave();
       stop();
     };
-    // `takeUpHanded` and `placeHandedPaths` are stable: each is made once.
-  }, [takeUpHanded, placeHandedPaths]);
+    // `tab`, `takeUpHanded` and `placeHandedPaths` are stable: each is made once.
+  }, [tab, takeUpHanded, placeHandedPaths]);
 
   // A browser's tabs share the session host, so a pane goes on in a new tab as it does in a new
   // window of the shell: this tab joins the others, and one opened for a pane takes it up.
@@ -1301,7 +1331,16 @@ export function AppShell() {
    * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.focusChanged
    */
   const raised = state.dock.expanded;
+  const wasRaised = useRef(raised);
   useEffect(() => {
+    const before = wasRaised.current;
+    wasRaised.current = raised;
+    if (tab !== undefined && raised === undefined) {
+      if (before === undefined) return;
+      releaseKeyboardFromPanels();
+      tab.takeKeyboardBack();
+      return;
+    }
     const pane = raised === undefined ? workspaceStore.getSnapshot().activePane : partPane(raised);
     const take = (): boolean => {
       const dump = document.querySelector(`.hex-pane[data-pane="${pane}"] .hex-scroller`);
@@ -1326,7 +1365,7 @@ export function AppShell() {
       watch.disconnect();
       window.clearTimeout(giveUp);
     };
-  }, [raised]);
+  }, [raised, tab]);
 
   // Escape folds the panel that is up, unless something else has the key (`foldOnEscape`).
   useEffect(() => {
@@ -1687,13 +1726,18 @@ export function AppShell() {
   // The agent service reads its switches and opens its endpoint if it was on, where there is a shell
   // to serve through.
   useEffect(() => {
+    if (tab !== undefined) {
+      // One of the app's own pages only shows what the service says (`agentService.role`).
+      agentService.follow(false);
+      return;
+    }
     if (agentService.isAvailable) {
       void agentService.start();
       // The desktop shell's service runs in the Agent window's page, and its calls on this
       // window's documents are run here (D7d).
       if (agentService.role === "runner") runAgentCallsForHost();
     }
-  }, []);
+  }, [tab]);
 
   const showSource = useCallback(
     (parent: PaneId, [start, end]: readonly [number, number]) => {
@@ -2219,6 +2263,8 @@ export function AppShell() {
 
   emptyWindowDrop.current = {
     outcome: (copying) => {
+      // There is no pane to fill in a tab with no files of its own.
+      if (tab !== undefined) return undefined;
       const { panes } = workspaceStore.getSnapshot();
       if (PANE_IDS.some((slot) => panes[slot] !== undefined)) return undefined;
       const outcome = outcomeResolverFor("a")("replace", copying);
@@ -2694,8 +2740,8 @@ export function AppShell() {
   // @web-only the shell's strip of tabs
   const emptyTab = panes.length === 0;
   useEffect(() => {
-    document.documentElement.toggleAttribute("data-empty-tab", emptyTab);
-  }, [emptyTab]);
+    if (tab === undefined) document.documentElement.toggleAttribute("data-empty-tab", emptyTab);
+  }, [emptyTab, tab]);
   // The window's layout changed — a file opened, a New File made, a second pane come or gone, a
   // pane given another document: the
   // active pane's dump takes the keyboard, so typing goes into the file at once. Not when the
@@ -3074,6 +3120,12 @@ export function AppShell() {
     );
   };
 
+  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showCodeAnalysisSettings
+  // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.showCodeAnalysis
+  const openCodeAnalysisSettings = () => {
+    setSettingsTab("codeAnalysis");
+    setSettingsOpen(true);
+  };
   // Whether each difference arrow has somewhere to go from the active caret —
   // the rule the navigation itself uses, so a lit arrow always moves.
   const caretForNavigation = selections[activePane].start;
@@ -3087,57 +3139,73 @@ export function AppShell() {
 
   return (
     <div className="app-shell" data-dragging={dragging ? "" : undefined}>
-      <Toolbar
-        onOpen={open}
-        onOpenRecent={openRecentFile}
-        onClearRecent={clearRecentFiles}
-        onNew={() => openEmptyInPane(slotForNewFile())}
-        onNavigate={navigate}
-        onSave={() => void doSave(false)}
-        onSaveAs={() => void doSave(true)}
-        onRevert={doRevert}
-        onFill={() => setFillOpen(true)}
-        onDeleteBytes={doDeleteBytes}
-        onSelectBlock={() => {
-          const inFront = paneInFront();
-          const slot = paneState(inFront);
-          // No preset: the form opens empty, in End mode, as upstream's does.
-          // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
-          if (slot !== undefined) setSelectBlock({ pane: inFront, start: undefined });
-        }}
-        onGoTo={() => setGoTo({ focus: "offset", pane: paneInFront() })}
-        onBookmarks={() => setGoTo({ focus: "bookmarks", pane: paneInFront() })}
-        // Joining a donor file into a pane is a pane's command: a panel has one
-        // pane and none beside it.
-        onJoin={(position) => void doJoin(activePane, position)}
-        // The partition is the document's, so these three mean the part while
-        // one is in front of the dump.
-        onSegments={() => setSegmentsPane({ pane: front })}
-        onSplitHere={() =>
-          setCutAt({
-            pane: front,
-            offset: paneState(front)?.document.caret ?? 0,
-            landsCaret: true,
-          })
-        }
-        onSaveAllSegments={() => void doSaveAllSegments(front)}
-        onToggleBookmark={() => {
-          const slot = paneState(front);
-          if (slot !== undefined) toggleBookmarkInPane(front, slot.document.selection.start);
-        }}
-        onDuplicate={doDuplicate}
-        onFind={openFind}
-        onToggleFind={showFindBar}
-        // Upstream's ⌘W with a panel up closes that panel, and the bar's Close
-        // is the same command: what is in front is what goes.
-        // @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeFront
-        onClose={() => void closeWithWarning(front)}
-        onSettings={() => {
-          setSettingsTab(undefined);
-          setSettingsOpen(true);
-        }}
-        navigation={navigation}
-      />
+      {tab === undefined ? (
+        <Toolbar
+          onOpen={open}
+          onOpenRecent={openRecentFile}
+          onClearRecent={clearRecentFiles}
+          onNew={() => openEmptyInPane(slotForNewFile())}
+          onNavigate={navigate}
+          onSave={() => void doSave(false)}
+          onSaveAs={() => void doSave(true)}
+          onRevert={doRevert}
+          onFill={() => setFillOpen(true)}
+          onDeleteBytes={doDeleteBytes}
+          onSelectBlock={() => {
+            const inFront = paneInFront();
+            const slot = paneState(inFront);
+            // No preset: the form opens empty, in End mode, as upstream's does.
+            // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
+            if (slot !== undefined) setSelectBlock({ pane: inFront, start: undefined });
+          }}
+          onGoTo={() => setGoTo({ focus: "offset", pane: paneInFront() })}
+          onBookmarks={() => setGoTo({ focus: "bookmarks", pane: paneInFront() })}
+          // Joining a donor file into a pane is a pane's command: a panel has one
+          // pane and none beside it.
+          onJoin={(position) => void doJoin(activePane, position)}
+          // The partition is the document's, so these three mean the part while
+          // one is in front of the dump.
+          onSegments={() => setSegmentsPane({ pane: front })}
+          onSplitHere={() =>
+            setCutAt({
+              pane: front,
+              offset: paneState(front)?.document.caret ?? 0,
+              landsCaret: true,
+            })
+          }
+          onSaveAllSegments={() => void doSaveAllSegments(front)}
+          onToggleBookmark={() => {
+            const slot = paneState(front);
+            if (slot !== undefined) toggleBookmarkInPane(front, slot.document.selection.start);
+          }}
+          onDuplicate={doDuplicate}
+          onFind={openFind}
+          onToggleFind={showFindBar}
+          // Upstream's ⌘W with a panel up closes that panel, and the bar's Close
+          // is the same command: what is in front is what goes.
+          // @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeFront
+          onClose={() => void closeWithWarning(front)}
+          onSettings={() => {
+            setSettingsTab(undefined);
+            setSettingsOpen(true);
+          }}
+          navigation={navigation}
+        />
+      ) : (
+        <AppTabToolbar
+          kind={tab.kind}
+          onSettings={() => {
+            setSettingsTab(undefined);
+            setSettingsOpen(true);
+          }}
+          // The panel in front, then the tab.
+          // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.closeDocument
+          onClose={() => {
+            if (isSlot(front)) desktopOwnWindows()?.close();
+            else void closeWithWarning(front);
+          }}
+        />
+      )}
       {searchOpen && panes.length > 0 ? (
         <FindBar
           surface={WORKSPACE_SURFACE}
@@ -3194,7 +3262,9 @@ export function AppShell() {
           paddingTop: stripShown ? NEW_WINDOW_STRIP_HEIGHT : 0,
         }}
       >
-        {panes.length === 0 ? (
+        {tab !== undefined ? (
+          tab.content({ onSettings: openCodeAnalysisSettings })
+        ) : panes.length === 0 ? (
           <EmptyState onOpen={() => void open()} onOpenRecent={openRecentFile} />
         ) : lone !== undefined ? (
           // One file open: the workspace's own drop zones, and the pane behind
@@ -3227,7 +3297,9 @@ export function AppShell() {
         {/* Last, so the panes stay the first of their kind for the grid's rules (D5). */}
         {/* The shell's alone: a browser opens a tab only inside a click, and a drop is not one. */}
         {/* @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.newTabStrip */}
-        {panes.length > 0 && panePeer() !== undefined && inDesktopShell() ? (
+        {/* @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.offersNewTab */}
+        {/* @upstream ByteRipperApp/Fragments/PanelDockTab.swift#PanelDockTab.offersNewTab */}
+        {(panes.length > 0 || tab !== undefined) && panePeer() !== undefined && inDesktopShell() ? (
           <NewWindowStrip onPane={paneToNewWindow} onFiles={filesToNewWindow} />
         ) : null}
       </main>

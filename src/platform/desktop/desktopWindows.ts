@@ -84,6 +84,14 @@ export function ownWindowKind(): OwnWindowKind | undefined {
   return windowLaunch()?.own;
 }
 
+/**
+ * Whether this page's tab holds files of its own: every tab with a dock but the Analysis Server's,
+ * whose panels lie over the catalogue. What is asked there about its files is answered "none".
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.filePanes
+ */
+export const tabHoldsFiles = (): boolean => ownWindowKind() !== "analysisServer";
+
 /** A project as the shell names it: its folder's path, and its name. */
 export interface ShellProject {
   readonly path: string;

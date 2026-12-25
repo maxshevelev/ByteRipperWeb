@@ -305,6 +305,17 @@ function register({
       .map(([, tab]) => tab);
   }
 
+  /**
+   * Every tab that holds documents: the windows' own, the one in front first, and the Analysis
+   * Server's while it is open, whose panels are documents too — what closing, and quitting, ask.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.tabsWithPanels
+   */
+  function tabsWithPanels() {
+    const server = own.get(PANELS_KIND);
+    return server === undefined ? live() : [...live(), server];
+  }
+
   /** An app tab's entry: its kind, and the Annotations' cards selected. */
   function ownEntry(tab) {
     const kind = ownKindOf(tab);
@@ -497,12 +508,7 @@ function register({
       // Handed back to a tab's close (`tabs.cjs`), whose queue waits for the quit's questions.
       event.quit = quit();
     });
-    // A page whose process went answers nothing and runs no restore; loaded again, it is a page.
-    window.webContents.on?.("render-process-gone", () => {
-      pageGone.add(window);
-      wakeGone(window);
-    });
-    window.webContents.on?.("did-finish-load", () => pageGone.delete(window));
+    watchPage(window);
     window.on("closed", () => {
       const at = order.indexOf(window);
       if (at >= 0) order.splice(at, 1);
@@ -715,6 +721,15 @@ function register({
     !pageGone.has(window) &&
     restoringNow.get(window) === true &&
     waitingNow.get(window) !== true;
+
+  /** A page whose process went answers nothing and runs no restore; loaded again, it is a page. */
+  function watchPage(window) {
+    window.webContents.on?.("render-process-gone", () => {
+      pageGone.add(window);
+      wakeGone(window);
+    });
+    window.webContents.on?.("did-finish-load", () => pageGone.delete(window));
+  }
 
   /** `window` closed, or its page's process went: what waits for it, or for a restore, is told. */
   function wakeGone(window) {
@@ -981,8 +996,9 @@ function register({
   }
 
   /**
-   * Every window written and asked whether it holds work the workspace cannot keep, and each that
-   * does asked about it in turn, the one in front first, brought forward to ask: answers whether
+   * Every tab that holds documents written and asked whether it holds work the workspace cannot
+   * keep, and each that does asked about it in turn, the window in front first and the Analysis
+   * Server's tab last, brought forward to ask: answers whether
    * every one agreed, stopping at the first that says no. An answer takes time in which a window
    * could change, or a new one open, so once any was asked everything is written and asked again: a
    * window that holds something by then, and has not agreed yet, is asked too, once.
@@ -993,7 +1009,7 @@ function register({
   async function askToClose(ask) {
     const agreed = new Set();
     for (;;) {
-      const windows = live();
+      const windows = tabsWithPanels();
       const asks = await Promise.all(
         windows.map((window) => (agreed.has(window) && silent.has(window) ? false : query(window)))
       );
@@ -1019,9 +1035,10 @@ function register({
    * a page with nothing to ask about, which closes in the ordinary way.
    *
    * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.mayClose
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowShouldClose
    */
   async function mayClose(window) {
-    if (!order.includes(window)) return undefined;
+    if (!tabsWithPanels().includes(window)) return undefined;
     // A page still loading holds nothing yet, and what its restore would bring back is kept.
     if (!pageGone.has(window) && window.webContents.isLoadingMainFrame?.() === true) {
       return undefined;
@@ -1099,7 +1116,7 @@ function register({
 
   // ⌘Q from a Mac's application menu, and the system's own quit: the same walk as Exit.
   app.on("before-quit", (event) => {
-    if (leaving || live().length === 0) return;
+    if (leaving || tabsWithPanels().length === 0) return;
     event.preventDefault();
     void quit();
   });
@@ -1205,7 +1222,9 @@ function register({
   /** `tab` the app's one of `kind`, recorded where it stands as it opens, moves and closes. */
   function keepOwnTab(kind, tab) {
     own.set(kind, tab);
+    watchPage(tab);
     tab.on("closed", () => {
+      wakeGone(tab);
       if (own.get(kind) === tab) own.delete(kind);
       record();
     });
@@ -1268,7 +1287,7 @@ function register({
     const agreed = new Map();
     for (;;) {
       const asking = [];
-      for (const window of live()) {
+      for (const window of tabsWithPanels()) {
         const held = await callBriefly(window, "unsaved");
         if (!agreed.has(window) || held > agreed.get(window)) asking.push([window, held]);
       }
@@ -1653,6 +1672,8 @@ const EMPTY_TAB = {
 const OWN_KINDS = ["help", "notes", "agent", "cpuid", "analysisServer"];
 /** The app's own kinds that open as a tab beside the workspace's, not a window of their own. */
 const OWN_TABS = ["notes", "agent", "cpuid", "analysisServer"];
+/** The one of them with a dock: documents open in panels over it, which closing it asks about. */
+const PANELS_KIND = "analysisServer";
 
 module.exports = {
   register,

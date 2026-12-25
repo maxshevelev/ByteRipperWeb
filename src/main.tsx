@@ -52,6 +52,8 @@ function startPage() {
   installShortcutKeys();
 
   const own = ownWindowKind();
+  // The workspace's page and the Analysis Server's tab: a tab with a dock is the workspace's shell.
+  const docks = own === undefined || own === "analysisServer";
   // Every one of them settled before the first render, whichever of the others failed: a page drawn
   // before its maps are in names nothing through them, and keeps the empty answer it drew.
   const settled = Promise.allSettled([
@@ -71,14 +73,12 @@ function startPage() {
     // The shell's code-analysis client, heard by a workspace's page and by the tabs of the app's
     // own, whose toolbar carries the analysis server's cloud too; a browser has none.
     if (own !== "help") followCodeAnalysis();
-    // Its index, for the UEFI tree's code badges: a workspace's page alone draws a tree.
-    if (own === undefined) followCodeAnalysisIndex();
+    // Its index, for the UEFI tree's code badges: a page with a dock alone draws a tree.
+    if (docks) followCodeAnalysisIndex();
     // In the language the settings chose, which is the one the page draws in.
     publishFieldMenu();
     publishTabColors();
     publishTabWords();
-    createRoot(host).render(
-      <StrictMode>{own === undefined ? <App /> : <OwnWindow kind={own} />}</StrictMode>
-    );
+    createRoot(host).render(<StrictMode>{docks ? <App /> : <OwnWindow kind={own} />}</StrictMode>);
   });
 }

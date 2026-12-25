@@ -36,6 +36,7 @@ let walking:
  *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmClose
  * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.confirmClose
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.mayClose
  */
 export async function confirmClose(
   keeping = false,

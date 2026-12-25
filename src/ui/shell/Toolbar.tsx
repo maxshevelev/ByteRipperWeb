@@ -1353,8 +1353,11 @@ const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
 export function AppTabToolbar({
   kind,
   onSettings,
+  onClose = () => desktopOwnWindows()?.close(),
 }: {
   readonly kind: Exclude<OwnWindowKind, "help">;
+  /** File ▸ Close, where the tab has something before itself to close. */
+  readonly onClose?: (() => void) | undefined;
   /** Settings…, which the page shows. */
   readonly onSettings: () => void;
 }) {
@@ -1380,7 +1383,7 @@ export function AppTabToolbar({
       {
         label: L("Close"),
         command: MenuCommandID.close,
-        onSelect: () => ownWindows?.close(),
+        onSelect: onClose,
       },
       {
         label: L("Settings…"),

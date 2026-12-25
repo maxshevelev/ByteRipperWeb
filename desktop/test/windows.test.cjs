@@ -443,6 +443,97 @@ test("a tab still loading closes in the ordinary way, asking nothing", async () 
   assert.deepEqual(asked, []);
 });
 
+// Upstream: AnalysisServerDockTests.testQuittingAsksThisTabAndIsAnsweredWhenCancelled.
+test("a quit asks the Analysis Server's tab too, last, and its Cancel keeps everything", async () => {
+  const { app, made, asked, windows, stayed } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  windows.openOwn("analysisServer", {}, true, made[0]);
+  windows.makeWindow();
+  made[0].asks = true;
+  made[1].asks = true;
+  made[1].leaves = false;
+  await windows.quit();
+  assert.deepEqual(asked, [made[0], made[1]]);
+  assert.equal(made[1].isSelectedTab(), true, "in front to ask");
+  assert.equal(app.quitCalled, 0);
+  assert.equal(stayed(), 1);
+  assert.equal(windows.windows().length, 2);
+  made[1].leaves = true;
+  await windows.quit();
+  assert.equal(app.quitCalled, 1);
+  assert.equal(made[1].isDestroyed(), true);
+});
+
+test("the last dump's close asks the Analysis Server's tab, as the quit it is", async () => {
+  const { app, made, asked, windows } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  windows.openOwn("analysisServer", {}, true, made[0]);
+  made[1].asks = true;
+  made[1].leaves = false;
+  made[0].close();
+  await settle();
+  await settle();
+  assert.deepEqual(asked, [made[1]]);
+  assert.equal(app.quitCalled, 0);
+  assert.equal(made[0].isDestroyed(), false);
+});
+
+// Upstream: AnalysisServerDockTests.testAnEditedPanelIsAskedAboutBeforeTheTabCloses, and
+// testACleanPanelIsNotAskedAbout.
+test("the Analysis Server's tab closed on its own asks about its panels", async () => {
+  const { made, asked, askedByShell, windows } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  const tab = windows.openOwn("analysisServer", {}, true, made[0]);
+  assert.equal(await windows.mayClose(tab), undefined, "nothing to lose, nothing asked");
+  tab.unsaved = 1;
+  tab.leaves = false;
+  assert.equal(await windows.mayClose(tab), false);
+  assert.deepEqual(asked, [tab]);
+  assert.deepEqual(askedByShell, []);
+  tab.page.emit("render-process-gone");
+  assert.equal(await windows.mayClose(tab), false);
+  assert.deepEqual(askedByShell, [tab], "its page gone, the shell asks");
+});
+
+test("an Analysis Server's tab gone under its question does not hold the quit", async () => {
+  const { app, made, windows } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  const tab = windows.openOwn("analysisServer", {}, true, made[0]);
+  tab.asks = true;
+  tab.thinks = new Promise(() => undefined);
+  const quitting = windows.quit();
+  await settle();
+  tab.destroy();
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal(app.quitCalled, 1, "at once, not once its page has missed its calls");
+  await quitting;
+  assert.equal(app.quitCalled, 1);
+});
+
+test("Don't Save asks the Analysis Server's tab as well, each in front to ask", async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  const server = windows.openOwn("analysisServer", {}, true, made[0]);
+  windows.makeTab(made[0]);
+  const [first, , second] = made;
+  first.answers = { holdsAnything: true, askSaveSession: "discard", confirmDiscard: true };
+  second.answers = { confirmDiscard: true };
+  server.answers.confirmDiscard = false;
+  server.unsaved = 1;
+  await windows.openProject(first, undefined, "Project");
+  assert.equal(server.isSelectedTab(), true);
+  assert.equal(windows.currentProject(), undefined, "its Cancel keeps the session");
+  server.answers.confirmDiscard = true;
+  await windows.openProject(first, undefined, "Project");
+  assert.equal(windows.currentProject(), folder);
+});
+
 test("a page of the app's own kinds has nothing the shell asks about", async () => {
   const { made, asked, windows } = harness();
   windows.makeWindow();

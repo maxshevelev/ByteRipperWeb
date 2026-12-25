@@ -79,6 +79,8 @@
   panel by panel, a part offered Update in Parent, then its files, as upstream's
   `mayClose` does (`windows.cjs`, `mayClose`; `src/state/closingWindow.ts`). A page
   that hangs or has gone is asked about by the shell's own question over it.
+  The Analysis Server's tab, whose panels hold documents too, is asked likewise,
+  after the dumps' tabs (`tabsWithPanels`).
 - The workspace structure it writes gains tabs (below).
 
 ## The workspace

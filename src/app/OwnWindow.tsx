@@ -14,11 +14,6 @@ import { startHelpWindow } from "@/state/helpStore";
 import { languageStore } from "@/state/settingsStore";
 import { useStore } from "@/state/useStore";
 import { AgentWindow } from "@/ui/agent/AgentWindow";
-import { AnalysisServerView } from "@/ui/analysisServer/AnalysisServerView";
-import {
-  analysisServerController,
-  startAnalysisServerWindow,
-} from "@/ui/analysisServer/analysisServerController";
 import { CpuidLookupPanel } from "@/ui/cpuidLookup/CpuidLookupPanel";
 import { HelpPanel } from "@/ui/help/HelpPanel";
 import { NoteFormDialog } from "@/ui/notes/NoteFormDialog";
@@ -30,12 +25,13 @@ import { AppTabToolbar } from "@/ui/shell/Toolbar";
 /**
  * One of the app's own windows in the desktop shell — the help book, the annotations, the agent's
  * log, Intel CPUID Lookup — which a browser tab holds as a panel of its dock (`Design/DESKTOP_WINDOWS.md`, D7). The
- * page holds no workspace: only what the kind shows.
+ * page holds no workspace: only what the kind shows. The Analysis Server's tab, which has a dock,
+ * is `AppShell`'s (`analysisServerTab.tsx`).
  *
  * @upstream Packages/HelpUI/Sources/HelpUI/HelpWindowController.swift#HelpWindowController
  * @upstream-differs a page of its own in the window, the kind named by the window's launch
  */
-export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
+export function OwnWindow({ kind }: { readonly kind: Exclude<OwnWindowKind, "analysisServer"> }) {
   // Everything here is built from words, so a language changed in any window rebuilds it.
   const language = useStore(languageStore);
   const agent = useStore(agentService.store);
@@ -58,7 +54,6 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
       return startNotesWindow(windowLaunch()?.show);
     }
     if (kind === "cpuid") return startCpuidLookupWindow();
-    if (kind === "analysisServer") return startAnalysisServerWindow();
     if (kind === "agent") void agentService.loadRelay();
     return undefined;
   }, [kind]);
@@ -72,15 +67,13 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
           ? L("Annotations")
           : kind === "cpuid"
             ? L("Intel CPUID Lookup")
-            : kind === "analysisServer"
-              ? L("Analysis Server")
-              : // The Agent tab's title says the connections (upstream's `tabTitle`).
-                agentTabTitle({
-                  available: agentService.isAvailable,
-                  failure: agent.failure,
-                  running: agent.running,
-                  connections: agent.connections,
-                });
+            : // The Agent tab's title says the connections (upstream's `tabTitle`).
+              agentTabTitle({
+                available: agentService.isAvailable,
+                failure: agent.failure,
+                running: agent.running,
+                connections: agent.connections,
+              });
   }, [kind, language, agent.failure, agent.running, agent.connections]);
 
   // ⌘W / Ctrl+W closes the window, as File ▸ Close Window does a window of the workspace: the menu
@@ -109,18 +102,6 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
         <>
           <CpuidLookupPanel />
           {/* The table's right-click menu: Look Up CPUID, the three copies. */}
-          <ContextMenuHost />
-        </>
-      ) : null}
-      {kind === "analysisServer" ? (
-        <>
-          <AnalysisServerView
-            controller={analysisServerController()}
-            // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showCodeAnalysisSettings
-            // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.showCodeAnalysis
-            onSettings={() => setSettings("codeAnalysis")}
-          />
-          {/* The tree's right-click menu: Copy Name. */}
           <ContextMenuHost />
         </>
       ) : null}

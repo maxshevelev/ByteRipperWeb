@@ -2,6 +2,7 @@ import { BookmarkSpace } from "@/core/bookmarks/bookmarkSpace";
 import { type Bookmark, BookmarkStore } from "@/core/bookmarks/bookmarkStore";
 import { L } from "@/core/localization/localization";
 import { hexAddress } from "@/core/text/hexText";
+import { tabHoldsFiles } from "@/platform/desktop/desktopWindows";
 import { openKeyValueStore } from "@/platform/storage/keyValueStore";
 import { adoptAddressHistory } from "@/state/addressHistoryStore";
 import { isSlot, type PaneId } from "@/state/paneId";
@@ -81,7 +82,9 @@ export function marksFor(pane: PaneId): BookmarkSpace | undefined {
   const origin = isSlot(pane) ? undefined : paneState(pane)?.origin;
   // Not a part of anything: it reads the workspace's list as the dump does, at
   // the dump's own offsets.
-  if (origin === undefined) return new BookmarkSpace(bookmarks);
+  // A tab with no files of its own has no list to read.
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.panelBookmarks
+  if (origin === undefined) return tabHoldsFiles() ? new BookmarkSpace(bookmarks) : undefined;
   if (!origin.codec.keepsOffsets) return undefined;
   // A parent shown in another window has that window's marks, which are not this one's.
   const parent = origin.parent === undefined ? undefined : marksFor(origin.parent);

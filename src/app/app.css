@@ -8429,10 +8429,6 @@ body[data-pulling-panel] * {
   color: var(--text);
 }
 
-.own-window > .analysis-server {
-  grid-row: 1;
-}
-
 .analysis-server-head {
   display: flex;
   align-items: center;
