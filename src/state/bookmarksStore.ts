@@ -73,6 +73,7 @@ const NO_MARKS: readonly Bookmark[] = [];
  * the other.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.bookmarkSpace
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.panelBookmarks
  * @upstream ByteRipperApp/Window/WindowViewModel.swift#WindowViewModel.bookmarkStore
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.bookmarks
  */

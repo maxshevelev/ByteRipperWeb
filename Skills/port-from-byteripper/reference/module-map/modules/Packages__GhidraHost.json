@@ -93,7 +93,8 @@
     "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackendWithoutServer*": "n/a — a test's stand-in protocol, made so that a backend that passes calls on cannot forget one; the web's tools are tested against a backend of each test's own or CurrentGhidraBackend over a loopback server, and TypeScript makes CurrentGhidraBackend implement every call of GhidraBackend",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.names": "n/a — set only by the host on its own refusals (GhidraHost+LongPublish, +LostWrites); the client's GhidraRemote reads a refusal's error, rights and code alone, and the agent is told the server's sentence, as the web's CurrentGhidraBackend does",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.writersWay": "n/a — set only by the host on its own refusals (GhidraHost+LongPublish, +TakenTypes); the client's GhidraRemote never reads it, and the agent is told the server's sentence",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.instructions": "n/a — the analysis server's MCP instructions for its own readers (ServerTools.instructions); the app's service gives its own"
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.instructions": "n/a — the analysis server's MCP instructions for its own readers (ServerTools.instructions); the app's service gives its own",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecUsedReferences": "n/a — the server's EC review (GAPS §2.1)"
   },
   "files": {
     "Sources/GhidraHost/FormQuery.swift": "src/core/codeAnalysis/formQuery.ts",

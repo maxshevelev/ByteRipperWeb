@@ -26,9 +26,6 @@
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.singleFileDropView": "n/a — one workspace per browser tab (D11): no tabs or windows",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.emptyStateView": "n/a — window controller plumbing; the shell's components read the stores",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.refreshEmptyStateBookmarks": "n/a — window controller plumbing; the shell's components read the stores",
-    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.minimapView": "n/a — AppKit layout; CSS lays the window out",
-    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.minimapPanel": "n/a — AppKit layout; CSS lays the window out",
-    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.minimapDefaults": "n/a — AppKit layout; CSS lays the window out",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.joinOpenPanel": "n/a — AppKit panels and alerts; the browser's file pickers and the port's dialogs",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.toolOpenPanel": "n/a — AppKit panels and alerts; the browser's file pickers and the port's dialogs",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.toolSavePanel": "n/a — AppKit panels and alerts; the browser's file pickers and the port's dialogs",
@@ -169,7 +166,14 @@
     "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreen": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Window/MainViewController)",
     "ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.currentCodeScreen": "later — the rest of the code panel (G141)\n(in ByteRipperApp/Window/MainViewController)",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.catalogueDocument": "later — the Analysis Server tab, after stage 10 (G145)",
-    "ByteRipperApp/Window/MainViewController.swift#MainViewController.isCatalogueCode": "later — the Analysis Server tab, after stage 10 (G145)"
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.isCatalogueCode": "later — the Analysis Server tab, after stage 10 (G145)",
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.dialogs": "n/a — a lazy object of the window's; the web's dialogs are functions and components",
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.menus": "n/a — a lazy object of the window's; the web's menus are paneMenus.ts functions",
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.history": "n/a — a lazy object of the window's; the history is navigationStore's",
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.forwardingTarget": "n/a — the AppKit responder chain; the toolbar and the menus call the front surface's command directly",
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.responds": "n/a — the AppKit responder chain; the toolbar and the menus call the front surface's command directly",
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.ownContentSlack": "n/a — AppKit window width; CSS shares the width",
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.placeWasPutBack": "n/a — the difference arrows are derived from the stores on every render; nothing to refresh"
   },
   "files": {
     "ByteRipperApp/Window/MainViewController.swift": [

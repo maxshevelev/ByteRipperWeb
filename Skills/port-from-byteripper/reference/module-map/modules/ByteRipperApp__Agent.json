@@ -266,6 +266,7 @@
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.show": "n/a — the desktop shell's main process (desktop/windows.cjs `openOwn`, the Agent tab beside the dumps), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
     "ByteRipperApp/Agent/AgentService.swift#AgentService.macName": "n/a — made in the main process, desktop/codeAnalysis.cjs (reviewKitMachineName), which the anchor check does not read: the host name up to its first dot (GAPS §2.2)",
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.readHost": "n/a — `AgentDocument`'s, the protocol by which the AgentDocuments package's tools reach a document on both hosts; the web has no server host, and its tools take a place's host from `AgentModuleTools.hostFor`",
-    "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.documents": "n/a — `AgentDocumentSet`'s list for the AgentDocuments package's tools; the web's code tools resolve a document through `AgentDesk.placeNamed`, and `ghidra_create` by a node asks the window that holds it (`GhidraNodeDocuments`)"
+    "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.documents": "n/a — `AgentDocumentSet`'s list for the AgentDocuments package's tools; the web's code tools resolve a document through `AgentDesk.placeNamed`, and `ghidra_create` by a node asks the window that holds it (`GhidraNodeDocuments`)",
+    "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.Place.dumpTab": "n/a — every place is a dump tab's: the web has one kind of tab; a tab with a dock and no dump is G145"
   }
 }

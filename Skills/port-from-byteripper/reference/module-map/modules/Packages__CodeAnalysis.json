@@ -344,6 +344,20 @@
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LinkOrOwnTests.swift#LinkOrOwnTests.testTheSameAnalysisPutAgainRepairsItsDamagedPart": "n/a — a case of what a write decides, refuses or repairs (§7.7, S1–S4), the server's: the app never writes a store; the reading cases are ported (linkOrOwn.test.ts)",
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LinkOrOwnTests.swift#LinkOrOwnTests.testTheWriteThatReplacesADamagedAnalysisIsTheRepair": "n/a — a case of what a write decides, refuses or repairs (§7.7, S1–S4), the server's: the app never writes a store; the reading cases are ported (linkOrOwn.test.ts)",
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/RevisionPublisherTests.swift#RevisionPublisherTests.testTheHistoryKeepsWhoPublishedEachRevision": "n/a — what a publish records (ContentStore.recordRevision) is the server's: the app never writes a store; the reading cases are ported (revisionPublisher.test.ts)",
-    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Form.swift#ContentStore.identity": "n/a — a store's identity is minted by the server; a mirror reads its server's"
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Form.swift#ContentStore.identity": "n/a — a store's identity is minted by the server; a mirror reads its server's",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.isSound": "n/a — the store's repair write, the server's (6815206f); the web reads a served store",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.wholeArtifact": "n/a — a bundle imported into a store of its own; the web reads a served store",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.UnreadableAnalysis": "n/a — the server's listing of the modules it cannot read; the client reads store_unreadable as served (10b)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.UnreadableAnalysis.file": "n/a — the server's listing of the modules it cannot read; the client reads store_unreadable as served (10b)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.UnreadableAnalysis.module": "n/a — the server's listing of the modules it cannot read; the client reads store_unreadable as served (10b)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.UnreadableAnalysis.why": "n/a — the server's listing of the modules it cannot read; the client reads store_unreadable as served (10b)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.newestAnalysesAndUnreadable": "n/a — the server's listing of the modules it cannot read; the client reads store_unreadable as served (10b)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.earlierLockURL": "n/a — the store's write door, its form and its repair: the server's (6815206f)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.isMirror": "n/a — the store's write door, its form and its repair: the server's (6815206f)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.mirrorsOffline": "n/a — the store's write door, its form and its repair: the server's (6815206f)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.placeFile": "n/a — the store's write door, its form and its repair: the server's (6815206f)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.raising": "n/a — the store's write door, its form and its repair: the server's (6815206f)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.repairObject": "n/a — the store's write door, its form and its repair: the server's (6815206f)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.replacing": "n/a — the store's write door, its form and its repair: the server's (6815206f)"
   }
 }

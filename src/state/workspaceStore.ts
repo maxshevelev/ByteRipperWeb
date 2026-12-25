@@ -377,6 +377,7 @@ export interface WorkspaceState {
   /**
    * Something the user needs told, standing until they have read it.
    *
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.lastAlert
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.lastAlertTitle
    */
   readonly alert: Alert | undefined;

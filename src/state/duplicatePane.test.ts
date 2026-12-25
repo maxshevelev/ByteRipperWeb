@@ -202,4 +202,18 @@ describe("Duplicate", () => {
     expect(zonesFor("a").zones).toEqual([]);
     clearZones("a");
   });
+
+  // The command and a pane dragged onto the free half are one, and each says what it did on the
+  // copy's pane (§23).
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.duplicate
+  it("says so on the copy's pane", async () => {
+    const { duplicateWithNote } = await import("@/ui/shell/duplicateNote");
+    const { transientMessageStore } = await import("@/state/transientMessageStore");
+    openSource(range(0, 32));
+    await duplicateWithNote("a");
+    const said = JSON.stringify(transientMessageStore.getSnapshot());
+    expect(said).toContain(
+      `Duplicated dump.bin as ${workspaceStore.getSnapshot().panes.b?.name}. Size: 32 bytes.`
+    );
+  });
 });

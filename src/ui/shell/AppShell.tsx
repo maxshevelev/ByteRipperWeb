@@ -210,6 +210,7 @@ import { SettingsDialog, type SettingsTab } from "@/ui/settings/SettingsDialog";
 import { AboutDialog } from "@/ui/shell/AboutDialog";
 import { ContextMenuHost, openContextMenu } from "@/ui/shell/ContextMenu";
 import { desktopBridge } from "@/ui/shell/desktopMenu";
+import { duplicateWithNote } from "@/ui/shell/duplicateNote";
 import { EmptyState } from "@/ui/shell/EmptyState";
 import { windowTitle } from "@/ui/shell/emptyWindow";
 import { foldOnEscape } from "@/ui/shell/escapeFold";
@@ -1449,6 +1450,7 @@ export function AppShell() {
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performClosePane
    * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.closePaneDocument
    * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.askAndClose
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.close
    * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.confirmSaveDiscardCancel
    */
   const closeWithWarning = useCallback(async (pane: PaneId) => {
@@ -1543,12 +1545,14 @@ export function AppShell() {
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canDuplicate
    */
   const doDuplicate = useCallback(() => {
-    void duplicatePane(workspaceStore.getSnapshot().activePane).catch((error: unknown) =>
-      reportAlert(
-        L("Could not duplicate the file."),
-        error instanceof Error ? error.message : L("That copy could not be made."),
-        "problem"
-      )
+    void duplicateWithNote(workspaceStore.getSnapshot().activePane).then(
+      undefined,
+      (error: unknown) =>
+        reportAlert(
+          L("Could not duplicate the file."),
+          error instanceof Error ? error.message : L("That copy could not be made."),
+          "problem"
+        )
     );
   }, []);
 
@@ -1638,6 +1642,7 @@ export function AppShell() {
   useEffect(() => {
     // One of a comparison's two panes becomes the active one, as `activateOwnPane` does.
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateOwnPane
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.bringForward
     const bringForward = (pane: PaneId) => {
       // In the desktop shell the window holding the pane comes to the front with it (D7d).
       desktopWindowFocus()?.();
@@ -2157,6 +2162,7 @@ export function AppShell() {
    *
    * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.tearOffPaneToNewTab
    * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openFilesInNewTab
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.tearOffFragmentToNewTab
    */
   const paneToNewWindow = useCallback((pane: StripPane) => {
     const peer = panePeer();
@@ -2260,7 +2266,10 @@ export function AppShell() {
               !(await askConfirm(replacing(occupant.name, from)))
             )
               return;
-            await duplicatePane(dragging);
+            // Into the free half it is File ▸ Duplicate, which reports itself; a pane the copy
+            // replaces was named by the question and says no more, as upstream's `copyPane`.
+            // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performPaneDrop
+            await (occupant === undefined ? duplicateWithNote(dragging) : duplicatePane(dragging));
           })().catch((error: unknown) =>
             reportAlert(
               L("Could not duplicate the file."),
@@ -3106,6 +3115,7 @@ export function AppShell() {
         onToggleFind={showFindBar}
         // Upstream's ⌘W with a panel up closes that panel, and the bar's Close
         // is the same command: what is in front is what goes.
+        // @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeFront
         onClose={() => void closeWithWarning(front)}
         onSettings={() => {
           setSettingsTab(undefined);
@@ -3170,6 +3180,7 @@ export function AppShell() {
           // The strip's own height above the panes while it is up, which they glide down to
           // make (`.app-workspace`'s transition).
           // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.setNewTabStripVisible
+          // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.panelDragChanged
           // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.newTabStripHeight
           paddingTop: stripShown ? NEW_WINDOW_STRIP_HEIGHT : 0,
         }}
@@ -3231,6 +3242,7 @@ export function AppShell() {
         onClose={(pane) => void closeWithWarning(pane)}
         // A part's panel into a tab of its own, from its pill (D6, T5).
         // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOffFragment
+        // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.tearOff
         onTearOff={tearOffPart}
         // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showAgentSettings
         // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.showAgent

@@ -11,6 +11,7 @@ import type { ToolSessionState } from "@/state/parkedToolState";
 import type { ToolPatternAttempt } from "@/state/searchStore";
 import type { PaneId } from "@/state/workspaceStore";
 import type { DependencyOutline } from "@/tools/dependencyOutline";
+import type { ToolFile } from "@/tools/pickToolFile";
 import type { ToolAgentSurface } from "@/tools/toolAgent";
 
 /**
@@ -164,6 +165,16 @@ export interface ToolContext {
    * @upstream-differs named for what it says: `report` is already the line's, above
    */
   readonly reportResult: (title: string, message: string, isProblem: boolean) => void;
+  /**
+   * Asks the user for a file and hands back its name and bytes: the picker is the app's, because
+   * choosing a file is the app's chrome — one picker, one size cap, one wording of a file that
+   * cannot be read, rather than one per tool-module. `kinds` are the extensions offered, none for
+   * any file. Nothing when the user cancels, or the file is too large or cannot be read.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.requestFile
+   * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.requestFile
+   */
+  readonly requestFile: (kinds: readonly string[]) => Promise<ToolFile | undefined>;
   /**
    * Shows a short-lived plate over the window — the one a search result is
    * reported in — about something the panel *did* rather than something it

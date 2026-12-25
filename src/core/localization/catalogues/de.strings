@@ -526,6 +526,7 @@
 "Drop files here" = "Dateien hierher ziehen";
 "Duplicate" = "Duplizieren";
 "Duplicate Here" = "Hier duplizieren";
+"Duplicated %1$@ as %2$@. Size: %3$@." = "%1$@ als %2$@ dupliziert. Größe: %3$@.";
 "Edit" = "Bearbeiten";
 "Edit Bookmark…" = "Lesezeichen bearbeiten…";
 "menu|Edit" = "Bearbeiten";
@@ -743,6 +744,7 @@
 "Close “%1$@”" = "„%1$@“ schließen";
 "Open in New Tab" = "In neuem Tab öffnen";
 "Your own shortcuts, based on %1$@. A shortcut you changed is shown in bold." = "Benutzerdefinierte Kurzbefehle auf Grundlage von „%1$@“. Geänderte Kurzbefehle erscheinen fett.";
+"“%1$@” is %2$@ bytes. A tool can be handed at most %3$@ bytes." = "„%1$@“ ist %2$@ Bytes groß. Einem Werkzeug lassen sich höchstens %3$@ Bytes übergeben.";
 "“%1$@” is already open" = "„%1$@“ ist bereits geöffnet";
 "A file is open in one place at a time, so it cannot be opened here as well. Show it where it is, or move that pane into this window." = "Eine Datei kann nur an einer Stelle geöffnet sein und lässt sich daher hier nicht zusätzlich öffnen. Zeigen Sie sie dort, wo sie geöffnet ist, oder verschieben Sie jenen Bereich in dieses Fenster.";
 "Show in Its Window" = "In ihrem Fenster zeigen";
@@ -986,6 +988,7 @@
 "Text Decoding" = "Textdecodierung";
 "That entry is no longer in the table." = "Dieser Eintrag steht nicht mehr in der Tabelle.";
 "That file does not start with an Intel microcode header." = "Diese Datei beginnt nicht mit einem Intel-Microcode-Kopf.";
+"That file is too large" = "Diese Datei ist zu groß";
 "That microcode's checksum does not add up — its dwords should sum to zero." = "Die Prüfsumme dieses Microcodes geht nicht auf — die Summe seiner Dwords sollte null sein.";
 "That page has not been written yet." = "Diese Seite ist noch nicht geschrieben.";
 "That pattern cannot be read as %1$@." = "Dieses Muster lässt sich nicht als %1$@ lesen.";

@@ -1523,6 +1523,7 @@ export function cancelSurfaceSearches(surface: SurfaceId): void {
  * takes its bar, its search and its results with it.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.findIsCaseSensitive
  */
 function followParts(): void {
   const parts = workspaceStore.getSnapshot().parts;

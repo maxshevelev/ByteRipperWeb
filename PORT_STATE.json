@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "3353d9c45ba581404bc9dbe568ea07fe3401d284",
-  "baselineNote": "Code panel: a row of the POST or status code list (and the Interfaces list's jump) opening a line of another function arrives at it as a link does \u2014 its own comparison, the New mark of the function left taken, its top line kept \u2014 with the list still in front: select(line:revealing: false) in place of a bare selectLine (ByteRipperWeb's report on dd46ede7); a test fails before; Coder2: GO (2026-12-23)"
+  "baseCommit": "1d24671ea0631de098324543bfc23747661b3b2d",
+  "baselineNote": "The app's relay passes whole lines on: an app that goes in the middle of an answer left the client half a line with the relay's own error run into it, so the client never saw the call end (found by the web port). The tail is dropped at the close, and that call gets one whole error. An answer over 256 MiB is dropped with a line on stderr. The new test is built, not run; the built relay was tried with a stand-in app, a 200 KB answer and one cut off after 49 KB (2026-12-25)"
 }

@@ -42,12 +42,12 @@
     "Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.init": "n/a — an object literal",
     "Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTableTarget*": "later — the code-analysis client, desktop shell only (G135–G144)",
     "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolContentReader*": "n/a — the worker reads the pane's Blob (BlobByteSource)",
-    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolFile.swift#ToolFile*": "n/a — a picked File is read into bytes where it is picked",
     "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.contentSize": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.contentVersion": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.fileName": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.read": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost.snapshot": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
-    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift#ToolRowMarks.init": "n/a — a memberwise initialiser; the port builds the object literal"
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift#ToolRowMarks.init": "n/a — a memberwise initialiser; the port builds the object literal",
+    "Packages/ToolModuleCore/Sources/ToolModuleCore/ToolFile.swift#ToolFile.init": "n/a — an object literal is one"
   }
 }

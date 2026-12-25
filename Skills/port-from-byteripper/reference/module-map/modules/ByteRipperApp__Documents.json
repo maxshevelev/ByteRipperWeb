@@ -68,6 +68,8 @@
     "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.compact": "n/a — no registry to keep: each window of the desktop shell answers for its own panes, asked over a channel (openOnce.ts); a browser tab has no other window",
     "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.cancelButton": "n/a — an AppKit sheet's button; the web's dialogs own theirs",
     "ByteRipperApp/Documents/HandedFilesBatch.swift#HandedFilesBatch*": "n/a — the desktop shell's main process (desktop/handedFiles.cjs, `handedFilesBatch`), outside src/, which the anchor check reads; tested in desktop/test/handedFiles.test.cjs",
-    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.viewDidLoad": "n/a — AppKit view plumbing: a sheet's starting width; CSS lays the dialog out"
+    "ByteRipperApp/Documents/SheetControllers.swift#SheetViewController.viewDidLoad": "n/a — AppKit view plumbing: a sheet's starting width; CSS lays the dialog out",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.everyDock": "n/a — one dock per page; a dragged panel is found by the tab it is dragged from (paneTransfer)",
+    "ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.host": "n/a — a pane is shown by the page that holds it; a document's other views are found through the session host (Design/FILE_SESSIONS.md)"
   }
 }

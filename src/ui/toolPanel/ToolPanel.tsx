@@ -38,6 +38,7 @@ import {
   windowPanesAreReachable,
   workspaceStore,
 } from "@/state/workspaceStore";
+import { pickToolFile } from "@/tools/pickToolFile";
 import type { ToolContext } from "@/tools/toolModule";
 import { DropTargetView } from "@/ui/drag/DropTargetView";
 import { dropZonePlates, singleFileDropTargetTitle } from "@/ui/drag/dragDrop";
@@ -251,6 +252,9 @@ export function ToolPanel({
     // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.report
     beginBlockingWork,
     reportResult: reportToolResult,
+    // The app's picker, its size cap and its alerts, for every tool alike.
+    // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.requestFile
+    requestFile: (kinds) => pickToolFile(kinds, reportAlert),
     // The window's own plate, through the presenter every other notice goes
     // through, so a tool's confirmation cannot come to look like another app's.
     // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.showNotice

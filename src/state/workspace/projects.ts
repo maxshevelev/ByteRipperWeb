@@ -146,6 +146,11 @@ export async function askToSaveSession(): Promise<"save" | "discard" | "cancel">
  * whether every one may go.
  *
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.confirmClose
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeHoldingSomething
+ * @upstream-differs every unsaved document asked the one question, the tab's files and its
+ *   panels alike, in the order they are held: a part with bytes its parent has not got back is
+ *   not offered Update in Parent here, as upstream's walk offers it, innermost first (GAPS G157)
  */
 export async function confirmDiscardingSession(): Promise<boolean> {
   for (const one of unsavedPanes()) {

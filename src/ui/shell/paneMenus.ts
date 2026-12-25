@@ -223,6 +223,7 @@ export function paneFileMenu(
     // a single file, so only in one.
     // @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openPaneInNewTab
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canMoveToNewTab
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.offersNewTab
     ...(actions.onOpenInNewWindow === undefined
       ? []
       : [
@@ -565,6 +566,7 @@ function bookmarkItems(pane: PaneId, offset: number): (MenuEntry | undefined)[] 
 
 /**
  * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addSelectionMenuItems
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.panesMoving
  * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.selectBlockFromHere
  * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
  */

@@ -109,6 +109,8 @@ const BANDS = ["insertAtStart", "replace", "appendAtEnd"] as const;
  * @upstream ByteRipperApp/DragDrop/DropBands.swift#PaneDropBandsView.retitleBands
  * @upstream ByteRipperApp/DragDrop/DropBands.swift#PaneDropBandsView.retitleBandsForFile
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showPaneDropZones
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.showPaneDropZonesEverywhere
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.setPaneDragCopyingEverywhere
  * @upstream-differs read from the store on every render rather than put up and taken down by the
  * window: React re-renders every overlay when the drag changes, so there is nobody to tell
  */

@@ -26,6 +26,11 @@ export interface UnsavedPane {
  * the work with it exactly as it would a file's.
  *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.unsavedDocumentCount
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.unsavedDocumentCount
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.unsavedCount
+ * @upstream-differs upstream counts a part by what its parent has not got back (`hasSomethingToLose`);
+ *   here by its document's own edits, so a part already put back still counts, and one saved to a
+ *   file of its own but not put back does not (GAPS G157)
  */
 export function unsavedPanes(): UnsavedPane[] {
   const { panes, parts } = workspaceStore.getSnapshot();
@@ -47,6 +52,7 @@ export function unsavedPanes(): UnsavedPane[] {
  * page supplies, and has for years — so this only decides *whether* to ask.
  *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.windowShouldClose
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.mayClose
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveAllThen
  */
 export function watchForUnsavedWork(): () => void {

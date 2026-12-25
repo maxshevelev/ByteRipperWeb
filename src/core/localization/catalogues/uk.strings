@@ -526,6 +526,7 @@
 "Drop files here" = "Перетягніть файли сюди";
 "Duplicate" = "Дублювати";
 "Duplicate Here" = "Дублювати сюди";
+"Duplicated %1$@ as %2$@. Size: %3$@." = "Створено копію %1$@ з іменем %2$@. Розмір: %3$@.";
 "Edit" = "Змінити";
 "Edit Bookmark…" = "Змінити закладку…";
 "menu|Edit" = "Редагування";
@@ -743,6 +744,7 @@
 "Close “%1$@”" = "Закрити «%1$@»";
 "Open in New Tab" = "Відкрити в новій вкладці";
 "Your own shortcuts, based on %1$@. A shortcut you changed is shown in bold." = "Користувацькі сполучення на основі профілю «%1$@». Змінені сполучення виділено напівжирним.";
+"“%1$@” is %2$@ bytes. A tool can be handed at most %3$@ bytes." = "Розмір «%1$@» у байтах: %2$@. Інструменту можна передати не більше ніж %3$@ Б.";
 "“%1$@” is already open" = "Файл «%1$@» уже відкрито";
 "A file is open in one place at a time, so it cannot be opened here as well. Show it where it is, or move that pane into this window." = "Файл можна відкрити лише в одному місці, тому відкрити його ще й тут не вдасться. Покажіть його там, де він відкритий, або перенесіть ту файлову панель у це вікно.";
 "Show in Its Window" = "Показати в його вікні";
@@ -986,6 +988,7 @@
 "Text Decoding" = "Декодування тексту";
 "That entry is no longer in the table." = "Цього запису в таблиці вже немає.";
 "That file does not start with an Intel microcode header." = "Цей файл не починається із заголовка мікрокоду Intel.";
+"That file is too large" = "Файл завеликий";
 "That microcode's checksum does not add up — its dwords should sum to zero." = "Контрольна сума цього мікрокоду не сходиться — сума всіх його dword має дорівнювати нулю.";
 "That page has not been written yet." = "Цю сторінку ще не написано.";
 "That pattern cannot be read as %1$@." = "Цей шаблон не можна прочитати як %1$@.";

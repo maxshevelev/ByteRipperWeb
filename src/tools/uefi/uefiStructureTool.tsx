@@ -59,7 +59,6 @@ import { useCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
 import { meaPartOpen } from "@/tools/meaParts";
 import { type MEANode, meaNodeAt, meaZones } from "@/tools/meaTree";
-import { pickToolFile } from "@/tools/pickToolFile";
 import { EMPTY_DETAIL, type NodeDetail } from "@/tools/toolDetail";
 import type { ToolContext, ToolModule } from "@/tools/toolModule";
 import { takeKeyboard, useToolNavigation } from "@/tools/toolNavigation";
@@ -1401,7 +1400,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       const refuse = (message: string) =>
         context.reportResult(L("Could not compare with the update file"), message, true);
       // Any file: vendors name these after the BIOS version, not the kind.
-      const file = await pickToolFile();
+      const file = await context.requestFile([]);
       if (file === undefined) return;
       const start = node.header[0];
       const end = Math.max(node.header[1], node.body[1], node.tail[1]);

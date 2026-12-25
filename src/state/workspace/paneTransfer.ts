@@ -734,6 +734,8 @@ const HANDOVER_KEY = "handover";
  *
  * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.openPaneInNewTab
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tearOffFragment
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.putPanelInNewTab
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.moveToNewTab
  * @upstream-differs a tab of the browser, which the page opens and the pane goes on in
  */
 export function paneToNewTab(slot: PaneId): void {

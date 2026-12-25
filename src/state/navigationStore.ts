@@ -203,6 +203,7 @@ export function navigationPlaceOf(pane: PaneId): NavigationPlace {
  * the document it was in.
  *
  * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.isReachable
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.isShowing
  */
 export const isReachable = (place: NavigationPlace): boolean =>
   place.isNotes === true

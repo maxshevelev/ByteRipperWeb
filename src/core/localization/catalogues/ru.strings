@@ -526,6 +526,7 @@
 "Drop files here" = "Перетащите файлы сюда";
 "Duplicate" = "Дублировать";
 "Duplicate Here" = "Дублировать сюда";
+"Duplicated %1$@ as %2$@. Size: %3$@." = "%1$@ дублирован как %2$@. Размер: %3$@.";
 "Edit" = "Изменить";
 "Edit Bookmark…" = "Изменить закладку…";
 "menu|Edit" = "Правка";
@@ -743,6 +744,7 @@
 "Close “%1$@”" = "Закрыть «%1$@»";
 "Open in New Tab" = "Открыть в новой вкладке";
 "Your own shortcuts, based on %1$@. A shortcut you changed is shown in bold." = "Пользовательский набор сочетаний на основе профиля «%1$@». Изменённые сочетания выделены полужирным.";
+"“%1$@” is %2$@ bytes. A tool can be handed at most %3$@ bytes." = "«%1$@» — %2$@ байт. Инструменту можно передать не больше %3$@ байт.";
 "“%1$@” is already open" = "«%1$@» уже открыт";
 "A file is open in one place at a time, so it cannot be opened here as well. Show it where it is, or move that pane into this window." = "Файл может быть открыт только в одном месте, поэтому открыть его ещё и здесь нельзя. Покажите его там, где он открыт, или перенесите ту файловую панель в это окно.";
 "Show in Its Window" = "Показать в его окне";
@@ -986,6 +988,7 @@
 "Text Decoding" = "Декодирование текста";
 "That entry is no longer in the table." = "Этой записи в таблице больше нет.";
 "That file does not start with an Intel microcode header." = "Этот файл не начинается с заголовка микрокода Intel.";
+"That file is too large" = "Файл слишком велик";
 "That microcode's checksum does not add up — its dwords should sum to zero." = "Контрольная сумма этого микрокода не сходится — сумма его dword должна быть нулём.";
 "That page has not been written yet." = "Эта страница ещё не написана.";
 "That pattern cannot be read as %1$@." = "Этот шаблон не читается как %1$@.";

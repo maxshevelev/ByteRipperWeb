@@ -408,6 +408,7 @@ export function drawsCodeScreen(screen: CodeScreen, pane: CodePaneController): v
  *
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codePaneView
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePane
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.codePaneView
  */
 export function codeScreenPane(screen: CodeScreen): CodePaneController | undefined {
   return drawingPanes.get(screen);

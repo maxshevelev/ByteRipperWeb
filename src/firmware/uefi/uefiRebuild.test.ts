@@ -773,6 +773,8 @@ describe("out of a compressed section", () => {
     expect(phases.length).toBe(3);
     expect(phases[0]?.startsWith("Reading")).toBe(true);
     expect(phases[1]).toContain("LZMA compressed section");
+    // The size as macOS writes a file's, as upstream's ByteCountFormatter(.file) does.
+    expect(phases[1]).toMatch(/ \(\d+ bytes\)$/);
     expect(phases[2]?.startsWith("Checking")).toBe(true);
     expect(
       reports[reports.length - 1]?.phase.textIn("de"),

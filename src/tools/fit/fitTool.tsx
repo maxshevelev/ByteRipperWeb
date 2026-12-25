@@ -66,7 +66,6 @@ import { cpuidsText, FIT_TOOL_ID } from "@/tools/fit/fitText";
 import { MicrocodeForm, type MicrocodeFormStatus } from "@/tools/fit/MicrocodeForm";
 import { entryFileName, type MicrocodeCatalogueEntry } from "@/tools/fit/microcodeCatalogue";
 import { cpuidsOf, type MicrocodeFormMode } from "@/tools/fit/microcodeFormModel";
-import { pickMicrocode } from "@/tools/fit/pickMicrocode";
 import type { FITProcessorGroup } from "@/tools/fit/processorNames";
 import { field, type NodeDetail } from "@/tools/toolDetail";
 import type { ToolContext, ToolModule } from "@/tools/toolModule";
@@ -591,12 +590,14 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
   const chooseFileForForm = useCallback(() => {
     const mode = form;
     if (mode === undefined) return;
-    void pickMicrocode().then((component) => {
-      if (component === undefined) return;
+    // The kinds upstream offers; the header is the real check. Read whole: the editor checks
+    // the header and the checksum before anything is written, which means holding all of it.
+    void context.requestFile(["bin", "mcu", "dat"]).then((file) => {
+      if (file === undefined) return;
       closeForm();
-      void runEdit(editFor(mode, component));
+      void runEdit(editFor(mode, file.bytes));
     });
-  }, [form, closeForm, runEdit]);
+  }, [form, closeForm, runEdit, context]);
 
   /**
    * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.goToOffset
