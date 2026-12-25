@@ -116,8 +116,11 @@ export const UEFICatalogWalk = {
         levels.push(0);
         continue;
       }
-      const name = siblings[index]?.name;
-      levels.push(siblings.slice(0, index).filter((one) => one.name === name).length);
+      // Swift's `==` on strings is canonical equivalence: two spellings of one name are one name.
+      const name = siblings[index]?.name.normalize("NFC");
+      levels.push(
+        siblings.slice(0, index).filter((one) => one.name.normalize("NFC") === name).length
+      );
     }
     return levels;
   },

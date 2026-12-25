@@ -473,9 +473,9 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     paging keeping under it (`ghidra_modules`' pages, `ghidra_function`'s
     lines). `publishedModulesTool` is the server's, for its readers: unported.
   - [x] **10g-2** — the lease and the publish: `ghidra_create` by `module`
-    (upstream's `GhidraTools.openTool` without the image, until the app's own
-    by a node, `GhidraNodeOpen`, takes its place with 10j; by image is the
-    server's), with what the registry applied as the module opened, its
+    (upstream's `GhidraTools.openTool` without the image, replaced in the
+    service's list by the app's own by a node, `GhidraNodeOpen`, with 10j-2; by
+    image is the server's), with what the registry applied as the module opened, its
     ticket's review and its catalogue (`opened`, `openSummary`,
     `reviewSummary`, `openedCatalog`); `ghidra_take`, naming the agent to the
     board; `ghidra_publish` (`entry_reasons`, `full`, `dry_run`,
@@ -607,10 +607,42 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     else by POST counts as a change. An agent's keys are built into objects from
     their entries, so a type, an entry or a pattern alternative named
     `__proto__` is kept.
-  - [ ] **10j-2** — `ghidra_create` by node (`GhidraNodeOpen`): the dump's half
-    in the window that holds `document`, its origin read there
-    (`GhidraCatalogOrigin`), the create in the main process; the golden's last
-    exception goes.
+  - [x] **10j-2** — `ghidra_create` by node (`GhidraNodeOpen`,
+    `AgentGhidraTools`), served in the golden's words, the golden's last
+    exception gone. The create is the main process's
+    (`src/core/codeAnalysis/ghidraNodeOpen.ts`): the refusals of two ways of
+    naming the module first, then the server settled (`GhidraBackend.ready`) —
+    with none named, the install refusal every `ghidra_` tool gives, and no
+    window asked anything — then the window holding `document` (or the one in
+    front) asked an internal call, `ghidra_node_image` (`AgentRouter.internal`,
+    `RunnerCall.internal`): never listed, never run for an agent, answered by a
+    window only when the service sends it as one, and never told the token or
+    the address. The window resolves the document among its own
+    (`ghidraNodeImageHere`) and its firmware worker reads, in one turn, the
+    node's body as the document holds it then, unsaved edits included, its
+    module's name (`GhidraNodeName.moduleName`, an EC image's version string),
+    and the dump's SHA-256 and composition (`GhidraCatalogReading`: the tree
+    opened as the content search opens it, the ME region left, one reading per
+    tree generation; the opening is waited for, and one that fails, or a tree
+    changed while it opens, gives no reading and keeps none, so a tree half
+    opened is never walked into the shared catalogue). The answer crosses as
+    bytes, not bounded by the answer bound, and is held to its form in the main
+    process before anything is sent: a module image, and a reading whose dump
+    is the one its composition names. An answer, a failure or a progress is
+    taken from the window the call was sent to alone; another's is dropped and
+    the call goes on waiting. The whole run goes to
+    the server it began with (10g-2's session); a window closed, a document
+    closed or a call withdrawn while the window reads sends nothing; the
+    server's `busy` is its words, and the create is sent once. `document` and
+    `dump_file` name the file by its name alone, never a folder's
+    (`bareFileName`, checked again in `GhidraRemote.openImage`), an empty name
+    left out and the document then named by its id: the server's catalogue is
+    read by others, and a folder's name on this PC says nothing about the
+    dump. A part, which the window says is one, is named by its whole name —
+    the tree's, never a folder's — its `/` and backslash replaced by `-`
+    (`documentName`). Upstream sends the label, `folder/name` for one of two like-named
+    files. A UI name with half a surrogate pair reads as U+FFFD, as Swift's
+    decoding does, and the walk takes two spellings of one name as one name.
 - [ ] **10k** — the review kit as prompts and resources.
 - [ ] **10l** — Settings ▸ Code Analysis's review agents' block, and the help's
   "A review by an agent".

@@ -215,6 +215,40 @@ function bounded(text: string): string {
 }
 
 /**
+ * What a document or a dump is named to the server by: the last part of `text` after any `/` or
+ * backslash, a file's name and never a folder's; nothing for an empty one, which is left out rather
+ * than sent empty.
+ *
+ * @web-only the server's catalogue is read by others, and a folder's name on this PC says nothing
+ * about the dump
+ */
+export function bareFileName(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined;
+  const name = text.split(/[\\/]/u).at(-1) ?? "";
+  return name === "" ? undefined : name;
+}
+
+/**
+ * Whether a write's body may change something: one that asks `dry_run: true` answers what it would
+ * do and writes nothing. A body that does not read as an object counts as a change.
+ *
+ * @web-only the words of a call that got no answer (`OUTCOME_UNKNOWN`, `NOT_SENT`) are the web's
+ */
+export function writeChanges(body: Uint8Array): boolean {
+  try {
+    const value = readJSON(body);
+    return !(
+      typeof value === "object" &&
+      value !== null &&
+      !Array.isArray(value) &&
+      (value as { dry_run?: unknown }).dry_run === true
+    );
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Whether a request about a module's library functions may change something: the status of its
  * matches, an entry's text and a dry run change nothing.
  *
@@ -490,6 +524,15 @@ export interface GhidraBackend {
    */
   session?(): GhidraSession;
   /**
+   * Settles, before a tool asks a window for anything, that there is a server to send to: throws
+   * what a request would — the install refusal with no server named, the stop of a run that was
+   * ended. Absent where there is one server for good.
+   *
+   * @web-only upstream reads the node's bytes first, in the same process; here they are a window's,
+   * and a window is not asked for a dump that cannot go anywhere
+   */
+  ready?(signal?: StoreSignal): Promise<void>;
+  /**
    * `code_catalog`: its arguments as the tool took them, as JSON.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.catalog
@@ -608,6 +651,9 @@ export class GhidraRemote implements GhidraBackend {
    * 404 (§20.2 `dump_modules`).
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.openImage
+   * @upstream-differs `document` and `dump_file` are the file's name alone (`bareFileName`), and
+   * an empty one is left out: the server's catalogue is read by others, and a folder's name on this
+   * PC says nothing about the dump
    */
   async openImage(
     image: Uint8Array,
@@ -618,7 +664,9 @@ export class GhidraRemote implements GhidraBackend {
     signal?: StoreSignal
   ): Promise<Uint8Array> {
     const query: Record<string, string> = { name };
-    if (document !== undefined) query.document = document;
+    // A name, never a path: what a window says of its file is checked once more on the way out.
+    const named = bareFileName(document);
+    if (named !== undefined) query.document = named;
     if (node !== undefined) query.node = node;
     if (origin !== undefined) {
       const composition = origin.composition;
@@ -642,7 +690,8 @@ export class GhidraRemote implements GhidraBackend {
         }
       }
       query.dump_sha256 = origin.dump.hex;
-      if (origin.file !== undefined) query.dump_file = origin.file;
+      const file = bareFileName(origin.file);
+      if (file !== undefined) query.dump_file = file;
       if (origin.cut === true) query.dump_cut = "1";
     }
     return this.call("POST", "modules", { query, body: image, timeout: 1800, signal });
@@ -689,7 +738,11 @@ export class GhidraRemote implements GhidraBackend {
     body: Uint8Array,
     signal?: StoreSignal
   ): Promise<Uint8Array> {
-    return this.call("POST", `modules/${module.hex}/write/${call}`, { body, signal });
+    return this.call("POST", `modules/${module.hex}/write/${call}`, {
+      body,
+      signal,
+      changes: writeChanges(body),
+    });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.previewCall */
@@ -766,6 +819,7 @@ export class GhidraRemote implements GhidraBackend {
       body: GhidraRemote.publishBody(entryReasons),
       timeout: 3600,
       signal,
+      changes: false,
     });
   }
 
@@ -807,7 +861,12 @@ export class GhidraRemote implements GhidraBackend {
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.addGuid */
   addGuid(request: GuidAddRequest, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.call("POST", "guids", { body: guidAddRequestBody(request), timeout: 30, signal });
+    return this.call("POST", "guids", {
+      body: guidAddRequestBody(request),
+      timeout: 30,
+      signal,
+      changes: request.dryRun !== true,
+    });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.typeProposals */
@@ -1170,14 +1229,22 @@ export class CurrentGhidraBackend implements GhidraBackend {
     }
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.keepsCatalog */
   get keepsCatalog(): boolean {
     return true;
   }
 
+  /** @web-only see `GhidraBackend.ready` */
+  ready(signal?: StoreSignal): Promise<void> {
+    return this.run(signal, async () => undefined, false);
+  }
+
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.listModules */
   listModules(signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.listModules(linked), false);
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.openImage */
   openImage(
     image: Uint8Array,
     name: string,
@@ -1191,18 +1258,22 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.catalog */
   catalog(arguments_: Uint8Array, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.catalog(arguments_, linked), false);
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.catalogLink */
   catalogLink(arguments_: Uint8Array, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.catalogLink(arguments_, linked));
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.openModule */
   openModule(module: SHA256Digest, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.openModule(module, linked), false);
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.readCall */
   readCall(
     module: SHA256Digest,
     call: string,
@@ -1216,15 +1287,21 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.writeCall */
   writeCall(
     module: SHA256Digest,
     call: string,
     body: Uint8Array,
     signal?: StoreSignal
   ): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) => backend.writeCall(module, call, body, linked));
+    return this.run(
+      signal,
+      (backend, linked) => backend.writeCall(module, call, body, linked),
+      writeChanges(body)
+    );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.previewCall */
   previewCall(
     module: SHA256Digest,
     call: string,
@@ -1238,6 +1315,7 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.publishModule */
   publishModule(
     module: SHA256Digest,
     by: string,
@@ -1249,16 +1327,20 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.publishPreview */
   publishPreview(
     module: SHA256Digest,
     entryReasons: Readonly<Record<string, string>>,
     signal?: StoreSignal
   ): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) =>
-      backend.publishPreview(module, entryReasons, linked)
+    return this.run(
+      signal,
+      (backend, linked) => backend.publishPreview(module, entryReasons, linked),
+      false
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.ownerHasUnpublishedWrites */
   ownerHasUnpublishedWrites(
     module: SHA256Digest,
     signal?: StoreSignal
@@ -1270,18 +1352,22 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.forgetModule */
   forgetModule(module: SHA256Digest, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.forgetModule(module, linked));
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.typeUses */
   typeUses(name: string, limit: number, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.typeUses(name, limit, linked), false);
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.takeModule */
   takeModule(module: SHA256Digest, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.takeModule(module, linked));
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.releaseModule */
   releaseModule(
     module: SHA256Digest,
     by: string,
@@ -1293,6 +1379,7 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.library */
   library(
     module: SHA256Digest,
     request: LibraryRequest,
@@ -1305,6 +1392,7 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.tickets */
   tickets(request: TicketRequest, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(
       signal,
@@ -1313,14 +1401,21 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.reportIssue */
   reportIssue(report: IssueReport, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.reportIssue(report, linked));
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.addGuid */
   addGuid(request: GuidAddRequest, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) => backend.addGuid(request, linked));
+    return this.run(
+      signal,
+      (backend, linked) => backend.addGuid(request, linked),
+      request.dryRun !== true
+    );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.typeProposals */
   typeProposals(request: TypeProposalRequest, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(
       signal,
@@ -1329,6 +1424,7 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.typeLibrary */
   typeLibrary(request: TypeLibraryRequest, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(
       signal,
@@ -1337,10 +1433,12 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.myIssues */
   myIssues(limit: number, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.myIssues(limit, linked), false);
   }
 
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.confirmIssue */
   confirmIssue(
     id: string,
     works: boolean,

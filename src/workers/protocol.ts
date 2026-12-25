@@ -34,6 +34,7 @@ import type { EFSFileNames } from "@/tools/efsFileNames";
 import type { MFSFileNames } from "@/tools/mfsFileNames";
 import type { NodeDetail } from "@/tools/toolDetail";
 import type { RowRole } from "@/tools/toolRowMarks";
+import type { GhidraNodeImage } from "@/tools/uefi/agent/ghidraNodeImage";
 import type { VariableRow } from "@/tools/uefi/agent/uefiAgentVariables";
 import type { ChecksumField } from "@/tools/uefi/uefiChecksumCheck";
 import type { CodeImageModule } from "@/tools/uefi/uefiCodeOpening";
@@ -709,7 +710,8 @@ export interface AgentUefiRequest {
     | "uefi_locate"
     | "uefi_find_bytes"
     | "uefi_find_pattern"
-    | "code_modules";
+    | "code_modules"
+    | "ghidra_node_image";
   readonly values: { readonly [key: string]: Json };
   readonly answerBound: number;
   readonly contentVersion: number;
@@ -725,6 +727,8 @@ export interface AgentUefiResponse {
    * DMI store. The page waits for them, and asks again.
    */
   readonly needs?: "lenovoReaders" | undefined;
+  /** `ghidra_node_image`'s answer: bytes, which no `Json` carries. */
+  readonly image?: GhidraNodeImage | undefined;
   readonly error?: string | undefined;
 }
 

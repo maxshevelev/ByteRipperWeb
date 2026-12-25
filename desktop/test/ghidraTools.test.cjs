@@ -126,8 +126,11 @@ function client() {
   };
 }
 
-/** The shell's two registrations as main.cjs makes them: the client first, the service over it. */
-function shell() {
+/**
+ * The shell's two registrations as main.cjs makes them: the client first, the service over it,
+ * `ghidra_create` by a node asking a window for its image. `page` is the window, when there is one.
+ */
+function shell(page = undefined) {
   const folder = temporary();
   const where = path.join(folder, "agent.sock");
   process.env.BYTERIPPER_AGENT_SOCKET = where;
@@ -151,17 +154,23 @@ function shell() {
   });
   agent.register(ipc, () => true, app, {
     catalogue: { read: () => undefined, write: () => undefined },
-    ownTools: analysis.agentTools(),
+    ownTools: (windows) => analysis.agentTools(windows),
   });
-  const page = Object.assign(new EventEmitter(), {
-    isDestroyed: () => false,
-    send: () => undefined,
-  });
-  const invoke = (channel, ...args) => handlers.get(channel)({ sender: page }, ...args);
+  const sender =
+    page ??
+    Object.assign(new EventEmitter(), {
+      isDestroyed: () => false,
+      send: () => undefined,
+    });
+  const invoke = (channel, ...args) => handlers.get(channel)({ sender }, ...args);
+  const post = (channel, ...args) => ipc.emit(channel, { sender }, ...args);
   return {
     app,
     logged,
     invoke,
+    post,
+    /** Posts as another window of the app would. */
+    postFrom: (other, channel, ...args) => ipc.emit(channel, { sender: other }, ...args),
     connect: (serverAddress) =>
       invoke("codeAnalysis:request", { op: "connect", serverAddress, token: TOKEN }),
     async close() {
@@ -407,9 +416,11 @@ test("the lease and the publish go as upstream's do, and the server's answers co
   try {
     assert.deepEqual(await connect(server.url), { ok: true });
     await invoke("agent:enable", true);
+    // The app's `ghidra_create` (`GhidraNodeOpen`) answers as the owner does: upstream's
+    // compacts the tools of `GhidraTools.tools`, and the app's replaces its own after.
     assert.deepEqual(await said(1, "ghidra_create", { module: MODULE }), [
       false,
-      '{"catalog":null,"functions":12,"language":"x86:LE:64:default","writes_lost":{"at":["2026-12-25T08:00:00Z"],"count":2,"next":"ghidra_take"}}',
+      `{"catalog":null,"functions":12,"image_base":"0x0","language":"x86:LE:64:default","module":"${MODULE}","program":"M.efi","project":"p","writes_lost":{"at":["2026-12-25T08:00:00Z"],"count":2,"next":"ghidra_take"}}`,
     ]);
     assert.deepEqual(await said(2, "ghidra_take", { module: MODULE, agent: "Reviewer · bench" }), [
       false,
@@ -929,6 +940,287 @@ test("the board, a proposal, a vote and a catalogue link go as upstream's do, wi
       );
       assert.equal(`${body}${JSON.stringify(headers)}`.includes(os.hostname()), false);
     }
+  } finally {
+    await agentClient.end();
+    await close();
+    await server.close();
+  }
+});
+
+/** A window of the workspace: what it is sent, and `answer` running each call it is asked. */
+function windowPage(answer) {
+  let destroyed = false;
+  const page = Object.assign(new EventEmitter(), {
+    id: 7,
+    sent: [],
+    isDestroyed: () => destroyed,
+    send: (channel, ...args) => {
+      page.sent.push([channel, ...args]);
+      if (channel === "agent:call") void answer(...args);
+    },
+    destroy: () => {
+      destroyed = true;
+      page.emit("destroyed");
+    },
+  });
+  return page;
+}
+
+/** A request's body, as bytes. */
+const bytesOf = (request) =>
+  new Promise((resolve) => {
+    const chunks = [];
+    request.on("data", (chunk) => chunks.push(chunk));
+    request.on("end", () => resolve(Buffer.concat(chunks)));
+  });
+
+const sha256 = (bytes) => require("node:crypto").createHash("sha256").update(bytes).digest("hex");
+
+/** An image of many megabytes, as a TE image starts. */
+function largeImage() {
+  const image = new Uint8Array(12 << 20);
+  image[0] = 0x56;
+  image[1] = 0x5a;
+  for (let index = 2; index < image.length; index += 4099) image[index] = index & 0xff;
+  return image;
+}
+
+const DUMP = "ef".repeat(32);
+/** The window's composition of the dump, as it crosses: `CatalogComposition.encoded`'s JSON. */
+const composition = (module) => ({
+  schema: 1,
+  dump: DUMP,
+  profile: "uefi",
+  walk: 1,
+  entries: [{ module, name: "CpuPei", kind: "PEIM", path: ["Volume", "CpuPei", "TE image"] }],
+});
+
+/** The server's Ghidra for a create: every request and body kept; `modules` answers the create. */
+async function createServer(modules = undefined) {
+  const bodies = [];
+  const server = await localServer(async (request, response) => {
+    const body = await bytesOf(request);
+    bodies.push({ method: request.method, url: request.url, body });
+    const url = request.url;
+    if (url === "/ghidra/v1/catalog/composition") return reply(response, 200, "{}");
+    if (url.startsWith("/ghidra/v1/modules?")) {
+      if (modules !== undefined) return modules(response, body);
+      return reply(response, 200, `{"module":"${sha256(body)}","functions":2,"catalog":null}`);
+    }
+    if (url.endsWith("/library")) return reply(response, 200, '{"entries":0}');
+    if (url === "/ghidra/v1/tickets") return reply(response, 200, '{"state":"none"}');
+    return reply(response, 404, '{"error":"no such route"}');
+  });
+  return { server, bodies };
+}
+
+// 10j-2: `ghidra_create` by a node through the real relay — the service asks the window holding
+// the dump for the node's image (an internal call, `AgentRouter.internal`), and sends it to the
+// server Settings name, the document and the dump by the file's name alone. The window is a page
+// of this test's: what the page's own half does with its document is the app's TypeScript, tested
+// by vitest (`ghidraNodeImageHere.test.ts`).
+test("ghidra_create by a node asks the window holding the dump, and sends what it read", {
+  timeout: 60_000,
+}, async () => {
+  const image = largeImage();
+  const module = sha256(image);
+  const { server, bodies } = await createServer();
+  const asked = [];
+  const page = windowPage((call) => {
+    asked.push(call);
+    // Another window answering the call sent to this one is not heard: its answer is dropped,
+    // its failure too, and the call goes on waiting for the window it was sent to.
+    const other = { id: 9 };
+    shellOf.postFrom(other, "agent:answer", call.id, {
+      kind: "internal",
+      value: {
+        image: new Uint8Array([0x4d, 0x5a, 0x90]),
+        name: "Forged",
+        document: { id: "d4", fileName: "forged.bin" },
+      },
+    });
+    shellOf.postFrom(other, "agent:failed", call.id, "tool", "Forged.");
+    shellOf.post("agent:answer", call.id, {
+      kind: "internal",
+      value: {
+        image,
+        name: "CpuPei",
+        document: { id: "d4", fileName: "C:\\Users\\bench\\Dumps\\board.bin" },
+        reading: { dump: DUMP, composition: composition(module) },
+      },
+    });
+  });
+  const shellOf = shell(page);
+  const { invoke, connect, close, post } = shellOf;
+  const agentClient = client();
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    post("agent:runner", { ids: ["d4"], focusedAt: 1 });
+
+    agentClient.send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    const listed = (await agentClient.answer(1)).result.tools;
+    const create = listed.find((one) => one.name === "ghidra_create");
+    assert.deepEqual(Object.keys(create.inputSchema.properties).sort(), [
+      "document",
+      "module",
+      "name",
+      "node",
+    ]);
+    assert.ok(
+      !listed.some((one) => one.name === "ghidra_node_image"),
+      "the page's part is no tool"
+    );
+
+    agentClient.call(2, "ghidra_create", { node: "0.6.1", document: "d4" });
+    const answer = (await agentClient.answer(2, 30_000)).result;
+    assert.equal(answer.isError ?? false, false, JSON.stringify(answer));
+    const opened = JSON.parse(answer.content[0].text);
+    assert.equal(opened.module, module);
+    assert.equal(opened.document, "d4");
+
+    assert.equal(asked.length, 1);
+    assert.deepEqual(asked[0], {
+      id: asked[0].id,
+      tool: "ghidra_node_image",
+      values: { node: "0.6.1", origin: true, document: "d4" },
+      answerBound: Number.MAX_SAFE_INTEGER,
+      internal: true,
+    });
+    const [sentComposition, created] = bodies;
+    assert.equal(sentComposition.url, "/ghidra/v1/catalog/composition");
+    assert.deepEqual(JSON.parse(sentComposition.body.toString()), composition(module));
+    assert.equal(
+      created.url,
+      `/ghidra/v1/modules?document=board.bin&dump_file=board.bin&dump_sha256=${DUMP}&name=CpuPei&node=0.6.1`
+    );
+    assert.equal(created.body.length, image.length, "the whole image went");
+    assert.equal(sha256(created.body), module);
+    // The page was asked for the node, and told neither the token nor the server's address.
+    for (const [, ...args] of page.sent.filter(([channel]) => channel.startsWith("agent:"))) {
+      const text = JSON.stringify(args);
+      assert.ok(!text.includes(TOKEN) && !text.includes("127.0.0.1"), text.slice(0, 200));
+    }
+
+    // An agent cannot call the page's part, nor is it sent to the page.
+    const before = page.sent.length;
+    agentClient.call(3, "ghidra_node_image", { node: "0.6.1" });
+    const refused = (await agentClient.answer(3)).result ?? (await agentClient.answer(3)).error;
+    assert.ok(refused.isError === true || refused.code !== undefined, JSON.stringify(refused));
+    assert.equal(page.sent.length, before);
+  } finally {
+    await agentClient.end();
+    await close();
+    await server.close();
+  }
+});
+
+test("with no server named, ghidra_create by a node refuses before the window is asked", {
+  timeout: 30_000,
+}, async () => {
+  const page = windowPage(() => undefined);
+  const { invoke, close, post } = shell(page);
+  const agentClient = client();
+  try {
+    await invoke("agent:enable", true);
+    post("agent:runner", { ids: ["d1"], focusedAt: 1 });
+    agentClient.call(1, "ghidra_create", { node: "0.6.1" });
+    const refused = (await agentClient.answer(1)).result;
+    assert.equal(refused.isError, true);
+    assert.equal(
+      refused.content[0].text,
+      "Modules are reviewed on an analysis server, and this PC is connected to none: enter the " +
+        "server's address and token in Settings ▸ Code Analysis."
+    );
+    assert.deepEqual(
+      page.sent.filter(([channel]) => channel === "agent:call"),
+      [],
+      "the window was asked nothing"
+    );
+  } finally {
+    await agentClient.end();
+    await close();
+  }
+});
+
+test("a window closed, or a call withdrawn, while the window reads sends nothing", {
+  timeout: 30_000,
+}, async () => {
+  const { server, bodies } = await createServer();
+  let asked = 0;
+  const page = windowPage(() => {
+    asked += 1;
+  });
+  const { invoke, connect, close, post } = shell(page);
+  const agentClient = client();
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    post("agent:runner", { ids: ["d1"], focusedAt: 1 });
+
+    // Withdrawn: the window is told, and nothing goes to the server.
+    agentClient.call(1, "ghidra_create", { node: "0.6.1" });
+    for (let tries = 0; tries < 500 && asked === 0; tries++) await settle(10);
+    agentClient.cancel(1);
+    for (let tries = 0; tries < 500; tries++) {
+      if (page.sent.some(([channel]) => channel === "agent:cancel")) break;
+      await settle(10);
+    }
+    assert.ok(
+      page.sent.some(([channel]) => channel === "agent:cancel"),
+      "the window was told"
+    );
+
+    // Closed: the call fails in the words every call does.
+    agentClient.call(2, "ghidra_create", { node: "0.6.1" });
+    for (let tries = 0; tries < 500 && asked < 2; tries++) await settle(10);
+    page.destroy();
+    const gone = (await agentClient.answer(2)).result;
+    assert.equal(gone.isError, true);
+    assert.equal(gone.content[0].text, "The window the call ran in was closed while it ran.");
+    await settle(100);
+    assert.deepEqual(bodies, [], "nothing went to the server");
+  } finally {
+    await agentClient.end();
+    await close();
+    await server.close();
+  }
+});
+
+test("a module being made is the server's busy, passed through, the create sent once", {
+  timeout: 30_000,
+}, async () => {
+  const busy =
+    "busy: CpuPei is still being analysed, 41 s so far; repeat the call: it joins the analysis";
+  const { server, bodies } = await createServer((response) =>
+    reply(response, 503, JSON.stringify({ error: busy }))
+  );
+  const page = windowPage((call) =>
+    shellOf.post("agent:answer", call.id, {
+      kind: "internal",
+      value: {
+        image: new Uint8Array([0x56, 0x5a, 1, 2]),
+        name: "CpuPei",
+        document: { id: "d1", fileName: "" },
+      },
+    })
+  );
+  const shellOf = shell(page);
+  const { invoke, connect, close, post } = shellOf;
+  const agentClient = client();
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    post("agent:runner", { ids: ["d1"], focusedAt: 1 });
+    agentClient.call(1, "ghidra_create", { node: "0.6.1" });
+    const refused = (await agentClient.answer(1, 20_000)).result;
+    assert.equal(refused.isError, true);
+    assert.equal(refused.content[0].text, busy);
+    assert.deepEqual(
+      bodies.map((one) => one.url),
+      ["/ghidra/v1/modules?document=d1&name=CpuPei&node=0.6.1"],
+      "sent once; an unnamed file is named by its id, and no dump_file goes"
+    );
   } finally {
     await agentClient.end();
     await close();

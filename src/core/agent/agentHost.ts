@@ -1,4 +1,4 @@
-import type { AgentArguments } from "@/core/agent/agentArguments";
+import { AgentArguments } from "@/core/agent/agentArguments";
 import { AgentConnection } from "@/core/agent/agentConnection";
 import {
   type AgentCallRecord,
@@ -469,6 +469,25 @@ export interface RunnerCall {
   readonly tool: string;
   readonly values: { readonly [key: string]: Json };
   readonly answerBound: number;
+  /**
+   * A part of a tool the service runs itself, asked of the window holding the document: no tool of
+   * the catalogue, never listed, and never asked by an agent or a page — the service alone sends
+   * one, and the window answers it with `RunnerInternalAnswer`.
+   *
+   * @web-only upstream's tools reach the documents in their own process
+   */
+  readonly internal?: true | undefined;
+}
+
+/**
+ * What a window answers an internal call with: its part's value as it is, bytes included, which
+ * no `AgentAnswer` carries.
+ *
+ * @web-only
+ */
+export interface RunnerInternalAnswer {
+  readonly kind: "internal";
+  readonly value: unknown;
 }
 
 /** How a call fails where it ran: refused by the tool, withdrawn, or anything else. */
@@ -496,7 +515,8 @@ export class AgentRouter {
     {
       readonly runner: string;
       readonly call: AgentCall;
-      readonly resolve: (answer: AgentAnswer) => void;
+      readonly internal: boolean;
+      readonly resolve: (answer: unknown) => void;
       readonly reject: (error: Error) => void;
       readonly watch: unknown;
     }
@@ -542,12 +562,48 @@ export class AgentRouter {
     return this.runIn(windowToRun(windows, call.arguments), tool, call);
   }
 
-  answered(id: number, answer: AgentAnswer): void {
-    const one = this.settle(id);
-    one?.resolve(answer);
+  /**
+   * The internal call `tool` with `values`, run in the window holding the document they name, or
+   * the one in front: the value its part answered.
+   *
+   * @web-only see `RunnerCall.internal`
+   */
+  internal(
+    tool: string,
+    values: { readonly [key: string]: Json },
+    signal: { readonly aborted: boolean }
+  ): Promise<unknown> {
+    const args = new AgentArguments(values, Number.MAX_SAFE_INTEGER);
+    const runner = windowToRun(this.frontToBack(), args);
+    const call: AgentCall = { tool, arguments: args, progress: () => undefined, signal };
+    return this.runIn(runner, tool, call, true);
   }
 
-  failed(id: number, how: RunnerFailure, message: string): void {
+  /**
+   * Window `from` answered call `id`. An answer from a window the call was not sent to is none:
+   * it is dropped, and the call goes on waiting for its own.
+   */
+  answered(from: string, id: number, answer: AgentAnswer | RunnerInternalAnswer): void {
+    if (this.pending.get(id)?.runner !== from) return;
+    const one = this.settle(id);
+    if (one === undefined) return;
+    // An answer of the other kind than the call's is none: a call of the catalogue is never
+    // answered with an internal value, nor an internal call with an agent's answer.
+    // It comes from a page, which may send anything.
+    const internal =
+      typeof answer === "object" &&
+      answer !== null &&
+      (answer as { kind?: unknown }).kind === "internal";
+    if (internal !== one.internal) {
+      one.reject(new Error("The window answered the call with something else."));
+      return;
+    }
+    one.resolve(internal ? (answer as RunnerInternalAnswer).value : answer);
+  }
+
+  /** Window `from` says call `id` failed; dropped, as an answer is, from another window. */
+  failed(from: string, id: number, how: RunnerFailure, message: string): void {
+    if (this.pending.get(id)?.runner !== from) return;
     const one = this.settle(id);
     one?.reject(
       how === "tool"
@@ -558,14 +614,19 @@ export class AgentRouter {
     );
   }
 
-  progressed(id: number, progress: number, total?: number, message?: string): void {
-    this.pending.get(id)?.call.progress(progress, total, message);
+  /** Window `from` says how far call `id` has come; dropped from another window. */
+  progressed(from: string, id: number, progress: number, total?: number, message?: string): void {
+    const one = this.pending.get(id);
+    if (one?.runner !== from) return;
+    one.call.progress(progress, total, message);
   }
 
   /** Has window `runner` run `call`, and waits for its answer. */
-  private runIn(runner: string, tool: string, call: AgentCall): Promise<AgentAnswer> {
+  private runIn(runner: string, tool: string, call: AgentCall): Promise<AgentAnswer>;
+  private runIn(runner: string, tool: string, call: AgentCall, internal: true): Promise<unknown>;
+  private runIn(runner: string, tool: string, call: AgentCall, internal = false): Promise<unknown> {
     const id = this.nextCall++;
-    return new Promise<AgentAnswer>((resolve, reject) => {
+    return new Promise<unknown>((resolve, reject) => {
       // A call the client withdraws is withdrawn where it runs, and is over here at once: a
       // window that can no longer answer (its page gone without closing) does not hold it.
       const watch = setInterval(() => {
@@ -575,12 +636,13 @@ export class AgentRouter {
         this.transport.cancel(runner, id);
         one.reject(new AgentCancelled());
       }, 200);
-      this.pending.set(id, { runner, call, resolve, reject, watch });
+      this.pending.set(id, { runner, call, internal, resolve, reject, watch });
       this.transport.call(runner, {
         id,
         tool,
         values: call.arguments.values,
         answerBound: call.arguments.answerBound,
+        ...(internal ? { internal: true as const } : {}),
       });
     });
   }

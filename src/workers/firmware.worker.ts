@@ -80,6 +80,7 @@ import {
 import type { NodeDetail } from "@/tools/toolDetail";
 import { EMPTY_DETAIL } from "@/tools/toolDetail";
 import type { RowRole } from "@/tools/toolRowMarks";
+import { ghidraNodeImage } from "@/tools/uefi/agent/ghidraNodeImage";
 import { annotationQuery } from "@/tools/uefi/agent/uefiAgentAnnotations";
 import { fixChecksumAnswer, uefiChecksums } from "@/tools/uefi/agent/uefiAgentChecksums";
 import { codeModuleNodes } from "@/tools/uefi/agent/uefiAgentCode";
@@ -1284,6 +1285,33 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         }
         const tree = agentTreeHere(reader, diagnostics);
         // The questions that are asked of bytes, not of the tree alone: the search reads in chunks.
+        // `ghidra_create` by a node: its image, its module's name and, asked for, the dump's
+        // reading for the catalogue, which waits for the tree's opening; a tree changed meanwhile
+        // gives no reading.
+        if (request.query === "ghidra_node_image") {
+          const args = new AgentArguments(request.values, request.answerBound);
+          void withEnglish(() =>
+            ghidraNodeImage(
+              tree,
+              args.string("node"),
+              request.values.origin === true,
+              treeGeneration,
+              () => treeGeneration
+            )
+          ).then(
+            (image) => post({ kind: "agentUefi", id: request.id, answer: null, image }),
+            (error: unknown) =>
+              post({
+                kind: "agentUefi",
+                id: request.id,
+                error:
+                  error instanceof AgentToolError
+                    ? error.message
+                    : `The tool failed: ${String(error)}`,
+              })
+          );
+          return;
+        }
         if (request.query === "uefi_find_bytes" || request.query === "uefi_refs") {
           void (
             request.query === "uefi_refs"
@@ -1375,6 +1403,7 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
               }
               case "uefi_find_bytes":
               case "uefi_refs":
+              case "ghidra_node_image":
                 return { answer: null };
               default: {
                 const answer = runUefiAgentQuery(request.query, tree, args, context);

@@ -37,6 +37,13 @@ import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 
 const TOKEN = "canary-7f3e-token";
 const MODULE = SHA256Digest.of(encodeUtf8("a module"));
+const GUID_ADD = {
+  guid: "00000000-0000-0000-0000-000000000001",
+  name: "gTestPpiGuid",
+  kind: "ppi",
+  module: MODULE,
+  address: "0x100",
+} as const;
 
 function remote(
   respond: (request: StoreRequest) => StoreResponse | Promise<StoreResponse> = () =>
@@ -260,7 +267,8 @@ describe("GhidraRemote", () => {
   });
 
   // A read the server takes by POST — a list or read of the board and the proposals, the
-  // catalogue, the types with no library, a library status or entry, a dry run — changes nothing: after a break it may simply be called
+  // catalogue, the types with no library, a library status or entry, a dry run of a publish, a
+  // GUID's addition or a write — changes nothing: after a break it may simply be called
   // again, and says nothing of an unknown outcome; the same route's change says it.
   it("tells a read sent by POST from a change after a break", async () => {
     const timedOut = (): never => {
@@ -287,6 +295,10 @@ describe("GhidraRemote", () => {
       () => client.library(MODULE, { action: "apply", dryRun: true }),
       () => client.library(MODULE, { action: "cite", dryRun: true }),
       () => client.previewCall(MODULE, "preview/equate", encodeUtf8("{}")),
+      () => client.publishPreview(MODULE, {}),
+      () => client.addGuid({ ...GUID_ADD, dryRun: true }),
+      () =>
+        client.writeCall(MODULE, "sibling/transfer", encodeUtf8('{"source":"s","dry_run":true}')),
     ];
     const changes = (client: GhidraRemote) => [
       () => client.tickets({ action: "add", module: MODULE.hex }),
@@ -302,6 +314,11 @@ describe("GhidraRemote", () => {
       () => client.library(MODULE, { action: "decline", id: "e1", dryRun: false }),
       () => client.library(MODULE, { action: "candidate" }),
       () => client.library(MODULE, { action: "cite" }),
+      () => client.publishModule(MODULE, "agent", {}),
+      () => client.addGuid(GUID_ADD),
+      () =>
+        client.writeCall(MODULE, "sibling/transfer", encodeUtf8('{"source":"s","dry_run":false}')),
+      () => client.writeCall(MODULE, "rename", encodeUtf8("not json")),
     ];
     for (const fail of [timedOut, refusedConnection]) {
       const broken = remote(fail);
@@ -316,7 +333,7 @@ describe("GhidraRemote", () => {
         expect(message.endsWith(fail === timedOut ? OUTCOME_UNKNOWN : NOT_SENT)).toBe(true);
       }
       expect(broken.requests.every((request) => request.method === "POST")).toBe(true);
-      expect(broken.requests).toHaveLength(24);
+      expect(broken.requests).toHaveLength(31);
     }
   });
 
@@ -803,16 +820,18 @@ describe("CurrentGhidraBackend", () => {
       backend.typeProposals({ action: "read", id: "p1" }),
       backend.catalog(encodeUtf8("{}")),
       backend.typeLibrary({ bits: "X64", names: [] }),
+      backend.publishPreview(MODULE, {}),
+      backend.addGuid({ ...GUID_ADD, dryRun: true }),
       backend.tickets({ action: "add", module: MODULE.hex }),
       backend.typeProposals({ action: "vote", id: "p1", choice: "agree" }),
       backend.typeLibrary({ bits: "X64", names: ["T"], library: "edk2" }),
     ].map(failure);
-    for (let turn = 0; turn < 100 && requests.length < 7; turn++) await Promise.resolve();
-    expect(requests).toHaveLength(7);
+    for (let turn = 0; turn < 100 && requests.length < 9; turn++) await Promise.resolve();
+    expect(requests).toHaveLength(9);
     backend.stopCalls("The call was stopped: the server changed.");
     const messages = ((await Promise.all(calls)) as Error[]).map((error) => error.message);
     expect(messages).toEqual([
-      ...Array(4).fill("The call was stopped: the server changed."),
+      ...Array(6).fill("The call was stopped: the server changed."),
       ...Array(3).fill(`The call was stopped: the server changed. ${OUTCOME_UNKNOWN}`),
     ]);
     // Stopped before it is sent: a read says only why, a change that nothing was sent.

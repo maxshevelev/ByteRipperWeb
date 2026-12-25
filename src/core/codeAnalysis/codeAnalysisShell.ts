@@ -22,6 +22,11 @@ import {
   GhidraCallCancelled,
   GhidraHostError,
 } from "@/core/codeAnalysis/ghidraBackend";
+import {
+  AgentGhidraTools,
+  GhidraNodeOpen,
+  type GhidraWindowCall,
+} from "@/core/codeAnalysis/ghidraNodeOpen";
 import { GhidraTools } from "@/core/codeAnalysis/ghidraTools";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
@@ -308,13 +313,14 @@ export interface CodeAnalysisShell {
   /** `text` without the user and password of an address, nor any token held: for the log. */
   redact(text: string): string;
   /**
-   * The agent's tools the service runs here, in the main process, over `ghidra`: the reads of
-   * `GhidraTools` (10g-1), the rest as their step comes (`Design/CODE_ANALYSIS_CLIENT.md`, 10g–10j).
+   * The agent's tools the service runs here, in the main process, over `ghidra`: `GhidraTools`,
+   * its `ghidra_create` the app's by a node of a dump (`AgentGhidraTools`) when `windows` says
+   * how a window is asked for one (`AgentRouter.internal`) (`Design/CODE_ANALYSIS_CLIENT.md`, 10g–10j).
    *
    * @web-only the seam the service is handed them by: upstream's tools and service are one
    * program, where the pages here run the other tools
    */
-  agentTools(): readonly AgentTool[];
+  agentTools(windows?: GhidraWindowCall): readonly AgentTool[];
   subscribe(listener: CodeAnalysisShellListener): () => void;
   close(): void;
 }
@@ -1052,7 +1058,10 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     },
     ghidra,
     redact: (text) => location.redact(text),
-    agentTools: () => GhidraTools.tools(ghidra),
+    agentTools: (windows) =>
+      windows === undefined
+        ? GhidraTools.tools(ghidra)
+        : AgentGhidraTools.tools(ghidra, GhidraNodeOpen.windows(windows)),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

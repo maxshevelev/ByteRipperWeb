@@ -62,7 +62,31 @@
     "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Catalog.swift#CatalogFound*": "n/a — the server's reading of its own store: the catalogue is the server's",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Catalog.swift#CatalogStateRead*": "n/a — the server's reading of its own store: the catalogue is the server's",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Catalog.swift#CatalogQuery*": "n/a — the server reads code_catalog's and code_catalog_link's arguments; the client sends them as the tool took them, as upstream's GhidraRemote does",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Catalog.swift#CatalogLinkRequest*": "n/a — the server reads code_catalog's and code_catalog_link's arguments; the client sends them as the tool took them, as upstream's GhidraRemote does"
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Catalog.swift#CatalogLinkRequest*": "n/a — the server reads code_catalog's and code_catalog_link's arguments; the client sends them as the tool took them, as upstream's GhidraRemote does",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.Phase": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.create": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.createEC": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ec8051Pass": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecFamily": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecFlashDataEnd": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecFlashReferenceInput": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecGlossary": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecKnownLabels": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecMapInput": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecMapInputBeforeOverlays": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecModuleChip": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecPass": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecPassInput": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecRegisterBits": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.guessPhase": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.isECPass": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.machine": "n/a — the server's create (§5.2): the import, the passes and the project are made on the analysis server",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.untilMade": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking.id": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking.name": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking.since": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking.task": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through"
   },
   "files": {
     "Sources/GhidraHost/FormQuery.swift": "src/core/codeAnalysis/formQuery.ts",
@@ -75,6 +99,7 @@
     "Sources/GhidraHost/GhidraHost+Catalog.swift": [
       "src/core/codeAnalysis/catalog.ts",
       "src/core/codeAnalysis/ghidraTools.ts"
-    ]
+    ],
+    "Sources/GhidraHost/GhidraHost+Create.swift": "src/core/codeAnalysis/ghidraModuleImage.ts"
   }
 }

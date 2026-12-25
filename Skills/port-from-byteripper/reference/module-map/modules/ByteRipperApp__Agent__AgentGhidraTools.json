@@ -9,7 +9,10 @@
     "The ghidra_* tools relayed to the server (G143). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported (stage 10e): CurrentGhidraBackend, in src/core/codeAnalysis/ghidraBackend.ts, in the shell's main process; the tools come with 10f–10j."
   ],
   "unported": {
-    "ByteRipperApp/Agent/AgentGhidraTools.swift#AgentGhidraTools*": "later — the ghidra_* tools relayed to the server (G143, stages 10f–10j)",
-    "ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.location": "n/a — a test's hook; the shell hands the backend the one location it holds"
+    "ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.location": "n/a — a test's hook; the shell hands the backend the one location it holds",
+    "ByteRipperApp/Agent/AgentGhidraTools.swift#AgentGhidraTools.init": "n/a — upstream's tools hold the desk; the web's are made by `AgentGhidraTools.tools` over the windows the main process asks (`GhidraNodeOpen.windows`)"
+  },
+  "files": {
+    "ByteRipperApp/Agent/AgentGhidraTools.swift": "src/core/codeAnalysis/ghidraNodeOpen.ts"
   }
 }

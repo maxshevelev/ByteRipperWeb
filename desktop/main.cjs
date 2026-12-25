@@ -1133,7 +1133,8 @@ app.whenReady().then(() => {
       read: () => JSON.parse(fs.readFileSync(agentCatalogueFile(), "utf8")),
       write: (value) => fs.writeFileSync(agentCatalogueFile(), JSON.stringify(value)),
     },
-    ownTools: codeAnalysisShell.agentTools(),
+    // `ghidra_create` by a node asks the window holding the dump for the node's image.
+    ownTools: (windows) => codeAnalysisShell.agentTools(windows),
   });
 
   // Files handed to the app (`handedFiles.cjs`): what came before the windows were up, and

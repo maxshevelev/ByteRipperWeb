@@ -149,7 +149,8 @@
     "CodeAgentTests.swift": [
       "src/state/agent/codeAnnotation.test.ts",
       "src/ui/notes/notesCodeCard.test.tsx",
-      "src/ui/code/codePaneNotes.test.ts"
+      "src/ui/code/codePaneNotes.test.ts",
+      "src/state/agent/ghidraNodeImageHere.test.ts"
     ]
   },
   "unported": {
@@ -2379,7 +2380,6 @@
     "ByteRipperTests/ProjectTests.swift#ProjectTests.testAProjectLeavesTheAnalysesInTheStore": "n/a — a project keeps no analyses here either, and never wrote the Analyses.bundle the test has removed",
     "ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testTheDescriptionOpensAtItsTop": "later — the drawn Code panel's description scroll (G141): the case only reaches its panel through `open_code`, and no case here draws a view",
     "ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testTheCodePanelsHelpStandsInItsTitleBar": "later — the drawn Code panel's title bar (G141): the case only reaches its panel through `open_code`, and no case here draws a view",
-    "ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testTheInfoButtonShowsTheSummaryAndOpensTheCode": "later — the module summary's (i) clicked in a drawn UEFI panel (G139): the case does not use `open_code`; the popover's states are `moduleSummaryPopover.test.tsx`",
-    "ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testGhidraOpenSendsTheNodesImageToTheAnalysisServer": "later — `ghidra_create` relayed to the analysis server (G143, 10e)"
+    "ByteRipperTests/CodeAgentTests.swift#CodeAgentTests.testTheInfoButtonShowsTheSummaryAndOpensTheCode": "later — the module summary's (i) clicked in a drawn UEFI panel (G139): the case does not use `open_code`; the popover's states are `moduleSummaryPopover.test.tsx`"
   }
 }

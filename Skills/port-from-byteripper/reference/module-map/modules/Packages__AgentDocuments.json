@@ -10,10 +10,18 @@
     "Stage 10b (2026-12-23): the registries — library_registry, guid_registry and register_registry — in src/state/agent/codeRegistries.ts, read through the seam's registries (CodeRegistries in src/tools/codeAnalysisSource.ts), which the shell's main process answers from its mirror (ops registryGuids, registryLibrary, registryLibraryHistory, registryRegisters, and registryObject for an entry's review and code), every refusal in English. A mirror copies no entry's history, so an entry read there has none. library_registry is upstream's at e45f0c84, past show: \"modules\" (b363e4f7)."
   ],
   "unported": {
-    "Packages/AgentDocuments/Sources/AgentDocuments/GhidraCatalogOrigin.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
-    "Packages/AgentDocuments/Sources/AgentDocuments/GhidraNodeOpen.swift#*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
     "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.Source.disk": "n/a — the web's documents carry no disk mark (`AgentDocument.disk`): a file of the web is no disk image",
-    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.hasPlaceholderReturn": "n/a — nothing upstream reads this copy: the readers ask `LibraryEntryReview.hasPlaceholderReturn` (libraryEntryReview.ts)"
+    "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.hasPlaceholderReturn": "n/a — nothing upstream reads this copy: the readers ask `LibraryEntryReview.hasPlaceholderReturn` (libraryEntryReview.ts)",
+    "Packages/AgentDocuments/Sources/AgentDocuments/GhidraCatalogOrigin.swift#GhidraCatalogOrigin.walk": "n/a — the server's walk of a dump it holds (CATALOG C4); a client sends a create's origin alone",
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#AgentDocumentsTests.testAHostWrapsTheRun": "n/a — the shared document set's case (`AgentDocumentRule`, `ToolQueryTools`), which the app does not use: its documents are a window's (`AgentDesk`), tested there",
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#AgentDocumentsTests.testAQueryRunsOnTheDocumentItNamesAndSaysWhichAndItsMark": "n/a — the shared document set's case (`AgentDocumentRule`, `ToolQueryTools`), which the app does not use: its documents are a window's (`AgentDesk`), tested there",
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#AgentDocumentsTests.testAnIdNamesItsDocumentAndAnUnknownOneIsRefused": "n/a — the shared document set's case (`AgentDocumentRule`, `ToolQueryTools`), which the app does not use: its documents are a window's (`AgentDesk`), tested there",
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#AgentDocumentsTests.testOneOpenIsImpliedSeveralMustBeNamedNoneIsTheHostsToSay": "n/a — the shared document set's case (`AgentDocumentRule`, `ToolQueryTools`), which the app does not use: its documents are a window's (`AgentDesk`), tested there",
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#Host": "n/a — the suite's stand-in for a document host of the shared document set, which the app does not use",
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#Host.openUEFIRows": "n/a — the suite's stand-in for a document host of the shared document set, which the app does not use",
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#Host.setOpenUEFIRows": "n/a — the suite's stand-in for a document host of the shared document set, which the app does not use",
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#Host.uefiTree": "n/a — the suite's stand-in for a document host of the shared document set, which the app does not use",
+    "Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#CodeReadingsTests.testTheRegistryCountsWhatEveryModuleHolds": "n/a — `library_registry`'s `show: \"modules\"`, which upstream took out at b363e4f7; the web is at the later state"
   },
   "files": {
     "Sources/AgentDocuments/CodeReadings.swift": [
@@ -26,6 +34,20 @@
       "src/core/codeAnalysis/agentIndexWords.ts"
     ],
     "Sources/AgentDocuments/CodeReadings+Guids.swift": "src/state/agent/codeRegistries.ts",
-    "Sources/AgentDocuments/CodeReadings+Registers.swift": "src/state/agent/codeRegistries.ts"
+    "Sources/AgentDocuments/CodeReadings+Registers.swift": "src/state/agent/codeRegistries.ts",
+    "Sources/AgentDocuments/GhidraNodeOpen.swift": [
+      "src/core/codeAnalysis/ghidraNodeOpen.ts",
+      "src/tools/uefi/agent/ghidraNodeImage.ts",
+      "src/state/agent/ghidraNodeImageHere.ts",
+      "src/core/codeAnalysis/ghidraModuleImage.ts"
+    ],
+    "Sources/AgentDocuments/GhidraCatalogOrigin.swift": [
+      "src/tools/uefi/agent/ghidraNodeImage.ts",
+      "src/core/codeAnalysis/ghidraNodeOpen.ts"
+    ],
+    "Tests/AgentDocumentsTests/AgentDocumentsTests.swift": [
+      "src/core/codeAnalysis/ghidraNodeOpen.test.ts",
+      "src/tools/uefi/agent/ghidraNodeImage.test.ts"
+    ]
   }
 }

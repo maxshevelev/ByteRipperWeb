@@ -235,6 +235,35 @@ describe("UEFICatalogWalk", () => {
     ]);
   });
 
+  // Two spellings of one name — "é" composed and decomposed — are one name, as Swift's `==` takes
+  // them: the second file is the second of that name.
+  // @web-only Swift compares strings by canonical equivalence, JavaScript by code units
+  it("takes two spellings of one name as one name", () => {
+    const image = new UEFIImage({
+      size: 0x1000,
+      roots: [
+        volume([
+          file("Caf\u00e9", 0x06, 0x12, 0x100, te.length),
+          file("Cafe\u0301", 0x06, 0x12, 0x300, te.length),
+        ]),
+      ],
+    });
+    const entries = UEFICatalogWalk.walk(
+      dump,
+      image,
+      bytes(
+        new Map([
+          [0x11c, te],
+          [0x31c, te],
+        ])
+      )
+    ).composition.entries;
+    expect(entries.map((entry) => entry.occurrence)).toEqual([
+      [0, 0, 0],
+      [0, 1, 0],
+    ]);
+  });
+
   // A volume twice, every name the same: each copy's image has a place of its own.
   // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFICatalogWalkTests.swift#UEFICatalogWalkTests.testTwoCopiesOfAVolumeAreTwoPlaces
   it("takes two copies of a volume as two places", () => {

@@ -13,6 +13,7 @@ import {
 import { decodes } from "@/state/agent/agentNodeLinks";
 import { agentService } from "@/state/agent/agentService";
 import { withSitesNamed } from "@/state/agent/annotationSites";
+import { ghidraNodeImageHere, INTERNAL_CALLS } from "@/state/agent/ghidraNodeImageHere";
 import { readyFirmware } from "@/state/firmwareReady";
 import { askUefiAgent } from "@/state/firmwareStore";
 import { workspaceStore } from "@/state/workspaceStore";
@@ -99,10 +100,22 @@ function sendRunner(always: boolean): void {
 }
 
 /** A call the service sent this window, run against its documents, and answered. */
-async function runCall(service: AgentServiceBridge, message: RunnerCall): Promise<void> {
+export async function runCall(service: AgentServiceBridge, message: RunnerCall): Promise<void> {
   const source = new CancelSource();
   running.set(message.id, source);
   try {
+    // A part of a tool the service runs itself: answered here, outside the catalogue, and only
+    // when the service asks for it as one.
+    if (message.internal === true) {
+      if (!INTERNAL_CALLS.has(message.tool)) throw new Error(`Unknown call: ${message.tool}`);
+      const value = await ghidraNodeImageHere(
+        agentService.desk,
+        new AgentArguments(message.values, message.answerBound),
+        source.signal
+      );
+      service.answer(message.id, { kind: "internal", value });
+      return;
+    }
     const answer = await agentService.runHere(message.tool, {
       tool: message.tool,
       arguments: new AgentArguments(message.values, message.answerBound),

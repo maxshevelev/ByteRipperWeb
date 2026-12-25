@@ -3,7 +3,7 @@ import { serviceTools } from "@/core/agent/agentHost";
 import { toolListing } from "@/core/agent/agentTool";
 import { type Json, member } from "@/core/agent/json";
 import type { GhidraBackend } from "@/core/codeAnalysis/ghidraBackend";
-import { GhidraTools } from "@/core/codeAnalysis/ghidraTools";
+import { AgentGhidraTools, type GhidraNodeDocuments } from "@/core/codeAnalysis/ghidraNodeOpen";
 import { fixtureBytes } from "@/core/testing/fixtureFile";
 import { decodeUtf8 } from "@/core/text/utf";
 import { AgentService } from "@/state/agent/agentService";
@@ -39,13 +39,6 @@ const NOT_YET: readonly string[] = [
 ];
 
 /**
- * Served, in another form than the golden's until the substep that brings the golden's: upstream's
- * own `ghidra_create` by `module` (`GhidraTools.openTool`), which the app's by a node
- * (`GhidraNodeOpen`) replaces with 10j.
- */
-const NOT_THE_GOLDENS_YET: readonly string[] = ["ghidra_create"];
-
-/**
  * The words the app says otherwise than upstream's golden, each where it says them and nowhere
  * else: "PC" for upstream's "Mac", the owner's decision of 2026-12-18 (`Design/CODE_ANALYSIS_CLIENT.md`,
  * "The owner's decisions") — the shell runs on Windows and Linux too.
@@ -75,13 +68,24 @@ const NO_BACKEND = new Proxy({} as GhidraBackend, {
   },
 });
 
+/** No window is asked: the list is read, nothing is run. */
+const NO_WINDOWS: GhidraNodeDocuments = {
+  image: () => {
+    throw new Error("no call is made");
+  },
+};
+
 describe("the code-analysis tools against upstream's list", () => {
   const service = new AgentService(undefined, undefined, true);
   // The list the shell's agent service gives: the pages' tools, and its own (10f) — the Ghidra
   // tools the main process runs.
-  const served = serviceTools(service.allTools(), GhidraTools.tools(NO_BACKEND), () => {
-    throw new Error("no call is made");
-  }).filter((tool) => everyName.includes(tool.name));
+  const served = serviceTools(
+    service.allTools(),
+    AgentGhidraTools.tools(NO_BACKEND, NO_WINDOWS),
+    () => {
+      throw new Error("no call is made");
+    }
+  ).filter((tool) => everyName.includes(tool.name));
 
   it("serves each tool or names it as not served yet", () => {
     const names = served.map((tool) => tool.name);
@@ -92,7 +96,6 @@ describe("the code-analysis tools against upstream's list", () => {
   it("lists each tool it serves word for word as upstream does", () => {
     for (const tool of served) {
       expect(FIXTURE.fromSource, tool.name).not.toContain(tool.name);
-      if (NOT_THE_GOLDENS_YET.includes(tool.name)) continue;
       const golden = FIXTURE.tools.find((one) => one.name === tool.name);
       expect(golden, tool.name).toBeDefined();
       if (golden === undefined) continue;

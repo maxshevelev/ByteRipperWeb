@@ -175,7 +175,7 @@ function jsonOfText(text: string): GhidraValue | undefined {
  *
  * @web-only upstream's calls end with Swift's task cancellation
  */
-function storeSignal(signal: CancelSignal): StoreSignal | undefined {
+export function storeSignal(signal: CancelSignal): StoreSignal | undefined {
   const { addEventListener, removeEventListener } = signal;
   if (addEventListener === undefined || removeEventListener === undefined) return undefined;
   return signal as StoreSignal;
@@ -225,9 +225,9 @@ export const GhidraTools = {
    * each answering the service in text.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.tools
-   * @upstream-differs `ghidra_create` by `module` alone (`openTool`), until the app's own by a node
-   * takes its place (10j); "PC" where upstream's texts say "Mac" (`ghidra_issues`,
-   * `ghidra_type_vote`), the owner's decision of 2026-12-18
+   * @upstream-differs no `includeOpenByImage`: `ghidra_create` is by `module` alone (`openTool`),
+   * which the app's by a node replaces (`GhidraNodeOpen.tools`); "PC" where upstream's texts say
+   * "Mac" (`ghidra_issues`, `ghidra_type_vote`), the owner's decision of 2026-12-18
    */
   tools(backend: GhidraBackend): AgentTool[] {
     const built = (on: GhidraBackend): GhidraTool[] =>
@@ -506,7 +506,7 @@ export const GhidraTools = {
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.openTool
    * @upstream-differs `byImage` is always false here, as the app's list has it; the app's own
-   * `ghidra_create` by a node (`GhidraNodeOpen`) takes its place with 10j
+   * `ghidra_create` by a node (`GhidraNodeOpen`) takes its place in the list the service serves
    */
   openTool(backend: GhidraBackend): GhidraTool {
     return {

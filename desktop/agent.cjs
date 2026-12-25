@@ -74,7 +74,8 @@ function checkedCatalogue(given) {
  * @param options.catalogue reads and writes the tools the pages last described (`read()`,
  *   `write(value)`), so the service answers before any window has
  * @param options.ownTools the tools the service runs itself, here, with no window: never sent to
- *   a page (`serviceTools`)
+ *   a page (`serviceTools`). A function is handed how such a tool asks the window holding a
+ *   document for a part of its work (`AgentRouter.internal`), and gives the tools.
  */
 function register(
   ipcMain,
@@ -127,7 +128,9 @@ function register(
       },
     },
     changed,
-    ownTools,
+    typeof ownTools === "function"
+      ? ownTools((tool, values, signal) => core.router.internal(tool, values, signal))
+      : ownTools,
     { name: "byteripper", version: String(app?.getVersion?.() ?? ""), title: "ByteRipper" }
   );
   try {
@@ -322,16 +325,18 @@ function register(
     core.router.said(key, { ids: runner.ids.map(String), focusedAt: runner.focusedAt });
   });
   ipcMain.on("agent:answer", (event, id, answer) => {
-    if (fromApp(event)) core.router.answered(Number(id), answer);
+    // The window's own id: an answer is taken from the window the call was sent to alone.
+    if (fromApp(event)) core.router.answered(String(event.sender.id), Number(id), answer);
   });
   ipcMain.on("agent:failed", (event, id, how, message) => {
     if (!fromApp(event)) return;
     const kind = how === "tool" || how === "cancelled" ? how : "other";
-    core.router.failed(Number(id), kind, String(message));
+    core.router.failed(String(event.sender.id), Number(id), kind, String(message));
   });
   ipcMain.on("agent:progress", (event, id, progress, total, message) => {
     if (!fromApp(event)) return;
     core.router.progressed(
+      String(event.sender.id),
       Number(id),
       Number(progress),
       total === undefined || total === null ? undefined : Number(total),
