@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type ReviewHistory, type ReviewRevision, SHA256Digest } from "@/core/codeAnalysis/models";
+import {
+  type ReviewHistory,
+  type ReviewRevision,
+  RevisionPublisher,
+  SHA256Digest,
+} from "@/core/codeAnalysis/models";
+import { L } from "@/core/localization/localization";
 import { encodeUtf8 } from "@/core/text/utf";
-import { descriptionChanges, revisions } from "@/ui/code/codeStoreRevisions";
+import { descriptionChanges, publisher, revisions } from "@/ui/code/codeStoreRevisions";
 
 /** The module's history as the code panel's picker reads it. */
 
@@ -69,5 +75,28 @@ describe("the revisions the picker offers", () => {
     expect(loaded.options[0]?.choice.title).toMatch(/^r2 — .+, agent$/);
     expect(loaded.options[0]?.choice.changed).toEqual(new Set([0x220n]));
     expect(loaded.currentChanged).toBeUndefined();
+  });
+
+  // The picker names whose agent published a revision; one without a publisher is shown by its
+  // `by`, as before.
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAPickedRevisionSaysWhoPublishedIt
+  it("says who published a picked revision", () => {
+    const said = (by: string | undefined, by_: RevisionPublisher | undefined) =>
+      publisher({
+        rev: 7,
+        review: digest("review"),
+        recordedAt: "2026-12-24T00:00:00Z",
+        by,
+        publisher: by_,
+      });
+    expect(said("agent", RevisionPublisher.agent("maxim", "t"))).toBe(L("agent of %1$@", "maxim"));
+    expect(said("person", RevisionPublisher.agent("maxim", "t"))).toBe("maxim");
+    expect(said("agent", RevisionPublisher.agent(undefined, "studio"))).toBe(
+      L("token %1$@", "studio")
+    );
+    expect(said("republish run by ops", RevisionPublisher.republish)).toBe(L("the server"));
+    expect(said("agent", undefined)).toBe("agent");
+    expect(said("", undefined)).toBeUndefined();
+    expect(said(undefined, undefined)).toBeUndefined();
   });
 });

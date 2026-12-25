@@ -5,6 +5,7 @@ import {
   type CodeInstruction,
   type CodeStringEntry,
 } from "@/core/codeAnalysis/codeArtifact";
+import { memoryReferences } from "@/core/codeAnalysis/codeArtifactMemoryReferences";
 import {
   type CodeIndices,
   type CodeLocation,
@@ -255,7 +256,7 @@ export class CodeModel {
       }
       text.push(instruction.text);
       if (instruction.mnemonic !== undefined) text.push(instruction.mnemonic);
-      for (const reference of instruction.references) {
+      for (const reference of memoryReferences(this.artifact, instruction)) {
         const list = this.usesByTarget.get(reference.to.value) ?? [];
         list.push({ line, function: index, from: instruction.address, type: reference.type });
         this.usesByTarget.set(reference.to.value, list);
@@ -548,8 +549,10 @@ export class CodeModel {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeModel.swift#CodeModel.display
    */
   display(instruction: CodeInstruction): { text: string; targets: DisplayedTarget[] } {
-    if (instruction.references.length === 0) return { text: instruction.text, targets: [] };
-    const targets = new Set(instruction.references.map((reference) => reference.to.value));
+    const targets = new Set(
+      memoryReferences(this.artifact, instruction).map((reference) => reference.to.value)
+    );
+    if (targets.size === 0) return { text: instruction.text, targets: [] };
     let result = "";
     const found: DisplayedTarget[] = [];
     const text = instruction.text;

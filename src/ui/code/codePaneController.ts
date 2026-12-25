@@ -6,6 +6,7 @@ import {
   CodeFunction,
   type CodeTypeDefinition,
 } from "@/core/codeAnalysis/codeArtifact";
+import { memoryReferences } from "@/core/codeAnalysis/codeArtifactMemoryReferences";
 import {
   type CodeExplanation,
   type CodeExplanationSubject,
@@ -2107,7 +2108,12 @@ export class CodePaneController {
     const anchor = ((): number | undefined => {
       const site = fn.cSites.find((each) => each.address.equals(address));
       if (site !== undefined) return site.start;
-      const targets = new Set(fn.instructions[index]?.references.map((each) => each.to.value));
+      const instruction = fn.instructions[index];
+      const targets = new Set(
+        instruction === undefined
+          ? []
+          : memoryReferences(this.model.artifact, instruction).map((each) => each.to.value)
+      );
       const span = fn.cSpans.find(
         (each) => each.start > body && each.target !== undefined && targets.has(each.target.value)
       );

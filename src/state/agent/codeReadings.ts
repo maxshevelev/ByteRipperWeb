@@ -19,6 +19,7 @@ import {
   CodeFunction,
   ReviewLevel,
 } from "@/core/codeAnalysis/codeArtifact";
+import { memoryReferences } from "@/core/codeAnalysis/codeArtifactMemoryReferences";
 import { CodeIndexQuery } from "@/core/codeAnalysis/codeIndexQuery";
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
@@ -360,7 +361,10 @@ export class CodeReadings {
         function: AgentSchema.string(
           'A function name or Ghidra entry address, for "instructions", "c" and "references".'
         ),
-        address: AgentSchema.string('A Ghidra address, for "uses".'),
+        address: AgentSchema.string(
+          'A Ghidra address, for "uses". In an x86 module a use of 0x200 to 0x215 ' +
+            "can be the processor's flags, not memory: read the instruction."
+        ),
         name: AgentSchema.string(
           'For "usages" and "definition": what to look for — a function, a global, a type, a constant, ' +
             "`Type.field` or `Function:local` (a function's or a global's address too). For \"nodes\": a node's " +
@@ -1223,7 +1227,7 @@ export class CodeReadings {
           ).join(" "),
           mnemonic: instruction.mnemonic ?? null,
           text: instruction.text,
-          references: instruction.references.map((one) => ({
+          references: memoryReferences(model().artifact, instruction).map((one) => ({
             to: one.to.description,
             type: one.type,
           })),

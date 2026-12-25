@@ -1,6 +1,11 @@
 import { changedEntries } from "@/core/codeAnalysis/contentStore";
-import type { AnalysisManifest, ReviewHistory, SHA256Digest } from "@/core/codeAnalysis/models";
-import { currentLanguage } from "@/core/localization/localization";
+import type {
+  AnalysisManifest,
+  ReviewHistory,
+  ReviewRevision,
+  SHA256Digest,
+} from "@/core/codeAnalysis/models";
+import { currentLanguage, L } from "@/core/localization/localization";
 import type { CodeAnalyses } from "@/tools/codeAnalysisSource";
 import type { RevisionChoice } from "@/ui/code/codePaneController";
 
@@ -127,6 +132,22 @@ export async function revisionDescription(
 }
 
 /**
+ * Who published a revision, as the picker says it; `by` alone for one the server took no publisher
+ * for (`Design/TOOL_CONTRACTS.md` P17).
+ *
+ * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.publisher
+ */
+export function publisher(revision: ReviewRevision): string | undefined {
+  const login = revision.publisher?.account;
+  if (login !== undefined) return revision.by === "agent" ? L("agent of %1$@", login) : login;
+  const token = revision.publisher?.token;
+  if (token !== undefined) return L("token %1$@", token);
+  if (revision.publisher?.job !== undefined) return L("the server");
+  const by = revision.by;
+  return by === undefined || by === "" ? undefined : by;
+}
+
+/**
  * The revisions the store holds the code of, newest first, without the one on screen: each
  * titled by its number, the day it was recorded and who recorded it.
  *
@@ -144,8 +165,8 @@ function revisionOptions(history: ReviewHistory, current: number | undefined): R
     let title = `r${revision.rev}`;
     const date = isoDate(revision.recordedAt);
     if (date !== undefined) title += ` — ${formatter.format(date)}`;
-    const by = revision.by;
-    if (by !== undefined && by !== "") title += `, ${by}`;
+    const by = publisher(revision);
+    if (by !== undefined) title += `, ${by}`;
     options.push({
       choice: {
         revision: revision.rev,

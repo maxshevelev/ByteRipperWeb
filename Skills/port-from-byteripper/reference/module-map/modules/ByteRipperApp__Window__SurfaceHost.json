@@ -65,8 +65,14 @@
   "files": {
     "ByteRipperApp/Window/SurfaceHost.swift": "src/state/workspaceStore.ts",
     "ByteRipperApp/Window/SurfaceHost+Alerts.swift": "src/state/workspaceStore.ts",
-    "ByteRipperApp/Window/SurfaceHost+GoTo.swift": "src/ui/shell/AppShell.tsx",
-    "ByteRipperApp/Window/SurfaceHost+Joining.swift": "src/ui/shell/AppShell.tsx",
+    "ByteRipperApp/Window/SurfaceHost+GoTo.swift": [
+      "src/ui/shell/AppShell.tsx",
+      "src/ui/shell/goToJump.ts"
+    ],
+    "ByteRipperApp/Window/SurfaceHost+Joining.swift": [
+      "src/ui/shell/AppShell.tsx",
+      "src/ui/shell/joinNote.ts"
+    ],
     "ByteRipperApp/Window/SurfaceHost+Saving.swift": "src/ui/shell/AppShell.tsx",
     "ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift": "src/state/partUpdate.ts"
   }

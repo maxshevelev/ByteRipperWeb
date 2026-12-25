@@ -1371,6 +1371,17 @@
 "Title" = "Titel";
 "Tool Panels" = "Werkzeugbereiche";
 "Description" = "Beschreibung";
+"agent of %1$@" = "Agent von %1$@";
+"token %1$@" = "Token %1$@";
+"the server" = "Server";
+"Inserted %1$@ before %2$@. Total: %3$@." = "%1$@ vor %2$@ eingefügt. Gesamt: %3$@.";
+"Appended %1$@ after %2$@. Total: %3$@." = "%1$@ nach %2$@ angehängt. Gesamt: %3$@.";
+"File is empty" = "Die Datei ist leer";
+"Pane is empty" = "Bereich ist leer";
+"“%1$@” has no bytes to join." = "„%1$@“ hat keine Bytes zum Zusammenfügen.";
+"Offset beyond end of file" = "Offset hinter dem Dateiende";
+"Offset %1$@ is beyond the end of %2$@, whose size is %3$@. Moved to the end." = "Offset %1$@ liegt hinter dem Ende von %2$@; die Größe beträgt %3$@. Ans Ende bewegt.";
+"Offset %1$@ is beyond the end of the file(s), whose size is %2$@. Moved to the end." = "Offset %1$@ liegt hinter dem Ende der Datei(en), deren Größe %2$@ beträgt. Ans Ende bewegt.";
 
 /* Wörter, die die macOS-Ausgabe nicht hat, weil sie die Sache nicht hat: Sichern
    gegenüber Laden, die Weigerungen des Browsers, das Fragment-Dock, der
@@ -1459,7 +1470,6 @@
 "This browser and the imported file hold the same patterns and say different things about them. Choose which to keep." = "Dieser Browser und die importierte Datei enthalten dieselben Muster und sagen Verschiedenes über sie. Wählen Sie, was bleiben soll.";
 "This browser and the shared library were both changed before either saw the other. Choose which to keep." = "Dieser Browser und die gemeinsame Bibliothek wurden unabhängig voneinander geändert. Wählen Sie, was bleiben soll.";
 "Type something to look for." = "Geben Sie ein, wonach gesucht werden soll.";
-"%1$@ Nothing was joined." = "%1$@ Es wurde nichts zusammengefügt.";
 "Building the overview" = "Übersicht wird aufgebaut";
 "Commands" = "Befehle";
 "Continue" = "Fortfahren";
@@ -1482,7 +1492,6 @@
 "Name bookmark" = "Lesezeichen benennen";
 "Name for %1$@" = "Name für %1$@";
 "No bookmarks yet. Ctrl+D marks the row your caret is on, so you can come back to it." = "Noch keine Lesezeichen. Strg+D setzt eines auf der Zeile, auf der die Einfügemarke steht, damit Sie dorthin zurückkehren können.";
-"Nothing was joined." = "Es wurde nichts zusammengefügt.";
 "One cell per byte, around where the panes are" = "Eine Zelle je Byte, rund um die Stelle, an der die Bereiche stehen";
 "Repeated across %1$@ bytes." = "Wiederholt über %1$@ Bytes.";
 "Repeated across 1 byte." = "Wiederholt über 1 Byte.";
@@ -1513,7 +1522,6 @@
 "The selection is too large to put on the clipboard: at most 256 MB is copied at once." = "Die Auswahl ist für die Zwischenablage zu groß: Es werden höchstens 256 MB auf einmal kopiert.";
 "This browser would not let the page write to the clipboard." = "Dieser Browser hat der Seite das Schreiben in die Zwischenablage nicht erlaubt.";
 "This file could not be opened." = "Diese Datei ließ sich nicht öffnen.";
-"This file ends at 0x%1$@." = "Diese Datei endet bei 0x%1$@.";
 "This file is small enough that the overview would magnify it rather than compress it." = "Diese Datei ist so klein, dass die Übersicht sie vergrößern statt verkleinern würde.";
 "Those segments could not be written." = "Diese Segmente ließen sich nicht schreiben.";
 "Unmodified file" = "Unveränderte Datei";

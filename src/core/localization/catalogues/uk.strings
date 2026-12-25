@@ -1371,6 +1371,17 @@
 "Title" = "Заголовок";
 "Tool Panels" = "Інструментальні панелі";
 "Description" = "Опис";
+"agent of %1$@" = "агент користувача %1$@";
+"token %1$@" = "токен %1$@";
+"the server" = "сервер";
+"Inserted %1$@ before %2$@. Total: %3$@." = "%1$@ вставлено на початок, перед %2$@. Загальний розмір: %3$@.";
+"Appended %1$@ after %2$@. Total: %3$@." = "%1$@ дописано в кінець, після %2$@. Загальний розмір: %3$@.";
+"File is empty" = "Файл порожній";
+"Pane is empty" = "Файлова панель порожня";
+"“%1$@” has no bytes to join." = "У «%1$@» немає байтів для приєднання.";
+"Offset beyond end of file" = "Адреса за кінцем файлу";
+"Offset %1$@ is beyond the end of %2$@, whose size is %3$@. Moved to the end." = "Адреса %1$@ виходить за кінець %2$@, розмір якого %3$@. Виконано перехід у кінець.";
+"Offset %1$@ is beyond the end of the file(s), whose size is %2$@. Moved to the end." = "Адреса %1$@ виходить за кінець файлу (файлів); розмір: %2$@. Виконано перехід у кінець.";
 
 /* Слова, яких у macOS-версії немає, бо немає самої речі: Зберегти
    проти Завантажити, відмови браузера, док фрагментів, тека бібліотеки в браузері.
@@ -1458,7 +1469,6 @@
 "This browser and the imported file hold the same patterns and say different things about them. Choose which to keep." = "У цьому браузері та в імпортованому файлі ті самі шаблони описано по-різному. Виберіть, що залишити.";
 "This browser and the shared library were both changed before either saw the other. Choose which to keep." = "У цьому браузері та в спільній бібліотеці незалежно внесено різні зміни. Виберіть, що залишити.";
 "Type something to look for." = "Введіть, що шукати.";
-"%1$@ Nothing was joined." = "%1$@ Нічого не приєднано.";
 "Building the overview" = "Побудова огляду";
 "Commands" = "Команди";
 "Continue" = "Продовжити";
@@ -1481,7 +1491,6 @@
 "Name bookmark" = "Дати закладці ім’я";
 "Name for %1$@" = "Ім’я для %1$@";
 "No bookmarks yet. Ctrl+D marks the row your caret is on, so you can come back to it." = "Закладок поки немає. Ctrl+D ставить закладку на рядок із курсором, щоб до нього можна було повернутися.";
-"Nothing was joined." = "Нічого не приєднано.";
 "One cell per byte, around where the panes are" = "Одна клітинка на байт, навколо місця, яке показують панелі";
 "Repeated across %1$@ bytes." = "Заповнюється байтів: %1$@.";
 "Repeated across 1 byte." = "Заповнюється один байт.";
@@ -1512,7 +1521,6 @@
 "The selection is too large to put on the clipboard: at most 256 MB is copied at once." = "Виділення завелике для буфера обміну: за один раз копіюється не більше 256 МБ.";
 "This browser would not let the page write to the clipboard." = "Цей браузер не дозволив сторінці записати в буфер обміну.";
 "This file could not be opened." = "Не вдалося відкрити цей файл.";
-"This file ends at 0x%1$@." = "Цей файл закінчується за адресою 0x%1$@.";
 "This file is small enough that the overview would magnify it rather than compress it." = "Файл настільки малий, що огляд збільшив би його, а не стиснув.";
 "Those segments could not be written." = "Не вдалося записати ці сегменти.";
 "Unmodified file" = "Незмінений файл";

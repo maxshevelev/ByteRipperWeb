@@ -463,7 +463,7 @@
 "Close the tool panel" = "Закрыть инструментальную панель";
 "Close “%1$@”?" = "Закрыть «%1$@»?";
 "Code Partition ($CPD)" = "Кодовый раздел ($CPD)";
-"Collapse into the dock" = "Свернуть в Dock";
+"Collapse into the dock" = "Свернуть в док";
 "Open this panel in a tab of its own" = "Открыть эту панель в отдельной вкладке";
 "Collapse panel" = "Свернуть панель";
 "Compare with…" = "Сравнить с…";
@@ -1371,6 +1371,17 @@
 "Title" = "Заголовок";
 "Tool Panels" = "Панели инструментов";
 "Description" = "Описание";
+"agent of %1$@" = "агент пользователя %1$@";
+"token %1$@" = "токен %1$@";
+"the server" = "сервер";
+"Inserted %1$@ before %2$@. Total: %3$@." = "%1$@ вставлен в начало, перед %2$@. Итоговый размер: %3$@.";
+"Appended %1$@ after %2$@. Total: %3$@." = "%1$@ дописан в конец, после %2$@. Итоговый размер: %3$@.";
+"File is empty" = "Файл пуст";
+"Pane is empty" = "Файловая панель пуста";
+"“%1$@” has no bytes to join." = "В «%1$@» нет байтов для присоединения.";
+"Offset beyond end of file" = "Адрес за концом файла";
+"Offset %1$@ is beyond the end of %2$@, whose size is %3$@. Moved to the end." = "Адрес %1$@ за концом %2$@, размер которого %3$@. Переход в конец.";
+"Offset %1$@ is beyond the end of the file(s), whose size is %2$@. Moved to the end." = "Адрес %1$@ за концом файла(ов), размер которых %2$@. Переход в конец.";
 
 /* Слова, которых у macOS-версии нет, потому что нет самой вещи: Сохранить
    против Скачать, отказы браузера, док фрагментов, папка библиотеки в браузере.
@@ -1458,7 +1469,6 @@
 "This browser and the imported file hold the same patterns and say different things about them. Choose which to keep." = "В этом браузере и в импортированном файле одни и те же шаблоны описаны по-разному. Выберите, что оставить.";
 "This browser and the shared library were both changed before either saw the other. Choose which to keep." = "И в этом браузере, и в общей библиотеке были независимые изменения. Выберите, что оставить.";
 "Type something to look for." = "Введите, что искать.";
-"%1$@ Nothing was joined." = "%1$@ Ничего не присоединено.";
 "Building the overview" = "Строится обзор";
 "Commands" = "Команды";
 "Continue" = "Продолжить";
@@ -1481,7 +1491,6 @@
 "Name bookmark" = "Назвать закладку";
 "Name for %1$@" = "Имя для %1$@";
 "No bookmarks yet. Ctrl+D marks the row your caret is on, so you can come back to it." = "Закладок пока нет. Ctrl+D ставит закладку на строке, где стоит курсор, чтобы к ней можно было вернуться.";
-"Nothing was joined." = "Ничего не присоединено.";
 "One cell per byte, around where the panes are" = "Одна клетка на байт, вокруг того места, где стоят панели";
 "Repeated across %1$@ bytes." = "Повторяется на байтах: %1$@.";
 "Repeated across 1 byte." = "Повторяется на одном байте.";
@@ -1512,7 +1521,6 @@
 "The selection is too large to put on the clipboard: at most 256 MB is copied at once." = "Выделение слишком велико для буфера обмена: за один раз копируется не более 256 МБ.";
 "This browser would not let the page write to the clipboard." = "Этот браузер не дал странице записать в буфер обмена.";
 "This file could not be opened." = "Этот файл не удалось открыть.";
-"This file ends at 0x%1$@." = "Этот файл кончается на 0x%1$@.";
 "This file is small enough that the overview would magnify it rather than compress it." = "Файл настолько мал, что обзор увеличил бы его, а не сжал.";
 "Those segments could not be written." = "Эти сегменты записать не удалось.";
 "Unmodified file" = "Неизменённый файл";

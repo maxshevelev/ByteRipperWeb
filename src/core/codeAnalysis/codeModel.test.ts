@@ -376,3 +376,62 @@ describe("a real store's artifacts read function by function", () => {
     600_000
   );
 });
+
+describe("what is a use of memory", () => {
+  // Issue f441e71e: a register and a stack slot are no memory address, but what is stored keeps
+  // them.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeModelTests.swift#CodeModelTests.testARegisterOrAStackSlotIsNoUseOfMemory
+  it("leaves a register or a stack slot out of the uses, and keeps what is stored", () => {
+    const model = (language: string, rows: string) =>
+      new CodeModel(
+        CodeArtifact.fromData(`
+        {"script_version":3,"program":{"image_base":"0x0","language":"${language}"},
+         "functions":[{"entry":"0x400","name":"F","instructions":[${rows}]}]}`),
+        undefined
+      );
+    const uses = (m: CodeModel, at: bigint) =>
+      m.uses(new CodeAddress(at)).map((use) => Number(use.from.value));
+    const x86 = model(
+      "x86:LE:64:default",
+      `
+      {"address":"0x400","mnemonic":"MOV","text":"MOV ECX,0x8","references":[{"to":"0x8","type":"WRITE"}]},
+      {"address":"0x405","mnemonic":"LEA","text":"LEA RCX,[RBP + -0x14]","references":[{"to":"0xFFFFFFFFFFFFFFEC","type":"DATA"}]},
+      {"address":"0x409","mnemonic":"MOV","text":"MOV EAX,dword ptr [0x0000003c]","references":[{"to":"0x3C","type":"READ"},{"to":"0x0","type":"WRITE"}]},
+      {"address":"0x410","mnemonic":"MOV","text":"MOV EAX,dword ptr [0x2740]","references":[{"to":"0x2740","type":"READ"}]},
+      {"address":"0x412","mnemonic":"MOVSXD","text":"MOVSXD RCX,dword ptr [RAX + 0x3c]","references":[{"to":"0x3C","type":"READ"},{"to":"0x8","type":"WRITE"}]},
+      {"address":"0x414","mnemonic":"MOV","text":"MOV AH,0x2","references":[{"to":"0x1","type":"WRITE"}]},
+      {"address":"0x416","mnemonic":"CALL","text":"CALL 0x00000080","references":[{"to":"0x80","type":"UNCONDITIONAL_CALL"},{"to":"0x0","type":"WRITE"}]},
+      {"address":"0x418","mnemonic":"MOV","text":"MOV EAX,dword ptr [0x00000018]","references":[{"to":"0x18","type":"READ"}]}`
+    );
+    expect(uses(x86, 0x8n)).toEqual([]);
+    expect(uses(x86, 0x0n)).toEqual([]);
+    expect(uses(x86, 0xffff_ffff_ffff_ffecn)).toEqual([]);
+    expect(uses(x86, 0x3cn), "no register starts there").toEqual([0x409, 0x412]);
+    expect(uses(x86, 0x1n), "AH").toEqual([]);
+    expect(uses(x86, 0x18n), "a register's offset, but the instruction names the address").toEqual([
+      0x418,
+    ]);
+    expect(uses(x86, 0x2740n)).toEqual([0x410]);
+    expect(uses(x86, 0x80n), "a call goes where it goes").toEqual([0x416]);
+    expect(x86.lines[0]?.instruction.references.length, "what is stored is kept").toBe(1);
+
+    const nds32 = model(
+      "NDS32:LE:32:default",
+      `
+      {"address":"0x400","mnemonic":"movi","text":"movi a1,0x2000","references":[{"to":"0x4","type":"WRITE"}]},
+      {"address":"0x404","mnemonic":"mfsr","text":"mfsr a2,0x00a9","references":[{"to":"0x2A4","type":"READ"}]},
+      {"address":"0x406","mnemonic":"sbi","text":"sbi a0,[a1 + 0x8d]","references":[{"to":"0x8D","type":"WRITE"}]},
+      {"address":"0x408","mnemonic":"sbi","text":"sbi a0,[a5 + 0x324]","references":[{"to":"0x80324","type":"WRITE"}]}`
+    );
+    expect(uses(nds32, 0x4n)).toEqual([]);
+    expect(uses(nds32, 0x2a4n)).toEqual([]);
+    expect(uses(nds32, 0x8dn), "an EC's flash begins at 0").toEqual([0x406]);
+    expect(uses(nds32, 0x80324n)).toEqual([0x408]);
+
+    const i8051 = model(
+      "8051:BE:16:default",
+      `{"address":"0x400","mnemonic":"MOV","text":"MOV A,0x20","references":[{"to":"0x20","type":"READ"}]}`
+    );
+    expect(uses(i8051, 0x20n), "an 8051's low addresses are its RAM").toEqual([0x400]);
+  });
+});

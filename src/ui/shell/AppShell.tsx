@@ -213,7 +213,9 @@ import { desktopBridge } from "@/ui/shell/desktopMenu";
 import { EmptyState } from "@/ui/shell/EmptyState";
 import { windowTitle } from "@/ui/shell/emptyWindow";
 import { foldOnEscape } from "@/ui/shell/escapeFold";
+import { filePaneReveals, jumpInFilePanes, jumpInPanel } from "@/ui/shell/goToJump";
 import { ignoredFilesAlert } from "@/ui/shell/ignoredFiles";
+import { joinEmptyAlert, joinNote } from "@/ui/shell/joinNote";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 import { animateSplit, clampFraction, PaneDivider } from "@/ui/shell/PaneDivider";
 import {
@@ -1406,6 +1408,7 @@ export function AppShell() {
    * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.openGoToForm
    * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.presentGoToForm
    * @upstream ByteRipperApp/Window/SurfaceHost+GoTo.swift#SurfaceHost.goTo
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.goToInFilePanes
    * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.goToFormPresenter
    */
   const doGoTo = useCallback((offset: number, target: PaneId) => {
@@ -1416,14 +1419,21 @@ export function AppShell() {
     // The place the jump leaves is a way back (§10.6).
     // @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.recordJump
     recordJump(target);
+    // Past the end it says so and lands at the end, rather than refusing to move (§10.1).
     if (isSlot(target)) {
-      setReveal({
-        a: { offset, token: ++revealToken.current },
-        b: { offset, token: revealToken.current },
-      });
+      // Each pane of a comparison stops at its own end.
+      const jump = jumpInFilePanes(offset, [
+        paneState("a")?.document.size ?? 0,
+        paneState("b")?.document.size ?? 0,
+      ]);
+      if (jump.alert !== undefined) reportAlert(jump.alert.title, jump.alert.message);
+      setReveal(filePaneReveals(jump.landing, target, ++revealToken.current));
       setActivePane(target);
     } else {
-      setReveal({ [target]: { offset, token: ++revealToken.current } });
+      const panel = paneState(target);
+      const jump = jumpInPanel(offset, panel?.document.size ?? 0, panel?.name ?? "");
+      if (jump.alert !== undefined) reportAlert(jump.alert.title, jump.alert.message);
+      setReveal({ [target]: { offset: jump.landing, token: ++revealToken.current } });
     }
     // The row is where the person is looking, and the keyboard goes with it.
     // @upstream ByteRipperApp/Window/SurfaceHost+GoTo.swift#SurfaceHost.goTo
@@ -1847,6 +1857,9 @@ export function AppShell() {
       // Asked before anything else: whether the join was meant at all, then what it does to the
       // edits not yet saved.
       if (!(await askBeforeJoin(pane, position, donor))) return;
+      // The name the pane's content carries now, remembered before the join detaches the
+      // document: the note after it names both sources (§22.2).
+      const originalName = paneState(pane)?.name ?? "";
       try {
         await joinIntoPane({ pane, source, sourceName, position, sourceFile });
         revealSeam(pane);
@@ -1854,13 +1867,15 @@ export function AppShell() {
         // pane stays what it was.
         // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activate
         if (!isSlot(pane)) focusDump(pane);
+        // §22.2: the transient status line names both sources and the total size.
+        showTransientMessage(
+          pane,
+          joinNote(position, sourceName, originalName, paneState(pane)?.document.size ?? 0)
+        );
       } catch (error) {
         if (error instanceof JoinEmpty) {
-          reportAlert(
-            L("Nothing was joined."),
-            L("%1$@ Nothing was joined.", error.message),
-            "problem"
-          );
+          const alert = joinEmptyAlert(donor.kind === "file", sourceName);
+          reportAlert(alert.title, alert.message);
           return;
         }
         reportAlert(

@@ -51,7 +51,10 @@
     "ByteRipperTests/FindFlowTests.swift": "tests/e2e",
     "ByteRipperTests/FindHighlightTests.swift": "tests/e2e",
     "ByteRipperTests/GenericSyncTests.swift": "tests/e2e",
-    "ByteRipperTests/GoToBookmarksTests.swift": "tests/e2e",
+    "ByteRipperTests/GoToBookmarksTests.swift": [
+      "tests/e2e",
+      "src/ui/shell/goToJump.test.ts"
+    ],
     "ByteRipperTests/HeaderFitWidthTests.swift": "tests/e2e",
     "ByteRipperTests/HexColumnHeaderTests.swift": "tests/e2e",
     "ByteRipperTests/HexLayoutTests.swift": "tests/e2e",
@@ -830,8 +833,6 @@
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testReturnInTheListWithNothingSelectedDoesNothing": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testTheListPreselectsItsFirstBookmarkOnlyWhenTheFormOpensForIt": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testADoubleClickOpensTheBookmarksEditor": "later — an app flow test; the port has no component or end-to-end test for it yet",
-    "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testThePastTheEndAlertQuotesALargeOffsetWhole": "n/a — the web's Go To refuses an offset past the end on its own line (\"This file ends at 0x…\") rather than moving to the end with an alert",
-    "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testThePanelsPastTheEndAlertQuotesALargeOffsetWhole": "n/a — the web's Go To refuses an offset past the end on its own line (\"This file ends at 0x…\") rather than moving to the end with an alert",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testTheListHoldsNoEditableFields": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testTheListEditsABookmarkInThePopover": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testTheEditedBookmarkStaysSelected": "later — an app flow test; the port has no component or end-to-end test for it yet",
@@ -861,7 +862,6 @@
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.captureForms": "n/a — test scaffolding",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testCmdLOpensTheFormOnTheField": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testTheFormGoesToATypedOffset": "later — an app flow test; the port has no component or end-to-end test for it yet",
-    "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testAnOffsetPastTheEndAlertsAndLandsAtTheEnd": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testAJumpFromTheListMovesBothPanesOfAComparison": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testTheListDescribesARowFromTheActivePane": "later — an app flow test; the port has no component or end-to-end test for it yet",
     "ByteRipperTests/GoToBookmarksTests.swift#GoToBookmarksTests.testTheOpenFormFollowsTheStore": "later — an app flow test; the port has no component or end-to-end test for it yet",

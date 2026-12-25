@@ -94,7 +94,8 @@
       "src/core/codeAnalysis/libraryIndex.ts",
       "src/core/codeAnalysis/contentStore.ts"
     ],
-    "Sources/CodeAnalysis/Catalog.swift": "src/core/codeAnalysis/catalog.ts"
+    "Sources/CodeAnalysis/Catalog.swift": "src/core/codeAnalysis/catalog.ts",
+    "Sources/CodeAnalysis/CodeArtifact+MemoryReferences.swift": "src/core/codeAnalysis/codeArtifactMemoryReferences.ts"
   },
   "unported": {
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisPaths.defaultRoot": "n/a — the store on this Mac that a skill writes; the shell keeps no store of its own, and its mirror's place is the main process's (codeAnalysisPaths.mirrorsRoot)",

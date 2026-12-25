@@ -172,7 +172,10 @@
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.isCatalogueCode": "later — the Analysis Server tab, after stage 10 (G145)"
   },
   "files": {
-    "ByteRipperApp/Window/MainViewController.swift": "src/ui/shell/AppShell.tsx",
+    "ByteRipperApp/Window/MainViewController.swift": [
+      "src/ui/shell/AppShell.tsx",
+      "src/ui/shell/goToJump.ts"
+    ],
     "ByteRipperApp/Window/WindowMode.swift": "",
     "ByteRipperApp/Window/WindowViewModel.swift": ""
   }
