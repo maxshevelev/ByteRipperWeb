@@ -797,6 +797,13 @@ function makeFrames({
       if (alone?.own === undefined || window.isMaximized() || window.isFullScreen()) return;
       ownSize?.keep(alone.own, window.getBounds());
     });
+    // Moved, it keeps the place too, with the size that is its own already.
+    // @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.init
+    window.on("moved", () => {
+      const alone = frame.tabs.length === 1 ? frame.tabs[0] : undefined;
+      if (alone?.own === undefined || window.isMaximized() || window.isFullScreen()) return;
+      ownSize?.keep(alone.own, { ...window.getBounds(), ...ownSize.read(alone.own) });
+    });
     // The ✕ and Close Window: every tab closes, each asking about its own work. In the last
     // frame that is the quit, which asks every tab and writes the workspace first.
     window.on("close", (event) => {

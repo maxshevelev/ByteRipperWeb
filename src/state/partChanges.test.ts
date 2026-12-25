@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
-import { refreshPartChanges } from "@/state/partChanges";
+import { refreshPartChanges, watchPartChanges } from "@/state/partChanges";
 import { updateInParent } from "@/state/partUpdate";
 import { openGivenPart } from "@/state/testing/givenParts";
 import { unsavedPanes } from "@/state/unsavedWork";
@@ -74,6 +74,37 @@ describe("what closing the tab would ask about", () => {
 
     expect(paneState(part)?.document.isDirty).toBe(true);
     expect(names()).toEqual(["bios.bin"]);
+  });
+
+  /**
+   * The parent heard, not only the part: an update undone in the parent gives the part its dot
+   * back though the part's own bytes never moved — the parent may be in another window, whose
+   * edits the settling here never hears.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.observeParent
+   */
+  it("asks again when a part's parent changes", async () => {
+    openEmptyInPane("a", "bios.bin");
+    await paneState("a")?.document.insert(0, new Uint8Array(0x40));
+    const part = await openGivenPart({
+      parent: "a",
+      bytes: new Uint8Array(0x10),
+      name: "zone",
+      source: [0x10, 0x20],
+    });
+    // Edits settle only after a minute: what asks again here is the parent's own news.
+    const stop = watchPartChanges(60_000);
+    try {
+      await paneState(part)?.document.overwrite(0, Uint8Array.from([0xaa]));
+      expect((await updateInParent(part)).kind).toBe("updated");
+      await refreshPartChanges();
+      expect(names()).toEqual(["bios.bin"]);
+
+      await paneState("a")?.document.undo();
+      await vi.waitFor(() => expect(names()).toEqual(["bios.bin", "zone"]));
+    } finally {
+      stop();
+    }
   });
 
   /**

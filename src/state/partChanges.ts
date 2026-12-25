@@ -92,18 +92,39 @@ export function refreshPartChanges(): Promise<void> {
 
 /**
  * Keeps the answer current: asked again once the edits settle — the link reads both sides, and a
- * part is megabytes — and at once when a part opens or closes.
+ * part is megabytes — and at once when a part opens or closes, or a part's parent changes or
+ * closes, wherever it is shown: a part put back has changes again once its parent no longer holds
+ * what was put back.
  *
+ * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.observeParent
  * @web-only upstream asks these questions on the change notification itself, where the same answer
  * costs a native SHA-256 over bytes already in memory (`useSettledEdits`)
  */
 export function watchPartChanges(delay: number = SETTLE_DELAY): () => void {
   let version = editStore.getSnapshot().version;
-  let parts = Object.keys(workspaceStore.getSnapshot().parts).join(",");
+  let parts = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
   const settled = () => {
     clearTimeout(timer);
     timer = setTimeout(() => void refreshPartChanges(), delay);
+  };
+  // Each part's parent heard, the part's own dock marking its pill: the parent may be in another
+  // window, whose edits move nothing here.
+  const parents = new Map<PartId, { origin: unknown; stop: () => void }>();
+  const followParents = () => {
+    const now = workspaceStore.getSnapshot().parts;
+    for (const [part, followed] of parents) {
+      if (now[part]?.origin !== followed.origin) {
+        followed.stop();
+        parents.delete(part);
+      }
+    }
+    for (const [id, slot] of Object.entries(now)) {
+      const part = id as PartId;
+      if (slot.origin === undefined || parents.has(part)) continue;
+      const stop = slot.origin.onParentChanged(() => void refreshPartChanges());
+      parents.set(part, { origin: slot.origin, stop });
+    }
   };
   const stopEdits = editStore.subscribe(() => {
     const now = editStore.getSnapshot().version;
@@ -113,14 +134,19 @@ export function watchPartChanges(delay: number = SETTLE_DELAY): () => void {
   });
   const stopParts = workspaceStore.subscribe(() => {
     const now = Object.keys(workspaceStore.getSnapshot().parts).join(",");
+    followParents();
     if (now === parts) return;
     parts = now;
     void refreshPartChanges();
   });
+  parts = Object.keys(workspaceStore.getSnapshot().parts).join(",");
+  followParents();
   void refreshPartChanges();
   return () => {
     clearTimeout(timer);
     stopEdits();
     stopParts();
+    for (const followed of parents.values()) followed.stop();
+    parents.clear();
   };
 }

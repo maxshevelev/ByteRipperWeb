@@ -323,6 +323,9 @@ async function landUpdate(
       tellEdited(origin.parentSession, [[update.offset, update.offset + update.bytes.length]]);
     }
   }
+  // Asked while the parent is there, so that one closed right after leaves the verdict on what it
+  // was given rather than none.
+  await origin.state();
   return { kind: "landed" };
 }
 

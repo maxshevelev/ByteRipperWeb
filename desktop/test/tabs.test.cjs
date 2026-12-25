@@ -652,6 +652,11 @@ test("an app tab taken out into a window takes the size its own window last had"
   // Standing alone, resized by hand: that is its own size from now on.
   agent.frame.window.emit("resized");
   assert.deepEqual(keeps, [["agent", 1000, 740]]);
+  // Moved, it keeps the place with the size that is its own, not the window's of the moment; a
+  // window of several tabs moved keeps nothing.
+  agent.frame.window.emit("moved");
+  frame.window.emit("moved");
+  assert.deepEqual(keeps.slice(1), [["agent", 720, 600]]);
 
   // A dump's tab taken out keeps the window's size.
   const second = page(frame);

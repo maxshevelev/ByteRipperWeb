@@ -58,6 +58,7 @@ export interface OriginSnapshot {
   readonly source: readonly [number, number];
   readonly sourceBytes: Blob | undefined;
   readonly content: Blob;
+  readonly wasPutBack: boolean;
 }
 
 /**
@@ -148,6 +149,8 @@ export interface CarriedOrigin {
   readonly content: Blob;
   /** The part's bytes as they were taken out (`DocumentOrigin.original`). */
   readonly original?: Blob | undefined;
+  /** Whether the part was ever put back (`DocumentOrigin.wasPutBack`). */
+  readonly wasPutBack?: boolean | undefined;
 }
 
 /**
@@ -233,7 +236,14 @@ export class DocumentOrigin {
   private lastParentName: string;
   /** The last verdicts, with the generation each was reached at. */
   private checked: { generation: number; state: OriginState } | undefined;
-  private childChecked: { generation: number; changed: boolean } | undefined;
+  /** Whether the part's bytes differ from `content`, at the part's generation. */
+  private childChecked: { generation: number; differs: boolean } | undefined;
+  /**
+   * Whether the part's bytes were ever put back, for `hasChanges`.
+   *
+   * @upstream ByteRipperApp/Documents/DocumentOrigin.swift#DocumentOrigin.wasPutBack
+   */
+  private wasPutBack = false;
 
   private constructor(
     parentDocument: SessionView,
@@ -311,7 +321,7 @@ export class DocumentOrigin {
     } catch {
       return undefined;
     }
-    return new DocumentOrigin(
+    const origin = new DocumentOrigin(
       view,
       carried.parentName,
       carried.source,
@@ -322,6 +332,10 @@ export class DocumentOrigin {
       carried.content,
       carried.original ?? carried.content
     );
+    origin.wasPutBack = carried.wasPutBack === true;
+    // The source may have changed before the part was carried: nothing is known of it here yet.
+    origin.checked = undefined;
+    return origin;
   }
 
   /**
@@ -370,6 +384,7 @@ export class DocumentOrigin {
       sourceBytes: this.sourceBytes,
       content: this.content,
       original: this.original,
+      wasPutBack: this.wasPutBack,
     };
   }
 
@@ -479,18 +494,30 @@ export class DocumentOrigin {
   }
 
   /**
-   * Whether the part holds anything the parent does not have back yet.
+   * Whether the part holds anything the parent does not have back yet: an edit since the last
+   * update, or one that was put back and is no longer there, the update undone in the parent or
+   * its bytes changed since — also when the parent was closed after that. A part never put back
+   * and not edited has nothing to lose, whatever its parent does.
+   *
+   * Upstream's verdict is worked out inside the parent's own notice of a change; this one is
+   * waited for, and a parent changed and closed before it came leaves one of older bytes, or
+   * none. What the parent held last is not known then, and the part counts as the only copy.
    *
    * @upstream ByteRipperApp/Documents/DocumentOrigin.swift#DocumentOrigin.hasChanges
    */
   async hasChanges(child: SessionView): Promise<boolean> {
     const generation = child.contentGeneration;
-    const checked = this.childChecked;
-    if (checked !== undefined && checked.generation === generation) return checked.changed;
-    const found = await same(child, 0, child.size, this.content, this.childDifference);
-    this.childDifference = found.difference;
-    this.childChecked = { generation, changed: !found.same };
-    return !found.same;
+    if (this.childChecked?.generation !== generation) {
+      const found = await same(child, 0, child.size, this.content, this.childDifference);
+      this.childDifference = found.difference;
+      this.childChecked = { generation, differs: !found.same };
+    }
+    if (this.childChecked.differs) return true;
+    const now = await this.state();
+    if (!this.wasPutBack || now === "intact") return false;
+    if (now === "sourceChanged") return true;
+    const last = this.checked;
+    return !(last?.state === "intact" && last.generation === this.parentDocument.contentGeneration);
   }
 
   /**
@@ -546,10 +573,12 @@ export class DocumentOrigin {
       source: this.source,
       sourceBytes: this.sourceBytes,
       content: this.content,
+      wasPutBack: this.wasPutBack,
     };
     this.sourceBytes = snapshotOf(sourceBytes);
     this.content = snapshotOf(partBytes);
     this.source = source;
+    this.wasPutBack = true;
     this.checked = undefined;
     this.childChecked = undefined;
     this.childDifference = undefined;
@@ -561,6 +590,7 @@ export class DocumentOrigin {
     this.sourceBytes = snapshot.sourceBytes;
     this.content = snapshot.content;
     this.source = snapshot.source;
+    this.wasPutBack = snapshot.wasPutBack;
     this.checked = undefined;
     this.childChecked = undefined;
     this.childDifference = undefined;
