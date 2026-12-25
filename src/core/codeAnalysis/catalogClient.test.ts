@@ -3,6 +3,7 @@ import { CatalogBook } from "@/core/codeAnalysis/catalog";
 import {
   CatalogClient,
   CatalogOtherVersion,
+  CatalogSamePageAgain,
   catalogFirmwareTitle,
   catalogTotal,
   isECModule,
@@ -282,8 +283,9 @@ describe("the catalogue client", () => {
     expect(await over(answer).firmwareIDs(inTwo)).toEqual(new Set(["fw-linked"]));
   });
 
-  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CatalogClientTests.swift#CatalogClientTests.testFirmwareIDSPagesWithAfter
-  // @web-only upstream has it after 1d24671e (`SamePageAgain`)
+  // An answer that names its own page as the next one ends the read — and two pages that name
+  // each other — in the overview and in a module's firmware alike.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CatalogClientTests.swift#CatalogClientTests.testAPageThatNamesItselfAsTheNextIsAnError
   it("takes a page that leads back to one already read for an error of the answer", async () => {
     const page = (next: string) => ({
       catalogue_version: 1,
@@ -305,12 +307,18 @@ describe("the catalogue client", () => {
           calls += 1;
           return encodeUtf8(JSON.stringify(answer(loop[(calls - 1) % loop.length] ?? "")));
         });
-        await expect(ask(client)).rejects.toThrow("catalogue.next: a page already read");
+        const failure = await ask(client).then(
+          () => undefined,
+          (error: unknown) => error
+        );
+        expect(failure).toBeInstanceOf(CatalogSamePageAgain);
+        expect((failure as Error).message).toBe("catalogue.next: a page already read");
         expect(calls).toBe(loop.length + 1);
       }
     }
   });
 
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CatalogClientTests.swift#CatalogClientTests.testFirmwareIDSPagesWithAfter
   it("pages a module's links", async () => {
     const fake = new FakeCatalog([linked(["fw-1"], { next: "gen.1" }), linked(["fw-2"])]);
     expect(await client(fake).firmwareIDs(inTwo)).toEqual(new Set(["fw-1", "fw-2"]));

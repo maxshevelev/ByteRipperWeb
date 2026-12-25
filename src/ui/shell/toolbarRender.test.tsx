@@ -84,11 +84,9 @@ describe("the analysis server's cloud", () => {
     )?.[0];
 
   // A button named by its tooltip, whose click the shell relays to the page as a command.
-  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudOpensTheCodeAnalysisSettings
-  // @upstream-differs the cloud opens the Analysis Server tab, as upstream's own click does since
-  // that tab came (its test still names Settings); a page rendered to markup is not clicked: the
-  // button, its name and the command it sends are checked here, what opens in
-  // `analysisServerView.test.tsx`
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudOpensTheAnalysisServerTab
+  // @upstream-differs a page rendered to markup is not clicked: the button, its name and the
+  // command it sends are checked here, what opens in `analysisServerView.test.tsx`
   it("is a button, drawn while a server is chosen and gone in a browser", () => {
     try {
       expect(cloudButton()).toBeUndefined();

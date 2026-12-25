@@ -241,6 +241,19 @@ export class CatalogOtherVersion extends Error {
   }
 }
 
+/**
+ * The answer names a page already read as the one that follows: read on, it would never end. An
+ * error of the answer, told as the reader found it — a place in the JSON — as every one is here.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.SamePageAgain
+ */
+export class CatalogSamePageAgain extends DecodingError {
+  constructor() {
+    super("a page already read", "catalogue.next");
+    this.name = "CatalogSamePageAgain";
+  }
+}
+
 /** The arguments of one question, before `limit` and `after`. */
 type Question = Readonly<Record<string, string | boolean>>;
 
@@ -342,9 +355,20 @@ export class CatalogClient {
   }
 
   /**
+   * `next`, the page an answer names as the one that follows, unless it is one already read.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.following
+   */
+  private static following(next: string | undefined, read: Set<string>): string | undefined {
+    if (next !== undefined) {
+      if (read.has(next)) throw new CatalogSamePageAgain();
+      read.add(next);
+    }
+    return next;
+  }
+
+  /**
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.pagesOnce
-   * @upstream-differs a `next` already asked for is an error of the answer: upstream takes it so
-   * only after 1d24671e (`SamePageAgain`), and there reads the same pages again without end
    */
   private async pagesOnce<P extends { catalogueVersion: number; next: string | undefined }>(
     question: Question,
@@ -361,11 +385,7 @@ export class CatalogClient {
         throw new CatalogOtherVersion(page.catalogueVersion, CatalogBook.currentSchema);
       }
       pages.push(page);
-      after = page.next;
-      if (after !== undefined && asked.has(after)) {
-        throw new DecodingError("a page already read", "catalogue.next");
-      }
-      if (after !== undefined) asked.add(after);
+      after = CatalogClient.following(page.next, asked);
     } while (after !== undefined);
     return pages;
   }
