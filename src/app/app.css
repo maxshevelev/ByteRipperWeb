@@ -8435,6 +8435,9 @@ body[data-pulling-panel] * {
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
+  /* The selected tab's own ground, so that the tab runs on into it (the owner's decision,
+     2026-12-25); upstream's line stands on the window's. */
+  background: var(--surface);
 }
 
 .analysis-server-state {
