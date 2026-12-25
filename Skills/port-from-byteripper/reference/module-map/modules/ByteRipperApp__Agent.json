@@ -112,8 +112,6 @@
     "ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.resolve": "later — the code-analysis client, desktop shell only (G143): `AgentDocumentSet`'s, of the AgentDocuments package; until then the web's tools name a document through `AgentDesk.placeNamed`",
     "ByteRipperApp/Agent/AgentDiffTools.swift#AgentDiffTools.locators": "n/a — handed to `UEFIAgentFind.run`, which the web does not share with a server: `find_bytes` places a match through `AgentDiffTools.locate`",
     "ByteRipperApp/Agent/AgentService.swift#AgentService.ghidraTools": "later — the code-analysis client, desktop shell only (G143)",
-    "ByteRipperApp/Agent/AgentService.swift#AgentService.macName": "later — the code-analysis client, desktop shell only (G143): names this machine in the review kit's prompts",
-    "ByteRipperApp/Agent/AgentService.swift#AgentService.reviewKit": "later — the code-analysis client, desktop shell only (G143): the review kit the server hands out, offered as prompts and resources",
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.headerFramesForTesting": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
     "ByteRipperTests/AgentAnnotationTests.swift#AgentAnnotationTests.testTheAppFindsItsTranslations": "n/a — finds the SwiftPM resource bundle in the built app (3ae78ece); the web's catalogues are bundled modules (`bundledCatalogues.ts`)",
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.detailsPane": "n/a — AppKit table furniture or a test hook of the Agent window; the web's is a React table",
@@ -270,6 +268,7 @@
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.tabSymbol": "n/a — the desktop shell's main process (desktop/tabs.cjs, the tab's glyph, filled while an agent is connected), outside src/, which the anchor check reads; the tab strip draws it",
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.windowDidBecomeKey": "n/a — AppKit dresses a window's tab when it becomes key; the shell's tab strip (desktop/tabs.cjs) draws every tab's glyph and title itself",
     "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.windowShouldClose": "n/a — the desktop shell's main process (desktop/windows.cjs, an own tab's close), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
-    "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.show": "n/a — the desktop shell's main process (desktop/windows.cjs `openOwn`, the Agent tab beside the dumps), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
+    "ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.show": "n/a — the desktop shell's main process (desktop/windows.cjs `openOwn`, the Agent tab beside the dumps), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
+    "ByteRipperApp/Agent/AgentService.swift#AgentService.macName": "n/a — made in the main process, desktop/codeAnalysis.cjs (reviewKitMachineName), which the anchor check does not read: the host name up to its first dot (GAPS §2.2)"
   }
 }

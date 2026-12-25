@@ -11,6 +11,7 @@ const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const leftovers = require("./leftovers.cjs");
 const { NOT_STARTED_MESSAGE } = require("../agent-endpoint.cjs");
 const { runsFromTemporaryFolder } = require("../relay.cjs");
 
@@ -33,17 +34,19 @@ async function waitUntil(why, condition, timeout = 10_000) {
 
 /** The relay, run as a client runs it, with the client's side of its stdin and stdout. */
 function startRelay(where, environment = {}) {
-  const relay = spawn(process.execPath, [RELAY], {
-    env: {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: "1",
-      BYTERIPPER_AGENT_SOCKET: where,
-      // Never the launch switch unless a test asks: the relay must not open an app.
-      BYTERIPPER_LAUNCH: "0",
-      ...environment,
-    },
-    stdio: ["pipe", "pipe", "ignore"],
-  });
+  const relay = leftovers.child(
+    spawn(process.execPath, [RELAY], {
+      env: {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: "1",
+        BYTERIPPER_AGENT_SOCKET: where,
+        // Never the launch switch unless a test asks: the relay must not open an app.
+        BYTERIPPER_LAUNCH: "0",
+        ...environment,
+      },
+      stdio: ["pipe", "pipe", "ignore"],
+    })
+  );
   relay.stdin.on("error", () => undefined);
   let exited = false;
   relay.once("exit", () => {
@@ -85,7 +88,7 @@ function startRelay(where, environment = {}) {
     },
     async stop() {
       relay.stdin.end();
-      if (!exited) await new Promise((resolve) => relay.once("exit", resolve));
+      await leftovers.exited(relay);
     },
   };
 }
@@ -102,18 +105,20 @@ async function fakeApp(where) {
   let connection;
   let received = "";
   let hasQuit = false;
-  const server = net.createServer((socket) => {
-    if (hasQuit) {
-      socket.destroy();
-      return;
-    }
-    connection = socket;
-    socket.setEncoding("utf8");
-    socket.on("data", (chunk) => {
-      received += chunk;
-    });
-    socket.on("error", () => undefined);
-  });
+  const server = leftovers.server(
+    net.createServer((socket) => {
+      if (hasQuit) {
+        socket.destroy();
+        return;
+      }
+      connection = socket;
+      socket.setEncoding("utf8");
+      socket.on("data", (chunk) => {
+        received += chunk;
+      });
+      socket.on("error", () => undefined);
+    })
+  );
   await new Promise((resolve) => server.listen(where, resolve));
   return {
     get isConnected() {
@@ -386,13 +391,25 @@ test("with no app the relay opens the session, and says when the app comes", asy
     assert.equal(opened?.result?.capabilities?.tools?.listChanged, true, JSON.stringify(opened));
     relay.write('{"jsonrpc":"2.0","id":2,"method":"tools/list"}');
     assert.deepEqual((await relay.answer())?.result?.tools, []);
+    // The review kit's lists too, empty while the app is away (web: upstream's test asks the
+    // tools list alone, its relay standing in for all three).
+    assert.equal(opened?.result?.capabilities?.prompts?.listChanged, true);
+    relay.write('{"jsonrpc":"2.0","id":3,"method":"prompts/list"}');
+    assert.deepEqual((await relay.answer())?.result?.prompts, []);
+    relay.write('{"jsonrpc":"2.0","id":4,"method":"resources/list"}');
+    assert.deepEqual((await relay.answer())?.result?.resources, []);
 
     const app = await fakeApp(where);
     await waitUntil("the relay attaches to the app that appeared", () => app.isConnected);
     assert.equal(
       (await relay.answer(10_000, true))?.method,
       "notifications/tools/list_changed",
-      "the client is told to ask for its list again"
+      "the client is told to ask for its lists again"
+    );
+    assert.equal((await relay.answer(10_000, true))?.method, "notifications/prompts/list_changed");
+    assert.equal(
+      (await relay.answer(10_000, true))?.method,
+      "notifications/resources/list_changed"
     );
     await app.quit();
   } finally {

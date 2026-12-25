@@ -15,7 +15,7 @@ import {
   typeProposalRequestBody,
 } from "@/core/codeAnalysis/ghidraRequests";
 import { type Read, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
-import type { SHA256Digest } from "@/core/codeAnalysis/models";
+import { SHA256Digest } from "@/core/codeAnalysis/models";
 import {
   ANSWER_TOO_LARGE,
   dotSegment,
@@ -30,6 +30,7 @@ import {
   withoutCredentials,
   withoutSecret,
 } from "@/core/codeAnalysis/remoteStore";
+import type { ReviewKitSource } from "@/core/codeAnalysis/reviewKit";
 import { encodeUtf8 } from "@/core/text/utf";
 
 /**
@@ -170,6 +171,16 @@ export const GHIDRA_ANSWER_BYTES = 64 * 1024 * 1024;
  * @web-only upstream's `URLSession` takes any body
  */
 export const GHIDRA_READ_BYTES = 16 * 1024 * 1024;
+
+/**
+ * The bounds on the review kit's answers: its manifest, and one of its files. The checkout's kit
+ * is 14 files, the largest 48 KB, its manifest under 2 KB.
+ *
+ * @web-only upstream's `URLSession` takes any body
+ */
+export const KIT_MANIFEST_BYTES = 1 << 20;
+/** @web-only see `KIT_MANIFEST_BYTES` */
+export const KIT_FILE_BYTES = 4 << 20;
 
 /**
  * A call that changes something, withdrawn by its caller after it may have gone out: its words
@@ -947,12 +958,12 @@ export class GhidraRemote implements GhidraBackend {
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.kitManifest
    */
   kitManifest(signal?: StoreSignal): Promise<Uint8Array> {
-    return this.call("GET", "kit", { timeout: 20, signal });
+    return this.call("GET", "kit", { timeout: 20, signal, maxBytes: KIT_MANIFEST_BYTES });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.kitFile */
   kitFile(path: string, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.call("GET", `kit/${path}`, { timeout: 20, signal });
+    return this.call("GET", `kit/${path}`, { timeout: 20, signal, maxBytes: KIT_FILE_BYTES });
   }
 
   /**
@@ -1140,6 +1151,48 @@ export class CurrentGhidraBackend implements GhidraBackend {
         this.waiting.delete(stop);
       },
     });
+  }
+
+  /**
+   * The review kit's source of the server the setting names now, each of its reads sent there and
+   * ended by `stopCalls` as a call is, until `end`; undefined while no server is named. The source
+   * is named by a digest of the server's address without its user and password: what keeps one
+   * server's copy apart from another's, holding no token.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.reviewKit
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.kitSource
+   * @upstream-differs the source names its server, each read takes the caller's signal, and a
+   * change of the server or the app's close ends a read under way
+   */
+  async kitSource(): Promise<ReviewKitSource | undefined> {
+    const server = await this.server();
+    if (server === undefined) return undefined;
+    const remote = new GhidraRemote(server.url, server.token, this.transport);
+    const stop = new CallSignal();
+    this.waiting.add(stop);
+    const read = async (
+      call: (signal: StoreSignal) => Promise<Uint8Array>,
+      signal: StoreSignal | undefined
+    ): Promise<Uint8Array> => {
+      const linked = new CallSignal(signal);
+      const stopped = (): void => linked.cancel(stop.reason);
+      if (stop.aborted) stopped();
+      else stop.addEventListener("abort", stopped);
+      try {
+        return await call(linked);
+      } finally {
+        stop.removeEventListener("abort", stopped);
+        linked.release();
+      }
+    };
+    return {
+      server: SHA256Digest.of(encodeUtf8(withoutCredentials(server.url))).hex.slice(0, 16),
+      manifest: (signal) => read((linked) => remote.kitManifest(linked), signal),
+      file: (path, signal) => read((linked) => remote.kitFile(path, linked), signal),
+      end: () => {
+        this.waiting.delete(stop);
+      },
+    };
   }
 
   /**

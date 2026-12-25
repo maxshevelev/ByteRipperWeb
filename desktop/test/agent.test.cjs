@@ -10,6 +10,7 @@ const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const leftovers = require("./leftovers.cjs");
 const { register } = require("../agent.cjs");
 const { endpoint, isPipe, launchesApp } = require("../agent-endpoint.cjs");
 
@@ -87,17 +88,19 @@ test("a line goes from the relay to the service and the answer comes back", asyn
   try {
     assert.deepEqual(await invoke("agent:enable", true), { ok: true, endpoint: where });
 
-    const relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-      stdio: ["pipe", "pipe", "inherit"],
-    });
+    const relay = leftovers.child(
+      spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        stdio: ["pipe", "pipe", "inherit"],
+      })
+    );
     const answer = new Promise((resolve) =>
       relay.stdout.once("data", (chunk) => resolve(chunk.toString()))
     );
     relay.stdin.write('{"jsonrpc":"2.0","id":1,"method":"ping"}\n');
     assert.equal(await answer, 'echo:{"jsonrpc":"2.0","id":1,"method":"ping"}\n');
     relay.stdin.end();
-    await new Promise((resolve) => relay.once("exit", resolve));
+    await leftovers.exited(relay);
   } finally {
     await invoke("agent:enable", false);
     delete process.env.BYTERIPPER_AGENT_SOCKET;
@@ -112,7 +115,7 @@ test("an endpoint another copy holds is reported, not taken", async () => {
   const folder = temporary();
   const where = addressIn(folder);
   process.env.BYTERIPPER_AGENT_SOCKET = where;
-  const other = net.createServer();
+  const other = leftovers.server(net.createServer());
   await new Promise((resolve) => other.listen(where, resolve));
   const { invoke } = harness();
   try {
@@ -144,10 +147,12 @@ test("with the service off, the relay answers a call with where the switch is", 
   const folder = temporary();
   process.env.BYTERIPPER_AGENT_SOCKET = addressIn(folder);
   try {
-    const relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-      stdio: ["pipe", "pipe", "ignore"],
-    });
+    const relay = leftovers.child(
+      spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        stdio: ["pipe", "pipe", "ignore"],
+      })
+    );
     const answer = new Promise((resolve) =>
       relay.stdout.once("data", (chunk) => resolve(chunk.toString()))
     );
@@ -160,7 +165,7 @@ test("with the service off, the relay answers a call with where the switch is", 
     assert.match(reply.error.message, /Settings ▸ Agent/);
     assert.match(reply.error.message, /Start ByteRipper when an agent connects/);
     relay.stdin.end();
-    await new Promise((resolve) => relay.once("exit", resolve));
+    await leftovers.exited(relay);
   } finally {
     delete process.env.BYTERIPPER_AGENT_SOCKET;
     fs.rmSync(folder, { recursive: true, force: true });
@@ -236,10 +241,12 @@ function fakePage(id) {
 
 /** Asks `request` of the service through the real relay, and waits for the answer with `id`. */
 async function throughRelay(lines, id) {
-  const relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-    stdio: ["pipe", "pipe", "inherit"],
-  });
+  const relay = leftovers.child(
+    spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+      stdio: ["pipe", "pipe", "inherit"],
+    })
+  );
   let text = "";
   const answer = new Promise((resolve) => {
     relay.stdout.on("data", (chunk) => {
@@ -254,7 +261,7 @@ async function throughRelay(lines, id) {
   for (const line of lines) relay.stdin.write(`${JSON.stringify(line)}\n`);
   const reply = await answer;
   relay.stdin.end();
-  await new Promise((resolve) => relay.once("exit", resolve));
+  await leftovers.exited(relay);
   return reply;
 }
 
@@ -563,10 +570,12 @@ function openRelay() {
   let held = "";
   const start = () => {
     if (relay !== undefined) return;
-    relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-      stdio: ["pipe", "pipe", "inherit"],
-    });
+    relay = leftovers.child(
+      spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        stdio: ["pipe", "pipe", "inherit"],
+      })
+    );
     relay.stdout.on("data", (chunk) => {
       held += chunk.toString();
       let newline = held.indexOf("\n");
@@ -599,7 +608,7 @@ function openRelay() {
     async stop() {
       if (relay === undefined) return;
       relay.stdin.end();
-      if (relay.exitCode === null) await new Promise((resolve) => relay.once("exit", resolve));
+      await leftovers.exited(relay);
     },
   };
 }

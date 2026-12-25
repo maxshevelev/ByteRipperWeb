@@ -76,12 +76,14 @@ function checkedCatalogue(given) {
  * @param options.ownTools the tools the service runs itself, here, with no window: never sent to
  *   a page (`serviceTools`). A function is handed how such a tool asks the window holding a
  *   document for a part of its work (`AgentRouter.internal`), and gives the tools.
+ * @param options.content the prompts and resources the service offers (`AgentServer.content`):
+ *   the review kit of the analysis server (`ReviewKitContent`); none when left out.
  */
 function register(
   ipcMain,
   fromApp,
   app,
-  { service = undefined, catalogue = undefined, ownTools = [] } = {}
+  { service = undefined, catalogue = undefined, ownTools = [], content = undefined } = {}
 ) {
   let server;
   let address;
@@ -131,7 +133,8 @@ function register(
     typeof ownTools === "function"
       ? ownTools((tool, values, signal) => core.router.internal(tool, values, signal))
       : ownTools,
-    { name: "byteripper", version: String(app?.getVersion?.() ?? ""), title: "ByteRipper" }
+    { name: "byteripper", version: String(app?.getVersion?.() ?? ""), title: "ByteRipper" },
+    content
   );
   try {
     const kept = checkedCatalogue(catalogue?.read());

@@ -1135,6 +1135,9 @@ app.whenReady().then(() => {
     },
     // `ghidra_create` by a node asks the window holding the dump for the node's image.
     ownTools: (windows) => codeAnalysisShell.agentTools(windows),
+    // The review kit of the analysis server, as prompts and resources (10k); its roles sign
+    // with this computer's name, and nothing else is told it.
+    content: codeAnalysisShell.agentContent(() => codeAnalysis.reviewKitMachineName()),
   });
 
   // Files handed to the app (`handedFiles.cjs`): what came before the windows were up, and

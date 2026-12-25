@@ -868,6 +868,49 @@ describe("CurrentGhidraBackend", () => {
     expect(sent).toHaveLength(1);
   });
 
+  // The kit's source is the server named when it is asked for: nothing while none is; a name of
+  // its own that is no token and no password; its reads ended by a change of the setting.
+  // @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.reviewKit
+  it("gives the review kit's source of the server named, ended as a call is", async () => {
+    const { backend, requests, named } = current(waits, null);
+    expect(await backend.kitSource()).toBeUndefined();
+    named.server = { url: "http://user:secret@bench.invalid:8080", token: TOKEN };
+    const source = await backend.kitSource();
+    if (source === undefined) throw new Error("no source");
+    expect(source.server).toBe(
+      SHA256Digest.of(encodeUtf8("http://bench.invalid:8080")).hex.slice(0, 16)
+    );
+    expect(source.server).not.toContain(TOKEN);
+    const other = await current(waits, {
+      url: "http://bench.invalid:8080",
+      token: "t2",
+    }).backend.kitSource();
+    expect(other?.server, "the same server, whatever the token").toBe(source.server);
+    const read = failure(source.manifest());
+    for (let turn = 0; turn < 100 && requests.length < 1; turn++) await Promise.resolve();
+    expect(requests.map((one) => [one.method, one.url, one.timeout, one.maxBytes])).toEqual([
+      ["GET", "http://user:secret@bench.invalid:8080/ghidra/v1/kit", 20, 1 << 20],
+    ]);
+    backend.stopCalls("The call was stopped: the app is closing.");
+    expect(((await read) as Error).message).toBe("The call was stopped: the app is closing.");
+    // Stopped, the source sends nothing more: the next fetch asks for the server named then.
+    expect(((await failure(source.file("a.md"))) as Error).message).toBe(
+      "The call was stopped: the app is closing."
+    );
+    expect(requests).toHaveLength(1);
+    source.end?.();
+    const fresh = await backend.kitSource();
+    const withdrawn = new CallSignal();
+    const file = failure(fresh?.file("b.md", withdrawn) ?? Promise.resolve());
+    for (let turn = 0; turn < 100 && requests.length < 2; turn++) await Promise.resolve();
+    expect(requests[1]?.url).toBe("http://user:secret@bench.invalid:8080/ghidra/v1/kit/b.md");
+    expect(requests[1]?.maxBytes).toBe(4 << 20);
+    const reason = new Error("withdrawn");
+    withdrawn.cancel(reason);
+    expect(await file).toBe(reason);
+    fresh?.end?.();
+  });
+
   it("does not hold up one call for another that waits, and ends one its caller withdraws", async () => {
     const { backend } = current((request) =>
       request.url.endsWith("/modules") ? waits(request) : answer(200, '{"live":true}')

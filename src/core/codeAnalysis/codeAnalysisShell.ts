@@ -1,3 +1,4 @@
+import type { AgentContent } from "@/core/agent/agentContent";
 import type { AgentTool } from "@/core/agent/agentTool";
 import { agentIndexWords, RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
@@ -42,6 +43,11 @@ import {
   type StoreTransport,
   withoutCredentials,
 } from "@/core/codeAnalysis/remoteStore";
+import {
+  ReviewKitCache,
+  ReviewKitContent,
+  type ReviewKitDisk,
+} from "@/core/codeAnalysis/reviewKit";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, type StoreCodec } from "@/core/codeAnalysis/storeCodec";
 import { isPortableName, joinPath, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
@@ -145,6 +151,11 @@ export interface CodeAnalysisShellOptions {
   readonly codec?: Partial<StoreCodec> | undefined;
   /** The main process's log: the whole text of what a page is told only in general words. */
   readonly log?: ((text: string) => void) | undefined;
+  /**
+   * Where the review kit's copies are kept, one per server (`ReviewKitCache`); left out, none is
+   * kept and nothing is offered.
+   */
+  readonly reviewKit?: ReviewKitDisk | undefined;
 }
 
 /**
@@ -321,6 +332,14 @@ export interface CodeAnalysisShell {
    * program, where the pages here run the other tools
    */
   agentTools(windows?: GhidraWindowCall): readonly AgentTool[];
+  /**
+   * The review kit of the server Settings ▸ Code Analysis names, as the agent service's prompts
+   * and resources, `mac` the name its roles sign with; undefined when no copy can be kept.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.reviewKit
+   * @web-only the seam the service is handed it by
+   */
+  agentContent(mac: () => string): AgentContent | undefined;
   subscribe(listener: CodeAnalysisShellListener): () => void;
   close(): void;
 }
@@ -328,23 +347,27 @@ export interface CodeAnalysisShell {
 /**
  * Where the shell keeps the client's files, under its `userData` (`/`-separated): the mirrors, one
  * folder per served store, as upstream's `CodeAnalysisPaths.mirrorsRoot` names them; the token,
- * encrypted; the server's address and the store last copied.
+ * encrypted; the server's address and the store last copied; the review kit's copies.
  *
  * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.defaultTokenFile
  * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisPaths.mirrorsRoot
  * @upstream-differs the mirrors are under the shell's `userData`, not beside a local store the
- * shell does not keep; the token's file holds it encrypted by the system and is the shell's alone,
+ * shell does not keep, and so is the review kit, a folder per server under it (`ReviewKitCache`,
+ * `AgentService.reviewKit`); the token's file holds it encrypted by the system and is the shell's alone,
  * where upstream's is in clear, mode 0600, beside the store, and read by the command-line tools too
  */
 export function codeAnalysisPaths(userData: string): {
   readonly mirrorsRoot: string;
   readonly tokenFile: string;
   readonly settingsFile: string;
+  /** The review kit's copies, one folder per server (`ReviewKitCache`). */
+  readonly reviewKitRoot: string;
 } {
   return {
     mirrorsRoot: joinPath(userData, "Analysis Mirrors"),
     tokenFile: joinPath(userData, "Analysis Server", "token.sealed"),
     settingsFile: joinPath(userData, "code-analysis.json"),
+    reviewKitRoot: joinPath(userData, "Review Kit"),
   };
 }
 
@@ -640,19 +663,27 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     () => location.server(),
     options.ghidraTransport ?? options.transport
   );
+  /** The review kit's copies, made when the service first asks for them. */
+  let reviewKit: ReviewKitCache | undefined;
   /** A page's questions that wait, by the page and the question's name. */
   const waiting = new Map<string, CallSignal>();
   const waitingKey = (caller: string, call: string): string => `${caller}\u0000${call}`;
 
   location.subscribe({
-    serverChanging: () =>
+    // The review kit is fetched afresh at the next question: what the server said before was
+    // said to the address or the token of before.
+    serverChanging: () => {
+      reviewKit?.forget();
       ghidra.stopCalls(
         "The call was stopped: the analysis server or its token changed in Settings ▸ Code Analysis."
-      ),
-    tokenRefused: () =>
+      );
+    },
+    tokenRefused: () => {
+      reviewKit?.forget();
       ghidra.stopCalls(
         "The call was stopped: the analysis server no longer takes this PC's token."
-      ),
+      );
+    },
     stateChanged: () => tell((listener) => listener.status?.(status())),
     rootChanged: () => {
       // What was parsed at the store before is another store's.
@@ -1062,6 +1093,16 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       windows === undefined
         ? GhidraTools.tools(ghidra)
         : AgentGhidraTools.tools(ghidra, GhidraNodeOpen.windows(windows)),
+    agentContent: (mac) => {
+      const disk = options.reviewKit;
+      if (disk === undefined) return undefined;
+      reviewKit ??= new ReviewKitCache({
+        disk,
+        source: () => ghidra.kitSource(),
+        now: () => options.clock.now(),
+      });
+      return new ReviewKitContent(reviewKit, mac);
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

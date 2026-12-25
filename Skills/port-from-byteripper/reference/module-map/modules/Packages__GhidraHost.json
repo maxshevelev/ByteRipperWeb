@@ -15,8 +15,6 @@
   ],
   "unported": {
     "Packages/GhidraHost/Sources/GhidraHost/GhidraTools*.swift#*": "later — the agent's ghidra_* tool definitions, relayed to /ghidra/v1 (G143)",
-    "Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#*": "later — the review kit the server hands out, as the agent's prompts and resources (G143)",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.kitSource": "later — the review kit's cache, ReviewKitCache (G143, stage 10k)",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.libraryShortfalls": "n/a — a host's own Ghidra answers it; a server's backend has none to ask (the default nil)",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackendWithoutServer*": "later — the tools' stand-in backend in their tests (G143, stages 10g–10j)",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#PublishAnswer*": "n/a — the host's answer about a publish, written by the server; the client passes the server's JSON on",
@@ -86,7 +84,16 @@
     "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking.id": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking.name": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking.since": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking.task": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through"
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#ModuleMaking.task": "n/a — the server's making of a module (TOOL_CONTRACTS M13, 3e1f2d89): a client sees only its `busy`, passed through",
+    "Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.read": "n/a — the server reads its skills folder into the kit; the app only fetches it",
+    "Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.resolvedSkills": "n/a — where the server finds its skills folder; the app only fetches the kit",
+    "Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.subagentRoles": "n/a — the roles the server's read puts in the kit (ReviewKit.read); the app serves what the manifest names",
+    "Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.rulesFolders": "n/a — the folders the server's read puts in the kit (ReviewKit.read)",
+    "Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.otherRulesFolders": "n/a — the folders the server's read puts in the kit (ReviewKit.read)",
+    "Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.testTheCheckoutsKitHasTheRolesAndTheRulesAndNothingElse": "n/a — reads the checkout's skills folder through the server's ReviewKit.read",
+    "Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.testEachRuleIsInOneFile": "n/a — a check of the skills folder's rules, which the server serves",
+    "Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.setUp": "n/a — a temporary folder; the port's disk is in memory (MemoryDisk)",
+    "Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.tearDown": "n/a — a temporary folder; the port's disk is in memory (MemoryDisk)"
   },
   "files": {
     "Sources/GhidraHost/FormQuery.swift": "src/core/codeAnalysis/formQuery.ts",
@@ -100,6 +107,8 @@
       "src/core/codeAnalysis/catalog.ts",
       "src/core/codeAnalysis/ghidraTools.ts"
     ],
-    "Sources/GhidraHost/GhidraHost+Create.swift": "src/core/codeAnalysis/ghidraModuleImage.ts"
+    "Sources/GhidraHost/GhidraHost+Create.swift": "src/core/codeAnalysis/ghidraModuleImage.ts",
+    "Sources/GhidraHost/ReviewKit.swift": "src/core/codeAnalysis/reviewKit.ts",
+    "Tests/GhidraHostTests/ReviewKitTests.swift": "src/core/codeAnalysis/reviewKit.test.ts"
   }
 }

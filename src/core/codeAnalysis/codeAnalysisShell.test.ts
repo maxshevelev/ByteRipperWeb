@@ -699,6 +699,7 @@ describe("the code-analysis client in the shell", () => {
       mirrorsRoot: "C:/Users/bench/AppData/Roaming/ByteRipper/Analysis Mirrors",
       tokenFile: "C:/Users/bench/AppData/Roaming/ByteRipper/Analysis Server/token.sealed",
       settingsFile: "C:/Users/bench/AppData/Roaming/ByteRipper/code-analysis.json",
+      reviewKitRoot: "C:/Users/bench/AppData/Roaming/ByteRipper/Review Kit",
     });
   });
 

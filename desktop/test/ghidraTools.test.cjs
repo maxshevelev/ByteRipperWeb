@@ -11,6 +11,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const leftovers = require("./leftovers.cjs");
 const agent = require("../agent.cjs");
 const codeAnalysis = require("../codeAnalysis.cjs");
 
@@ -31,19 +32,21 @@ const safeStorage = {
 async function localServer(route) {
   const seen = [];
   const sockets = new Set();
-  const server = http.createServer((request, response) => {
-    const entry = {
-      method: request.method,
-      url: request.url,
-      headers: request.headers,
-      closed: false,
-    };
-    seen.push(entry);
-    response.on("close", () => {
-      entry.closed = !response.writableEnded;
-    });
-    route(request, response);
-  });
+  const server = leftovers.server(
+    http.createServer((request, response) => {
+      const entry = {
+        method: request.method,
+        url: request.url,
+        headers: request.headers,
+        closed: false,
+      };
+      seen.push(entry);
+      response.on("close", () => {
+        entry.closed = !response.writableEnded;
+      });
+      route(request, response);
+    })
+  );
   server.on("connection", (socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -72,10 +75,12 @@ function client() {
   let held = "";
   const start = () => {
     if (relay !== undefined) return;
-    relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-      stdio: ["pipe", "pipe", "inherit"],
-    });
+    relay = leftovers.child(
+      spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        stdio: ["pipe", "pipe", "inherit"],
+      })
+    );
     relay.stdin.on("error", () => undefined);
     relay.stdout.on("data", (chunk) => {
       held += chunk.toString();
@@ -121,7 +126,7 @@ function client() {
     async end() {
       if (relay === undefined || relay.exitCode !== null || relay.signalCode !== null) return;
       relay.stdin.end();
-      await new Promise((resolve) => relay.once("exit", resolve));
+      await leftovers.exited(relay);
     },
   };
 }

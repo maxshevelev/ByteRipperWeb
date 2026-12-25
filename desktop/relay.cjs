@@ -5,8 +5,9 @@
 // pipe (Windows) or a socket (`agent-endpoint.cjs`). This copies bytes between the two and
 // does nothing else. It reads a message only for its `id`: to answer for the app when there is
 // no app to pass it to, and to know which requests the app had not answered yet when it went
-// (Design/PORT_AGENT.md). While the app is away it answers the handshake and the tools list itself,
-// with no tools, and tells the client its list changed when the app comes (`relayStandIn.cjs`).
+// (Design/PORT_AGENT.md). While the app is away it answers the handshake and the lists itself —
+// tools, prompts and resources, all empty — and tells the client they changed when the app comes
+// (`relayStandIn.cjs`).
 //
 // **It outlives the app.** A client starts this process once and keeps it for the whole
 // conversation, and the app may be quit and opened again in the middle of one. So when the app
@@ -221,12 +222,12 @@ function writeToClient(data) {
 }
 
 /**
- * Answers `line` for the app while it is away: the handshake and the tools list the relay gives
- * itself (`relayStandIn.cjs`), anything else with the reason.
+ * Answers `line` for the app while it is away: the handshake and the lists the relay gives itself
+ * (`relayStandIn.cjs`), anything else with the reason.
  */
 function answerWhileAway(line, id) {
   const instructions = standIn.instructions(kept.load(), unavailableMessage);
-  const answer = standIn.answer(line, standIn.STAND_IN_INFO, instructions);
+  const answer = standIn.answer(line, standIn.STAND_IN_INFO, instructions, standIn.LISTS.all);
   if (answer !== undefined) writeToClient(answer);
   else if (id !== undefined) answerUnavailable(id);
 }
@@ -266,9 +267,9 @@ const outlivesTheApp = !runsFromTemporaryFolder();
 function adopt(socket) {
   upstream = socket;
   // The app came under a client that has been talking to the stand-in, or to the app before it
-  // went: its list is to be asked for again. Node runs one callback at a time, so no stand-in
+  // went: its lists are to be asked for again. Node runs one callback at a time, so no stand-in
   // answer comes after this word.
-  if (clientSpoke) writeToClient(standIn.listsChanged());
+  if (clientSpoke) writeToClient(standIn.listsChanged(standIn.LISTS.all));
   // The answers go on as the bytes they came in; the lines are read only for their ids, to
   // strike them off `pending`, and a handshake's for the instructions it carries.
   const answers = lineReader((line) => {

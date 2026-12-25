@@ -10,6 +10,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const leftovers = require("./leftovers.cjs");
 const zlib = require("node:zlib");
 const {
   register,
@@ -48,7 +49,7 @@ function fakeSafeStorage({ available = true, backend = "keychain" } = {}) {
 /** A server on 127.0.0.1 answering each request with `handler`, closed by the returned function. */
 async function localServer(handler) {
   const sockets = new Set();
-  const server = http.createServer(handler);
+  const server = leftovers.server(http.createServer(handler));
   server.on("connection", (socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -1057,7 +1058,9 @@ test("a cancel shared by a call still connecting and one sent marks only the fir
   // A listener that takes the connection and says nothing: an https call to it never finishes
   // its handshake, so it is still connecting.
   const sockets = new Set();
-  const silent = require("node:net").createServer((socket) => sockets.add(socket));
+  const silent = leftovers.server(
+    require("node:net").createServer((socket) => sockets.add(socket))
+  );
   await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));
   const heard = [];
   const server = await localServer((request) => heard.push(request.url));

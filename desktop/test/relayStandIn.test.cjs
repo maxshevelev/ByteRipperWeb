@@ -10,8 +10,8 @@ const { ENVIRONMENT_KEY, endpoint } = require("../agent-endpoint.cjs");
 const standIn = require("../relayStandIn.cjs");
 
 const info = { name: "byteripper", version: "relay" };
-const answer = (text) => {
-  const line = standIn.answer(text, info, "Not running.");
+const answer = (text, lists = standIn.LISTS.all) => {
+  const line = standIn.answer(text, info, "Not running.", lists);
   return line === undefined ? undefined : JSON.parse(line);
 };
 const META = '"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}';
@@ -51,22 +51,79 @@ test("a call, a notification and an unknown method are left to the relay", () =>
 });
 
 // @upstream Packages/AgentKit/Tests/AgentKitTests/RelayStandInTests.swift#RelayStandInTests.testTheListsChangedLinesAreOnePerList
-test("the list-changed line is the tools list's", () => {
+test("the list-changed lines are one per list", () => {
+  const lines = standIn
+    .listsChanged(standIn.LISTS.all)
+    .split("\n")
+    .filter((line) => line !== "");
+  assert.deepEqual(
+    lines.map((line) => JSON.parse(line).method),
+    [
+      "notifications/tools/list_changed",
+      "notifications/prompts/list_changed",
+      "notifications/resources/list_changed",
+    ]
+  );
   assert.equal(
-    standIn.listsChanged(),
+    standIn.listsChanged(standIn.LISTS.tools),
     '{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n'
+  );
+  assert.equal(standIn.listsChanged(), standIn.listsChanged(standIn.LISTS.all), "the app's relay");
+});
+
+// A server with tools only: the stand-in declares no other list and answers none, so a client
+// never asks the server for one it lacks.
+// @upstream Packages/AgentKit/Tests/AgentKitTests/RelayStandInTests.swift#RelayStandInTests.testAServerWithToolsOnlyIsStoodInForWithToolsOnly
+test("a server with tools only is stood in for with tools only", () => {
+  const opened = answer(
+    '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}',
+    standIn.LISTS.tools
+  );
+  assert.deepEqual(opened.result.capabilities, { tools: { listChanged: true } });
+  assert.equal(
+    answer('{"jsonrpc":"2.0","id":1,"method":"prompts/list"}', standIn.LISTS.tools),
+    undefined
   );
 });
 
-// The app offers tools only: the stand-in declares no other list and answers none, so a client
-// never asks the app for one it lacks.
-// @upstream Packages/AgentKit/Tests/AgentKitTests/RelayStandInTests.swift#RelayStandInTests.testAServerWithToolsOnlyIsStoodInForWithToolsOnly
-test("an app with tools only is stood in for with tools only", () => {
-  const opened = answer(
+// The app's relay stands in for its prompts and resources too, with empty lists, in both
+// generations, as upstream's relay does (`lists: .all`): a client told of them asks the app
+// itself once it is told they changed.
+// @web-only upstream's relay passes `.all` in its `main.swift`, whose test is the session's
+test("the app's prompts and resources are stood in for with empty lists", () => {
+  const legacy = answer(
     '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'
   );
-  assert.deepEqual(opened.result.capabilities, { tools: { listChanged: true } });
-  assert.equal(answer('{"jsonrpc":"2.0","id":1,"method":"prompts/list"}'), undefined);
+  assert.deepEqual(legacy.result.capabilities, {
+    tools: { listChanged: true },
+    prompts: { listChanged: true },
+    resources: { subscribe: false, listChanged: true },
+  });
+  const discover = answer(
+    `{"jsonrpc":"2.0","id":"d","method":"server/discover","params":{${META}}}`
+  );
+  assert.deepEqual(discover.result.capabilities.resources, { listChanged: true });
+  assert.deepEqual(answer('{"jsonrpc":"2.0","id":1,"method":"prompts/list"}').result, {
+    prompts: [],
+  });
+  assert.deepEqual(answer('{"jsonrpc":"2.0","id":2,"method":"resources/list"}').result, {
+    resources: [],
+  });
+  const templates = answer(
+    `{"jsonrpc":"2.0","id":3,"method":"resources/templates/list","params":{${META}}}`
+  );
+  assert.deepEqual(templates.result.resourceTemplates, []);
+  assert.equal(templates.result.ttlMs, 0);
+  assert.equal(
+    answer('{"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"review"}}'),
+    undefined
+  );
+  assert.equal(
+    answer(
+      '{"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":"byteripper://kit/x.md"}}'
+    ),
+    undefined
+  );
 });
 
 // @upstream Packages/AgentKit/Tests/AgentKitTests/RelayStandInTests.swift#RelayStandInTests.testTheInstructionsAreTheServersWhenTheRelayKeptThem

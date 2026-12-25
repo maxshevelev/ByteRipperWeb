@@ -1,5 +1,6 @@
 import { AgentArguments } from "@/core/agent/agentArguments";
 import { AgentConnection } from "@/core/agent/agentConnection";
+import type { AgentContent } from "@/core/agent/agentContent";
 import {
   type AgentCallRecord,
   type AgentConnectionTag,
@@ -12,6 +13,7 @@ import {
   type AgentTool,
   type AgentToolAnnotations,
   AgentToolError,
+  type CancelSignal,
   jsonAnswer,
   refuseMalformedValues,
   refuseUnknownArguments,
@@ -189,13 +191,15 @@ export class AgentHost {
     readonly info: AgentServerInfo;
     readonly instructions?: string | undefined;
     readonly tools: readonly AgentTool[];
+    /** The prompts and resources (`AgentServer.content`): the service's own, the same each time. */
+    readonly content?: AgentContent | undefined;
   }): void {
     const key = JSON.stringify({
       info: options.info,
       instructions: options.instructions,
       tools: options.tools.map(describeTool),
     });
-    if (key === this.offered) return;
+    if (key === this.offered && options.content === this.server.content) return;
     this.offered = key;
     const server = new AgentServer({ ...options, limits: { maxAnswerBytes: APP_ANSWER_BOUND } });
     this.server = server;
@@ -733,6 +737,28 @@ export function serviceTool(tool: AgentTool): AgentTool {
   };
 }
 
+/**
+ * The service's own prompts and resources, made in another file of the shell: a refusal or a
+ * cancel of that file's classes made this file's, by its name, as a tool's are (`serviceError`).
+ *
+ * @web-only the shell builds the kit's code and the service's apart
+ */
+export function serviceContent(content: AgentContent): AgentContent {
+  const run = async <T>(signal: CancelSignal | undefined, ask: () => Promise<T>): Promise<T> => {
+    try {
+      return await ask();
+    } catch (error) {
+      throw serviceError(error, signal?.aborted === true);
+    }
+  };
+  return {
+    prompts: (signal) => run(signal, () => content.prompts(signal)),
+    prompt: (name, args, signal) => run(signal, () => content.prompt(name, args, signal)),
+    resources: (signal) => run(signal, () => content.resources(signal)),
+    resource: (uri, signal) => run(signal, () => content.resource(uri, signal)),
+  };
+}
+
 /** The names of the cancels a tool of another file may end with. */
 const CANCELS = new Set(["AgentCancelled", "GhidraCallCancelled"]);
 
@@ -802,7 +828,8 @@ export function shellService(
   transport: RunnerTransport,
   changed: (what: "status" | "log") => void,
   own: readonly AgentTool[] = [],
-  info: AgentServerInfo = { name: "byteripper", version: "" }
+  info: AgentServerInfo = { name: "byteripper", version: "" },
+  content?: AgentContent
 ): {
   readonly host: AgentHost;
   readonly router: AgentRouter;
@@ -811,17 +838,19 @@ export function shellService(
   const host = new AgentHost(changed);
   const router = new AgentRouter(transport);
   const ownTools = own.map(serviceTool);
+  const ownContent = content === undefined ? undefined : serviceContent(content);
   const offer = (catalogue: AgentCatalogueOffer) =>
     host.serve({
       info: catalogue.info,
       instructions: catalogue.instructions,
       tools: serviceTools(catalogue.tools, ownTools, (tool, call) => router.route(tool, call)),
+      content: ownContent,
     });
   // The service's own tools answer before any page has described the others, a window open or
   // not: the pages' list, with their words for how the tools go together, joins them when it comes.
-  if (ownTools.length > 0) {
+  if (ownTools.length > 0 || ownContent !== undefined) {
     // No words for how the tools go together until a page gives them.
-    host.serve({ info, tools: ownTools });
+    host.serve({ info, tools: ownTools, content: ownContent });
   }
   return { host, router, offer };
 }

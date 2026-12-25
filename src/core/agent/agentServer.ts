@@ -1,3 +1,4 @@
+import type { AgentContent } from "@/core/agent/agentContent";
 import type { AgentTool } from "@/core/agent/agentTool";
 import type { Json } from "@/core/agent/json";
 import type { AgentServerInfo } from "@/core/agent/mcpProtocol";
@@ -44,6 +45,12 @@ export class AgentServer {
   /** Guidance for the model on how to use the tools together; sent in `initialize` and `server/discover`. */
   readonly instructions: string | undefined;
   readonly tools: readonly AgentTool[];
+  /**
+   * Prompts and resources, when the server offers any; undefined declares neither capability.
+   *
+   * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentServer.content
+   */
+  readonly content: AgentContent | undefined;
   readonly limits: AgentLimits;
   private readonly byName = new Map<string, AgentTool>();
 
@@ -52,11 +59,13 @@ export class AgentServer {
     readonly info: AgentServerInfo;
     readonly instructions?: string | undefined;
     readonly tools: readonly AgentTool[];
+    readonly content?: AgentContent | undefined;
     readonly limits?: Partial<AgentLimits> | undefined;
   }) {
     this.info = options.info;
     this.instructions = options.instructions;
     this.tools = options.tools;
+    this.content = options.content;
     this.limits = { ...DEFAULT_LIMITS, ...options.limits };
     // Two tools with one name is a mistake in the code that built the list; the first one wins
     // and the second is never reachable, which a test of the list will show.

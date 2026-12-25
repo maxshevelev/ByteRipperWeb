@@ -14,6 +14,8 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const https = require("node:https");
+const net = require("node:net");
+const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
@@ -642,6 +644,120 @@ function electronNetwork(net, powerMonitor, every = 5000) {
   };
 }
 
+/**
+ * This computer's name, which the review kit's roles put in the name their agents sign with on
+ * the analysis server (`{{mac}}`), so the agents of different computers are told apart on its
+ * console. The one place the name is made: another word takes its place here, in one line. It goes
+ * into the kit's text alone — never into the log, the statistics, a page, nor a request's header
+ * or address.
+ *
+ * The system's host name up to its first dot: `bench-7` of `bench-7.local` or of
+ * `bench-7.corp.example`; the whole name when it starts with one, or when it is an address
+ * (`192.168.1.5`), which has no name before a domain.
+ *
+ * Upstream: ByteRipperApp/Agent/AgentService.swift, `AgentService.macName` — the name the person
+ * gave the Mac (`Host.current().localizedName`, "Max's MacBook Pro"), or else the host name whole
+ * (`ProcessInfo.hostName`). Differs: Node has no localized name of the computer, so the host name
+ * is the first choice, and its domain is not this computer's name.
+ */
+function reviewKitMachineName(hostname = os.hostname) {
+  const whole = String(hostname());
+  if (net.isIP(whole) !== 0) return whole;
+  const name = whole.split(".")[0];
+  return name === "" ? whole : name;
+}
+
+/**
+ * The review kit's copies on disk (`ReviewKitDisk`): a folder per server under `root`, named by
+ * the digest the source gives (`CurrentGhidraBackend.kitSource`), each replaced whole as upstream's
+ * `ReviewKitCache.save` replaces its one — written to a folder aside, the old copy moved away, the
+ * new one moved into its place, the old one removed. When the new one cannot be moved into
+ * place, the old one is moved back. What a replace cut short leaves of a server — a folder
+ * written aside, an old copy not yet removed — is taken away by that server's next replace that
+ * succeeds; only folders of the names this code makes, `.<server>-<uuid>` and its `.old`. No path reaches out of its server's folder, whatever the
+ * manifest names: the cache refuses such a path before (`ReviewKitCache.safe`), and this refuses
+ * it again.
+ *
+ * @param options.rename the move of the new copy into its place; `fs.promises.rename` by default
+ *   (a test's fails it)
+ */
+function nodeReviewKitDisk(root, options = {}) {
+  const base = path.resolve(root);
+  const folderOf = (server) => {
+    if (typeof server !== "string" || !/^[0-9a-f]{16}$/u.test(server)) {
+      throw new Error("Not a server's copy of the review kit.");
+    }
+    return path.join(base, server);
+  };
+  const inside = (folder, relative) => {
+    const parts = String(relative).split("/");
+    if (
+      /[\\:\0]/u.test(String(relative)) ||
+      parts.some((part) => part === "" || part === "." || part === "..")
+    ) {
+      throw new Error(`${relative}: not a path of the kit`);
+    }
+    const target = path.resolve(folder, ...parts);
+    const within = path.relative(folder, target);
+    if (within === "" || within.startsWith("..") || path.isAbsolute(within)) {
+      throw new Error(`${relative}: not a path of the kit`);
+    }
+    return target;
+  };
+  return {
+    async read(server, relative) {
+      try {
+        return new Uint8Array(await fs.promises.readFile(inside(folderOf(server), relative)));
+      } catch (error) {
+        if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return undefined;
+        throw error;
+      }
+    },
+    async replace(server, files) {
+      const folder = folderOf(server);
+      const staged = path.join(base, `.${server}-${crypto.randomUUID()}`);
+      const old = `${staged}.old`;
+      try {
+        await fs.promises.mkdir(staged, { recursive: true });
+        for (const [relative, bytes] of files) {
+          const target = inside(staged, relative);
+          await fs.promises.mkdir(path.dirname(target), { recursive: true });
+          await fs.promises.writeFile(target, bytes);
+        }
+        let moved = false;
+        try {
+          await fs.promises.rename(folder, old);
+          moved = true;
+        } catch (error) {
+          if (error?.code !== "ENOENT") throw error;
+        }
+        try {
+          await (options.rename ?? fs.promises.rename)(staged, folder);
+        } catch (error) {
+          if (moved) await fs.promises.rename(old, folder).catch(() => {});
+          throw error;
+        }
+        if (moved) await fs.promises.rm(old, { recursive: true, force: true }).catch(() => {});
+        // What a replace of this server cut short left, and nothing else.
+        const leftover = new RegExp(
+          `^\\.${server}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\\.old)?$`,
+          "u"
+        );
+        for (const name of await fs.promises.readdir(base).catch(() => [])) {
+          if (leftover.test(name)) {
+            await fs.promises
+              .rm(path.join(base, name), { recursive: true, force: true })
+              .catch(() => {});
+          }
+        }
+      } catch (error) {
+        await fs.promises.rm(staged, { recursive: true, force: true }).catch(() => {});
+        throw error;
+      }
+    },
+  };
+}
+
 /** The client's code, built from the app's TypeScript; a test hands its own. */
 function builtShell() {
   return require("./agent/code-analysis-host.cjs");
@@ -661,6 +777,8 @@ function builtShell() {
  *   `removeStaleTemporaries` by default
  * @param options.log where a failure's whole text goes that a page is told in general words;
  *   the console by default
+ * @param options.reviewKit where the review kit's copies are kept (`ReviewKitDisk`);
+ *   `nodeReviewKitDisk` under `userData` by default
  */
 function register(ipcMain, fromApp, app, options = {}) {
   const electron = () => require("electron");
@@ -696,6 +814,7 @@ function register(ipcMain, fromApp, app, options = {}) {
     network,
     codec: nodeStoreCodec(),
     log,
+    reviewKit: options.reviewKit ?? nodeReviewKitDisk(paths.reviewKitRoot),
   });
 
   /** The pages told what the client is doing. */
@@ -771,5 +890,7 @@ module.exports = {
   realClock,
   removeStaleTemporaries,
   nodeStoreCodec,
+  nodeReviewKitDisk,
+  reviewKitMachineName,
   TEMPORARY,
 };

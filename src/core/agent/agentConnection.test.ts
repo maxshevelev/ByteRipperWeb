@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { AgentArguments, AgentSchema } from "@/core/agent/agentArguments";
 import { AgentConnection } from "@/core/agent/agentConnection";
+import type { AgentContent } from "@/core/agent/agentContent";
 import { type AgentCallRecord, type AgentLimits, AgentServer } from "@/core/agent/agentServer";
-import { type AgentTool, agentTool, jsonAnswer, textAnswer } from "@/core/agent/agentTool";
+import {
+  type AgentTool,
+  AgentToolError,
+  agentTool,
+  type CancelSignal,
+  jsonAnswer,
+  textAnswer,
+} from "@/core/agent/agentTool";
 import { isObject, type Json, jsonText, member, parseJson } from "@/core/agent/json";
 import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 
@@ -60,9 +68,19 @@ const echo: AgentTool = agentTool({
   run: async (call) => jsonAnswer({ said: call.arguments.string("text") }),
 });
 
-function connection(tools: AgentTool[] = [echo], limits: Partial<AgentLimits> = {}) {
+function connection(
+  tools: AgentTool[] = [echo],
+  limits: Partial<AgentLimits> = {},
+  content?: AgentContent
+) {
   const wire = new Wire();
-  const server = new AgentServer({ info, instructions: "Ask about the dump.", tools, limits });
+  const server = new AgentServer({
+    info,
+    instructions: "Ask about the dump.",
+    tools,
+    limits,
+    content,
+  });
   return {
     connection: new AgentConnection(server, wire.send, wire.record, undefined, wire.callStarted, {
       number: 7,
@@ -453,6 +471,224 @@ describe("calls that take time", () => {
     expect(new Set(wire.messages.map((one) => jsonText(member(one, "id"))))).toEqual(
       new Set(["1", '"1"'])
     );
+  });
+});
+
+/**
+ * One prompt with an argument and one resource.
+ *
+ * @upstream Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#Kit
+ */
+const kit: AgentContent = {
+  prompts: async () => [
+    {
+      name: "reviewer",
+      description: "Review a module.",
+      arguments: [{ name: "mac", description: "This Mac's name." }],
+    },
+  ],
+  prompt: async (name, args) => {
+    if (name !== "reviewer") throw new AgentToolError(`No prompt named ${name}.`);
+    return { text: `You review on ${args.mac ?? "this Mac"}.` };
+  },
+  resources: async () => [{ uri: "byteripper://kit/SKILL.md", name: "SKILL.md", size: 7 }],
+  resource: async (uri) => {
+    if (uri !== "byteripper://kit/SKILL.md") throw new AgentToolError(`No resource ${uri}.`);
+    return { uri, text: "# Rules" };
+  },
+};
+
+const byId = (wire: Wire): Map<Json, Json> =>
+  new Map(wire.messages.map((message) => [member(message, "id") ?? null, message]));
+
+describe("prompts and resources", () => {
+  // @upstream Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testALegacyClientIsToldOfPromptsAndResourcesAndReadsThem
+  it("tells a legacy client of them, and it reads them", async () => {
+    const { connection: c, wire } = connection([echo], {}, kit);
+    await send(
+      c,
+      '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"claude-code","version":"2"}}}',
+      '{"jsonrpc":"2.0","id":1,"method":"prompts/list","params":{}}',
+      '{"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"reviewer","arguments":{"mac":"Bench"}}}',
+      '{"jsonrpc":"2.0","id":3,"method":"resources/list","params":{}}',
+      '{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"byteripper://kit/SKILL.md"}}',
+      '{"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":"coder"}}',
+      '{"jsonrpc":"2.0","id":6,"method":"resources/read","params":{}}'
+    );
+    const answers = byId(wire);
+    expect(member(result(answers.get(0)), "capabilities")).toEqual({
+      tools: { listChanged: true },
+      prompts: { listChanged: true },
+      resources: { subscribe: false, listChanged: true },
+    });
+    expect(member(result(answers.get(1)), "prompts")).toEqual([
+      {
+        name: "reviewer",
+        description: "Review a module.",
+        arguments: [{ name: "mac", description: "This Mac's name.", required: false }],
+      },
+    ]);
+    expect(member(result(answers.get(2)), "messages")).toEqual([
+      { role: "user", content: { type: "text", text: "You review on Bench." } },
+    ]);
+    expect(member(result(answers.get(3)), "resources")).toEqual([
+      { uri: "byteripper://kit/SKILL.md", name: "SKILL.md", mimeType: "text/markdown", size: 7 },
+    ]);
+    expect(member(result(answers.get(4)), "contents")).toEqual([
+      { uri: "byteripper://kit/SKILL.md", mimeType: "text/markdown", text: "# Rules" },
+    ]);
+    expect(member(result(answers.get(1)), "ttlMs"), "a legacy list carries no cache hint").toBe(
+      undefined
+    );
+    expect(member(errorOf(answers.get(5)), "code")).toBe(-32602);
+    expect(member(errorOf(answers.get(5)), "message")).toBe("No prompt named coder.");
+    expect(member(errorOf(answers.get(6)), "code")).toBe(-32602);
+  });
+
+  // @upstream Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAModernClientDiscoversPromptsAndResourcesAndMayKeepTheLists
+  it("lets a modern client discover them and keep the lists", async () => {
+    const { connection: c, wire } = connection([echo], {}, kit);
+    await send(
+      c,
+      `{"jsonrpc":"2.0","id":"d","method":"server/discover","params":{${modernMeta}}}`,
+      `{"jsonrpc":"2.0","id":"p","method":"prompts/list","params":{${modernMeta}}}`,
+      `{"jsonrpc":"2.0","id":"g","method":"prompts/get","params":{"name":"reviewer",${modernMeta}}}`
+    );
+    const answers = byId(wire);
+    expect(member(result(answers.get("d")), "capabilities")).toEqual({
+      tools: { listChanged: true },
+      prompts: { listChanged: true },
+      resources: { listChanged: true },
+    });
+    expect(member(result(answers.get("p")), "ttlMs")).toBe(300_000);
+    expect(member(result(answers.get("p")), "resultType")).toBe("complete");
+    expect(member(result(answers.get("g")), "ttlMs"), "a prompt's text is not a list").toBe(
+      undefined
+    );
+    const messages = member(result(answers.get("g")), "messages");
+    const first = Array.isArray(messages) ? messages[0] : undefined;
+    expect(member(member(first, "content"), "text")).toBe("You review on this Mac.");
+  });
+
+  // @upstream Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAServerWithoutContentHasNoPromptsAndNoResources
+  it("are not there on a server without content", async () => {
+    const { connection: c, wire } = connection();
+    await send(
+      c,
+      '{"jsonrpc":"2.0","id":1,"method":"prompts/list","params":{}}',
+      '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"x"}}'
+    );
+    expect(wire.messages.map((message) => member(errorOf(message), "code"))).toEqual([
+      -32601, -32601,
+    ]);
+  });
+
+  // A server without content declares neither: a client that knows neither sees what it saw.
+  // @web-only upstream's handshake tests check the tools alone
+  it("leave the handshake of a server without content as it was", async () => {
+    const { connection: c, wire } = connection();
+    await send(
+      c,
+      '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}',
+      `{"jsonrpc":"2.0","id":"d","method":"server/discover","params":{${modernMeta}}}`
+    );
+    const answers = byId(wire);
+    expect(member(result(answers.get(0)), "capabilities")).toEqual({
+      tools: { listChanged: true },
+    });
+    expect(member(result(answers.get("d")), "capabilities")).toEqual({
+      tools: { listChanged: true },
+    });
+  });
+
+  // The analysis server's kit is read under the request: a client's cancel ends the read, and
+  // nothing is answered; the client's going ends it too.
+  // @web-only upstream's read of its kit is local, and runs to its end
+  it("end a read when the request is cancelled or the client goes", async () => {
+    const signals: CancelSignal[] = [];
+    const started = new Gate();
+    const gate = new Gate();
+    const slow: AgentContent = {
+      ...kit,
+      resource: async (uri, signal) => {
+        if (signal !== undefined) signals.push(signal);
+        started.release();
+        await gate.wait();
+        return { uri, text: "late" };
+      },
+    };
+    const { connection: c, wire } = connection([echo], {}, slow);
+    c.receive(
+      encodeUtf8(
+        '{"jsonrpc":"2.0","id":"r","method":"resources/read","params":{"uri":"byteripper://kit/SKILL.md"}}\n'
+      )
+    );
+    await started.wait();
+    expect(c.isRunning).toBe(true);
+    c.receive(
+      encodeUtf8(
+        '{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"r","reason":"user"}}\n'
+      )
+    );
+    expect(signals[0]?.aborted).toBe(true);
+    gate.release();
+    await c.waitUntilIdle();
+    expect(wire.messages).toEqual([]);
+
+    const other = connection([echo], {}, slow);
+    other.connection.receive(
+      encodeUtf8(
+        '{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"byteripper://kit/SKILL.md"}}\n'
+      )
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    other.connection.close();
+    expect(signals[1]?.aborted).toBe(true);
+    await other.connection.waitUntilIdle();
+    expect(other.wire.messages).toEqual([]);
+  });
+
+  // What goes to the model is the analysis server's text: held to the answer bound, as a tool's
+  // answer is, and the client told why.
+  // @web-only upstream's kit is not bounded
+  it("hold an answer to the bound", async () => {
+    const large: AgentContent = {
+      ...kit,
+      resource: async (uri) => ({ uri, text: "x".repeat(2000) }),
+    };
+    const { connection: c, wire } = connection([echo], { maxAnswerBytes: 1024 }, large);
+    await send(
+      c,
+      '{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"byteripper://kit/SKILL.md"}}',
+      '{"jsonrpc":"2.0","id":2,"method":"prompts/list"}'
+    );
+    const answers = byId(wire);
+    expect(member(errorOf(answers.get(1)), "code")).toBe(-32602);
+    expect(String(member(errorOf(answers.get(1)), "message"))).toMatch(
+      /^The answer is \d+ bytes, over the 1024-byte bound, and was not sent\.$/u
+    );
+    expect(Array.isArray(member(result(answers.get(2)), "prompts"))).toBe(true);
+  });
+
+  // The arguments of a prompt are strings, in an object; a template list is empty.
+  // @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.answer
+  it("refuse arguments that are not strings, and list no templates", async () => {
+    const { connection: c, wire } = connection([echo], {}, kit);
+    await send(
+      c,
+      '{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":"reviewer","arguments":{"mac":1}}}',
+      '{"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"reviewer","arguments":[]}}',
+      '{"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{}}',
+      '{"jsonrpc":"2.0","id":4,"method":"resources/templates/list"}',
+      '{"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":"reviewer","arguments":null}}'
+    );
+    const answers = byId(wire);
+    expect(member(errorOf(answers.get(1)), "message")).toBe("the prompt's arguments are strings");
+    expect(member(errorOf(answers.get(2)), "message")).toBe("arguments must be an object");
+    expect(member(errorOf(answers.get(3)), "message")).toBe("name is required");
+    expect(member(result(answers.get(4)), "resourceTemplates")).toEqual([]);
+    expect(member(result(answers.get(5)), "messages")).toBeDefined();
   });
 });
 

@@ -322,7 +322,7 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     the main process alone. The calls whose bodies are the request types of the
     tools that build them (`library`, `reportIssue`, `addGuid`, `tickets`,
     `typeProposals`, `typeLibrary`), the catalogue's origin with a create and
-    `CompositionsSent` come with those tools (10g–10j); the kit's cache with 10k.
+    `CompositionsSent` come with those tools (10g–10j); the kit's source and cache with 10k (`kitSource`, `ReviewKitCache`).
   - **The token** stays in the main process, kept by `safeStorage`, and leaves
     it in the `Authorization` header of a request to the server's own address
     alone. The address and the token are changed and read as one
@@ -383,8 +383,8 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   - **`live`.** A page asks `ghidraLive` (and `cancel` for a call the agent
     withdrew); `code_query` answers `live` and `unpublished_writes` from it, and
     leaves both out when it cannot be known.
-  - The machine's name goes nowhere in this step: upstream sends it with the
-    review kit's prompt (10k).
+  - The machine's name goes nowhere in this step: upstream puts it in the
+    review kit's prompt (10k, where it is the host name up to its first dot).
 - [x] **10f** — the agent service runs tools of its own in the main process
   (`shellService`'s `own`, `serviceTools`, `serviceTool` in
   `src/core/agent/agentHost.ts`; the code-analysis client hands them over as
@@ -649,7 +649,67 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     (`documentName`). Upstream sends the label, `folder/name` for one of two like-named
     files. A UI name with half a surrogate pair reads as U+FFFD, as Swift's
     decoding does, and the walk takes two spellings of one name as one name.
-- [ ] **10k** — the review kit as prompts and resources.
+- [x] **10k** — the review kit as prompts and resources, done 2026-12-25 at
+  upstream `9c562c5b`. The roles and rules the analysis server serves
+  (`ReviewKit`) are the agent service's prompts and resources: the lead's role
+  `review` a prompt, every file of the kit a resource at
+  `byteripper://kit/<path>`, `{{mac}}` filled with this computer's name.
+  - **The protocol.** `src/core/agent/agentContent.ts` (`AgentContent` and its
+    listings, upstream's `AgentContent.swift`); `AgentServer.content`;
+    `AgentConnection` answers `prompts/list`, `prompts/get`, `resources/list`,
+    `resources/read` and `resources/templates/list` (empty), and declares
+    `prompts` and `resources` in both generations' capabilities, only when the
+    server has content: a service without it is what it was, `methodNotFound`
+    for each. A list carries the modern cache hint, a prompt's text and a
+    resource's do not. Unlike upstream's, a read runs under the request's
+    signal: the client's `notifications/cancelled`, its going and the app's quit
+    end a read of the server under way, unanswered; an answer is held to the
+    answer bound as a tool's is; a request made once the app is quitting is
+    refused as a call is.
+  - **The relay** stands in for the three lists, as upstream's does
+    (`RelayStandIn.Lists.all`): declared, answered empty while the app is away,
+    and three `list_changed` notices when it comes.
+  - **The kit.** `src/core/codeAnalysis/reviewKit.ts`: `ReviewKit`,
+    `ReviewKitCache`, `ReviewKitContent` at upstream's code — fetched at most once
+    a minute from `kit` and `kit/<path>` (20 s, `ghidra.use`), a file read again
+    only when its digest changed, each file and the whole checked against the
+    manifest (a digest, UTF-8, the manifest the files make), any path but a
+    relative Markdown path refused before anything is read. A fetch that fails
+    keeps the copy, and the copy is offered while the server is away; nothing is
+    offered, and nothing is an error, while no server is named, the server has no
+    kit, or the token has not the right and nothing was kept. Upstream keeps the
+    copy when the token is removed or refused, and so does this. As upstream's
+    reentrant actor, a question asked while a fetch waits is given the copy there
+    is, and waits only when there is none. The copy given is always that of the
+    server named when the answer is given: after a fetch the server is asked for
+    again. A change of the address or the token, and a read it broke off, let the
+    next question fetch at once (`forget`), where upstream's Settings page fetches
+    by `current(force: true)` (10l). The roles' description says "this PC's" for
+    upstream's "this Mac's"; the server's files are served as they are.
+  - **On disk** under `userData/Review Kit/<digest>`, one folder per server: the
+    first 16 hex digits of the SHA-256 of the server's address without its user
+    and password (`CurrentGhidraBackend.kitSource`), so two servers' kits are
+    never mixed; upstream keeps one folder. A copy is replaced whole — written
+    aside, moved into place (`nodeReviewKitDisk`), the old copy moved back when
+    that fails, and what a replace cut short left of the server taken away by its
+    next one — and read only when whole; no
+    path of it reaches out of its folder (`..`, absolute, a backslash, a drive, a
+    Windows device's name, checked by the cache and again by the disk). It holds
+    the kit's files and its manifest: no token, no address.
+  - **The name** the roles sign with is made in one function of the main process,
+    `reviewKitMachineName` in `desktop/codeAnalysis.cjs`: the host name up to its
+    first dot (`bench-7` of `bench-7.local` or `bench-7.corp.example`), an
+    address (`192.168.1.5`) whole, where
+    upstream's is the name the person gave the Mac
+    (`Host.current().localizedName`). It goes into the kit's text alone — no log,
+    no statistics, no page, no request's header or address. That the name goes
+    into the kit's text, and so through the agent to the analysis server, as in
+    ByteRipper, is the owner's decision of 2026-12-25.
+  - Tests: `reviewKit.test.ts` (upstream's `ReviewKitTests` but the two that read
+    the server's skills folder), `agentConnection.test.ts` (upstream's three
+    content tests), `relayStandIn.test.cjs` and `relay.test.cjs` (the three lists),
+    and `desktop/test/reviewKit.test.cjs` through the real endpoint and relay
+    against a loopback server.
 - [ ] **10l** — Settings ▸ Code Analysis's review agents' block, and the help's
   "A review by an agent".
 
