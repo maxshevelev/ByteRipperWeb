@@ -14,6 +14,8 @@ const CASCADE = 26;
 const WRITE_DELAY_MS = 500;
 /** How long a page is given to write its last snapshot and answer whether it asks. */
 const QUERY_TIMEOUT_MS = 5000;
+/** How long the pages have between them to go, at a quit and at a project's switch. */
+const PAGES_GO_MS = 1000;
 /** How many times in a row a page asking its person something may not answer before it has hung. */
 const MISSED_CALLS = 2;
 /**
@@ -236,6 +238,8 @@ function register({
   const pageGone = new WeakSet();
   /** What waits for a window to close or for its page's process to go. */
   const goneWaiters = new WeakMap();
+  /** What waits for each window's page to be loaded (`whenLoaded`). */
+  const loadWaiters = new WeakMap();
   /**
    * The ids of the session's tabs closed while they carried something: their records stay, with
    * nothing open and what they carried, and the next launch opens a tab for each.
@@ -253,6 +257,8 @@ function register({
   let leaving = false;
   /** Set while every window is closed for others: a project opened or closed. */
   let switching = false;
+  /** What was asked for from outside while the windows were being replaced (`outside`). */
+  const heldBack = [];
   let pendingWrite;
   let pendingProjectWrite;
 
@@ -440,9 +446,9 @@ function register({
   }
 
   /** As `call`, but a page that does not answer in time is taken as having nothing to say. */
-  function callBriefly(window, name) {
+  function callBriefly(window, name, ...args) {
     const late = new Promise((resolve) => setTimeout(() => resolve(undefined), queryTimeoutMs));
-    return Promise.race([call(window, name), late]);
+    return Promise.race([call(window, name, ...args), late]);
   }
 
   /**
@@ -722,6 +728,47 @@ function register({
     return window;
   }
 
+  /**
+   * `run`, a window or a tab asked for from outside — a command, a page, the system. While every
+   * window is closed for a project's, it waits for the project's windows: made at once it would
+   * stand among them unknown to the project, and a file given to a window that is going would go
+   * with it. Once the app is leaving it does nothing: a window made then would keep it open.
+   *
+   * @web-only upstream closes its windows in one go, with nothing let in between
+   */
+  function outside(run) {
+    if (leaving) return undefined;
+    if (!switching) return run();
+    heldBack.push(run);
+    return undefined;
+  }
+
+  /** What waited for the switch, now that it is over or has failed: each by itself. */
+  function runHeldBack() {
+    for (const run of heldBack.splice(0)) {
+      try {
+        run();
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+
+  /**
+   * A tab for what a page handed over, beside `page`, in front — or, `page` gone in a switch
+   * meanwhile, nothing: the pane or the files it offered went with it. Paths are the system's.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openInNewTab
+   */
+  function openHanded(handover, page) {
+    if (page !== undefined && page.isDestroyed()) {
+      if (handover.kind !== "paths") return;
+      page = front();
+    }
+    const made = makeWindow({ handover }, page);
+    if (page !== undefined) made.focus();
+  }
+
   /** The window's page says whether it carries what its restore could not open. */
   function setCarries(window, on) {
     carries.set(window, on === true);
@@ -750,7 +797,30 @@ function register({
       pageGone.add(window);
       wakeGone(window);
     });
-    window.webContents.on?.("did-finish-load", () => pageGone.delete(window));
+    window.webContents.on?.("did-finish-load", () => {
+      pageGone.delete(window);
+      for (const resolve of loadWaiters.get(window) ?? []) resolve();
+      loadWaiters.delete(window);
+    });
+  }
+
+  /** Settles when the page in `window` has next been loaded. */
+  function whenLoaded(window) {
+    return new Promise((resolve) => {
+      if (window.isDestroyed()) return;
+      loadWaiters.set(window, [...(loadWaiters.get(window) ?? []), resolve]);
+    });
+  }
+
+  /**
+   * Settles when the page in `window` has been loaded again, what it was asked gone with the page
+   * before it. The load of one still loading now is not that: it is asked once it is there.
+   */
+  async function whenLoadedAgain(window) {
+    if (!window.isDestroyed() && window.webContents.isLoadingMainFrame?.() === true) {
+      await whenLoaded(window);
+    }
+    await whenLoaded(window);
   }
 
   /** `window` closed, or its page's process went: what waits for it, or for a restore, is told. */
@@ -791,11 +861,12 @@ function register({
   /**
    * One of the page's questions, put to the person in it: `{ value }`, what the page answered, or
    * nothing in it when there is no answer to come — the window has closed, its page's process has
-   * gone, or the page has hung — or `{ cancelled: true }` once `cancelled` settles. No time limit
-   * on the person, who may think as long as they like: the page itself is asked meanwhile whether
-   * it is there, and one that misses `MISSED_CALLS` in a row is taken as hung, so what waits for
-   * the answer is never held for good. A page whose answer is no longer waited for is told so, and
-   * its walk ends: its questions come down, and it closes nothing for a command that is over.
+   * gone, the page was loaded again, or it has hung — or `{ cancelled: true }` once `cancelled`
+   * settles. No time limit on the person, who may think as long as they like: the page itself is
+   * asked meanwhile whether it is there, and one that misses `MISSED_CALLS` in a row is taken as
+   * hung, so what waits for the answer is never held for good. A page whose answer is no longer
+   * waited for is told so, and its walk ends: its questions come down, and it closes nothing for a
+   * command that is over.
    */
   async function putToPerson(window, name, args, cancelled = undefined) {
     let over = false;
@@ -815,6 +886,7 @@ function register({
           return { value };
         }),
         whenGone(window).then(() => ({})),
+        whenLoadedAgain(window).then(() => ({})),
         hung(),
         ...(cancelled === undefined ? [] : [cancelled.then(() => ({ cancelled: true }))]),
       ]);
@@ -862,7 +934,7 @@ function register({
    * waits for the one running (`quit`).
    */
   async function alone(work, busy) {
-    if (projectWork !== undefined) return busy;
+    if (projectWork !== undefined || leaving) return busy;
     workCancelled = false;
     const running = work();
     projectWork = running.catch(() => undefined);
@@ -1079,11 +1151,57 @@ function register({
     clearTimeout(late);
     if (window.isDestroyed()) return true;
     if (said.gone === true) silent.add(window);
-    else if (!(said.count > 0)) return undefined;
+    else if (!(said.count > 0)) {
+      await leaves(window);
+      return undefined;
+    }
     window.show();
     const agreed = await confirmClose(window, false);
-    if (!agreed) onStayed?.();
+    if (agreed) await leaves(window);
+    else onStayed?.();
     return agreed;
+  }
+
+  /**
+   * The page in `window` told that it goes: it records nothing any more, and what it was recording
+   * is through. A record written on its way out would come after the one that forgets it, or that
+   * leaves in it only what it carries. A page known not to answer is not waited for.
+   *
+   * @web-only a tab here writes a record of its own, where upstream's next snapshot leaves it out
+   */
+  async function leaves(window) {
+    if (silent.has(window) || pageGone.has(window)) return;
+    await callBriefly(window, "leaves", true);
+  }
+
+  /** Its own `beforeunload` kept `window` after all: it records as before. */
+  function stays(window) {
+    if (window !== undefined && !window.isDestroyed()) void call(window, "leaves", false);
+  }
+
+  /**
+   * Every one of `tabs` gone, each page told so first: what it holds back until it goes — the
+   * functions seen last, the counts of the agent's calls — is written. `PAGES_GO_MS` for all of
+   * them and no more; one that hangs goes without.
+   *
+   * @upstream-differs upstream's windows go with the process, whose own quit writes what they held
+   */
+  async function letGo(tabs) {
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = setTimeout(resolve, PAGES_GO_MS);
+    });
+    await Promise.race([
+      Promise.allSettled(
+        tabs.map(async (tab) => {
+          await leaves(tab);
+          await tab.leave?.();
+        })
+      ),
+      late,
+    ]);
+    clearTimeout(timer);
+    for (const tab of tabs) if (!tab.isDestroyed()) tab.destroy();
   }
 
   /**
@@ -1130,15 +1248,17 @@ function register({
     }
     if (!agreed) return;
     leaving = true;
-    for (const window of [...live(), ...own.values()]) {
-      if (!window.isDestroyed()) window.destroy();
-    }
+    await letGo([...live(), ...own.values()]);
+    // Whatever stands all the same goes too: one window left would keep the app open, and Exit
+    // does nothing any more.
+    for (const one of [...live(), ...own.values()]) if (!one.isDestroyed()) one.destroy();
     app.quit();
   }
 
   // ⌘Q from a Mac's application menu, and the system's own quit: the same walk as Exit.
   app.on("before-quit", (event) => {
-    if (leaving || tabsWithPanels().length === 0) return;
+    // Between a switch's windows there may be none: the quit waits for the project's (`quit`).
+    if (leaving || (!switching && tabsWithPanels().length === 0)) return;
     event.preventDefault();
     void quit();
   });
@@ -1152,23 +1272,30 @@ function register({
 
   /**
    * Every window closed — what each holds is written or answered for already — and `windows`
-   * opened in their place, the front one made last and focused.
+   * opened in their place, the front one made last and focused. What is asked for from outside
+   * meanwhile, and the files no page has taken yet, wait for them (`outside`).
    *
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.closeEverythingKept
    */
-  function replaceWindows(windows) {
+  async function replaceWindows(windows) {
     switching = true;
-    for (const window of live()) window.destroy();
     // The app's tabs go with the session they were part of; the project's own come back with it.
     // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.closeEverythingKept
-    for (const tab of ownTabs()) tab.destroy();
-    order.length = 0;
-    projectTabs = new WeakMap();
-    projectKeys = new WeakMap();
-    const shown = makeAll(windows.length === 0 ? [{}] : windows);
-    switching = false;
-    (shown ?? front())?.focus();
-    writeNow();
+    const tabs = [...live(), ...ownTabs()];
+    try {
+      if (tabs.length > 0) await letGo(tabs);
+      projectTabs = new WeakMap();
+      projectKeys = new WeakMap();
+      const shown = makeAll(windows.length === 0 ? [{}] : windows);
+      switching = false;
+      (shown ?? front())?.focus();
+      writeNow();
+    } finally {
+      switching = false;
+      const untaken = tabs.flatMap((tab) => handed.get(tab) ?? []);
+      heldBack.unshift(...untaken.map(({ paths }) => () => handFiles(paths)));
+      runHeldBack();
+    }
   }
 
   /**
@@ -1263,13 +1390,13 @@ function register({
   }
 
   /** The windows a project holds, opened in place of every window open now. */
-  function openProjectWindows(folder, windows) {
+  async function openProjectWindows(folder, windows) {
     project = folder;
     // What the session or the project left carried goes with it, as upstream's `switchTo` lets
     // its carry go; a project's own come back as its windows.
     carried.clear();
     projectCarried.clear();
-    replaceWindows(
+    await replaceWindows(
       windows.map((one) =>
         typeof one.own === "string"
           ? ownRestored(one)
@@ -1366,7 +1493,7 @@ function register({
     const left = await leaveCurrent(issuer, suggestedName);
     if (left !== true) return left === false ? {} : left;
     projects.recent.record(folder);
-    openProjectWindows(folder, windows);
+    await openProjectWindows(folder, windows);
     return {};
   }
 
@@ -1530,7 +1657,7 @@ function register({
     if (!(await closeKept())) return;
     project = undefined;
     projectCarried.clear();
-    replaceWindows([]);
+    await replaceWindows([]);
   }
 
   /** What the window's page restores from the project, once. */
@@ -1586,7 +1713,8 @@ function register({
     if (typeof saved?.project === "string") {
       const windows = projects.read(saved.project);
       if (windows !== undefined) {
-        openProjectWindows(saved.project, windows);
+        // None is open yet to go first: they are made here and now.
+        void openProjectWindows(saved.project, windows);
         return;
       }
     }
@@ -1671,6 +1799,8 @@ function register({
 
   /** What was handed to `window`, taken by its page once it is up. */
   function takeHanded(window) {
+    // It is going, and would open them only to close: they are for the window that comes.
+    if (switching || leaving) return [];
     const list = handed.get(window) ?? [];
     handed.delete(window);
     return list;
@@ -1688,11 +1818,20 @@ function register({
     window.focus();
   }
 
+  /** A Mac's Dock icon clicked: a window, where there is none. */
+  function reopen() {
+    if (live().length === 0) makeWindow();
+  }
+
   return {
-    makeWindow,
-    makeTab,
+    // What comes from outside (`outside`); the launch and a switch make theirs by themselves.
+    makeWindow: (restored, beside) => outside(() => makeWindow(restored, beside)),
+    // The tab it was asked beside may have gone in a switch: beside the project's in front, then.
+    makeTab: (beside) => outside(() => makeTab(beside?.isDestroyed() ? front() : beside)),
+    openHanded: (handover, page) => outside(() => openHanded(handover, page)),
     launch,
-    handFiles,
+    handFiles: (paths) => outside(() => handFiles(paths)),
+    reopen: () => outside(reopen),
     takeHanded,
     hold,
     setCarries,
@@ -1701,10 +1840,11 @@ function register({
     setMenu,
     quit,
     mayClose,
-    bringForward,
+    bringForward: () => outside(bringForward),
     openProject,
     saveAsProject,
     closeProject,
+    stays,
     projectBeingLeft: () => projectLeft,
     projectWindow,
     projectRecorded,
@@ -1713,7 +1853,7 @@ function register({
     currentProject: () => project,
     windows: live,
     structure,
-    openOwn,
+    openOwn: (...asked) => outside(() => openOwn(...asked)),
     ownKindOf,
     setOwnState,
     ownSizeOf,

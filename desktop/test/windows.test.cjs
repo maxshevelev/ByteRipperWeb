@@ -139,6 +139,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
         // The page's own events: its process going, its loading again.
         page: new EventEmitter(),
         webContents: {
+          isLoading: () => true,
           on: (name, listener) => window.page.on(name, listener),
           send: (channel, message) => window.sent.push([channel, message]),
           executeJavaScript: async (code) => {
@@ -181,7 +182,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
     },
   };
   const windows = register(deps);
-  return { app, made, asked, askedByShell, written, framesWritten, windows, stayed: () => stayedHeard };
+  return { app, deps, made, asked, askedByShell, written, framesWritten, windows, stayed: () => stayedHeard };
 }
 
 const settle = async () => {
@@ -344,7 +345,7 @@ test("the person may think as long as they like while the page is there", async 
 });
 
 test("a page that hangs or goes under its question ends in the shell's own", async () => {
-  for (const fails of ["hangs", "goes"]) {
+  for (const fails of ["hangs", "goes", "is loaded again"]) {
     const { app, made, askedByShell, windows } = harness();
     windows.makeWindow();
     made[0].asks = true;
@@ -353,16 +354,53 @@ test("a page that hangs or goes under its question ends in the shell's own", asy
     const quitting = windows.quit();
     await settle();
     if (fails === "hangs") made[0].hangs = true;
+    else if (fails === "is loaded again") made[0].page.emit("did-finish-load");
     else made[0].page.emit("render-process-gone");
     await quitting;
     assert.deepEqual(askedByShell, [made[0]], fails);
     assert.equal(
       made[0].calls.some(([name]) => name === "stopConfirming"),
-      fails === "hangs",
+      fails !== "goes",
       "a page that comes round finds nobody waiting; one that has gone is not called"
     );
     assert.equal(app.quitCalled, 0, "and staying is the person's to choose");
   }
+});
+
+test("a page asked while it loads is waited for, its load no end to the question", async () => {
+  const { app, made, askedByShell, windows } = harness();
+  windows.makeWindow();
+  made[0].asks = true;
+  let loading = true;
+  made[0].webContents.isLoadingMainFrame = () => loading;
+  let answer;
+  made[0].thinks = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const quitting = windows.quit();
+  await settle();
+  loading = false;
+  made[0].page.emit("did-finish-load");
+  await settle();
+  assert.deepEqual(askedByShell, []);
+  answer();
+  await quitting;
+  assert.equal(app.quitCalled, 1);
+});
+
+test("a page asked while it loads, and loaded again after, ends in the shell's own question", async () => {
+  const { made, askedByShell, windows } = harness();
+  windows.makeWindow();
+  made[0].asks = true;
+  made[0].webContents.isLoadingMainFrame = () => true;
+  made[0].thinks = new Promise(() => undefined);
+  const quitting = windows.quit();
+  await settle();
+  made[0].page.emit("did-finish-load");
+  await settle();
+  made[0].page.emit("did-finish-load");
+  await quitting;
+  assert.deepEqual(askedByShell, [made[0]]);
 });
 
 test("a window that closes under its question has nothing left to ask", async () => {
@@ -420,6 +458,173 @@ test("a tab's own close asks in its page about everything it holds", async () =>
       ["confirmClose", false],
     ]
   );
+});
+
+test("a tab that closes records nothing more; one its beforeunload kept records again", async () => {
+  const { made, windows } = harness();
+  for (let i = 0; i < 4; i++) windows.makeWindow();
+  const told = (window) => window.calls.filter(([name]) => name === "leaves");
+  await windows.mayClose(made[0]);
+  assert.deepEqual(made[0].calls.at(-1), ["leaves", true], "with nothing to ask about, too");
+  made[1].unsaved = 1;
+  await windows.mayClose(made[1]);
+  assert.deepEqual(made[1].calls.at(-1), ["leaves", true], "once it has agreed");
+  made[2].unsaved = 1;
+  made[2].leaves = false;
+  await windows.mayClose(made[2]);
+  assert.deepEqual(told(made[2]), [], "a tab that stays is told nothing");
+  made[3].hangs = true;
+  await windows.mayClose(made[3]);
+  assert.deepEqual(told(made[3]), [], "one that hangs is not waited for a second time");
+  windows.stays(made[0]);
+  assert.deepEqual(made[0].calls.at(-1), ["leaves", false]);
+});
+
+test("a quit lets each page hear that it goes, and one that never does not hold it", async () => {
+  const { app, made, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  const left = [];
+  made[0].leave = async () => {
+    left.push(app.quitCalled);
+    made[0].destroy();
+  };
+  made[1].leave = () => new Promise(() => undefined);
+  await windows.quit();
+  assert.deepEqual(left, [0], "before the app goes");
+  assert.equal(made[1].isDestroyed(), true);
+  assert.equal(app.quitCalled, 1);
+});
+
+/** A project opened over one window, whose page is still going when `during` is done. */
+async function duringSwitch(during, { fails = false } = {}) {
+  const frame = { x: 10, y: 35, width: 900, height: 700 };
+  const folder = projectFolder([{ workspace: tab("one"), frame }]);
+  const held = harness({ toOpen: folder });
+  const { made, windows } = held;
+  windows.makeWindow();
+  const [old] = made;
+  let release;
+  old.leave = () => new Promise((resolve) => (release = resolve));
+  const opening = windows.openProject(old, undefined, "Project");
+  await settle();
+  assert.equal(typeof release, "function", "its page is going");
+  if (fails) {
+    const { getAllDisplays } = held.deps.screen;
+    held.deps.screen.getAllDisplays = () => {
+      held.deps.screen.getAllDisplays = getAllDisplays;
+      throw new Error("no displays");
+    };
+  }
+  await during(held, old);
+  release();
+  if (fails) await assert.rejects(opening);
+  else await opening;
+  await settle();
+  return { ...held, folder, old };
+}
+
+// The switch waits for its pages to go, about 30 ms: what the system or a page asks for meanwhile
+// is for the project's windows, not for one that is going, nor among them unknown to the project.
+test("a file from the Finder during a project's switch reaches the project's window", async () => {
+  const { made, windows, old } = await duringSwitch(({ windows }) => {
+    windows.handFiles(["/bench/late.bin"]);
+  });
+  assert.equal(made.length, 2);
+  assert.deepEqual(windows.takeHanded(old), []);
+  assert.deepEqual(windows.takeHanded(made[1]), [{ paths: ["/bench/late.bin"], atHand: false }]);
+});
+
+test("a file its window had not taken yet goes to the project's window with the switch", async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].webContents.isLoading = () => false;
+  windows.handFiles(["/bench/early.bin"]);
+  // Its page asks for them only once it is told to go: they are not opened there to be closed.
+  made[0].leave = async () => assert.deepEqual(windows.takeHanded(made[0]), []);
+  await windows.openProject(made[0], undefined, "Project");
+  assert.deepEqual(windows.takeHanded(made[1]), [{ paths: ["/bench/early.bin"], atHand: false }]);
+});
+
+test("a tab opened during a switch waits for the project's window, and is in the project's file", async () => {
+  const { made, windows, folder } = await duringSwitch(({ made, windows }, old) => {
+    assert.equal(windows.makeTab(old), undefined);
+    assert.equal(made.length, 1, "none made among the windows that go");
+  });
+  assert.equal(made.length, 3);
+  assert.equal(made[2].tabFrame, made[1].tabFrame, "beside the project's");
+  windows.hold(made[1], "w-one", true);
+  windows.hold(made[2], "w-late", true);
+  assert.equal(windows.projectRecorded(made[2], tab("late"), folder), undefined);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  assert.deepEqual(
+    projects.read(folder).map((one) => one.id).sort(),
+    ["w-late", "w-one"]
+  );
+});
+
+test("the other ways in wait for a switch too, each once and in its order", async () => {
+  const { made, windows } = await duringSwitch(({ made, windows }, old) => {
+    windows.openOwn("analysisServer", undefined, true, old);
+    windows.openHanded({ kind: "paths", from: "w", paths: ["/bench/a.bin"] }, old);
+    // A pane of a window that is going went with it: no tab waits for it.
+    windows.openHanded({ kind: "pane", from: "w", slot: "a", copy: false }, old);
+    windows.makeWindow();
+    windows.reopen();
+    windows.bringForward();
+    assert.equal(made.length, 1);
+  });
+  assert.deepEqual(
+    made.slice(2).map((one) => one.launch.own ?? one.launch.handover?.kind ?? "empty"),
+    ["analysisServer", "paths", "empty"]
+  );
+  assert.equal(made[3].tabFrame, made[1].tabFrame);
+  assert.equal(windows.windows().length, 3);
+});
+
+test("what waited for a switch that failed waits no longer", async () => {
+  const { windows } = await duringSwitch(({ windows }) => void windows.makeTab(), { fails: true });
+  assert.equal(windows.windows().length, 1);
+  windows.makeWindow();
+  assert.equal(windows.windows().length, 2, "nor does what comes after it");
+});
+
+test("the system's quit during a switch waits for the project's windows", async () => {
+  const prevented = [];
+  const { app } = await duringSwitch(({ app }, old) => {
+    old.destroy();
+    app.emit("before-quit", { preventDefault: () => prevented.push(true) });
+  });
+  await settle();
+  assert.equal(prevented.length, 1);
+  assert.equal(app.quitCalled, 1);
+});
+
+test("a window asked for while the app is leaving is not made, and none is left standing", async () => {
+  const { app, made, windows } = harness({ toOpen: projectFolder([{ workspace: tab("one") }]) });
+  windows.makeWindow();
+  let release;
+  made[0].leave = () => new Promise((resolve) => (release = resolve));
+  const quitting = windows.quit();
+  await settle();
+  assert.equal(typeof release, "function");
+  windows.makeWindow();
+  windows.makeTab(made[0]);
+  windows.handFiles(["/bench/late.bin"]);
+  windows.bringForward();
+  windows.reopen();
+  windows.openOwn("help");
+  assert.deepEqual(await windows.openProject(made[0], undefined, "Project"), {});
+  assert.equal(made.length, 1);
+  assert.equal(windows.currentProject(), undefined);
+  // One that comes up all the same, whatever made it, goes with the rest.
+  windows.launch();
+  assert.equal(windows.windows().length, 2);
+  release();
+  await quitting;
+  assert.equal(windows.windows().length, 0);
+  assert.equal(app.quitCalled, 1);
 });
 
 test("a tab whose page hangs or has gone closes by the shell's own question", async () => {

@@ -720,8 +720,24 @@ export function recordWorkspace(leaving = false): Promise<boolean> {
 /** The record being written now, which the next one waits for. */
 let recordingTurn: Promise<unknown> = Promise.resolve();
 
+/** The shell closes this tab: what is left of its record is the shell's to settle. */
+let going = false;
+
+/**
+ * The shell is closing this tab — or, with nothing, its own `beforeunload` kept it: nothing is
+ * recorded from now on, the page's own last word (`pagehide`) included, which would write the
+ * record anew after the shell had it forgotten or emptied. Settles once what was being recorded is
+ * through.
+ *
+ * @web-only a tab here writes a record of its own, where upstream's next snapshot leaves it out
+ */
+export async function leaveWorkspace(on: boolean): Promise<void> {
+  going = on;
+  await recordingTurn;
+}
+
 async function recordOnce(leaving: boolean): Promise<boolean> {
-  if (paused) return false;
+  if (paused || going) return false;
   const project = currentProject();
   // A project waiting for a click to reach its files is not written over with the empty tab; a
   // new project is given what waits.

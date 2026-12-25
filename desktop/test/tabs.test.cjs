@@ -120,9 +120,12 @@ function fakeElectron() {
         return;
       }
       if (options?.waitForBeforeUnload === true && this.asks) {
-        this.emit("will-prevent-unload");
-        return;
+        let leaves = false;
+        this.emit("will-prevent-unload", { preventDefault: () => (leaves = true) });
+        if (!leaves) return;
       }
+      // Told of as Electron tells it: a plain close says nothing to the page.
+      this.pagehide = options?.waitForBeforeUnload === true;
       this.destroyed = true;
       this.emit("destroyed");
     }
@@ -248,7 +251,10 @@ function setUp(more = {}) {
   const page = (frame, after) => {
     const view = new electron.WebContentsView();
     // The page's own handler, as main.cjs's: a page that asks hears the reader stay.
-    view.webContents.on("will-prevent-unload", () => frames.stayed(view.webContents));
+    view.webContents.on("will-prevent-unload", (event) => {
+      if (frames.agreed(view.webContents)) event.preventDefault();
+      else frames.stayed(view.webContents);
+    });
     return frames.attach(frame, view, after);
   };
   const counted = () => quits;
@@ -347,6 +353,35 @@ test("a tab the app has asked goes without its page asking again, or stays", asy
   assert.equal(await kept.close(), true);
   assert.equal(kept.webContents.isDestroyed(), true);
   assert.equal(frame.window.isDestroyed(), true);
+});
+
+test("a tab the app has asked goes once its page has heard that it goes, and is gone", async () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  page(frame);
+  const one = page(frame);
+  one.mayClose = Promise.resolve(true);
+  let closed;
+  one.on("closed", () => {
+    closed = one.webContents.isDestroyed();
+  });
+  assert.equal(await one.close(), true);
+  assert.equal(closed, true);
+  assert.equal(one.webContents.pagehide, true, "what it holds back until it goes is written");
+});
+
+test("a tab let go hears that it goes, asks nothing, and is waited for", async () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const one = page(frame);
+  one.webContents.asks = true;
+  one.webContents.later = true;
+  const gone = one.leave();
+  assert.equal(one.isDestroyed(), false);
+  await gone;
+  assert.equal(one.webContents.pagehide, true);
+  assert.equal(frame.window.isDestroyed(), true);
+  await one.leave();
 });
 
 test("a tab whose question fails stays, and holds up no other close", async (t) => {

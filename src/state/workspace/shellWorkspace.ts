@@ -18,6 +18,7 @@ import {
 import { workspaceId } from "@/state/workspace/workspaceIdentity";
 import {
   keepsSession,
+  leaveWorkspace,
   onSessionLeftAlone,
   recordWorkspace,
   removeKeptFolder,
@@ -68,6 +69,8 @@ interface ClosingAnswers {
 
 /** And of a page of the workspace. */
 interface ShellAnswers extends ClosingAnswers {
+  /** The tab is closing, or stays after all: it records nothing on its way out. */
+  leaves(on: boolean): Promise<void>;
   forget(id: string): Promise<void>;
   keepCarried(id: string): Promise<void>;
   holdsAnything(): boolean;
@@ -198,6 +201,7 @@ export function startShellWorkspace(): () => void {
     confirmClose,
     stopConfirming: stopWorkspaceQuestions,
     isThere: () => true,
+    leaves: leaveWorkspace,
     forget: forgetWorkspace,
     keepCarried,
     holdsAnything: sessionHoldsAnything,

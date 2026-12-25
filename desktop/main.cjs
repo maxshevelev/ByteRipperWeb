@@ -615,12 +615,17 @@ function preparePage(contents, window, launch) {
   // handler, silently keeps the page. So the shell asks, in the system's language, and lets it go
   // when the answer is to leave.
   contents.on("will-prevent-unload", (event) => {
+    if (frames?.agreed(contents) === true) {
+      event.preventDefault();
+      return;
+    }
     // A tab asks about its own work in front, not over whichever tab the frame shows.
     frames?.pageOf(contents)?.show();
     if (confirmLeave(window())) {
       event.preventDefault();
     } else {
       frames?.stayed(contents);
+      windows.stays(window());
       updates.stayed();
     }
   });
@@ -953,8 +958,7 @@ app.whenReady().then(() => {
       return;
     }
     const page = frames.pageOf(event.sender);
-    if (page === undefined) windows.makeWindow({ handover });
-    else if (!frames.held(page)) windows.makeWindow({ handover }, page).focus();
+    if (page === undefined || !frames.held(page)) windows.openHanded(handover, page);
   });
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closeWindow
   // A tab's page closes its frame, every tab in it; an app's own window, itself.
@@ -1194,5 +1198,5 @@ app.on("open-file", (event, file) => {
 });
 // A Mac's Dock icon clicked with every window closed.
 app.on("activate", () => {
-  if (windows !== undefined && windows.windows().length === 0) windows.makeWindow();
+  windows?.reopen();
 });

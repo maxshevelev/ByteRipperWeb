@@ -937,7 +937,17 @@ function makeFrames({
         });
         return queued;
       },
-      // At once, asking nothing: the quit, a project replacing every window.
+      // Asking nothing, its page told that it goes; settles once it has.
+      leave() {
+        if (page.destroyed || view.webContents.isDestroyed()) return Promise.resolve();
+        const gone = new Promise((resolve) => {
+          page.once("closed", resolve);
+        });
+        letGo(page);
+        return gone;
+      },
+      // At once, asking nothing and telling its page nothing: what is left of a quit, and of a
+      // project replacing every window, once the pages had their moment.
       destroy() {
         if (page.destroyed) return;
         finish(page);
@@ -983,9 +993,20 @@ function makeFrames({
       console.error("a tab's close could not be asked:", error);
     }
     if (page.destroyed) return;
-    if (agreed === true) page.destroy();
+    if (agreed === true) letGo(page);
     else if (agreed === false) stayed(page.webContents);
     else page.webContents.close({ waitForBeforeUnload: true });
+  }
+
+  /**
+   * Closes `page`, asked already: its page hears that it goes (`pagehide`), which a plain close
+   * does not tell it, and its `beforeunload` asks nothing again (`agreed`). The page goes first and
+   * the tab with it (`finish`, by "destroyed"). Chromium lets a page that hangs half a second for
+   * that, and one whose process has gone none.
+   */
+  function letGo(page) {
+    page.agreed = true;
+    page.webContents.close({ waitForBeforeUnload: true });
   }
 
   /** The page's word on leaving was to stay: its close is over. */
@@ -1800,6 +1821,8 @@ function makeFrames({
       if (page.frame?.selected === page) sendShadow(page.frame);
     },
     stayed,
+    /** Whether the tab of `contents` was asked already: its page is not asked again. */
+    agreed: (contents) => pages.get(contents)?.agreed === true,
     /** The tab whose page is `contents`, or nothing. */
     pageOf: (contents) => pages.get(contents),
     /** The frame of the page `page`, as the `BrowserWindow` a dialog goes over. */
