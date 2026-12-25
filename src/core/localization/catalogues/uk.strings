@@ -2060,7 +2060,7 @@
 "The analysis store on this PC does not hold the code of this analysis." = "У сховищі розборів на цьому ПК немає коду цього розбору.";
 "The code of this analysis in the analysis store on this PC is damaged." = "Код цього розбору в сховищі розборів на цьому ПК пошкоджено.";
 
-/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt, or the disk would not keep or remove, or a request cannot carry; a read refused while no analyses have been copied yet. */
+/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt, or the disk would not keep or remove, or a request cannot carry; a server that redirects to another origin; a read refused while no analyses have been copied yet. */
 "The copy of the analyses on this PC could not be read or written." = "Не вдалося прочитати або записати копію розборів на цьому ПК.";
 "The analyses could not be copied: %1$@" = "Не вдалося скопіювати розбори: %1$@";
 "The system offers no encryption to keep the token with." = "Система не надає шифрування для зберігання токена.";
@@ -2068,6 +2068,8 @@
 "The token could not be removed from this PC." = "Не вдалося видалити токен із цього ПК.";
 "The token could not be kept on this PC." = "Не вдалося зберегти токен на цьому ПК.";
 "The token holds characters a request cannot carry." = "Токен містить символи, які не можна передати в запиті.";
+"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis." = "Сервер розборів переспрямовує цей запит на іншу адресу: якщо це адреса вашого сервера, укажіть її в розділі «Налаштування ▸ Розбір коду».";
+"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@." = "Сервер розборів переспрямовує цей запит на іншу адресу: якщо це адреса вашого сервера, укажіть її в розділі «Налаштування ▸ Розбір коду». Адреса переспрямування: %1$@.";
 
 /* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out, and the switches of its Display group and the review agents' block until what they change is ported. */
 "Code Analysis" = "Розбір коду";

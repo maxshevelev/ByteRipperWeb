@@ -2,6 +2,7 @@ import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { HeartbeatWatch } from "@/core/codeAnalysis/heartbeatWatch";
 import type { SHA256Digest } from "@/core/codeAnalysis/models";
 import {
+  isRedirect,
   RemoteStore,
   RemoteStoreFailure,
   type StoreSignal,
@@ -836,12 +837,17 @@ export class CodeAnalysisLocation {
    * out of reach, and a 403 names the right the token lacks.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.state
+   * @upstream-differs a redirect to another origin is a refusal too: the server answered, and
+   * not as the server named in Settings — `follow` asks it again after its pause, as after any
+   * refusal
    */
   static stateFor(error: unknown): CodeAnalysisState {
     if (
       error instanceof RemoteStoreFailure &&
       error.reason.kind === "refused" &&
-      (error.reason.status === 401 || error.reason.status === 403)
+      (error.reason.status === 401 ||
+        error.reason.status === 403 ||
+        isRedirect(error.reason.status))
     ) {
       return { kind: "refused", reason: CodeAnalysisLocation.describe(error) };
     }
@@ -908,7 +914,8 @@ export class CodeAnalysisLocation {
    * be read (`storeUnreadable`), which upstream describes in the error's own words, is said in
    * general words: those words name the mirror's folder, and every page is told the reason. The
    * whole text goes to the log. The store's other refusals (a name it will not use, a damaged
-   * object) name no file and are told as they are
+   * object) name no file and are told as they are; a redirect to another origin is told with
+   * where it points (`REDIRECTED`)
    */
   static describe(error: unknown): string {
     if (
@@ -926,6 +933,16 @@ export class CodeAnalysisLocation {
     switch (reason.kind) {
       case "refused":
         if (reason.status === 401) return L("The server does not accept the token.");
+        if (isRedirect(reason.status)) {
+          return reason.redirect === undefined
+            ? L(
+                "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis."
+              )
+            : L(
+                "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@.",
+                reason.redirect
+              );
+        }
         if (reason.status === 403 && reason.rights.length === 1) {
           return L("The token lacks the %1$@ right.", reason.rights[0] ?? "");
         }

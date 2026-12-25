@@ -186,6 +186,9 @@ function timedOut(seconds) {
  *
  * A body is taken whole only up to `maxBytes`: past it the call fails, and nothing more is read.
  *
+ * A redirect is followed within the server's origin alone (`followedWithinOrigin`); one to another
+ * origin answers as it is, with where it points (`redirect`), and nothing goes there.
+ *
  * @web-only upstream's `URLSession`
  * @param fetchImpl the `fetch` to use; the global one by default
  * @param options.maxBytes the largest body `bytes()` takes; `MAX_ANSWER_BYTES` by default
@@ -214,14 +217,14 @@ function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BY
     outer?.addEventListener("abort", cancel, { once: true });
     arm();
     let response;
+    let redirect;
     try {
-      response = await fetchImpl(request.url, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
-        signal: controller.signal,
-        cache: "no-store",
-      });
+      ({ response, redirect } = await followedWithinOrigin(
+        fetchImpl,
+        request,
+        controller.signal,
+        arm
+      ));
     } catch (error) {
       done();
       throw expired ? timedOut(seconds) : error;
@@ -255,6 +258,7 @@ function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BY
     }
     return {
       status: response.status,
+      redirect,
       async bytes() {
         const parts = [];
         let length = 0;
@@ -268,6 +272,63 @@ function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BY
       chunks,
     };
   };
+}
+
+/** The most redirects within the origin a call follows: `fetch`'s own bound. */
+const MAX_REDIRECTS = 20;
+
+/** The answers that redirect, as `fetch` follows them. */
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * `request` asked with `fetch`, its redirects followed by hand as `fetch` follows them — a 303, and
+ * a 301 or 302 to a POST, go on as a GET without a body; the others keep the method, the body and
+ * the headers — but within the request's origin alone: scheme, host and port the same, and no user
+ * and password. A redirect anywhere else is the answer, `redirect` saying where it points, and no
+ * byte of the request goes there. Past `MAX_REDIRECTS` the call fails, as `fetch`'s does.
+ *
+ * @param arm restarts the idle time at each step
+ */
+async function followedWithinOrigin(fetchImpl, request, signal, arm) {
+  let url = request.url;
+  let method = request.method;
+  let body = request.body;
+  for (let step = 0; ; step++) {
+    const response = await fetchImpl(url, {
+      method,
+      headers: request.headers,
+      body,
+      signal,
+      cache: "no-store",
+      redirect: "manual",
+    });
+    const location = REDIRECTS.has(response.status) ? response.headers.get("location") : null;
+    if (location === null) return { response, redirect: undefined };
+    let target;
+    try {
+      target = new URL(location, url);
+    } catch {
+      return { response, redirect: location };
+    }
+    const from = new URL(url);
+    if (target.origin !== from.origin || target.username !== "" || target.password !== "") {
+      return { response, redirect: target.href };
+    }
+    await response.body?.cancel().catch(() => undefined);
+    if (step >= MAX_REDIRECTS) {
+      throw new Error(`the server redirected the call more than ${MAX_REDIRECTS} times`);
+    }
+    const status = response.status;
+    if (
+      (status === 303 && method !== "GET" && method !== "HEAD") ||
+      ((status === 301 || status === 302) && method === "POST")
+    ) {
+      method = "GET";
+      body = undefined;
+    }
+    url = target.href;
+    arm();
+  }
 }
 
 /** The most a call's body may hold: the transport's bound, or the request's own below it. */

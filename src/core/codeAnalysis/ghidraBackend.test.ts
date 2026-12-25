@@ -331,38 +331,45 @@ describe("GhidraRemote", () => {
     expect(said).toBe(`${"w".repeat(4096)}…`);
   });
 
-  it("follows no redirect: a 3xx is refused, naming where it points", async () => {
-    for (const status of [301, 302, 303, 307, 308]) {
-      const moved = remote(() => ({
+  it("follows no redirect: a 3xx is refused, naming the server's address it points to", async () => {
+    const moving = (status: number, redirect: string | undefined) =>
+      remote(() => ({
         status,
-        redirect: "http://ann:pw@elsewhere.invalid/ghidra/v1/modules",
+        redirect,
         bytes: async () => new Uint8Array(),
         chunks: async function* () {},
       }));
-      for (const call of [
-        () => moved.remote.listModules(),
-        () => moved.remote.takeModule(MODULE),
-      ]) {
+    for (const status of [301, 302, 303, 307, 308]) {
+      // The path asked, after another prefix: the address to enter is what comes before it.
+      const moved = moving(
+        status,
+        `https://ann:pw@new.invalid/analysis/ghidra/v1/modules/${MODULE.hex}/lease?token=${TOKEN}`
+      );
+      for (const call of [() => moved.remote.takeModule(MODULE)]) {
         const refusal = (await failure(call())) as GhidraHostError;
         expect(refusal.kind).toBe("refused");
         expect(refusal.status).toBe(status);
-        expect(refusal.message).toBe(
-          `${REDIRECTED} It points to http://elsewhere.invalid/ghidra/v1/modules.`
-        );
+        expect(refusal.message).toBe(`${REDIRECTED} It points to https://new.invalid/analysis.`);
       }
-      expect(moved.requests).toHaveLength(2);
+      // Another path: the target as it is, without credentials or token.
+      const elsewhere = moving(status, `http://ann:pw@portal.invalid/login?next=${TOKEN}`);
+      expect(((await failure(elsewhere.remote.listModules())) as Error).message).toBe(
+        `${REDIRECTED} It points to http://portal.invalid/login?next=[token].`
+      );
     }
-    const relative = remote(() => ({
-      status: 307,
-      redirect: "/other/ghidra/v1/modules",
-      bytes: async () => new Uint8Array(),
-      chunks: async function* () {},
-    }));
+    expect(REDIRECTED).toBe(
+      "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis."
+    );
+    const relative = moving(307, "/other/ghidra/v1/modules");
     expect(((await failure(relative.remote.listModules())) as Error).message).toBe(
-      `${REDIRECTED} It points to http://bench.invalid:8080/other/ghidra/v1/modules.`
+      `${REDIRECTED} It points to http://bench.invalid:8080/other.`
     );
     const unnamed = remote(() => answer(302, ""));
     expect(((await failure(unnamed.remote.listModules())) as Error).message).toBe(REDIRECTED);
+    // Another 3xx is an ordinary refusal.
+    const proxied = moving(304, "http://portal.invalid/");
+    const refusal = (await failure(proxied.remote.listModules())) as GhidraHostError;
+    expect(refusal).toMatchObject({ kind: "refused", status: 304, message: "redirected" });
   });
 
   it("says a call that changes something was not sent when no connection was made", async () => {

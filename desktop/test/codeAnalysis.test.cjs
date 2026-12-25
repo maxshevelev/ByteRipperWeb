@@ -57,6 +57,8 @@ async function localServer(handler) {
   const { port } = server.address();
   return {
     url: `http://127.0.0.1:${port}`,
+    port,
+    server,
     close: () =>
       new Promise((resolve) => {
         for (const socket of sockets) socket.destroy();
@@ -384,6 +386,86 @@ test("an answer larger than the client takes fails, and is not read on", async (
     assert.equal((await small.bytes()).length, 64 * 1024, "up to the limit, the answer is whole");
   } finally {
     await server.close();
+  }
+});
+
+test("the mirror's way follows a redirect within the server's origin alone", async () => {
+  const strangerSaw = [];
+  const stranger = await localServer((request, response) => {
+    strangerSaw.push(request.url);
+    response.end("{}");
+  });
+  let strangerConnections = 0;
+  stranger.server.on("connection", () => {
+    strangerConnections += 1;
+  });
+  const seen = [];
+  const server = await localServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => {
+      body += chunk;
+    });
+    request.on("end", () => {
+      seen.push({
+        method: request.method,
+        url: request.url,
+        body,
+        auth: request.headers.authorization,
+      });
+      const to = (status, location) => {
+        response.writeHead(status, { location });
+        response.end("moved");
+      };
+      if (request.url === "/a") to(302, "/b");
+      else if (request.url === "/kept") to(307, `${server.url}/b`);
+      else if (request.url === "/seen") to(303, "/b");
+      else if (request.url === "/loop") to(302, "/loop");
+      else if (request.url === "/port") to(307, `${stranger.url}/taken`);
+      else if (request.url === "/scheme") to(308, `https://127.0.0.1:${stranger.port}/taken`);
+      else if (request.url === "/host") to(301, `http://ann:pw@localhost:${server.port}/b`);
+      else response.end(`at ${request.url}`);
+    });
+  });
+  const ask = (url, method = "GET", body) =>
+    fetchTransport()({
+      method,
+      url: `${server.url}${url}`,
+      headers: { Authorization: `Bearer ${SECRET}` },
+      body: body === undefined ? undefined : new TextEncoder().encode(body),
+      timeout: 5,
+    });
+  try {
+    // Within the origin: followed, as fetch follows, the token kept.
+    assert.equal(text(await (await ask("/a")).bytes()), "at /b");
+    assert.equal(text(await (await ask("/kept", "POST", "carried")).bytes()), "at /b");
+    assert.deepEqual(seen.at(-1), {
+      method: "POST",
+      url: "/b",
+      body: "carried",
+      auth: `Bearer ${SECRET}`,
+    });
+    assert.equal(text(await (await ask("/seen", "POST", "dropped")).bytes()), "at /b");
+    assert.deepEqual(seen.at(-1), { method: "GET", url: "/b", body: "", auth: `Bearer ${SECRET}` });
+    // A loop ends, after a bounded number of steps.
+    seen.length = 0;
+    await assert.rejects(ask("/loop"), /redirect/);
+    assert.ok(seen.length > 1 && seen.length <= 21, `${seen.length}`);
+    // To another port, scheme or host: not followed, its target told.
+    for (const [from, status, target] of [
+      ["/port", 307, `${stranger.url}/taken`],
+      ["/scheme", 308, `https://127.0.0.1:${stranger.port}/taken`],
+      ["/host", 301, `http://ann:pw@localhost:${server.port}/b`],
+    ]) {
+      const moved = await ask(from, "POST", "secret body");
+      assert.equal(moved.status, status);
+      assert.equal(moved.redirect, target);
+    }
+    assert.deepEqual(strangerSaw, []);
+    assert.equal(strangerConnections, 0, "the stranger is not even connected to");
+    assert.ok(!seen.some((one) => one.url === "/b" && one.body === "secret body"));
+  } finally {
+    await server.close();
+    await stranger.close();
   }
 });
 
@@ -761,9 +843,10 @@ test("the server's Ghidra is asked with the token in its header alone; nothing e
       assert.ok(!each.url.includes(CANARY));
       assert.ok(!each.body.includes(CANARY));
     }
-    // No redirect is followed, a read's or a write's: it is refused, naming where it points.
+    // No redirect is followed, a read's or a write's: it is refused, naming the server's address
+    // it points to.
     const redirects = new RegExp(
-      `redirects this call: enter the address it redirects to in Settings ▸ Code Analysis\\. It points to ${stranger.url}/ghidra/v1/`
+      `redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis\\. It points to ${stranger.url.replaceAll(".", "\\.")}\\.$`
     );
     await assert.rejects(asked(one, { op: "ghidraLive", module: moved }), redirects);
     await assert.rejects(shell.ghidra.takeModule({ hex: moved }), (error) => {
@@ -1011,5 +1094,37 @@ test("a cancel shared by a call still connecting and one sent marks only the fir
     for (const socket of sockets) socket.destroy();
     await new Promise((resolve) => silent.close(resolve));
     await server.close();
+  }
+});
+
+test("a server that redirects the mirror to another origin is refused in Settings' words; the stranger hears nothing", async () => {
+  let strangerConnections = 0;
+  const stranger = await localServer((_request, response) => response.end("{}"));
+  stranger.server.on("connection", () => {
+    strangerConnections += 1;
+  });
+  const server = await localServer((request, response) => {
+    response.writeHead(307, { location: `http://ann:pw@127.0.0.1:${stranger.port}${request.url}` });
+    response.end();
+  });
+  const { app, page, ask, shell } = harness({ transport: fetchTransport() });
+  const one = page("one");
+  try {
+    await ask(one, { op: "connect", serverAddress: server.url, token: SECRET });
+    for (let turn = 0; turn < 100 && shell.status().state.kind !== "refused"; turn++)
+      await settle();
+    const { state } = await ask(one, { op: "status" });
+    assert.equal(state.kind, "refused");
+    assert.match(
+      state.reason,
+      new RegExp(
+        `^The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis\\. It points to http://127\\.0\\.0\\.1:${stranger.port}\\.$`
+      )
+    );
+    assert.equal(strangerConnections, 0);
+  } finally {
+    app.emit("will-quit");
+    await server.close();
+    await stranger.close();
   }
 });

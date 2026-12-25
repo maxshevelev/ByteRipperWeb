@@ -351,9 +351,16 @@ takes its tools' entries from the golden there (`library_registry`'s already).
     the environment's proxy: `fetch` tunnels through it, `node:http` sends a
     plain-`http` request to it whole; neither reads the system's proxy settings.
     **No redirect is followed** — a 3xx is a refusal naming where it points,
-    Settings to hold the final address. The mirror's `fetch` still follows one:
-    its objects are checked against their digests, its manifests and registries
-    are not: the change of its own right after 10e (G152).
+    Settings to hold the final address. The mirror's `fetch` follows one within
+    the server's origin alone (scheme, host and port the same, at most 20
+    steps, as `fetch` follows); one to another origin is refused in the same
+    words, which Settings shows through `L()`, and nothing of the request goes
+    there (G152). Only 301, 302, 303, 307 and 308 redirect; another 3xx is an
+    ordinary refusal. The words name the server's address the target points
+    to — the path asked and the query cut off — and do not take it for the
+    server's: a captive portal redirects too. The client asks again after its
+    pause, as after any refusal; the mirror already copied stays readable, and
+    the address put right copies it again.
   - **The server's answers** are bounded (64 MiB for `/ghidra/v1`, a field of
     the request; the mirror's transport 512 MiB), a refusal's
     `error`, `rights` and `code` taken only in their form, `live` decoded

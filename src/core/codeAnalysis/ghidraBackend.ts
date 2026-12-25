@@ -5,6 +5,9 @@ import {
   ANSWER_TOO_LARGE,
   dotSegment,
   escapedPath,
+  isRedirect,
+  REDIRECTED,
+  redirectedServer,
   type StoreResponse,
   type StoreSignal,
   type StoreTransport,
@@ -106,6 +109,9 @@ export class GhidraCallStopped extends Error {
 export const OUTCOME_UNKNOWN =
   "Whether the server carried the call out is not known: read what it holds before calling it again.";
 
+/** The words a redirect is refused with: the mirror's and the role's are the same. */
+export { REDIRECTED };
+
 /**
  * What a call that changes something says when it never went out: the connection was not made, or
  * the request could not be put together.
@@ -113,15 +119,6 @@ export const OUTCOME_UNKNOWN =
  * @web-only
  */
 export const NOT_SENT = "The call was not sent: nothing on the server changed.";
-
-/**
- * What a redirect is refused with: the role's calls go to the address Settings ▸ Code Analysis
- * names, and to no other.
- *
- * @web-only upstream's `URLSession` follows a redirect
- */
-export const REDIRECTED =
-  "The analysis server redirects this call: enter the address it redirects to in Settings ▸ Code Analysis.";
 
 /**
  * The largest answer of the Ghidra role this client takes. The role answers JSON a tool pages or
@@ -194,17 +191,6 @@ function wasNotSent(error: unknown): boolean {
   if (typeof record.code === "string" && NOT_CONNECTED.has(record.code)) return true;
   const cause = record.cause as { code?: unknown } | undefined;
   return typeof cause?.code === "string" && NOT_CONNECTED.has(cause.code);
-}
-
-/** Where a redirect points, read against the address it came from; undefined when unreadable. */
-function redirectTarget(from: string, location: string): string | undefined {
-  const scheme = /^[A-Za-z][A-Za-z0-9+.-]*:/u.exec(location);
-  if (scheme !== null) return location;
-  const origin = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#]*/u.exec(from)?.[0];
-  if (origin === undefined) return undefined;
-  if (location.startsWith("//")) return `${from.slice(0, from.indexOf(":") + 1)}${location}`;
-  if (location.startsWith("/")) return `${origin}${location}`;
-  return undefined;
 }
 
 /**
@@ -726,9 +712,11 @@ export class GhidraRemote implements GhidraBackend {
       );
     }
     const status = response.status;
-    if (status >= 300 && status < 400) {
+    if (isRedirect(status)) {
       const target =
-        response.redirect === undefined ? undefined : redirectTarget(url, response.redirect);
+        response.redirect === undefined
+          ? undefined
+          : redirectedServer(this.base, url, response.redirect);
       throw new GhidraHostError(
         "refused",
         target === undefined ? REDIRECTED : `${REDIRECTED} It points to ${said(target)}.`,

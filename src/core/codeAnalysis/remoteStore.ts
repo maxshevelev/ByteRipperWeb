@@ -117,6 +117,13 @@ export type RemoteStoreFailureCase =
       readonly status: number;
       readonly message: string;
       readonly rights: readonly string[];
+      /**
+       * Where a redirect to another origin points, without credentials or token; undefined for
+       * any other refusal, or a redirect that names nowhere readable.
+       *
+       * @web-only
+       */
+      readonly redirect?: string | undefined;
     }
   /** The answer is not what this protocol version expects. */
   | { readonly kind: "unexpected"; readonly text: string };
@@ -212,6 +219,67 @@ export function statusText(status: number): string {
 /** A path as `URLComponents.path` keeps it: what a path may not hold, escaped. */
 export function escapedPath(path: string): string {
   return encodeURI(path).replaceAll("?", "%3F").replaceAll("#", "%23");
+}
+
+/**
+ * What a redirect is refused with: the calls go to the address Settings ▸ Code Analysis names,
+ * and to no other origin. The Ghidra role refuses any redirect; the mirror's transport follows one
+ * within the server's origin, and answers one to another origin as it is. The words do not take
+ * the address for the server's: a captive portal redirects too, and it is not to be handed the
+ * token.
+ *
+ * @web-only upstream's `URLSession` follows a redirect
+ */
+export const REDIRECTED =
+  "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis.";
+
+/**
+ * Whether `status` redirects, as `fetch` follows it: 301, 302, 303, 307 and 308. Another 3xx — a
+ * 304 from a proxy — is an ordinary refusal.
+ *
+ * @web-only
+ */
+export function isRedirect(status: number): boolean {
+  return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
+}
+
+/**
+ * The server's address a redirect names, to be entered in Settings: the target without the path
+ * asked after `base` — `/cas/v1/…` or `/ghidra/v1/…` — and without its query, when its path ends
+ * with that path; else the target as it is. Undefined when the target cannot be read.
+ *
+ * @web-only
+ * @param from the address asked, `base` and the path after it
+ */
+export function redirectedServer(base: string, from: string, location: string): string | undefined {
+  const target = redirectTarget(from, location);
+  if (target === undefined) return undefined;
+  const withoutQuery = (address: string): string => {
+    const cut = address.search(/[?#]/u);
+    return cut < 0 ? address : address.slice(0, cut);
+  };
+  let root = withoutQuery(base);
+  if (root.endsWith("/")) root = root.slice(0, -1);
+  const asked = withoutQuery(from);
+  const path = asked.startsWith(root) ? asked.slice(root.length) : "";
+  const pointed = withoutQuery(target);
+  if (path.length > 1 && pointed.endsWith(path)) return pointed.slice(0, -path.length);
+  return target;
+}
+
+/**
+ * Where a redirect points, read against the address it came from; undefined when unreadable.
+ *
+ * @web-only
+ */
+export function redirectTarget(from: string, location: string): string | undefined {
+  const scheme = /^[A-Za-z][A-Za-z0-9+.-]*:/u.exec(location);
+  if (scheme !== null) return location;
+  const origin = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#]*/u.exec(from)?.[0];
+  if (origin === undefined) return undefined;
+  if (location.startsWith("//")) return `${from.slice(0, from.indexOf(":") + 1)}${location}`;
+  if (location.startsWith("/")) return `${origin}${location}`;
+  return undefined;
 }
 
 /**
@@ -654,7 +722,7 @@ export class RemoteStore {
     try {
       const response = await this.transport(request);
       if (response.status < 200 || response.status >= 300) {
-        this.checked(await response.bytes(), response.status);
+        this.checked(await response.bytes(), response.status, request.url, response.redirect);
         return;
       }
       let pending: number[] = [];
@@ -721,10 +789,12 @@ export class RemoteStore {
       signal
     );
     let status: number;
+    let redirect: string | undefined;
     let data: Uint8Array;
     try {
       const response = await this.transport(request);
       status = response.status;
+      redirect = response.redirect;
       data = await response.bytes();
     } catch (error) {
       if (aborted(signal)) throw cancellation(signal);
@@ -737,7 +807,7 @@ export class RemoteStore {
       }
       throw this.unreachable(error);
     }
-    return this.checked(data, status);
+    return this.checked(data, status, request.url, redirect);
   }
 
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.request */
@@ -781,9 +851,31 @@ export class RemoteStore {
     });
   }
 
-  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.checked */
-  private checked(data: Uint8Array, status: number): Uint8Array {
+  /**
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.checked
+   * @upstream-differs a redirect is a refusal naming where it points (`REDIRECTED`): the
+   * transport follows none to another origin
+   */
+  private checked(
+    data: Uint8Array,
+    status: number,
+    url: string,
+    redirect: string | undefined
+  ): Uint8Array {
     if (status >= 200 && status < 300) return data;
+    if (isRedirect(status)) {
+      // Not followed by the transport: to another origin, which is not the server's.
+      const named = redirect === undefined ? undefined : redirectedServer(this.base, url, redirect);
+      const target =
+        named === undefined ? undefined : withoutSecret(withoutCredentials(named), this.token);
+      throw new RemoteStoreFailure({
+        kind: "refused",
+        status,
+        message: target === undefined ? REDIRECTED : `${REDIRECTED} It points to ${target}.`,
+        rights: [],
+        redirect: target,
+      });
+    }
     let failure: { error: string; rights?: readonly string[] | undefined } | undefined;
     try {
       failure = ServedStoreProtocol.failure.decode(readJSON(data), "$");

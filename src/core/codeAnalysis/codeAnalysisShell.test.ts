@@ -301,6 +301,49 @@ describe("the code-analysis client in the shell", () => {
     expect(agent).toBe(none);
   });
 
+  it("refuses a redirect to another origin naming the server's address, keeps the mirror readable, and copies again from it", async () => {
+    const { server, shell } = await setUp();
+    const first = moduleOf("first");
+    await writeAnalysis(server.store, first, recipe, artifact());
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the connection", () => shell.status().state.kind === "connected");
+    const served = server.override;
+    const MOVED = "http://other.invalid:8080/analysis";
+    const redirecting = (status: number) => (request: StoreRequestOf) =>
+      request.url.startsWith(ADDRESS)
+        ? {
+            status,
+            redirect: `${MOVED.replace("http://", "http://ann:pw@")}${request.url.slice(ADDRESS.length)}`,
+            bytes: async () => new Uint8Array(),
+            chunks: async function* () {},
+          }
+        : served?.(request);
+    // Another 3xx — a proxy's 304 — is an ordinary refusal, no redirect.
+    server.override = redirecting(304);
+    await shell.request({ op: "connect", serverAddress: ADDRESS });
+    await until("the refusal", () => shell.status().state.kind === "unreachable");
+    expect(shell.status().state).toEqual({ kind: "unreachable", reason: "redirected" });
+    server.override = redirecting(307);
+    await shell.request({ op: "connect", serverAddress: ADDRESS });
+    await until("the refusal", () => shell.status().state.kind === "refused");
+    // The server's address, not the request's: the path asked and the query cut off.
+    expect(shell.status().state).toEqual({
+      kind: "refused",
+      reason: `The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to ${MOVED}.`,
+    });
+    expect(await shell.request({ op: "modules" })).toEqual([first.sha256.hex]);
+    // The address named, entered as it is: connected, and copied again from there.
+    const asked = server.requests.length;
+    expect(await shell.request({ op: "connect", serverAddress: MOVED })).toEqual({ ok: true });
+    await until("the connection", () => shell.status().state.kind === "connected");
+    expect(
+      server.requests.slice(asked).every((one) => one.url.startsWith(`${MOVED}/cas/v1/`))
+    ).toBe(true);
+    expect(server.requests.length).toBeGreaterThan(asked);
+    expect(await shell.request({ op: "modules" })).toEqual([first.sha256.hex]);
+    shell.close();
+  });
+
   it("connects, serves the mirror's modules and objects, and never tells the token", async () => {
     const { server, token, shell, told, changed } = await setUp();
     const first = moduleOf("first");
