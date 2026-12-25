@@ -577,8 +577,14 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   upstream's says "Mac" (`ghidra_issues`, `ghidra_type_vote`), by the
   decision above; `agentToolList.test.ts`'s `PC_FOR_MAC` names each place, and
   nothing else differs from the golden. `ghidra_guid_add` and
-  `ghidra_type_library` are listed read-only as upstream lists them
-  (`GAPS.md` G153). A page's cursor carries this app's own fingerprint of the
+  `ghidra_type_library` are listed as writes, as upstream lists them since
+  `69dc0ad3` (`GAPS.md` G153, closed). From `69dc0ad3` too, with
+  `9c562c5b`'s words on switches in `ghidra_ec_reapply`: the texts of
+  `ghidra_function_create`, `ghidra_ec_reapply` and `ghidra_type`'s `size`
+  and `display`; a raw value of `display`'s `none` past 2^53 given as hex text
+  (an integer there this app cannot carry is refused with that advice); and
+  `switches`, `switches_not_recovered` and a definition's `inline`, which
+  come through whole, compact or not. A page's cursor carries this app's own fingerprint of the
   question, as every `AgentPage` here does; its index is upstream's.
 - [ ] **10j** — `AgentGhidraTools`, `ghidra_create` by node, and the catalogue
   origin. Every `ghidra_` tool listed whatever the server, through 10f's own

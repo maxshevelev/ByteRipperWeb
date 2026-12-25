@@ -603,6 +603,47 @@ describe("GhidraTools' writes", () => {
     );
   });
 
+  // 69dc0ad3 (TOOL_CONTRACTS §18 W8, §16 T7): `switches` and `switches_not_recovered`, and a
+  // definition's `inline`, come through whole in the compact answer; the identity alone goes.
+  it("answers a switch's cases and a type written inside another whole, compact too", async () => {
+    const identity =
+      '"module":"ab","project":"p","program":"M.efi","language":"nds32:LE:32:default","image_base":"0x0"';
+    const switches =
+      '"switches":[{"at":"0x1A2C","function":"0x1A00","targets":7,"instructions_before":12,"instructions_now":40,"reviewed":true,"linked":false}],' +
+      '"switches_not_recovered":[{"at":"0x2B10","function":"0x2B00","reason":"a case in another function","place":"0x2C00"}]';
+    const compactSwitches =
+      '"switches":[{"at":"0x1A2C","function":"0x1A00","instructions_before":12,"instructions_now":40,"linked":false,"reviewed":true,"targets":7}],' +
+      '"switches_not_recovered":[{"at":"0x2B10","function":"0x2B00","place":"0x2C00","reason":"a case in another function"}]';
+    for (const [name, args] of [
+      ["ghidra_function_create", { address: "0x1A00" }],
+      ["ghidra_ec_reapply", {}],
+      ["ghidra_redecode", { start: "0x1A00", end: "0x1A40" }],
+    ] as const) {
+      const { backend } = server(() => ({ status: 200, body: `{${identity},${switches}}` }));
+      const tool = named(backend, name);
+      expect(await text(tool.run(call(name, { module: MODULE, ...args }))), name).toBe(
+        `{${compactSwitches}}`
+      );
+    }
+    const { backend } = server(() => ({
+      status: 200,
+      body: `{${identity},"definitions":[{"name":"INNER","state":"new","inline":true,"path":"/INNER","size":4},{"name":"OUTER","state":"changed","path":"/OUTER","size":8}],"unchanged":false}`,
+    }));
+    const tool = named(backend, "ghidra_type");
+    expect(
+      await text(
+        tool.run(
+          call(tool.name, {
+            module: MODULE,
+            c: "struct OUTER { struct INNER { int a; } i; int b; };",
+          })
+        )
+      )
+    ).toBe(
+      '{"definitions":[{"inline":true,"name":"INNER","path":"/INNER","size":4,"state":"new"},{"name":"OUTER","path":"/OUTER","size":8,"state":"changed"}],"unchanged":false}'
+    );
+  });
+
   it("answers came_along and other_board of a type as the server gives them", async () => {
     const answer =
       '{"defined":["FAN_TABLE"],"came_along":["FAN_ENTRY"],"refused":[{"name":"EC_RAM_NM","code":"other_board","board":"NM-D562","way_out":"give it this board\'s suffix"}]}';
@@ -744,7 +785,12 @@ describe("GhidraTools' integers past 2^53", () => {
       [
         "ghidra_type",
         '{"c":"struct S { int a; };","display":{"a":{"kind":"number","none":[9007199254740993]}}}',
-        "`ghidra_type`: `display.a.none[0]` is an integer past ±9007199254740991, which this app cannot carry exactly. Nothing was sent.",
+        '`ghidra_type`: `display.a.none[0]` is an integer past ±9007199254740991, which this app cannot carry exactly. Nothing was sent. Give the raw value as hex text ("0x…", up to 0xFFFFFFFFFFFFFFFF).',
+      ],
+      [
+        "ghidra_type",
+        '{"c":"struct S { int a; };","display":{"a":{"kind":"number","scale":9007199254740993}}}',
+        "`ghidra_type`: `display.a.scale` is an integer past ±9007199254740991, which this app cannot carry exactly. Nothing was sent.",
       ],
       [
         "ghidra_set_record",
@@ -764,9 +810,23 @@ describe("GhidraTools' integers past 2^53", () => {
     ];
     for (const [name, args, words] of cases) {
       const { asked, result } = run(name, given(args));
-      await expect(result, name).rejects.toThrow(words);
+      // The whole message: a word of advice where none belongs is a wrong one.
+      await expect(result, name).rejects.toHaveProperty("message", words);
       expect(asked, name).toEqual([]);
     }
+  });
+
+  // 69dc0ad3: a raw value of `none` past the signed range goes as hex text, which the schema
+  // lets through as upstream's does; the owner reads it (§16 T8).
+  it("sends a raw value of display's none given as hex text as it is", async () => {
+    const { asked, result } = run("ghidra_type", {
+      c: "struct S { unsigned long long a; };",
+      display: { a: { kind: "hex", none: ["0xFFFFFFFFFFFFFFFF", 9007199254740991] } },
+    });
+    await result;
+    expect(asked[0]?.body).toBe(
+      '{"c":"struct S { unsigned long long a; };","display":{"a":{"kind":"hex","none":["0xFFFFFFFFFFFFFFFF",9007199254740991]}}}'
+    );
   });
 
   it("lets 2^53 − 1 through, and the same numbers sent as JSON text go whole", async () => {

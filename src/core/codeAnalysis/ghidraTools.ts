@@ -355,6 +355,9 @@ export const GhidraTools = {
         words +=
           ' Give the column as hex text ("0x…", up to 0x7FFFFFFFFFFFFFFF), or send ' +
           `\`${name}\` as its JSON text.`;
+      } else if (tool === "ghidra_type" && name === "display" && /\.none\[\d+\]$/u.test(path)) {
+        // A raw value of `none` past the signed range is the owner's as hex text (§16 T8).
+        words += ' Give the raw value as hex text ("0x…", up to 0xFFFFFFFFFFFFFFFF).';
       } else if (tool === "ghidra_sibling_transfer" && name === "pairs") {
         words += " Send `pairs` as its JSON text.";
       }
@@ -1208,7 +1211,7 @@ export const GhidraTools = {
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.displayWords
    */
   displayWords:
-    "How the app shows a structure field's value read from bytes (an EC flash log's record, for one), by field name; null removes one. Each is {kind: number|enum|hex|text, unit: text shown after the value, scale and offset: shown = raw * scale + offset, signed: two's complement, base: 10 or 16, none: raw values that mean no value, shown as nothing}. Only these keys, each of its type; kind is required. The answer gives the type's `display`. Without one a value shows in hex.",
+    "How the app shows a structure field's value read from bytes (an EC flash log's record, for one), by field name; null removes one. Each is {kind: number|enum|hex|text, unit: text shown after the value, scale and offset: shown = raw * scale + offset, signed: two's complement, base: 10 or 16, none: raw values that mean no value, shown as nothing — whole numbers, one past 2^53 as hex text}. Only these keys, each of its type; kind is required. The answer gives the type's `display`. Without one a value shows in hex.",
 
   /**
    * The tools that write into the module's program. Each call is a request of the module's owner:
@@ -1321,7 +1324,7 @@ export const GhidraTools = {
         "ghidra_function_create",
         "create/function",
         "Make a function where Ghidra made none",
-        "Makes a function at `address`: code only a table points at — a slot of a services table, a member of a PPI or a protocol — which no call names, so Ghidra left it outside any function and `ghidra_rename` finds nothing there. Disassembles it first if needed. With `name`, names it as `ghidra_rename` would. A function already there is answered as it is. An address inside another function's body is refused, naming that function: a function made there splits the body it belongs to. Undo a split with `ghidra_function_delete` or `ghidra_function_merge` first. A function made where another function ends by jumping (`JMP` to this entry) makes that jump a tail call, so the other function's C calls this one instead of holding its body; `tail_calls` lists each jump marked. A neighbour whose body lost bytes to the new function is listed in `bodies_shrunk` with its size before and now.",
+        "Makes a function at `address`: code only a table points at — a slot of a services table, a member of a PPI or a protocol — which no call names, so Ghidra left it outside any function and `ghidra_rename` finds nothing there. Disassembles it first if needed. With `name`, names it as `ghidra_rename` would. A function already there is answered as it is. An address inside another function's body is refused, naming that function: a function made there splits the body it belongs to. Undo a split with `ghidra_function_delete` or `ghidra_function_merge` first. A function made where another function ends by jumping (`JMP` to this entry) makes that jump a tail call, so the other function's C calls this one instead of holding its body; `tail_calls` lists each jump marked. A neighbour whose body lost bytes to the new function is listed in `bodies_shrunk` with its size before and now. The cases of a switch in it join its body (`switches`); ask it again for a function already there whose C lacks them. One it could not join is in `switches_not_recovered` with the reason: a case in another function, or a flow override on the jump. An entry marked `reviewed` had a name, a plate or comments written without these cases: read the body again and correct them.",
         {
           address: AgentSchema.string("The entry address, e.g. the value in the table's slot."),
           name: AgentSchema.string("A name for it, optional."),
@@ -1838,7 +1841,7 @@ export const GhidraTools = {
         "ghidra_ec_reapply",
         "ec/reapply",
         "Bring an older EC module up to the EC pass",
-        "EC only: adds to a module created before these were part of creation the flash references past the image extent, their FlashRef_ labels and plates, the eflash_data block over the flash data area, and refs_past_extent in the facts; makes a shorter eflash_data block grow to the last flash address the code uses (block: grown, was_end), counting only a reference from an instruction the program holds (references_undecoded lists the others: once that code is decoded, call this again); removes a FlashRef_ label, its reference and plate an earlier rule made from a value the code never uses as an address, unless a review renamed it; on a Ghidra with nds32-standby-1 also disassembles the code after each standby and gives the functions it cut their whole body (standby_* in the answer); brings the register labels and the plates of single-interrupt ISRs the EC pass placed to the register and IRQ maps as they are now (IT8227E names from the firmware, IT8320 names marked unverified): a label is the pass's while it is IMPORTED and carries a name the map gives or gave that address (its # replaced: lines), a plate or a register's comment while it is word for word one the pass wrote; a label, plate or comment a review changed is kept and listed in `kept` (registers_renamed, registers_added, register_notes_refreshed, isr_plates_refreshed count the rest); on an 8051 module (ite-8051) only reads every Keil switch: the table after each call of ?C?CCASE/?C?ICASE made data, its targets decoded and the call a switch in its function (keil_case_* in the answer); touches nothing else; safe to repeat.",
+        "EC only: adds to a module created before these were part of creation the flash references past the image extent, their FlashRef_ labels and plates, the eflash_data block over the flash data area, and refs_past_extent in the facts; makes a shorter eflash_data block grow to the last flash address the code uses (block: grown, was_end), counting only a reference from an instruction the program holds (references_undecoded lists the others: once that code is decoded, call this again); removes a FlashRef_ label, its reference and plate an earlier rule made from a value the code never uses as an address, unless a review renamed it; on a Ghidra with nds32-standby-1 also disassembles the code after each standby and gives the functions it cut their whole body (standby_* in the answer); brings the register labels and the plates of single-interrupt ISRs the EC pass placed to the register and IRQ maps as they are now (IT8227E names from the firmware, IT8320 names marked unverified): a label is the pass's while it is IMPORTED and carries a name the map gives or gave that address (its # replaced: lines), a plate or a register's comment while it is word for word one the pass wrote; a label, plate or comment a review changed is kept and listed in `kept` (registers_renamed, registers_added, register_notes_refreshed, isr_plates_refreshed count the rest); on an 8051 module (ite-8051) only reads every Keil switch: the table after each call of ?C?CCASE/?C?ICASE made data, its targets decoded and the call a switch in its function (keil_case_* in the answer); gives each switch that lacks cases of its table those cases, and lists them as `ghidra_function_create` does (`switches`, `switches_not_recovered`); touches nothing else; safe to repeat.",
         {},
         [],
         () => ({})
@@ -2132,7 +2135,7 @@ export const GhidraTools = {
             "With `delete`: from the shared review archive, not the program."
           ),
           size: AgentSchema.integer(
-            "With `c` defining an enum: its width in bytes, 1 to 8 — 3 for a 24-bit value passed in three byte registers, which C cannot say. Without it a redefinition keeps the enum's width."
+            "With `c` defining enums: the width in bytes of each, 1 to 8 — 3 for a 24-bit value passed in three byte registers, which C cannot say. Without it a redefinition keeps the enum's width."
           ),
           take_shared: AgentSchema.boolean(
             "With `name` alone: the shared review types' copy replaces the program's own wherever it is used."
@@ -2771,7 +2774,7 @@ export const GhidraTools = {
         },
         ["guid", "name", "kind", "module", "address"]
       ),
-      annotations: READ_ONLY,
+      annotations: EDIT,
       run: async (call) => {
         const args = call.arguments;
         const kindText = args.string("kind");
@@ -3167,7 +3170,7 @@ export const GhidraTools = {
         },
         ["bits"]
       ),
-      annotations: READ_ONLY,
+      annotations: EDIT,
       run: async (call) => {
         const args = call.arguments;
         const names = args.strings("names");
