@@ -444,18 +444,27 @@ function register(
   // would leave its client to guess whether a write was carried out, so each is ended (`end`) and
   // given what is left of the second to write out what it holds — a named pipe drops an unwritten
   // tail when it is destroyed — before `stop` destroys what is still open.
+  //
+  // A quit asked again while the first waits — a second Exit, the system's own quit — is held
+  // (`preventDefault`) and the first goes on: torn there, its connections would lose the answers
+  // it waits to write out. Only the first one's `finally` stops without waiting and quits again,
+  // and that quit is let through, whatever came between: an error in the wait, an update waiting
+  // for the quit (`update.cjs` runs it on `quit`), a third quit or a fourth.
   let quitting = false;
+  let quitDone = false;
   app.on("will-quit", (event) => {
-    if (quitting || sockets.size === 0) {
+    if (quitDone) return;
+    if (quitting) {
+      event.preventDefault();
+      return;
+    }
+    if (sockets.size === 0) {
+      quitDone = true;
       stop();
       return;
     }
     quitting = true;
     event.preventDefault();
-    // No new connection meanwhile, and no new call.
-    enabled = false;
-    server?.close();
-    core.host.refuseCalls();
     const deadline = Date.now() + QUIT_WAIT_MS;
     const timer = (resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now()));
     const timers = [];
@@ -465,6 +474,11 @@ function register(
       });
     void (async () => {
       try {
+        // No new connection meanwhile, and no new call. Inside the `try`, as all that could throw
+        // is: a quit held without its `finally` would hold every quit after it.
+        enabled = false;
+        server?.close();
+        core.host.refuseCalls();
         await Promise.race([core.host.waitUntilIdle(), until()]);
         const open = [...sockets.values()].filter((socket) => !socket.destroyed);
         await Promise.race([
@@ -481,10 +495,11 @@ function register(
         ]);
       } finally {
         for (const one of timers) clearTimeout(one);
+        quitDone = true;
         stop();
         app.quit();
       }
-    })();
+    })().catch((error) => console.error("The agent service's end:", error));
   });
   return core;
 }

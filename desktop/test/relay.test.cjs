@@ -13,7 +13,7 @@ const path = require("node:path");
 const test = require("node:test");
 const leftovers = require("./leftovers.cjs");
 const { NOT_STARTED_MESSAGE } = require("../agent-endpoint.cjs");
-const { runsFromTemporaryFolder } = require("../relay.cjs");
+const { leadingID, lineReader, runsFromTemporaryFolder } = require("../relay.cjs");
 
 const RELAY = path.join(__dirname, "..", "relay.cjs");
 
@@ -59,7 +59,13 @@ function startRelay(where, environment = {}) {
     held += chunk;
     let newline = held.indexOf("\n");
     while (newline >= 0) {
-      lines.push(JSON.parse(held.slice(0, newline)));
+      // A line that is not JSON is kept as one, for the test to say so, not thrown here.
+      const text = held.slice(0, newline);
+      try {
+        lines.push(JSON.parse(text));
+      } catch {
+        lines.push({ notJSON: text });
+      }
       held = held.slice(newline + 1);
       newline = held.indexOf("\n");
     }
@@ -70,6 +76,8 @@ function startRelay(where, environment = {}) {
         `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"documents"}}\n`
       ),
     write: (line) => relay.stdin.write(`${line}\n`),
+    /** Bytes as they are, a newline or none. */
+    writeRaw: (text) => relay.stdin.write(text),
     /**
      * The next answer the relay writes — or, with `notifications`, the next line of any kind — or
      * undefined when it writes none in time. The relay's `list_changed` when an app comes is passed
@@ -416,4 +424,154 @@ test("with no app the relay opens the session, and says when the app comes", asy
     await relay.stop();
     fs.rmSync(folder, { recursive: true, force: true });
   }
+});
+
+// @upstream ByteRipperTests/AgentRelayTests.swift#AgentRelayTests.testAnAnswerCutOffByTheAppsEndIsAnsweredWhole
+// @upstream-differs the call is a tool call, told it may have been carried out
+// (CLOSED_DURING_CALL_MESSAGE), where upstream's answers it as the app's being away; and a 49 KB
+// answer cut off, the size the fault was found at
+test("an answer cut off by the app's end is answered whole", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  const app = await fakeApp(where);
+  const relay = startRelay(where);
+  try {
+    await waitUntil("the relay attaches to the app", () => app.isConnected);
+    relay.send(8);
+    await waitUntil("the request reached the app", () => app.received.includes('"id":8'));
+    app.answer(`{"jsonrpc":"2.0","id":8,"result":{"text":"${"a".repeat(49_000)}`);
+    await sleep(300);
+    await app.quit();
+    const answer = await relay.answer();
+    assert.equal(answer?.notJSON, undefined, "no half line reaches the client");
+    assert.equal(answer?.id, 8);
+    assert.equal(
+      reason(answer),
+      "ByteRipper closed before it answered this call. Whether the call was carried out is not " +
+        "known: read the state it would have changed before calling it again."
+    );
+  } finally {
+    await relay.stop();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+// An answer that comes in pieces goes on as the one line it is, its bytes as the app wrote them,
+// a character of two bytes split between two pieces among them.
+test("an answer in pieces reaches the client whole, its bytes as they were", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  const app = await fakeApp(where);
+  const relay = startRelay(where);
+  try {
+    await waitUntil("the relay attaches to the app", () => app.isConnected);
+    relay.send(9);
+    await waitUntil("the request reached the app", () => app.received.includes('"id":9'));
+    const text = `${"b".repeat(100_000)}é${"c".repeat(100_000)}`;
+    const bytes = Buffer.from(`{"jsonrpc":"2.0","id":9,"result":{"text":"${text}"}}\n`);
+    const split = bytes.indexOf(Buffer.from("é")) + 1;
+    app.answer(bytes.subarray(0, split));
+    await sleep(100);
+    app.answer(bytes.subarray(split));
+    const answer = await relay.answer();
+    assert.equal(answer?.id, 9);
+    assert.equal(answer?.result?.text, text);
+    await app.quit();
+  } finally {
+    await relay.stop();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+// An answer over the bound is dropped, as upstream's relay drops it (1d24671e), and the call it
+// answered is told so rather than left waiting.
+// @web-only upstream's call waits until the app goes (DROPPED_ANSWER_MESSAGE)
+test("an answer over the bound is dropped, and its call answered in the relay's words", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  const app = await fakeApp(where);
+  const relay = startRelay(where);
+  try {
+    await waitUntil("the relay attaches to the app", () => app.isConnected);
+    relay.send(13);
+    await waitUntil("the request reached the app", () => app.received.includes('"id":13'));
+    const head = Buffer.from('{"jsonrpc":"2.0","id":13,"result":{"text":"');
+    const body = Buffer.alloc((256 << 20) + 1, 0x61);
+    app.answer(head);
+    app.answer(body);
+    app.answer('"}}\n');
+    relay.send(14);
+    await waitUntil("the next request reached the app", () => app.received.includes('"id":14'));
+    app.answer('{"jsonrpc":"2.0","id":14,"result":{}}\n');
+    const told = await relay.answer(60_000);
+    assert.equal(told?.id, 13);
+    assert.match(reason(told) ?? "", /longer than 256 MiB/u);
+    const next = await relay.answer();
+    assert.deepEqual(next, { jsonrpc: "2.0", id: 14, result: {} }, "the next answer goes on whole");
+    await app.quit();
+  } finally {
+    await relay.stop();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+// A client cut off in the middle of a line: the app never gets the half of it.
+test("a request cut off by the client's end does not reach the app", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  const app = await fakeApp(where);
+  const relay = startRelay(where);
+  try {
+    await waitUntil("the relay attaches to the app", () => app.isConnected);
+    relay.send(10);
+    await waitUntil("the request reached the app", () => app.received.includes('"id":10'));
+    relay.writeRaw(
+      '{"jsonrpc":"2.0","id":11,"method":"tools/call"}\n{"jsonrpc":"2.0","id":12,"meth'
+    );
+    await waitUntil("the whole line went on", () => app.received.includes('"id":11'));
+    await sleep(200);
+    await relay.stop();
+    await sleep(100);
+    assert.ok(!app.received.includes('"id":12'), "the half line did not");
+    await app.quit();
+  } finally {
+    await relay.stop();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+// The reader hands on whole lines alone, one copy each however many pieces it came in; a line
+// over the bound is dropped up to its newline, its start handed over for its id.
+// @upstream ByteRipperRelay/main.swift#LineFramer
+test("the line reader hands on whole lines, and drops one over the bound", () => {
+  const lines = [];
+  const dropped = [];
+  const read = lineReader(
+    (line) => lines.push(line.toString("utf8")),
+    8,
+    (start) => dropped.push(start.toString("utf8"))
+  );
+  read(Buffer.from("ab\nabcdefghi"));
+  read(Buffer.from("jk\nxy"));
+  assert.deepEqual(lines, ["ab"], "nothing of an unfinished line");
+  read(Buffer.from("z\n\n"));
+  assert.deepEqual(lines, ["ab", "xyz", ""]);
+  assert.deepEqual(dropped, ["abcdefghijk"], "the dropped line's start");
+  // A character of two bytes split between pieces stays the two bytes it was.
+  const split = [];
+  const bytes = lineReader((line) => split.push(line));
+  const e = Buffer.from("é\n");
+  bytes(e.subarray(0, 1));
+  bytes(e.subarray(1));
+  assert.deepEqual(split, [Buffer.from("é")]);
+});
+
+// @web-only a dropped answer's call is answered by the relay (DROPPED_ANSWER_MESSAGE): its id is
+// read from the answer's start, which the app writes first
+test("the id is read from a dropped answer's start", () => {
+  assert.equal(leadingID('{"jsonrpc":"2.0","id":8,"result":{"text":"aaa'), 8);
+  assert.equal(leadingID('{"jsonrpc":"2.0","id":"a\\"b","result":'), 'a"b');
+  assert.equal(leadingID('{"result":{"id":3},"id":4'), undefined, "never an id inside the result");
+  assert.equal(leadingID('{"jsonrpc":"2.0","result":"x"'), undefined);
+  assert.equal(leadingID("not JSON"), undefined);
 });

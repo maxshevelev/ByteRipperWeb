@@ -102,6 +102,10 @@ and every stage keeps the module map and `GAPS.md` current.
 
 ## Stage 10, step by step
 
+**Done 2026-12-25** (G143 closed): every step below is ticked, and the module map
+holds no `later` entry of the stage. The run against a real server that the
+stage's definition of done names is G154, the owner's to make.
+
 What the agent's code and Ghidra tools are ported in (G143), each step one
 reviewable change. `src/state/agent/agentToolList.test.ts` holds the step's
 measure: the stage's tools from upstream's golden tool list

@@ -245,7 +245,10 @@ export function fileTypeName(type: number): string {
  * An FFS file's type as the tree names it (`PEIM`, `Driver`, `PEI core`); undefined for a node
  * that is no file.
  *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/FileParser.swift#UEFINode
  * @upstream Packages/UEFIImage/Sources/UEFIImage/FileParser.swift#UEFINode.fileTypeName
+ * @upstream-differs a function of the node, for upstream's extension of `UEFINode`, whose one member
+ * it is
  */
 export function nodeFileTypeName(node: {
   readonly kind: string;

@@ -149,6 +149,9 @@ export class AgentDesk {
    * The document an agent named, or the focused one when it named none.
    *
    * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.place
+   * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.resolve
+   * @upstream-differs one function for both: it refuses with the agent's error itself, where
+   * upstream's `resolve` turns `place`'s into one for the tools of `AgentDocuments`
    */
   placeNamed(id: string | undefined): AgentPlace {
     if (id !== undefined) {

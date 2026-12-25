@@ -94,9 +94,14 @@ test("a line goes from the relay to the service and the answer comes back", asyn
         stdio: ["pipe", "pipe", "inherit"],
       })
     );
-    const answer = new Promise((resolve) =>
-      relay.stdout.once("data", (chunk) => resolve(chunk.toString()))
-    );
+    // The line and its newline may come in two pieces.
+    const answer = new Promise((resolve) => {
+      let text = "";
+      relay.stdout.on("data", (chunk) => {
+        text += chunk;
+        if (text.endsWith("\n")) resolve(text);
+      });
+    });
     relay.stdin.write('{"jsonrpc":"2.0","id":1,"method":"ping"}\n');
     assert.equal(await answer, 'echo:{"jsonrpc":"2.0","id":1,"method":"ping"}\n');
     relay.stdin.end();
@@ -757,6 +762,152 @@ test("the quit lets every answer written out reach the client whole", async () =
     // A test that failed before the quit closes the endpoint all the same.
     app.emit("will-quit", { preventDefault: () => undefined });
     app.emit("will-quit", { preventDefault: () => undefined });
+    await relay.stop();
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+/**
+ * The service over a stand-in app whose one tool waits for `released`: what a quit is tried on.
+ * `quits` counts the app's own `quit`, and `quit(n)` asks for one as the system does, saying
+ * whether it was held.
+ */
+function quittingApp(released, text) {
+  const folder = temporary();
+  const where = addressIn(folder);
+  process.env.BYTERIPPER_AGENT_SOCKET = where;
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  const app = Object.assign(new EventEmitter(), { isPackaged: false, quits: 0 });
+  app.quit = () => {
+    app.quits += 1;
+  };
+  const state = { running: 0 };
+  const core = register(ipc, () => true, app, {
+    catalogue: { read: () => undefined, write: () => undefined },
+    ownTools: [
+      {
+        name: "ghidra_bytes",
+        description: "Reads.",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+        annotations: { readOnly: true, destructive: false, idempotent: true },
+        run: async () => {
+          state.running += 1;
+          await released;
+          return { kind: "text", text };
+        },
+      },
+    ],
+  });
+  const quit = () => {
+    let held = false;
+    app.emit("will-quit", {
+      preventDefault: () => {
+        held = true;
+      },
+    });
+    return held;
+  };
+  return { folder, app, handlers, state, quit, core };
+}
+
+// A quit asked again while the first waits — a second Exit, the system's quit — is held, and the
+// first goes on: the answers it waits for still reach the client whole. The app then quits once,
+// and that quit is let through, as is any after it.
+test("a second quit while the first waits is held, and every answer still reaches the client whole", async () => {
+  let release;
+  const released = new Promise((resolve) => {
+    release = resolve;
+  });
+  const text = "x".repeat(90_000);
+  const { folder, app, handlers, state, quit } = quittingApp(released, text);
+  const page = fakePage(1);
+  const relay = openRelay();
+  try {
+    await handlers.get("agent:enable")({ sender: page }, true);
+    relay.write(INITIALIZE);
+    relay.write(INITIALIZED);
+    const ids = Array.from({ length: 10 }, (_, index) => 30 + index);
+    for (const id of ids) {
+      relay.write({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "ghidra_bytes" } });
+    }
+    for (let tries = 0; tries < 300 && state.running < ids.length; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(state.running, ids.length);
+    assert.equal(quit(), true, "the first quit waits");
+    assert.equal(quit(), true, "a second is held");
+    assert.equal(quit(), true, "and a third");
+    release();
+    for (const id of ids) {
+      assert.equal((await relay.answer(id)).result?.content[0].text, text, `answer ${id}`);
+    }
+    for (let tries = 0; tries < 300 && app.quits === 0; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(app.quits, 1, "the first quit quits again, once");
+    assert.equal(quit(), false, "that quit is let through");
+    assert.equal(quit(), false, "and any after it");
+  } finally {
+    release();
+    quit();
+    await relay.stop();
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+// Calls that never end hold no quit for ever: four quits asked, the app still quits within the wait.
+test("a quit asked four times while calls never end still quits", async () => {
+  const { folder, app, handlers, state, quit } = quittingApp(new Promise(() => undefined), "x");
+  const page = fakePage(1);
+  const relay = openRelay();
+  try {
+    await handlers.get("agent:enable")({ sender: page }, true);
+    relay.write(INITIALIZE);
+    relay.write(INITIALIZED);
+    relay.write({ jsonrpc: "2.0", id: 50, method: "tools/call", params: { name: "ghidra_bytes" } });
+    for (let tries = 0; tries < 300 && state.running < 1; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    const asked = Date.now();
+    assert.deepEqual([quit(), quit(), quit(), quit()], [true, true, true, true]);
+    for (let tries = 0; tries < 500 && app.quits === 0; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(app.quits, 1);
+    assert.ok(Date.now() - asked < 4000, "within the wait");
+    assert.equal(quit(), false);
+  } finally {
+    quit();
+    await relay.stop();
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+// Whatever throws as a quit begins to wait, the app still ends: a quit held without the end of the
+// wait would hold every quit after it.
+test("a quit whose wait throws at its start still quits", async () => {
+  const { folder, app, handlers, quit, core } = quittingApp(Promise.resolve(), "x");
+  const relay = openRelay();
+  core.host.refuseCalls = () => {
+    throw new Error("refused to refuse");
+  };
+  try {
+    await handlers.get("agent:enable")({ sender: fakePage(1) }, true);
+    relay.write(INITIALIZE);
+    assert.ok((await relay.answer(1)).result, "a client is attached");
+    assert.equal(quit(), true, "the quit waits");
+    for (let tries = 0; tries < 300 && app.quits === 0; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(app.quits, 1);
+    assert.equal(quit(), false, "and the next is let through");
+  } finally {
+    quit();
     await relay.stop();
     delete process.env.BYTERIPPER_AGENT_SOCKET;
     fs.rmSync(folder, { recursive: true, force: true });

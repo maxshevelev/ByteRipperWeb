@@ -2,8 +2,8 @@
 // Upstream: ByteRipperRelay/main.swift.
 //
 // The client speaks MCP over this process's stdin and stdout. The app speaks it on a named
-// pipe (Windows) or a socket (`agent-endpoint.cjs`). This copies bytes between the two and
-// does nothing else. It reads a message only for its `id`: to answer for the app when there is
+// pipe (Windows) or a socket (`agent-endpoint.cjs`). This passes whole lines between the two, as
+// they are (upstream 1d24671e). It reads a message only for its `id`: to answer for the app when there is
 // no app to pass it to, and to know which requests the app had not answered yet when it went
 // (Design/PORT_AGENT.md). While the app is away it answers the handshake and the lists itself —
 // tools, prompts and resources, all empty — and tells the client they changed when the app comes
@@ -38,8 +38,14 @@ const standIn = require("./relayStandIn.cjs");
 const LAUNCH_WAIT_MS = 10_000;
 /** How often to look for an endpoint that is not there yet. */
 const LOOK_EVERY_MS = 250;
-/** The longest answer whose `id` is read; a longer one is still passed on whole. */
-const MAX_ANSWER_BYTES = 64 << 20;
+/**
+ * The longest answer passed on, as upstream's (1d24671e) and the server's relay's: a longer one is
+ * dropped, said on stderr, and its call answered with `DROPPED_ANSWER_MESSAGE` when its `id` can be
+ * read from its start.
+ */
+const MAX_ANSWER_BYTES = 256 << 20;
+/** How much of a dropped answer's start is kept, to read its `id` from. */
+const DROPPED_PREFIX_BYTES = 4096;
 /** JSON-RPC's internal error, which upstream answers with too (`MCPProtocol.ErrorCode.internalError`). */
 const INTERNAL_ERROR = -32603;
 
@@ -54,6 +60,20 @@ const address = endpoint();
 const CLOSED_DURING_CALL_MESSAGE =
   "ByteRipper closed before it answered this call. Whether the call was carried out is not known: " +
   "read the state it would have changed before calling it again.";
+
+/** What the relay says on stderr of an answer it dropped, upstream's words. */
+const DROPPED_ANSWER_NOTE = "ByteRipper's answer was longer than 256 MiB and was dropped.";
+
+/**
+ * What a call whose answer was dropped is told.
+ *
+ * @web-only upstream's relay cannot know whose answer it dropped, and leaves that call waiting
+ * until the app goes; here the `id` is read from the answer's start, which the app writes first
+ */
+const DROPPED_ANSWER_MESSAGE =
+  "ByteRipper answered this call, but the answer was longer than 256 MiB, more than the relay " +
+  "passes on, and was dropped. Whether the call succeeded is not known: read the state it would " +
+  "have changed before calling it again, and ask for less at a time.";
 
 /** The app's own executable, when this relay was shipped with one: the app in its folder, or what the client was told. */
 function appExecutable() {
@@ -239,25 +259,77 @@ function answerUnavailable(id, message = unavailableMessage) {
   );
 }
 
-/** Splits a stream into its lines, keeping the unfinished one; one longer than `limit` is dropped, unread, up to its newline. */
-function lineReader(onLine, limit = Infinity) {
-  let held = Buffer.alloc(0);
-  let skipping = false;
+/**
+ * Splits a stream into its lines, as bytes, holding the unfinished one until its newline comes: a
+ * line is only ever handed on whole, and the unfinished one of a stream that ends is never handed
+ * on. One longer than `limit` is dropped up to its newline, only its first `DROPPED_PREFIX_BYTES`
+ * held, and those are handed to `onDropped` when it ends.
+ *
+ * The pieces of the unfinished line are held as they came and joined once, at its newline: a long
+ * line is copied once, not once a chunk.
+ *
+ * @upstream ByteRipperRelay/main.swift#LineFramer
+ */
+function lineReader(onLine, limit = Infinity, onDropped = undefined) {
+  let pieces = [];
+  let size = 0;
+  /** The start of the line being dropped; undefined while none is. */
+  let dropping;
   return (chunk) => {
-    let data = held.length === 0 ? chunk : Buffer.concat([held, chunk]);
-    let newline = data.indexOf(0x0a);
-    while (newline >= 0) {
-      if (!skipping) onLine(data.subarray(0, newline));
-      skipping = false;
-      data = data.subarray(newline + 1);
-      newline = data.indexOf(0x0a);
+    let start = 0;
+    for (;;) {
+      const newline = chunk.indexOf(0x0a, start);
+      const piece = chunk.subarray(start, newline < 0 ? chunk.length : newline);
+      if (dropping === undefined && size + piece.length > limit) {
+        dropping = Buffer.concat(
+          [...pieces, piece],
+          Math.min(DROPPED_PREFIX_BYTES, size + piece.length)
+        );
+        pieces = [];
+        size = 0;
+      } else if (dropping === undefined && piece.length > 0) {
+        pieces.push(piece);
+        size += piece.length;
+      } else if (dropping !== undefined && dropping.length < DROPPED_PREFIX_BYTES) {
+        dropping = Buffer.concat(
+          [dropping, piece],
+          Math.min(DROPPED_PREFIX_BYTES, dropping.length + piece.length)
+        );
+      }
+      if (newline < 0) return;
+      if (dropping !== undefined) {
+        const prefix = dropping;
+        dropping = undefined;
+        onDropped?.(prefix);
+      } else {
+        const line = pieces.length === 1 ? pieces[0] : Buffer.concat(pieces, size);
+        pieces = [];
+        size = 0;
+        onLine(line);
+      }
+      start = newline + 1;
     }
-    if (data.length > limit) {
-      skipping = true;
-      data = Buffer.alloc(0);
-    }
-    held = Buffer.from(data);
   };
+}
+
+/**
+ * The `id` at the start of an answer, before any member that holds an object or an array: what a
+ * dropped answer can still say of its call. The app writes `jsonrpc` and `id` first.
+ *
+ * @web-only see `DROPPED_ANSWER_MESSAGE`
+ */
+function leadingID(start) {
+  const scalar = String.raw`(?:"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)`;
+  const found = new RegExp(
+    String.raw`^\s*\{\s*(?:"(?:[^"\\]|\\.)*"\s*:\s*${scalar}\s*,\s*)*?"id"\s*:\s*(${scalar})`
+  ).exec(start);
+  if (found === null) return undefined;
+  try {
+    const id = JSON.parse(found[1]);
+    return typeof id === "string" || typeof id === "number" ? id : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Whether a relay that lost its app keeps waiting for it to come back, or ends with it. */
@@ -270,19 +342,31 @@ function adopt(socket) {
   // went: its lists are to be asked for again. Node runs one callback at a time, so no stand-in
   // answer comes after this word.
   if (clientSpoke) writeToClient(standIn.listsChanged(standIn.LISTS.all));
-  // The answers go on as the bytes they came in; the lines are read only for their ids, to
-  // strike them off `pending`, and a handshake's for the instructions it carries.
-  const answers = lineReader((line) => {
-    const text = line.toString("utf8");
-    const id = answeredID(text);
-    if (id === undefined) return;
-    pending.delete(JSON.stringify(id));
-    kept.remember(text);
-  }, MAX_ANSWER_BYTES);
-  socket.on("data", (chunk) => {
-    answers(chunk);
-    writeToClient(chunk);
-  });
+  // The answers go on as whole lines, each the bytes it came in (upstream 1d24671e): an app that
+  // goes in the middle of one leaves the client no half line for the relay's own answer to that
+  // call to run into, and the tail is dropped with the connection. The lines are read for their
+  // ids, to strike them off `pending`, and a handshake's for the instructions it carries.
+  const answers = lineReader(
+    (line) => {
+      const text = line.toString("utf8");
+      const id = answeredID(text);
+      if (id !== undefined) {
+        pending.delete(JSON.stringify(id));
+        kept.remember(text);
+      }
+      writeToClient(line);
+      writeToClient("\n");
+    },
+    MAX_ANSWER_BYTES,
+    (start) => {
+      process.stderr.write(`${DROPPED_ANSWER_NOTE}\n`);
+      // Upstream's call waits until the app goes; here it is told, when its answer says whose.
+      const id = leadingID(start.toString("utf8"));
+      if (id === undefined || !pending.delete(JSON.stringify(id))) return;
+      answerUnavailable(id, DROPPED_ANSWER_MESSAGE);
+    }
+  );
+  socket.on("data", answers);
   socket.on("error", () => socket.destroy());
   socket.once("close", () => {
     // The app quit, or was switched off. The client is still there, and so are the requests the
@@ -361,4 +445,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { runsFromTemporaryFolder, lineReader };
+module.exports = { runsFromTemporaryFolder, lineReader, leadingID };

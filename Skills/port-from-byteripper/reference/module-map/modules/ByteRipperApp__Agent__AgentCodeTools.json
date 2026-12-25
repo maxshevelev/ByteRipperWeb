@@ -3,9 +3,9 @@
   "web": [
     "src/core/agent"
   ],
-  "status": "in-progress",
+  "status": "ported",
   "note": [
-    "code_query, code_modules, open_code (G143). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Planned: nothing is ported yet."
+    "code_query, code_modules, open_code (G143, stage 10a–10d). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported: the tools in src/state/agent/agentCodeTools.ts over the readings of src/state/agent/codeReadings.ts, which the page asks the shell's client for."
   ],
   "unported": {},
   "files": {

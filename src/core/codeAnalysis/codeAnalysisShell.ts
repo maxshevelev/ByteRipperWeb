@@ -335,7 +335,8 @@ export interface CodeAnalysisShell {
    * its `ghidra_create` the app's by a node of a dump (`AgentGhidraTools`) when `windows` says
    * how a window is asked for one (`AgentRouter.internal`) (`Design/CODE_ANALYSIS_CLIENT.md`, 10g–10j).
    *
-   * @web-only the seam the service is handed them by: upstream's tools and service are one
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.ghidraTools
+   * @upstream-differs the seam the service is handed them by: upstream's tools and service are one
    * program, where the pages here run the other tools
    */
   agentTools(windows?: GhidraWindowCall): readonly AgentTool[];

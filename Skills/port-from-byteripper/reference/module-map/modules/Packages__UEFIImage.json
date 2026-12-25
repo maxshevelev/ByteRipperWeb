@@ -360,7 +360,6 @@
     "Packages/UEFIImage/Sources/UEFIImage/DescriptorRegisterMap.swift#DescriptorRegisterReading.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
     "Packages/UEFIImage/Sources/UEFIImage/StrapMap.swift#DescriptorStrapMap.Field.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
     "Packages/UEFIImage/Sources/UEFIImage/StrapMap.swift#DescriptorStrapMap.Reading.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
-    "Packages/UEFIImage/Sources/UEFIImage/StrapMap.swift#DescriptorStrapMap.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
-    "Packages/UEFIImage/Sources/UEFIImage/FileParser.swift#UEFINode": "later — the dump's catalogue origin that ghidra_create sends with a module (G143): the FFS file type's name, which only the catalogue walk reads"
+    "Packages/UEFIImage/Sources/UEFIImage/StrapMap.swift#DescriptorStrapMap.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port"
   }
 }

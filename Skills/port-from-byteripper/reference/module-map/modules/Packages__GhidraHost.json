@@ -14,13 +14,9 @@
     "Ported (stage 10i, second part, at 28f560a1): GhidraTools+Tickets whole — ticketTools, ticketsTool, remarkTool, replyTool, closeTicketTool, ticketsAnswer, ticketRow, ticketSummary, ticketWrite, WrittenRemark — GhidraTools+TypeProposals whole and GhidraTools+Catalog whole, in src/core/codeAnalysis/ghidraTools.ts; the backend's typeProposals and typeLibrary, and TicketBook.Request whole with NewRemark, Severity and Status, TypeProposalBook.Request and GhidraHost.TypeLibraryRequest, in src/core/codeAnalysis/ghidraRequests.ts. Of TicketBookTests the three that run GhidraTools' own functions (ghidraToolsBoard.test.ts), their tickets written by hand; the book is the server's. AgentPage.answer takes the size of a value (measure), so a page of the server's values keeps their numbers whole."
   ],
   "unported": {
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraTools*.swift#*": "later — the agent's ghidra_* tool definitions, relayed to /ghidra/v1 (G143)",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.libraryShortfalls": "n/a — a host's own Ghidra answers it; a server's backend has none to ask (the default nil)",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackendWithoutServer*": "later — the tools' stand-in backend in their tests (G143, stages 10g–10j)",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#PublishAnswer*": "n/a — the host's answer about a publish, written by the server; the client passes the server's JSON on",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraHost*": "n/a — the host's own backend, which runs on the server (the server stays upstream)",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.names": "later — an owner's refusal listing a taken_type's held types (G143, stage 10h)",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.writersWay": "later — a taken_type the writer's way may open (G143, stage 10h)",
     "Packages/GhidraHost/Tests/GhidraHostTests/GhidraToolsCompactTests.swift#GhidraToolsCompactTests.testAReadersModulesAreThePublishedOnes": "n/a — publishedModules is the server's ghidra_modules for its readers (ServerTools)",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.publishedModulesTool": "n/a — the server's ghidra_modules for its readers (ServerTools)",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.publishedModules": "n/a — the server's ghidra_modules for its readers (ServerTools)",
@@ -93,7 +89,11 @@
     "Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.testTheCheckoutsKitHasTheRolesAndTheRulesAndNothingElse": "n/a — reads the checkout's skills folder through the server's ReviewKit.read",
     "Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.testEachRuleIsInOneFile": "n/a — a check of the skills folder's rules, which the server serves",
     "Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.setUp": "n/a — a temporary folder; the port's disk is in memory (MemoryDisk)",
-    "Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.tearDown": "n/a — a temporary folder; the port's disk is in memory (MemoryDisk)"
+    "Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.tearDown": "n/a — a temporary folder; the port's disk is in memory (MemoryDisk)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackendWithoutServer*": "n/a — a test's stand-in protocol, made so that a backend that passes calls on cannot forget one; the web's tools are tested against a backend of each test's own or CurrentGhidraBackend over a loopback server, and TypeScript makes CurrentGhidraBackend implement every call of GhidraBackend",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.names": "n/a — set only by the host on its own refusals (GhidraHost+LongPublish, +LostWrites); the client's GhidraRemote reads a refusal's error, rights and code alone, and the agent is told the server's sentence, as the web's CurrentGhidraBackend does",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.writersWay": "n/a — set only by the host on its own refusals (GhidraHost+LongPublish, +TakenTypes); the client's GhidraRemote never reads it, and the agent is told the server's sentence",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.instructions": "n/a — the analysis server's MCP instructions for its own readers (ServerTools.instructions); the app's service gives its own"
   },
   "files": {
     "Sources/GhidraHost/FormQuery.swift": "src/core/codeAnalysis/formQuery.ts",
@@ -109,6 +109,10 @@
     ],
     "Sources/GhidraHost/GhidraHost+Create.swift": "src/core/codeAnalysis/ghidraModuleImage.ts",
     "Sources/GhidraHost/ReviewKit.swift": "src/core/codeAnalysis/reviewKit.ts",
-    "Tests/GhidraHostTests/ReviewKitTests.swift": "src/core/codeAnalysis/reviewKit.test.ts"
+    "Tests/GhidraHostTests/ReviewKitTests.swift": "src/core/codeAnalysis/reviewKit.test.ts",
+    "Sources/GhidraHost/GhidraTools.swift": "src/core/codeAnalysis/ghidraTools.ts",
+    "Sources/GhidraHost/GhidraTools+Catalog.swift": "src/core/codeAnalysis/ghidraTools.ts",
+    "Sources/GhidraHost/GhidraTools+Tickets.swift": "src/core/codeAnalysis/ghidraTools.ts",
+    "Sources/GhidraHost/GhidraTools+TypeProposals.swift": "src/core/codeAnalysis/ghidraTools.ts"
   }
 }
