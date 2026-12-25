@@ -551,6 +551,209 @@ test("the quit lets a call under way answer before the connection closes", async
   }
 });
 
+/**
+ * The real relay, held open: lines are written to it one at a time, and answers waited for by id.
+ * It starts at the first line, after the service is on: a relay whose first look finds no endpoint
+ * stands in for the app and answers a call itself until its next look.
+ */
+function openRelay() {
+  let relay;
+  const answers = new Map();
+  const waiting = new Map();
+  let held = "";
+  const start = () => {
+    if (relay !== undefined) return;
+    relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+    relay.stdout.on("data", (chunk) => {
+      held += chunk.toString();
+      let newline = held.indexOf("\n");
+      while (newline >= 0) {
+        const message = JSON.parse(held.slice(0, newline));
+        held = held.slice(newline + 1);
+        newline = held.indexOf("\n");
+        if (message.id === undefined) continue;
+        answers.set(message.id, message);
+        waiting.get(message.id)?.(message);
+      }
+    });
+  };
+  return {
+    write: (line) => {
+      start();
+      relay.stdin.write(`${JSON.stringify(line)}\n`);
+    },
+    /** The answer with `id`, or undefined when none comes within ten seconds. */
+    answer: (id) =>
+      answers.has(id)
+        ? Promise.resolve(answers.get(id))
+        : new Promise((resolve) => {
+            const bound = setTimeout(() => resolve(undefined), 10_000);
+            waiting.set(id, (message) => {
+              clearTimeout(bound);
+              resolve(message);
+            });
+          }),
+    async stop() {
+      if (relay === undefined) return;
+      relay.stdin.end();
+      if (relay.exitCode === null) await new Promise((resolve) => relay.once("exit", resolve));
+    },
+  };
+}
+
+// Once the quit has begun no call is started: one that arrives while a call under way finishes is
+// answered that it was not carried out, and never reaches its tool — so a publish is not sent to
+// the server only to be cut off.
+test("a call that arrives once the quit has begun is refused, and its tool not run", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  process.env.BYTERIPPER_AGENT_SOCKET = where;
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  const app = Object.assign(new EventEmitter(), { isPackaged: false, quits: 0 });
+  app.quit = () => {
+    app.quits += 1;
+  };
+  let release;
+  const released = new Promise((resolve) => {
+    release = resolve;
+  });
+  const runs = [];
+  const tool = (name, run) => ({
+    name,
+    description: "A tool.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnly: false, destructive: false, idempotent: false },
+    run,
+  });
+  register(ipc, () => true, app, {
+    catalogue: { read: () => undefined, write: () => undefined },
+    ownTools: [
+      tool("ghidra_take", async () => {
+        runs.push("ghidra_take");
+        await released;
+        return { kind: "text", text: "taken" };
+      }),
+      tool("ghidra_publish", async () => {
+        runs.push("ghidra_publish");
+        return { kind: "text", text: "published" };
+      }),
+    ],
+  });
+  const page = fakePage(1);
+  const relay = openRelay();
+  try {
+    await handlers.get("agent:enable")({ sender: page }, true);
+    relay.write(INITIALIZE);
+    relay.write(INITIALIZED);
+    relay.write({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "ghidra_take" } });
+    for (let tries = 0; tries < 200 && runs.length === 0; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.deepEqual(runs, ["ghidra_take"]);
+    app.emit("will-quit", { preventDefault: () => undefined });
+    relay.write({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "ghidra_publish" },
+    });
+    const refused = await relay.answer(4);
+    assert.equal(refused.result?.isError, true);
+    assert.equal(
+      refused.result.content[0].text,
+      "ByteRipper is closing: this call was not carried out, and nothing it would have changed was changed."
+    );
+    // A request that runs no tool is answered as before.
+    relay.write({ jsonrpc: "2.0", id: 5, method: "tools/list" });
+    assert.ok(Array.isArray((await relay.answer(5)).result?.tools));
+    release();
+    assert.equal((await relay.answer(3)).result?.content[0].text, "taken");
+    for (let tries = 0; tries < 200 && app.quits === 0; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(app.quits, 1);
+    assert.deepEqual(runs, ["ghidra_take"], "the refused call's tool never ran");
+  } finally {
+    release();
+    // A test that failed before the quit closes the endpoint all the same.
+    app.emit("will-quit", { preventDefault: () => undefined });
+    app.emit("will-quit", { preventDefault: () => undefined });
+    await relay.stop();
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+// The quit ends each connection and lets it write out what it holds before it is destroyed: ten
+// answers near the bound, finished as the quit begins, reach the client whole.
+test("the quit lets every answer written out reach the client whole", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  process.env.BYTERIPPER_AGENT_SOCKET = where;
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  const app = Object.assign(new EventEmitter(), { isPackaged: false, quits: 0 });
+  app.quit = () => {
+    app.quits += 1;
+  };
+  let release;
+  const released = new Promise((resolve) => {
+    release = resolve;
+  });
+  let running = 0;
+  const text = "x".repeat(90_000);
+  register(ipc, () => true, app, {
+    catalogue: { read: () => undefined, write: () => undefined },
+    ownTools: [
+      {
+        name: "ghidra_bytes",
+        description: "Reads.",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false },
+        annotations: { readOnly: true, destructive: false, idempotent: true },
+        run: async () => {
+          running += 1;
+          await released;
+          return { kind: "text", text };
+        },
+      },
+    ],
+  });
+  const page = fakePage(1);
+  const relay = openRelay();
+  try {
+    await handlers.get("agent:enable")({ sender: page }, true);
+    relay.write(INITIALIZE);
+    relay.write(INITIALIZED);
+    const ids = Array.from({ length: 10 }, (_, index) => 10 + index);
+    for (const id of ids) {
+      relay.write({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "ghidra_bytes" } });
+    }
+    for (let tries = 0; tries < 300 && running < ids.length; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(running, ids.length);
+    app.emit("will-quit", { preventDefault: () => undefined });
+    release();
+    for (const id of ids) {
+      assert.equal((await relay.answer(id)).result?.content[0].text, text, `answer ${id}`);
+    }
+  } finally {
+    release();
+    // A test that failed before the quit closes the endpoint all the same.
+    app.emit("will-quit", { preventDefault: () => undefined });
+    app.emit("will-quit", { preventDefault: () => undefined });
+    await relay.stop();
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 // A tab whose renderer crashed stays on its strip, blank, and can answer nothing: the call it was
 // running fails rather than waits for ever, and the next goes to a window that can answer.
 test("a call sent to a window whose page crashed fails, and the next goes elsewhere", async () => {

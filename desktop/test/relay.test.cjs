@@ -233,6 +233,33 @@ test("a request in flight when the app quits is answered with the reason", async
   }
 });
 
+// A tool call sent as the app goes is handed to it or not, as the two happen to meet: handed, it
+// may have been carried out; not handed, the app is not running. It is answered one way or the
+// other, and never left unanswered.
+test("a tool call sent as the app quits is answered as handed over or as not sent", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  const app = await fakeApp(where);
+  const relay = startRelay(where);
+  try {
+    await waitUntil("the relay attaches to the app", () => app.isConnected);
+    relay.send(9);
+    await app.quit();
+    const answer = await relay.answer();
+    assert.equal(answer?.id, 9);
+    const said = reason(answer) ?? "";
+    assert.ok(
+      said.startsWith("ByteRipper closed before it answered this call.") ||
+        said === NOT_STARTED_MESSAGE,
+      said
+    );
+    assert.equal(relay.isRunning, true, "the relay stays for the app to come back");
+  } finally {
+    await relay.stop();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 /** An "app" that records each start in a file, for a relay told to start it (`BYTERIPPER_APP`). */
 function recordingLauncher(folder) {
   const record = path.join(folder, "launches");
@@ -286,14 +313,12 @@ test("an app the person quits is not started again by the relay", {
   try {
     await waitUntil("the relay attaches to the open app", () => app.isConnected);
     await app.quit();
+    // A request that is no tool call is answered with the reason whether the relay sent it on
+    // before it heard the app go or not: once it is answered, the relay has heard.
+    relay.write('{"jsonrpc":"2.0","id":50,"method":"ping"}');
+    assert.equal((await relay.answer())?.id, 50);
     relay.send(1);
-    // A call sent before the relay has heard the app go is one handed to it, and is answered as one.
-    const answered = reason(await relay.answer()) ?? "";
-    assert.equal(
-      answered.includes("not running") || answered.includes("closed before it answered"),
-      true,
-      answered
-    );
+    assert.equal(reason(await relay.answer())?.includes("not running"), true);
     await sleep(1_000);
     assert.equal(started.launches, 0, "the person quit it; the relay does not open it again");
   } finally {

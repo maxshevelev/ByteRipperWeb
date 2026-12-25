@@ -472,8 +472,38 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     bound is refused whole by the service, as upstream's is, the tools' own
     paging keeping under it (`ghidra_modules`' pages, `ghidra_function`'s
     lines). `publishedModulesTool` is the server's, for its readers: unported.
-  - [ ] **10g-2** — `ghidra_create` (by module; by image is the server's, by
-    node 10j), `ghidra_publish`, `ghidra_take`, `ghidra_done`, `ghidra_forget`.
+  - [x] **10g-2** — the lease and the publish: `ghidra_create` by `module`
+    (upstream's `GhidraTools.openTool` without the image, until the app's own
+    by a node, `GhidraNodeOpen`, takes its place with 10j; by image is the
+    server's), with what the registry applied as the module opened, its
+    ticket's review and its catalogue (`opened`, `openSummary`,
+    `reviewSummary`, `openedCatalog`); `ghidra_take`, naming the agent to the
+    board; `ghidra_publish` (`entry_reasons`, `full`, `dry_run`,
+    `compactPublish`), `ghidra_done` (`discard`) and `ghidra_forget`. The
+    backend's `library` and `tickets` came with them, their bodies the two
+    request types' members these tools send (`ghidraRequests.ts`). Nothing is
+    asked of the person before a publish, as upstream; the account's rights
+    and the lease decide. No call is repeated by the app — after a break, a
+    time-out, `publish_running` or a client gone: the agent decides, told what
+    is known. The server's answers and refusals come through as it words them
+    (`publish_running` and its phase, `kept`, `kept_in_work`,
+    `unpublished_writes`, `writes_lost`, a revision stored before a refusal, a
+    lease another holds, `other_board`, `set_aside`, `types_came_along`).
+    What each sends: the module's SHA-256 in the path; `by=agent` for a
+    publish and a done, as upstream; `dry_run=1`, `discard=1`; a publish's
+    `entry_reasons` and a take's `agent`, both the call's own arguments; the
+    token in the header. Nothing of this PC or the person. From 10g-1's
+    review: once the quit has begun a call is refused unrun
+    (`CLOSING_MESSAGE`), the connections are ended and given the rest of the
+    second to write out what they hold before they are destroyed, and a read of
+    a module takes at most 16 MiB (`GHIDRA_READ_BYTES`). A tool's run keeps to one
+    server (`GhidraBackend.session`, through `GhidraTools.inOneSession`, so
+    every tool has it): a change of the server or its token ends the whole
+    run, no later request of it is sent, and the words say what was carried
+    out before (the registry's apply of a create, the lease of a take) or that
+    it is not known. The server's refusal is kept up to 64 KiB of its words
+    (`REFUSAL_BYTES`), the token taken out first, cut at a whole character with
+    a note of how long it was.
 - [ ] **10h** — `GhidraTools`: the writes. A new member of a held enum by
   `ghidra_equate` is refused with `taken_type` (`7902a310`): the server's
   refusal, passed through. At `28f560a1`: `ghidra_type`'s `came_along`, and a

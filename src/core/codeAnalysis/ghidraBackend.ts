@@ -1,4 +1,10 @@
 import { FormQuery } from "@/core/codeAnalysis/formQuery";
+import {
+  type LibraryRequest,
+  libraryRequestBody,
+  type TicketRequest,
+  ticketRequestBody,
+} from "@/core/codeAnalysis/ghidraRequests";
 import { type Read, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import type { SHA256Digest } from "@/core/codeAnalysis/models";
 import {
@@ -49,6 +55,13 @@ export class GhidraHostError extends Error {
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.code
    */
   readonly code: string | undefined;
+  /**
+   * The call was stopped by the client (`GhidraCallStopped`), not refused by the server: a tool's
+   * run it was part of ends with it.
+   *
+   * @web-only upstream's calls end with Swift's task cancellation
+   */
+  readonly stopped: boolean;
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.init */
   constructor(
@@ -58,6 +71,7 @@ export class GhidraHostError extends Error {
       readonly status?: number;
       readonly rights?: readonly string[];
       readonly code?: string | undefined;
+      readonly stopped?: boolean;
     } = {}
   ) {
     super(message);
@@ -66,6 +80,7 @@ export class GhidraHostError extends Error {
     this.status = options.status ?? 0;
     this.rights = options.rights ?? [];
     this.code = options.code;
+    this.stopped = options.stopped ?? false;
   }
 }
 
@@ -130,6 +145,16 @@ export const NOT_SENT = "The call was not sent: nothing on the server changed.";
 export const GHIDRA_ANSWER_BYTES = 64 * 1024 * 1024;
 
 /**
+ * The largest answer of a read of a module the tools ask for. None of the role's reads rightly
+ * answers more — the largest is a listing the tool pages, or a large function's C, which
+ * `ghidra_function` cuts after it has come — and one past it is refused by the service's bound
+ * anyway, after it has held the process while it was read.
+ *
+ * @web-only upstream's `URLSession` takes any body
+ */
+export const GHIDRA_READ_BYTES = 16 * 1024 * 1024;
+
+/**
  * A call that changes something, withdrawn by its caller after it may have gone out: its words
  * say that its outcome is not known.
  *
@@ -144,12 +169,32 @@ export class GhidraCallCancelled extends Error {
   }
 }
 
-/** The most of a server's own words a refusal carries. */
-const REFUSAL_CHARACTERS = 4096;
+/**
+ * The most of a server's own words a refusal carries, in UTF-8 bytes: a refusal that names every
+ * conflict of a publish goes whole, and one past this still fits an agent's answer (96 KiB). The
+ * service checks no tool error's size, so this is what holds it.
+ *
+ * @web-only upstream passes the server's words on as they are
+ */
+export const REFUSAL_BYTES = 64 * 1024;
 
-/** `text`, cut at `REFUSAL_CHARACTERS`. */
+/**
+ * `text`, cut at `REFUSAL_BYTES` at a whole character, saying that it was cut and how long it
+ * was. Given the words with the token already taken out, so that no piece of it is left at the
+ * cut.
+ */
 function bounded(text: string): string {
-  return text.length <= REFUSAL_CHARACTERS ? text : `${text.slice(0, REFUSAL_CHARACTERS)}…`;
+  const total = encodeUtf8(text).length;
+  if (total <= REFUSAL_BYTES) return text;
+  let kept = 0;
+  let end = 0;
+  for (const character of text) {
+    const size = encodeUtf8(character).length;
+    if (kept + size > REFUSAL_BYTES) break;
+    kept += size;
+    end += character.length;
+  }
+  return `${text.slice(0, end)}… (The server's words were cut here: they ran to ${total} bytes.)`;
 }
 
 /**
@@ -160,7 +205,9 @@ function bounded(text: string): string {
 function stoppedBeforeSending(reason: unknown, changes: boolean): unknown {
   if (!(reason instanceof GhidraCallStopped)) return reason;
   const words = reason.message.endsWith(".") ? reason.message : `${reason.message}.`;
-  return new GhidraHostError("owner", changes ? `${words} ${NOT_SENT}` : reason.message);
+  return new GhidraHostError("owner", changes ? `${words} ${NOT_SENT}` : reason.message, {
+    stopped: true,
+  });
 }
 
 /** The system's codes of a connection that was never made: nothing of the request went out. */
@@ -291,6 +338,18 @@ export interface GhidraBackend {
     signal?: StoreSignal
   ): Promise<Uint8Array>;
   /**
+   * The module's matches with the library registry, as `request` asks.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.library
+   */
+  library(module: SHA256Digest, request: LibraryRequest, signal?: StoreSignal): Promise<Uint8Array>;
+  /**
+   * The review board, as `request` asks.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.tickets
+   */
+  tickets(request: TicketRequest, signal?: StoreSignal): Promise<Uint8Array>;
+  /**
    * Whether the module's owner runs and holds a program the store has not got; undefined when no
    * owner runs for it.
    *
@@ -336,6 +395,15 @@ export interface GhidraBackend {
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.keepsCatalog
    */
   readonly keepsCatalog: boolean;
+  /**
+   * A backend for one tool's run: every request of the run goes to the one server it began with,
+   * and a stop of the calls (`stopCalls`) ends the whole run — no later request of it is sent.
+   * `end` when the run is over. Absent where there is one server for good.
+   *
+   * @web-only upstream reads the setting at each call; here a change of it ends the calls under
+   * way, and a run must not go on with half of its calls on another server
+   */
+  session?(): GhidraSession;
   /**
    * `code_catalog`: its arguments as the tool took them, as JSON.
    *
@@ -484,7 +552,11 @@ export class GhidraRemote implements GhidraBackend {
     query: Readonly<Record<string, string>>,
     signal?: StoreSignal
   ): Promise<Uint8Array> {
-    return this.call("GET", `modules/${module.hex}/${call}`, { query, signal });
+    return this.call("GET", `modules/${module.hex}/${call}`, {
+      query,
+      signal,
+      maxBytes: GHIDRA_READ_BYTES,
+    });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.writeCall */
@@ -514,7 +586,11 @@ export class GhidraRemote implements GhidraBackend {
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.typeUses */
   typeUses(name: string, limit: number, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.call("GET", "type-uses", { query: { name, limit: String(limit) }, signal });
+    return this.call("GET", "type-uses", {
+      query: { name, limit: String(limit) },
+      signal,
+      maxBytes: GHIDRA_READ_BYTES,
+    });
   }
 
   /**
@@ -538,7 +614,10 @@ export class GhidraRemote implements GhidraBackend {
   }
 
   /**
-   * A publish's body: the reasons for the entries it adds to, or nothing.
+   * A publish's body: the reasons for the entries it adds to, or nothing. The entries come in the
+   * order of their ids' UTF-16 code units (`B`, `a10`, `a2`, `b/2`, `é`), which is ours:
+   * Foundation's `.sortedKeys` gives `a2`, `a10`, `B`, `b/2`, `é`, and the server reads the
+   * reasons by id, so the order means nothing to it.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.publishBody
    */
@@ -578,6 +657,24 @@ export class GhidraRemote implements GhidraBackend {
     const query: Record<string, string> = { by };
     if (discard) query.discard = "1";
     return this.call("POST", `modules/${module.hex}/release`, { query, timeout: 3600, signal });
+  }
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.library */
+  library(
+    module: SHA256Digest,
+    request: LibraryRequest,
+    signal?: StoreSignal
+  ): Promise<Uint8Array> {
+    return this.call("POST", `modules/${module.hex}/library`, {
+      body: libraryRequestBody(request),
+      timeout: 1800,
+      signal,
+    });
+  }
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.tickets */
+  tickets(request: TicketRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.call("POST", "tickets", { body: ticketRequestBody(request), timeout: 30, signal });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.myIssues */
@@ -648,7 +745,8 @@ export class GhidraRemote implements GhidraBackend {
    * (`withoutCredentials`), nor the token (`withoutSecret`); a call that changes something and got
    * no answer says its outcome is not known (`OUTCOME_UNKNOWN`), or that it was not sent
    * (`NOT_SENT`); a call the client stops, or its caller withdraws, says so; a redirect is a
-   * refusal (`REDIRECTED`); an answer is bounded (`GHIDRA_ANSWER_BYTES`); a path holding `.` or
+   * refusal (`REDIRECTED`); an answer is bounded (`GHIDRA_ANSWER_BYTES`, a read of a module
+   * `GHIDRA_READ_BYTES`); a path holding `.` or
    * `..` is not sent
    */
   private async call(
@@ -659,6 +757,7 @@ export class GhidraRemote implements GhidraBackend {
       readonly body?: Uint8Array;
       readonly timeout?: number;
       readonly signal?: StoreSignal | undefined;
+      readonly maxBytes?: number;
     } = {}
   ): Promise<Uint8Array> {
     const signal = options.signal;
@@ -670,7 +769,7 @@ export class GhidraRemote implements GhidraBackend {
     /** The call ended by the client or its caller after it may have gone out. */
     const withdrawn = (reason: unknown): unknown => {
       if (reason instanceof GhidraCallStopped) {
-        return new GhidraHostError("owner", unknown(reason.message));
+        return new GhidraHostError("owner", unknown(reason.message), { stopped: true });
       }
       return changes ? new GhidraCallCancelled(reason) : reason;
     };
@@ -697,7 +796,7 @@ export class GhidraRemote implements GhidraBackend {
         body,
         timeout: options.timeout ?? 600,
         signal,
-        maxBytes: GHIDRA_ANSWER_BYTES,
+        maxBytes: options.maxBytes ?? GHIDRA_ANSWER_BYTES,
       });
     } catch (error) {
       if (wasNotSent(error)) {
@@ -752,7 +851,7 @@ export class GhidraRemote implements GhidraBackend {
       failure = undefined;
     }
     const message =
-      typeof failure?.error === "string" ? said(bounded(failure.error)) : statusText(status);
+      typeof failure?.error === "string" ? bounded(said(failure.error)) : statusText(status);
     const rights = Array.isArray(failure?.rights)
       ? failure.rights.filter((right): right is string => typeof right === "string")
       : [];
@@ -767,22 +866,56 @@ export class GhidraRemote implements GhidraBackend {
  *
  * @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend
  * @upstream-differs in the shell's main process, over the one location the shell holds; the
- * calls under way end when the server or its token changes (`stopCalls`)
+ * calls under way end when the server or its token changes (`stopCalls`), and a tool's run keeps
+ * to the server it began with (`session`)
  */
 export class CurrentGhidraBackend implements GhidraBackend {
   private readonly server: () => Promise<
     { readonly url: string; readonly token: string } | undefined
   >;
   private readonly transport: StoreTransport;
-  /** The calls waiting now, each by the signal that ends it. */
-  private readonly waiting = new Set<CallSignal>();
+  /** The calls waiting now, each by the signal that ends it; a session's own signal among them. */
+  private readonly waiting: Set<CallSignal>;
+  /** A session's: the server it resolved at its start, and the signal a stop of the calls ends. */
+  private readonly pinned:
+    | { readonly backend: Promise<GhidraBackend>; readonly stop: CallSignal }
+    | undefined;
 
   constructor(
     server: () => Promise<{ readonly url: string; readonly token: string } | undefined>,
-    transport: StoreTransport
+    transport: StoreTransport,
+    shared?: {
+      readonly waiting: Set<CallSignal>;
+      readonly pinned: { readonly backend: Promise<GhidraBackend>; readonly stop: CallSignal };
+    }
   ) {
     this.server = server;
     this.transport = transport;
+    this.waiting = shared?.waiting ?? new Set();
+    this.pinned = shared?.pinned;
+  }
+
+  /**
+   * A backend for one tool's run: the server named now, resolved once, and every request of the
+   * run sent to it. A stop of the calls while the run lasts ends each request still to come
+   * before it is sent, as it ends one under way.
+   *
+   * @web-only
+   */
+  session(): CurrentGhidraBackend & GhidraSession {
+    const stop = new CallSignal();
+    this.waiting.add(stop);
+    const backend = this.resolve();
+    backend.catch(() => undefined);
+    const session = new CurrentGhidraBackend(this.server, this.transport, {
+      waiting: this.waiting,
+      pinned: { backend, stop },
+    });
+    return Object.assign(session, {
+      end: () => {
+        this.waiting.delete(stop);
+      },
+    });
   }
 
   /**
@@ -851,11 +984,22 @@ export class CurrentGhidraBackend implements GhidraBackend {
     changes = true
   ): Promise<T> {
     const linked = new CallSignal(signal);
+    const pinned = this.pinned;
+    const stopped = (): void => linked.cancel(pinned?.stop.reason);
+    if (pinned !== undefined) {
+      if (pinned.stop.aborted) stopped();
+      else pinned.stop.addEventListener("abort", stopped);
+    }
     this.waiting.add(linked);
     try {
-      const backend = await CurrentGhidraBackend.unlessEnded(this.resolve(), linked, changes);
+      const backend = await CurrentGhidraBackend.unlessEnded(
+        pinned?.backend ?? this.resolve(),
+        linked,
+        changes
+      );
       return await call(backend, linked);
     } finally {
+      pinned?.stop.removeEventListener("abort", stopped);
       linked.release();
       this.waiting.delete(linked);
     }
@@ -979,6 +1123,18 @@ export class CurrentGhidraBackend implements GhidraBackend {
     );
   }
 
+  library(
+    module: SHA256Digest,
+    request: LibraryRequest,
+    signal?: StoreSignal
+  ): Promise<Uint8Array> {
+    return this.run(signal, (backend, linked) => backend.library(module, request, linked));
+  }
+
+  tickets(request: TicketRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.run(signal, (backend, linked) => backend.tickets(request, linked));
+  }
+
   myIssues(limit: number, signal?: StoreSignal): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.myIssues(limit, linked), false);
   }
@@ -991,6 +1147,12 @@ export class CurrentGhidraBackend implements GhidraBackend {
   ): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) => backend.confirmIssue(id, works, note, linked));
   }
+}
+
+/** `GhidraBackend.session`'s answer. @web-only */
+export interface GhidraSession extends GhidraBackend {
+  /** The run is over: a stop of the calls no longer concerns it. */
+  end(): void;
 }
 
 /**

@@ -6,14 +6,20 @@ import {
   type AgentToolAnnotations,
   AgentToolError,
   type CancelSignal,
+  EDIT,
   READ_ONLY,
 } from "@/core/agent/agentTool";
 import { type Json, utf8Length } from "@/core/agent/json";
-import { type GhidraBackend, GhidraHostError } from "@/core/codeAnalysis/ghidraBackend";
+import {
+  type GhidraBackend,
+  GhidraCallCancelled,
+  GhidraHostError,
+} from "@/core/codeAnalysis/ghidraBackend";
 import { JSONNumber, readJSON } from "@/core/codeAnalysis/json";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
 import type { StoreSignal } from "@/core/codeAnalysis/remoteStore";
-import { decodeUtf8 } from "@/core/text/utf";
+import { characters, prefixCharacters } from "@/core/codeAnalysis/swiftStrings";
+import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 
 /**
  * The agent's tools for a review in Ghidra (`Design/SERVER_PLAN.md` §6.4): the same list as on the
@@ -72,8 +78,10 @@ const isRecord = (value: GhidraValue | undefined): value is { [key: string]: Ghi
   !(value instanceof JSONNumber);
 
 /**
- * `value` as compact JSON with its keys sorted, as upstream's `JSONValue.encoded` writes it: an
- * integer as its digits, whole, and a number with a fraction as a double.
+ * `value` as compact JSON, as upstream's `JSONValue.encoded` writes it — an integer as its digits,
+ * whole, a number with a fraction as a double, no `/` escaped — with its keys sorted by their
+ * UTF-16 code units. That order is ours: Foundation's `.sortedKeys` orders `a2` before `a10` and
+ * `B` after `a`; the agent reads a member by its name.
  *
  * @upstream Packages/AgentKit/Sources/AgentKit/JSONValue.swift#JSONValue.encoded
  */
@@ -139,6 +147,38 @@ function storeSignal(signal: CancelSignal): StoreSignal | undefined {
   return signal as StoreSignal;
 }
 
+/**
+ * The registry's warning that the open could not apply its matches.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost.swift#GhidraHost.PublishWarning.Code.librarySettle
+ */
+const LIBRARY_SETTLE = "library_settle";
+
+/**
+ * What `ghidra_create` says it carried out when a stop ends it after the registry's apply.
+ *
+ * @web-only upstream's calls are not stopped by a change of the setting
+ */
+const APPLIED_BEFORE_THE_END =
+  "The module was opened and the library registry's matches were applied to it before the call ended; what came after was not done:";
+
+/**
+ * What `ghidra_take` says it carried out when a stop ends it after the lease.
+ *
+ * @web-only upstream's calls are not stopped by a change of the setting
+ */
+const TAKEN_BEFORE_THE_END =
+  "The module was taken into work before the call ended, and its reviewer was not named on the review board:";
+
+/** A value as Swift's `as? Int` reads a number of `JSONSerialization`: one that is whole. */
+function integerValue(value: GhidraValue | undefined): number | undefined {
+  if (value instanceof JSONNumber) {
+    const number = value.double;
+    return Number.isInteger(number) ? number : undefined;
+  }
+  return typeof value === "number" && Number.isInteger(value) ? value : undefined;
+}
+
 /** Upstream's `String(format: "0x%llX", value)`. */
 const hex = (value: bigint): string => `0x${value.toString(16).toUpperCase()}`;
 
@@ -148,13 +188,64 @@ export const GhidraTools = {
    * each answering the service in text.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.tools
-   * @upstream-differs the reads alone, until the lease and the publish (10g-2), the writes (10h)
-   * and the rest (10i, 10j) are ported; no `ghidra_create` by image, which the app replaces with
-   * its own by node (10j)
+   * @upstream-differs the reads, the lease and the publish, until the writes (10h) and the rest
+   * (10i, 10j) are ported; `ghidra_create` by `module` alone (`openTool`), until the app's own by a
+   * node takes its place (10j)
    */
   tools(backend: GhidraBackend): AgentTool[] {
-    const tools = [GhidraTools.modulesTool(backend), ...GhidraTools.readTools(backend)];
-    return tools.map((tool) => GhidraTools.agentTool(GhidraTools.compacted(tool)));
+    const built = (on: GhidraBackend): GhidraTool[] =>
+      [
+        GhidraTools.modulesTool(on),
+        GhidraTools.openTool(on),
+        ...GhidraTools.readTools(on),
+        GhidraTools.publishTool(on),
+        GhidraTools.takeTool(on),
+        GhidraTools.doneTool(on),
+        GhidraTools.forgetTool(on),
+      ].map((tool) => GhidraTools.compacted(tool));
+    return built(backend).map((tool, index) =>
+      GhidraTools.agentTool({ ...tool, run: GhidraTools.inOneSession(backend, built, index) })
+    );
+  },
+
+  /**
+   * The run of the tool at `index` of `built`, every request of it made through one session of
+   * `backend` (`GhidraBackend.session`): all of it to the server it began with, and a stop of the
+   * calls ending the whole of it. Every tool of the list runs so, its own code knowing nothing of
+   * it.
+   *
+   * @web-only upstream reads the setting at each call and stops none
+   */
+  inOneSession(
+    backend: GhidraBackend,
+    built: (on: GhidraBackend) => GhidraTool[],
+    index: number
+  ): (call: AgentCall) => Promise<GhidraAnswer> {
+    return async (call) => {
+      const session = backend.session?.();
+      const tool = built(session ?? backend)[index];
+      if (tool === undefined) throw new Error("no such tool");
+      try {
+        return await tool.run(call);
+      } finally {
+        session?.end();
+      }
+    };
+  },
+
+  /**
+   * Whether `error` ends a tool's whole run: the call was stopped by the client — the server
+   * changed, the token was refused, the app is closing — or withdrawn by its caller. A step of a
+   * run that goes on past a failed request (`opened`, `ghidra_take`) does not go on past this.
+   *
+   * @web-only
+   */
+  endsTheRun(error: unknown, signal: { readonly aborted: boolean } | undefined): boolean {
+    return (
+      signal?.aborted === true ||
+      error instanceof GhidraCallCancelled ||
+      (error instanceof GhidraHostError && error.stopped)
+    );
   },
 
   /**
@@ -311,6 +402,157 @@ export const GhidraTools = {
     };
     if (bySize) answer.truncated = "size";
     return { kind: "json", value: answer };
+  },
+
+  /**
+   * `ghidra_create` by `module`, for a module that has a project already: the by-image half is
+   * the server's own.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.openTool
+   * @upstream-differs `byImage` is always false here, as the app's list has it; the app's own
+   * `ghidra_create` by a node (`GhidraNodeOpen`) takes its place with 10j
+   */
+  openTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_create",
+      title: "Create a module in Ghidra",
+      description:
+        "Creates the module's project if it has none, and goes on with the one it has otherwise. Starts the module's owner — Ghidra holding its project open — and answers its `hello`: program, functions, whether there are unpublished changes. The owner saves the program when it idles out, is stopped or gets a signal, so work between publishes survives a server restart. While it runs a write is saved within ten seconds as a rule: an owner killed outright or crashed loses at most those, and `writes_lost` says so (`ghidra_take` names each). `language_patch` names the patches of the languages (x86, NDS32) this Ghidra was compiled with, `decompiler_patch` the patch of its decompiler; a stock Ghidra answers neither. A module seen before is opened by `module`.",
+      inputSchema: AgentSchema.object({ module: GhidraTools.moduleProperty }),
+      annotations: { readOnly: false, destructive: false, idempotent: true },
+      run: async (call) => {
+        const module = GhidraTools.module(call.arguments);
+        const signal = storeSignal(call.signal);
+        return GhidraTools.answer(async () =>
+          GhidraTools.opened(await backend.openModule(module, signal), module, backend, signal)
+        );
+      },
+    };
+  },
+
+  /**
+   * `ghidra_create`'s answer: the owner's `hello`, and what the library registry applied to the
+   * module as it opened (`library`) — or why it could not (`warnings`): the open stands either way.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.opened
+   */
+  async opened(
+    hello: Uint8Array,
+    module: SHA256Digest,
+    backend: GhidraBackend,
+    signal?: StoreSignal
+  ): Promise<Uint8Array> {
+    const read = parsed(hello);
+    if (!isRecord(read)) return hello;
+    const object: { [key: string]: GhidraValue } = { ...read };
+    // What the open has carried out when a stop ends it after the registry's apply.
+    let applied = false;
+    const ended = (error: unknown): unknown =>
+      applied && error instanceof GhidraHostError
+        ? new GhidraHostError("owner", `${APPLIED_BEFORE_THE_END} ${error.message}`, {
+            status: error.status,
+            rights: error.rights,
+            code: error.code,
+            stopped: true,
+          })
+        : error;
+    try {
+      const data = await backend.library(module, { action: "apply" }, signal);
+      applied = true;
+      const plan = readJSON(data, { exactNumbers: true }) as GhidraValue;
+      if (isRecord(plan) && (integerValue(plan.entries) ?? 0) > 0) {
+        object.library = GhidraTools.openSummary(plan);
+      }
+    } catch (error) {
+      if (GhidraTools.endsTheRun(error, signal)) throw error;
+      object.warnings = [
+        { code: LIBRARY_SETTLE, text: error instanceof Error ? error.message : String(error) },
+      ];
+    }
+    try {
+      const review = GhidraTools.reviewSummary(
+        await backend.tickets({ action: "read", module: module.hex }, signal)
+      );
+      if (review !== undefined) object.review = review;
+    } catch (error) {
+      // No board, or none reached: the open stands without it — unless the run was stopped.
+      if (GhidraTools.endsTheRun(error, signal)) throw ended(error);
+    }
+    // A module opened with no dump known, or by `module`: `catalog` says what it already has, a
+    // `walk` source's firmware too (§20.2); null only with no source and no link.
+    if (backend.keepsCatalog && object.catalog === undefined) {
+      let catalog: GhidraValue = null;
+      try {
+        const asked = await backend.catalog(encodeUtf8(`{"module":"${module.hex}"}`), signal);
+        catalog = GhidraTools.openedCatalog(asked) ?? null;
+      } catch (error) {
+        if (GhidraTools.endsTheRun(error, signal)) throw ended(error);
+        catalog = null;
+      }
+      object.catalog = catalog;
+    }
+    return encodeUtf8(encodedGhidraValue(object));
+  },
+
+  /**
+   * The registry's part of an open's answer: what was applied in full, what changed and what was
+   * left, without the functions already current.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.openSummary
+   */
+  openSummary(plan: { readonly [key: string]: GhidraValue }): { [key: string]: GhidraValue } {
+    const summary: { [key: string]: GhidraValue } = {
+      entries: plan.entries !== undefined ? plan.entries : 0,
+      already_applied: Array.isArray(plan.applied) ? plan.applied.length : 0,
+    };
+    for (const key of ["results", "edited", "candidates", "released"]) {
+      const list = plan[key];
+      if (Array.isArray(list) && list.length > 0) summary[key] = list;
+    }
+    const declined = plan.declined;
+    if (Array.isArray(declined) && declined.length > 0) summary.declined = declined.length;
+    return summary;
+  },
+
+  /**
+   * `catalog` for a module opened by `module` (§20.2): what it already has, from `code_catalog`'s
+   * answer for it; undefined with no source and no link, or when the catalogue does not know it.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Catalog.swift#GhidraHost.openedCatalog
+   */
+  openedCatalog(answer: Uint8Array): { [key: string]: GhidraValue } | undefined {
+    const read = parsed(answer);
+    if (!isRecord(read)) return undefined;
+    const object: { [key: string]: GhidraValue } = { ...read };
+    const links = Array.isArray(object.links) ? object.links : [];
+    const sources = Array.isArray(object.sources) ? object.sources : [];
+    if (links.length === 0 && sources.length === 0) return undefined;
+    object.firmware = GhidraTools.anyFirmware(object);
+    object.source = null;
+    delete object.next;
+    delete object.catalogue_version;
+    return object;
+  },
+
+  /**
+   * The firmware of any source of a module as the create answers it, the one just recorded first
+   * (§20.2).
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Catalog.swift#GhidraHost.anyFirmware
+   * @upstream-differs without `first`, which upstream's callers here pass as nil
+   */
+  anyFirmware(object: { readonly [key: string]: GhidraValue }): GhidraValue {
+    const source = object.source;
+    if (isRecord(source) && source.firmware !== undefined && source.firmware !== null) {
+      return source.firmware;
+    }
+    const sources = object.sources;
+    if (Array.isArray(sources) && sources.every(isRecord)) {
+      for (const one of sources) {
+        if (one.firmware !== undefined && one.firmware !== null) return one.firmware;
+      }
+    }
+    return null;
   },
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.readTools */
@@ -841,6 +1083,224 @@ export const GhidraTools = {
         },
       },
     ];
+  },
+
+  /**
+   * A publish's registry part without its unchanged list, which on a reviewed module is every
+   * entry the publish did not touch. `full: true` asks for it.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.compactPublish
+   */
+  compactPublish(answer: GhidraAnswer): GhidraAnswer {
+    if (answer.kind !== "json" || !isRecord(answer.value)) return answer;
+    const library = answer.value.library;
+    if (!isRecord(library)) return answer;
+    const compact: { [key: string]: GhidraValue } = { ...library };
+    const unchanged = compact.unchanged;
+    if (unchanged !== undefined) {
+      delete compact.unchanged;
+      if (Array.isArray(unchanged)) compact.unchanged_count = unchanged.length;
+    }
+    return { kind: "json", value: { ...answer.value, library: compact } };
+  },
+
+  /**
+   * The reasons a review gives for what it adds to the entries it moves.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.entryReasons
+   */
+  entryReasons(args: AgentArguments): Record<string, string> {
+    const entryReasons: Record<string, string> = {};
+    if (!args.has("entry_reasons")) return entryReasons;
+    const given = args.get("entry_reasons");
+    if (typeof given !== "object" || given === null || Array.isArray(given)) {
+      throw new AgentToolError("Argument `entry_reasons`: an object of entry id to reason.");
+    }
+    for (const [id, text] of Object.entries(given)) {
+      if (typeof text !== "string") {
+        throw new AgentToolError("Argument `entry_reasons`: an object of entry id to reason.");
+      }
+      entryReasons[id] = text;
+    }
+    return entryReasons;
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.publishTool */
+  publishTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_publish",
+      title: "Publish the review",
+      description:
+        "Saves the module's program and stores its artifact and review document as the next revision: every ByteRipper reading this store shows the new names. Publishing an unchanged program is the same revision. `stale_links` lists links in comments and the description whose text is a default name (`FUN_…`) while the target now has a real one: `at` and `kind` say where, `name` is what the text should read; they are reported, not rewritten. `evidence` lists the `edk2` library functions offered whose plate's `Evidence: <Function>, <path>:<line>` is not the function's definition at edk2-stable202608: `no_evidence`, `unparseable`, `file_not_at_tag`, `not_in_checkout`, or `not_definition` with `defined_at` where the file defines it; a warning, the revision is stored. `evidence_checked` counts the functions checked: with no `evidence`, every citation held. For a profile with records, `gates` reports `records_answered`: `passed`, `unanswered` and `partial` (the gated records not yet complete or none); a report, the revision is stored. The review's types are shared by the registry's rule, and the store keeps the shared archive in versions: a type new to it is added; the same type is nothing; an addition — an enum member, a real name where the shared copy has a placeholder (`Unknown…`, `field_0x…`, `param_N`, a member type Ghidra made up as `_func_N`), a placeholder over untyped bytes (`UINT8 Unknown04[24]`) cut into fields inside it while every named field keeps its place and size — makes the next version, `types_version`. Comments and descriptions are the last publish's: this module's text for a type, a field or an enum member replaces the shared one, and that is a version too. A type the archive holds differently in any other way refuses the whole publish before anything is stored, naming each type and the module that wrote the shared copy: `ghidra_type_definition` shows both; bring the module's type in line with the shared one. Avoid changing what another review wrote unless the code proves it wrong; when it does, propose the replacement with `ghidra_type_propose`: two other agents agreeing apply it at the next publish, and the person can decide it in the console. A type this module wrote into the archive itself, which no other module of its size holds — no published review, no running program, no project with unpublished writes — is corrected without a vote: the publish takes it and says so in `types_taken_as_origin`; with another holder the refusal names it. A name withdrawn from the archive does not refuse: it is listed in `type_conflicts`, its `type_conflict_origins` saying `withdrawn`, and stays in this module only. So does an own type under a name the archive holds as another board's, and a type made of it (`other_board <board> <the type it is for>`): give it this board's suffix, or correct the library. An EC module's types describe its board, so none of them refuses: one that says anything else than the shared type of its name — another value, field, comment or description — or holds such a type stays in this module only and is listed in `type_conflicts`; only a new or an identical type is shared. A function of the registry that became dirty — written on since it was bound — offers itself to the registry, and needs no candidate mark. The publish decides for all at once. New: `library.added`. The same review: `unchanged`. A review that only adds to the entry — a comment or a plate where it had none, a name or a type in place of a Ghidra placeholder, an equate or a label it did not name — is the entry's next version, `updated`, whichever version it was made on. A review that changes the function's name, its signature or any text the entry holds replaces it: the whole publish is refused, nothing is stored, the function stays dirty, and `conflicts` names the entry, its version, what would change and the module that wrote it. Take the entry's text with `ghidra_library_apply` and `take_text`, make the addition over it, and publish again — or, if the code proves the entry wrong, propose this module's review with `ghidra_type_propose`, as for a shared type. An entry whose current version this module wrote, which no other module of its size holds — no published review linking it, no module one of its bodies came from, no project with unpublished writes — is corrected without a vote, as a shared type is: the publish takes it and says so in `library_taken_as_origin`; with another holder the refusal names it. A name or type on a decompiler temporary, which only the C shows, is taken so only from a sole holder; with other holders it stays in the module and never refuses the publish, named in `library_kept_in_module` (the dry run too). A function whose body the registry holds is linked to its entry first, as `ghidra_create` does, unless the review declined it: it and its callers take the entry's name, and `library_linked` lists each with the name it had; `own_text: true` says the project still holds a review's text of it, which readers no longer see: offer it with `ghidra_library_candidate` or drop it with `take_text`. A function linked to an entry the facts now refute — its body, what it calls or the data it reads is no longer that entry's, or the entry was taken out — becomes the module's own, with the entry's text where the project held none: `library_unlinked` names each, the entry's `version`, who wrote it (`by`) and `why`. A dry run lists both and changes neither. A dirty function short of the bar of a finished function is refused the same way. Each version names its `module` and `reason` in the entry's history; `entry_reasons`, an object of entry id to why, says it in the review's words, and an addition without one says what was added. A success takes the candidate and dirty marks off what the registry took; nothing else in the project changes, and what the project wrote on a function stays there. What the revision stores of such a function is a link from the module to its registry entry. By default the answer carries only what the publish changed; `full: true` adds the list of entries it left as they were. `dry_run: true` answers the same without storing: the artifact's counts, the revision it would become, the description's size, the type conflicts with `types_refused` when they would refuse the publish (or `types_agreed`, the agreed proposals the publish would apply instead), `types_version` when the publish would make a new version of the shared types, `types_refresh` — what the publish does first to the types: held types whose name ended in `.conflict` given their own name back (`renamed`: `name`, `was`, how many `uses`) or left with it because the program has another type of that name (`set_aside`, with the uses of each: rename or delete the other), taken types the archive changed (`updated`, both texts) or no longer holds (`returned`), own copies the archive holds as another module's that it takes (`adopted`) or keeps as a migration proposal first (`diverged`, both texts); none for an EC module (`migration`) — and `library`, what the registry would do — with an agreed proposal's entries taken, named in `library_agreed`, or the author's own corrections in `library_taken_as_origin` — with the refusal in `library_refused`. `snapshot_held: false`: another holder could write while this was read. `warnings`: what could not be done of the publish, each with its `code`; the revision is stored. `unfinished`: the revision is stored, and the project has still to follow from that step; the module's next call does it, and writes are refused until it has, unless only `project` (the store's copy of the project) is left. The export is done, so it costs what a publish costs. Publishing is the point another host sees the work; the owner also writes the program out when it idles out, is stopped or gets a signal — not after every change — so only an owner killed outright or crashed loses what came after the last publish. A long publish or dry run answers `publish_running` after 40 s and goes on: repeat the same call at once, and it waits for the one that runs. `kept` marks the answer of an earlier call that nobody received. `unpublished_writes` counts writes that came after the publish read the program.",
+      inputSchema: AgentSchema.object(
+        {
+          module: GhidraTools.moduleProperty,
+          dry_run: AgentSchema.boolean(
+            "Answer what a publish would store — counts, the revision, the conflicts — and store nothing."
+          ),
+          entry_reasons: {
+            type: "object",
+            additionalProperties: { type: "string" },
+            description:
+              "Why this module adds to each entry this publish moves: an object of entry id to reason, kept in the entry's history. Optional.",
+          },
+          full: AgentSchema.boolean(
+            "Answer with every entry the publish left as it was; by default only what changed."
+          ),
+        },
+        ["module"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const module = GhidraTools.module(call.arguments);
+        const entryReasons = GhidraTools.entryReasons(call.arguments);
+        const full = call.arguments.bool("full", false);
+        const signal = storeSignal(call.signal);
+        if (call.arguments.bool("dry_run", false)) {
+          const reply = await GhidraTools.answer(() =>
+            backend.publishPreview(module, entryReasons, signal)
+          );
+          return full ? reply : GhidraTools.compactPublish(reply);
+        }
+        const reply = await GhidraTools.answer(() =>
+          backend.publishModule(module, "agent", entryReasons, signal)
+        );
+        return full ? reply : GhidraTools.compactPublish(reply);
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.takeTool */
+  takeTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_take",
+      title: "Take a module into work",
+      description:
+        "Takes the module into work: from now on only you write and publish it, through any number of `ghidra_publish`, until you give it back with `ghidra_done` or an administrator closes the lease. There is no term. Take it before the first write — a write without it is refused — and reading needs nothing. A module another holder has in work is refused, with the holder and since when. A lease an administrator closed is said at your next call on the module: its unpublished changes are gone, the project is the last published revision again, and taking the module again goes on from there. A refusal `writes_lost` says that the last writes were lost with a Ghidra that ended without a save: the session that holds the lease, never its subagent, takes the module again, `writes_lost` of the answer lists each lost write with its place, kind and holder, and what was there is read and written again. Answers `holder` and `since`, and `review`: the module's ticket on the review board, when it has one — its state and the remarks still to be dealt with. Give `agent`, your own name: the board notes you as the module's reviewer, and another agent closes its ticket.",
+      inputSchema: AgentSchema.object(
+        { module: GhidraTools.moduleProperty, agent: GhidraTools.agentProperty },
+        ["module"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const module = GhidraTools.module(call.arguments);
+        const agent = call.arguments.optionalString("agent");
+        const signal = storeSignal(call.signal);
+        return GhidraTools.answer(async () => {
+          const taken = await backend.takeModule(module, signal);
+          const read = parsed(taken);
+          if (!isRecord(read)) return taken;
+          let ticket: Uint8Array;
+          try {
+            ticket = await backend.tickets(
+              { action: "reviewer", agent, module: module.hex },
+              signal
+            );
+          } catch (error) {
+            // The lease stands without the board — unless the run was stopped: then the agent is
+            // told that the module is in its hands, and that the board was not told.
+            if (!GhidraTools.endsTheRun(error, signal)) return taken;
+            if (!(error instanceof GhidraHostError)) throw error;
+            throw new GhidraHostError("owner", `${TAKEN_BEFORE_THE_END} ${error.message}`, {
+              status: error.status,
+              rights: error.rights,
+              code: error.code,
+              stopped: true,
+            });
+          }
+          const object: { [key: string]: GhidraValue } = { ...read };
+          const review = GhidraTools.reviewSummary(ticket);
+          if (review !== undefined) object.review = review;
+          return encodeUtf8(encodedGhidraValue(object));
+        });
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.doneTool */
+  doneTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_done",
+      title: "Give the module back",
+      description:
+        "Publishes what the project holds and the store has not got, this session's changes or an earlier session's, and gives the module back: it is no longer in work, and another holder can take it. With nothing changed it publishes nothing. A publish the registry refuses stores nothing and the module stays in work: `ghidra_publish` says what to do about it. With `discard`, nothing is published: the unpublished changes go, and the project is the last published revision again. A long one answers `publish_running` after 40 s and goes on: repeat the same call at once. `kept_in_work` says that writes came after it read the program: its revision is stored, and the module stays in work. The module's owner stays up until it has been idle for a while, so a read costs no start.",
+      inputSchema: AgentSchema.object(
+        {
+          module: GhidraTools.moduleProperty,
+          discard: AgentSchema.boolean(
+            "Give the module back without publishing: its unpublished changes are dropped."
+          ),
+        },
+        ["module"]
+      ),
+      annotations: EDIT,
+      run: async (call) => {
+        const module = GhidraTools.module(call.arguments);
+        const discard = call.arguments.bool("discard", false);
+        return GhidraTools.answer(() =>
+          backend.releaseModule(module, "agent", discard, storeSignal(call.signal))
+        );
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.forgetTool */
+  forgetTool(backend: GhidraBackend): GhidraTool {
+    return {
+      name: "ghidra_forget",
+      title: "Let a module's kept project go",
+      description:
+        "Stops the module's owner and moves its kept Ghidra project to the Trash — the working folder (`trashed`) and the store's copy of the project, which would otherwise bring the same program back (`store_copy_trashed`, when the store kept one) — and answers where they went. The module's revisions, their artifacts and the shared review types stay, and the module opens again from its bytes and is analysed afresh. This is for a project whose program cannot be put right — an analysis gone wrong that a re-run should replace. Publish what is worth keeping first: the store is the only part that survives.",
+      inputSchema: AgentSchema.object({ module: GhidraTools.moduleProperty }, ["module"]),
+      annotations: EDIT,
+      run: async (call) => {
+        const module = GhidraTools.module(call.arguments);
+        return GhidraTools.answer(() => backend.forgetModule(module, storeSignal(call.signal)));
+      },
+    };
+  },
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.agentProperty */
+  agentProperty: AgentSchema.string(
+    'Your own name as an agent, e.g. "Review Manager" or "Verifier · devex-macbook": several agents share one token, and the board tells them apart by it. Use the same name every time.'
+  ),
+
+  /**
+   * What `ghidra_create` and `ghidra_take` add of the module's ticket: its state and the remarks
+   * still to be dealt with, each in a line. Nothing when the module has no ticket or the backend
+   * keeps no board.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.reviewSummary
+   */
+  reviewSummary(data: Uint8Array): { [key: string]: GhidraValue } | undefined {
+    const ticket = parsed(data);
+    if (!isRecord(ticket)) return undefined;
+    const state = ticket.state;
+    if (typeof state !== "string" || state === "none") return undefined;
+    const summary: { [key: string]: GhidraValue } = {
+      state,
+      open_remarks: ticket.open_remarks !== undefined ? ticket.open_remarks : 0,
+    };
+    const all =
+      Array.isArray(ticket.remarks) && ticket.remarks.every(isRecord) ? ticket.remarks : [];
+    const remarks = all.filter((remark) => {
+      const status = typeof remark.status === "string" ? remark.status : "";
+      return ["open", "answered", "fixed"].includes(status);
+    });
+    if (remarks.length > 0) {
+      summary.remarks = remarks.slice(0, 20).map((remark) => {
+        const line: { [key: string]: GhidraValue } = {};
+        for (const key of ["id", "severity", "status", "author", "function", "address"]) {
+          const value = remark[key];
+          if (value !== undefined) line[key] = value;
+        }
+        const text = typeof remark.text === "string" ? remark.text : "";
+        line.text = characters(text).length > 240 ? `${prefixCharacters(text, 239)}…` : text;
+        return line;
+      });
+      summary.read = "ghidra_tickets with this module and verbose: true reads the threads";
+    }
+    return summary;
   },
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.module */

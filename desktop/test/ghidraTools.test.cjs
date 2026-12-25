@@ -60,33 +60,46 @@ async function localServer(route) {
   };
 }
 
-/** A client of the service through the real relay: lines out, answers in by id. */
+/**
+ * A client of the service through the real relay: lines out, answers in by id. The relay is
+ * started at the first line, not before: a relay whose first look finds no endpoint stands in for
+ * the app and answers a tool call that the app is not running until its next look, so a client
+ * started before the service was switched on lost its first call to that race.
+ */
 function client() {
-  const relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-    stdio: ["pipe", "pipe", "inherit"],
-  });
-  relay.stdin.on("error", () => undefined);
+  let relay;
   const answers = new Map();
   let held = "";
-  relay.stdout.on("data", (chunk) => {
-    held += chunk.toString();
-    let newline = held.indexOf("\n");
-    while (newline >= 0) {
-      const message = JSON.parse(held.slice(0, newline));
-      held = held.slice(newline + 1);
-      if (message.id !== undefined) answers.set(message.id, message);
-      newline = held.indexOf("\n");
-    }
-  });
-  const send = (message) => relay.stdin.write(`${JSON.stringify(message)}\n`);
-  send({
-    jsonrpc: "2.0",
-    id: 0,
-    method: "initialize",
-    params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test" } },
-  });
-  send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  const start = () => {
+    if (relay !== undefined) return;
+    relay = spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+    relay.stdin.on("error", () => undefined);
+    relay.stdout.on("data", (chunk) => {
+      held += chunk.toString();
+      let newline = held.indexOf("\n");
+      while (newline >= 0) {
+        const message = JSON.parse(held.slice(0, newline));
+        held = held.slice(newline + 1);
+        if (message.id !== undefined) answers.set(message.id, message);
+        newline = held.indexOf("\n");
+      }
+    });
+    write({
+      jsonrpc: "2.0",
+      id: 0,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test" } },
+    });
+    write({ jsonrpc: "2.0", method: "notifications/initialized" });
+  };
+  const write = (message) => relay.stdin.write(`${JSON.stringify(message)}\n`);
+  const send = (message) => {
+    start();
+    write(message);
+  };
   return {
     send,
     call: (id, name, args) =>
@@ -101,10 +114,12 @@ function client() {
     has: (id) => answers.has(id),
     kill: () =>
       new Promise((resolve) => {
+        if (relay === undefined || relay.exitCode !== null) return resolve();
         relay.once("exit", resolve);
         relay.kill("SIGKILL");
       }),
     async end() {
+      if (relay === undefined || relay.exitCode !== null || relay.signalCode !== null) return;
       relay.stdin.end();
       await new Promise((resolve) => relay.once("exit", resolve));
     },
@@ -283,6 +298,293 @@ test("a call its client cancels, or a client that goes, breaks its request to th
     assert.equal(first.has(1), false, "a cancelled call is not answered");
   } finally {
     await first.end();
+    await close();
+    await server.close();
+  }
+});
+
+/** The body of a request the local server took, read whole. */
+const bodyOf = (request) =>
+  new Promise((resolve) => {
+    let text = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => {
+      text += chunk;
+    });
+    request.on("end", () => resolve(text));
+  });
+
+/** Answers `response` with `status` and the JSON text `body`. */
+const reply = (response, status, body) => {
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(body);
+};
+
+// The lease and the publish (10g-2) through the real relay: what each call sends, and each answer
+// an agent acts on given in the server's words — `publish_running` and its phase, `kept`,
+// `kept_in_work`, `unpublished_writes`, `writes_lost` with its places, a done refused after its
+// revision was stored, a lease another holds, `other_board`, `set_aside`, `types_came_along` —
+// compact as upstream's are, none asked again by the app.
+test("the lease and the publish go as upstream's do, and the server's answers come through whole", {
+  timeout: 30_000,
+}, async () => {
+  const OTHER = "cd".repeat(32);
+  const identity = `"module":"${MODULE}","project":"p","program":"M.efi","language":"x86:LE:64:default","image_base":"0x0"`;
+  const bodies = [];
+  const server = await localServer(async (request, response) => {
+    const body = await bodyOf(request);
+    bodies.push([request.method, request.url, body]);
+    const url = request.url;
+    const m = `/ghidra/v1/modules/${MODULE}`;
+    if (url === `${m}/hello`) {
+      return reply(
+        response,
+        200,
+        `{${identity},"functions":12,"writes_lost":{"count":2,"at":["2026-12-25T08:00:00Z"],"next":"ghidra_take"}}`
+      );
+    }
+    if (url === `${m}/library`) return reply(response, 200, '{"entries":0}');
+    if (url === "/ghidra/v1/tickets") return reply(response, 200, '{"state":"none"}');
+    if (url === "/ghidra/v1/catalog") return reply(response, 200, '{"links":[],"sources":[]}');
+    if (url === `${m}/lease`) {
+      return reply(
+        response,
+        200,
+        `{${identity},"holder":"token bench","since":"2026-12-25T08:00:00Z","writes_lost":[{"place":"FUN_0010 0x10","kind":"rename","holder":"token bench"}]}`
+      );
+    }
+    if (url === `/ghidra/v1/modules/${OTHER}/lease`) {
+      return reply(
+        response,
+        409,
+        '{"error":"The module is in work: token other has it since 2026-12-24T10:00:00Z.","code":"leased"}'
+      );
+    }
+    if (url === `${m}/publish?by=agent`) {
+      return reply(
+        response,
+        200,
+        `{${identity},"revision":5,"unpublished_writes":2,"types_came_along":["EC_RAM"],` +
+          '"type_conflicts":[{"name":"FAN_TABLE","origin":"other_board NM-D562 FAN"}],' +
+          '"types_refresh":{"set_aside":[{"name":"POINT.conflict","uses":3}]},' +
+          '"kept":{"planned":"2026-12-25T08:01:00Z","ended":"2026-12-25T08:02:00Z","note":"the answer of your earlier publish, which nobody was there to receive; the same call again plans anew"},' +
+          '"library":{"unchanged":[{"id":"a"},{"id":"b"}],"updated":[]}}'
+      );
+    }
+    if (url === `${m}/publish?dry_run=1`) {
+      return reply(
+        response,
+        503,
+        '{"error":"busy: the publish by token bench still runs, 41 s so far (exporting). It goes on, and nothing was refused. Whoever asked for it repeats the same call at once: the repeat waits for it and starts no second one.","code":"publish_running"}'
+      );
+    }
+    if (url === `${m}/release?by=agent`) {
+      return reply(
+        response,
+        200,
+        `{${identity},"released":false,"kept_in_work":true,"revision":6}`
+      );
+    }
+    if (url === `${m}/release?by=agent&discard=1`) {
+      return reply(
+        response,
+        409,
+        '{"error":"The last writes were lost with a Ghidra that ended without a save; revision 6 was stored before. Read their places and write them again.","code":"writes_lost"}'
+      );
+    }
+    if (request.method === "DELETE" && url === m) {
+      return reply(response, 200, '{"trashed":"/srv/Trash/M","store_copy_trashed":null}');
+    }
+    return reply(response, 404, '{"error":"no such route"}');
+  });
+  const { invoke, connect, close, logged } = shell();
+  const agentClient = client();
+  const said = async (id, name, args) => {
+    agentClient.call(id, name, args);
+    const { result } = await agentClient.answer(id);
+    return [result.isError === true, result.content[0].text];
+  };
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    assert.deepEqual(await said(1, "ghidra_create", { module: MODULE }), [
+      false,
+      '{"catalog":null,"functions":12,"language":"x86:LE:64:default","writes_lost":{"at":["2026-12-25T08:00:00Z"],"count":2,"next":"ghidra_take"}}',
+    ]);
+    assert.deepEqual(await said(2, "ghidra_take", { module: MODULE, agent: "Reviewer · bench" }), [
+      false,
+      '{"holder":"token bench","since":"2026-12-25T08:00:00Z","writes_lost":[{"holder":"token bench","kind":"rename","place":"FUN_0010 0x10"}]}',
+    ]);
+    assert.deepEqual(await said(3, "ghidra_take", { module: OTHER }), [
+      true,
+      "`leased`: The module is in work: token other has it since 2026-12-24T10:00:00Z.",
+    ]);
+    assert.deepEqual(
+      await said(4, "ghidra_publish", {
+        module: MODULE,
+        entry_reasons: { "edk2-1": "adds the plate" },
+      }),
+      [
+        false,
+        '{"kept":{"ended":"2026-12-25T08:02:00Z","note":"the answer of your earlier publish, which nobody was there to receive; the same call again plans anew","planned":"2026-12-25T08:01:00Z"},' +
+          '"library":{"unchanged_count":2,"updated":[]},"revision":5,' +
+          '"type_conflicts":[{"name":"FAN_TABLE","origin":"other_board NM-D562 FAN"}],' +
+          '"types_came_along":["EC_RAM"],"types_refresh":{"set_aside":[{"name":"POINT.conflict","uses":3}]},"unpublished_writes":2}',
+      ]
+    );
+    assert.deepEqual(await said(5, "ghidra_publish", { module: MODULE, dry_run: true }), [
+      true,
+      "`publish_running`: busy: the publish by token bench still runs, 41 s so far (exporting). It goes on, and nothing was refused. Whoever asked for it repeats the same call at once: the repeat waits for it and starts no second one.",
+    ]);
+    assert.deepEqual(await said(6, "ghidra_done", { module: MODULE }), [
+      false,
+      '{"kept_in_work":true,"released":false,"revision":6}',
+    ]);
+    assert.deepEqual(await said(7, "ghidra_done", { module: MODULE, discard: true }), [
+      true,
+      "`writes_lost`: The last writes were lost with a Ghidra that ended without a save; revision 6 was stored before. Read their places and write them again.",
+    ]);
+    assert.deepEqual(await said(8, "ghidra_forget", { module: MODULE }), [
+      false,
+      '{"store_copy_trashed":null,"trashed":"/srv/Trash/M"}',
+    ]);
+    // What went out: each call once, as upstream sends it, and nothing of this PC or the person.
+    assert.deepEqual(bodies, [
+      ["GET", `/ghidra/v1/modules/${MODULE}/hello`, ""],
+      ["POST", `/ghidra/v1/modules/${MODULE}/library`, '{"action":"apply"}'],
+      ["POST", "/ghidra/v1/tickets", `{"action":"read","module":"${MODULE}"}`],
+      ["POST", "/ghidra/v1/catalog", `{"module":"${MODULE}"}`],
+      ["POST", `/ghidra/v1/modules/${MODULE}/lease`, ""],
+      [
+        "POST",
+        "/ghidra/v1/tickets",
+        `{"action":"reviewer","agent":"Reviewer · bench","module":"${MODULE}"}`,
+      ],
+      ["POST", `/ghidra/v1/modules/${OTHER}/lease`, ""],
+      [
+        "POST",
+        `/ghidra/v1/modules/${MODULE}/publish?by=agent`,
+        '{"entry_reasons":{"edk2-1":"adds the plate"}}',
+      ],
+      ["POST", `/ghidra/v1/modules/${MODULE}/publish?dry_run=1`, ""],
+      ["POST", `/ghidra/v1/modules/${MODULE}/release?by=agent`, ""],
+      ["POST", `/ghidra/v1/modules/${MODULE}/release?by=agent&discard=1`, ""],
+      ["DELETE", `/ghidra/v1/modules/${MODULE}`, ""],
+    ]);
+    for (const asked of server.seen) {
+      assert.deepEqual(
+        Object.keys(asked.headers).sort(),
+        asked.method === "GET" || asked.method === "DELETE"
+          ? ["authorization", "connection", "host"]
+          : ["authorization", "connection", "content-length", "host"],
+        asked.url
+      );
+      assert.equal(asked.headers.authorization, `Bearer ${TOKEN}`);
+    }
+    // The log holds each call's arguments and how it ended — a refusal with its words, as
+    // upstream's does — never an answer or the token.
+    const log = await invoke("agent:log");
+    assert.deepEqual(
+      log.log.map((one) => [one.tool, one.outcome.kind]),
+      [
+        ["ghidra_create", "answered"],
+        ["ghidra_take", "answered"],
+        ["ghidra_take", "toolError"],
+        ["ghidra_publish", "answered"],
+        ["ghidra_publish", "toolError"],
+        ["ghidra_done", "answered"],
+        ["ghidra_done", "toolError"],
+        ["ghidra_forget", "answered"],
+      ]
+    );
+    const everything = JSON.stringify([log, logged]);
+    for (const secret of [TOKEN, "FUN_0010", "EC_RAM", "/srv/Trash", "2026-12-25T08:00:00Z"]) {
+      assert.ok(!everything.includes(secret), secret);
+    }
+  } finally {
+    await agentClient.end();
+    await close();
+    await server.close();
+  }
+});
+
+// Two publishes of one module at once both go to the server, which runs one and answers the
+// other `publish_running`; the app holds neither back and repeats neither.
+test("two publishes of one module at once both go, each answered in the server's words", {
+  timeout: 30_000,
+}, async () => {
+  let first;
+  const server = await localServer((_request, response) => {
+    if (first === undefined) {
+      first = response;
+      return;
+    }
+    reply(
+      response,
+      503,
+      '{"error":"busy: the publish by token bench still runs, 2 s so far (reading). It goes on, and nothing was refused.","code":"publish_running"}'
+    );
+    reply(first, 200, '{"revision":7}');
+  });
+  const { invoke, connect, close } = shell();
+  const one = client();
+  const other = client();
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    one.call(1, "ghidra_publish", { module: MODULE });
+    for (let turn = 0; turn < 200 && server.seen.length < 1; turn++) await settle();
+    other.call(1, "ghidra_publish", { module: MODULE });
+    const [a, b] = [(await one.answer(1)).result, (await other.answer(1)).result];
+    assert.equal(a.content[0].text, '{"revision":7}');
+    assert.equal(b.isError, true);
+    assert.equal(
+      b.content[0].text,
+      "`publish_running`: busy: the publish by token bench still runs, 2 s so far (reading). It goes on, and nothing was refused."
+    );
+    await settle(200);
+    assert.equal(server.seen.length, 2, "each sent once");
+  } finally {
+    await one.end();
+    await other.end();
+    await close();
+    await server.close();
+  }
+});
+
+// A publish whose client goes before the server answers: the request is broken off, the server's
+// late answer reaches nobody, and the app sends nothing again.
+test("a publish whose client goes is broken off and not sent again", {
+  timeout: 30_000,
+}, async () => {
+  let held;
+  const server = await localServer((_request, response) => {
+    held = response;
+  });
+  const { invoke, connect, close } = shell();
+  const gone = client();
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    gone.call(1, "ghidra_publish", { module: MODULE });
+    for (let turn = 0; turn < 200 && held === undefined; turn++) await settle();
+    await gone.kill();
+    for (let turn = 0; turn < 200 && !server.seen[0].closed; turn++) await settle();
+    assert.equal(server.seen[0].closed, true, "the request is broken off");
+    held.end('{"revision":8}');
+    await settle(300);
+    assert.equal(server.seen.length, 1, "and not sent again");
+    let log;
+    for (let turn = 0; turn < 100; turn++) {
+      log = await invoke("agent:log");
+      if (log.log.length === 1 && log.log[0].outcome.kind !== "running") break;
+      await settle();
+    }
+    assert.deepEqual(
+      log.log.map((entry) => [entry.tool, entry.outcome.kind]),
+      [["ghidra_publish", "cancelled"]]
+    );
+  } finally {
     await close();
     await server.close();
   }

@@ -91,6 +91,12 @@ export class AgentConnection {
    */
   private stopping = new Set<Promise<void>>();
   private closed = false;
+  /**
+   * The words a tool call is answered with instead of being run: the app is closing.
+   *
+   * @web-only for the shell's quit (`refuseCalls`)
+   */
+  private refusal: string | undefined;
 
   /**
    * `send` is given one message at a time, a complete line with its newline. `observer` hears
@@ -152,6 +158,16 @@ export class AgentConnection {
    */
   get isRunning(): boolean {
     return this.inFlight.size > 0;
+  }
+
+  /**
+   * From now on a tool call is answered with `message` and not run; a call already running goes
+   * on. Everything else is answered as before.
+   *
+   * @web-only for the shell's quit, which lets the calls under way finish and starts none
+   */
+  refuseCalls(message: string): void {
+    this.refusal = message;
   }
 
   /** What this connection answers through. */
@@ -401,6 +417,7 @@ export class AgentConnection {
     }
 
     const controller = new CancelSource();
+    const refusal = this.refusal;
     const call = {
       tool: name,
       arguments: new AgentArguments(args, this.server.limits.maxAnswerBytes),
@@ -430,6 +447,7 @@ export class AgentConnection {
     const done = Promise.resolve().then(async (): Promise<void> => {
       let outcome: CallOutcome;
       try {
+        if (refusal !== undefined) throw new AgentToolError(refusal);
         outcome = { kind: "answer", answer: await tool.run(call) };
       } catch (error) {
         if (error instanceof AgentCancelled) outcome = { kind: "cancelled" };

@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { AgentArguments, AgentSchema } from "@/core/agent/agentArguments";
-import { type AgentCall, AgentToolError, CancelSource, READ_ONLY } from "@/core/agent/agentTool";
+import {
+  type AgentAnswer,
+  type AgentCall,
+  AgentToolError,
+  CancelSource,
+  READ_ONLY,
+} from "@/core/agent/agentTool";
 import type { GhidraBackend } from "@/core/codeAnalysis/ghidraBackend";
-import { GhidraHostError } from "@/core/codeAnalysis/ghidraBackend";
+import {
+  CurrentGhidraBackend,
+  GhidraHostError,
+  GhidraRemote,
+} from "@/core/codeAnalysis/ghidraBackend";
 import {
   encodedGhidraValue,
   type GhidraAnswer,
@@ -11,6 +21,7 @@ import {
   type GhidraValue,
 } from "@/core/codeAnalysis/ghidraTools";
 import { readJSON } from "@/core/codeAnalysis/json";
+import type { StoreRequest, StoreResponse, StoreTransport } from "@/core/codeAnalysis/remoteStore";
 import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 
 const value = (text: string): GhidraValue => readJSON(text, { exactNumbers: true }) as GhidraValue;
@@ -331,6 +342,7 @@ function recording(answer: (path: string) => Uint8Array | Error) {
           return encodeUtf8("{}");
         };
       }
+      if (name === "session") return undefined;
       throw new Error(`no ${String(name)} here`);
     },
   });
@@ -446,10 +458,11 @@ describe("GhidraTools' reads", () => {
     ).toEqual({ kind: "text", text: "not json" });
   });
 
-  it("serves the reads in upstream's order, each compact by default", () => {
+  it("serves the reads, the lease and the publish in upstream's order, each compact by default", () => {
     const tools = GhidraTools.tools(recording(() => encodeUtf8("{}")).backend);
     expect(tools.map((one) => one.name)).toEqual([
       "ghidra_modules",
+      "ghidra_create",
       "ghidra_sibling_match",
       "ghidra_similar_match",
       "ghidra_sibling_hint",
@@ -470,6 +483,10 @@ describe("GhidraTools' reads", () => {
       "ghidra_profile",
       "ghidra_type_definition",
       "ghidra_types",
+      "ghidra_publish",
+      "ghidra_take",
+      "ghidra_done",
+      "ghidra_forget",
     ]);
     for (const one of tools) {
       expect(JSON.stringify(one.inputSchema), one.name).toContain('"verbose"');
@@ -485,5 +502,418 @@ describe("encodedGhidraValue", () => {
       )
     ).toBe('{"a":[1.5,0,4,"/"],"b":9007199254740993,"c":-9223372036854775808}');
     expect(decodeUtf8(encodeUtf8(encodedGhidraValue("ü")))).toBe('"ü"');
+  });
+});
+
+/** A server of the Ghidra role in a test: each request recorded, answered by `route`. */
+function server(
+  route: (method: string, path: string, body: string) => { status: number; body: string } | Error
+) {
+  const asked: { method: string; url: string; body: string; headers: Record<string, string> }[] =
+    [];
+  const transport: StoreTransport = async (request) => {
+    const body = request.body === undefined ? "" : decodeUtf8(request.body);
+    asked.push({
+      method: request.method,
+      url: request.url,
+      body,
+      headers: { ...request.headers },
+    });
+    const path = request.url.replace("https://analysis.example/ghidra/v1/", "");
+    const answer = route(request.method, path, body);
+    if (answer instanceof Error) throw answer;
+    return {
+      status: answer.status,
+      bytes: async () => encodeUtf8(answer.body),
+      chunks: async function* () {},
+      redirect: undefined,
+    };
+  };
+  return { asked, backend: new GhidraRemote("https://analysis.example", "secret", transport) };
+}
+
+const ok = (body: string) => ({ status: 200, body });
+const named = (backend: GhidraBackend, name: string) => {
+  const found = GhidraTools.tools(backend).find((one) => one.name === name);
+  if (found === undefined) throw new Error(`no ${name}`);
+  return found;
+};
+const text = async (answer: Promise<AgentAnswer>) => {
+  const given = await answer;
+  if (given.kind !== "text") throw new Error("not text");
+  return given.text;
+};
+const hexModule = MODULE.toLowerCase();
+
+describe("GhidraTools' lease and publish", () => {
+  // What a review may say to a publish about the registry is why it adds to an entry. Replacing
+  // one is no argument of the tool's.
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/GhidraHostTests.swift#GhidraHostLibraryPlanTests.testAReviewGivesReasonsAndNoDecisionToReplace
+  it("takes reasons from a review, and no decision to replace", () => {
+    expect(GhidraTools.entryReasons(new AgentArguments({ entry_reasons: { a: "first" } }))).toEqual(
+      { a: "first" }
+    );
+    expect(GhidraTools.entryReasons(new AgentArguments({}))).toEqual({});
+    expect(() =>
+      GhidraTools.entryReasons(new AgentArguments({ entry_reasons: "not an object" }))
+    ).toThrow(AgentToolError);
+    expect(() => GhidraTools.entryReasons(new AgentArguments({ entry_reasons: { a: 1 } }))).toThrow(
+      AgentToolError
+    );
+  });
+
+  // A publish answers what it changed: the entries it left as they were are a count, not a list
+  // of sixty-five.
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/GhidraHostTests.swift#GhidraHostLibraryPlanTests.testAPublishAnswerLeavesOutTheEntriesItDidNotChange
+  it("leaves out of a publish's answer the entries it did not change", () => {
+    const answer = GhidraTools.compactPublish({
+      kind: "json",
+      value:
+        value(`{"library":{"added":[],"updated":[{"id":"a"}],"unchanged":[{"id":"b"},{"id":"c"}],
+        "conflicts":[{"id":"d"}]},"type_conflicts":[]}`),
+    });
+    const compact = json(answer);
+    const library = field(compact, "library");
+    expect(field(library, "unchanged")).toBeUndefined();
+    expect(field(library, "unchanged_count")).toBe(2);
+    expect(list(field(library, "updated"))).toHaveLength(1);
+    expect(list(field(library, "conflicts"))).toHaveLength(1);
+    expect(list(field(compact, "type_conflicts"))).toHaveLength(0);
+  });
+
+  it("creates by `module`: the hello, what the registry applied, the review and the catalogue", async () => {
+    const { asked, backend } = server((method, path) => {
+      if (path === `modules/${hexModule}/hello`) {
+        return ok(
+          `{${identity.replace('"aa"', `"${hexModule}"`)},"functions":12,"unpublished":false,"writes_lost":{"count":2,"next":"ghidra_take"}}`
+        );
+      }
+      if (path === `modules/${hexModule}/library`) {
+        return ok(
+          '{"entries":3,"applied":[{"address":"0x1"},{"address":"0x2"}],"results":[{"address":"0x3","ok":true}],"edited":[],"declined":[{"id":"e"}]}'
+        );
+      }
+      if (path === "tickets") {
+        return ok(
+          `{"state":"open","open_remarks":1,"remarks":[{"id":"r1","severity":"major","status":"open","author":"V","function":"F","address":null,"text":"${"ä".repeat(241)}"},{"id":"r2","status":"closed","text":"x"}]}`
+        );
+      }
+      if (method === "POST" && path === "catalog") {
+        return ok(
+          '{"links":[],"sources":[{"firmware":{"board":"NM-E681"},"by":["walk"]}],"source":{"firmware":null},"next":"1.2","catalogue_version":7}'
+        );
+      }
+      return { status: 404, body: '{"error":"no"}' };
+    });
+    const answer = await text(
+      named(backend, "ghidra_create").run(call("ghidra_create", { module: MODULE }))
+    );
+    expect(asked.map((one) => [one.method, one.url, one.body])).toEqual([
+      ["GET", `https://analysis.example/ghidra/v1/modules/${hexModule}/hello`, ""],
+      [
+        "POST",
+        `https://analysis.example/ghidra/v1/modules/${hexModule}/library`,
+        '{"action":"apply"}',
+      ],
+      [
+        "POST",
+        "https://analysis.example/ghidra/v1/tickets",
+        `{"action":"read","module":"${hexModule}"}`,
+      ],
+      ["POST", "https://analysis.example/ghidra/v1/catalog", `{"module":"${hexModule}"}`],
+    ]);
+    expect(asked.every((one) => one.headers.Authorization === "Bearer secret")).toBe(true);
+    expect(answer).toBe(
+      `{"catalog":{"firmware":{"board":"NM-E681"},"links":[],"source":null,"sources":[{"by":["walk"],"firmware":{"board":"NM-E681"}}]},` +
+        '"functions":12,"language":"x86:LE:64:default",' +
+        '"library":{"already_applied":2,"declined":1,"entries":3,"results":[{"address":"0x3","ok":true}]},' +
+        `"review":{"open_remarks":1,"read":"ghidra_tickets with this module and verbose: true reads the threads","remarks":[{"address":null,"author":"V","function":"F","id":"r1","severity":"major","status":"open","text":"${"ä".repeat(239)}…"}],"state":"open"},` +
+        '"unpublished":false,"writes_lost":{"count":2,"next":"ghidra_take"}}'
+    );
+  });
+
+  it("creates with a warning when the registry cannot apply, and without what is not there", async () => {
+    const { backend } = server((method, path) => {
+      if (path.endsWith("/hello")) return ok('{"functions":1,"catalog":null}');
+      if (path.endsWith("/library")) {
+        return { status: 409, body: '{"error":"The registry is busy.","code":"busy"}' };
+      }
+      if (path === "tickets") return ok('{"state":"none"}');
+      throw new Error(`asked ${method} ${path}`);
+    });
+    expect(
+      await text(named(backend, "ghidra_create").run(call("ghidra_create", { module: MODULE })))
+    ).toBe(
+      '{"catalog":null,"functions":1,"warnings":[{"code":"library_settle","text":"The registry is busy."}]}'
+    );
+  });
+
+  it("takes into work, naming the agent to the board; the lease's answer stands without the board", async () => {
+    let board = true;
+    const { asked, backend } = server((_method, path) => {
+      if (path.endsWith("/lease")) {
+        return ok(
+          `{"module":"${hexModule}","holder":"token bench","since":"2026-12-25T08:00:00Z","writes_lost":[{"place":"0x10","kind":"rename","holder":"token bench"}]}`
+        );
+      }
+      if (path === "tickets") {
+        return board
+          ? ok('{"state":"in_review","open_remarks":0,"remarks":[]}')
+          : { status: 500, body: "{}" };
+      }
+      throw new Error(path);
+    });
+    const take = named(backend, "ghidra_take");
+    expect(
+      await text(take.run(call("ghidra_take", { module: MODULE, agent: "Reviewer · bench/1" })))
+    ).toBe(
+      `{"holder":"token bench","module":"${hexModule}","review":{"open_remarks":0,"state":"in_review"},"since":"2026-12-25T08:00:00Z","writes_lost":[{"holder":"token bench","kind":"rename","place":"0x10"}]}`
+    );
+    expect(asked.map((one) => [one.method, one.url, one.body])).toEqual([
+      ["POST", `https://analysis.example/ghidra/v1/modules/${hexModule}/lease`, ""],
+      [
+        "POST",
+        "https://analysis.example/ghidra/v1/tickets",
+        `{"action":"reviewer","agent":"Reviewer · bench\\/1","module":"${hexModule}"}`,
+      ],
+    ]);
+    board = false;
+    expect(await text(take.run(call("ghidra_take", { module: MODULE })))).toBe(
+      `{"holder":"token bench","module":"${hexModule}","since":"2026-12-25T08:00:00Z","writes_lost":[{"holder":"token bench","kind":"rename","place":"0x10"}]}`
+    );
+    expect(asked[3]?.body).toBe(`{"action":"reviewer","module":"${hexModule}"}`);
+  });
+
+  it("publishes as `agent`, with the review's reasons, and gives the server's answer and refusal whole", async () => {
+    const { asked, backend } = server((_method, path, body) => {
+      if (path.includes("dry_run=1")) {
+        return {
+          status: 503,
+          body: '{"error":"busy: the publish by token bench still runs, 41 s so far (exporting). It goes on, and nothing was refused.","code":"publish_running"}',
+        };
+      }
+      return ok(
+        `{"revision":5,"unpublished_writes":2,"types_came_along":["EC_RAM"],"kept":{"planned":"t1","ended":"t2","note":"n"},"library":{"unchanged":[{"id":"a"}],"updated":[]},"reasons":${body === "" ? "null" : body}}`
+      );
+    });
+    const publish = named(backend, "ghidra_publish");
+    expect(
+      await text(
+        publish.run(
+          call("ghidra_publish", { module: MODULE, entry_reasons: { "edk2-1": "adds the plate" } })
+        )
+      )
+    ).toBe(
+      '{"kept":{"ended":"t2","note":"n","planned":"t1"},"library":{"unchanged_count":1,"updated":[]},"reasons":{"entry_reasons":{"edk2-1":"adds the plate"}},"revision":5,"types_came_along":["EC_RAM"],"unpublished_writes":2}'
+    );
+    expect(
+      await text(publish.run(call("ghidra_publish", { module: MODULE, full: true })))
+    ).toContain('"library":{"unchanged":[{"id":"a"}],"updated":[]},"reasons":null');
+    await expect(
+      publish.run(call("ghidra_publish", { module: MODULE, dry_run: true }))
+    ).rejects.toThrow(
+      new AgentToolError(
+        "`publish_running`: busy: the publish by token bench still runs, 41 s so far (exporting). It goes on, and nothing was refused."
+      )
+    );
+    expect(asked.map((one) => [one.method, one.url])).toEqual([
+      ["POST", `https://analysis.example/ghidra/v1/modules/${hexModule}/publish?by=agent`],
+      ["POST", `https://analysis.example/ghidra/v1/modules/${hexModule}/publish?by=agent`],
+      ["POST", `https://analysis.example/ghidra/v1/modules/${hexModule}/publish?dry_run=1`],
+    ]);
+    expect(asked.map((one) => one.body)).toEqual([
+      '{"entry_reasons":{"edk2-1":"adds the plate"}}',
+      "",
+      "",
+    ]);
+  });
+
+  it("gives back as `agent`, or discards, and lets a kept project go", async () => {
+    const { asked, backend } = server((method) => {
+      if (method === "DELETE")
+        return ok('{"trashed":"/srv/Trash/M","store_copy_trashed":"/srv/Trash/M.store"}');
+      return ok('{"released":true,"kept_in_work":true,"revision":6}');
+    });
+    const done = named(backend, "ghidra_done");
+    expect(await text(done.run(call("ghidra_done", { module: MODULE })))).toBe(
+      '{"kept_in_work":true,"released":true,"revision":6}'
+    );
+    await done.run(call("ghidra_done", { module: MODULE, discard: true }));
+    expect(
+      await text(named(backend, "ghidra_forget").run(call("ghidra_forget", { module: MODULE })))
+    ).toBe('{"store_copy_trashed":"/srv/Trash/M.store","trashed":"/srv/Trash/M"}');
+    expect(asked.map((one) => [one.method, one.url, one.body])).toEqual([
+      ["POST", `https://analysis.example/ghidra/v1/modules/${hexModule}/release?by=agent`, ""],
+      [
+        "POST",
+        `https://analysis.example/ghidra/v1/modules/${hexModule}/release?by=agent&discard=1`,
+        "",
+      ],
+      ["DELETE", `https://analysis.example/ghidra/v1/modules/${hexModule}`, ""],
+    ]);
+  });
+
+  it("sends a publish once: one that times out is not sent again, and says its outcome is not known", async () => {
+    const { asked, backend } = server(() => new Error("The request timed out."));
+    await expect(
+      named(backend, "ghidra_publish").run(call("ghidra_publish", { module: MODULE }))
+    ).rejects.toThrow(
+      "the analysis server cannot be reached: The request timed out. Whether the server carried the call out is not known: read what it holds before calling it again."
+    );
+    expect(asked).toHaveLength(1);
+  });
+
+  it("refuses a module that is no SHA-256 and asks the server nothing", async () => {
+    const { asked, backend } = server(() => ok("{}"));
+    for (const name of [
+      "ghidra_create",
+      "ghidra_publish",
+      "ghidra_take",
+      "ghidra_done",
+      "ghidra_forget",
+    ]) {
+      await expect(named(backend, name).run(call(name, { module: "ab" }))).rejects.toThrow(
+        "`module` is the SHA-256 of the module's bytes: 64 hex digits."
+      );
+    }
+    expect(asked).toEqual([]);
+  });
+});
+
+describe("GhidraTools.reviewSummary and openedCatalog", () => {
+  it("summarises no ticket as nothing, and keeps twenty remarks still to deal with", () => {
+    expect(GhidraTools.reviewSummary(encodeUtf8('{"state":"none"}'))).toBeUndefined();
+    expect(GhidraTools.reviewSummary(encodeUtf8("not json"))).toBeUndefined();
+    const remarks = Array.from({ length: 25 }, (_, index) => ({
+      id: `r${index}`,
+      status: index % 2 === 0 ? "answered" : "wont_fix",
+      text: "t",
+    }));
+    const summary = GhidraTools.reviewSummary(
+      encodeUtf8(JSON.stringify({ state: "open", open_remarks: null, remarks }))
+    );
+    expect(summary?.open_remarks).toBeNull();
+    expect(list(summary?.remarks)).toHaveLength(13);
+  });
+
+  it("gives no catalogue with no source and no link, and the first firmware of a source", () => {
+    expect(GhidraTools.openedCatalog(encodeUtf8('{"links":[],"sources":[]}'))).toBeUndefined();
+    same(
+      GhidraTools.openedCatalog(
+        encodeUtf8(
+          '{"links":[{"id":1}],"sources":[{"firmware":null},{"firmware":"F2"}],"next":"x"}'
+        )
+      ),
+      value(
+        '{"links":[{"id":1}],"sources":[{"firmware":null},{"firmware":"F2"}],"firmware":"F2","source":null}'
+      )
+    );
+  });
+});
+
+// One tool's run keeps to the server it began with: a change of the server in Settings ▸ Code
+// Analysis stops it whole, and the server named after it is asked nothing of it.
+describe("GhidraTools' run on one server", () => {
+  const CHANGED =
+    "The call was stopped: the analysis server or its token changed in Settings ▸ Code Analysis.";
+
+  /** A backend over two servers, A named first; `route` answers A, B records only. */
+  function twoServers(
+    route: (path: string, request: StoreRequest, change: () => void) => Promise<StoreResponse>
+  ) {
+    const asked: string[] = [];
+    const named = { server: { url: "https://a.example", token: "ta" } };
+    let backend: CurrentGhidraBackend;
+    const change = () => {
+      backend.stopCalls(CHANGED);
+      named.server = { url: "https://b.example", token: "tb" };
+    };
+    backend = new CurrentGhidraBackend(
+      async () => named.server,
+      async (request) => {
+        asked.push(`${request.method} ${request.url}`);
+        if (request.url.startsWith("https://b.example")) {
+          return {
+            status: 200,
+            bytes: async () => encodeUtf8("{}"),
+            chunks: async function* () {},
+          };
+        }
+        return route(request.url.replace("https://a.example/ghidra/v1/", ""), request, change);
+      }
+    );
+    return { asked, backend };
+  }
+  const answering = (body: string): StoreResponse => ({
+    status: 200,
+    bytes: async () => encodeUtf8(body),
+    chunks: async function* () {},
+  });
+  const hanging = (request: StoreRequest): Promise<StoreResponse> =>
+    new Promise((_, reject) =>
+      request.signal?.addEventListener("abort", () => reject(new Error("aborted")))
+    );
+
+  it("ends a create whose server changes during the registry's apply", async () => {
+    const { asked, backend } = twoServers(async (path, request, change) => {
+      if (path.endsWith("/hello")) return answering('{"functions":1}');
+      void Promise.resolve().then(change);
+      return hanging(request);
+    });
+    await expect(
+      named(backend, "ghidra_create").run(call("ghidra_create", { module: MODULE }))
+    ).rejects.toThrow(
+      new AgentToolError(
+        `${CHANGED} Whether the server carried the call out is not known: read what it holds before calling it again.`
+      )
+    );
+    expect(asked.filter((one) => one.includes("b.example"))).toEqual([]);
+    expect(asked).toHaveLength(2);
+  });
+
+  it("ends a create whose server changes between two of its requests, saying what was done", async () => {
+    const { asked, backend } = twoServers(async (path, _request, change) => {
+      if (path.endsWith("/hello")) return answering('{"functions":1}');
+      change();
+      return answering('{"entries":0}');
+    });
+    await expect(
+      named(backend, "ghidra_create").run(call("ghidra_create", { module: MODULE }))
+    ).rejects.toThrow(
+      new AgentToolError(
+        `The module was opened and the library registry's matches were applied to it before the call ended; what came after was not done: ${CHANGED} The call was not sent: nothing on the server changed.`
+      )
+    );
+    expect(asked).toEqual([
+      `GET https://a.example/ghidra/v1/modules/${hexModule}/hello`,
+      `POST https://a.example/ghidra/v1/modules/${hexModule}/library`,
+    ]);
+  });
+
+  it("ends a take whose server changes between the lease and the board, saying it was taken", async () => {
+    const { asked, backend } = twoServers(async (_path, _request, change) => {
+      change();
+      return answering('{"holder":"h"}');
+    });
+    await expect(
+      named(backend, "ghidra_take").run(call("ghidra_take", { module: MODULE, agent: "A" }))
+    ).rejects.toThrow(
+      new AgentToolError(
+        `The module was taken into work before the call ended, and its reviewer was not named on the review board: ${CHANGED} The call was not sent: nothing on the server changed.`
+      )
+    );
+    expect(asked).toEqual([`POST https://a.example/ghidra/v1/modules/${hexModule}/lease`]);
+  });
+
+  it("sends the next run to the server named then", async () => {
+    const { asked, backend } = twoServers(async (_path, _request, change) => {
+      change();
+      return answering('{"holder":"h"}');
+    });
+    await named(backend, "ghidra_take")
+      .run(call("ghidra_take", { module: MODULE }))
+      .catch(() => undefined);
+    await named(backend, "ghidra_forget").run(call("ghidra_forget", { module: MODULE }));
+    expect(asked.at(-1)).toBe(`DELETE https://b.example/ghidra/v1/modules/${hexModule}`);
   });
 });

@@ -431,28 +431,52 @@ function register(
 
   // The quit lets the calls under way end first — the code-analysis client, closed before this,
   // ends its own with what is known of them, a write's outcome not known among them — and their
-  // answers out, for at most `QUIT_WAIT_MS`; then it closes. A connection torn at once would leave
-  // its client to guess whether a write was carried out.
+  // answers out, for at most `QUIT_WAIT_MS`; then it closes. A call that arrives meanwhile is
+  // refused with the words that it was not carried out (`refuseCalls`). A connection torn at once
+  // would leave its client to guess whether a write was carried out, so each is ended (`end`) and
+  // given what is left of the second to write out what it holds — a named pipe drops an unwritten
+  // tail when it is destroyed — before `stop` destroys what is still open.
   let quitting = false;
   app.on("will-quit", (event) => {
-    if (quitting || !core.host.isRunning) {
+    if (quitting || sockets.size === 0) {
       stop();
       return;
     }
     quitting = true;
     event.preventDefault();
-    // No new connection meanwhile.
+    // No new connection meanwhile, and no new call.
     enabled = false;
     server?.close();
-    let bound;
-    const waited = new Promise((resolve) => {
-      bound = setTimeout(resolve, QUIT_WAIT_MS);
-    });
-    void Promise.race([core.host.waitUntilIdle(), waited]).finally(() => {
-      clearTimeout(bound);
-      stop();
-      app.quit();
-    });
+    core.host.refuseCalls();
+    const deadline = Date.now() + QUIT_WAIT_MS;
+    const timer = (resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now()));
+    const timers = [];
+    const until = () =>
+      new Promise((resolve) => {
+        timers.push(timer(resolve));
+      });
+    void (async () => {
+      try {
+        await Promise.race([core.host.waitUntilIdle(), until()]);
+        const open = [...sockets.values()].filter((socket) => !socket.destroyed);
+        await Promise.race([
+          Promise.all(
+            open.map(
+              (socket) =>
+                new Promise((resolve) => {
+                  socket.once("close", resolve);
+                  socket.end();
+                })
+            )
+          ),
+          until(),
+        ]);
+      } finally {
+        for (const one of timers) clearTimeout(one);
+        stop();
+        app.quit();
+      }
+    })();
   });
   return core;
 }

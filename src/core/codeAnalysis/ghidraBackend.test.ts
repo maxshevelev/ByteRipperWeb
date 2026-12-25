@@ -4,6 +4,7 @@ import {
   CallSignal,
   CurrentGhidraBackend,
   GHIDRA_ANSWER_BYTES,
+  GHIDRA_READ_BYTES,
   GhidraCallCancelled,
   GhidraHostError,
   GhidraLive,
@@ -11,6 +12,7 @@ import {
   NOT_SENT,
   OUTCOME_UNKNOWN,
   REDIRECTED,
+  REFUSAL_BYTES,
 } from "@/core/codeAnalysis/ghidraBackend";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
 import {
@@ -95,6 +97,8 @@ describe("GhidraRemote", () => {
     await client.takeModule(MODULE);
     await client.releaseModule(MODULE, "agent", false);
     await client.releaseModule(MODULE, "agent", true);
+    await client.library(MODULE, { action: "apply" });
+    await client.tickets({ action: "reviewer", agent: "A/1", module: MODULE.hex });
     await client.myIssues(10);
     await client.confirmIssue("i1", true, undefined);
     await client.confirmIssue("i1", false, "still a/b");
@@ -120,6 +124,8 @@ describe("GhidraRemote", () => {
       `POST /ghidra/v1/${m}/lease 600 []`,
       `POST /ghidra/v1/${m}/release?by=agent 3600 []`,
       `POST /ghidra/v1/${m}/release?by=agent&discard=1 3600 []`,
+      `POST /ghidra/v1/${m}/library 1800 [{"action":"apply"}]`,
+      `POST /ghidra/v1/tickets 30 [{"action":"reviewer","agent":"A\\/1","module":"${MODULE.hex}"}]`,
       "GET /ghidra/v1/issues/mine?limit=10 20",
       'POST /ghidra/v1/issues/i1/confirm 20 [{"works":true}]',
       'POST /ghidra/v1/issues/i1/confirm 20 [{"works":false,"note":"still a\\/b"}]',
@@ -321,14 +327,32 @@ describe("GhidraRemote", () => {
     expect(withoutSecret("a\nb and ab", "a\nb")).toBe("a\nb and ab");
   });
 
-  it("words a refusal without the token, and keeps 4 KiB of the server's words", async () => {
+  it("words a refusal without the token, and keeps 64 KiB of the server's words", async () => {
     const echoing = remote(() => answer(400, `{"error":"bad Bearer ${TOKEN}"}`));
     expect(((await failure(echoing.remote.listModules())) as Error).message).toBe(
       "bad Bearer [token]"
     );
-    const long = remote(() => answer(400, JSON.stringify({ error: "w".repeat(10_000) })));
-    const said = ((await failure(long.remote.listModules())) as Error).message;
-    expect(said).toBe(`${"w".repeat(4096)}…`);
+    const refused = async (words: string) =>
+      (
+        (await failure(
+          remote(() => answer(400, JSON.stringify({ error: words }))).remote.listModules()
+        )) as Error
+      ).message;
+    // Whole up to the bound.
+    expect(await refused("w".repeat(REFUSAL_BYTES))).toBe("w".repeat(REFUSAL_BYTES));
+    // Cyrillic, two bytes a letter: cut at a whole letter, the length said in bytes.
+    expect(await refused("ж".repeat(40_000))).toBe(
+      `${"ж".repeat(32_768)}… (The server's words were cut here: they ran to 80000 bytes.)`
+    );
+    // A surrogate pair across the bound is left out whole, never halved.
+    const pair = await refused(`${"w".repeat(REFUSAL_BYTES - 2)}😀${"w".repeat(10)}`);
+    expect(pair).toBe(
+      `${"w".repeat(REFUSAL_BYTES - 2)}… (The server's words were cut here: they ran to ${REFUSAL_BYTES + 12} bytes.)`
+    );
+    // The token across the bound is taken out before the cut: no piece of it is left.
+    const across = await refused(`${"w".repeat(REFUSAL_BYTES - 5)}${TOKEN}${"w".repeat(100)}`);
+    expect(across).not.toContain(TOKEN.slice(0, 5));
+    expect(across.startsWith(`${"w".repeat(REFUSAL_BYTES - 5)}[tok`)).toBe(true);
   });
 
   it("follows no redirect: a 3xx is refused, naming the server's address it points to", async () => {
@@ -432,6 +456,17 @@ describe("GhidraRemote", () => {
     );
     expect(large.requests.map((request) => request.maxBytes)).toEqual([GHIDRA_ANSWER_BYTES]);
     expect(GHIDRA_ANSWER_BYTES).toBe(64 * 1024 * 1024);
+    // A read of a module the tools ask for is bounded tighter: none rightly answers more.
+    await failure(large.remote.readCall(MODULE, "functions", {}));
+    await failure(large.remote.typeUses("EFI_GUID", 20));
+    await failure(large.remote.publishModule(MODULE, "agent", {}));
+    expect(large.requests.map((request) => request.maxBytes)).toEqual([
+      GHIDRA_ANSWER_BYTES,
+      GHIDRA_READ_BYTES,
+      GHIDRA_READ_BYTES,
+      GHIDRA_ANSWER_BYTES,
+    ]);
+    expect(GHIDRA_READ_BYTES).toBe(16 * 1024 * 1024);
   });
 
   it("sends no path with a segment that steps up or nowhere", async () => {

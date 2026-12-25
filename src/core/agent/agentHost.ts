@@ -42,6 +42,14 @@ declare const clearInterval: (timer: unknown) => void;
  * @upstream-differs only the service's half: its tools run in the windows of the workspace
  */
 
+/**
+ * What a tool call that arrives after the shell's quit has begun is answered: it is not run.
+ *
+ * @web-only upstream's quit tears the connections at once
+ */
+export const CLOSING_MESSAGE =
+  "ByteRipper is closing: this call was not carried out, and nothing it would have changed was changed.";
+
 /** How many calls the log keeps. @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.logLimit */
 export const AGENT_LOG_LIMIT = 500;
 
@@ -124,6 +132,8 @@ export class AgentHost {
   private server: AgentServer;
   private offered = "";
   private readonly connections = new Map<number, AgentConnection>();
+  /** Whether the shell's quit has begun: a connection made now refuses its calls too. */
+  private closing = false;
   /**
    * The connections whose client has sent a message. A socket alone is not an agent: Claude
    * Desktop, starting its servers, launches the relay, abandons it a second later for a fresh one,
@@ -237,7 +247,7 @@ export class AgentHost {
     onFirstMessage?: () => void,
     connection?: AgentConnectionTag
   ): AgentConnection {
-    return new AgentConnection(
+    const made = new AgentConnection(
       this.server,
       send,
       (record) => this.record(record),
@@ -245,6 +255,8 @@ export class AgentHost {
       (record) => this.record(record),
       connection
     );
+    if (this.closing) made.refuseCalls(CLOSING_MESSAGE);
+    return made;
   }
 
   /**
@@ -292,6 +304,17 @@ export class AgentHost {
    */
   get isRunning(): boolean {
     return [...this.connections.values()].some((connection) => connection.isRunning);
+  }
+
+  /**
+   * From now on every tool call is answered with `CLOSING_MESSAGE` and not run, on every
+   * connection; the calls under way go on.
+   *
+   * @web-only for the shell's quit (`desktop/agent.cjs`), which lets them finish and starts none
+   */
+  refuseCalls(): void {
+    this.closing = true;
+    for (const connection of this.connections.values()) connection.refuseCalls(CLOSING_MESSAGE);
   }
 
   /**
