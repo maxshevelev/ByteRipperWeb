@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { loadEnv } from "vite";
+import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { singleFile } from "./vite.singlefile.ts";
 
@@ -15,6 +16,22 @@ const { version } = JSON.parse(
 ) as {
   readonly version: string;
 };
+
+/**
+ * Takes away the folder a test run keeps its transformed modules in. Vitest 5.0.0 writes them to a
+ * folder of the run's own in the system's temporary one and, on closing, removes another, the
+ * project's, which was never made: each run left up to 50 MB behind. To go once Vitest does it.
+ */
+function removeTestLeftovers(): Plugin {
+  return {
+    name: "remove-test-leftovers",
+    configureVitest({ vitest }) {
+      const folder = (vitest as unknown as { _tmpDir?: unknown })._tmpDir;
+      if (typeof folder !== "string") return;
+      vitest.onClose(() => rm(folder, { recursive: true, force: true }));
+    },
+  };
+}
 
 export default defineConfig(({ mode, command }) => {
   // Which names the dev server answers to, and on which port, is the machine's
@@ -54,7 +71,7 @@ export default defineConfig(({ mode, command }) => {
     // beside the released app at /ByteRipperWeb/preview/
     // (.github/workflows/deploy-pages.yml).
     base: single ? "./" : (process.env.PAGES_BASE ?? "/ByteRipperWeb/"),
-    plugins: single ? [react(), singleFile()] : [react()],
+    plugins: [react(), removeTestLeftovers(), ...(single ? [singleFile()] : [])],
     server: {
       // Where it listens, and who it answers — and both are needed. Binding
       // every interface is what lets another machine open it at all; a server
