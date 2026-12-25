@@ -133,6 +133,32 @@ describe("the New badge", () => {
   });
 });
 
+// What stands on the accent's fill is a row chosen in a list that has the keyboard, and no other:
+// AppKit draws a cell's template images and its text in the selection's ink only for an emphasised
+// background, in light and in dark. A list without the keyboard, and the call tree's node, keep the
+// colours of the page.
+// @web-only the stylesheet's half of `CodeNavigatorCell.backgroundStyle`
+describe("a chosen row of the navigator's table", () => {
+  const emphasised =
+    ':where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)\n' +
+    "  .code-nav-row[data-selected]\n  ";
+  const row = ":is(.code-nav-cell, .code-nav-cell [data-tone], .help-button, .tool-row-mark)";
+
+  it("draws its readiness circle and its words in the selection's ink", () => {
+    expect(ruleBody(emphasised + row)).toContain("color: inherit;");
+    expect(ruleBody(`${emphasised}.code-nav-badge`)).toContain("color: inherit;");
+  });
+
+  it("changes a mark and a colour on the accent's fill alone", () => {
+    // Every rule that starts at the chosen row itself, whatever has the keyboard.
+    const anywhere = [...stylesheet.matchAll(/\n(\.code-nav-row\[data-selected\][^{]*) \{/g)];
+    expect(anywhere.map((match) => match[1])).toEqual([
+      // A symbol's cut-out is the ground it stands on, which the row's fill always is.
+      ".code-nav-row[data-selected] .code-mark > svg [data-cut]",
+    ]);
+  });
+});
+
 // @web-only a browser rings what holds the focus; an outline view's selection says it upstream
 describe("a tree of the navigator that holds the keyboard", () => {
   it("has no ring of its own", () => {

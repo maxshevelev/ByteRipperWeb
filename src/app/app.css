@@ -8625,7 +8625,6 @@ body[data-pulling-panel] * {
 }
 
 .code-navigator :is(.code-nav-table, .code-nav-tree-scroll):focus-within {
-  --nav-badge-ink: var(--selection-strong-text);
   --nav-selection: var(--selection-strong);
   --nav-selection-ink: var(--selection-strong-text);
 }
@@ -8740,7 +8739,9 @@ body[data-pulling-panel] * {
   justify-content: center;
 }
 
-.code-nav-row[data-selected] .code-nav-twist {
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-nav-twist {
   color: inherit;
 }
 
@@ -8801,13 +8802,22 @@ body[data-pulling-panel] * {
   cursor: pointer;
 }
 
-/* On the selection's fill the colours of a row — a heading's grey, a link's blue — take the
-   selection's ink; a place keeps an underline to say it is a link. */
-.code-nav-row[data-selected] :is(.code-nav-cell, .code-nav-cell [data-tone], .help-button) {
+/* On the accent's fill — the selected row of a list that has the keyboard — the colours of a row
+   take the selection's ink: a heading's grey, a link's blue, a readiness circle's code colour
+   (AppKit draws a cell's template images in it); a place keeps an underline to say it is a link.
+   Over the grey of a list without the keyboard, and over a node of the call tree, which is marked
+   in the text selection's colour, a row keeps its own colours (`backgroundStyle == .emphasized`,
+   `InterfacesRowView.onSelection`, `CodeNavigatorRowView.isEmphasized`). */
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  :is(.code-nav-cell, .code-nav-cell [data-tone], .help-button, .tool-row-mark) {
   color: inherit;
 }
 
-.code-nav-row[data-selected] .code-nav-cell [data-tone="link"] {
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-nav-cell
+  [data-tone="link"] {
   text-decoration: underline;
 }
 
@@ -8840,12 +8850,10 @@ body[data-pulling-panel] * {
 }
 
 /* On the accent's fill the word and its wash take the selection's ink (`drawBadge`). */
-.code-nav-row[data-selected] .code-nav-badge {
-  color: var(--nav-badge-ink, var(--accent));
-}
-
-.code-nav-table[data-selection="node"] .code-nav-row[data-selected] .code-nav-badge {
-  color: var(--accent);
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-nav-badge {
+  color: inherit;
 }
 
 /* The header of a table with columns: the panel's own, the titles in its grey, a hairline under
@@ -8960,29 +8968,22 @@ body[data-pulling-panel] * {
   stroke: var(--nav-selection);
 }
 
-/* On a selected row a filled mark keeps its colour, inset on a light plate. */
-.code-navigator
+/* On the accent's fill a filled mark keeps its colour, inset on a light plate. */
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
   .code-nav-row[data-selected]
   .code-mark:is([data-glyph="letter"], [data-glyph="symbol"], [data-glyph="badge"]) {
   box-shadow: 0 0 0 1.5px #fff;
 }
 
-.code-navigator .code-nav-row[data-selected] .code-mark[data-glyph="framedLetter"] {
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-mark[data-glyph="framedLetter"] {
   background: #fff;
 }
 
-.code-nav-table[data-selection="node"] .code-nav-row[data-selected] .code-mark {
-  box-shadow: none;
-}
-
-.code-nav-table[data-selection="node"]
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
   .code-nav-row[data-selected]
-  .code-mark[data-glyph="framedLetter"] {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--mark-color);
-}
-
-.code-nav-row[data-selected] .code-mark[data-glyph="bareSymbol"] {
+  .code-mark[data-glyph="bareSymbol"] {
   color: inherit;
 }
 
@@ -9142,12 +9143,16 @@ body[data-pulling-panel] * {
   padding-left: 0.6em;
 }
 
-/* On the selection's fill the tag and the mark take the selection's text colour. */
-.code-nav-row[data-selected] .code-record-tag {
+/* On the accent's fill the tag and the mark take the selection's text colour. */
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-record-tag {
   color: inherit;
 }
 
-.code-nav-row[data-selected] .code-record-mark-glyph {
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-record-mark-glyph {
   stroke: currentColor;
 }
 
@@ -9327,7 +9332,9 @@ body[data-pulling-panel] * {
   stroke-width: 1;
 }
 
-.code-nav-row[data-selected] .code-search-lines {
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-search-lines {
   stroke: currentColor;
 }
 
@@ -9348,10 +9355,9 @@ body[data-pulling-panel] * {
   color: var(--text);
 }
 
-.code-nav-row[data-selected] .code-search-hit,
-.code-nav-row[data-selected] .code-search-hit b,
-.code-nav-row[data-selected] .code-search-group,
-.code-nav-row[data-selected] .code-search-detail {
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  :is(.code-search-hit, .code-search-hit b, .code-search-group, .code-search-detail) {
   color: inherit;
 }
 
