@@ -68,10 +68,13 @@ export function cPatternSearch(
     if (!held) continue;
     holding += 1;
     if (summary) {
-      const patterns: { [key: string]: Json } = {};
-      for (const [name, found] of counts) {
-        patterns[name] = { count: found.count, line: found.line, text: found.text };
-      }
+      // Built from its entries, so a name `__proto__` is a key like any other.
+      const patterns: { [key: string]: Json } = Object.fromEntries(
+        [...counts].map(([name, found]) => [
+          name,
+          { count: found.count, line: found.line, text: found.text },
+        ])
+      );
       matches.push({ function: fn.name, entry: fn.entry, patterns });
     }
   }

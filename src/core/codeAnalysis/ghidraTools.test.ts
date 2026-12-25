@@ -911,6 +911,8 @@ describe("GhidraTools' run on one server", () => {
     expect(asked).toHaveLength(2);
   });
 
+  // What comes after the apply reads the board and the catalogue: a read, which says nothing of
+  // an outcome.
   it("ends a create whose server changes between two of its requests, saying what was done", async () => {
     const { asked, backend } = twoServers(async (path, _request, change) => {
       if (path.endsWith("/hello")) return answering('{"functions":1}');
@@ -921,7 +923,7 @@ describe("GhidraTools' run on one server", () => {
       named(backend, "ghidra_create").run(call("ghidra_create", { module: MODULE }))
     ).rejects.toThrow(
       new AgentToolError(
-        `The module was opened and the library registry's matches were applied to it before the call ended; what came after was not done: ${CHANGED} The call was not sent: nothing on the server changed.`
+        `The module was opened and the library registry's matches were applied to it before the call ended; what came after was not done: ${CHANGED}`
       )
     );
     expect(asked).toEqual([
@@ -956,7 +958,7 @@ describe("GhidraTools' run on one server", () => {
       named(backend, "ghidra_create").run(call("ghidra_create", { module: MODULE }))
     ).rejects.toThrow(
       new AgentToolError(
-        `The module was opened and the library registry's matches were applied to it before the call ended; what came after may not have been done: ${CHANGED} Whether the server carried the call out is not known: read what it holds before calling it again.`
+        `The module was opened and the library registry's matches were applied to it before the call ended; what came after may not have been done: ${CHANGED}`
       )
     );
     expect(asked.filter((one) => one.includes("b.example"))).toEqual([]);

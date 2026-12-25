@@ -430,6 +430,31 @@ describe("GhidraTools' board, proposals and catalogue", () => {
     }
   });
 
+  // An agent's keys are keys: a type named `__proto__` is described as any other, never lost.
+  it("keeps a description of a type named __proto__", async () => {
+    const { asked, backend } = ok();
+    const args = JSON.parse(
+      `{"agent":"A","module":"${MODULE}","reason":"r","description":{"__proto__":"the odd one","T":"t"}}`
+    ) as { [key: string]: unknown };
+    await named(backend, "ghidra_type_propose").run(call("ghidra_type_propose", args));
+    expect(asked.map((one) => one.body)).toEqual([
+      `{"action":"propose","agent":"A","module":"${MODULE}","reason":"r","view":"summary","descriptions":{"__proto__":"the odd one","T":"t"}}`,
+    ]);
+    const only = JSON.parse(
+      `{"agent":"A","module":"${MODULE}","reason":"r","description":{"__proto__":"alone"}}`
+    ) as { [key: string]: unknown };
+    const { asked: sent, backend: other } = ok();
+    await named(other, "ghidra_type_propose").run(call("ghidra_type_propose", only));
+    expect(sent.map((one) => one.body)).toEqual([
+      `{"action":"propose","agent":"A","module":"${MODULE}","reason":"r","view":"summary","descriptions":{"__proto__":"alone"}}`,
+    ]);
+    const reasons = GhidraTools.entryReasons(
+      new AgentArguments(JSON.parse('{"entry_reasons":{"__proto__":"why","a":"b"}}') as never)
+    );
+    expect(Object.keys(reasons)).toEqual(["__proto__", "a"]);
+    expect(Object.getPrototypeOf(reasons)).toBe(Object.prototype);
+  });
+
   it("covers every tool of the step, in upstream's order", () => {
     const backend = ok().backend;
     const step = [

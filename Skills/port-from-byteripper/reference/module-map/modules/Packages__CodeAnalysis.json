@@ -93,7 +93,8 @@
     "Sources/CodeAnalysis/ContentStore+Door.swift": [
       "src/core/codeAnalysis/libraryIndex.ts",
       "src/core/codeAnalysis/contentStore.ts"
-    ]
+    ],
+    "Sources/CodeAnalysis/Catalog.swift": "src/core/codeAnalysis/catalog.ts"
   },
   "unported": {
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisPaths.defaultRoot": "n/a — the store on this Mac that a skill writes; the shell keeps no store of its own, and its mirror's place is the main process's (codeAnalysisPaths.mirrorsRoot)",
@@ -289,9 +290,6 @@
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryRegistryTests.swift#LibraryRegistryTests.testACalleeRecordedAsItsTwinIsReadAsTheOneTheCodeNames": "n/a — tests what an entry's code calls as the publish and the identity rule read it (LibraryIndex.callees, LibraryIdentity), the server's",
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryRegistryTests.swift#LibraryRegistryTests.testAStaleShortCalleeIsReadAsTheEntryItBecame": "n/a — tests what an entry's code calls as the publish and the identity rule read it (LibraryIndex.callees, LibraryIdentity), the server's",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndex.calleeID": "n/a — what an entry's code calls, by registry number: read by the library registry's publish and the identity rule (LibraryIdentity), the server's; reading a function through the registry does not need it",
-    "Packages/CodeAnalysis/Sources/CodeAnalysis/Catalog.swift#CatalogEntry*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
-    "Packages/CodeAnalysis/Sources/CodeAnalysis/Catalog.swift#CatalogComposition*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
-    "Packages/CodeAnalysis/Sources/CodeAnalysis/Catalog.swift#CatalogFinds*": "later — the dump's catalogue origin that ghidra_create sends with a module (G143)",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Changes.catalogue": "later — the Analysis Server tab, after stage 10 (G145): the catalogue it reads, and the redraw when the server says it changed",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.catalogueMayHaveChanged": "later — the Analysis Server tab, after stage 10 (G145): the catalogue it reads, and the redraw when the server says it changed",
     "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeAnalysisIndexTests.swift#CodeAnalysisIndexTests.testOneModulesIndexIsWhatTheWholeIndexHoldsForIt": "later — the Analysis Server tab, after stage 10 (G145): the catalogue it reads, and the redraw when the server says it changed",

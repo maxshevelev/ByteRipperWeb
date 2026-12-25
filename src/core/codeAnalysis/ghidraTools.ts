@@ -2484,19 +2484,20 @@ export const GhidraTools = {
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.entryReasons
    */
   entryReasons(args: AgentArguments): Record<string, string> {
-    const entryReasons: Record<string, string> = {};
-    if (!args.has("entry_reasons")) return entryReasons;
+    if (!args.has("entry_reasons")) return {};
     const given = args.get("entry_reasons");
     if (typeof given !== "object" || given === null || Array.isArray(given)) {
       throw new AgentToolError("Argument `entry_reasons`: an object of entry id to reason.");
     }
+    const entryReasons: [string, string][] = [];
     for (const [id, text] of Object.entries(given)) {
       if (typeof text !== "string") {
         throw new AgentToolError("Argument `entry_reasons`: an object of entry id to reason.");
       }
-      entryReasons[id] = text;
+      entryReasons.push([id, text]);
     }
-    return entryReasons;
+    // Built from its entries, so an id named `__proto__` is a key like any other.
+    return Object.fromEntries(entryReasons);
   },
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.publishTool */
@@ -3300,13 +3301,15 @@ export const GhidraTools = {
         const said = args.get("description");
         if (said !== undefined) {
           if (isObject(said)) {
-            const texts: Record<string, string> = {};
+            const named: [string, string][] = [];
             for (const [name, value] of Object.entries(said)) {
               if (typeof value !== "string") {
                 throw new AgentToolError(`\`description\` of ${name} is a text.`);
               }
-              texts[name] = value;
+              named.push([name, value]);
             }
+            // Built from its entries, so a type named `__proto__` is a key like any other.
+            const texts: Record<string, string> = Object.fromEntries(named);
             if (Object.keys(texts).length === 0) {
               throw new AgentToolError("`description` names no type.");
             }
@@ -3961,7 +3964,7 @@ function mapValues(
   object: { readonly [key: string]: GhidraValue },
   transform: (value: GhidraValue) => GhidraValue
 ): { [key: string]: GhidraValue } {
-  const mapped: { [key: string]: GhidraValue } = {};
-  for (const [key, value] of Object.entries(object)) mapped[key] = transform(value);
-  return mapped;
+  return Object.fromEntries(
+    Object.entries(object).map(([key, value]) => [key, transform(value)] as const)
+  );
 }

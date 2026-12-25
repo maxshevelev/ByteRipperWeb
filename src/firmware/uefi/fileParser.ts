@@ -241,6 +241,20 @@ export function fileTypeName(type: number): string {
   return `File type 0x${type.toString(16).toUpperCase().padStart(2, "0")}`;
 }
 
+/**
+ * An FFS file's type as the tree names it (`PEIM`, `Driver`, `PEI core`); undefined for a node
+ * that is no file.
+ *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/FileParser.swift#UEFINode.fileTypeName
+ */
+export function nodeFileTypeName(node: {
+  readonly kind: string;
+  readonly subtype?: number | undefined;
+}): string | undefined {
+  if (node.kind !== "file" || node.subtype === undefined) return undefined;
+  return fileTypeName(node.subtype);
+}
+
 /** @upstream Packages/UEFIImage/Sources/UEFIImage/FileParser.swift#Parser.ParsedFile */
 export interface ParsedFile {
   /** @upstream Packages/UEFIImage/Sources/UEFIImage/FileParser.swift#Parser.ParsedFile.node */

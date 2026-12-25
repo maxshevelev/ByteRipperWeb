@@ -1,3 +1,4 @@
+import { CatalogComposition, type CatalogOrigin } from "@/core/codeAnalysis/catalog";
 import { FormQuery } from "@/core/codeAnalysis/formQuery";
 import {
   type GuidAddRequest,
@@ -214,6 +215,46 @@ function bounded(text: string): string {
 }
 
 /**
+ * Whether a request about a module's library functions may change something: the status of its
+ * matches, an entry's text and a dry run change nothing.
+ *
+ * @web-only the words of a call that got no answer (`OUTCOME_UNKNOWN`, `NOT_SENT`) are the web's
+ */
+export function libraryRequestChanges(request: LibraryRequest): boolean {
+  if (request.action === "status" || request.action === "entry") return false;
+  return request.dryRun !== true;
+}
+
+/**
+ * Whether a request to the review board may change it: a list and a read change nothing, and
+ * may simply be sent again after a break; any other action may.
+ *
+ * @web-only the words of a call that got no answer (`OUTCOME_UNKNOWN`, `NOT_SENT`) are the web's
+ */
+export function ticketRequestChanges(request: TicketRequest): boolean {
+  return request.action !== "list" && request.action !== "read";
+}
+
+/**
+ * Whether a request about type proposals may change them: a list and a read change nothing.
+ *
+ * @web-only the words of a call that got no answer (`OUTCOME_UNKNOWN`, `NOT_SENT`) are the web's
+ */
+export function typeProposalRequestChanges(request: TypeProposalRequest): boolean {
+  return request.action !== "list" && request.action !== "read";
+}
+
+/**
+ * Whether a request to the shared archive's libraries may change it: `bits` alone lists the types
+ * with no library and changes nothing.
+ *
+ * @web-only the words of a call that got no answer (`OUTCOME_UNKNOWN`, `NOT_SENT`) are the web's
+ */
+export function typeLibraryRequestChanges(request: TypeLibraryRequest): boolean {
+  return request.names.length > 0 || request.library !== undefined;
+}
+
+/**
  * A call ended before anything of it went out: stopped by the client, a `GhidraHostError` saying
  * so — and, for one that changes something, that nothing changed —; withdrawn by its caller, the
  * caller's own reason.
@@ -270,15 +311,18 @@ export interface GhidraBackend {
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.listModules */
   listModules(signal?: StoreSignal): Promise<Uint8Array>;
   /**
-   * Make the module's project if it has none, and start its owner.
+   * Make the module's project if it has none, and start its owner; with `origin`, where the bytes
+   * came from, for the catalogue (TOOL_CONTRACTS §20.2): the answer carries `catalog`.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.openImage
+   * @upstream-differs one call for upstream's two, `origin` optional
    */
   openImage(
     image: Uint8Array,
     name: string,
     document: string | undefined,
     node: string | undefined,
+    origin?: CatalogOrigin | undefined,
     signal?: StoreSignal
   ): Promise<Uint8Array>;
   /**
@@ -547,22 +591,60 @@ export class GhidraRemote implements GhidraBackend {
   }
 
   /**
-   * The create's body is the image, always.
+   * The dumps whose composition went to which server, at which walk version: sent once per server
+   * and process.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.compositionsSent
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#CompositionsSent
+   * @upstream-differs a set: the main process runs it on its one thread, where upstream's tasks
+   * share an actor
+   */
+  private static readonly compositionsSent = new Set<string>();
+
+  /**
+   * The create's body is the image, always: a server that does not know the catalogue ignores the
+   * query's `dump_sha256`, `dump_file` and `dump_cut`. The dump's composition goes before the first
+   * create from it, in a request of its own (`catalog/composition`), which such a server answers
+   * 404 (§20.2 `dump_modules`).
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.openImage
-   * @upstream-differs without the catalogue's origin, which comes with `ghidra_create` by node
-   * (stage 10j)
    */
-  openImage(
+  async openImage(
     image: Uint8Array,
     name: string,
     document: string | undefined,
     node: string | undefined,
+    origin?: CatalogOrigin | undefined,
     signal?: StoreSignal
   ): Promise<Uint8Array> {
     const query: Record<string, string> = { name };
     if (document !== undefined) query.document = document;
     if (node !== undefined) query.node = node;
+    if (origin !== undefined) {
+      const composition = origin.composition;
+      if (composition !== undefined) {
+        const key = `${this.base}|${composition.dump.hex}|${composition.walk}`;
+        if (!GhidraRemote.compositionsSent.has(key)) {
+          try {
+            await this.call("POST", "catalog/composition", {
+              body: CatalogComposition.encoded(composition),
+              timeout: 120,
+              signal,
+            });
+            GhidraRemote.compositionsSent.add(key);
+          } catch (error) {
+            // A server before the catalogue: the create is as it was. Anything else: not kept
+            // this time; asked again at the next create.
+            if (error instanceof GhidraHostError && error.status === 404) {
+              GhidraRemote.compositionsSent.add(key);
+            }
+          }
+        }
+      }
+      query.dump_sha256 = origin.dump.hex;
+      if (origin.file !== undefined) query.dump_file = origin.file;
+      if (origin.cut === true) query.dump_cut = "1";
+    }
     return this.call("POST", "modules", { query, body: image, timeout: 1800, signal });
   }
 
@@ -573,7 +655,7 @@ export class GhidraRemote implements GhidraBackend {
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.catalog */
   catalog(arguments_: Uint8Array, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.call("POST", "catalog", { body: arguments_, signal });
+    return this.call("POST", "catalog", { body: arguments_, signal, changes: false });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.catalogLink */
@@ -617,7 +699,11 @@ export class GhidraRemote implements GhidraBackend {
     body: Uint8Array,
     signal?: StoreSignal
   ): Promise<Uint8Array> {
-    return this.call("POST", `modules/${module.hex}/preview/${call}`, { body, signal });
+    return this.call("POST", `modules/${module.hex}/preview/${call}`, {
+      body,
+      signal,
+      changes: false,
+    });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.forgetModule */
@@ -707,6 +793,7 @@ export class GhidraRemote implements GhidraBackend {
     signal?: StoreSignal
   ): Promise<Uint8Array> {
     return this.call("POST", `modules/${module.hex}/library`, {
+      changes: libraryRequestChanges(request),
       body: libraryRequestBody(request),
       timeout: 1800,
       signal,
@@ -729,6 +816,7 @@ export class GhidraRemote implements GhidraBackend {
       body: typeProposalRequestBody(request),
       timeout: 3600,
       signal,
+      changes: typeProposalRequestChanges(request),
     });
   }
 
@@ -738,12 +826,18 @@ export class GhidraRemote implements GhidraBackend {
       body: typeLibraryRequestBody(request),
       timeout: 120,
       signal,
+      changes: typeLibraryRequestChanges(request),
     });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.tickets */
   tickets(request: TicketRequest, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.call("POST", "tickets", { body: ticketRequestBody(request), timeout: 30, signal });
+    return this.call("POST", "tickets", {
+      body: ticketRequestBody(request),
+      timeout: 30,
+      signal,
+      changes: ticketRequestChanges(request),
+    });
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.myIssues */
@@ -827,10 +921,12 @@ export class GhidraRemote implements GhidraBackend {
       readonly timeout?: number;
       readonly signal?: StoreSignal | undefined;
       readonly maxBytes?: number;
+      /** Whether the call may change something; by default every call but a `GET` may. */
+      readonly changes?: boolean;
     } = {}
   ): Promise<Uint8Array> {
     const signal = options.signal;
-    const changes = method !== "GET";
+    const changes = options.changes ?? method !== "GET";
     const ended = (words: string): string => (words.endsWith(".") ? words : `${words}.`);
     const unknown = (words: string): string =>
       changes ? `${ended(words)} ${OUTCOME_UNKNOWN}` : words;
@@ -1087,15 +1183,16 @@ export class CurrentGhidraBackend implements GhidraBackend {
     name: string,
     document: string | undefined,
     node: string | undefined,
+    origin?: CatalogOrigin | undefined,
     signal?: StoreSignal
   ): Promise<Uint8Array> {
     return this.run(signal, (backend, linked) =>
-      backend.openImage(image, name, document, node, linked)
+      backend.openImage(image, name, document, node, origin, linked)
     );
   }
 
   catalog(arguments_: Uint8Array, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) => backend.catalog(arguments_, linked));
+    return this.run(signal, (backend, linked) => backend.catalog(arguments_, linked), false);
   }
 
   catalogLink(arguments_: Uint8Array, signal?: StoreSignal): Promise<Uint8Array> {
@@ -1134,7 +1231,11 @@ export class CurrentGhidraBackend implements GhidraBackend {
     body: Uint8Array,
     signal?: StoreSignal
   ): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) => backend.previewCall(module, call, body, linked));
+    return this.run(
+      signal,
+      (backend, linked) => backend.previewCall(module, call, body, linked),
+      false
+    );
   }
 
   publishModule(
@@ -1197,11 +1298,19 @@ export class CurrentGhidraBackend implements GhidraBackend {
     request: LibraryRequest,
     signal?: StoreSignal
   ): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) => backend.library(module, request, linked));
+    return this.run(
+      signal,
+      (backend, linked) => backend.library(module, request, linked),
+      libraryRequestChanges(request)
+    );
   }
 
   tickets(request: TicketRequest, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) => backend.tickets(request, linked));
+    return this.run(
+      signal,
+      (backend, linked) => backend.tickets(request, linked),
+      ticketRequestChanges(request)
+    );
   }
 
   reportIssue(report: IssueReport, signal?: StoreSignal): Promise<Uint8Array> {
@@ -1213,11 +1322,19 @@ export class CurrentGhidraBackend implements GhidraBackend {
   }
 
   typeProposals(request: TypeProposalRequest, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) => backend.typeProposals(request, linked));
+    return this.run(
+      signal,
+      (backend, linked) => backend.typeProposals(request, linked),
+      typeProposalRequestChanges(request)
+    );
   }
 
   typeLibrary(request: TypeLibraryRequest, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) => backend.typeLibrary(request, linked));
+    return this.run(
+      signal,
+      (backend, linked) => backend.typeLibrary(request, linked),
+      typeLibraryRequestChanges(request)
+    );
   }
 
   myIssues(limit: number, signal?: StoreSignal): Promise<Uint8Array> {

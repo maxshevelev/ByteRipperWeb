@@ -586,6 +586,31 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   are reviewed on an analysis server, and this Mac is connected to none: enter
   the server's address and token in Settings ▸ Code Analysis." — the web's
   machine word as its other texts have it).
+  - [x] **10j-1** — the catalogue's walk and the origin a create sends, the
+    parts that need no window. `UEFICatalogWalk` (`src/tools/uefi`) names every
+    PE32/TE image of a tree by the identity `ghidra_create` gives its bytes,
+    with its FFS file's name, type (`nodeFileTypeName`, upstream's
+    `UEFINode.fileTypeName`), GUID, path of names and occurrence; an EC image
+    alone is an `ec` dump, an EC image in a BIOS flash a find and no entry of
+    the composition. `CatalogEntry`, `CatalogComposition` (with its
+    fingerprint, and the body `JSONEncoder` writes) and `CatalogFinds` in
+    `src/core/codeAnalysis/catalog.ts`, with `CatalogOrigin`.
+    `GhidraRemote.openImage` takes the origin: `dump_sha256`, `dump_file` when
+    there is one, `dump_cut=1` for an EC image cut from a BIOS dump, and before
+    the create the dump's composition in a request of its own
+    (`catalog/composition`, 120 s), once per server, dump and walk version and
+    process (`compositionsSent`) — a 404 marks it sent, a failure does not, and
+    the create goes on either way. A read the server takes by POST — a list or
+    read of the board and of the proposals, `code_catalog`, `ghidra_type_library`
+    with `bits` alone, a library status or entry, a dry run, a preview — says
+    after a break only what broke, never that its outcome is unknown; anything
+    else by POST counts as a change. An agent's keys are built into objects from
+    their entries, so a type, an entry or a pattern alternative named
+    `__proto__` is kept.
+  - [ ] **10j-2** — `ghidra_create` by node (`GhidraNodeOpen`): the dump's half
+    in the window that holds `document`, its origin read there
+    (`GhidraCatalogOrigin`), the create in the main process; the golden's last
+    exception goes.
 - [ ] **10k** — the review kit as prompts and resources.
 - [ ] **10l** — Settings ▸ Code Analysis's review agents' block, and the help's
   "A review by an agent".

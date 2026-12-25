@@ -182,9 +182,12 @@ export function uefiTreeMarks(options: {
 }
 
 /** The node at `path` in `roots`, as the panel holds the tree. */
-function nodeAtPath(roots: readonly WireNode[], path: readonly number[]): WireNode | undefined {
+function nodeAtPath<N extends { readonly children: readonly N[] }>(
+  roots: readonly N[],
+  path: readonly number[]
+): N | undefined {
   let nodes = roots;
-  let found: WireNode | undefined;
+  let found: N | undefined;
   for (const index of path) {
     found = nodes[index];
     if (found === undefined) return undefined;
@@ -202,9 +205,9 @@ const keyOf = (path: readonly number[]): string => path.join(".");
  *
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks.moduleFile
  */
-export function moduleFile(
+export function moduleFile<N extends { readonly kind: string; readonly children: readonly N[] }>(
   image: readonly number[],
-  roots: readonly WireNode[]
+  roots: readonly N[]
 ): readonly number[] | undefined {
   const path = [...image];
   while (path.length > 0) {

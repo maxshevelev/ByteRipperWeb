@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CatalogComposition } from "@/core/codeAnalysis/catalog";
 import { FormQuery } from "@/core/codeAnalysis/formQuery";
 import {
   CallSignal,
@@ -256,6 +257,67 @@ describe("GhidraRemote", () => {
       expect(((await failure(call())) as Error).message.endsWith(OUTCOME_UNKNOWN)).toBe(true);
     }
     expect(broken.requests).toHaveLength(8);
+  });
+
+  // A read the server takes by POST — a list or read of the board and the proposals, the
+  // catalogue, the types with no library, a library status or entry, a dry run — changes nothing: after a break it may simply be called
+  // again, and says nothing of an unknown outcome; the same route's change says it.
+  it("tells a read sent by POST from a change after a break", async () => {
+    const timedOut = (): never => {
+      throw Object.assign(new Error("The request timed out after 30 s without an answer."), {
+        name: "TimeoutError",
+      });
+    };
+    const refusedConnection = (): never => {
+      throw new TypeError("fetch failed", {
+        cause: Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:9"), {
+          code: "ECONNREFUSED",
+        }),
+      });
+    };
+    const reads = (client: GhidraRemote) => [
+      () => client.tickets({ action: "list" }),
+      () => client.tickets({ action: "read", module: MODULE.hex }),
+      () => client.typeProposals({ action: "list" }),
+      () => client.typeProposals({ action: "read", id: "p1" }),
+      () => client.catalog(encodeUtf8("{}")),
+      () => client.typeLibrary({ bits: "X64", names: [] }),
+      () => client.library(MODULE, { action: "status" }),
+      () => client.library(MODULE, { action: "entry", id: "e1" }),
+      () => client.library(MODULE, { action: "apply", dryRun: true }),
+      () => client.library(MODULE, { action: "cite", dryRun: true }),
+      () => client.previewCall(MODULE, "preview/equate", encodeUtf8("{}")),
+    ];
+    const changes = (client: GhidraRemote) => [
+      () => client.tickets({ action: "add", module: MODULE.hex }),
+      () => client.tickets({ action: "reply", id: "r1", text: "t" }),
+      () => client.tickets({ action: "close", module: MODULE.hex }),
+      () => client.tickets({ action: "reviewer", agent: "a", module: MODULE.hex }),
+      () => client.typeProposals({ action: "propose", module: MODULE.hex }),
+      () => client.typeProposals({ action: "vote", id: "p1", choice: "agree" }),
+      () => client.typeProposals({ action: "withdraw", id: "p1" }),
+      () => client.typeLibrary({ bits: "X64", names: ["T"], library: "edk2" }),
+      () => client.catalogLink(encodeUtf8("{}")),
+      () => client.library(MODULE, { action: "apply" }),
+      () => client.library(MODULE, { action: "decline", id: "e1", dryRun: false }),
+      () => client.library(MODULE, { action: "candidate" }),
+      () => client.library(MODULE, { action: "cite" }),
+    ];
+    for (const fail of [timedOut, refusedConnection]) {
+      const broken = remote(fail);
+      for (const call of reads(broken.remote)) {
+        const message = ((await failure(call())) as Error).message;
+        expect(message).toMatch(/^the analysis server cannot be reached: /u);
+        expect(message).not.toContain(OUTCOME_UNKNOWN);
+        expect(message).not.toContain(NOT_SENT);
+      }
+      for (const call of changes(broken.remote)) {
+        const message = ((await failure(call())) as Error).message;
+        expect(message.endsWith(fail === timedOut ? OUTCOME_UNKNOWN : NOT_SENT)).toBe(true);
+      }
+      expect(broken.requests.every((request) => request.method === "POST")).toBe(true);
+      expect(broken.requests).toHaveLength(24);
+    }
   });
 
   it("names no user and password of an address in what it says", async () => {
@@ -557,6 +619,132 @@ describe("GhidraRemote", () => {
   });
 });
 
+/**
+ * What the app sends a server for the catalogue (TOOL_CONTRACTS §20.2): the create's body is the
+ * module's bytes whatever the server is, so a server that does not know the catalogue makes the
+ * module it always made; the dump's composition goes in a request of its own, once per server, and
+ * such a server's 404 changes nothing.
+ *
+ * @upstream Packages/GhidraHost/Tests/GhidraHostTests/CatalogRemoteTests.swift#CatalogRemoteTests
+ */
+describe("GhidraRemote's catalogue origin", () => {
+  /** A request's path, without its server and its query. */
+  const pathOf = (url: string): string =>
+    (url.split("?")[0] ?? "").replace(/^[a-z]+:\/\/[^/]+/u, "");
+  /** A server before the catalogue: `catalog/composition` is not a route; a create answers. */
+  const older = (request: StoreRequest): StoreResponse =>
+    pathOf(request.url).endsWith("/modules")
+      ? answer(200, "{}")
+      : answer(404, '{"error":"no such route"}');
+  const paths = (requests: readonly StoreRequest[], suffix: string) =>
+    requests.filter((request) => pathOf(request.url).endsWith(suffix));
+
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/CatalogRemoteTests.swift#CatalogRemoteTests.testAnOlderServerGetsTheModulesBytesAsTheBodyAndTheCompositionOnce
+  it("gives an older server the module's bytes as the body, and the composition once", async () => {
+    const image = encodeUtf8("MZ the module's bytes");
+    const dump = SHA256Digest.of(encodeUtf8("dump of an older server"));
+    const composition = CatalogComposition.make(dump, "uefi", 1, [
+      { module: SHA256Digest.of(image), name: "PeiCore", kind: "PE32" },
+    ]);
+    const origin = { dump, file: "board.bin", composition };
+    const { remote: client, requests } = remote(older, "t", "http://older.test");
+    await client.openImage(image, "PeiCore", "d1", "0.1", origin);
+    await client.openImage(image, "PeiCore", "d1", "0.1", origin);
+    const creates = paths(requests, "/modules");
+    expect(creates).toHaveLength(2);
+    for (const create of creates) {
+      expect(create.body, "the create's body is the module, nothing else").toEqual(image);
+    }
+    expect(creates[0]?.url.split("?")[1]?.split("&")).toContain(`dump_sha256=${dump.hex}`);
+    const sent = paths(requests, "/catalog/composition");
+    expect(sent, "a server that answered 404 is not asked again").toHaveLength(1);
+    expect(decodeUtf8(sent[0]?.body ?? new Uint8Array())).toBe(
+      decodeUtf8(CatalogComposition.encoded(composition))
+    );
+    // Another server is sent the composition again.
+    const another = remote(older, "t", "http://another.test");
+    await another.remote.openImage(image, "PeiCore", "d1", "0.1", origin);
+    expect(paths(another.requests, "/catalog/composition")).toHaveLength(1);
+  });
+
+  // @web-only the query, field by field, and a composition a failure did not deliver
+  it("sends the origin's fields in the query, and a composition again after a failure", async () => {
+    const image = encodeUtf8("MZ bytes");
+    const dump = SHA256Digest.of(encodeUtf8("dump of a failing server"));
+    const composition = CatalogComposition.make(dump, "uefi", 1, []);
+    let failing = true;
+    const { remote: client, requests } = remote(
+      (request) => {
+        if (pathOf(request.url).endsWith("/catalog/composition")) {
+          if (failing) throw Object.assign(new Error("socket hang up"), { code: "ECONNRESET" });
+          return answer(200, "{}");
+        }
+        return answer(200, "{}");
+      },
+      "t",
+      "http://failing.test"
+    );
+    await client.openImage(image, "CpuPei", "d2", "0.4", {
+      dump,
+      file: "a.bin",
+      cut: true,
+      composition,
+    });
+    failing = false;
+    await client.openImage(image, "CpuPei", "d2", "0.4", { dump, composition });
+    await client.openImage(image, "CpuPei", "d2", "0.4", { dump, composition });
+    // A walk of another version is another composition.
+    await client.openImage(image, "CpuPei", "d2", "0.4", {
+      dump,
+      composition: CatalogComposition.make(dump, "uefi", 2, []),
+    });
+    await client.openImage(image, "CpuPei", undefined, undefined, { dump });
+    await client.openImage(image, "CpuPei", undefined, undefined);
+    expect(requests.map((request) => `${request.method} ${request.url}`)).toEqual([
+      "POST http://failing.test/ghidra/v1/catalog/composition",
+      `POST http://failing.test/ghidra/v1/modules?document=d2&dump_cut=1&dump_file=a.bin&dump_sha256=${dump.hex}&name=CpuPei&node=0.4`,
+      "POST http://failing.test/ghidra/v1/catalog/composition",
+      `POST http://failing.test/ghidra/v1/modules?document=d2&dump_sha256=${dump.hex}&name=CpuPei&node=0.4`,
+      `POST http://failing.test/ghidra/v1/modules?document=d2&dump_sha256=${dump.hex}&name=CpuPei&node=0.4`,
+      "POST http://failing.test/ghidra/v1/catalog/composition",
+      `POST http://failing.test/ghidra/v1/modules?document=d2&dump_sha256=${dump.hex}&name=CpuPei&node=0.4`,
+      `POST http://failing.test/ghidra/v1/modules?dump_sha256=${dump.hex}&name=CpuPei`,
+      "POST http://failing.test/ghidra/v1/modules?name=CpuPei",
+    ]);
+    expect(requests.map((request) => request.timeout)).toEqual([
+      120, 1800, 120, 1800, 1800, 120, 1800, 1800, 1800,
+    ]);
+  });
+
+  // @web-only a create stopped while its composition is under way goes no further
+  it("sends no create once the call ends during its composition", async () => {
+    const dump = SHA256Digest.of(encodeUtf8("dump of a stopped create"));
+    const signal = new CallSignal();
+    const { remote: client, requests } = remote(
+      (request) => {
+        signal.cancel(new Error("cancelled"));
+        return Promise.reject(Object.assign(new Error("aborted"), { request }));
+      },
+      "t",
+      "http://stopped.test"
+    );
+    const refused = await failure(
+      client.openImage(
+        encodeUtf8("MZ"),
+        "CpuPei",
+        undefined,
+        undefined,
+        { dump, composition: CatalogComposition.make(dump, "uefi", 1, []) },
+        signal
+      )
+    );
+    expect(refused).toBeInstanceOf(Error);
+    expect(requests.map((request) => pathOf(request.url))).toEqual([
+      "/ghidra/v1/catalog/composition",
+    ]);
+  });
+});
+
 describe("CurrentGhidraBackend", () => {
   /** A backend over `server`, its requests answered by `respond`. */
   function current(
@@ -605,6 +793,39 @@ describe("CurrentGhidraBackend", () => {
         ["http://one.invalid", "Bearer t1"],
         ["http://two.invalid", "Bearer t2"],
       ]
+    );
+  });
+
+  it("ends a read sent by POST as a read, and a change as a change", async () => {
+    const { backend, requests } = current(waits);
+    const calls = [
+      backend.tickets({ action: "list" }),
+      backend.typeProposals({ action: "read", id: "p1" }),
+      backend.catalog(encodeUtf8("{}")),
+      backend.typeLibrary({ bits: "X64", names: [] }),
+      backend.tickets({ action: "add", module: MODULE.hex }),
+      backend.typeProposals({ action: "vote", id: "p1", choice: "agree" }),
+      backend.typeLibrary({ bits: "X64", names: ["T"], library: "edk2" }),
+    ].map(failure);
+    for (let turn = 0; turn < 100 && requests.length < 7; turn++) await Promise.resolve();
+    expect(requests).toHaveLength(7);
+    backend.stopCalls("The call was stopped: the server changed.");
+    const messages = ((await Promise.all(calls)) as Error[]).map((error) => error.message);
+    expect(messages).toEqual([
+      ...Array(4).fill("The call was stopped: the server changed."),
+      ...Array(3).fill(`The call was stopped: the server changed. ${OUTCOME_UNKNOWN}`),
+    ]);
+    // Stopped before it is sent: a read says only why, a change that nothing was sent.
+    const slow = new CurrentGhidraBackend(
+      () => new Promise(() => undefined),
+      async () => answer(200, "{}")
+    );
+    const read = failure(slow.tickets({ action: "list" }));
+    const change = failure(slow.tickets({ action: "close", module: MODULE.hex }));
+    slow.stopCalls("The call was stopped: the server changed.");
+    expect(((await read) as Error).message).toBe("The call was stopped: the server changed.");
+    expect(((await change) as Error).message).toBe(
+      `The call was stopped: the server changed. ${NOT_SENT}`
     );
   });
 
