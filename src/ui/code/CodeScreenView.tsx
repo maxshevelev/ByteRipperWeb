@@ -43,7 +43,7 @@ import {
 import { CODE_RANGE_ZONE, clearCodeRange, publishZones } from "@/state/zoneStore";
 import { codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { codeImageModule } from "@/tools/uefi/uefiCodeOpening";
-import { CodePane } from "@/ui/code/CodePane";
+import { CodePane, codeTitleBarHelp } from "@/ui/code/CodePane";
 import { keptFunctionOrder, keptOnlyOpenWay } from "@/ui/code/codeNavigatorSettings";
 import type { CodeNote } from "@/ui/code/codeNote";
 import {
@@ -761,8 +761,14 @@ export function CodeScreenView({
   readonly onPointBytes: (range: ModuleRange) => void;
   /** Brings the dump to a range without selecting it. */
   readonly onRevealRange: (range: ModuleRange) => void;
-  /** The dump, told of each selection made in it. */
-  readonly dump: (onSelection: (selection: { start: number; end: number }) => void) => ReactNode;
+  /**
+   * The dump, told of each selection made in it, with what its title bar shows before the panel's
+   * own buttons: the code's help, while there is code to read.
+   */
+  readonly dump: (
+    onSelection: (selection: { start: number; end: number }) => void,
+    headerAccessory?: ReactNode
+  ) => ReactNode;
 }) {
   const [controller, setController] = useState(() => panes.get(screen));
   const [failed, setFailed] = useState(false);
@@ -869,5 +875,12 @@ export function CodeScreenView({
     // The dump is shown while the bytes are read, and alone if they cannot be.
     return failed ? dump(() => {}) : null;
   }
-  return <CodePane controller={controller} surface={surfaceOf(pane)} dump={dump(onSelection)} />;
+  // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen
+  return (
+    <CodePane
+      controller={controller}
+      surface={surfaceOf(pane)}
+      dump={dump(onSelection, codeTitleBarHelp())}
+    />
+  );
 }

@@ -63,9 +63,8 @@
     "Packages/HelpUI/Sources/HelpUI/HelpPopoverController.swift#HelpPopoverController.isShown": "n/a — whether the NSPopover is on screen; the web's popover is on screen exactly while its owner renders it",
     "Packages/HelpUI/Sources/HelpUI/HelpPopoverController.swift#HelpPopoverController.followsZoom": "n/a — whether the Zoom observer is held, for upstream's tests; there is no observer here (`textSizeDidChange`)",
     "Packages/HelpUI/Tests/HelpUITests/HelpUITests.swift#HelpBodyViewTests.testTheContentHeightFollowsTheText": "n/a — tests `HelpBodyView.contentHeight` and `textInset`, which the browser's layout stands for (above)",
-    "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol*": "later — the code-analysis client, desktop shell only (G135–G144): the Code panel's title-bar help and close buttons",
-    "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.greyCircle": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol.*": "later — the code-analysis client, desktop shell only (G135–G144)"
+    "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol": "n/a — AppKit's symbol in a palette of two colours; the web draws its grey circles in the stylesheet (`.help-button[data-shape=\"greyCircle\"]`, `--grey-circle-on-bar`, `.code-description-close`)",
+    "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol*": "n/a — AppKit's symbol in a palette of two colours; the web draws its grey circles in the stylesheet (`.help-button[data-shape=\"greyCircle\"]`, `--grey-circle-on-bar`, `.code-description-close`)",
+    "Packages/HelpUI/Sources/HelpUI/HelpButton.swift#GreyCircleSymbol.*": "n/a — AppKit's symbol in a palette of two colours; the web draws its grey circles in the stylesheet (`.help-button[data-shape=\"greyCircle\"]`, `--grey-circle-on-bar`, `.code-description-close`)"
   }
 }

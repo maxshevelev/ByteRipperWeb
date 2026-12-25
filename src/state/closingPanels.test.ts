@@ -7,6 +7,7 @@ import { openGivenPart } from "@/state/testing/givenParts";
 import { confirmDiscardingSession } from "@/state/workspace/projects";
 import {
   closePart,
+  dismissAlert,
   openEmptyInPane,
   openPart,
   type PaneId,
@@ -24,10 +25,13 @@ import { scrollLink } from "@/ui/pane/scrollLink";
  */
 
 let stopAnswering: (() => void) | undefined;
+let stopReading: (() => void) | undefined;
 
 afterEach(() => {
   stopAnswering?.();
   stopAnswering = undefined;
+  stopReading?.();
+  stopReading = undefined;
   for (const panel of workspaceStore.getSnapshot().dock.panels) closePart(`part:${panel}`);
   workspaceStore.update((state) => ({
     ...state,
@@ -59,6 +63,20 @@ function answering(answer: (title: string, index: number) => Answer): string[] {
     });
   });
   return titles;
+}
+
+/**
+ * Answers every alert as it comes up, as the reader's OK does, and records each title in the
+ * order shown, among the questions' titles `into` holds when it is given.
+ */
+function readingNotes(into: string[] = []): string[] {
+  stopReading = workspaceStore.subscribe(() => {
+    const alert = workspaceStore.getSnapshot().alert;
+    if (alert === undefined || into.at(-1) === alert.title) return;
+    into.push(alert.title);
+    queueMicrotask(dismissAlert);
+  });
+  return into;
 }
 
 /** A file of `length` bytes, each its own offset, in pane A — unsaved, so asked about last. */
@@ -177,16 +195,43 @@ describe("a part its parent has not got back", () => {
           ? "other"
           : "confirm"
     );
+    readingNotes(titles);
 
     expect(await confirmDiscardingSession()).toBe(true);
 
     expect(titles).toEqual([
       "Put “body” back into zone?",
+      "Updated “zone”",
       "Put “zone” back into bios.bin?",
       "Close without saving?",
     ]);
     expect(open(inner)).toBe(false);
     expect(open(outer)).toBe(false);
+  });
+
+  /**
+   * The next question waits for the note of the update before it to be answered, so the one never
+   * hides the other.
+   *
+   * @web-only a page lays its dialogs one over the other (`updateThenLetTheNoteBeRead`)
+   */
+  it("asks its next question once the update's note is answered", async () => {
+    await fileInA();
+    const part = await partOf("a", 0x10, 0x20, "zone");
+    await edit(part);
+    const titles = answering(() => "confirm");
+
+    const walk = confirmDiscardingSession();
+    await vi.waitFor(() =>
+      expect(workspaceStore.getSnapshot().alert?.title).toBe("Updated “bios.bin”")
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(titles).toEqual(["Put “zone” back into bios.bin?"]);
+
+    dismissAlert();
+    expect(await walk).toBe(true);
+    expect(titles).toEqual(["Put “zone” back into bios.bin?", "Close without saving?"]);
+    expect(open(part)).toBe(false);
   });
 
   /**

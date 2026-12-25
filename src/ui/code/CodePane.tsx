@@ -12,6 +12,7 @@ import { CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import { type CodeNode, type CodeNodeKind, CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import type { CodeToken } from "@/core/codeAnalysis/codeSyntax";
 import type { AnalysisManifest } from "@/core/codeAnalysis/models";
+import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
 import { writePlainText } from "@/platform/clipboard/richClipboard";
@@ -124,6 +125,7 @@ import {
 } from "@/ui/code/codeText";
 import { rowsToDraw, useScrollWindow, useTopRowKept } from "@/ui/code/scrollWindow";
 import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
+import { HelpButton } from "@/ui/help/HelpButton";
 import { FindBar } from "@/ui/search/FindBar";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
 import type { MenuEntry } from "@/ui/shell/menuModel";
@@ -514,6 +516,16 @@ function OrderGlyph({ order, onlyOpenWay }: { order: FunctionOrder; onlyOpenWay:
     </svg>
   );
 }
+
+/**
+ * The panel's page in the book: whoever holds the pane sets it in its title bar, over the whole
+ * panel.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.titleBarHelp
+ */
+export const codeTitleBarHelp = (): ReactNode => (
+  <HelpButton link={topicLink(TOPIC.codePanel)} shape="greyCircle" />
+);
 
 /**
  * The Code panel's pane: the Functions list at the left, the code of the function chosen — the

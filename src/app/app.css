@@ -7054,6 +7054,35 @@ button.uefi-title {
   height: 15px;
 }
 
+/* A panel's title bar: the mark dark on a solid grey circle, the circle a step darker than one
+   over text, since it stands on the bar (`GreyCircleSymbol.circleOnBar`).
+
+   @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.greyCircle */
+.help-button[data-shape="greyCircle"] {
+  color: var(--text);
+}
+
+.help-button[data-shape="greyCircle"] svg {
+  width: 16px;
+  height: 16px;
+}
+
+.help-button[data-shape="greyCircle"] circle:first-of-type {
+  fill: var(--grey-circle-on-bar);
+  stroke: none;
+}
+
+.help-button[data-shape="greyCircle"]:hover {
+  color: var(--text);
+}
+
+/* What stands before the panel's own buttons in a pane's title bar: the header's own gap, eight
+   points, before them (`FilePaneView.headerAccessoryGap`). */
+.pane-header-accessory {
+  display: inline-flex;
+  align-items: center;
+}
+
 /* On the empty screen the `?` follows the sentence it belongs to. */
 /* A help popover (`HelpPopover`): a modeless popover in the browser's top
    layer, as upstream's NSPopover is a window over everything, so nothing it

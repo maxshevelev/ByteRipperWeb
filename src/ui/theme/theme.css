@@ -28,6 +28,9 @@
   --border-strong: #b4b4bb;
   --text: #1b1b1f;
   --text-muted: #6a6a73;
+  /* The grey circle a title bar's help stands in: a step darker than the one over text, as
+     upstream's `GreyCircleSymbol.circleOnBar` (white 0.74 here, 0.42 dark). */
+  --grey-circle-on-bar: #bdbdbd;
   --text-faint: #97979f;
   --accent: #2b6cb0;
   /* The ink a filled accent takes. The light theme's blue is dark and takes
@@ -223,6 +226,7 @@
     --border-strong: #4e4e57;
     --text: #ececee;
     --text-muted: #9a9aa2;
+    --grey-circle-on-bar: #6b6b6b;
     --text-faint: #6a6a73;
     --accent: #6aa9e9;
     --accent-ink: #16121c;
@@ -350,6 +354,7 @@
   --border-strong: #4e4e57;
   --text: #ececee;
   --text-muted: #9a9aa2;
+  --grey-circle-on-bar: #6b6b6b;
   --text-faint: #6a6a73;
   --accent: #6aa9e9;
   --accent-ink: #16121c;

@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -173,6 +174,13 @@ export interface HexPaneProps {
    * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.hidesCloseButton
    */
   readonly hidesCloseButton?: boolean | undefined;
+  /**
+   * What stands before the panel's own buttons in the title bar for whoever reads this pane — a
+   * code screen's help button — or nothing.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.setHeaderAccessory
+   */
+  readonly headerAccessory?: ReactNode;
   /**
    * Folds this pane's panel into its pill. Set on a fragment panel's pane and
    * nowhere else: setting it is what puts the ⌄ in the header, because a pane
@@ -481,6 +489,7 @@ export function HexPane({
   onActivate,
   onClose,
   hidesCloseButton,
+  headerAccessory,
   onCollapse,
   onOpenInTab,
   differences,
@@ -2239,6 +2248,7 @@ export function HexPane({
           onClose={hidesCloseButton === true ? undefined : onClose}
           onCollapse={onCollapse}
           onOpenInTab={onOpenInTab}
+          accessory={headerAccessory}
         />
       </header>
     </>

@@ -2843,6 +2843,8 @@ export function AppShell() {
     asCode?: {
       /** The dump's selections, told to the code pane too. */
       readonly onSelection: (selection: { start: number; end: number }) => void;
+      /** What the code screen sets in the title bar: its help. */
+      readonly headerAccessory?: React.ReactNode;
     }
   ) => {
     const pane = state.panes[id];
@@ -2866,6 +2868,7 @@ export function AppShell() {
         // close.
         // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreenContent
         hidesCloseButton={asCode !== undefined}
+        headerAccessory={asCode?.headerAccessory}
         differences={diff.index}
         companionSize={state.panes[other]?.document.size}
         peerSelection={state.panes[other] === undefined ? undefined : selections[other]}
@@ -2920,7 +2923,9 @@ export function AppShell() {
           onSelectRange={codeSelector(id)}
           onPointBytes={codePointer(id)}
           onRevealRange={codeRevealer(id)}
-          dump={(code) => paneElement(id, undefined, { onSelection: selectionAlso(id, code) })}
+          dump={(code, headerAccessory) =>
+            paneElement(id, undefined, { onSelection: selectionAlso(id, code), headerAccessory })
+          }
         />
       </CodeScreenTab>
     );
@@ -2954,8 +2959,12 @@ export function AppShell() {
         : (pane) => paneToNewTab(pane);
 
   const partElement = (pane: PartId, part: PaneState) => {
-    const partDump = (onSelection: (selection: { start: number; end: number }) => void) => (
+    const partDump = (
+      onSelection: (selection: { start: number; end: number }) => void,
+      headerAccessory?: React.ReactNode
+    ) => (
       <PartDump
+        headerAccessory={headerAccessory}
         key={`${pane}:${documentKey(part.document)}`}
         paneId={pane}
         // The part's own name is all the header has to say: there is no slot to
@@ -3047,7 +3056,7 @@ export function AppShell() {
             onSelectRange={codeSelector(pane)}
             onPointBytes={codePointer(pane)}
             onRevealRange={codeRevealer(pane)}
-            dump={(code) => partDump(selectionAlso(pane, code))}
+            dump={(code, headerAccessory) => partDump(selectionAlso(pane, code), headerAccessory)}
           />
         ) : (
           partDump(reportSelection(pane))

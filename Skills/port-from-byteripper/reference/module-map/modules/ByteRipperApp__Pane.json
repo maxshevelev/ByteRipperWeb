@@ -200,9 +200,6 @@
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerHeight": "n/a — the stylesheet's height of the pane header; nothing here zooms a window to fit its content",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/PartBadgeView.swift#PartBadgeView.font": "n/a — the stylesheet's font on .part-badge, one size wherever the badge stands",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.restoreHeader": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.setHeaderAccessory": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessory": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessoryGap": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.columnHeaderAtTop": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeWidth": "later — the code-analysis client, desktop shell only (G135–G144)",
     "ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.closeEdge": "later — the code-analysis client, desktop shell only (G135–G144)"

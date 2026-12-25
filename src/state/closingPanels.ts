@@ -3,7 +3,7 @@ import { askChoice, askConfirm, closingUnreturnedPart, closingUnsaved } from "@/
 import { forgetPartMinimap } from "@/state/minimapStore";
 import { type PartId, partPane } from "@/state/paneId";
 import { hasSomethingToLose, refreshPartChanges } from "@/state/partChanges";
-import { updateInParent } from "@/state/partUpdate";
+import { type UpdateOutcome, updateInParent } from "@/state/partUpdate";
 import { paneClosed } from "@/state/toolController";
 import { forgetTransientMessage } from "@/state/transientMessageStore";
 import { closePart, workspaceStore } from "@/state/workspaceStore";
@@ -152,6 +152,35 @@ export async function closeIfPutBack<D extends { readonly isDirty: boolean }>(
 }
 
 /**
+ * Update in Parent as the walk runs it: once the bytes went back, the walk asks its next question
+ * only when the note saying so is answered. A refusal stops the walk, so its alert is left up.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.askAndClose
+ * @upstream-differs a page lays its dialogs one over the other, so the next question would hide
+ * the note, where upstream's note is a sheet on the window and the question an alert beside it
+ */
+async function updateThenLetTheNoteBeRead(id: PartId): Promise<UpdateOutcome> {
+  const outcome = await updateInParent(id);
+  if (outcome.kind === "updated") await alertAnswered();
+  return outcome;
+}
+
+/** Settles once no alert is up: at once, or when the one up now is answered. */
+function alertAnswered(): Promise<void> {
+  return new Promise((resolve) => {
+    if (workspaceStore.getSnapshot().alert === undefined) {
+      resolve();
+      return;
+    }
+    const stop = workspaceStore.subscribe(() => {
+      if (workspaceStore.getSnapshot().alert !== undefined) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+/**
  * The window's panels as the walk asks them: the dock's, the parts' documents and links, the app's
  * questions, and the update and the close the panel's own commands run.
  *
@@ -169,7 +198,7 @@ export function windowClosingHost(): ClosingHost {
       return answer === "confirm" ? "update" : answer === "other" ? "close" : "cancel";
     },
     askUnsaved: (name) => askConfirm(closingUnsaved(name)),
-    updateInParent,
+    updateInParent: updateThenLetTheNoteBeRead,
     // What closing a panel by its cross lets go of in the page's stores, as `closeWithWarning` does.
     close: (id) => {
       paneClosed(id);
