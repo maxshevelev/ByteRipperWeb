@@ -298,7 +298,7 @@ export function ToolbarView({
           />
         );
       // The analysis server's state, while a server is chosen in the desktop shell. It looks like
-      // a button, so it is one: a click opens Settings ▸ Code Analysis, where the server is set.
+      // a button, so it is one: a click opens the Analysis Server tab, the server's catalogue.
       // help: toolbar.server
       // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.makeAnalysisServerItem
       // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#CodeServerIndicator.clickAction
@@ -320,7 +320,7 @@ export function ToolbarView({
             title={server.title}
             data-symbol={server.symbol}
             disabled={inert}
-            onClick={() => run("codeAnalysisSettings")}
+            onClick={() => run("analysisServer")}
           >
             <CloudGlyph symbol={server.symbol} />
           </button>
@@ -435,6 +435,8 @@ function AppTabTitle({
         <AgentGlyph connected={connected} />
       ) : title.own === "cpuid" ? (
         <CpuidGlyph />
+      ) : title.own === "analysisServer" ? (
+        <CloudGlyph symbol="icloud" />
       ) : null}
       <span className="toolbar-app-tab-title-text">{title.text}</span>
     </span>

@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef } from "react";
 import { agentStatusText } from "@/core/agent/agentStatus";
 import { MenuCommandID, toolCommand } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
-import { desktopOwnWindows } from "@/platform/desktop/desktopWindows";
+import { desktopOwnWindows, type OwnWindowKind } from "@/platform/desktop/desktopWindows";
 import { saveVerb } from "@/platform/files/capabilities";
 import { showAbout } from "@/state/aboutStore";
 import {
@@ -91,6 +91,7 @@ import {
   workspaceStore,
 } from "@/state/workspaceStore";
 import { TOOLS } from "@/tools/registry";
+import { showAnalysisServer } from "@/ui/analysisServer/analysisServerController";
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
 import { activateTool } from "@/ui/shell/activateTool";
 import { pasteFromClipboard, selectAllOfPane } from "@/ui/shell/clipboardCommands";
@@ -165,7 +166,6 @@ export function Toolbar({
   onToggleFind,
   onClose,
   onSettings,
-  onCodeAnalysisSettings,
   navigation,
 }: {
   readonly onOpen: (into?: SlotId, placement?: OpenPanePlacement) => void;
@@ -205,12 +205,6 @@ export function Toolbar({
   readonly onToggleFind: () => void;
   readonly onClose: () => void;
   readonly onSettings: () => void;
-  /**
-   * Settings on the Code Analysis tab: what the analysis server's cloud opens.
-   *
-   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showCodeAnalysisSettings
-   */
-  readonly onCodeAnalysisSettings: () => void;
   /** Where difference navigation has somewhere to go from the active caret. */
   readonly navigation: ToolbarContext["navigation"];
 }) {
@@ -1158,6 +1152,7 @@ export function Toolbar({
         ...bound(MenuCommandID.cpuidLookup),
         onSelect: showCpuidLookup,
       },
+      ...analysisServerItem(),
       // The tabs' two, which AppKit's window tabbing puts in upstream's Window menu
       // (Design/DESKTOP_TABS.md, T3). The shell does nothing where there is nothing to move.
       // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
@@ -1248,8 +1243,8 @@ export function Toolbar({
         return onNavigate("difference", 1);
       case "agent":
         return agentService.toggleWindow();
-      case "codeAnalysisSettings":
-        return onCodeAnalysisSettings();
+      case "analysisServer":
+        return showAnalysisServer();
       case "paneLayout":
         return setLayout(layoutOffer.next);
       case "toggleMinimap":
@@ -1267,6 +1262,23 @@ export function Toolbar({
       sections={nativeMenuBar ? undefined : sectionsOf(entries)}
     />
   );
+}
+
+/**
+ * Window ▸ Analysis Server, the server's catalogue: the shell's alone, as the server is. Nothing
+ * in a browser.
+ */
+// help: menu.window.analysis-server
+export function analysisServerItem(): MenuEntry[] {
+  if (desktopOwnWindows() === undefined) return [];
+  return [
+    {
+      label: L("Analysis Server"),
+      command: MenuCommandID.analysisServer,
+      shortcut: shortcutLabel(MenuCommandID.analysisServer),
+      onSelect: showAnalysisServer,
+    },
+  ];
 }
 
 /**
@@ -1331,8 +1343,8 @@ const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
 
 /**
  * The toolbar and the menu items of a tab of the app's own in the desktop shell — the Annotations,
- * the Agent, Intel CPUID Lookup — handed to the window's one toolbar as a dump's is: the dumps'
- * items, what acts on a dump disabled (`appTabToolbarItems`).
+ * the Agent, Intel CPUID Lookup, the Analysis Server — handed to the window's one toolbar as a
+ * dump's is: the dumps' items, what acts on a dump disabled (`appTabToolbarItems`).
  *
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.prepare
  * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController
@@ -1341,13 +1353,10 @@ const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
 export function AppTabToolbar({
   kind,
   onSettings,
-  onCodeAnalysisSettings,
 }: {
-  readonly kind: "notes" | "agent" | "cpuid";
+  readonly kind: Exclude<OwnWindowKind, "help">;
   /** Settings…, which the page shows. */
   readonly onSettings: () => void;
-  /** Settings on the Code Analysis tab, which the analysis server's cloud opens. */
-  readonly onCodeAnalysisSettings: () => void;
 }) {
   const agent = useStore(agentService.store);
   const server = codeServerToolbarState(useStore(codeAnalysisStore));
@@ -1463,6 +1472,11 @@ export function AppTabToolbar({
         command: MenuCommandID.cpuidLookup,
         onSelect: showCpuidLookup,
       },
+      {
+        label: L("Analysis Server"),
+        command: MenuCommandID.analysisServer,
+        onSelect: showAnalysisServer,
+      },
       ...helpMenuEntries(),
     ];
     publishNativeMenuState(rows);
@@ -1496,7 +1510,7 @@ export function AppTabToolbar({
   const run: RunToolbar = (command, arg) => {
     recordToolbarCommand(command);
     if (command === "agent") agentService.toggleWindow();
-    else if (command === "codeAnalysisSettings") onCodeAnalysisSettings();
+    else if (command === "analysisServer") showAnalysisServer();
     else if (command === "notes") desktopOwnWindows()?.open("notes");
     else if (command === "back" && notes) notesNavigateBack();
     else if (command === "forward" && notes) notesNavigateForward();

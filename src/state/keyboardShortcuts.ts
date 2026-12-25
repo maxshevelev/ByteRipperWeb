@@ -210,6 +210,11 @@ function commandTable(): readonly (readonly [string, readonly CommandRow[]])[] {
           () => agentService.isAvailable
         ),
         row(MenuCommandID.cpuidLookup, () => L("Intel CPUID Lookup")),
+        row(
+          MenuCommandID.analysisServer,
+          () => L("Analysis Server"),
+          () => desktopOwnWindows() !== undefined
+        ),
       ],
     ],
     [

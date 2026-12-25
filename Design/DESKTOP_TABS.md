@@ -146,7 +146,8 @@ driven through what the phase changed.
   `tabEntry`, `groupedWindows`, `makeAll`), and a launch, a project opened and
   a project closed make them again in one window, in strip order, the shown one
   shown. Tested in `desktop/test/windows.test.cjs`. The app's tabs — the
-  Annotations, the Agent, Intel CPUID Lookup — are entries of the same list,
+  Annotations, the Agent, Intel CPUID Lookup, the Analysis Server (since
+  2026-12-25, G145) — are entries of the same list,
   with their kind (`own`) in place of an id and, for the Annotations, the cards
   selected (`cards`); a launch makes them again at their places
   (`restoreOwnTab`), and a window that held only app tabs comes back as a window
@@ -198,8 +199,8 @@ driven through what the phase changed.
   of tab — a view taken out of its window would end the drag it began. The
   Annotations tab takes no pane and does not spring.
 - **A new tab goes last** (the owner's decision, 2026-12-09): File ▸ New Tab, the
-  strip's `+` and the app's tabs (the Annotations, the Agent, the CPUID lookup)
-  each add their tab after every tab of the window, as a Mac's tab bar does.
+  strip's `+` and the app's tabs (the Annotations, the Agent, the CPUID lookup, the Analysis
+  Server) each add their tab after every tab of the window, as a Mac's tab bar does.
   **A tab made of another's content goes right after it** (the owner's decision,
   2026-12-10): Open in New Tab, Move/Duplicate to New Tab and a pane or panel
   dragged into a new tab hand something over, and their tab opens next to the
@@ -289,8 +290,8 @@ driven through what the phase changed.
   given by the shell (`run.stands` in `appMenu.cjs`); the item heads the View
   menu, as AppKit puts it in upstream's. With the strip hidden, a
   tab let go over the window's toolbar joins it, as AppKit's title bar takes
-  one; an app tab — the Annotations, the Agent, Intel CPUID Lookup — shows its
-  picture and name in the middle of the toolbar (upstream's `AppTabToolbar.show`,
+  one; an app tab — the Annotations, the Agent, Intel CPUID Lookup, the Analysis
+  Server — shows its picture and name in the middle of the toolbar (upstream's `AppTabToolbar.show`,
   `ToolbarState.title`). Show All Tabs stays n/a. Tested in
   `desktop/test/tabs.test.cjs`; checked live on 2026-12-09.
 

@@ -304,6 +304,8 @@ const OWN_SIZES = {
   agent: { width: 720, height: 720 },
   // Upstream's lookup window: 920 by 640 points.
   cpuid: { width: 920, height: 640 },
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.init
+  analysisServer: { width: 920, height: 640 },
 };
 
 /**

@@ -5,8 +5,19 @@ import { encodeUtf8 } from "@/core/text/utf";
 /**
  * The parts of the repository's catalogue (`Design/CATALOG.md`) a client sends: a dump's
  * composition as the shared walk reads it, and where a module `ghidra_create` makes came from.
- * The book itself is the server's; the Analysis Server tab that reads it comes later (G145).
+ * The book itself is the server's; what a client reads of it is `catalogClient.ts`'s.
  */
+
+/**
+ * The catalogue file's version a reader here knows.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Catalog.swift#CatalogBook
+ * @upstream-differs the version alone: the book is the server's own file, which no client opens
+ */
+export const CatalogBook = {
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Catalog.swift#CatalogBook.currentSchema */
+  currentSchema: 1,
+} as const;
 
 /**
  * How the catalogue reads a firmware (CATALOG "Firmware"): `uefi`, a firmware image with UEFI

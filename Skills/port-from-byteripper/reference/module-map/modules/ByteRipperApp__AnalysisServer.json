@@ -4,15 +4,68 @@
     "src/ui/analysisServer",
     "desktop/codeAnalysis.cjs"
   ],
-  "status": "planned",
+  "status": "in-progress",
   "note": [
-    "The Analysis Server tab: the catalogue of the server as a tree (board, firmware, module), the card of the chosen node, the cloud's click opening it, and a module's code opened in a read-only tab without a dump. Desktop shell only, as the rest of the code-analysis client. The owner's decision (2026-12-23): it comes after stage 10 (G145, after G143), since it reads the catalogue through GhidraRemote.catalog over /ghidra/v1; until then the cloud keeps opening Settings ▸ Code Analysis. src/ui/analysisServer does not exist yet."
+    "The Analysis Server tab, desktop shell only, as the rest of the code-analysis client (G145; the owner's decision of 2026-12-23: after stage 10). Ported (stage 11a, at 1d24671e): the tab, one for the app, opened by Window ▸ Analysis Server and by the cloud; the connection's line with Settings…; the catalogue as a tree, a firmware's modules read as it opens, read again after a failure while the connection holds, the branches and the choice kept across a read. The main process reads the server (`catalog` of src/core/codeAnalysis/codeAnalysisShell.ts over CatalogClient) and answers a page typed failures, which the page words. Left: the change feed's `catalogue` (11b), the card (11c), the page under the workspace's shell with its closing questions (11d), a module's code opened from the catalogue in the tab's dock (11e), panels leaving and arriving (11f), kept with the session (11g), the agent's sight of them (11h)."
   ],
   "unported": {
-    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
-    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
-    "ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
-    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
-    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.open": "later — the Analysis Server tab, after stage 10 (G145)"
+    "ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#*": "later — a module's code opened from the catalogue without a dump (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#*": "later — the card of the chosen node (G145, 11c)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#*": "later — the tab's dock over the catalogue (G145, 11d its questions, 11e the panels)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#*": "later — the tab's code panels coming back with the session (G145, 11g)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.card": "later — the card of the chosen node (G145, 11c)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showCard": "later — the card of the chosen node (G145, 11c)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.card": "later — the card of the chosen node (G145, 11c)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.countLines": "later — the card of the chosen node (G145, 11c)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.deviceNames": "later — the card of the chosen node (G145, 11c)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.foundIn": "later — the card of the chosen node (G145, 11c)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.lines": "later — the card of the chosen node (G145, 11c)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.signature": "later — the card of the chosen node (G145, 11c)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.fragments": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openDocuments": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.dialogs": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.menus": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.notices": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.history": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.lastAlert": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.joinConfirm": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.joinOpenPanel": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.updateConfirm": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.toolOpenPanel": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.toolSavePanel": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.makeSiblingTab": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.takeKeyboardBack": "later — the tab's dock over the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.open": "later — Open with Code from the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openingTask": "later — Open with Code from the catalogue (G145, 11e)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.waitingPanels": "later — the tab's code panels coming back with the session (G145, 11g)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.panelsReading": "later — the tab's code panels coming back with the session (G145, 11g)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.panelsAskedAgain": "later — the tab's code panels coming back with the session (G145, 11g)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.shownAsBytes": "later — the tab's code panels coming back with the session (G145, 11g)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.storeHasAnswered": "later — the tab's code panels coming back with the session (G145, 11g)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.init": "n/a — AppKit plumbing; the view is React over the controller's store",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.outline": "n/a — AppKit plumbing; the view is React over the controller's store",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showSettings": "n/a — a closure the window controller sets; the view takes `onSettings` as a property (src/app/OwnWindow.tsx)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.clientForTesting": "n/a — the test's seam; the web's controller is handed its bridge, a test's own",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogGroupCell.init": "n/a — an AppKit cell; the mark and its look on a selected row are CodeNavigatorTable's, drawn by the stylesheet",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogGroupCell.mark": "n/a — an AppKit cell; the mark and its look on a selected row are CodeNavigatorTable's, drawn by the stylesheet",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogGroupCell.backgroundStyle": "n/a — an AppKit cell; the mark and its look on a selected row are CodeNavigatorTable's, drawn by the stylesheet",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.serverController": "n/a — AppKit plumbing; the page of the tab is React (src/app/OwnWindow.tsx)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`), outside src/, which the anchor check reads",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.tabSymbol": "n/a — the desktop shell's tab strip (desktop/tabstrip.html, the tab's glyph), outside src/, which the anchor check reads; the toolbar's title draws the same glyph (ToolbarView.tsx)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.init": "n/a — the desktop shell's main process (desktop/main.cjs, the own windows' sizes), outside src/, which the anchor check reads; the least size, 560 by 380, is not kept: the shell gives a window of any tabs one least size",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowDidBecomeKey": "n/a — AppKit dresses a window's tab when it becomes key; the shell's tab strip draws every tab's glyph and name",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowShouldClose": "later — the questions a tab with code panels asks before it closes (G145, 11d); without panels it closes as the other app tabs do",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowWillClose": "later — the questions a tab with code panels asks before it closes (G145, 11d); without panels it closes as the other app tabs do"
+  },
+  "files": {
+    "AnalysisServerViewController.swift": [
+      "src/ui/analysisServer/analysisServerController.ts",
+      "src/ui/analysisServer/AnalysisServerView.tsx",
+      "src/ui/analysisServer/catalogTree.ts"
+    ],
+    "AnalysisServerWindowController.swift": [
+      "src/ui/analysisServer/analysisServerController.ts",
+      "src/platform/desktop/desktopWindows.ts"
+    ]
   }
 }

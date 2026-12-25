@@ -99,7 +99,7 @@ export type ToolbarCommand =
   | "previousDifference"
   | "nextDifference"
   | "agent"
-  | "codeAnalysisSettings"
+  | "analysisServer"
   | "paneLayout"
   | "toggleMinimap"
   | "menu";
@@ -115,7 +115,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommand[] = [
   "previousDifference",
   "nextDifference",
   "agent",
-  "codeAnalysisSettings",
+  "analysisServer",
   "paneLayout",
   "toggleMinimap",
   "menu",

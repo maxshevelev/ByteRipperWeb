@@ -1,4 +1,6 @@
+import type { CatalogModule, CatalogOverview } from "@/core/codeAnalysis/catalogClient";
 import type {
+  CatalogRead,
   CodeAnalysisSettingsAnswer,
   CodeAnalysisShownSettings,
   CodeAnalysisStatus,
@@ -133,6 +135,27 @@ export interface CodeAnalysisBridge {
    * asked for its kit again; `call` names the question for `cancel`.
    */
   request(request: { readonly op: "reviewAgents"; readonly call?: string }): Promise<boolean>;
+  /**
+   * The server's catalogue: its boards with their firmware and counts; the modules no board
+   * holds; the modules of one firmware. A failure is told by kind; `call` names the question for
+   * `cancel`, which has it refused.
+   */
+  request(request: {
+    readonly op: "catalog";
+    readonly ask: "overview";
+    readonly call: string;
+  }): Promise<CatalogRead<CatalogOverview>>;
+  request(request: {
+    readonly op: "catalog";
+    readonly ask: "unknown";
+    readonly call: string;
+  }): Promise<CatalogRead<readonly CatalogModule[]>>;
+  request(request: {
+    readonly op: "catalog";
+    readonly ask: "firmware";
+    readonly id: string;
+    readonly call: string;
+  }): Promise<CatalogRead<readonly CatalogModule[]>>;
   /** Ends this page's question named `call`, if it still waits. */
   request(request: { readonly op: "cancel"; readonly call: string }): Promise<void>;
   /** The page's language: the client's reasons are said in it from then on. */

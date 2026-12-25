@@ -84,9 +84,15 @@
     "Packages/CodeView/Sources/CodeView/CodeDiffView.swift#CodeDiffView.ink": "n/a — a test's reach into the attributed string; the rows' tints and marks are the view's state, which the tests read",
     "Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.listing": "n/a — the listing's and the C's scroll positions are the view's, which the screen's top lines put back (`CodePlace`): a place keeps only its mark",
     "Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.c": "n/a — the listing's and the C's scroll positions are the view's, which the screen's top lines put back (`CodePlace`): a place keeps only its mark",
-    "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
-    "Packages/CodeView/Tests/CodeViewTests/CodeNavigatorLookTests.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionReader.swift#*": "later — the Analysis Server tab, after stage 10 (G145)"
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionReader.swift#*": "later — the Analysis Server tab, after stage 10 (G145)",
+    "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.dress": "n/a — an outline's AppKit dress; the web's list, its row, indent, font and header are one component (CodeNavigatorTable) and its stylesheet, which the tree is drawn by",
+    "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.font": "n/a — an outline's AppKit dress; the web's list, its row, indent, font and header are one component (CodeNavigatorTable) and its stylesheet, which the tree is drawn by",
+    "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.header": "n/a — an outline's AppKit dress; the web's list, its row, indent, font and header are one component (CodeNavigatorTable) and its stylesheet, which the tree is drawn by",
+    "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.image": "n/a — an outline's AppKit dress; the web's list, its row, indent, font and header are one component (CodeNavigatorTable) and its stylesheet, which the tree is drawn by",
+    "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.indentation": "n/a — an outline's AppKit dress; the web's list, its row, indent, font and header are one component (CodeNavigatorTable) and its stylesheet, which the tree is drawn by",
+    "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.rowHeight": "n/a — an outline's AppKit dress; the web's list, its row, indent, font and header are one component (CodeNavigatorTable) and its stylesheet, which the tree is drawn by",
+    "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.side": "n/a — an outline's AppKit dress; the web's list, its row, indent, font and header are one component (CodeNavigatorTable) and its stylesheet, which the tree is drawn by",
+    "Packages/CodeView/Tests/CodeViewTests/CodeNavigatorLookTests.swift#CodeNavigatorLookTests.testTheCatalogueNeverScrollsSidewaysAndItsRowsTouch": "n/a — an outline's geometry in a window; the list is the stylesheet's here, and a test renders markup alone"
   },
   "files": {
     "Sources/CodeView/CodeRecordSection.swift": "src/ui/code/codeRecordSection.ts",
@@ -115,6 +121,8 @@
       "src/ui/code/codeDiff.ts",
       "src/ui/code/CodePane.tsx"
     ],
-    "Sources/CodeView/CodeHistory.swift": "src/ui/code/codePaneController.ts"
+    "Sources/CodeView/CodeHistory.swift": "src/ui/code/codePaneController.ts",
+    "Sources/CodeView/CodeNavigatorLook.swift": "src/ui/code/codeNavigatorMarks.ts",
+    "Tests/CodeViewTests/CodeNavigatorLookTests.swift": "src/ui/analysisServer/analysisServerView.test.tsx"
   }
 }

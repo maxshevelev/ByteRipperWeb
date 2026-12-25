@@ -78,8 +78,8 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
 ];
 
 /**
- * The toolbar of a tab of the app's own — the Annotations, the Agent, Intel CPUID Lookup — in the
- * desktop shell: the dumps' items, so the bar keeps its shape whichever tab is in front, with what
+ * The toolbar of a tab of the app's own — the Annotations, the Agent, Intel CPUID Lookup, the
+ * Analysis Server — in the desktop shell: the dumps' items, so the bar keeps its shape whichever tab is in front, with what
  * acts on a dump disabled — and without the difference arrows, the pane arrangement and the
  * minimap's switch, which have nothing to stand for there (upstream's 72be2c0e). The Annotations button, the help book and the Agent
  * button (while the service is on) work, and Back and Forward in the Annotations' tab, through its

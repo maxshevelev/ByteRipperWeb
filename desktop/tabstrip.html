@@ -504,6 +504,14 @@
             },
           ],
         ]);
+      // The analysis server's cloud (src/ui/shell/ToolbarIcons.tsx, `CloudGlyph`).
+      const cloudGlyph = () =>
+        linePicture([
+          [
+            "path",
+            { d: "M4.5 12.5 A2.5 2.5 0 0 1 4.2 7.52 A4 4 0 0 1 11.8 6.62 A3 3 0 0 1 12 12.5 Z" },
+          ],
+        ]);
       const render = (given) => {
         state = given;
         document.documentElement.lang = state.words.lang ?? "en";
@@ -556,6 +564,7 @@
           if (tab.own === "notes") title.prepend(notesGlyph());
           else if (tab.own === "agent") title.prepend(agentGlyph(tab.connected === true));
           else if (tab.own === "cpuid") title.prepend(cpuidGlyph());
+          else if (tab.own === "analysisServer") title.prepend(cloudGlyph());
           const close = document.createElement("button");
           close.className = "shut";
           close.title = state.words.closeTab;

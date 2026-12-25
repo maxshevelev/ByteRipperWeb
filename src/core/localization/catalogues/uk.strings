@@ -2572,3 +2572,26 @@
 
 /* M14 10l (G143), the web's own words (web-only): upstream's first step, "in a terminal" for its "in Terminal", the shell running on Windows and Linux too. */
 "1. Start Claude Code in a terminal:" = "1. Запустіть Claude Code у терміналі:";
+
+/* M14 11a (G145): the Analysis Server tab (AnalysisServerViewController, desktop shell); copied word for word from upstream. */
+"Analysis Server" = "Сервер розборів";
+"Catalogue" = "Каталог";
+"Opens Settings ▸ Code Analysis, where the server and its token are set" = "Відкриває Налаштування ▸ Розбір коду, де задають сервер і його токен";
+"Set an analysis server in Settings ▸ Code Analysis to see its catalogue." = "Щоб побачити каталог, задайте сервер розборів у розділі Налаштування ▸ Розбір коду.";
+"Reading the catalogue…" = "Читання каталогу…";
+"The analysis server keeps a newer catalogue than this version of ByteRipper reads. Update ByteRipper to see it." = "Сервер розборів веде каталог новішої версії, яку ця версія ByteRipper не читає. Щоб побачити каталог, оновіть ByteRipper.";
+"The analysis server keeps an older catalogue than this version of ByteRipper reads. Update the server to see it." = "Сервер розборів веде каталог застарілої версії, яку ця версія ByteRipper не читає. Щоб побачити каталог, оновіть сервер.";
+"This analysis server keeps no catalogue: it is older than this version of ByteRipper. Update the server to see it." = "Цей сервер розборів не веде каталогу: він старіший за цю версію ByteRipper. Щоб побачити каталог, оновіть сервер.";
+"This firmware is no longer in the catalogue." = "Цієї прошивки більше немає в каталозі.";
+"The catalogue could not be read: %1$@" = "Не вдалося прочитати каталог: %1$@";
+"Reading the modules…" = "Читання модулів…";
+"EC %1$@" = "EC %1$@";
+"BIOS dump" = "Дамп BIOS";
+"EC dump" = "Дамп EC";
+"Not identified" = "Не визначена";
+"Modules: %1$@ fully reviewed, %2$@ partly reviewed, %3$@ with Ghidra's analysis only" = "Модулі: розібрано повністю — %1$@, частково — %2$@, лише з аналізом Ghidra — %3$@";
+"Chip: %1$@" = "Чип: %1$@";
+"Published modules not yet tied to a board" = "Опубліковані модулі, ще не прив’язані до плати";
+
+/* M14 11a (G145), the web's own words (web-only): upstream's sentence, "this PC" for its "this Mac". */
+"No analysis server is set: the analyses are kept on this PC." = "Сервер розборів не задано: розбори зберігаються на цьому ПК.";

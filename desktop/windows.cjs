@@ -291,6 +291,7 @@ function register({
    * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.appTabs
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentWindowIfMade
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.analysisServerWindowIfMade
    * @upstream-differs one list of the kinds made, where upstream asks each kind whether it was made
    */
   function ownTabs() {
@@ -522,14 +523,16 @@ function register({
   }
 
   /**
-   * The app's own windows — the help, the annotations, the agent, the CPUID lookup — one of each
-   * kind at most, made the first time it is asked for. They belong to the app and not to the
-   * workspace: no project holds them, the structure does not list them, and they do not keep the
-   * app running once the last window of the workspace has closed.
+   * The app's own windows — the help, the annotations, the agent, the CPUID lookup, the
+   * analysis server's catalogue — one of each kind at most, made the first time it is asked for.
+   * They belong to the app and not to the workspace: no project holds them, the structure does
+   * not list them, and they do not keep the app running once the last window of the workspace has closed.
    *
    * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.instance
    * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowController
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.analysisServerWindowController
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showAnalysisServerWindow
    * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow
    * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.show
    * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.isOpen
@@ -1526,13 +1529,13 @@ const EMPTY_TAB = {
 
 /**
  * The app's own windows, by kind: the help book, the annotations, the agent's log and Intel CPUID
- * Lookup (`cpuid`).
+ * Lookup (`cpuid`), the analysis server's catalogue (`analysisServer`).
  *
  * @web-only a browser holds them as panels of the tab's dock
  */
-const OWN_KINDS = ["help", "notes", "agent", "cpuid"];
+const OWN_KINDS = ["help", "notes", "agent", "cpuid", "analysisServer"];
 /** The app's own kinds that open as a tab beside the workspace's, not a window of their own. */
-const OWN_TABS = ["notes", "agent", "cpuid"];
+const OWN_TABS = ["notes", "agent", "cpuid", "analysisServer"];
 
 module.exports = {
   register,

@@ -1739,6 +1739,28 @@ test("app tabs are kept with the workspace at their places, and a launch puts th
   assert.equal(again.made.filter((one) => one.launch.own === "notes").length, 1);
 });
 
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showAnalysisServerWindow
+test("the analysis server's catalogue is a tab of the window it is asked from, one for the app", () => {
+  const { made, windows } = harness();
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  windows.hold(first, "t-one", true);
+  windows.openOwn("analysisServer", undefined, true, first);
+  const tab = made.at(-1);
+  assert.equal(tab.launch.own, "analysisServer");
+  assert.equal(tab.launch.tab, true);
+  assert.equal(tab.tabFrame, first.tabFrame);
+  // Asked for again, the same tab: no second.
+  const before = made.length;
+  windows.openOwn("analysisServer", undefined, true, first);
+  assert.equal(made.length, before);
+  // Kept with the workspace at its place, as the other app tabs are.
+  assert.deepEqual(
+    windows.structure().windows.map((one) => one.own ?? one.id),
+    ["t-one", "analysisServer"]
+  );
+});
+
 // Upstream: WorkspaceTests.testAWindowWithOnlyAnAppTabIsNotEmpty.
 // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testAWindowWithOnlyAnAppTabIsNotEmpty
 test("a window that held only app tabs comes back as a window of them, where it stood", () => {

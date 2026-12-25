@@ -1,4 +1,4 @@
-@source-sha b77e3a86da09850dba0ad27977ad24cee88cf624df9e50f07ce597e2b719b733
+@source-sha 6610d87eb38be7e937a9d5a76227e1bf494b5adf9a241441e0eff92456bb5fa0
 # Codeanalysen und der Analyseserver
 
 > Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines Embedded Controllers (EC) gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
@@ -6,6 +6,10 @@
 @covers settings.code-analysis
 @covers settings.code-analysis.server
 @covers toolbar.server
+@covers window.analysis-server
+@covers menu.window.analysis-server
+@covers window.analysis-server.settings
+@covers window.analysis-server.row-menu
 @covers agent.review-kit
 @covers settings.code-analysis.review-agents
 @covers settings.code-analysis.readiness
@@ -66,7 +70,15 @@ Die Zeile unter den Feldern zeigt, ob der Server erreichbar ist. Weist der Serve
 
 ## Der Zustand des Servers in der Symbolleiste
 
-Solange ein Server verbunden ist, zeigt die Symbolleiste nach **?** den Zustand des Servers. Der Server sendet alle 5 Sekunden ein kurzes Signal, und die App überwacht dessen Eingang. Eine graue Wolke bedeutet, dass das Signal eintrifft. Eine bernsteinfarbene Wolke mit Ausrufezeichen in kräftigen Linien bedeutet, dass sich das Signal um etwa 8 Sekunden verspätet; ein Fehler liegt noch nicht vor. Eine rote Wolke mit Kreuz bedeutet, dass die Verbindung verloren ist: etwa 20 Sekunden kein Signal, kein Netzwerk auf diesem PC oder ein Server, der nicht antwortet oder das Token dieses PCs ablehnt; den Grund nennt der Hinweis unter dem Mauszeiger. Während der Verbindungsaufnahme pulsiert die Wolke. Ein Server einer früheren Version sendet kein Signal: Solange er antwortet, bleibt die Wolke bernsteinfarben, und vom Verbindungsverlust erfährt die App erst beim Fehlschlagen einer Anfrage, was bis zu einer Minute dauern kann. Ohne Token erscheint kein Symbol. Ein Klick auf die Wolke öffnet **Einstellungen ▸ Codeanalyse**, wo Server und Token festgelegt werden.
+Solange ein Server verbunden ist, zeigt die Symbolleiste nach **?** den Zustand des Servers. Der Server sendet alle 5 Sekunden ein kurzes Signal, und die App überwacht dessen Eingang. Eine graue Wolke bedeutet, dass das Signal eintrifft. Eine bernsteinfarbene Wolke mit Ausrufezeichen in kräftigen Linien bedeutet, dass sich das Signal um etwa 8 Sekunden verspätet; ein Fehler liegt noch nicht vor. Eine rote Wolke mit Kreuz bedeutet, dass die Verbindung verloren ist: etwa 20 Sekunden kein Signal, kein Netzwerk auf diesem PC oder ein Server, der nicht antwortet oder das Token dieses PCs ablehnt; den Grund nennt der Hinweis unter dem Mauszeiger. Während der Verbindungsaufnahme pulsiert die Wolke. Ein Server einer früheren Version sendet kein Signal: Solange er antwortet, bleibt die Wolke bernsteinfarben, und vom Verbindungsverlust erfährt die App erst beim Fehlschlagen einer Anfrage, was bis zu einer Minute dauern kann. Ohne Token erscheint kein Symbol. Ein Klick auf die Wolke öffnet den Tab **Analyseserver**: Er zeigt den Stand der Verbindung und den Katalog des Servers und führt zu **Einstellungen ▸ Codeanalyse**, wo Server und Token festgelegt werden.
+
+## Der Tab „Analyseserver“
+
+**Fenster ▸ Analyseserver** oder ein Klick auf die Wolke des Servers in der Symbolleiste öffnet einen Tab mit dem Katalog des Servers: zu welchen Platinen und Firmware-Images der Server analysierte Module hat. Die obere Zeile zeigt die Adresse des Servers und ob er erreichbar ist; **Einstellungen…** öffnet **Einstellungen ▸ Codeanalyse**. Solange der Server nicht erreichbar ist, zeigt der Tab anstelle des Katalogs den Grund.
+
+Der Katalog ist ein Baum. Die oberste Ebene bilden die Platinen, mit ihrem Namen oder, wo sich die Firmware einer Platine zwischen den Modellen unterscheidet, mit Platine und Modell. Unter einer Platine stehen ihre Firmware-Images, nach ihrer Version benannt; ein Firmware-Image ohne bekannte Version heißt **BIOS-Dump** oder **EC-Dump**. Die Zahl hinter einem Firmware-Image ist die Anzahl seiner Module. **Unbekannt**, der letzte Knoten, enthält die veröffentlichten Module, die noch keiner Platine zugeordnet sind, und erscheint nur, solange es solche Module gibt.
+
+Die Module eines Firmware-Images werden vom Server gelesen, wenn es aufgeklappt wird. Jedes Modul trägt hinter seinem Namen den Kreis des Analysestands. Das Kontextmenü einer Zeile bietet **Namen kopieren**. Ein Katalog, der sich nicht lesen ließ, wird selbsttätig erneut gelesen, solange die Verbindung besteht.
 
 ## Durchsicht durch einen Agenten
 

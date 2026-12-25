@@ -1002,6 +1002,170 @@ describe("the server's Ghidra, asked by a page", () => {
     shell.close();
   });
 
+  /** What the server says of its catalogue, its boards given. */
+  const catalogue = (boards: unknown[], next: string | null = null, version = 1): string =>
+    JSON.stringify({
+      catalogue_version: version,
+      boards,
+      unknown: { mechanical: 1, partial: 0, complete: 0 },
+      next,
+    });
+  const boardOf = (id: string) => ({ id, board: id, title: id, model: null, firmware: [] });
+
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.client
+  it("reads the catalogue to its last page for a page, the token kept here", async () => {
+    const pages = [catalogue([boardOf("b1")], "gen.1"), catalogue([boardOf("b2")])];
+    const { shell, server, logged } = await connected(() => answer(200, pages.shift() ?? ""));
+    const read = await shell.request({ op: "catalog", ask: "overview", call: "c1" }, "page-1");
+    expect(read).toMatchObject({
+      ok: true,
+      value: { boards: [{ id: "b1" }, { id: "b2" }], unknown: { mechanical: 1 } },
+    });
+    expect(ghidraCalls(server).length).toBe(2);
+    expect(ghidraCalls(server)[0]?.headers.Authorization).toBe(`Bearer ${SECRET}`);
+    // The value crosses to a page as it is: plain data, with nothing of the server's in it.
+    expect(JSON.parse(JSON.stringify(read))).toEqual(read);
+    expect(JSON.stringify([read, logged])).not.toContain(SECRET);
+    shell.close();
+  });
+
+  it("asks for a firmware's modules and for the unknown ones", async () => {
+    const row = {
+      module: MODULE,
+      name: "PchInit",
+      readiness: "partial",
+      kind: null,
+      revision: 2,
+    };
+    const { shell, server } = await connected((request) => {
+      const asked = readJSON(request.body as Uint8Array) as {
+        unknown?: boolean;
+        firmware?: string;
+      };
+      return answer(
+        200,
+        JSON.stringify({
+          catalogue_version: 1,
+          next: null,
+          ...(asked.unknown === true
+            ? { modules: [row] }
+            : {
+                firmware: {
+                  id: asked.firmware,
+                  profile: "uefi",
+                  counts: { mechanical: 0, partial: 1, complete: 0 },
+                  modules: [row, { ...row, name: "Second" }],
+                },
+              }),
+        })
+      );
+    });
+    expect(await shell.request({ op: "catalog", ask: "firmware", id: "fw/1 é" })).toMatchObject({
+      ok: true,
+      value: [{ module: MODULE, name: "PchInit", readiness: 1, revision: 2 }, { name: "Second" }],
+    });
+    expect(await shell.request({ op: "catalog", ask: "unknown" })).toMatchObject({
+      ok: true,
+      value: [{ name: "PchInit" }],
+    });
+    // Nothing goes out for a question of another form.
+    const before = ghidraCalls(server).length;
+    for (const wrong of [
+      { ask: "everything" },
+      { ask: "firmware" },
+      { ask: "firmware", id: 7 },
+      { ask: "firmware", id: "x".repeat(1025) },
+      { ask: "overview", call: 7 },
+    ]) {
+      await expect(shell.request({ op: "catalog", ...wrong })).rejects.toThrow(/^Not a /);
+    }
+    expect(ghidraCalls(server).length).toBe(before);
+    shell.close();
+  });
+
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.failure
+  it("tells why the catalogue could not be read by kind, never with the token", async () => {
+    let status = 404;
+    let body = "";
+    const { shell, logged } = await connected(() => answer(status, body));
+    const failure = async () => {
+      const read = (await shell.request({ op: "catalog", ask: "overview" })) as {
+        failure: { kind: string; message?: string };
+      };
+      return read.failure;
+    };
+    body = '{"error":"no such route"}';
+    expect(await failure()).toEqual({ kind: "noCatalogue" });
+    for (const code of ["no_firmware", "no_board_node"]) {
+      body = JSON.stringify({ error: "gone", code });
+      expect(await failure()).toEqual({ kind: "gone" });
+    }
+    body = '{"error":"no such module","code":"no_module"}';
+    expect(await failure()).toEqual({ kind: "other", message: "no such module" });
+    // A right the token lacks, in the server's words; what a server echoes of the token is cut.
+    status = 403;
+    body = JSON.stringify({ error: `this token ${SECRET} lacks a right`, rights: ["code.read"] });
+    const refused = await failure();
+    expect(refused.kind).toBe("other");
+    expect(refused.message).toContain("lacks a right");
+    expect(JSON.stringify([refused, logged])).not.toContain(SECRET);
+    status = 200;
+    body = catalogue([], null, 2);
+    expect(await failure()).toEqual({ kind: "otherVersion", serverIsNewer: true });
+    body = catalogue([], null, 0);
+    expect(await failure()).toEqual({ kind: "otherVersion", serverIsNewer: false });
+    // An answer that is no catalogue: the place in it, not the words for the copy on the disk.
+    body = '{"catalogue_version":1,"boards":[{"id":"b1"}]}';
+    expect((await failure()).message).toContain("catalogue.boards[0].board");
+    body = JSON.stringify({
+      catalogue_version: 1,
+      modules: [{ module: "0".repeat(64), name: "M", readiness: SECRET }],
+    });
+    const odd = await failure();
+    expect(odd.message).toContain("no readiness");
+    // Not JSON at all: an engine's words would quote a piece of it, the token's start with it.
+    body = `${SECRET} is not json`;
+    expect(await failure()).toEqual({ kind: "other", message: "the answer is not JSON" });
+    expect(JSON.stringify([odd, logged])).not.toContain(SECRET.slice(0, 6));
+    shell.close();
+  });
+
+  it("starts a catalogue that changed between two pages again, once", async () => {
+    const stale = () => answer(409, '{"error":"the catalogue changed","code":"stale_page"}');
+    const first = () => answer(200, catalogue([boardOf("b1")], "gen.1"));
+    const steps = [first, stale, first, () => answer(200, catalogue([boardOf("b2")]))];
+    const { shell, server } = await connected(() => steps.shift()?.() ?? stale());
+    expect(await shell.request({ op: "catalog", ask: "overview" })).toMatchObject({
+      ok: true,
+      value: { boards: [{ id: "b1" }, { id: "b2" }] },
+    });
+    expect(ghidraCalls(server).length).toBe(4);
+    expect(await shell.request({ op: "catalog", ask: "overview" })).toMatchObject({
+      ok: false,
+      failure: { kind: "other", message: "the catalogue changed" },
+    });
+    shell.close();
+  });
+
+  it("ends a read of the catalogue its page withdraws, saying nothing", async () => {
+    const { shell, server } = await connected((request) => ({
+      status: 200,
+      bytes: () => untilAborted(request.signal),
+      chunks: async function* () {},
+    }));
+    const ask = (page: string) =>
+      shell.request({ op: "catalog", ask: "overview", call: "c1" }, page);
+    const read = ask("page-1");
+    const gone = ask("page-2");
+    await until("the questions", () => ghidraCalls(server).length === 2);
+    await shell.request({ op: "cancel", call: "c1" }, "page-1");
+    // Refused, not answered with a failure the tab would show.
+    await expect(read).rejects.toThrow();
+    shell.callerGone("page-2");
+    await expect(gone).rejects.toThrow();
+    shell.close();
+  });
+
   it("refuses the question while no server is named", async () => {
     const { shell } = await setUp();
     await shell.start();

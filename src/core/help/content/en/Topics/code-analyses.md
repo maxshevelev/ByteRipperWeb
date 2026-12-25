@@ -5,6 +5,10 @@
 @covers settings.code-analysis
 @covers settings.code-analysis.server
 @covers toolbar.server
+@covers window.analysis-server
+@covers menu.window.analysis-server
+@covers window.analysis-server.settings
+@covers window.analysis-server.row-menu
 @covers agent.review-kit
 @covers settings.code-analysis.review-agents
 @covers settings.code-analysis.readiness
@@ -66,7 +70,15 @@ The line below the fields says whether the server is reached. A token the server
 
 ## The server's state in the toolbar
 
-While a server is connected, the toolbar shows the state of the server after the help button. The server sends a short signal every 5 seconds, and the app watches for it. A grey cloud means the signal arrives. An amber cloud with an exclamation mark, in bold lines, means the signal is late, by about 8 seconds: nothing has failed yet. A red cloud with a cross means the connection is lost: no signal for about 20 seconds, no network on this PC, or a server that does not answer or refuses this PC's token; the pointer over it gives the reason. While the app is connecting, the cloud pulses. A server of an earlier version sends no signal: the cloud stays amber while it answers, and the app learns of a lost connection only when a request fails, which can take up to a minute. Without a token, there is no such icon. A click on the cloud opens **Settings ▸ Code Analysis**, where the server and its token are set.
+While a server is connected, the toolbar shows the state of the server after the help button. The server sends a short signal every 5 seconds, and the app watches for it. A grey cloud means the signal arrives. An amber cloud with an exclamation mark, in bold lines, means the signal is late, by about 8 seconds: nothing has failed yet. A red cloud with a cross means the connection is lost: no signal for about 20 seconds, no network on this PC, or a server that does not answer or refuses this PC's token; the pointer over it gives the reason. While the app is connecting, the cloud pulses. A server of an earlier version sends no signal: the cloud stays amber while it answers, and the app learns of a lost connection only when a request fails, which can take up to a minute. Without a token, there is no such icon. A click on the cloud opens the **Analysis Server** tab: the state of the connection, the way to **Settings ▸ Code Analysis**, where the server and its token are set, and the server's catalogue.
+
+## The Analysis Server tab
+
+**Window ▸ Analysis Server**, or a click on the server's cloud in the toolbar, opens a tab with the server's catalogue: which boards and firmware the server has reviewed modules of. The top line shows the server's address and whether it is reachable; **Settings…** opens **Settings ▸ Code Analysis**. While the server cannot be reached, the tab shows the reason in place of the catalogue.
+
+The catalogue is a tree. The top level is the board: by its name, or by the board and the model where firmware for one board differs between models. Under a board are its firmware, named by the version; a firmware whose version is not known is named **BIOS dump** or **EC dump**. The number after a firmware is the number of its modules. **Unknown**, the last node, holds the published modules not yet tied to any board, and is there only while it holds one.
+
+The modules of a firmware are read from the server when the firmware is expanded. Each module carries the readiness circle after its name. A right click on a row offers **Copy Name**. A catalogue that could not be read is read again by itself while the connection holds.
 
 ## A review by an agent
 

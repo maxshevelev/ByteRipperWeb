@@ -3120,12 +3120,6 @@ export function AppShell() {
           setSettingsTab(undefined);
           setSettingsOpen(true);
         }}
-        // The analysis server's cloud opens Settings on the tab where the server is chosen.
-        // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.showCodeAnalysis
-        onCodeAnalysisSettings={() => {
-          setSettingsTab("codeAnalysis");
-          setSettingsOpen(true);
-        }}
         navigation={navigation}
       />
       {searchOpen && panes.length > 0 ? (

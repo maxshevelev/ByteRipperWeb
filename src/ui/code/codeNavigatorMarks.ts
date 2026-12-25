@@ -71,6 +71,7 @@ export type NavigatorColor =
   | "teal"
   | "brown"
   | "ecRam"
+  | "solderMask"
   | "type"
   | "register"
   | "global"
@@ -217,6 +218,34 @@ export const CodeNavigatorIcon = {
   reviewGroup: bare("folder.fill", "teal"),
   /** @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorIcons.swift#CodeNavigatorIcon.other */
   other: bare("questionmark.folder.fill", "gray"),
+};
+
+/**
+ * What a row of the Analysis Server tab's catalogue carries, so that its list and the navigator's
+ * are marked as one.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.Mark
+ * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.parts
+ * @upstream-differs the marks alone: the list, its font and its rows are `CodeNavigatorTable`'s
+ */
+export const CodeNavigatorLook = {
+  /**
+   * A board: the chip on it, on the dark green of a board's solder mask.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.solderMask
+   */
+  board: symbol("memorychip", "solderMask"),
+  /**
+   * A firmware names its profile as a library's badge names the library: the frame says what kind
+   * of image the version is of.
+   */
+  firmware: (isEC: boolean): NavigatorMarkSpec => ({
+    glyph: { kind: "badge", text: isEC ? "EC" : "UEFI" },
+    color: isEC ? "brown" : "blue",
+  }),
+  /** What is not tied to a board yet: the navigator's "no group". */
+  unknown: CodeNavigatorIcon.other,
 };
 
 /**

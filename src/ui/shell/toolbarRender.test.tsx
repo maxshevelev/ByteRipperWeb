@@ -1,11 +1,12 @@
 import type React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { installDesktopOwnWindowsForTesting } from "@/platform/desktop/desktopWindows";
 import { agentService } from "@/state/agent/agentService";
 import { codeAnalysisStore, stopFollowingCodeAnalysis } from "@/state/codeAnalysisStore";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { closePart, openPart, workspaceStore } from "@/state/workspaceStore";
-import { Toolbar } from "@/ui/shell/Toolbar";
+import { analysisServerItem, Toolbar } from "@/ui/shell/Toolbar";
 import { TOOLBAR_COMMANDS } from "@/ui/shell/toolbarState";
 
 /**
@@ -84,8 +85,10 @@ describe("the analysis server's cloud", () => {
 
   // A button named by its tooltip, whose click the shell relays to the page as a command.
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudOpensTheCodeAnalysisSettings
-  // @upstream-differs a page rendered to markup is not clicked: the button, its name and the
-  // command it sends are checked, and the tab it opens is Settings' test
+  // @upstream-differs the cloud opens the Analysis Server tab, as upstream's own click does since
+  // that tab came (its test still names Settings); a page rendered to markup is not clicked: the
+  // button, its name and the command it sends are checked here, what opens in
+  // `analysisServerView.test.tsx`
   it("is a button, drawn while a server is chosen and gone in a browser", () => {
     try {
       expect(cloudButton()).toBeUndefined();
@@ -111,7 +114,7 @@ describe("the analysis server's cloud", () => {
       const label = button?.match(/aria-label="([^"]*)"/)?.[1];
       expect(label).toBe("The analysis server&#x27;s heartbeat is late: http://127.0.0.1:8765");
       expect(button).toContain(`title="${label}"`);
-      expect(TOOLBAR_COMMANDS).toContain("codeAnalysisSettings");
+      expect(TOOLBAR_COMMANDS).toContain("analysisServer");
 
       codeAnalysisStore.update((now) => ({
         ...now,
@@ -120,6 +123,33 @@ describe("the analysis server's cloud", () => {
       expect(cloudButton()).toBeUndefined();
     } finally {
       stopFollowingCodeAnalysis();
+    }
+  });
+});
+
+describe("Window ▸ Analysis Server", () => {
+  // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+  // @upstream-differs the shell's alone: a browser reads no server
+  it("stands in the shell's menu and opens the tab, and is not in a browser's", () => {
+    const asked: string[] = [];
+    try {
+      installDesktopOwnWindowsForTesting({
+        open: (kind: string) => asked.push(kind),
+        onShow: () => () => undefined,
+        close: () => undefined,
+      } as never);
+      const [item, ...more] = analysisServerItem();
+      expect(more).toEqual([]);
+      expect(item).toMatchObject({
+        label: "Analysis Server",
+        command: "menu.window.analysis-server",
+      });
+      (item as { onSelect: () => void }).onSelect();
+      expect(asked).toEqual(["analysisServer"]);
+      installDesktopOwnWindowsForTesting(null);
+      expect(analysisServerItem()).toEqual([]);
+    } finally {
+      installDesktopOwnWindowsForTesting();
     }
   });
 });

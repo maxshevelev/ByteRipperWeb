@@ -259,9 +259,11 @@ describe("Settings ▸ Code Analysis", () => {
     expect(html).not.toContain("settings-code-analysis");
   });
 
-  // The tab opener names opens on it: the cloud's click lands where the server is chosen.
+  // The tab opener names opens on it: **Settings…** of the Analysis Server tab lands
+  // where the server is chosen.
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudOpensTheCodeAnalysisSettings
-  // @upstream-differs the window opened on the tab; the click's half is the toolbar's test
+  // @upstream-differs the window opened on the tab: the cloud opens the Analysis Server tab since that tab
+  // came, and its **Settings…** opens this; the click's half is the toolbar's test
   it("opens on the Code Analysis tab when asked for it, in the shell", () => {
     shellSays({ kind: "connected", store: "s1" });
     const html = renderToStaticMarkup(

@@ -95,6 +95,7 @@ export const MenuCommandID = {
   agent: "menu.window.agent",
   notes: "menu.window.notes",
   cpuidLookup: "menu.window.cpuid-lookup",
+  analysisServer: "menu.window.analysis-server",
 
   // Help
   helpBook: "menu.help.book",

@@ -2573,3 +2573,26 @@
 
 /* M14 10l (G143), the web's own words (web-only): upstream's first step, "in a terminal" for its "in Terminal", the shell running on Windows and Linux too. */
 "1. Start Claude Code in a terminal:" = "1. Claude Code in einem Terminal starten:";
+
+/* M14 11a (G145): the Analysis Server tab (AnalysisServerViewController, desktop shell); copied word for word from upstream. */
+"Analysis Server" = "Analyseserver";
+"Catalogue" = "Katalog";
+"Opens Settings ▸ Code Analysis, where the server and its token are set" = "Öffnet Einstellungen ▸ Codeanalyse, wo der Server und sein Token eingerichtet werden";
+"Set an analysis server in Settings ▸ Code Analysis to see its catalogue." = "Richten Sie unter Einstellungen ▸ Codeanalyse einen Analyseserver ein, um seinen Katalog zu sehen.";
+"Reading the catalogue…" = "Katalog wird gelesen…";
+"The analysis server keeps a newer catalogue than this version of ByteRipper reads. Update ByteRipper to see it." = "Der Analyseserver führt seinen Katalog in einer neueren Version, die diese Version von ByteRipper nicht lesen kann. Aktualisieren Sie ByteRipper, um ihn zu sehen.";
+"The analysis server keeps an older catalogue than this version of ByteRipper reads. Update the server to see it." = "Der Analyseserver führt seinen Katalog in einer älteren Version, die diese Version von ByteRipper nicht lesen kann. Aktualisieren Sie den Server, um ihn zu sehen.";
+"This analysis server keeps no catalogue: it is older than this version of ByteRipper. Update the server to see it." = "Dieser Analyseserver führt keinen Katalog: Er ist älter als diese Version von ByteRipper. Aktualisieren Sie den Server, um ihn zu sehen.";
+"This firmware is no longer in the catalogue." = "Dieses Firmware-Image ist nicht mehr im Katalog.";
+"The catalogue could not be read: %1$@" = "Der Katalog konnte nicht gelesen werden: %1$@";
+"Reading the modules…" = "Module werden gelesen…";
+"EC %1$@" = "EC %1$@";
+"BIOS dump" = "BIOS-Dump";
+"EC dump" = "EC-Dump";
+"Not identified" = "Nicht erkannt";
+"Modules: %1$@ fully reviewed, %2$@ partly reviewed, %3$@ with Ghidra's analysis only" = "Module: %1$@ vollständig analysiert, %2$@ teilweise analysiert, %3$@ nur mit der Analyse von Ghidra";
+"Chip: %1$@" = "Chip: %1$@";
+"Published modules not yet tied to a board" = "Veröffentlichte Module, die noch keiner Platine zugeordnet sind";
+
+/* M14 11a (G145), the web's own words (web-only): upstream's sentence, "this PC" for its "this Mac". */
+"No analysis server is set: the analyses are kept on this PC." = "Kein Analyseserver eingerichtet: Die Analysen liegen auf diesem PC.";

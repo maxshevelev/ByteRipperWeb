@@ -14,6 +14,11 @@ import { startHelpWindow } from "@/state/helpStore";
 import { languageStore } from "@/state/settingsStore";
 import { useStore } from "@/state/useStore";
 import { AgentWindow } from "@/ui/agent/AgentWindow";
+import { AnalysisServerView } from "@/ui/analysisServer/AnalysisServerView";
+import {
+  analysisServerController,
+  startAnalysisServerWindow,
+} from "@/ui/analysisServer/analysisServerController";
 import { CpuidLookupPanel } from "@/ui/cpuidLookup/CpuidLookupPanel";
 import { HelpPanel } from "@/ui/help/HelpPanel";
 import { NoteFormDialog } from "@/ui/notes/NoteFormDialog";
@@ -53,6 +58,7 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
       return startNotesWindow(windowLaunch()?.show);
     }
     if (kind === "cpuid") return startCpuidLookupWindow();
+    if (kind === "analysisServer") return startAnalysisServerWindow();
     if (kind === "agent") void agentService.loadRelay();
     return undefined;
   }, [kind]);
@@ -66,13 +72,15 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
           ? L("Annotations")
           : kind === "cpuid"
             ? L("Intel CPUID Lookup")
-            : // The Agent tab's title says the connections (upstream's `tabTitle`).
-              agentTabTitle({
-                available: agentService.isAvailable,
-                failure: agent.failure,
-                running: agent.running,
-                connections: agent.connections,
-              });
+            : kind === "analysisServer"
+              ? L("Analysis Server")
+              : // The Agent tab's title says the connections (upstream's `tabTitle`).
+                agentTabTitle({
+                  available: agentService.isAvailable,
+                  failure: agent.failure,
+                  running: agent.running,
+                  connections: agent.connections,
+                });
   }, [kind, language, agent.failure, agent.running, agent.connections]);
 
   // ⌘W / Ctrl+W closes the window, as File ▸ Close Window does a window of the workspace: the menu
@@ -94,17 +102,25 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
       {/* A tab beside the dumps (upstream's, 2026-12-09): the window's toolbar shows the dumps'
           items while it is the tab in front, what acts on a dump disabled. */}
       {tab && kind !== "help" ? (
-        <AppTabToolbar
-          kind={kind}
-          onSettings={() => setSettings("general")}
-          onCodeAnalysisSettings={() => setSettings("codeAnalysis")}
-        />
+        <AppTabToolbar kind={kind} onSettings={() => setSettings("general")} />
       ) : null}
       {kind === "agent" ? <AgentWindow inTab onSettings={() => setSettings("agent")} /> : null}
       {kind === "cpuid" ? (
         <>
           <CpuidLookupPanel />
           {/* The table's right-click menu: Look Up CPUID, the three copies. */}
+          <ContextMenuHost />
+        </>
+      ) : null}
+      {kind === "analysisServer" ? (
+        <>
+          <AnalysisServerView
+            controller={analysisServerController()}
+            // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showCodeAnalysisSettings
+            // @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.showCodeAnalysis
+            onSettings={() => setSettings("codeAnalysis")}
+          />
+          {/* The tree's right-click menu: Copy Name. */}
           <ContextMenuHost />
         </>
       ) : null}

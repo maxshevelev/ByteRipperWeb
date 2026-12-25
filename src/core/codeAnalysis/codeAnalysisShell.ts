@@ -1,6 +1,12 @@
 import type { AgentContent } from "@/core/agent/agentContent";
 import type { AgentTool } from "@/core/agent/agentTool";
 import { agentIndexWords, RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
+import {
+  CatalogClient,
+  type CatalogModule,
+  CatalogOtherVersion,
+  type CatalogOverview,
+} from "@/core/codeAnalysis/catalogClient";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
   type CodeAnalysisClock,
@@ -30,7 +36,7 @@ import {
 } from "@/core/codeAnalysis/ghidraNodeOpen";
 import { GhidraTools } from "@/core/codeAnalysis/ghidraTools";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
-import { type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
+import { DecodingError, type Encoded, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import {
   AnalysisManifest,
@@ -279,8 +285,44 @@ export type CodeAnalysisRequest =
    * question for `cancel`.
    */
   | { readonly op: "reviewAgents"; readonly call?: string }
+  /**
+   * The server's catalogue, for the Analysis Server tab: the boards with their firmware and
+   * counts (`overview`), the published modules no board holds (`unknown`), or the modules of the
+   * firmware `id` names. Every page of it is read here; the page is told the rows, or why there
+   * are none (`CatalogRead`), and never the server's token. `call` names the question for
+   * `cancel`.
+   */
+  | {
+      readonly op: "catalog";
+      readonly ask: "overview" | "unknown" | "firmware";
+      readonly id?: string;
+      readonly call?: string;
+    }
   /** Ends the page's question named `call`, if it still waits. */
   | { readonly op: "cancel"; readonly call: string };
+
+/**
+ * Why the catalogue could not be read, for the page to word in its language.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.failure
+ * @upstream-differs the error's kind crosses to the page, which holds the words
+ */
+export type CatalogFailure =
+  /** The server's catalogue is of another version than this build reads. */
+  | { readonly kind: "otherVersion"; readonly serverIsNewer: boolean }
+  /** No route at all: a server from before the catalogue. */
+  | { readonly kind: "noCatalogue" }
+  /** The firmware asked about is no longer there. */
+  | { readonly kind: "gone" }
+  | { readonly kind: "other"; readonly message: string };
+
+/** How a question about the catalogue was answered. @web-only */
+export type CatalogRead<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly failure: CatalogFailure };
+
+/** The longest id of a firmware a page may ask about: far past what a server gives one. */
+const LONGEST_CATALOG_ID = 1024;
 
 /** Why a change of the settings was not taken. @web-only */
 export type CodeAnalysisSettingsRefusal =
@@ -706,6 +748,70 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
   const waiting = new Map<string, CallSignal>();
   const waitingKey = (caller: string, call: string): string => `${caller}\u0000${call}`;
 
+  /**
+   * `work` under a signal that `cancel` with the question's name `call` sets, as does the page
+   * going; asked again under one name, the question before is ended.
+   */
+  const whileWaiting = async <T>(
+    caller: string | undefined,
+    call: unknown,
+    work: (signal: CallSignal) => Promise<T>
+  ): Promise<T> => {
+    if (call !== undefined && typeof call !== "string") throw new RequestRefused("Not a call.");
+    const signal = new CallSignal();
+    const key = caller === undefined || call === undefined ? undefined : waitingKey(caller, call);
+    if (key !== undefined) {
+      waiting.get(key)?.cancel();
+      waiting.set(key, signal);
+    }
+    try {
+      return await work(signal);
+    } finally {
+      if (key !== undefined && waiting.get(key) === signal) waiting.delete(key);
+    }
+  };
+
+  /**
+   * One read of the server's catalogue, its failure told by kind. A question ended by its page
+   * says nothing: it is refused, as any other is.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.client
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.failure
+   * @upstream-differs the server is asked by the main process, which alone holds the token
+   */
+  const readCatalogue = async <T>(
+    read: (client: CatalogClient) => Promise<T>,
+    signal: CallSignal
+  ): Promise<CatalogRead<T>> => {
+    const client = new CatalogClient(
+      (arguments_) => ghidra.catalog(arguments_, signal),
+      (error) => error instanceof GhidraHostError && error.code === "stale_page"
+    );
+    try {
+      return { ok: true, value: await read(client) };
+    } catch (error) {
+      if (error instanceof GhidraCallCancelled || signal.aborted) throw error;
+      return { ok: false, failure: catalogFailure(error) };
+    }
+  };
+
+  const catalogFailure = (error: unknown): CatalogFailure => {
+    if (error instanceof CatalogOtherVersion) {
+      return { kind: "otherVersion", serverIsNewer: error.serverIsNewer };
+    }
+    if (error instanceof GhidraHostError && error.status === 404) {
+      if (error.code === undefined) return { kind: "noCatalogue" };
+      if (error.code === "no_firmware" || error.code === "no_board_node") return { kind: "gone" };
+    }
+    // An answer that is no catalogue is told as the reader found it: a place in the JSON.
+    // What is not JSON at all is told in fixed words, and not logged: the engine's words quote a
+    // piece of the answer, and a piece of the token would not be cut from it.
+    if (error instanceof SyntaxError) return { kind: "other", message: "the answer is not JSON" };
+    const told = error instanceof DecodingError ? error.message : codeAnalysisPublicError(error);
+    if (told !== errorText(error)) log(`the catalogue could not be read: ${errorText(error)}`);
+    return { kind: "other", message: location.redact(told) };
+  };
+
   location.subscribe({
     // The review kit is fetched afresh at the next question: what the server said before was
     // said to the address or the token of before.
@@ -1088,43 +1194,27 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         // `code_query`'s `live` (G143, 10e): asked of the server's Ghidra, the page told only the
         // answer — never the server's address or its token.
         const module = digestOf(given.module);
-        if (given.call !== undefined && typeof given.call !== "string") {
-          throw new RequestRefused("Not a call.");
-        }
-        const signal = new CallSignal();
-        const key =
-          caller === undefined || given.call === undefined
-            ? undefined
-            : waitingKey(caller, given.call);
-        if (key !== undefined) {
-          waiting.get(key)?.cancel();
-          waiting.set(key, signal);
-        }
-        try {
+        return whileWaiting(caller, given.call, async (signal) => {
           const live = await ghidra.ownerHasUnpublishedWrites(module, signal);
           return live === undefined ? null : live;
-        } finally {
-          if (key !== undefined && waiting.get(key) === signal) waiting.delete(key);
-        }
+        });
       }
-      case "reviewAgents": {
-        if (given.call !== undefined && typeof given.call !== "string") {
-          throw new RequestRefused("Not a call.");
+      case "reviewAgents":
+        return whileWaiting(caller, given.call, reviewAgentsShown);
+      case "catalog": {
+        const { ask, id } = given;
+        if (ask !== "overview" && ask !== "unknown" && ask !== "firmware") {
+          throw new RequestRefused("Not a question about the catalogue.");
         }
-        const signal = new CallSignal();
-        const key =
-          caller === undefined || given.call === undefined
-            ? undefined
-            : waitingKey(caller, given.call);
-        if (key !== undefined) {
-          waiting.get(key)?.cancel();
-          waiting.set(key, signal);
+        if (ask === "firmware" && (typeof id !== "string" || id.length > LONGEST_CATALOG_ID)) {
+          throw new RequestRefused("Not a firmware of the catalogue.");
         }
-        try {
-          return await reviewAgentsShown(signal);
-        } finally {
-          if (key !== undefined && waiting.get(key) === signal) waiting.delete(key);
-        }
+        return whileWaiting(caller, given.call, (signal) =>
+          readCatalogue<CatalogOverview | readonly CatalogModule[]>((client) => {
+            if (ask === "overview") return client.overview();
+            return ask === "unknown" ? client.unknownModules() : client.modules(id as string);
+          }, signal)
+        );
       }
       case "cancel": {
         if (typeof given.call !== "string") throw new RequestRefused("Not a call.");

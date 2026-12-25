@@ -8386,6 +8386,70 @@ body[data-pulling-panel] * {
 }
 
 /* ---------------------------------------------------------------------------
+   The Analysis Server tab (AnalysisServerView, upstream AnalysisServerViewController): the
+   connection's line over a rule, and the catalogue in the code navigator's list, 380 wide. The
+   words follow the zoom, as the lists do.
+   --------------------------------------------------------------------------- */
+
+.analysis-server {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: var(--window-background);
+  color: var(--text);
+}
+
+.own-window > .analysis-server {
+  grid-row: 1;
+}
+
+.analysis-server-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.analysis-server-state {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--code-body-size, 13px);
+  overflow-wrap: anywhere;
+}
+
+.analysis-server-body {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}
+
+.analysis-server-split {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.analysis-server-split[data-hidden] {
+  visibility: hidden;
+}
+
+.analysis-server-message {
+  grid-area: 1 / 1;
+  place-self: center;
+  max-width: calc(100% - 80px);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--code-body-size, 13px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------------------
    The Code panel's pane (CodePane, upstream CodePaneView): the Functions list
    at the left, the code over the module's bytes at the right.
    --------------------------------------------------------------------------- */
@@ -8440,6 +8504,16 @@ body[data-pulling-panel] * {
      of the window has it, as an inset table's is. */
   --nav-selection: var(--selection-unemphasized);
   --nav-selection-ink: var(--text);
+}
+
+/* The navigator's list with nothing over or under it, and the marks it draws. */
+.code-navigator.catalog-tree {
+  grid-template-rows: minmax(0, 1fr);
+  --nav-color-blue: var(--nav-mark-blue);
+  --nav-color-brown: var(--nav-mark-brown);
+  --nav-color-gray: var(--nav-mark-gray);
+  /* A printed circuit board's solder mask: one colour in light and dark, as the board is. */
+  --nav-color-solderMask: rgb(13 92 51);
 }
 
 .code-navigator :is(.code-nav-table, .code-nav-tree-scroll):focus-within {
@@ -8747,6 +8821,7 @@ body[data-pulling-panel] * {
   line-height: 1;
 }
 
+.catalog-tree .code-mark > svg,
 .code-pane .code-mark > svg {
   width: calc(var(--code-nav-mark, 15px) * 2 / 3);
   height: calc(var(--code-nav-mark, 15px) * 2 / 3);
@@ -8757,6 +8832,7 @@ body[data-pulling-panel] * {
   stroke-linejoin: round;
 }
 
+.catalog-tree .code-mark[data-glyph="bareSymbol"] > svg,
 .code-pane .code-mark[data-glyph="bareSymbol"] > svg {
   width: var(--code-nav-mark, 15px);
   height: var(--code-nav-mark, 15px);
