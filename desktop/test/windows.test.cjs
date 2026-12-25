@@ -1984,16 +1984,45 @@ test("the app's own windows are not the workspace's", () => {
 
 test("an own window opens where it stood when it was closed", () => {
   const { made, windows, framesWritten } = harness({
-    ownFrames: { notes: { x: 300, y: 200, width: 700, height: 600 } },
+    ownFrames: { help: { x: 300, y: 200, width: 700, height: 600 } },
   });
-  windows.openOwn("notes");
+  windows.openOwn("help");
   assert.deepEqual(made[0].bounds, { x: 300, y: 200, width: 700, height: 600 });
   made[0].bounds = { x: 320, y: 220, width: 700, height: 600 };
   made[0].close();
-  assert.deepEqual(framesWritten.at(-1), { notes: { x: 320, y: 220, width: 700, height: 600 } });
-  windows.openOwn("notes");
+  assert.deepEqual(framesWritten.at(-1), { help: { x: 320, y: 220, width: 700, height: 600 } });
+  windows.openOwn("help");
   assert.equal(made.length, 2, "made again once closed");
 });
+
+// Asked for while no window of the workspace is open, an app tab joins the app tab open, or else
+// stands alone in a window of its own, where it stood (G130).
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.appTabAnchor
+for (const kind of ["notes", "agent", "cpuid", "analysisServer"]) {
+  test(`with no window of the workspace, ${kind} joins the app tab there is`, () => {
+    const { made, windows } = harness({
+      ownFrames: { [kind]: { x: 300, y: 200, width: 700, height: 600 } },
+    });
+    const other = kind === "notes" ? "agent" : "notes";
+    windows.openOwn(other);
+    assert.deepEqual([made[0].launch.own, made[0].launch.tab], [other, true], "a tab alone");
+    assert.notEqual(made[0].frame, undefined);
+    windows.openOwn(kind);
+    assert.equal(made[1].frame, made[0].frame, "beside it, in its window");
+    assert.deepEqual([made[1].launch.own, made[1].launch.tab], [kind, true]);
+    // Alone, it stands where it stood.
+    made[0].close();
+    made[1].close();
+    windows.openOwn(kind);
+    assert.deepEqual(made[2].bounds, { x: 300, y: 200, width: 700, height: 600 });
+    assert.notEqual(made[2].frame, made[0].frame, "a window of its own");
+    assert.deepEqual(
+      windows.structure().windows.map((one) => one.own),
+      [kind],
+      "kept with the workspace as a tab"
+    );
+  });
+}
 
 test("closing the last window of the workspace quits, taking the app's own windows with it", async () => {
   const { app, made, windows } = harness();

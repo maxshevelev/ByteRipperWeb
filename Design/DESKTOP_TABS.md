@@ -195,7 +195,10 @@ driven through what the phase changed.
   `NotesWindowController` is: one for the app, opened in the window of the tab it was asked
   from or raised where it is, closed as a tab; its picture before its name on the
   strip, and a toolbar in the dumps' place (Back and Forward, the help, the Agent
-  button), which T8 makes data like the dumps'. The rest is G130.
+  button), which T8 makes data like the dumps'. Asked for with no window of the workspace
+  open, an app tab — the Annotations, the Agent, Intel CPUID Lookup, the Analysis Server — joins
+  the app tab open, or else stands alone in a window of its own, where it last stood, which the
+  next one joins (upstream's `AppDelegate.appTabAnchor`; G130, closed 2026-12-25).
 - **A tab springs forward under a drag** (the owner's request, 2026-12-09): a pane,
   a part's pill or files held over another tab of the strip for 0.7 s bring that
   tab forward, and the drag goes on into its page, onto its drop zones. The page

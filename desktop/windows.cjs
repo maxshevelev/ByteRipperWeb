@@ -609,7 +609,8 @@ function register({
    * Answers the window. The annotations, the agent and the CPUID lookup are tabs (`OWN_TABS`),
    * one of each, which join the window they are asked from — `asker`, the tab the command came
    * from, an app tab included, or else the one in front — moved there from wherever they stand,
-   * as upstream's `show(tabbedWith:)` does; with no window of the workspace, a window of its own.
+   * as upstream's `show(tabbedWith:)` does; with no window of the workspace, the app tab open, or
+   * else a tab standing alone in a window of its own (`appTabAlone`).
    *
    * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.show
    */
@@ -619,7 +620,7 @@ function register({
       ? undefined
       : asker !== undefined && !asker.isDestroyed() && asker.frame !== undefined
         ? asker
-        : front();
+        : (front() ?? appTabAlone());
     let there = own.get(kind);
     // Asked for from another window, the tab moves into it: from another window's tabs, or from a
     // window of its own, which is made again as a tab there (upstream's a6665420).
@@ -664,6 +665,14 @@ function register({
             kept,
             screen.getAllDisplays().map((display) => display.workArea)
           );
+    // No tab to stand beside: a tab standing alone, in a window of its own that the next app tab
+    // asked for joins, as upstream's tabbable window (G130).
+    if (OWN_TABS.includes(kind) && beside === undefined) {
+      const tab = createOwn(kind, bounds ?? ownSizeOf(kind), message, shown, undefined, true);
+      keepOwnTab(kind, tab);
+      tab.focus?.();
+      return tab;
+    }
     const window = createOwn(kind, bounds, message, shown);
     own.set(kind, window);
     window.on("focus", () => {
@@ -679,6 +688,19 @@ function register({
     window.on("closed", () => {
       if (own.get(kind) === window) own.delete(kind);
     });
+  }
+
+  /**
+   * With no window of the workspace open, the app tab an app tab asked for joins: the first of the
+   * app's tabs open, in upstream's order of them — the Analysis Server's among them.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.appTabAnchor
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openAppTabWindows
+   */
+  function appTabAlone() {
+    return OWN_TABS.map((kind) => own.get(kind)).find(
+      (tab) => tab !== undefined && !tab.isDestroyed() && tab.frame !== undefined
+    );
   }
 
   /** Which of the app's own kinds `window` is, or nothing for a window of the workspace. */
