@@ -62,6 +62,12 @@ export class GhidraHostError extends Error {
    * @web-only upstream's calls end with Swift's task cancellation
    */
   readonly stopped: boolean;
+  /**
+   * A stopped call that never went out (`stopped`): nothing of it reached the server.
+   *
+   * @web-only
+   */
+  readonly notSent: boolean;
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.init */
   constructor(
@@ -72,6 +78,7 @@ export class GhidraHostError extends Error {
       readonly rights?: readonly string[];
       readonly code?: string | undefined;
       readonly stopped?: boolean;
+      readonly notSent?: boolean;
     } = {}
   ) {
     super(message);
@@ -81,6 +88,7 @@ export class GhidraHostError extends Error {
     this.rights = options.rights ?? [];
     this.code = options.code;
     this.stopped = options.stopped ?? false;
+    this.notSent = options.notSent ?? false;
   }
 }
 
@@ -207,6 +215,7 @@ function stoppedBeforeSending(reason: unknown, changes: boolean): unknown {
   const words = reason.message.endsWith(".") ? reason.message : `${reason.message}.`;
   return new GhidraHostError("owner", changes ? `${words} ${NOT_SENT}` : reason.message, {
     stopped: true,
+    notSent: true,
   });
 }
 

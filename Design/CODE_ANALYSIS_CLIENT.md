@@ -504,7 +504,7 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     it is not known. The server's refusal is kept up to 64 KiB of its words
     (`REFUSAL_BYTES`), the token taken out first, cut at a whole character with
     a note of how long it was.
-- [ ] **10h** — `GhidraTools`: the writes. A new member of a held enum by
+- [x] **10h** — `GhidraTools`: the writes. A new member of a held enum by
   `ghidra_equate` is refused with `taken_type` (`7902a310`): the server's
   refusal, passed through. At `28f560a1`: `ghidra_type`'s `came_along`, and a
   type of another board, or made of one, refused as `other_board` with its board
@@ -513,6 +513,24 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   modules of one board, a copy an earlier carry wrote giving way and one changed
   since a conflict, and leaves another board's shared type behind as
   `other_board` (`a8dd976b`, `ff2051dd`).
+  Done 2026-12-25: upstream's `writeTools` whole — the generated writes and
+  `ghidra_rename_variable`, `ghidra_comment`, `ghidra_set_interfaces`,
+  `ghidra_group`, `ghidra_set_record` — listed word for word as the golden has
+  them (`ghidra_sibling_transfer` and `ghidra_type` refreshed from the source at
+  `28f560a1`). Every Ghidra tool's arguments are held to its schema before it
+  runs, as upstream's `AgentTool` holds them: a key an item does not take or
+  lacks refuses the whole call, nothing sent. Besides its arguments a write
+  sends `by: "agent"` (`ghidra_rename`, `ghidra_label`,
+  `ghidra_function_create`, `ghidra_signature`, `ghidra_code_mode`), the
+  function in each of `ghidra_rename_variable`'s items, and an object or list
+  sent as its JSON text as the value it spells (`ghidra_set_record`,
+  `ghidra_sibling_transfer`'s `pairs`); `ghidra_equate` with `dry_run` asks
+  the preview and takes no lease. An integer past ±(2^53 − 1) among a Ghidra
+  tool's arguments is refused before anything is sent, named by its place
+  (`GhidraTools.refuseInexactIntegers`): the service reads arguments as
+  JavaScript numbers; the same number in a field the tool takes as JSON text
+  goes whole. A key repeated in such a text keeps its last value here, its
+  first upstream.
 - [ ] **10i** — `GhidraTools`: library, issues, tickets, type proposals, GUIDs,
   the catalogue (`code_catalog`, `code_catalog_link`). A new entry names what it
   calls by what it is, an address taken counting as a call (`a5ec14ab`): the

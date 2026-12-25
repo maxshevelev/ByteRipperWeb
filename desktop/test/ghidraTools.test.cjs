@@ -589,3 +589,126 @@ test("a publish whose client goes is broken off and not sent again", {
     await server.close();
   }
 });
+
+test("the writes go as upstream's do: done, done in part, refused by the lease, lost, answer lost", {
+  timeout: 30_000,
+}, async () => {
+  const identity = `"module":"${MODULE}","project":"p","program":"M.efi","language":"x86:LE:64:default","image_base":"0x0"`;
+  const OTHER = "cd".repeat(32);
+  const LOST = "ef".repeat(32);
+  const GONE = "01".repeat(32);
+  const bodies = [];
+  const server = await localServer(async (request, response) => {
+    const body = await bodyOf(request);
+    bodies.push([request.method, request.url, body]);
+    const url = request.url;
+    if (url === `/ghidra/v1/modules/${MODULE}/write/rename/function`) {
+      return reply(response, 200, `{${identity},"matched":"entry","name":"ReadЖ"}`);
+    }
+    if (url === `/ghidra/v1/modules/${MODULE}/write/rename/variables`) {
+      return reply(
+        response,
+        200,
+        `{${identity},"results":[{${identity},"storage":"EAX:4","applied":true},` +
+          '{"storage":"ECX:4","applied":false,"error":"the name is taken","holder":{"kind":"local","storage":"EDX:4"}}]}'
+      );
+    }
+    if (url === `/ghidra/v1/modules/${OTHER}/write/set/comment`) {
+      return reply(
+        response,
+        409,
+        '{"error":"the module is in work by token other since 2026-12-24T10:00:00Z: only its holder writes and publishes. Reading needs no lease; an administrator can close the lease. Its last revision is 4, of 2026-12-20T09:00:00Z."}'
+      );
+    }
+    if (url === `/ghidra/v1/modules/${LOST}/write/set/data`) {
+      return reply(
+        response,
+        409,
+        '{"error":"2 write(s) of this module were lost: the Ghidra that held it ended before it had saved them (2026-12-25T08:00:00Z). Places: 0x10 (rename/function); 0x20 (set/comment). What you have read of them is newer than the program, so nothing was done. Take the module again (`ghidra_take`): it answers every lost write. The session that holds the lease does this, not its subagent; then read those places and write them again","code":"writes_lost"}'
+      );
+    }
+    if (url === `/ghidra/v1/modules/${GONE}/write/set/comment`) {
+      request.socket.destroy();
+      return undefined;
+    }
+    return reply(response, 404, '{"error":"no such route"}');
+  });
+  const { invoke, connect, close } = shell();
+  const agentClient = client();
+  const said = async (id, name, args) => {
+    agentClient.call(id, name, args);
+    const { result } = await agentClient.answer(id);
+    return [result.isError === true, result.content[0].text];
+  };
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    assert.deepEqual(
+      await said(1, "ghidra_rename", {
+        module: MODULE,
+        address: "0x10",
+        name: 'ReadЖ"\n\u2028',
+        group: "Flash",
+      }),
+      [false, '{"matched":"entry","name":"ReadЖ"}']
+    );
+    assert.deepEqual(
+      await said(2, "ghidra_rename_variable", {
+        module: MODULE,
+        function: "0x10",
+        items: [
+          { storage: "EAX:4", name: "A" },
+          { storage: "ECX:4", name: "B" },
+        ],
+      }),
+      [
+        false,
+        '{"results":[{"applied":true,"storage":"EAX:4"},{"applied":false,"error":"the name is taken","holder":{"kind":"local","storage":"EDX:4"},"storage":"ECX:4"}]}',
+      ]
+    );
+    assert.deepEqual(
+      await said(3, "ghidra_comment", { module: OTHER, address: "0x10", text: "x" }),
+      [
+        true,
+        "the module is in work by token other since 2026-12-24T10:00:00Z: only its holder writes and publishes. Reading needs no lease; an administrator can close the lease. Its last revision is 4, of 2026-12-20T09:00:00Z.",
+      ]
+    );
+    assert.deepEqual(
+      await said(4, "ghidra_set_data", { module: LOST, address: "0x10", name: "A" }),
+      [
+        true,
+        "`writes_lost`: 2 write(s) of this module were lost: the Ghidra that held it ended before it had saved them (2026-12-25T08:00:00Z). Places: 0x10 (rename/function); 0x20 (set/comment). What you have read of them is newer than the program, so nothing was done. Take the module again (`ghidra_take`): it answers every lost write. The session that holds the lease does this, not its subagent; then read those places and write them again",
+      ]
+    );
+    const [refused, words] = await said(5, "ghidra_comment", {
+      module: GONE,
+      address: "0x10",
+      text: "x",
+    });
+    assert.equal(refused, true);
+    assert.match(
+      words,
+      /^the analysis server cannot be reached: .+ Whether the server carried the call out is not known: read what it holds before calling it again\.$/
+    );
+    // Each write went once, its body as upstream builds it.
+    assert.deepEqual(bodies, [
+      [
+        "POST",
+        `/ghidra/v1/modules/${MODULE}/write/rename/function`,
+        '{"address":"0x10","by":"agent","group":"Flash","name":"ReadЖ\\"\\n\u2028"}',
+      ],
+      [
+        "POST",
+        `/ghidra/v1/modules/${MODULE}/write/rename/variables`,
+        '{"items":[{"function":"0x10","name":"A","storage":"EAX:4"},{"function":"0x10","name":"B","storage":"ECX:4"}]}',
+      ],
+      ["POST", `/ghidra/v1/modules/${OTHER}/write/set/comment`, '{"address":"0x10","text":"x"}'],
+      ["POST", `/ghidra/v1/modules/${LOST}/write/set/data`, '{"address":"0x10","name":"A"}'],
+      ["POST", `/ghidra/v1/modules/${GONE}/write/set/comment`, '{"address":"0x10","text":"x"}'],
+    ]);
+  } finally {
+    await agentClient.end();
+    await close();
+    await server.close();
+  }
+});

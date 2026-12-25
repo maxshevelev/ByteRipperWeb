@@ -6,10 +6,11 @@ import {
   type AgentToolAnnotations,
   AgentToolError,
   type CancelSignal,
+  agentTool as checkedTool,
   EDIT,
   READ_ONLY,
 } from "@/core/agent/agentTool";
-import { type Json, utf8Length } from "@/core/agent/json";
+import { isObject, type Json, utf8Length } from "@/core/agent/json";
 import {
   type GhidraBackend,
   GhidraCallCancelled,
@@ -18,7 +19,11 @@ import {
 import { JSONNumber, readJSON } from "@/core/codeAnalysis/json";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
 import type { StoreSignal } from "@/core/codeAnalysis/remoteStore";
-import { characters, prefixCharacters } from "@/core/codeAnalysis/swiftStrings";
+import {
+  characters,
+  prefixCharacters,
+  trimWhitespacesAndNewlines,
+} from "@/core/codeAnalysis/swiftStrings";
 import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 
 /**
@@ -137,6 +142,17 @@ function parsed(data: Uint8Array): GhidraValue | undefined {
 }
 
 /**
+ * A text read as the JSON it spells, its numbers whole; undefined when it spells none. Upstream's
+ * `JSONDecoder().decode(JSONValue.self, …)`, as `ghidra_set_record` and `ghidra_sibling_transfer`
+ * read an object a client sent as its JSON text. A key an object repeats keeps its last value
+ * here (`JSON.parse`) and its first in Swift's: left so, since `readJSON` is every reader's and
+ * `JSON.parse` tells no repeated key.
+ */
+function jsonOfText(text: string): GhidraValue | undefined {
+  return parsed(encodeUtf8(text));
+}
+
+/**
  * The call's signal as the backend takes it: a withdrawn call breaks its request off.
  *
  * @web-only upstream's calls end with Swift's task cancellation
@@ -155,20 +171,23 @@ function storeSignal(signal: CancelSignal): StoreSignal | undefined {
 const LIBRARY_SETTLE = "library_settle";
 
 /**
- * What `ghidra_create` says it carried out when a stop ends it after the registry's apply.
+ * What `ghidra_create` says it carried out when a stop ends it after the registry's apply: what
+ * came after was not done when the request it stopped never went out, and may not have been when
+ * it may have.
  *
  * @web-only upstream's calls are not stopped by a change of the setting
  */
-const APPLIED_BEFORE_THE_END =
-  "The module was opened and the library registry's matches were applied to it before the call ended; what came after was not done:";
+const APPLIED_BEFORE_THE_END = (notSent: boolean): string =>
+  `The module was opened and the library registry's matches were applied to it before the call ended; what came after ${notSent ? "was not done" : "may not have been done"}:`;
 
 /**
- * What `ghidra_take` says it carried out when a stop ends it after the lease.
+ * What `ghidra_take` says it carried out when a stop ends it after the lease: the reviewer was not
+ * named when the board's request never went out, and may not have been when it may have.
  *
  * @web-only upstream's calls are not stopped by a change of the setting
  */
-const TAKEN_BEFORE_THE_END =
-  "The module was taken into work before the call ended, and its reviewer was not named on the review board:";
+const TAKEN_BEFORE_THE_END = (notSent: boolean): string =>
+  `The module was taken into work before the call ended, and its reviewer ${notSent ? "was not named" : "may not have been named"} on the review board:`;
 
 /** A value as Swift's `as? Int` reads a number of `JSONSerialization`: one that is whole. */
 function integerValue(value: GhidraValue | undefined): number | undefined {
@@ -198,6 +217,7 @@ export const GhidraTools = {
         GhidraTools.modulesTool(on),
         GhidraTools.openTool(on),
         ...GhidraTools.readTools(on),
+        ...GhidraTools.writeTools(on),
         GhidraTools.publishTool(on),
         GhidraTools.takeTool(on),
         GhidraTools.doneTool(on),
@@ -249,21 +269,71 @@ export const GhidraTools = {
   },
 
   /**
-   * `tool` as the service runs it: its answer as text.
+   * `tool` as the service runs it: its answer as text, and its arguments held to its schema before
+   * it runs (`agentTool`), as upstream's `AgentTool` holds every tool — a key an item does not
+   * take, or one it lacks, is refused with nothing sent.
    *
    * @web-only the service's code knows nothing of `JSONNumber` (`GhidraAnswer`)
    */
   agentTool(tool: GhidraTool): AgentTool {
-    return {
+    return checkedTool({
       ...tool,
       run: async (call): Promise<AgentAnswer> => {
+        GhidraTools.refuseInexactIntegers(tool.name, call.arguments.values);
         const answer = await tool.run(call);
         return {
           kind: "text",
           text: answer.kind === "json" ? encodedGhidraValue(answer.value) : answer.text,
         };
       },
+    });
+  },
+
+  /**
+   * Throws, before anything is sent, when an argument holds an integer this app cannot carry
+   * exactly: the service reads a call's arguments as JavaScript numbers, which keep an integer
+   * exactly only up to 2^53 − 1, where upstream's `JSONValue` keeps every `Int64` — and the owner
+   * would write the changed value without a word. The number is not quoted: what is held is not
+   * what was given. A field the tool takes as its JSON text is read with its numbers whole, and
+   * is not looked at here.
+   *
+   * @web-only the arguments come through `JSON.parse`; upstream's through `JSONDecoder`
+   */
+  refuseInexactIntegers(tool: string, values: { readonly [key: string]: Json }): void {
+    const inexact = (value: Json, path: string): string | undefined => {
+      if (typeof value === "number") {
+        return Number.isInteger(value) && !Number.isSafeInteger(value) ? path : undefined;
+      }
+      if (Array.isArray(value)) {
+        for (const [index, item] of value.entries()) {
+          const found = inexact(item, `${path}[${index}]`);
+          if (found !== undefined) return found;
+        }
+        return undefined;
+      }
+      if (isObject(value)) {
+        for (const key of Object.keys(value).sort()) {
+          const found = inexact(value[key] as Json, `${path}.${key}`);
+          if (found !== undefined) return found;
+        }
+      }
+      return undefined;
     };
+    for (const name of Object.keys(values).sort()) {
+      const path = inexact(values[name] as Json, name);
+      if (path === undefined) continue;
+      let words =
+        `\`${tool}\`: \`${path}\` is an integer past ±9007199254740991, which this app cannot ` +
+        "carry exactly. Nothing was sent.";
+      if (tool === "ghidra_set_record" && ["rows", "upsert", "patch", "delete"].includes(name)) {
+        words +=
+          ' Give the column as hex text ("0x…", up to 0x7FFFFFFFFFFFFFFF), or send ' +
+          `\`${name}\` as its JSON text.`;
+      } else if (tool === "ghidra_sibling_transfer" && name === "pairs") {
+        words += " Send `pairs` as its JSON text.";
+      }
+      throw new AgentToolError(words);
+    }
   },
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.moduleProperty */
@@ -449,12 +519,16 @@ export const GhidraTools = {
     let applied = false;
     const ended = (error: unknown): unknown =>
       applied && error instanceof GhidraHostError
-        ? new GhidraHostError("owner", `${APPLIED_BEFORE_THE_END} ${error.message}`, {
-            status: error.status,
-            rights: error.rights,
-            code: error.code,
-            stopped: true,
-          })
+        ? new GhidraHostError(
+            "owner",
+            `${APPLIED_BEFORE_THE_END(error.notSent)} ${error.message}`,
+            {
+              status: error.status,
+              rights: error.rights,
+              code: error.code,
+              stopped: true,
+            }
+          )
         : error;
     try {
       const data = await backend.library(module, { action: "apply" }, signal);
@@ -1086,6 +1160,1046 @@ export const GhidraTools = {
   },
 
   /**
+   * The description's sections, in order, as the skill's `reference/description.md` sets them; a
+   * model reads this.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.descriptionFormat
+   */
+  descriptionFormat:
+    "It is an article for a service technician who does not program: plain prose, every abbreviation expanded in parentheses at its first mention, routines by what they do rather than by address; no function inventories, decompiler artefacts, revision history or review status — the app and the store hold those. Its sections, in this order, headed exactly so: `# <ModuleName>` and a short summary; `## What it is` (two to four short bullets: the origin in one line, what is unusual, and one line `Reviewed in: <machine>, board <board>`; no flash addresses, no dump file); `## What it does`; `## Execution flow` (the main chains as short ordered walks; the events it registers for, when each fires, what it does; each chain and event links its main function or two, helpers left out); `## Interactions`; `## Inside the module`; `## Failures` (codes, messages, what the bench sees); `## Known problems` (with their practical effect); `## Terms` (only the narrow terms specific to this module that the article uses, in full: what each is, where it sits, why it matters here; common terms a technician knows, such as BIOS, USB, CMOS, UEFI, Variable, stay out). A section with nothing to say yet is left out. Only what the module's own bytes prove is stated as a fact; what depends on the firmware around it — a file present or absent, who calls it, NVRAM — is written as a condition. A link `[Name](0xADDRESS)` is optional outside `Execution flow`; a sentence must read without it. Say what is not proven. Markdown: headings, paragraphs, `-` and `1.` lists, tables, fenced code, `code`, **bold**, *italic*, links.",
+
+  /**
+   * Of the calls that can change bodies of functions they do not name.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.othersText
+   */
+  othersText:
+    "A change to the body of a library function under whose link the project holds a review's text (`own_text` in `ghidra_library`) is refused whole, also where the call did not name that function: the answer names it and the two ways to decide that text.",
+
+  /**
+   * `ghidra_type`'s `display`, apart.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.displayWords
+   */
+  displayWords:
+    "How the app shows a structure field's value read from bytes (an EC flash log's record, for one), by field name; null removes one. Each is {kind: number|enum|hex|text, unit: text shown after the value, scale and offset: shown = raw * scale + offset, signed: two's complement, base: 10 or 16, none: raw values that mean no value, shown as nothing}. Only these keys, each of its type; kind is required. The answer gives the type's `display`. Without one a value shows in hex.",
+
+  /**
+   * The tools that write into the module's program. Each call is a request of the module's owner:
+   * the body is what the tool read of its arguments, and the server's answer is the tool's.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.writeTools
+   */
+  writeTools(backend: GhidraBackend): GhidraTool[] {
+    const write = (
+      name: string,
+      callName: string,
+      title: string,
+      description: string,
+      properties: { [key: string]: Json },
+      required: string[],
+      body: (args: AgentArguments) => { [key: string]: GhidraValue }
+    ): GhidraTool => {
+      const all: { [key: string]: Json } = { ...properties, module: GhidraTools.moduleProperty };
+      // The calls that name a thing put it in its group in the same write.
+      const grouping = [
+        "ghidra_rename",
+        "ghidra_set_data",
+        "ghidra_type",
+        "ghidra_equate",
+      ].includes(name);
+      if (grouping) {
+        all.group = AgentSchema.string(
+          "The review's group the named thing joins — the subsystem it belongs to, as a source file " +
+            "would hold it (`ghidra_group`); it leaves the group it was in. A function, a global " +
+            "variable, a type or an enum each joins by this."
+        );
+      }
+      return {
+        name,
+        title,
+        description,
+        inputSchema: AgentSchema.object(all, ["module", ...required]),
+        annotations: EDIT,
+        run: async (call) => {
+          const args = call.arguments;
+          const digest = GhidraTools.module(args);
+          const fields = body(args);
+          // A question about a write is no write: it takes no lease, so a later `ghidra_done` has
+          // nothing to give back for it.
+          if (callName === "set/equate" && fields.dry_run === true) {
+            const payload = encodeUtf8(encodedGhidraValue(fields));
+            return GhidraTools.answer(() =>
+              backend.previewCall(digest, "preview/equate", payload, storeSignal(call.signal))
+            );
+          }
+          if (grouping) {
+            const group = args.optionalString("group");
+            if (group !== undefined) fields.group = group;
+          }
+          const payload = encodeUtf8(encodedGhidraValue(fields));
+          return GhidraTools.answer(() =>
+            backend.writeCall(digest, callName, payload, storeSignal(call.signal))
+          );
+        },
+      };
+    };
+    const optional = (args: AgentArguments, names: string[]): { [key: string]: GhidraValue } => {
+      const found: { [key: string]: GhidraValue } = {};
+      for (const name of names) {
+        const value = args.optionalString(name);
+        if (value !== undefined) found[name] = value;
+      }
+      return found;
+    };
+    return [
+      write(
+        "ghidra_rename",
+        "rename/function",
+        "Name a function",
+        'Names the function at `address`. Any address inside a function names that function, and the answer says which it matched (`matched: "entry"` or `"containing"`); an address that carries a label is refused — a label is named with `ghidra_label`, which is not this call. A name Ghidra would make unique (`Foo_1`) is refused: choose another. `reason` says why, as the app shows it. `stub` marks the function a stub, or not one, over the exporter\'s rule (a body of only the prologue and the epilogue, or one call of another stub): the app lists stubs in a group of their own, and they do not count as left to review. With `stub` the name may be left out.',
+        {
+          address: AgentSchema.string("The function's entry address, or any address inside it."),
+          name: AgentSchema.string("The new name."),
+          reason: AgentSchema.string("Why this name, in a few words."),
+          stub: AgentSchema.string("`stub`, `not_stub`, or `auto` to leave it to the rule."),
+        },
+        ["address"],
+        (args) => {
+          if (args.get("name") === undefined && args.get("stub") === undefined) {
+            throw new AgentToolError("`name` or `stub` is required.");
+          }
+          const body = optional(args, ["address", "name", "reason", "stub"]);
+          body.by = "agent";
+          return body;
+        }
+      ),
+      write(
+        "ghidra_label",
+        "rename/label",
+        "Name a branch label",
+        "Names the label at `address` — a jump target the C prints as `LAB_<address>`, which is a step of the flow: an error exit, a loop's head, the place a structure starts being read. `ghidra_rename` names functions only: given an address inside one it renames the function, so a label needs this call. A function's entry, and an address no instruction starts at, are refused. An empty `name` deletes the label there.",
+        {
+          address: AgentSchema.string('The label\'s address, e.g. "0x9A05373".'),
+          name: AgentSchema.string('The new name, e.g. "ErrorHeaderDoesNotFit".'),
+          reason: AgentSchema.string("Why this name, in a few words."),
+        },
+        ["address", "name"],
+        (args) => {
+          const body = optional(args, ["address", "name", "reason"]);
+          body.by = "agent";
+          return body;
+        }
+      ),
+      write(
+        "ghidra_function_create",
+        "create/function",
+        "Make a function where Ghidra made none",
+        "Makes a function at `address`: code only a table points at — a slot of a services table, a member of a PPI or a protocol — which no call names, so Ghidra left it outside any function and `ghidra_rename` finds nothing there. Disassembles it first if needed. With `name`, names it as `ghidra_rename` would. A function already there is answered as it is. An address inside another function's body is refused, naming that function: a function made there splits the body it belongs to. Undo a split with `ghidra_function_delete` or `ghidra_function_merge` first. A function made where another function ends by jumping (`JMP` to this entry) makes that jump a tail call, so the other function's C calls this one instead of holding its body; `tail_calls` lists each jump marked. A neighbour whose body lost bytes to the new function is listed in `bodies_shrunk` with its size before and now.",
+        {
+          address: AgentSchema.string("The entry address, e.g. the value in the table's slot."),
+          name: AgentSchema.string("A name for it, optional."),
+          reason: AgentSchema.string("Why this name, in a few words."),
+        },
+        ["address"],
+        (args) => {
+          const body = optional(args, ["address", "name", "reason"]);
+          body.by = "agent";
+          return body;
+        }
+      ),
+      write(
+        "ghidra_function_delete",
+        "delete/function",
+        "Remove a function",
+        "Removes the function at `address` — its entry or any address inside it. The bytes stay disassembled; what the function said about them is gone, and the next publish drops it from the analysis. This is how a split is undone: `ghidra_function_create` refuses to make a function inside another function's body, and a body the analysis split on a conditional jump is removed here and the right one made again. Ghidra removes the thunks that point at the function with it; `thunks_removed` names them.",
+        { address: AgentSchema.string("The function's entry, or any address inside it.") },
+        ["address"],
+        (args) => {
+          return optional(args, ["address"]);
+        }
+      ),
+      write(
+        "ghidra_flow_override",
+        "set/flow",
+        "Read a jump as a tail call",
+        "Sets how the jump at `address` is read: `call_return` makes an unconditional jump a tail call — a call of its target that returns for the function — and `none` gives the instruction its own flow back. The correction for a function that ends by jumping to another function's entry while its C holds that function's whole body, often with \"Exceeded maximum restarts\" and broken locals: Ghidra still reads the jump as flow inside the body. `ghidra_function_create` marks such jumps itself when it makes the target; this is for a target made before, and for taking a mark back. Read the C again after it.",
+        {
+          address: AgentSchema.string('The jump instruction\'s address, e.g. "0x9A16DC1".'),
+          override: AgentSchema.string("`call_return` or `none`."),
+        },
+        ["address", "override"],
+        (args) => {
+          return optional(args, ["address", "override"]);
+        }
+      ),
+      write(
+        "ghidra_function_locals_reset",
+        "clear/locals",
+        "Let a function's locals go",
+        "Removes the local variables of the function at `address` — the decompiler's and the review's, or with `names` only those; a name that is not there is refused and nothing goes. A thunk's are its target's and are refused. It decompiles the function again and answers what was cleared (`locals_removed`: each one's name, storage, first use and type, to give back what matters with `ghidra_rename_variable`) and whether the C now decompiles (`decompiles`), with the error when it does not. The candidate for a function the decompiler refuses, such as two symbols assigned to one variable, where names it kept stand in the way: name the two its error names before clearing everything. It is not a guarantee, and what is cleared goes: read the function again and name what matters. While the C still fails, the answer names `suspects` — the parameters, locals and referenced data typed as a pointer to something that is not a structure, which is where such a failure comes from.",
+        {
+          address: AgentSchema.string("The function's entry address, or any address inside it."),
+          names: AgentSchema.strings("Only these locals. Default: every one."),
+        },
+        ["address"],
+        (args) => {
+          const body = optional(args, ["address"]);
+          const names = args.get("names");
+          if (names !== undefined) body.names = names;
+          return body;
+        }
+      ),
+      write(
+        "ghidra_function_merge",
+        "merge/functions",
+        "Make two functions one",
+        "Gives the body of `from` to `into` and removes `from`: the way back from a split the analysis made, where a conditional jump inside a body it took for a function left half of it as a function of its own. Both are named by entry or any address inside them, as `ghidra_function` lists them; the answer gives the survivor's entry, name and size. Merging a function into itself, or one that is already part of the other, is refused, and so is a target's body into its own thunk: Ghidra removes a thunk with its target. The thunks that pointed at `from` go with it; `thunks_removed` names them.",
+        {
+          from: AgentSchema.string("The function that becomes part of it."),
+          into: AgentSchema.string("The function that keeps its entry and name."),
+        },
+        ["into", "from"],
+        (args) => {
+          return optional(args, ["into", "from"]);
+        }
+      ),
+      {
+        name: "ghidra_rename_variable",
+        title: "Name or type a parameter or a local",
+        description:
+          "Names, and perhaps types, a local by its `storage` and, for a register, `first_use` — as `ghidra_function` lists them — or a parameter by its `ordinal`. Never by Ghidra's own name for it (`iVar4`): those renumber. Two locals that share a storage and a first use cannot be told apart — a function holds one variable per storage — and naming either is refused; say what each is in the plate comment, and name the slot itself with `shared`: the whole storage takes one name, every use of it reads by that name, and the plate says which meaning each use carries. Use a neutral name there (`PcieSizeTooSmall`), never one of the meanings. A slot whose storage a parameter also holds is refused: name the parameter by ordinal. A slot that cannot be named whole — one use stays under another name — is refused too, and nothing is changed, rather than answered as applied. With `shared`, a `HASH:…` or `unique:…` storage is refused: it is the decompiler's own temporary, made afresh by each decompile, not a slot the module holds. Without `shared`, such a local is named and typed by its storage as any other. `type` alone types it and keeps the name. After any call, read the function again: a local's `storage` can change, and a type alone gives it a `HASH:` storage. `items` does several in one call, each in a transaction of its own: the answer lists what applied and why an entry did not. A name already held is answered with the holder — its kind, address, `storage` and `first_use` — and those rename the holder, even one the decompiler no longer shows (the answer then says `shown: false`); freeing the name is what lets the local take it. A thunk — `thunk_of` in `ghidra_function` — has no variables of its own: Ghidra keeps its target's, so naming one of its locals or parameters is refused; name them in the target. A `first_use` that is no longer the variable's is refused with what the storage holds now, since a retype can merge locals: list them again. A type the decompiler does not take is refused and nothing is changed — and so is one it records but cannot use, which the C marks `WARNING: Unable to use type for symbol` (a zero-hash temporary's, typically) — the refusal then says what to type instead: the call whose return it is, the pointer it is read through, the variable it is copied or cut from, or that it is computed and only a comment can say what it is; such a type already on the local is refused too, not answered `unchanged`. A wider type on a stack slot takes in the locals that lie wholly inside it: they are its fields now. `locals_removed` lists each local that went, with its storage, whether a review had named it (`named`) and `why`; `locals_hidden` lists a review's locals the function still has and the C printed before this call and prints no more. A named local it would cover only in part is refused. The answer says what `place` was named (parameter, slot, register, value, storage, leftover) and whether the C prints it (`shown`); a leftover is a variable of the function's table the C no longer uses. The answer gives the `type` the local holds after the call. A type it holds already, by the same name, is not written again; a call that changes nothing answers `unchanged` — while a typedef over the same base (`UINT64` for `ulonglong`) is applied, since the C prints its name.",
+        inputSchema: AgentSchema.object(
+          {
+            module: GhidraTools.moduleProperty,
+            first_use: AgentSchema.string("For a register local: the address of its first use."),
+            function: AgentSchema.string(
+              "The function's entry address; with `items`, the function they all belong to."
+            ),
+            items: {
+              description: "Several variables of the function in one call.",
+              items: AgentSchema.object(
+                {
+                  first_use: AgentSchema.string(
+                    "For a register local: the address of its first use."
+                  ),
+                  name: AgentSchema.string("The new name; leave it out to type only."),
+                  ordinal: AgentSchema.integer("Or a parameter by its position, from 0."),
+                  storage: AgentSchema.string("The local's storage."),
+                  type: AgentSchema.string("A C type for it."),
+                },
+                []
+              ),
+              type: "array",
+            },
+            name: AgentSchema.string("The new name; leave it out to type only."),
+            ordinal: AgentSchema.integer("Or a parameter by its position, from 0."),
+            shared: AgentSchema.boolean(
+              "Name the whole storage once, for a slot the decompiler shows as several variables; with this, `storage` alone names it and `first_use` is not given."
+            ),
+            storage: AgentSchema.string('The local\'s storage, e.g. "EAX:4" or "Stack[-0x18]:4".'),
+            type: AgentSchema.string(
+              'A C type for it, e.g. "EFI_PEI_SERVICES **"; on an 8051 `BYTE xdata *` says which memory a pointer points into (`xdata`, `idata`, `code`).'
+            ),
+          },
+          ["module", "function"]
+        ),
+        annotations: EDIT,
+        run: async (call) => {
+          const args = call.arguments;
+          const digest = GhidraTools.module(args);
+          const fn = args.string("function");
+          const items = args.get("items");
+          if (items !== undefined) {
+            if (!Array.isArray(items)) throw new AgentToolError("`items` is a list of variables.");
+            const requests: GhidraValue[] = [];
+            const taken = ["name", "storage", "first_use", "ordinal", "type", "shared"];
+            items.forEach((item, index) => {
+              if (!isObject(item)) throw new AgentToolError("An item of `items` is an object.");
+              // A key the call does not take would be dropped without a word — the name sent never
+              // written, and an ok answer.
+              const unknown = Object.keys(item)
+                .filter((key) => !taken.includes(key))
+                .sort();
+              if (unknown.length > 0) {
+                throw new AgentToolError(
+                  `Item ${index} of \`items\` has ${unknown.map((key) => `\`${key}\``).join(", ")}, which this tool does not take; an item takes ${taken.map((key) => `\`${key}\``).join(", ")}. Nothing was written.`
+                );
+              }
+              requests.push({ ...item, function: fn });
+            });
+            const payload = encodeUtf8(encodedGhidraValue({ items: requests }));
+            return GhidraTools.answer(() =>
+              backend.writeCall(digest, "rename/variables", payload, storeSignal(call.signal))
+            );
+          }
+          if (args.optionalString("name") === undefined && !args.has("type")) {
+            throw new AgentToolError(
+              "Give `name`, `type`, or both — or `items` for several variables."
+            );
+          }
+          const body = optional(args, ["function", "name", "storage", "first_use", "type"]);
+          if (args.has("ordinal")) body.ordinal = args.integer("ordinal");
+          if (args.bool("shared", false)) body.shared = true;
+          const payload = encodeUtf8(encodedGhidraValue(body));
+          return GhidraTools.answer(() =>
+            backend.writeCall(digest, "rename/variable", payload, storeSignal(call.signal))
+          );
+        },
+      },
+      write(
+        "ghidra_signature",
+        "set/signature",
+        "Set a function's signature",
+        "Sets the C prototype of the function at `address`, the EDK2 way if wanted (`EFI_STATUS EFIAPI Foo (IN CONST EFI_PEI_SERVICES **PeiServices)`). Types the module lacks come from the EDK2 archive or from types a review defined. The name, the result and the parameters are what the text says; everything the call does not say stays as it was: the convention, places given by hand, the registers kept, `no_return`. The answer has the whole prototype twice, `before` and `after`, and `unchanged` where nothing had to be written. A convention is set by its word in the text; `EFIAPI` in a 32-bit module is `__cdecl`, as EDK2 defines it there. A function analysis left at `unknown` moves to the first convention that agrees with what its own RET takes off the stack, `convention_stays_unknown` says why none does, and `convention_disagrees` that the one it has does not. Places: without `storage` the parameters are where the module's compiler puts them. A 32-bit stack has no hole before a UINT64. In an 8051 module they are Keil C51's: the first three parameters by position, a byte in R7, R5, R3, two bytes in R6R7, R4R5, R2R3, a generic pointer in R1R2R3, four bytes in R4R5R6R7; the result in R7, R6R7, R1R2R3 or R4R5R6R7. What Keil passes in memory is refused with `storage_needed`, which names the parameter: read its place in the function's code and give `storage`, where a place in XDATA is its address and size (`0xF00787:1`). For a function no rule fits (a linker's clone that takes an argument in EDX, or returns through a pointer in ECX) give `storage`, one place per parameter as `ghidra_function` lists them (`[\"ECX:4\", \"Stack[0x4]:4\"]`), and `return_storage` (`EDX:4,EAX:4` for 64 bits, high part first, `void`); no dummy parameter is needed for a register the function does not read. Places given by hand stay at the next signature while the number and the sizes of the parameters are the same; otherwise the rule gives them again, and `storage_reset` says so. A convention that does not give such places is dropped (`convention_dropped` names one the text asked for), so the C prints none against them. `unaffected` names registers the function leaves as they were beyond what its convention keeps (`[\"EDX\"]` for a helper that never writes EDX): every caller's C then reads the value across the call. Claim it only from the function's instructions, every path, and the helpers it calls; `[]` takes it back. A function that never returns (a reset, a halt, a loop that waits for the watchdog) says so in the text (`__noreturn`, `_Noreturn`, `__attribute__((noreturn))`) or with `no_return`; its callers' C then stops at the call, and `callers_running_on` lists those whose body goes on. A thunk, one jump to another function, has its target's prototype: signing it signs the target, which `thunk_of` names; the name in the text is the thunk's own. A named local that lay where a parameter now is goes, and is in `locals_removed`. Refusals, after which nothing is changed: `invalid` (the text does not parse; the unknown type is named), `wrong_storage` (not one place per parameter, a size that is not its type's, one place twice), `storage_needed`, `name_taken` (a local or another function holds the name), `not_kept` (read back, the program does not hold what was asked).",
+        {
+          address: AgentSchema.string("The function's entry address."),
+          no_return: AgentSchema.boolean(
+            "The function never returns to its caller; false takes it back."
+          ),
+          reason: AgentSchema.string(
+            "Why the signature is this one. Kept as `signature_reason`, apart from the name's reason."
+          ),
+          return_storage: AgentSchema.string(
+            'Where the result is: "EAX:4", "EDX:4,EAX:4", "void".'
+          ),
+          signature: AgentSchema.string(
+            "The C prototype. On an 8051 Keil's word before the `*` says which memory a pointer points into: `BYTE xdata *Index` (`xdata`, `idata`, `data`, `code`); without one it is code, and `points_into` in the answer says so."
+          ),
+          storage: AgentSchema.strings(
+            'Where each parameter is, in order: "EDX:4", "Stack[0x4]:4".'
+          ),
+          unaffected: AgentSchema.strings(
+            'Registers the function leaves unchanged beyond its convention: ["EDX"]; [] for none.'
+          ),
+        },
+        ["address", "signature"],
+        (args) => {
+          const body = optional(args, ["address", "signature", "return_storage", "reason"]);
+          if (args.has("storage")) {
+            const places = args.get("storage");
+            if (!Array.isArray(places) || !places.every((place) => typeof place === "string")) {
+              throw new AgentToolError("`storage` is a list of places, one string per parameter.");
+            }
+            body.storage = places;
+          }
+          if (args.has("unaffected")) {
+            const registers = args.get("unaffected");
+            if (
+              !Array.isArray(registers) ||
+              !registers.every((register) => typeof register === "string")
+            ) {
+              throw new AgentToolError('`unaffected` is a list of register names, e.g. ["EDX"].');
+            }
+            body.unaffected = registers;
+          }
+          if (args.has("no_return")) body.no_return = args.bool("no_return", false);
+          body.by = "agent";
+          return body;
+        }
+      ),
+      {
+        name: "ghidra_comment",
+        title: "Write a comment",
+        description:
+          "Sets the comment of `kind` at `address`, replacing the one there; empty `text` clears it. A plate comment heads a function in the C; pre and eol comments show in the C too. A comment is printed where the decompiler prints the instruction it sits on: a step folded into one expression (`&&`, a nested call) may show at the start of that block, or not at all — so a step is safest at the first instruction of its block, and the plate carries what the body cannot show. `items` writes several in one call, each in a transaction of its own.",
+        inputSchema: AgentSchema.object(
+          {
+            module: GhidraTools.moduleProperty,
+            address: AgentSchema.string("The address."),
+            items: {
+              description: "Several comments in one call.",
+              items: AgentSchema.object(
+                {
+                  address: AgentSchema.string("The address."),
+                  kind: AgentSchema.choice(
+                    ["pre", "post", "eol", "plate", "repeatable"],
+                    'Default "pre".'
+                  ),
+                  text: AgentSchema.string("The comment; empty clears it."),
+                },
+                ["address", "text"]
+              ),
+              type: "array",
+            },
+            kind: AgentSchema.choice(
+              ["pre", "post", "eol", "plate", "repeatable"],
+              'Default "pre".'
+            ),
+            text: AgentSchema.string("The comment; empty clears it."),
+          },
+          ["module"]
+        ),
+        annotations: EDIT,
+        run: async (call) => {
+          const args = call.arguments;
+          const digest = GhidraTools.module(args);
+          const items = args.get("items");
+          if (items !== undefined) {
+            if (!Array.isArray(items)) throw new AgentToolError("`items` is a list of comments.");
+            for (const item of items) {
+              if (!isObject(item)) throw new AgentToolError("An item of `items` is an object.");
+            }
+            const payload = encodeUtf8(encodedGhidraValue({ items }));
+            return GhidraTools.answer(() =>
+              backend.writeCall(digest, "set/comments", payload, storeSignal(call.signal))
+            );
+          }
+          if (!(args.has("address") && args.has("text"))) {
+            throw new AgentToolError(
+              "Give `address` and `text` — or `items` for several comments."
+            );
+          }
+          const body = optional(args, ["address", "text", "kind"]);
+          const payload = encodeUtf8(encodedGhidraValue(body));
+          return GhidraTools.answer(() =>
+            backend.writeCall(digest, "set/comment", payload, storeSignal(call.signal))
+          );
+        },
+      },
+      write(
+        "ghidra_function_extend",
+        "function/extend",
+        "Extend a body cut short",
+        "Extends the body of `function` to `end` (exclusive), for a body the analysis ended at an instruction it took for the end of the flow, such as INT1: the last instruction is set to fall through and the following instructions join the body. Refused when a function holds part of the range or the range is not whole decoded instructions.",
+        {
+          end: AgentSchema.string("The first address past the new body."),
+          function: AgentSchema.string("The function, by entry or any address inside it."),
+        },
+        ["function", "end"],
+        (args) => {
+          return optional(args, ["function", "end"]);
+        }
+      ),
+      write(
+        "ghidra_redecode",
+        "redecode",
+        "Decode a range of code again",
+        "Decodes the instructions in [`start`, `end`) again from `start`, in the mode already there: the correction for a boundary the analysis got wrong, where it decoded from a byte inside an instruction. An instruction reaching into the range goes too. The answer lists the `instructions` now there and the `functions` whose bodies were fixed. A function whose entry now falls inside an instruction was cut at a false boundary: one Ghidra named is removed (`functions_removed`), one a review named stays and is reported (`entries_inside_instructions`) for `ghidra_function_delete` or `ghidra_function_merge`. Defined data in the range is refused: clear it first. The equates and the flow and fall-through overrides on the instructions there are put back on each instruction decoded again at the same address with the same mnemonic; `marks_lost` lists what had no such instruction to go back on. For 16-bit code in a 32-bit module use `ghidra_code_mode`. " +
+          GhidraTools.othersText,
+        {
+          end: AgentSchema.string("The first address past the range: [start, end)."),
+          reason: AgentSchema.string("What shows the boundary was wrong."),
+          start: AgentSchema.string("The address the true instruction starts at."),
+        },
+        ["start", "end"],
+        (args) => {
+          return optional(args, ["start", "end", "reason"]);
+        }
+      ),
+      write(
+        "ghidra_code_mode",
+        "set/code-mode",
+        "Read a range as 16-, 32- or 64-bit code",
+        "Reads the code in [`start`, `end`) as 16-bit, 32-bit or (in an X64 module) 64-bit x86. A 32-bit module holds 16-bit code at its reset vector (real mode, before the switch to protected mode), which Ghidra decodes as 32-bit and so gets wrong: overlapping instructions, nonsense C. An X64 module holds 16- and 32-bit code where a processor starts or resumes (an AP's startup, S3 resume) and decodes it in long mode; 64 reads a range as long mode again. The instructions in the range are cleared and decoded again from `start` in the given size, without leaving the range; functions there get their bodies fixed, and the bytes an instruction reaching past `end` held are decoded again in the mode there. Equates and flow overrides come back as with `ghidra_redecode`; `marks_lost` lists what could not. Addresses stay offsets: real-mode segments are not modelled, so a `cs:[F490h]` operand names F490h, not where it lands. `ghidra_disassembly` marks an instruction decoded in another size than the module's with `bits`. Defined data in the range is refused: clear it first. " +
+          GhidraTools.othersText,
+        {
+          bits: {
+            description: "The operand and address size; 64 only in an X64 module.",
+            enum: [16, 32, 64],
+            type: "integer",
+          },
+          end: AgentSchema.string("The first address past it: the range is [start, end)."),
+          reason: AgentSchema.string("Why, in a few words: what shows the code is 16-bit."),
+          start: AgentSchema.string('The first address of the code, e.g. "0x9DFE6E0".'),
+        },
+        ["start", "end", "bits"],
+        (args) => {
+          const body = optional(args, ["start", "end", "reason"]);
+          const bits = args.integer("bits");
+          if (bits !== 16 && bits !== 32 && bits !== 64) {
+            throw new AgentToolError("`bits` is 16, 32 or 64.");
+          }
+          body.bits = bits;
+          body.by = "agent";
+          return body;
+        }
+      ),
+      write(
+        "ghidra_equate",
+        "set/equate",
+        "Name a constant in an instruction",
+        "Names a constant an instruction holds — an I/O port (`PCI_CONFIG_ADDRESS` for 0xCF8), an MSR or register index, a magic value — as a Ghidra equate on that operand; the disassembly and the C show the name instead of the number, also where the number reaches an `out()` through a register. `value` picks the immediate operand that holds it, never a displacement in `[reg+1]`; `operand` picks one by index instead, and is how a displacement is named. Empty `name` removes it. One name stands for one value: a name already used for another is refused. A number the code computes (`ADD DL,4` to reach 0xCFC) is in no operand and gets a comment instead. Give every name an `enum` that groups it (`FCH_IO_PORT`, `AMD_MSR`, `LPC_DECODE_BITS`) and a `comment`: what the name stands for and where that is known from (a spec and its section, a coreboot or EDK2 header, the PPR, or `not confirmed`). The app shows the comment when the reader clicks the name, and the enum is shared with the next module reviewed, so a name given once brings its comment along: later, `name` and `enum` are enough. One value has one name in an enum. Instead of `address`, `functions` with `value` names that value wherever those functions hold it as an immediate operand; the answer lists `applied`, each address with its instruction, `skipped` operands, which keep another name they already have, `not_immediate`, where those functions hold the value as an address, and `stack_adjust`, where an immediate only sizes the stack frame (`push25 s0,0x0`, `sub esp,0x20`); neither is named. A small value is held by unrelated instructions too: `dry_run: true` answers the same and writes nothing, so read the instructions first and name by `address` where only some are meant. `items` takes several operands in one call, each `address` with its own `operand`, `value` or `name` over the call's own, all or none; that is the way to name a displacement in many places. `in_c` says whether the function's C now prints the name, `not_in_c` lists the names of `items` it does not: an equate stands on the instruction, and the C can print something else, such as an enum member the operand's type chose. A constant the decompiler made of several operands — a UINT64 compared as two 32-bit halves, which the C prints as one 64-bit number — is held by no operand: give its whole `value` at either instruction and the name goes on the C's constant itself, the answer saying `in_c_only: true`; an empty `name` with that `value` takes it off.",
+        {
+          address: AgentSchema.string("The instruction's address."),
+          comment: AgentSchema.string(
+            "What the name stands for and its source; replaces the member's comment."
+          ),
+          dry_run: AgentSchema.boolean(
+            "With `functions`: answer what would be named and write nothing."
+          ),
+          enum: AgentSchema.string("The enum the name is a member of; made when missing."),
+          enum_comment: AgentSchema.string('What the enum groups, e.g. "FCH legacy I/O ports".'),
+          functions: AgentSchema.strings(
+            "Functions by entry address, instead of `address`; needs `value`."
+          ),
+          items: {
+            description:
+              "Several operands, each {address, operand or value, and optionally name, enum, comment}.",
+            items: AgentSchema.object(
+              {
+                address: AgentSchema.string("The instruction's address."),
+                comment: AgentSchema.string("Its comment over the call's `comment`."),
+                enum: AgentSchema.string("Its enum over the call's `enum`."),
+                enum_comment: AgentSchema.string("Its enum's comment over the call's."),
+                name: AgentSchema.string("Its name over the call's `name`."),
+                operand: AgentSchema.integer("The operand by its index, from 0."),
+                value: AgentSchema.string("Or the constant, to pick the operand that holds it."),
+              },
+              ["address"]
+            ),
+            type: "array",
+          },
+          name: AgentSchema.string("A C identifier, in the module's convention; empty removes it."),
+          operand: AgentSchema.integer("Or the operand by its index, from 0."),
+          value: AgentSchema.string(
+            'The constant, e.g. "0xCF8", to pick the operand that holds it.'
+          ),
+        },
+        ["name"],
+        (args) => {
+          const body = optional(args, [
+            "address",
+            "name",
+            "value",
+            "enum",
+            "comment",
+            "enum_comment",
+          ]);
+          if (args.has("functions") && args.has("items")) {
+            throw new AgentToolError(
+              "Give `functions` or `items`, not both: one call names by one of them."
+            );
+          }
+          const functions = args.get("functions");
+          if (functions !== undefined) body.functions = functions;
+          const items = args.get("items");
+          if (items !== undefined) body.items = items;
+          if (args.bool("dry_run", false)) body.dry_run = true;
+          if (args.has("operand")) body.operand = args.integer("operand");
+          return body;
+        }
+      ),
+      write(
+        "ghidra_set_data",
+        "set/data",
+        "Name or type a datum",
+        "Names and/or types the datum at `address`, e.g. a GUID or a table. A name on an `EFI_GUID` datum is the GUID registry's name for its bytes (`guid_registry`): any other is refused with the registry's, and a GUID it does not hold is added first with `ghidra_guid_add`. An empty `name` removes the label there, a leftover under a type that now names the place. An empty `type` removes the datum at `address`, or the one it sits inside, and lists it in `data_cleared`: its bytes are left undefined, free for `ghidra_redecode` or `ghidra_function_create` (`undefined1` is a datum of its own). A type laid over decoded instructions is refused, naming them, unless `clear_code: true`: they go, the function holding them gives those bytes up, and `code_cleared` says so. An address outside the image, such as an MMIO register, takes a name without `type` (there are no bytes to type, and a type is refused) and `outside_memory` says so: the C prints it where the code uses that address, and `ghidra_data` and the artifact's symbols do not list it. Data the new datum overlaps, or sits inside, is cleared and listed in `data_cleared`; a datum it replaces at the same address is `replaced_type`. A name at a function's entry is refused: that is `ghidra_rename`'s. `prints_as_constant`: Ghidra's decompiler takes an address with under three bit transitions (0x1000, 0x3000, 0x3800) for a mask and prints `(EFI_GUID *)0x3000` whatever the datum is called — name it in an end-of-line comment where the code uses it. " +
+          GhidraTools.othersText,
+        {
+          address: AgentSchema.string("The address."),
+          clear_code: AgentSchema.boolean(
+            "Remove instructions the type covers and shorten the body."
+          ),
+          name: AgentSchema.string("Its name; empty removes the label."),
+          type: AgentSchema.string(
+            'Its C type, e.g. "EFI_GUID" or "UINT32[4]", on an 8051 also `BYTE xdata *`; empty removes the datum.'
+          ),
+        },
+        ["address"],
+        (args) => {
+          const body = optional(args, ["address", "name", "type"]);
+          // A boolean, as the schema says: read as a string it was refused every time.
+          if (args.has("clear_code")) body.clear_code = args.bool("clear_code", false);
+          return body;
+        }
+      ),
+      write(
+        "ghidra_describe",
+        "set/description",
+        "Write the module's description",
+        "Writes the module's description — Markdown, what the module is for, how it works and how it is built — kept in the project and published with the review as an object of its own, which the app shows beside the code. With `section`, `text` replaces the body of that `## ` section only (added at the end if missing, or beside the section `before` or `after` names; either alone moves the section); without it, `text` is the whole description. Empty `text` is refused; `delete: true`, without `text`, removes the section named, or the whole description, and the answer says which in `removed`. With `section`, `old_text` and `new_text` change one string inside that section without sending the rest; refused unless `old_text` occurs there exactly once. Up to 256 KiB. The answer names the sections and the size, not the text: `ghidra_description` reads it. `origin` says whose code the module is — the category the app shows beside the module's name: `edk2` (the code matches EDK2), `edk2_modified` (an EDK2 base with the vendor's changes, its FILE_GUID kept or not), `amd` (AGESA), `intel` (FSP or reference code), `vendor` (the firmware vendor's or the board maker's own; `vendor` names it), `unknown`; `confidence` is `established` when the code was compared with the source or the origin is named in the module's own bytes, `inferred` otherwise, and `unknown` takes none. A FILE_GUID alone does not establish it. Given alone it changes nothing else; null removes it. It is published with the review, and agrees with the origin line in `What it is`. " +
+          GhidraTools.descriptionFormat,
+        {
+          after: AgentSchema.string("The section this `section` goes just after."),
+          before: AgentSchema.string("The section this `section` goes just before."),
+          delete: AgentSchema.boolean(
+            "Removes the section named, or the whole description. Takes no `text`."
+          ),
+          new_text: AgentSchema.string("What `old_text` becomes; may be empty."),
+          old_text: AgentSchema.string(
+            "A string in `section` to change; it must occur there exactly once. Goes with `new_text`, takes no `text`."
+          ),
+          origin: {
+            additionalProperties: false,
+            description:
+              "Whose code the module is: `category`, `confidence`, and `vendor` for a `vendor` or `edk2_modified` module. Null removes it.",
+            properties: {
+              category: AgentSchema.choice(
+                ["edk2", "edk2_modified", "amd", "intel", "vendor", "unknown"],
+                "Whose code the module is."
+              ),
+              confidence: AgentSchema.choice(
+                ["established", "inferred"],
+                "established: compared with the source, or named in the module's own bytes; inferred: concluded from strings, interfaces or linked libraries. Not for `unknown`."
+              ),
+              vendor: AgentSchema.string(
+                'The vendor\'s name, e.g. "Insyde", for `vendor` and `edk2_modified`.'
+              ),
+            },
+            required: ["category"],
+            type: ["object", "null"],
+          },
+          section: AgentSchema.string(
+            'The `## ` heading whose body `text` replaces, e.g. "Execution flow".'
+          ),
+          text: AgentSchema.string(
+            "The Markdown: the whole description, or one section's body without its heading."
+          ),
+        },
+        [],
+        (args) => {
+          const body: { [key: string]: GhidraValue } = {};
+          const origin = args.values.origin;
+          if (origin !== undefined) body.origin = origin;
+          const text = args.optionalString("text");
+          if (text !== undefined) body.text = text;
+          const old = args.optionalString("old_text");
+          if (old !== undefined) body.old_text = old;
+          const replacement = args.optionalString("new_text");
+          if (replacement !== undefined) body.new_text = replacement;
+          const before = args.optionalString("before");
+          if (before !== undefined) body.before = before;
+          const after = args.optionalString("after");
+          if (after !== undefined) body.after = after;
+          if (args.bool("delete", false)) body.delete = true;
+          const section = args.optionalString("section");
+          if (section !== undefined) body.section = section;
+          return body;
+        }
+      ),
+      write(
+        "ghidra_sibling_transfer",
+        "sibling/transfer",
+        "Carry a review to another build",
+        "Carries the last published review of `source`, another build of the same EC firmware, into this module at the places `ghidra_sibling_match` pairs: it creates the functions this module's analysis lacks, then writes the review's types, function names, signatures, parameters and locals, data and labels, equates, comments, groups, records (their address columns placed, each row's confidence kept, computed columns left out), interfaces, origin and description (its links placed, and a Review status line saying where it came from). A changed function gets only its name, its signature and a plate saying it changed: check it. Nothing this module already holds is overwritten — it is listed in `conflicts`; what it holds as the source has it counts in `already_there`. Between two EC modules the catalogue ties to one board, the shared types the source holds and a carried item names are taken into this module first; a copy an earlier carry wrote gives way, one changed since is a conflict. `unplaced` lists what has no single place here (inside a changed function, where the shift is unsettled). An address a carried comment or a name's reason names, and the review knows as one, is written as its place here (`comments_with_placed_addresses`: each change); `comments_naming_moved_addresses` lists the comments still naming the source's — one with no single place here, or a number in the image's range the review does not know as an address. The module remembers which revision it carried: a later run carries only what the source changed since. Functions only this module has are listed by ghidra_sibling_match, never deleted. `dry_run` answers what would be written and writes nothing. Nothing is published: publish when it reads right. Between two firmwares of one chip that are not builds of one another, `pairs` places everything in place of the shift: `functions` rows {source_entry, target_entry, level: exact|ram|similar}, `data` rows {source_address, target_address} (RAM and image alike; the chip's registers stay where they are), and `instructions` by source entry, a list of [source, target] instruction addresses; a pair not among the instructions its two functions hold (the target's as last published) is left out (`instruction_pairs_left_out`; `target_bodies_unchecked` when the target has no published bodies, `target_bodies_from` when it holds writes not yet published). Inside an exact or ram pair only the stretch from the entry is placed by its distance; a later piece of a body in pieces is placed by `instructions`. An equate carries only where the target's operand holds the same number (`unplaced`: value_differs); one whose name is no C identifier is the source's defect (source_invalid). A function whose name is a conflict keeps it in its carried signature (`signatures_keeping_the_target_name`). exact and ram pairs carry whole — one whose bodies differ in length, or whose RAM `data` does not map, carries as similar (`downgraded`); a similar pair carries its name, signature and plate with a line saying to check it, and its comments only where `instructions` places them; with `similar: \"names\"` it carries its name, signature, parameters with their types and, by name alone, the locals this module holds in the same storage, and no plate, comment, equate or reason for its name; a datum carries its name and type and no comment, and no record row carries (`unplaced`: names_only, storage_differs, ambiguous_local, locals_unread; `left_by_names` tallies them). A plate an earlier full carry wrote stays until a reviewer replaces it. A local the target's function refuses is listed in `unplaced` as not_taken, with the owner's answer. Only the types the carried items name come with them; a datum's field or element is placed at the same distance from its datum's place, unless the two data differ in size (`data_size_mismatches`). A record carries row by row, each row an inference, its code lists without the items that have no place (`row_items_left_out`), an EC RAM offset placed through `data`; between boards gpio and smbus_peers are the board's wiring and do not carry; nor do a type named for the source's board (…_NM_D562) or holding one — a datum so typed carries its name — and the type and comments of a GPIO port register (`unplaced`: board_type, board_wiring). In any transfer a shared type whose library is another board's than this module's stays behind too, listed as other_board; what named it carries without it (board_type). The description and origin stay the module's own. A source address the pairs give no place is written with the source's board after it (\"0x23644 (NM-D562)\"). The answer adds `planned` (each write: what, place, its value), `levels`, `downgraded`, `not_in_pairs` (the source's items no pair reaches) and `comments_naming_unmapped_addresses`. A re-run with a grown list carries what is new; a pair given another target leaves what an earlier run wrote at the old one, and a pair whose level changed finds its earlier plate a conflict.",
+        {
+          dry_run: AgentSchema.boolean("Answer what would be written, and write nothing."),
+          pairs: {
+            description: "Between two firmwares: functions, data and instructions, as above.",
+            type: "object",
+          },
+          pairs_file: AgentSchema.string(
+            "In place of `pairs`, for a list too long to send: the name of a .json file holding it in the server's SiblingPairs folder, beside GhidraProjects. A name, no folder. Only an agent on the server's machine can put a file there; a remote client sends `pairs`. The whole answer is written beside it as <name>.result.json (<name>.dry-run.result.json for a dry run), and the call answers its counts: each list as its length, the reasons tallied."
+          ),
+          similar: AgentSchema.string(
+            "Between firmwares, what a similar pair carries: `full` (the default) its name, signature, plate and the comments `instructions` places; `names` its name, signature, parameters and the locals this module holds in the same storage, and nothing of the source's words: no datum's comment and no record row either. exact and ram pairs carry whole either way."
+          ),
+          source: AgentSchema.string("The SHA-256 of the build whose published review is carried."),
+          summary: AgentSchema.boolean(
+            "Answer the counts only: each list as its length, the reasons tallied."
+          ),
+        },
+        ["source"],
+        (args) => {
+          const body: { [key: string]: GhidraValue } = { source: args.string("source") };
+          const similar = args.optionalString("similar");
+          if (similar !== undefined) body.similar = similar;
+          if (args.bool("dry_run", false)) body.dry_run = true;
+          const file = args.values.pairs_file;
+          if (file !== undefined) body.pairs_file = file;
+          if (args.bool("summary", false)) body.summary = true;
+          const pairs = args.values.pairs;
+          if (pairs !== undefined) {
+            // An object a client sent as its JSON text is the object it spells.
+            const spelled = typeof pairs === "string" ? jsonOfText(pairs) : undefined;
+            body.pairs = isRecord(spelled) ? spelled : pairs;
+          }
+          return body;
+        }
+      ),
+      write(
+        "ghidra_ec_reapply",
+        "ec/reapply",
+        "Bring an older EC module up to the EC pass",
+        "EC only: adds to a module created before these were part of creation the flash references past the image extent, their FlashRef_ labels and plates, the eflash_data block over the flash data area, and refs_past_extent in the facts; removes a FlashRef_ label, its reference and plate an earlier rule made from a value the code never uses as an address, unless a review renamed it; on a Ghidra with nds32-standby-1 also disassembles the code after each standby and gives the functions it cut their whole body (standby_* in the answer); brings the register labels and the plates of single-interrupt ISRs the EC pass placed to the register and IRQ maps as they are now (IT8227E names from the firmware, IT8320 names marked unverified): a label is the pass's while it is IMPORTED and carries a name the map gives or gave that address (its # replaced: lines), a plate or a register's comment while it is word for word one the pass wrote; a label, plate or comment a review changed is kept and listed in `kept` (registers_renamed, registers_added, register_notes_refreshed, isr_plates_refreshed count the rest); on an 8051 module (ite-8051) only reads every Keil switch: the table after each call of ?C?CCASE/?C?ICASE made data, its targets decoded and the call a switch in its function (keil_case_* in the answer); touches nothing else; safe to repeat.",
+        {},
+        [],
+        () => ({})
+      ),
+      {
+        name: "ghidra_set_interfaces",
+        title: "Record the module's interfaces",
+        description:
+          "Records what the module installs, locates and is notified of, read from its code — the record the app shows in the module's popover and a dependency graph is built from, without reading the description. Each list given replaces that list; null takes the answer back; a list not given stays. An empty list is an answer: the module does none of that. A list left unanswered keeps the review short of complete. `installs`: InstallPpi, ReInstallPpi, a list handed over at entry; InstallProtocolInterface, InstallMultipleProtocolInterfaces, ReinstallProtocolInterface. `locates`: LocatePpi, LocateProtocol, HandleProtocol on a known GUID, outside the dependency expression. `notifies`: NotifyPpi, RegisterProtocolNotify, a protocol notify event. One call that installs a descriptor list gives one entry per GUID, all with the call's address. The dependency expression is not written here: the UEFI parser reads it from the FFS file. Each entry carries its `purpose`: why the module needs it and what it gives. Every entry is checked — the GUID's form, its name the GUID registry's (a GUID the registry does not hold is added first with `ghidra_guid_add`), the address a call in a function or a typed datum, a callback a function's entry — and one wrong entry refuses the whole call. Read back, each entry carries the registry's name, and `recorded_name` where an older record wrote another. The answer is the record, as `ghidra_interfaces` reads it.",
+        inputSchema: AgentSchema.object(
+          {
+            module: GhidraTools.moduleProperty,
+            installs: {
+              items: AgentSchema.object(
+                {
+                  address: AgentSchema.string(
+                    "Where the module supplies the GUID: the call, in the function that passes the GUID or its descriptor (to the service, or to a wrapper it calls), or the typed descriptor or list itself where no call of the module's holds it."
+                  ),
+                  condition: AgentSchema.string(
+                    '`always`, or when it happens: "only on S3 resume", "only in recovery".'
+                  ),
+                  guid: AgentSchema.string(
+                    'The GUID, 8-4-4-4-12: "0AE8CE5D-E448-4437-A8D7-EBF5F194F731".'
+                  ),
+                  kind: AgentSchema.choice(["ppi", "protocol"], "A PPI or a protocol."),
+                  method: AgentSchema.choice(
+                    ["install", "reinstall", "handoff"],
+                    "install (InstallPpi, InstallProtocolInterface, InstallMultipleProtocolInterfaces; the default), reinstall (ReInstallPpi, ReinstallProtocolInterface), handoff (a list handed over without a service call: SecCore's to PeiCore, PeiCore's own)."
+                  ),
+                  name: AgentSchema.string(
+                    'The GUID registry\'s name for it (`guid_registry`): "gEfiPeiMemoryDiscoveredPpiGuid".'
+                  ),
+                  purpose: AgentSchema.string(
+                    "One or two sentences: why the module needs this and what it gives — what the interface is used for here, and anything particular about its use (a field it reads, a second install, what a failed lookup leads to)."
+                  ),
+                },
+                ["guid", "name", "kind", "address", "condition", "purpose"]
+              ),
+              type: "array",
+            },
+            locates: {
+              items: AgentSchema.object(
+                {
+                  address: AgentSchema.string(
+                    "Where the module supplies the GUID: the call, in the function that passes the GUID or its descriptor (to the service, or to a wrapper it calls), or the typed descriptor or list itself where no call of the module's holds it."
+                  ),
+                  condition: AgentSchema.string(
+                    '`always`, or when it happens: "only on S3 resume", "only in recovery".'
+                  ),
+                  guid: AgentSchema.string(
+                    'The GUID, 8-4-4-4-12: "0AE8CE5D-E448-4437-A8D7-EBF5F194F731".'
+                  ),
+                  kind: AgentSchema.choice(["ppi", "protocol"], "A PPI or a protocol."),
+                  name: AgentSchema.string(
+                    'The GUID registry\'s name for it (`guid_registry`): "gEfiPeiMemoryDiscoveredPpiGuid".'
+                  ),
+                  purpose: AgentSchema.string(
+                    "One or two sentences: why the module needs this and what it gives — what the interface is used for here, and anything particular about its use (a field it reads, a second install, what a failed lookup leads to)."
+                  ),
+                  required: AgentSchema.boolean(
+                    "true when the module stops or fails without it, false when it goes on."
+                  ),
+                },
+                ["guid", "name", "kind", "address", "condition", "purpose", "required"]
+              ),
+              type: "array",
+            },
+            notifies: {
+              items: AgentSchema.object(
+                {
+                  address: AgentSchema.string(
+                    "Where the module supplies the GUID: the call, in the function that passes the GUID or its descriptor (to the service, or to a wrapper it calls), or the typed descriptor or list itself where no call of the module's holds it."
+                  ),
+                  callback: AgentSchema.string("The entry of the function called."),
+                  condition: AgentSchema.string(
+                    '`always`, or when it happens: "only on S3 resume", "only in recovery".'
+                  ),
+                  guid: AgentSchema.string(
+                    'The GUID, 8-4-4-4-12: "0AE8CE5D-E448-4437-A8D7-EBF5F194F731".'
+                  ),
+                  kind: AgentSchema.choice(["ppi", "protocol"], "A PPI or a protocol."),
+                  name: AgentSchema.string(
+                    'The GUID registry\'s name for it (`guid_registry`): "gEfiPeiMemoryDiscoveredPpiGuid".'
+                  ),
+                  purpose: AgentSchema.string(
+                    "One or two sentences: why the module needs this and what it gives — what the interface is used for here, and anything particular about its use (a field it reads, a second install, what a failed lookup leads to)."
+                  ),
+                },
+                ["guid", "name", "kind", "address", "condition", "purpose", "callback"]
+              ),
+              type: "array",
+            },
+          },
+          ["module"]
+        ),
+        annotations: EDIT,
+        run: async (call) => {
+          const digest = GhidraTools.module(call.arguments);
+          const fields: { [key: string]: GhidraValue } = {};
+          for (const list of ["installs", "locates", "notifies"]) {
+            const given = call.arguments.values[list];
+            if (given !== undefined) fields[list] = given;
+          }
+          if (Object.keys(fields).length === 0) {
+            throw new AgentToolError(
+              "Give installs, locates or notifies; an empty list is an answer, null takes one back."
+            );
+          }
+          const payload = encodeUtf8(encodedGhidraValue(fields));
+          return GhidraTools.answer(() =>
+            backend.writeCall(digest, "set/interfaces", payload, storeSignal(call.signal))
+          );
+        },
+      },
+      {
+        name: "ghidra_group",
+        title: "Group the module's code",
+        description:
+          "Makes, changes or deletes one group — the functions, global variables, types and enums of one subsystem (a power sequence, the flash data area, one device's driver), as a source file would hold them; the Code tab lists each group with its members. A thing usually joins its group as it is named: `group` in `ghidra_rename`, `ghidra_set_data`, `ghidra_type` or `ghidra_equate`. This call gives a group its `description` — what the subsystem does (null takes it out) — and moves members: `functions`, `variables` and `types` set a kind's members (entries, addresses, type names); `add` and `remove`, each an object of the same three lists, change them; `delete: true` deletes the group, its members then in no group. `name` is one line of at most 64 characters. A function must exist (an address inside it stands for it), a variable be a named global (`ghidra_set_data`), a type be the module's; a thing in both `add` and `remove` is refused. Functions and variables are kept by address, types by name: a type renamed leaves its group (`stale`) and joins again under its new name. A thing is in one group: one added here leaves the group it was in, and a group left empty is deleted. The answer is the group written, as `ghidra_groups` reads it (none once deleted), and by name the groups the write changed: `changed`, those a member left, `deleted`, those left empty or deleted. `ghidra_groups` reads them all.",
+        inputSchema: AgentSchema.object(
+          {
+            module: GhidraTools.moduleProperty,
+            add: {
+              description: "Members to add: `functions`, `variables`, `types`, each a list.",
+              type: "object",
+            },
+            delete: AgentSchema.boolean("true deletes the group; give only `name` with it."),
+            description: {
+              description: "What the subsystem does; null takes it out.",
+              type: ["string", "null"],
+            },
+            functions: AgentSchema.strings(
+              'The group\'s functions, replacing them: entries, "0x1E596".'
+            ),
+            name: AgentSchema.string('The group\'s name, one line: "FlashDataArea".'),
+            remove: {
+              description: "Members to take out: `functions`, `variables`, `types`, each a list.",
+              type: "object",
+            },
+            types: AgentSchema.strings("The group's types and enums, replacing them: names."),
+            variables: AgentSchema.strings(
+              'The group\'s variables, replacing them: addresses, "0x80100".'
+            ),
+          },
+          ["module", "name"]
+        ),
+        annotations: EDIT,
+        run: async (call) => {
+          const digest = GhidraTools.module(call.arguments);
+          const fields: { [key: string]: GhidraValue } = {};
+          for (const key of [
+            "name",
+            "description",
+            "functions",
+            "variables",
+            "types",
+            "add",
+            "remove",
+            "delete",
+          ]) {
+            const given = call.arguments.values[key];
+            if (given !== undefined) fields[key] = given;
+          }
+          const payload = encodeUtf8(encodedGhidraValue(fields));
+          return GhidraTools.answer(() =>
+            backend.writeCall(digest, "set/group", payload, storeSignal(call.signal))
+          );
+        },
+      },
+      {
+        name: "ghidra_set_record",
+        title: "Write one of the module's records",
+        description:
+          "Writes one record of the module's analysis profile (`ghidra_records` with `record` gives its columns), read from the code. `rows` replaces the whole table; `upsert` puts rows by key (a row whose key is recorded replaces it); `patch` changes recorded rows by key, only the columns given (null takes one out), the rest kept; `delete` takes rows by key, each an object of the key's columns. Every row carries `confidence` — `established` (the code shows it) or `inference` — and may carry a `note`. A code column takes an address inside a function, a data column an address in the module's memory; a ref names a row of another record by its key (a value, or an object of the key's columns), and one that names no row is a warning in the answer, not a refusal. A computed column is never written. `status`: `partial` (with a `note` saying what is left), `complete` (at least one row), `none` (no rows, with a `note` saying why); null takes the record back to unanswered and empty. Rows written to an unanswered record without a status make it partial, noted \"review continues\". In a record whose list groups its rows into branches (host commands by port pair), `branch_notes` gives a branch its own note — what the review covered and left out there — shown with that branch. `note` says what the record's rows cover, in a sentence; `not_checked` what the review has not checked yet, so the reader does not take the rows as whole there (a partial record needs one of the two). Every value is checked first and one wrong value refuses the whole call, naming it as `record[row i].column: expected …`.",
+        inputSchema: AgentSchema.object(
+          {
+            module: GhidraTools.moduleProperty,
+            branch_notes: {
+              additionalProperties: { type: ["string", "null"] },
+              description:
+                'A note per branch, by its value ("62/66"); merged into the stored ones, null removes one.',
+              type: "object",
+            },
+            delete: {
+              description: "Keys of rows to take out, each an object of the key's columns.",
+              items: { type: "object" },
+              type: "array",
+            },
+            not_checked: AgentSchema.string(
+              "What the review has not checked yet in this record; null or empty clears it."
+            ),
+            note: AgentSchema.string(
+              "The record's note: what is left (partial), why there are none (none), what the rows leave out."
+            ),
+            patch: {
+              description:
+                "Recorded rows by key, each the key's columns and only those to change; null takes a column out.",
+              items: { type: "object" },
+              type: "array",
+            },
+            record: AgentSchema.string('The record\'s id: "irq_map", "ec_ram".'),
+            rows: {
+              description:
+                "The whole table: each row its columns, `confidence` and an optional `note`.",
+              items: { type: "object" },
+              type: "array",
+            },
+            status: {
+              description: "partial, complete or none; null takes the record back to unanswered.",
+              enum: ["partial", "complete", "none", null],
+              type: ["string", "null"],
+            },
+            upsert: {
+              description: "Rows to put by key, replacing a row of the same key.",
+              items: { type: "object" },
+              type: "array",
+            },
+          },
+          ["module", "record"]
+        ),
+        annotations: EDIT,
+        run: async (call) => {
+          const digest = GhidraTools.module(call.arguments);
+          const fields: { [key: string]: GhidraValue } = {
+            record: call.arguments.string("record"),
+          };
+          for (const field of [
+            "status",
+            "note",
+            "not_checked",
+            "branch_notes",
+            "rows",
+            "upsert",
+            "patch",
+            "delete",
+          ]) {
+            const given = call.arguments.values[field];
+            if (given !== undefined) fields[field] = given;
+          }
+          // A client holding the tool's schema from before a field was added sends an object it does
+          // not know as its JSON text: taken as the object it spells (issue 9b5f357e).
+          for (const field of ["branch_notes", "rows", "upsert", "patch", "delete"]) {
+            const given = fields[field];
+            if (typeof given !== "string") continue;
+            const spelled = jsonOfText(given);
+            if (isRecord(spelled) || Array.isArray(spelled)) fields[field] = spelled;
+          }
+          if (Object.keys(fields).length <= 1) {
+            throw new AgentToolError(
+              "Give status, note, not_checked, branch_notes, rows, or upsert/patch/delete."
+            );
+          }
+          const payload = encodeUtf8(encodedGhidraValue(fields));
+          return GhidraTools.answer(() =>
+            backend.writeCall(digest, "set/record", payload, storeSignal(call.signal))
+          );
+        },
+      },
+      write(
+        "ghidra_type",
+        "type",
+        "Define a type",
+        "Defines structures, unions, enums and typedefs from C in the module, shared with modules opened after the next publish. The text is read whole before anything is written: one that does not parse, or names a type nobody holds (`unknown_type`), changes nothing. It changes the types it defines and no other; a type it only names is the program's, else the shared one, else EDK2's. A type that came from EDK2 and is defined here becomes this module's own, in the same place, and every use of it follows (`edk2_replaced`): do it only where the code shows another layout. `definitions` tells of each type of the text whether it is `new`, `changed` or `unchanged`, and `unchanged: true` beside them that nothing was written. Write the tag: `typedef struct _NAME { … } NAME;`. Without `c`, `name` picks a type the module or its archives hold. `description` says what the type is and where its layout is known from; `comments` gives fields or enum members theirs — what each holds and its source. The app shows them when the reader clicks the type or a field; an empty comment removes one. A type defined again keeps its members' comments (`comments_kept` counts them, `not_kept` lists those of members that are gone), its description, its category (a shared type stays under /ByteRipper; `path` says where), an enum's width, and the equates of the members that stay (`equates_orphaned` lists the others). When its size changes, `resized` lists what holds it: data, laid out again; the structures around it; locals, whose storage stays until they are typed again. A datum with no room for the new size is refused (`overlap`) with what stands there. In an 8051 module a pointer names its memory as in a signature (`BYTE xdata *Buffer`), and bit fields are laid out from the least significant bit, as Keil C51 does — the first declared is bit 0 — and `bit_fields_from_lsb` names the structures so laid out. A comment written in the C beside a member — after it on its line, or on the lines before it — becomes that member's comment (`comments_from_c`), over a kept one; one no member takes is listed in `comments_not_placed`; `comments` is set last and wins. A type written inside another — a function pointer, a nested structure — is named `STRUCT_Field`, one with no field name `STRUCT_Part<offset>`; when the program already holds that function type with another prototype, the C's prototype replaces it, and the answer names it in `member_types_replaced`. A structure is laid out by the compiler spec unless the C says otherwise: `#pragma pack(1)` … `#pragma pack()` is how a packed record is written, and `size` beside the field offsets is how a wrong layout shows. `delete: true` with `name` removes a type the program holds — a probe or a mistake — so a publish cannot carry it; a type an archive holds is refused, and so is one still used by another type, a datum or a function's signature or locals, naming where. With `shared: true` and a `reason` it takes a type out of the shared review archive instead: a name that turned out false. The typedef and its tag go together, and it is refused while another archive type uses them, naming those. `names` in place of `name` withdraws several as one set — types that point at each other, which one at a time each refuse — refused only while a type outside the set uses a member. Who and why are recorded and shown by `ghidra_type_definition` (`withdrawn`). Modules that took the type keep their copy, but no module opened after it gets it, and a publish cannot bring it back — it reads as a `type_conflicts` entry whose origin says `withdrawn`, and no proposal overrides that. Owners already running hold their copy of the archive until they restart. `ghidra_type_uses` lists what still names it, to walk and correct. A program that holds a type keeps its own copy: `name` alone answers that one, never the shared one. A shared type is a library's, not a module's: `library` names it — the specification or reference code (edk2, amd, intel, toolchain), a published standard (standard:i8042, standard:smbus), the firmware vendor (insyde, ami, phoenix, byosoft), the laptop maker (lenovo, dell, hp, asus, acer, msi, getac, …), the ODM (compal, quanta, wistron, …), the chip or core vendor (ite, nuvoton, ene, andes, …), or board:<board> for what only one board's images share — beside the `c` that defines it, or with `name`. A publish shares no type without one (`type_library`); name only what you know. `take_shared: true` with `name` takes the shared type into the module — in place of the program's own copy wherever it is used (`taken_from_shared`) — as the library's: it is not this module's to offer back, each publish first brings it to the archive's version (`types_refreshed`), and in a UEFI module an edit of it here is refused (`taken_type`): change it with `ghidra_type_propose`. In an EC module the edit is kept and the type is the module's own from then on (`no_longer_shared`). What came with it is in `came_along`. A type of another board, or made of one, is refused (`other_board`), each named with its board and the way out. A type taken by its name is the same. Take a type another module wrote instead of defining it again; after an applied proposal, said on the ticket, nothing is to do.",
+        {
+          c: AgentSchema.string("The C text."),
+          comments: {
+            additionalProperties: { type: "string" },
+            description: "A comment per field or enum member, by its name.",
+            type: "object",
+          },
+          delete: AgentSchema.boolean("Remove the type `name` from the program. No `c` with it."),
+          description: AgentSchema.string("What the type is, and its source."),
+          display: { description: GhidraTools.displayWords, type: "object" },
+          is: AgentSchema.string(
+            "With `shared`: the library's type the withdrawn name was invented for (`PEI_CORE_FV_HANDLE`). The name never enters the archive again, and a module holding it keeps it as unfinished work until what uses it is retyped."
+          ),
+          library: AgentSchema.string(
+            "The library the type belongs to, with `c` or `name`: edk2, amd, intel, toolchain, standard:<name>, insyde, ami, phoenix, a laptop maker, an ODM, a chip or core vendor (ite, andes, …), or board:<board>. Required before a new type is shared."
+          ),
+          name: AgentSchema.string("Without `c`: the type to describe, comment or delete."),
+          names: AgentSchema.strings(
+            "With `delete` and `shared`, in place of `name`: types withdrawn together as one set."
+          ),
+          reason: AgentSchema.string(
+            "With `shared`: why the name is withdrawn. Required, and recorded."
+          ),
+          revision: AgentSchema.string(
+            "With `c` and `library`: the library's older revision this type is as the module has it — the first release tag whose source has that layout (`edk2-stable202005`), or the difference where no tag is found (`before DllCharacteristics`); kept beside the current type under the same name, never found by the name alone. With `take_shared` and `name`: that revision, as `ghidra_type_definition` lists it in `revisions`."
+          ),
+          shared: AgentSchema.boolean(
+            "With `delete`: from the shared review archive, not the program."
+          ),
+          size: AgentSchema.integer(
+            "With `c` defining an enum: its width in bytes, 1 to 8 — 3 for a 24-bit value passed in three byte registers, which C cannot say. Without it a redefinition keeps the enum's width."
+          ),
+          take_shared: AgentSchema.boolean(
+            "With `name` alone: the shared review types' copy replaces the program's own wherever it is used."
+          ),
+        },
+        [],
+        (args) => {
+          const body = optional(args, ["c", "name", "description", "library", "revision"]);
+          if (args.bool("take_shared", false)) {
+            if (
+              body.c !== undefined ||
+              body.name === undefined ||
+              args.bool("delete", false) ||
+              args.bool("shared", false)
+            ) {
+              throw new AgentToolError(
+                "`take_shared` takes `name` alone: no `c`, `delete` or `shared`."
+              );
+            }
+            body.take_shared = true;
+          }
+          const names = args.strings("names");
+          if (names.length > 0) {
+            if (
+              !(args.bool("delete", false) && args.bool("shared", false) && body.name === undefined)
+            ) {
+              throw new AgentToolError(
+                "`names` goes with `delete` and `shared`, in place of `name`."
+              );
+            }
+            body.name = names[0] as string;
+            body.names = names;
+          }
+          if (args.bool("delete", false)) {
+            if (body.c !== undefined || body.name === undefined) {
+              throw new AgentToolError("`delete` takes `name` and no `c`.");
+            }
+            body.delete = true;
+          }
+          if (args.bool("shared", false)) {
+            if (!args.bool("delete", false))
+              throw new AgentToolError("`shared` goes with `delete`.");
+            const reason = args.optionalString("reason");
+            if (reason === undefined || trimWhitespacesAndNewlines(reason) === "") {
+              throw new AgentToolError("Taking a type out of the shared archive needs a `reason`.");
+            }
+            body.shared = true;
+            body.reason = reason;
+            const given = args.optionalString("is");
+            const what = given === undefined ? undefined : trimWhitespacesAndNewlines(given);
+            if (what !== undefined && what !== "") body.is = what;
+          } else if (args.get("is") !== undefined) {
+            throw new AgentToolError(
+              "`is` goes with `delete` and `shared`: the library's type a withdrawn name is."
+            );
+          }
+          if (body.c === undefined && body.name === undefined) {
+            throw new AgentToolError("Give the type's `c`, or the `name` of one the module holds.");
+          }
+          if (args.get("size") !== undefined) {
+            const size = args.integer("size");
+            if (body.c === undefined || size < 1 || size > 8) {
+              throw new AgentToolError(
+                "`size` goes with `c` defining an enum, and is 1 to 8 bytes."
+              );
+            }
+            body.size = size;
+          }
+          const comments = args.get("comments");
+          if (comments !== undefined) {
+            if (
+              !isObject(comments) ||
+              !Object.values(comments).every((one) => typeof one === "string")
+            ) {
+              throw new AgentToolError("Argument `comments`: expected an object of strings.");
+            }
+            body.comments = comments;
+          }
+          // Passed as given: the owner checks it strictly.
+          const display = args.get("display");
+          if (display !== undefined) {
+            if (!isObject(display)) {
+              throw new AgentToolError("Argument `display`: expected an object of field displays.");
+            }
+            body.display = display;
+          }
+          return body;
+        }
+      ),
+    ];
+  },
+
+  /**
    * A publish's registry part without its unchanged list, which on a reviewed module is every
    * entry the publish did not touch. `full: true` asks for it.
    *
@@ -1201,12 +2315,16 @@ export const GhidraTools = {
             // told that the module is in its hands, and that the board was not told.
             if (!GhidraTools.endsTheRun(error, signal)) return taken;
             if (!(error instanceof GhidraHostError)) throw error;
-            throw new GhidraHostError("owner", `${TAKEN_BEFORE_THE_END} ${error.message}`, {
-              status: error.status,
-              rights: error.rights,
-              code: error.code,
-              stopped: true,
-            });
+            throw new GhidraHostError(
+              "owner",
+              `${TAKEN_BEFORE_THE_END(error.notSent)} ${error.message}`,
+              {
+                status: error.status,
+                rights: error.rights,
+                code: error.code,
+                stopped: true,
+              }
+            );
           }
           const object: { [key: string]: GhidraValue } = { ...read };
           const review = GhidraTools.reviewSummary(ticket);

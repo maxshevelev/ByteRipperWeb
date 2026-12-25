@@ -458,7 +458,7 @@ describe("GhidraTools' reads", () => {
     ).toEqual({ kind: "text", text: "not json" });
   });
 
-  it("serves the reads, the lease and the publish in upstream's order, each compact by default", () => {
+  it("serves the reads, the writes, the lease and the publish in upstream's order, each compact by default", () => {
     const tools = GhidraTools.tools(recording(() => encodeUtf8("{}")).backend);
     expect(tools.map((one) => one.name)).toEqual([
       "ghidra_modules",
@@ -483,6 +483,28 @@ describe("GhidraTools' reads", () => {
       "ghidra_profile",
       "ghidra_type_definition",
       "ghidra_types",
+      "ghidra_rename",
+      "ghidra_label",
+      "ghidra_function_create",
+      "ghidra_function_delete",
+      "ghidra_flow_override",
+      "ghidra_function_locals_reset",
+      "ghidra_function_merge",
+      "ghidra_rename_variable",
+      "ghidra_signature",
+      "ghidra_comment",
+      "ghidra_function_extend",
+      "ghidra_redecode",
+      "ghidra_code_mode",
+      "ghidra_equate",
+      "ghidra_set_data",
+      "ghidra_describe",
+      "ghidra_sibling_transfer",
+      "ghidra_ec_reapply",
+      "ghidra_set_interfaces",
+      "ghidra_group",
+      "ghidra_set_record",
+      "ghidra_type",
       "ghidra_publish",
       "ghidra_take",
       "ghidra_done",
@@ -903,6 +925,42 @@ describe("GhidraTools' run on one server", () => {
       )
     );
     expect(asked).toEqual([`POST https://a.example/ghidra/v1/modules/${hexModule}/lease`]);
+  });
+
+  it("says what came after the apply may not have been done when its request may have gone", async () => {
+    const { asked, backend } = twoServers(async (path, request, change) => {
+      if (path.endsWith("/hello")) return answering('{"functions":1}');
+      if (path.endsWith("/library")) return answering('{"entries":0}');
+      void Promise.resolve().then(change);
+      return hanging(request);
+    });
+    await expect(
+      named(backend, "ghidra_create").run(call("ghidra_create", { module: MODULE }))
+    ).rejects.toThrow(
+      new AgentToolError(
+        `The module was opened and the library registry's matches were applied to it before the call ended; what came after may not have been done: ${CHANGED} Whether the server carried the call out is not known: read what it holds before calling it again.`
+      )
+    );
+    expect(asked.filter((one) => one.includes("b.example"))).toEqual([]);
+  });
+
+  it("says the reviewer may not have been named when the board's request may have gone", async () => {
+    const { asked, backend } = twoServers(async (path, request, change) => {
+      if (path.endsWith("/lease")) return answering('{"holder":"h"}');
+      void Promise.resolve().then(change);
+      return hanging(request);
+    });
+    await expect(
+      named(backend, "ghidra_take").run(call("ghidra_take", { module: MODULE, agent: "A" }))
+    ).rejects.toThrow(
+      new AgentToolError(
+        `The module was taken into work before the call ended, and its reviewer may not have been named on the review board: ${CHANGED} Whether the server carried the call out is not known: read what it holds before calling it again.`
+      )
+    );
+    expect(asked).toEqual([
+      `POST https://a.example/ghidra/v1/modules/${hexModule}/lease`,
+      "POST https://a.example/ghidra/v1/tickets",
+    ]);
   });
 
   it("sends the next run to the server named then", async () => {
