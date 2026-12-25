@@ -1,4 +1,4 @@
-import { codeScreenPane, showsCode, tabCodeScreen } from "@/state/codeScreen";
+import { codeScreenFor, codeScreenPane, tabCodeScreen } from "@/state/codeScreen";
 import { createStore } from "@/state/store";
 import { workspaceStore } from "@/state/workspaceStore";
 
@@ -50,19 +50,22 @@ export function setFocusedCodePane(
  * panel up, the tab's code screen.
  *
  * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.focusedCodePane
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanes
  */
 export function focusedCodePane(): FocusedCodePane | undefined {
   if (focused !== undefined) return focused;
   const state = workspaceStore.getSnapshot();
   const front = state.dock.expanded;
-  const code =
+  // The panel that is up, else the tab's own screen.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontCodePane
+  const slot = tabCodeScreen(state.panes);
+  const screen =
     front !== undefined
-      ? state.parts[`part:${front}`]?.code
-      : (() => {
-          const slot = tabCodeScreen(state.panes);
-          return slot === undefined ? undefined : state.panes[slot]?.code;
-        })();
-  const pane = showsCode(code) ? codeScreenPane(code.screen) : undefined;
+      ? codeScreenFor(`part:${front}`)
+      : slot === undefined
+        ? undefined
+        : codeScreenFor(slot);
+  const pane = screen === undefined ? undefined : codeScreenPane(screen);
   follow(pane);
   return pane;
 }

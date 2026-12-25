@@ -556,6 +556,7 @@ function loadRecords(pane: CodePaneController): void {
  * @upstream ByteRipperApp/Fragments/CodeStoreFollower.swift#CodeStoreFollower.changed
  * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.redrawCodeScreen
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.redrawCode
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeManifests
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.drawAnalysis
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.codeRedraws
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.redraws

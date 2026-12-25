@@ -1029,6 +1029,14 @@
 "The Top Swap backup at %1$@ has no FIT where its pointer leads" = "У резервній копії Top Swap за адресою %1$@ вказівник не веде до таблиці FIT";
 "The Top Swap backup at %1$@ holds the same FIT, but other bytes of the block differ, so microcode changes are refused until the copies agree" = "Резервна копія Top Swap за адресою %1$@ містить таку саму FIT, але інші байти блока відрізняються. Змінювати мікрокод заборонено, доки копії не збігатимуться";
 "The Top Swap backup at 0x%1$@ got the same change." = "Таку саму зміну внесено в резервну копію Top Swap за адресою 0x%1$@.";
+"Added %1$@ at %2$@." = "Додано: %1$@ за адресою %2$@.";
+"Replaced %1$@ — revision %2$@ — at %3$@." = "Замінено: %1$@ — ревізія %2$@ — за адресою %3$@.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and 1 microcode behind it moved to suit the new size." = "Замінено: %1$@ — ревізія %2$@ — за адресою %3$@. Один мікрокод після нього зсунуто відповідно до нового розміру.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and %4$@ microcodes behind it moved to suit the new size." = "Замінено: %1$@ — ревізія %2$@ — за адресою %3$@. Мікрокодів після нього зсунуто відповідно до нового розміру: %4$@.";
+"Entry %1$@ and its component are gone" = "Запис %1$@ і його компонент видалено";
+"1 microcode moved up and the rows now point there" = "один мікрокод зсунуто до початку, рядки таблиці вказують на нову адресу";
+"%1$@ microcodes moved up and the rows now point there" = "мікрокодів зсунуто до початку: %1$@, рядки таблиці вказують на нові адреси";
+"0x%1$@ bytes erased at the end of the run" = "стерто байтів у кінці послідовності: 0x%1$@";
 "The Top Swap backup's FIT at %1$@ is not the same as this one" = "FIT резервної копії Top Swap за адресою %1$@ не збігається із цією";
 "The words change at once — there is no relaunch, because reloading the page would ask you to open every dump again. The help is translated with the rest, and a page that has not been translated yet is shown in English rather than left blank." = "Мова змінюється одразу, без перезапуску: перезавантаження сторінки змусило б відкривати кожен дамп заново. Довідку перекладено разом з рештою інтерфейсу, а сторінки, яких ще не перекладено, показано англійською.";
 "Their version" = "Версію з бібліотеки";
@@ -1542,12 +1550,6 @@
 "That image has not been read yet." = "Цей образ ще не прочитано.";
 "That pane has no file open." = "На цій панелі не відкрито файл.";
 "The comparison could not be updated." = "Не вдалося оновити порівняння.";
-"The microcode at %1$@ was replaced, and %2$@ behind it moved up to suit." = "Мікрокод за адресою %1$@ замінено, а наступні за ним (%2$@) зсунуто відповідно до нового розміру.";
-"The microcode at %1$@ was replaced." = "Мікрокод за адресою %1$@ замінено.";
-"The microcode is out of the table, and %1$@ behind it moved up to suit." = "Мікрокод вилучено з таблиці, а наступні за ним (%1$@) зсунуто вгору.";
-"The microcode is out of the table." = "Мікрокод вилучено з таблиці.";
-"The microcode went in at %1$@, and %2$@ behind it moved up to suit." = "Мікрокод записано за адресою %1$@, а наступні за ним (%2$@) зсунуто відповідно до нового розміру.";
-"The microcode went in at %1$@." = "Мікрокод записано за адресою %1$@.";
 "The part could not be read" = "Не вдалося прочитати фрагмент";
 "The server answered %1$@." = "Сервер відповів: %1$@.";
 "This browser cannot make a copy: it has no private storage to put one in." = "Цей браузер не може створити копію: у нього немає власного сховища для неї.";

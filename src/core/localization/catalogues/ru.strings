@@ -1029,6 +1029,14 @@
 "The Top Swap backup at %1$@ has no FIT where its pointer leads" = "В резервной копии Top Swap по адресу %1$@ нет FIT там, куда ссылается её указатель";
 "The Top Swap backup at %1$@ holds the same FIT, but other bytes of the block differ, so microcode changes are refused until the copies agree" = "Резервная копия Top Swap по адресу %1$@ содержит ту же FIT, но прочие байты блока отличаются, поэтому правка микрокода запрещена, пока копии не совпадут";
 "The Top Swap backup at 0x%1$@ got the same change." = "В резервную копию Top Swap по адресу 0x%1$@ внесено то же изменение.";
+"Added %1$@ at %2$@." = "Добавлено: %1$@ по адресу %2$@.";
+"Replaced %1$@ — revision %2$@ — at %3$@." = "Микрокод заменён: %1$@, адрес %3$@; прежняя ревизия %2$@.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and 1 microcode behind it moved to suit the new size." = "Микрокод заменён: %1$@, адрес %3$@; прежняя ревизия %2$@. Сдвинут один следующий микрокод.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and %4$@ microcodes behind it moved to suit the new size." = "Микрокод заменён: %1$@, адрес %3$@; прежняя ревизия %2$@. Сдвинуто следующих микрокодов: %4$@.";
+"Entry %1$@ and its component are gone" = "Запись %1$@ и её компонент удалены";
+"1 microcode moved up and the rows now point there" = "один микрокод сдвинут вверх, и строки теперь указывают туда";
+"%1$@ microcodes moved up and the rows now point there" = "микрокодов сдвинуто вверх: %1$@, и строки теперь указывают туда";
+"0x%1$@ bytes erased at the end of the run" = "0x%1$@ байт стёрто в конце последовательности";
 "The Top Swap backup's FIT at %1$@ is not the same as this one" = "FIT резервной копии Top Swap по адресу %1$@ не совпадает с этой";
 "The words change at once — there is no relaunch, because reloading the page would ask you to open every dump again. The help is translated with the rest, and a page that has not been translated yet is shown in English rather than left blank." = "Слова меняются сразу — перезапуска нет: перезагрузка страницы заставила бы открывать каждый дамп заново. Справка переводится вместе с остальным, а непереведённая страница показывается по-английски, а не пустой.";
 "Their version" = "Версию из библиотеки";
@@ -1542,12 +1550,6 @@
 "That image has not been read yet." = "Этот образ ещё не прочитан.";
 "That pane has no file open." = "В этой панели не открыт файл.";
 "The comparison could not be updated." = "Сравнение не удалось обновить.";
-"The microcode at %1$@ was replaced, and %2$@ behind it moved up to suit." = "Микрокод по %1$@ заменён, и следующих за ним сдвинуто под новый размер: %2$@.";
-"The microcode at %1$@ was replaced." = "Микрокод по %1$@ заменён.";
-"The microcode is out of the table, and %1$@ behind it moved up to suit." = "Микрокод убран из таблицы, и следующих за ним сдвинуто вверх: %1$@.";
-"The microcode is out of the table." = "Микрокод убран из таблицы.";
-"The microcode went in at %1$@, and %2$@ behind it moved up to suit." = "Микрокод записан по %1$@, и следующих за ним сдвинуто под новый размер: %2$@.";
-"The microcode went in at %1$@." = "Микрокод записан по %1$@.";
 "The part could not be read" = "Фрагмент не удалось прочитать";
 "The server answered %1$@." = "Сервер ответил %1$@.";
 "This browser cannot make a copy: it has no private storage to put one in." = "Этот браузер не может сделать копию: у него нет личного хранилища, куда её положить.";

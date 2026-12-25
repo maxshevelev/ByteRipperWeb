@@ -388,6 +388,16 @@ def cmd_unported(args) -> None:
                 fail(f"{path} is claimed in `files` of {claims[0][0]['swift']}; "
                      "a file ported whole cannot be left out whole")
         kind, module = classify(path, layout)
+        if kind == "not-applicable":
+            # A prefix not applicable to the report can still hold files the web anchors — tests
+            # ported alongside the sources they test — and check_anchors asks every declaration of
+            # an anchored file for an anchor or a reason. The reason goes to the module the path
+            # would belong to without the rule, where the file's other entries are.
+            rule = module
+            kind, module = classify(path, {**layout, "notApplicable": []})
+            if kind == "mapped":
+                print(f"note: {path} is under the not-applicable prefix {rule['prefix']}; "
+                      f"recorded in {module['swift']}", file=sys.stderr)
         if kind != "mapped":
             fail(f"{path} is {kind}; it belongs to no module")
         if not reason.startswith(("later —", "n/a —")):

@@ -160,6 +160,7 @@ export interface PaneState {
    * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent
    * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.pane
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.panelBadge
+   * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen
    * @upstream-differs the screen lives with the pane, where upstream's panel holds it beside its
    * pane (`FragmentPanels.Entry.screen`) and a tab in `codeScreen`; the badge is worked out from it
    * where it is drawn

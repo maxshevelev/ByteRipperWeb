@@ -128,7 +128,8 @@
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.color": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.draw": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.font": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelInfoButton.followZoom": "later — the Analysis Server tab, after stage 10 (G145): a reused AppKit row's (i) painted again at the zoom, which came with the tab's following View ▸ Zoom (f691ff6d); the web's rows are drawn afresh"
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelInfoButton.followZoom": "later — the Analysis Server tab, after stage 10 (G145): a reused AppKit row's (i) painted again at the zoom, which came with the tab's following View ▸ Zoom (f691ff6d); the web's rows are drawn afresh",
+    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAReusedRowsInfoFollowsTheZoom": "n/a — the tool panels have no zoom: their type sizes are CSS (ToolPanelFont is not applicable), and the (i) is a fixed size"
   },
   "files": {
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift": "src/tools/toolModule.ts",

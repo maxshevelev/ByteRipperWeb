@@ -1029,6 +1029,14 @@
 "The Top Swap backup at %1$@ has no FIT where its pointer leads" = "Die Top-Swap-Sicherung bei %1$@ hat dort, wohin ihr Zeiger führt, keine FIT";
 "The Top Swap backup at %1$@ holds the same FIT, but other bytes of the block differ, so microcode changes are refused until the copies agree" = "Die Top-Swap-Sicherung bei %1$@ enthält dieselbe FIT, aber andere Bytes des Blocks weichen ab; Microcode-Änderungen werden daher abgelehnt, bis die Kopien übereinstimmen";
 "The Top Swap backup at 0x%1$@ got the same change." = "Die Top-Swap-Sicherung bei 0x%1$@ hat dieselbe Änderung erhalten.";
+"Added %1$@ at %2$@." = "%1$@ bei %2$@ hinzugefügt.";
+"Replaced %1$@ — revision %2$@ — at %3$@." = "%1$@ — Revision %2$@ — bei %3$@ ersetzt.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and 1 microcode behind it moved to suit the new size." = "%1$@ — Revision %2$@ — bei %3$@ ersetzt, und 1 Microcode dahinter ist der neuen Größe wegen gerückt.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and %4$@ microcodes behind it moved to suit the new size." = "%1$@ — Revision %2$@ — bei %3$@ ersetzt, und %4$@ Microcodes dahinter sind der neuen Größe wegen gerückt.";
+"Entry %1$@ and its component are gone" = "Eintrag %1$@ und seine Komponente sind fort";
+"1 microcode moved up and the rows now point there" = "1 Microcode ist nach vorn gerückt, und die Zeilen zeigen nun dorthin";
+"%1$@ microcodes moved up and the rows now point there" = "%1$@ Microcodes sind nach vorn gerückt, und die Zeilen zeigen nun dorthin";
+"0x%1$@ bytes erased at the end of the run" = "0x%1$@ Bytes am Ende der Folge gelöscht";
 "The Top Swap backup's FIT at %1$@ is not the same as this one" = "Die FIT der Top-Swap-Sicherung bei %1$@ ist nicht dieselbe wie diese";
 "The words change at once — there is no relaunch, because reloading the page would ask you to open every dump again. The help is translated with the rest, and a page that has not been translated yet is shown in English rather than left blank." = "Die Wörter wechseln sofort — es gibt keinen Neustart, denn ein Neuladen der Seite würde jeden Dump erneut abfragen. Die Hilfe wird mitübersetzt; eine noch nicht übersetzte Seite erscheint auf Englisch statt leer.";
 "Their version" = "Fassung aus der Bibliothek";
@@ -1543,12 +1551,6 @@
 "That image has not been read yet." = "Dieses Image wurde noch nicht gelesen.";
 "That pane has no file open." = "In diesem Bereich ist keine Datei geöffnet.";
 "The comparison could not be updated." = "Der Vergleich ließ sich nicht aktualisieren.";
-"The microcode at %1$@ was replaced, and %2$@ behind it moved up to suit." = "Der Microcode bei %1$@ wurde ersetzt, und %2$@ dahinter sind entsprechend gerückt.";
-"The microcode at %1$@ was replaced." = "Der Microcode bei %1$@ wurde ersetzt.";
-"The microcode is out of the table, and %1$@ behind it moved up to suit." = "Der Microcode ist aus der Tabelle entfernt, und %1$@ dahinter sind entsprechend aufgerückt.";
-"The microcode is out of the table." = "Der Microcode ist aus der Tabelle entfernt.";
-"The microcode went in at %1$@, and %2$@ behind it moved up to suit." = "Der Microcode steht jetzt bei %1$@, und %2$@ dahinter sind entsprechend gerückt.";
-"The microcode went in at %1$@." = "Der Microcode steht jetzt bei %1$@.";
 "The part could not be read" = "Der Teil ließ sich nicht lesen";
 "The server answered %1$@." = "Der Server antwortete %1$@.";
 "This browser cannot make a copy: it has no private storage to put one in." = "Dieser Browser kann keine Kopie anlegen: er hat keinen privaten Speicher, in den sie käme.";

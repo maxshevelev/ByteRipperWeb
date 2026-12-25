@@ -140,7 +140,7 @@ export function startShellWorkspace(): () => void {
     keepCarried,
     holdsAnything: sessionHoldsAnything,
     askSaveSession: askToSaveSession,
-    confirmDiscard: confirmDiscardingSession,
+    confirmDiscard: () => confirmDiscardingSession(),
     discard: discardSessionForProject,
     projectChanged: followProject,
     projectSaved,

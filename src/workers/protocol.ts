@@ -575,11 +575,22 @@ export interface FitEditRequest {
   /**
    * `addOrReplace` decides by the component's CPUID, `replaceAt` by the row the
    * user pointed at, and `remove` takes one out. The first two carry the bytes
-   * of the file that was picked.
+   * of the file that was picked, and what the panel's note calls it — the file's
+   * name, or the catalogue entry's CPUID; an agent's change, which no note
+   * follows, names none.
    */
   readonly edit:
-    | { readonly kind: "addOrReplace"; readonly component: Uint8Array }
-    | { readonly kind: "replaceAt"; readonly index: number; readonly component: Uint8Array }
+    | {
+        readonly kind: "addOrReplace";
+        readonly component: Uint8Array;
+        readonly describedAs?: string | undefined;
+      }
+    | {
+        readonly kind: "replaceAt";
+        readonly index: number;
+        readonly component: Uint8Array;
+        readonly describedAs?: string | undefined;
+      }
     | { readonly kind: "remove"; readonly index: number };
   /**
    * Answered in English whatever the page speaks: an agent asked, and reads the refusal and the

@@ -33,7 +33,7 @@ import {
 import { toggleBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarksStore, restoreBookmarks } from "@/state/bookmarksStore";
 import { showsCode, tabCodeScreen } from "@/state/codeScreen";
-import { askConfirm, closingUnsaved, replacing } from "@/state/confirmStore";
+import { askConfirm, closingUnreturnedPart, closingUnsaved, replacing } from "@/state/confirmStore";
 import { diffStore, noteEdit, watchWorkspaceForComparison } from "@/state/diffStore";
 import { editStore } from "@/state/editStore";
 import { manageFavoritesRequests, restoreFavorites } from "@/state/favoritesStore";
@@ -62,6 +62,7 @@ import {
   type RemoteDraggedPane,
 } from "@/state/paneDragStore";
 import { PANE_IDS } from "@/state/paneId";
+import { watchPartChanges } from "@/state/partChanges";
 import {
   partsLinkedAnywhere,
   strandingCloseButton,
@@ -484,6 +485,7 @@ export function AppShell() {
   // The tab can be closed in a dozen ways this app never hears about; this is
   // the one hook it does get.
   useEffect(() => watchForUnsavedWork(), []);
+  useEffect(() => watchPartChanges(), []);
   // The address names the help page that is up, and a link to one opens it (G65).
   useEffect(() => startHelpAddress(), []);
   // A newer version is offered at launch, once the session is back, and then on a daily check.
@@ -1480,16 +1482,13 @@ export function AppShell() {
     // @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.confirmClosingUnreturnedPart
     const origin = slot?.origin;
     if (slot !== undefined && origin !== undefined && (await origin.hasChanges(slot.document))) {
+      const asked = closingUnreturnedPart(origin.partName, origin.parentName);
       const choice = await new Promise<CloseChoice>((resolve) =>
         setCloseAsk({
-          title: L("Put “%1$@” back into %2$@?", origin.partName, origin.parentName),
-          message: L(
-            "It has changes that are not in %1$@. If you close this panel without writing them back, they will be lost.",
-            origin.parentName
-          ),
-          // help: menu.file.update-in-parent
-          confirmLabel: L("Update in Parent"),
-          otherLabel: L("Close Anyway"),
+          title: asked.title,
+          message: asked.message,
+          confirmLabel: asked.confirmLabel,
+          otherLabel: asked.otherLabel,
           answer: resolve,
         })
       );

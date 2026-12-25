@@ -1,4 +1,6 @@
 import { inDesktopShell } from "@/platform/desktop/desktopFiles";
+import type { PartId } from "@/state/paneId";
+import { holdsSomethingToLose } from "@/state/partChanges";
 import { workspaceHolds } from "@/state/workspace/workspaceRecorder";
 import { type PaneId, workspaceStore } from "@/state/workspaceStore";
 
@@ -21,16 +23,13 @@ export interface UnsavedPane {
  * The panes holding edits nothing else has — the workspace's own, and the parts
  * opened over them.
  *
- * A part counts. Its bytes are a copy that has never been anywhere else: the
- * parent has not got them back, and a tab that closed without asking would take
- * the work with it exactly as it would a file's.
+ * A part counts while it holds something a close would lose (`holdsSomethingToLose`): bytes its
+ * parent has not got back — put back, it has nothing to lose, saved to a file of its own, it still
+ * has — or, with no parent, its own unsaved edits.
  *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.unsavedDocumentCount
  * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.unsavedDocumentCount
  * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.unsavedCount
- * @upstream-differs upstream counts a part by what its parent has not got back (`hasSomethingToLose`);
- *   here by its document's own edits, so a part already put back still counts, and one saved to a
- *   file of its own but not put back does not (GAPS G157)
  */
 export function unsavedPanes(): UnsavedPane[] {
   const { panes, parts } = workspaceStore.getSnapshot();
@@ -40,7 +39,9 @@ export function unsavedPanes(): UnsavedPane[] {
     if (slot?.document.isDirty) result.push({ pane, name: slot.name });
   }
   for (const [pane, part] of Object.entries(parts)) {
-    if (part.document.isDirty) result.push({ pane: pane as PaneId, name: part.name });
+    if (holdsSomethingToLose(pane as PartId, part)) {
+      result.push({ pane: pane as PaneId, name: part.name });
+    }
   }
   return result;
 }
@@ -54,6 +55,9 @@ export function unsavedPanes(): UnsavedPane[] {
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.windowShouldClose
  * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.mayClose
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveAllThen
+ * @upstream-differs a page may only have the leaving asked about, by the browser or by the shell's
+ *   own dialog, where upstream asks panel by panel and offers Update in Parent, as Close Project
+ *   does here (`closeHoldingSomething`). A browser forces it; the shell does not (GAPS G160)
  */
 export function watchForUnsavedWork(): () => void {
   const onBeforeUnload = (event: BeforeUnloadEvent) => {

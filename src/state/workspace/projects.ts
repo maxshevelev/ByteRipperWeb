@@ -5,8 +5,9 @@ import {
   type ShellProject,
 } from "@/platform/desktop/desktopWindows";
 import { ProjectFolder } from "@/platform/files/projectFolder";
+import { type ClosingHost, closeHoldingSomething, windowClosingHost } from "@/state/closingPanels";
 import { askConfirm, closingUnsaved } from "@/state/confirmStore";
-import { PANE_IDS } from "@/state/paneId";
+import { isSlot, PANE_IDS } from "@/state/paneId";
 import { createStore } from "@/state/store";
 import { leaveWithoutAsking, unsavedPanes } from "@/state/unsavedWork";
 import {
@@ -142,20 +143,33 @@ export async function askToSaveSession(): Promise<"save" | "discard" | "cancel">
 }
 
 /**
- * Don't Save: each document with unsaved changes in this window asked about, one by one. Answers
- * whether every one may go.
+ * Don't Save: everything this window has to ask before its session can go — the panels holding
+ * something a close would lose, innermost first, each asked what closing it asks (a part with bytes
+ * its parent has not got back offered Update in Parent), then its files. Answers whether every one
+ * may go; a question cancelled stops there, with what is still open left open.
  *
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmClose
  * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.confirmClose
- * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeHoldingSomething
- * @upstream-differs every unsaved document asked the one question, the tab's files and its
- *   panels alike, in the order they are held: a part with bytes its parent has not got back is
- *   not offered Update in Parent here, as upstream's walk offers it, innermost first (GAPS G157)
  */
-export async function confirmDiscardingSession(): Promise<boolean> {
+export async function confirmDiscardingSession(
+  host: ClosingHost = windowClosingHost()
+): Promise<boolean> {
+  if (!(await closeHoldingSomething(host))) return false;
+  return confirmClosingFiles();
+}
+
+/**
+ * The window's files with unsaved changes, each asked about.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmClosingFiles
+ * @upstream-differs one question a file, and no Save among the answers (`closingUnsaved`), where
+ *   upstream asks one Save, Don't Save or Cancel naming them all
+ */
+async function confirmClosingFiles(): Promise<boolean> {
   for (const one of unsavedPanes()) {
-    const lose = await askConfirm(closingUnsaved(one.name));
-    if (!lose) return false;
+    if (!isSlot(one.pane)) continue;
+    if (!(await askConfirm(closingUnsaved(one.name)))) return false;
   }
   return true;
 }

@@ -1,0 +1,179 @@
+import type { SessionView } from "@/core/session/sessionView";
+import { askChoice, askConfirm, closingUnreturnedPart, closingUnsaved } from "@/state/confirmStore";
+import { forgetPartMinimap } from "@/state/minimapStore";
+import { type PartId, partPane } from "@/state/paneId";
+import { hasSomethingToLose } from "@/state/partChanges";
+import { updateInParent } from "@/state/partUpdate";
+import { paneClosed } from "@/state/toolController";
+import { forgetTransientMessage } from "@/state/transientMessageStore";
+import { closePart, workspaceStore } from "@/state/workspaceStore";
+
+/**
+ * What a close asks of the panels of the tab, as the tab goes: each panel holding something a close
+ * would lose, innermost first, asked what closing it alone asks of its own bytes.
+ */
+
+/** What the walk needs of a panel: its document and, for a part, its link. */
+export interface ClosingPanel<D extends { readonly isDirty: boolean } = SessionView> {
+  readonly name: string;
+  readonly document: D;
+  readonly origin?: ClosingOrigin<D> | undefined;
+}
+
+/** What the walk asks of a part's link. */
+export interface ClosingOrigin<D> {
+  readonly partName: string;
+  readonly parentName: string;
+  /** The parent's document, while it is open. */
+  readonly parentView: unknown;
+  hasChanges(child: D): Promise<boolean>;
+}
+
+/** The answers to a part with bytes its parent has not got back. */
+export type UnreturnedAnswer = "update" | "close" | "cancel";
+
+/** The tab the walk runs over, and the questions it asks there. */
+export interface ClosingHost<D extends { readonly isDirty: boolean } = SessionView> {
+  /** The panels of the tab, in the dock's order. */
+  panels(): readonly PartId[];
+  panel(id: PartId): ClosingPanel<D> | undefined;
+  /** The panel whose document is `parent`, if the tab holds it. */
+  holding(parent: unknown): PartId | undefined;
+  /** Put “…” back into …? — Update in Parent, Close Anyway or Cancel. */
+  askUnreturned(origin: ClosingOrigin<D>): Promise<UnreturnedAnswer>;
+  /** The question before a document with nowhere to put its bytes back goes. */
+  askUnsaved(name: string): Promise<boolean>;
+  /** Update in Parent, finished — written, refused or backed out of. */
+  updateInParent(id: PartId): Promise<unknown>;
+  close(id: PartId): void;
+}
+
+/**
+ * Every panel of the tab, parts before the panels they came out of: a part put back into another
+ * panel has to find that panel still open, and the panel it lands in is then asked about the bytes
+ * it has just been handed.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.innermostFirst
+ */
+export function innermostFirst<D extends { readonly isDirty: boolean }>(
+  host: ClosingHost<D>
+): PartId[] {
+  const panels = host.panels();
+  const depth = (id: PartId, seen = 0): number => {
+    const parent = host.panel(id)?.origin?.parentView;
+    const above = parent === undefined ? undefined : host.holding(parent);
+    if (seen >= panels.length || above === undefined) return seen;
+    return depth(above, seen + 1);
+  };
+  const depths = new Map(panels.map((id) => [id, depth(id)]));
+  // Array.prototype.sort is stable: panels as deep as each other keep the dock's order.
+  return [...panels].sort((a, b) => (depths.get(b) ?? 0) - (depths.get(a) ?? 0));
+}
+
+/**
+ * Asks about every panel holding something a close would lose, innermost first, and answers `true`
+ * once none is left. A cancelled question stops the run and answers `false`, with everything still
+ * open left open.
+ *
+ * The next panel is picked after each one goes rather than listed up front, because a panel put
+ * back into another hands that one bytes it did not have — and the panel that has just been handed
+ * them is then asked about them in its turn. Panels with nothing to lose are left where they are:
+ * closing them here would throw them away for nothing if the question about the files is then
+ * cancelled.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeHoldingSomething
+ */
+export async function closeHoldingSomething<D extends { readonly isDirty: boolean }>(
+  host: ClosingHost<D>,
+  kept: (panel: ClosingPanel<D>) => boolean = () => false
+): Promise<boolean> {
+  for (;;) {
+    let next: PartId | undefined;
+    for (const id of innermostFirst(host)) {
+      const panel = host.panel(id);
+      if (panel !== undefined && !kept(panel) && (await hasSomethingToLose(panel))) {
+        next = id;
+        break;
+      }
+    }
+    if (next === undefined) return true;
+    if (!(await askAndClose(host, next))) return false;
+  }
+}
+
+/**
+ * What closing a panel asks of its own bytes, and then the closing; whether the panel really went.
+ * A part holding bytes its parent has not got back is offered Update in Parent; a document with
+ * nowhere to put its bytes back gets the ordinary question.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.askAndClose
+ */
+async function askAndClose<D extends { readonly isDirty: boolean }>(
+  host: ClosingHost<D>,
+  id: PartId
+): Promise<boolean> {
+  const panel = host.panel(id);
+  if (panel === undefined) return true;
+  const origin = panel.origin;
+  if (origin !== undefined && (await origin.hasChanges(panel.document))) {
+    const answer = await host.askUnreturned(origin);
+    if (answer === "cancel") return false;
+    if (answer === "update") {
+      await host.updateInParent(id);
+      return closeIfPutBack(host, id);
+    }
+  }
+  if (panel.document.isDirty && origin === undefined && !(await host.askUnsaved(panel.name))) {
+    return false;
+  }
+  host.close(id);
+  return true;
+}
+
+/**
+ * Closes the panel only if the bytes really did go back. An update can be refused, and it says so
+ * in an alert of its own; closing anyway would throw away the bytes the reader has just been told
+ * could not be put back.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeIfPutBack
+ */
+async function closeIfPutBack<D extends { readonly isDirty: boolean }>(
+  host: ClosingHost<D>,
+  id: PartId
+): Promise<boolean> {
+  const panel = host.panel(id);
+  if (panel?.origin !== undefined && (await panel.origin.hasChanges(panel.document))) {
+    return false;
+  }
+  host.close(id);
+  return true;
+}
+
+/**
+ * The window's panels as the walk asks them: the dock's, the parts' documents and links, the app's
+ * questions, and the update and the close the panel's own commands run.
+ *
+ * @web-only what the walk is handed of a tab, so that it runs over another tab's panels as well
+ */
+export function windowClosingHost(): ClosingHost {
+  const parts = () => workspaceStore.getSnapshot().parts;
+  return {
+    panels: () => workspaceStore.getSnapshot().dock.panels.map(partPane),
+    panel: (id) => parts()[id],
+    holding: (parent) =>
+      (Object.keys(parts()) as PartId[]).find((id) => parts()[id]?.document === parent),
+    askUnreturned: async (origin) => {
+      const answer = await askChoice(closingUnreturnedPart(origin.partName, origin.parentName));
+      return answer === "confirm" ? "update" : answer === "other" ? "close" : "cancel";
+    },
+    askUnsaved: (name) => askConfirm(closingUnsaved(name)),
+    updateInParent,
+    // What closing a panel by its cross lets go of in the page's stores, as `closeWithWarning` does.
+    close: (id) => {
+      paneClosed(id);
+      forgetTransientMessage(id);
+      forgetPartMinimap(id);
+      closePart(id);
+    },
+  };
+}

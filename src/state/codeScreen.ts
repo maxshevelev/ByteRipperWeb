@@ -10,6 +10,7 @@ import type { CodeScreenState } from "@/core/workspace/workspace";
 import { noteCodePaneDrawn } from "@/state/focusedCodePane";
 import {
   frontSurface,
+  type PaneId,
   paneState,
   type SurfaceId,
   WORKSPACE_SURFACE,
@@ -124,12 +125,27 @@ export function tabCodeScreen(
 }
 
 /**
+ * The code screen `pane` is showing — the tab's own, or a Code panel's — or nothing.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.codeScreen
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.codeScreen
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codeScreen
+ * @upstream-differs read off the pane, which holds its screen (`PaneState.code`), where upstream
+ *   asks the tab and then the panel holding it
+ */
+export function codeScreenFor(pane: PaneId): CodeScreen | undefined {
+  const code = paneState(pane)?.code;
+  return showsCode(code) ? code.screen : undefined;
+}
+
+/**
  * Whether what is in front on `surface` is a code screen: a Code panel, or the tab's own. A code
  * screen is a fixed reader — functions and code — so neither a tool-module nor a map may be put
  * over it.
  *
  * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toolSelectionAllowed
  * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.minimapAllowed
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.frontIsCode
  */
 export function codeScreenInFront(surface: SurfaceId = frontSurface()): boolean {
   if (surface !== WORKSPACE_SURFACE) return showsCode(paneState(surface)?.code);
@@ -387,7 +403,12 @@ export function goToCodeScreenPlace(screen: CodeScreen, location: CodeLocation):
   else listener(location);
 }
 
-/** The pane drawing each screen, once one is drawn. */
+/**
+ * The pane drawing each screen, once one is drawn.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.codePane
+ * @upstream-differs kept by the screen, where upstream's panel entry keeps its view
+ */
 const drawingPanes = new WeakMap<CodeScreen, CodePaneController>();
 /**
  * Says that `pane` draws `screen` now: a screen first drawn, or a new reading drawn in the same

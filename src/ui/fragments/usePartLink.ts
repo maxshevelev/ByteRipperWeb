@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PartBadge } from "@/core/parts/partCodec";
 import { codeBadge, showsCode } from "@/state/codeScreen";
 import type { OriginState } from "@/state/documentOrigin";
+import { partChangesStore } from "@/state/partChanges";
 import { updateInParentItem } from "@/state/partUpdate";
 import { useSettledEdits } from "@/state/useSettledEdits";
-import { useStoreSelector } from "@/state/useStore";
+import { useStore, useStoreSelector } from "@/state/useStore";
 import {
   type PaneId,
   type PartId,
@@ -93,39 +94,14 @@ export function usePartLink(pane: PaneId): PartLink | undefined {
 }
 
 /**
- * The parts holding bytes their parent has not got back — the dot on a pill.
- *
- * A part with no link falls back to its own unsaved work, which is upstream's
- * own fallback and the only honest answer for a document nothing is waiting
- * for.
+ * The parts holding bytes their parent has not got back — the dot on a pill —
+ * as the window keeps them known (`partChangesStore`).
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.hasSomethingToLose
  */
 export function usePartsWithChanges(parts: readonly PartId[]): ReadonlySet<PartId> {
-  const version = useSettledEdits();
-  const [held, setHeld] = useState<ReadonlySet<PartId>>(new Set());
+  const { held } = useStore(partChangesStore);
   const key = parts.join(",");
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the tick and the list are the inputs
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const found = new Set<PartId>();
-      for (const pane of parts) {
-        const slot = paneState(pane);
-        if (slot === undefined) continue;
-        const changed =
-          slot.origin === undefined
-            ? slot.document.isDirty
-            : await slot.origin.hasChanges(slot.document);
-        if (changed) found.add(pane);
-      }
-      if (!cancelled) setHeld(found);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [key, version]);
-
-  return held;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list is read by its key
+  return useMemo(() => new Set(parts.filter((part) => held.has(part))), [held, key]);
 }

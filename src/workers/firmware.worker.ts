@@ -3,7 +3,6 @@
 import { AgentArguments } from "@/core/agent/agentArguments";
 import { AgentToolError } from "@/core/agent/agentTool";
 import type { Json } from "@/core/agent/json";
-import { bareHexNumber, hexNumber } from "@/core/hexText/hexText";
 import { installCatalogue, L, withEnglish } from "@/core/localization/localization";
 import { maskedFromWire } from "@/core/search/maskedSearch";
 import { SearchCancelled } from "@/core/search/searchEngine";
@@ -71,12 +70,11 @@ import type { DependencyOutline } from "@/tools/dependencyOutline";
 import { editReport } from "@/tools/fit/agent/fitAgentAnswers";
 import {
   addOrReplaceMicrocode,
-  type FITEditOutcome,
-  type FITRemovalOutcome,
   fitEditProblemMessage,
   removeMicrocodeAt,
   replaceMicrocodeAt,
 } from "@/tools/fit/fitEditor";
+import { editNote, removalNote } from "@/tools/fit/fitNotes";
 import type { NodeDetail } from "@/tools/toolDetail";
 import { EMPTY_DETAIL } from "@/tools/toolDetail";
 import type { RowRole } from "@/tools/toolRowMarks";
@@ -163,61 +161,6 @@ const NO_EDIT = {
   outcomeKind: undefined,
   landed: undefined,
 } as const;
-
-/** What the edit came to, in the sentence the panel says afterwards. */
-function summaryOf(outcome: FITEditOutcome | FITRemovalOutcome): string {
-  const moved = outcome.moved;
-  const protection = protectionNote(outcome.protectionWarnings);
-  // That the Top Swap backup of the boot block got the same change is said,
-  // because it is a second place in the file the edit wrote to.
-  const backup = outcome.topSwapBackup;
-  const topSwap =
-    backup === undefined
-      ? ""
-      : ` ${L("The Top Swap backup at 0x%1$@ got the same change.", bareHexNumber(backup.start))}`;
-  // Whole sentences per case, as upstream's notes are: a clause glued on in
-  // English is not a clause any other language can be built from.
-  let sentence: string;
-  if (!("range" in outcome)) {
-    sentence =
-      moved === 0
-        ? L("The microcode is out of the table.")
-        : L("The microcode is out of the table, and %1$@ behind it moved up to suit.", moved);
-  } else {
-    const where = hexNumber(outcome.range.start);
-    if (outcome.kind === "added") {
-      sentence =
-        moved === 0
-          ? L("The microcode went in at %1$@.", where)
-          : L("The microcode went in at %1$@, and %2$@ behind it moved up to suit.", where, moved);
-    } else {
-      sentence =
-        moved === 0
-          ? L("The microcode at %1$@ was replaced.", where)
-          : L(
-              "The microcode at %1$@ was replaced, and %2$@ behind it moved up to suit.",
-              where,
-              moved
-            );
-    }
-  }
-  return `${sentence}${topSwap}${protection}`;
-}
-
-/**
- * What the protected ranges said about the edit — and, where they were not read
- * at all, that they were not.
- *
- * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.protectionNote
- */
-function protectionNote(warnings: readonly string[] | undefined): string {
-  if (warnings === undefined)
-    return ` ${L("Boot Guard and vendor protected ranges were not checked.")}`;
-  if (warnings.length === 0) {
-    return ` ${L("Nothing was written inside a Boot Guard or vendor protected range.")}`;
-  }
-  return ` ${warnings.join(" ")}`;
-}
 
 /**
  * The image currently open. One per worker, as one worker serves one pane.
@@ -1648,7 +1591,13 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
             bytes: one.bytes,
           })),
           problem: undefined,
-          summary: summaryOf(result.outcome),
+          summary:
+            "range" in result.outcome
+              ? editNote(
+                  result.outcome,
+                  request.edit.kind === "remove" ? undefined : request.edit.describedAs
+                )
+              : removalNote(result.outcome),
           outcomeKind: "range" in result.outcome ? result.outcome.kind : "removed",
           landed:
             "range" in result.outcome

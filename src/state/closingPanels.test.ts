@@ -1,0 +1,234 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { confirmStore } from "@/state/confirmStore";
+import { EMPTY_DOCK } from "@/state/fragmentDock";
+import { hasSomethingToLose } from "@/state/partChanges";
+import { openGivenPart } from "@/state/testing/givenParts";
+import { confirmDiscardingSession } from "@/state/workspace/projects";
+import {
+  closePart,
+  openEmptyInPane,
+  openPart,
+  type PaneId,
+  type PartId,
+  paneState,
+  workspaceStore,
+} from "@/state/workspaceStore";
+
+/**
+ * What a window asks of its panels as its session goes (G157): each panel holding something a
+ * close would lose, innermost first, asked what closing it asks, then the files.
+ *
+ * @upstream ByteRipperTests/FragmentToolTests.swift#FragmentToolTests
+ */
+
+let stopAnswering: (() => void) | undefined;
+
+afterEach(() => {
+  stopAnswering?.();
+  stopAnswering = undefined;
+  for (const panel of workspaceStore.getSnapshot().dock.panels) closePart(`part:${panel}`);
+  workspaceStore.update((state) => ({
+    ...state,
+    panes: { a: undefined, b: undefined },
+    parts: {},
+    dock: EMPTY_DOCK,
+    alert: undefined,
+  }));
+});
+
+type Answer = "confirm" | "other" | "cancel";
+
+/**
+ * Answers every question as `answer` says, as upstream's `AppModal.responder` does, and records
+ * each title in the order asked.
+ */
+function answering(answer: (title: string, index: number) => Answer): string[] {
+  const titles: string[] = [];
+  const seen = new Set<number>();
+  stopAnswering = confirmStore.subscribe(() => {
+    const asked = confirmStore.getSnapshot().asked[0];
+    if (asked === undefined || seen.has(asked.id)) return;
+    seen.add(asked.id);
+    titles.push(asked.title);
+    const choice = answer(asked.title, titles.length - 1);
+    queueMicrotask(() => {
+      if (choice === "other") asked.other?.();
+      else asked.answer(choice === "confirm");
+    });
+  });
+  return titles;
+}
+
+/** A file of `length` bytes, each its own offset, in pane A — unsaved, so asked about last. */
+async function fileInA(length = 0x40): Promise<void> {
+  openEmptyInPane("a", "bios.bin");
+  await paneState("a")?.document.insert(
+    0,
+    Uint8Array.from({ length }, (_, index) => index & 0xff)
+  );
+}
+
+/** Takes `[start, end)` of `parent` out as a part, linked to it. */
+async function partOf(parent: PaneId, start: number, end: number, name: string): Promise<PartId> {
+  const slot = paneState(parent);
+  if (slot === undefined) throw new Error("the parent should be open");
+  return openGivenPart({
+    parent,
+    bytes: await slot.document.read(start, end - start),
+    name,
+    source: [start, end],
+  });
+}
+
+const edit = (pane: PaneId, byte = 0xff) =>
+  paneState(pane)?.document.overwrite(0, Uint8Array.from([byte]));
+
+const open = (pane: PartId) => workspaceStore.getSnapshot().parts[pane] !== undefined;
+
+describe("closing the window", () => {
+  /**
+   * @upstream ByteRipperTests/FragmentToolTests.swift#FragmentToolTests.testClosingTheWindowAsksAboutAPartHoldingAnEdit
+   */
+  it("asks about a part holding an edit", async () => {
+    const part = openPart(new Uint8Array(0x80), "part");
+    await edit(part);
+    const titles = answering(() => "cancel");
+
+    expect(await confirmDiscardingSession()).toBe(false);
+
+    expect(titles).toEqual(["Close without saving?"]);
+    expect(open(part)).toBe(true);
+  });
+
+  /**
+   * @upstream ByteRipperTests/FragmentToolTests.swift#FragmentToolTests.testTheWindowClosesOncePartsAreAnsweredFor
+   */
+  it("closes once the parts are answered for, and asks about the files after", async () => {
+    openEmptyInPane("a", "dump.bin");
+    await paneState("a")?.document.insert(0, Uint8Array.from([1, 2, 3]));
+    const part = openPart(new Uint8Array(0x80), "part");
+    await edit(part);
+    const titles = answering(() => "confirm");
+
+    expect(await confirmDiscardingSession()).toBe(true);
+
+    expect(titles).toHaveLength(2);
+    expect(open(part)).toBe(false);
+  });
+
+  /**
+   * @upstream ByteRipperTests/FragmentToolTests.swift#FragmentToolTests.testAPartWithNothingToLoseIsLeftAlone
+   */
+  it("leaves a part with nothing to lose alone", async () => {
+    openEmptyInPane("a", "dump.bin");
+    await paneState("a")?.document.insert(0, Uint8Array.from([1, 2, 3]));
+    const part = openPart(new Uint8Array(0x80), "part");
+    const messages: (string | undefined)[] = [];
+    stopAnswering = confirmStore.subscribe(() => {
+      const asked = confirmStore.getSnapshot().asked[0];
+      if (asked === undefined) return;
+      messages.push(asked.message);
+      queueMicrotask(() => asked.answer(false));
+    });
+
+    expect(await confirmDiscardingSession()).toBe(false);
+
+    expect(messages).toEqual(["The unsaved edits in dump.bin will be lost."]);
+    expect(open(part)).toBe(true);
+  });
+
+  /**
+   * @upstream ByteRipperTests/FragmentToolTests.swift#FragmentToolTests.testClosingTheWindowDoesNotAskAboutLinks
+   */
+  it("does not ask about links", async () => {
+    const outer = openPart(
+      Uint8Array.from({ length: 0x80 }, (_, index) => index),
+      "part"
+    );
+    await partOf(outer, 0x10, 0x13, "inner.bin");
+    await edit(outer);
+    const titles = answering(() => "confirm");
+
+    expect(await confirmDiscardingSession()).toBe(true);
+
+    expect(titles).toEqual(["Close without saving?"]);
+  });
+});
+
+describe("a part its parent has not got back", () => {
+  /**
+   * A part put back into another panel finds it still open, and that panel is then asked about
+   * the bytes it was handed.
+   *
+   * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.innermostFirst
+   */
+  it("is asked about before the panel it came out of, and offered Update in Parent", async () => {
+    await fileInA();
+    const outer = await partOf("a", 0x10, 0x20, "zone");
+    const inner = await partOf(outer, 0x04, 0x08, "body");
+    await edit(outer, 0xaa);
+    await edit(inner, 0xbb);
+    const titles = answering((title) =>
+      title === "Put “body” back into zone?"
+        ? "confirm"
+        : title.startsWith("Put")
+          ? "other"
+          : "confirm"
+    );
+
+    expect(await confirmDiscardingSession()).toBe(true);
+
+    expect(titles).toEqual([
+      "Put “body” back into zone?",
+      "Put “zone” back into bios.bin?",
+      "Close without saving?",
+    ]);
+    expect(open(inner)).toBe(false);
+    expect(open(outer)).toBe(false);
+  });
+
+  /**
+   * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeIfPutBack
+   */
+  it("stays, and stops the walk, when the update is refused", async () => {
+    await fileInA();
+    const part = await partOf("a", 0x10, 0x20, "zone");
+    await paneState(part)?.document.insert(0, Uint8Array.from([0x01]));
+    const titles = answering(() => "confirm");
+
+    expect(await confirmDiscardingSession()).toBe(false);
+
+    expect(titles).toEqual(["Put “zone” back into bios.bin?"]);
+    expect(workspaceStore.getSnapshot().alert?.title).toBe("The length changed");
+    expect(open(part)).toBe(true);
+  });
+
+  /**
+   * Close Anyway is the part's bytes thrown away, and nothing more is asked of it.
+   *
+   * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.askAndClose
+   */
+  it("goes without another question when closed anyway", async () => {
+    await fileInA();
+    const part = await partOf("a", 0x10, 0x20, "zone");
+    await edit(part);
+    const titles = answering((title) => (title.startsWith("Put") ? "other" : "confirm"));
+
+    expect(await confirmDiscardingSession()).toBe(true);
+
+    expect(titles).toEqual(["Put “zone” back into bios.bin?", "Close without saving?"]);
+    expect(open(part)).toBe(false);
+  });
+
+  /**
+   * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.hasSomethingToLose
+   */
+  it("has nothing to lose once the part is what its parent holds", async () => {
+    await fileInA();
+    const part = await partOf("a", 0x10, 0x20, "zone");
+    expect(await hasSomethingToLose(workspaceStore.getSnapshot().parts[part])).toBe(false);
+    await edit(part);
+    expect(await hasSomethingToLose(workspaceStore.getSnapshot().parts[part])).toBe(true);
+    expect(await hasSomethingToLose(undefined)).toBe(false);
+  });
+});

@@ -9,12 +9,19 @@ export interface ConfirmQuestion {
   readonly confirmLabel?: string | undefined;
   /** Marks the confirming button as the one that throws something away. */
   readonly destructive?: boolean | undefined;
+  /** A third answer, between confirming and cancelling (`ConfirmDialog.otherLabel`). */
+  readonly otherLabel?: string | undefined;
 }
+
+/** How a question with three answers was answered; Escape and a click outside are Cancel. */
+export type ConfirmChoice = "confirm" | "other" | "cancel";
 
 interface Asked extends ConfirmQuestion {
   /** Each question its own dialog, so one closed by Escape never holds the next one shut. */
   readonly id: number;
   readonly answer: (yes: boolean) => void;
+  /** The third answer, where the question has one. */
+  readonly other?: (() => void) | undefined;
 }
 
 /** The questions waiting, the first one on screen (`ConfirmHost`). */
@@ -30,17 +37,29 @@ let asks = 0;
  * which has no dark theme and stood light over a dark window (the owner's request, 2026-12-09);
  * the app's own dialog follows the theme everywhere
  */
-export function askConfirm(question: ConfirmQuestion): Promise<boolean> {
+export async function askConfirm(question: ConfirmQuestion): Promise<boolean> {
+  return (await askChoice(question)) === "confirm";
+}
+
+/**
+ * Asks `question`, which may carry a third answer, and answers which of the three the reader chose.
+ * Questions asked while one is up wait their turn, as `askConfirm`'s do.
+ *
+ * @web-only `askConfirm`'s question with a third button: what an `NSAlert` gets by adding one
+ */
+export function askChoice(question: ConfirmQuestion): Promise<ConfirmChoice> {
   return new Promise((resolve) => {
+    const settle = (choice: ConfirmChoice) => {
+      confirmStore.update((current) => ({
+        asked: current.asked.filter((one) => one !== asked),
+      }));
+      resolve(choice);
+    };
     const asked: Asked = {
       ...question,
       id: ++asks,
-      answer: (yes) => {
-        confirmStore.update((current) => ({
-          asked: current.asked.filter((one) => one !== asked),
-        }));
-        resolve(yes);
-      },
+      answer: (yes) => settle(yes ? "confirm" : "cancel"),
+      other: question.otherLabel === undefined ? undefined : () => settle("other"),
     };
     confirmStore.update((current) => ({ asked: [...current.asked, asked] }));
   });
@@ -58,6 +77,33 @@ export function closingUnsaved(name: string): ConfirmQuestion {
     message: L("The unsaved edits in %1$@ will be lost.", name),
     confirmLabel: L("Close"),
     destructive: true,
+  };
+}
+
+/**
+ * The question before a part goes holding bytes its parent has not got back: the thing it was opened
+ * for — Update in Parent — rather than a save panel for a file nobody wants on disk; Close Anyway;
+ * or Cancel.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.confirmClosingUnreturnedPart
+ */
+export function closingUnreturnedPart(
+  partName: string,
+  parentName: string
+): ConfirmQuestion & {
+  readonly message: string;
+  readonly confirmLabel: string;
+  readonly otherLabel: string;
+} {
+  return {
+    title: L("Put “%1$@” back into %2$@?", partName, parentName),
+    message: L(
+      "It has changes that are not in %1$@. If you close this panel without writing them back, they will be lost.",
+      parentName
+    ),
+    // help: menu.file.update-in-parent
+    confirmLabel: L("Update in Parent"),
+    otherLabel: L("Close Anyway"),
   };
 }
 

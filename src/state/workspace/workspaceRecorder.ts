@@ -256,6 +256,10 @@ export async function snapshotWorkspace(keeper?: KeptContentClient): Promise<{
     new Set(PANE_IDS.filter((_, index) => panes[index] !== undefined)),
     keeper
   );
+  // The tab's code screen as it stands.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.currentCodeScreen
+  // @upstream-differs the first pane's screen, or the record it holds, written whenever that pane is
+  //   open, a comparison too, where upstream writes the screen only while the tab shows it
   const tabCode = panes[0] === undefined ? undefined : codeScreenRecord(paneState("a")?.code);
   const tab: TabState = {
     panes,

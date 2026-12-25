@@ -570,7 +570,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
         .then((component) => {
           if (download.current !== controller) return;
           closeForm();
-          void runEdit(editFor(mode, component));
+          void runEdit(editFor(mode, component, L("CPUID %1$@", entry.cpuidText)));
         })
         .catch((error: unknown) => {
           if (download.current !== controller || controller.signal.aborted) return;
@@ -595,7 +595,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
     void context.requestFile(["bin", "mcu", "dat"]).then((file) => {
       if (file === undefined) return;
       closeForm();
-      void runEdit(editFor(mode, file.bytes));
+      void runEdit(editFor(mode, file.bytes, file.name));
     });
   }, [form, closeForm, runEdit, context]);
 
@@ -1381,11 +1381,16 @@ function exitingMotion(index: number, top: number): LineMotion {
   };
 }
 
-/** What a microcode chosen in the form does: goes into the row, or into the table. */
-function editFor(mode: MicrocodeFormMode, component: Uint8Array): FitEdit {
+/**
+ * What a microcode chosen in the form does: goes into the row, or into the table — named in the
+ * note after it as the form named it, by the file's name or the catalogue entry's CPUID.
+ *
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.chooseMicrocodeFile
+ */
+function editFor(mode: MicrocodeFormMode, component: Uint8Array, describedAs: string): FitEdit {
   return mode.kind === "replace"
-    ? { kind: "replaceAt", index: mode.index, component }
-    : { kind: "addOrReplace", component };
+    ? { kind: "replaceAt", index: mode.index, component, describedAs }
+    : { kind: "addOrReplace", component, describedAs };
 }
 
 /**
