@@ -9,7 +9,7 @@ import {
   isECFirmware,
   isECModule,
 } from "@/core/codeAnalysis/catalogClient";
-import type { CatalogFailure } from "@/core/codeAnalysis/codeAnalysisShell";
+import type { CatalogFailure, CatalogModuleFailure } from "@/core/codeAnalysis/codeAnalysisShell";
 import { L } from "@/core/localization/localization";
 import { type CodeReadiness, codeReadinessOf, codeReadinessWords } from "@/tools/toolRowMarks";
 import { CodeNavigatorLook, type NavigatorMarkSpec } from "@/ui/code/codeNavigatorMarks";
@@ -219,6 +219,24 @@ export function instanceName(instance: string | undefined, isEC: boolean): strin
       return isEC ? L("EC dump") : L("BIOS dump");
     default:
       return instance;
+  }
+}
+
+/**
+ * Why a module of the catalogue does not open with its code, in the reader's language.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.Failure.message
+ */
+export function catalogModuleWords(failure: CatalogModuleFailure): string {
+  switch (failure.kind) {
+    case "noAnalysis":
+      return L("The store holds no analysis of this module.");
+    case "noBytes":
+      return L(
+        "The analysis server keeps no bytes of this module. Open it from a dump that holds it."
+      );
+    case "unreadable":
+      return L("The module's code could not be read: %1$@", failure.message);
   }
 }
 

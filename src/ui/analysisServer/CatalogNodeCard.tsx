@@ -2,7 +2,12 @@ import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpenin
 import { L } from "@/core/localization/localization";
 import { CODE_READINESS_SYMBOL, codeReadinessWords } from "@/tools/toolRowMarks";
 import type { AnalysisServerCard } from "@/ui/analysisServer/analysisServerController";
-import { type CatalogCardContent, catalogCard, foundIn } from "@/ui/analysisServer/catalogTree";
+import {
+  type CatalogCardContent,
+  catalogCard,
+  catalogModuleWords,
+  foundIn,
+} from "@/ui/analysisServer/catalogTree";
 import { CodeDescriptionReader } from "@/ui/code/CodeDescriptionReader";
 import { CodeNavigatorMark } from "@/ui/code/CodeNavigatorTable";
 import { useCodeFonts } from "@/ui/code/codeFonts";
@@ -15,18 +20,8 @@ import { ToolPanelPopoverAction } from "@/ui/toolPanel/ToolPanelPopover";
  *
  * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.check
  */
-const openingNote = (read: CatalogModuleState | undefined): string => {
-  switch (read?.opens) {
-    case "noAnalysis":
-      return L("The store holds no analysis of this module.");
-    case "noBytes":
-      return L(
-        "The analysis server keeps no bytes of this module. Open it from a dump that holds it."
-      );
-    default:
-      return "";
-  }
-};
+const openingNote = (read: CatalogModuleState | undefined): string =>
+  read === undefined || read.opens === "ready" ? "" : catalogModuleWords({ kind: read.opens });
 
 function CardMark({ mark, size }: { readonly mark: CatalogCardContent["mark"]; size: number }) {
   return mark.kind === "look" ? (
@@ -73,7 +68,9 @@ export function CatalogNodeCard({
     return (
       <section className="catalog-card">
         <p className="catalog-card-hint">
-          {L("Choose a board, a firmware or a module to see what it is.")}
+          {L(
+            "Choose a board, a firmware or a module to see what it is. Double-click a module to open its code."
+          )}
         </p>
       </section>
     );
@@ -95,6 +92,9 @@ export function CatalogNodeCard({
         {content.sentence === undefined ? null : <p>{content.sentence}</p>}
         {module === undefined ? null : (
           <div className="catalog-card-open">
+            {/* The default button, as the module popover's: it wears the accent colour, and Return
+              in the tree opens the module chosen. */}
+            {/* help: window.analysis-server.card.open */}
             <ToolPanelPopoverAction
               title={L("Open with Code")}
               tooltip={L("Opens the module's code, read from the analysis server")}

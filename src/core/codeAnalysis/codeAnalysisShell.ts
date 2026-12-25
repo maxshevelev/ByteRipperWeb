@@ -7,7 +7,7 @@ import {
   CatalogOtherVersion,
   type CatalogOverview,
 } from "@/core/codeAnalysis/catalogClient";
-import { catalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
+import { catalogModuleState, openCatalogModule } from "@/core/codeAnalysis/catalogModuleOpening";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
   type CodeAnalysisClock,
@@ -306,6 +306,11 @@ export type CodeAnalysisRequest =
    * `cancel`.
    */
   | { readonly op: "catalogModule"; readonly module: string; readonly call?: string }
+  /**
+   * What a Code panel of a module (hex) of the catalogue opens on, no dump needed
+   * (`CatalogModuleRead`). `call` names the question for `cancel`.
+   */
+  | { readonly op: "openCatalogModule"; readonly module: string; readonly call?: string }
   /** Ends the page's question named `call`, if it still waits. */
   | { readonly op: "cancel"; readonly call: string };
 
@@ -328,6 +333,27 @@ export type CatalogFailure =
 export type CatalogRead<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly failure: CatalogFailure };
+
+/**
+ * What a page is told of a module it asked to open from the catalogue: the manifest (JSON text, as
+ * the server writes it), the artifact's text and the module's bytes, or why it does not open.
+ *
+ * @web-only
+ */
+export type CatalogModuleRead =
+  | {
+      readonly ok: true;
+      readonly manifest: Uint8Array;
+      readonly artifact: Uint8Array;
+      readonly bytes: Uint8Array;
+    }
+  | { readonly ok: false; readonly failure: CatalogModuleFailure };
+
+/** Why a module of the catalogue does not open; the page words it. */
+export type CatalogModuleFailure =
+  | { readonly kind: "noAnalysis" | "noBytes" }
+  /** Its code did not read, for this reason. */
+  | { readonly kind: "unreadable"; readonly message: string };
 
 /** The longest id of a firmware a page may ask about: far past what a server gives one. */
 const LONGEST_CATALOG_ID = 1024;
@@ -1238,6 +1264,22 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         return whileWaiting(caller, given.call, async (signal) =>
           catalogModuleState(await store(), module, location.remote, signal)
         );
+      }
+      case "openCatalogModule": {
+        const module = digestOf(given.module);
+        return whileWaiting(caller, given.call, async (): Promise<CatalogModuleRead> => {
+          const read = await openCatalogModule(await store(), module);
+          if (read.ok) {
+            const manifest = encodeUtf8(swiftJSONString(AnalysisManifest.encode(read.manifest)));
+            return { ok: true, manifest, artifact: read.artifact, bytes: read.bytes };
+          }
+          if (read.failure !== "unreadable") return { ok: false, failure: { kind: read.failure } };
+          const message = codeAnalysisPublicError(read.error);
+          if (message !== errorText(read.error)) {
+            log(`a module's code could not be read: ${errorText(read.error)}`);
+          }
+          return { ok: false, failure: { kind: "unreadable", message } };
+        });
       }
       case "cancel": {
         if (typeof given.call !== "string") throw new RequestRefused("Not a call.");

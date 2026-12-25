@@ -16,6 +16,9 @@ import type { DiffBlockIndex } from "@/core/diff/diffBlock";
 import type { InputRegion, TypingController } from "@/core/edit/typingController";
 import { hexDigitCount } from "@/core/hexText/hexText";
 import { L } from "@/core/localization/localization";
+// Both aliased: this pane already has a `beginDrag`/`endDrag` pair of its own
+// for a selection, and the two must not be confused for each other.
+import type { PartBadge as PartBadgeData } from "@/core/parts/partCodec";
 import type { ByteMatchSet } from "@/core/search/byteFindContent";
 import { segmentReadout } from "@/core/segments/segmentation";
 import type { SessionView } from "@/core/session/sessionView";
@@ -55,8 +58,6 @@ import {
 } from "@/state/bookmarksStore";
 import { editStore } from "@/state/editStore";
 import { backspaceDeletesBytes } from "@/state/keyboardShortcuts";
-// Both aliased: this pane already has a `beginDrag`/`endDrag` pair of its own
-// for a selection, and the two must not be confused for each other.
 import { beginPartDrag, beginPaneDrag as startPaneDrag } from "@/state/paneDragStore";
 import { panelOf } from "@/state/paneId";
 import type { SearchStatus } from "@/state/searchStore";
@@ -239,6 +240,16 @@ export interface HexPaneProps {
         readonly transforms?: boolean | undefined;
       }
     | undefined;
+  /** The badge of a pane that is a part of nothing: a module's code from the catalogue. */
+  readonly badge?: PartBadgeData | undefined;
+  /**
+   * The bytes are read-only, which the header and the status line say.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.lockLabel
+   */
+  readonly readOnly?: boolean | undefined;
+  /** The pane is not carried off by its header: its panel goes to no other tab (G145, 11f). */
+  readonly staysHere?: boolean | undefined;
   /** The comparison, when there are two files. */
   readonly differences?: DiffBlockIndex | undefined;
   /**
@@ -492,6 +503,9 @@ export function HexPane({
   headerAccessory,
   onCollapse,
   onOpenInTab,
+  badge: ownBadge,
+  readOnly,
+  staysHere,
   differences,
   companionSize,
   peerSelection,
@@ -1666,11 +1680,8 @@ export function HexPane({
   // a file slot's are the list as it is, a panel's are the part's (§20.7).
   // Memoised on the published list, because a panel's are derived and a fresh
   // array every render would repaint the dump every render.
-  const publishedMarks = useStore(bookmarksStore).bookmarks;
-  const marks = useMemo(
-    () => bookmarksIn({ bookmarks: publishedMarks }, paneId),
-    [publishedMarks, paneId]
-  );
+  const publishedMarks = useStore(bookmarksStore);
+  const marks = useMemo(() => bookmarksIn(publishedMarks, paneId), [publishedMarks, paneId]);
   useEffect(() => {
     rendererRef.current?.setBookmarks(new Set(marks.map((mark) => mark.row)));
     scheduleDraw();
@@ -2093,6 +2104,7 @@ export function HexPane({
    * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.hoistHeader
    * @upstream-differs a portal into the panel's strip, where upstream moves the view itself
    */
+  const badge = link === undefined ? ownBadge : link.badge;
   const paneHeader = (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a context menu is
@@ -2104,7 +2116,7 @@ export function HexPane({
         // starts it is the browser's own: a drag begins after the pointer has
         // moved far enough and does not begin on a double click, which is the
         // threshold and the one-drag-per-press rule upstream keeps in code.
-        draggable
+        draggable={staysHere !== true}
         onDragStart={(event) => beginPaneDragFromEvent(event, paneId, name)}
         onDragEnd={endLocalPaneDrag}
         onContextMenu={onHeaderMenu === undefined ? undefined : (event) => onHeaderMenu(event)}
@@ -2136,7 +2148,7 @@ export function HexPane({
           </span>
         )}
         {/* help: pane.header.codec-badge */}
-        {link?.badge === undefined ? null : (
+        {badge === undefined ? null : (
           /*
            * The codec's word in a capsule, its sentence under the pointer.
            *
@@ -2145,10 +2157,10 @@ export function HexPane({
            * upstream draws its capsule so the fill follows the appearance
            */
           <PartBadge
-            text={link.badge.text}
-            isTransform={link.transforms}
-            symbolName={link.badge.symbolName}
-            title={link.badge.explanation}
+            text={badge.text}
+            isTransform={link?.transforms}
+            symbolName={badge.symbolName}
+            title={badge.explanation}
           />
         )}
         {link === undefined ? null : (
@@ -2248,7 +2260,16 @@ export function HexPane({
           onClose={hidesCloseButton === true ? undefined : onClose}
           onCollapse={onCollapse}
           onOpenInTab={onOpenInTab}
-          accessory={headerAccessory}
+          accessory={
+            readOnly === true ? (
+              <>
+                <span className="pane-lock">🔒 {L("Read-Only")}</span>
+                {headerAccessory}
+              </>
+            ) : (
+              headerAccessory
+            )
+          }
         />
       </header>
     </>
@@ -2373,6 +2394,7 @@ export function HexPane({
           cursorOffset={caret}
           selectionLength={selectionLength}
           isDirty={dirty}
+          isReadOnly={readOnly}
           segment={segmentReadout(partition, caret)}
         />
         {/*

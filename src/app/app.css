@@ -7081,6 +7081,14 @@ button.uefi-title {
 .pane-header-accessory {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
+}
+
+/* 🔒 Read-Only, before the panel's own buttons. */
+.pane-lock {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 /* On the empty screen the `?` follows the sentence it belongs to. */

@@ -2,7 +2,11 @@ import { BYTES_PER_ROW } from "@/core/document/rowWidth";
 import { selection as makeSelection } from "@/core/document/selectionModel";
 import { NavigationHistory } from "@/core/navigation/navigationHistory";
 import type { SessionView } from "@/core/session/sessionView";
-import { desktopOwnWindows, desktopWindowFocus } from "@/platform/desktop/desktopWindows";
+import {
+  desktopOwnWindows,
+  desktopWindowFocus,
+  tabHoldsFiles,
+} from "@/platform/desktop/desktopWindows";
 import { focusedCodePane } from "@/state/focusedCodePane";
 import { notesCameBack, notesCameForward, notesCourierPage } from "@/state/notesNavigation";
 import { createStore } from "@/state/store";
@@ -308,11 +312,18 @@ const frontPaneId = (): PaneId => paneInFront();
 export function canNavigateBack(): boolean {
   if (focusedCodePane()?.canGoBack === true) return true;
   const pane = frontPaneId();
-  return (
-    (paneState(pane) !== undefined || notesAreUp()) &&
-    navigationHistory.canGoBack(placeNow(pane), isReachable)
-  );
+  return canStandOn(pane) && navigationHistory.canGoBack(placeNow(pane), isReachable);
 }
+
+/**
+ * Whether Back and Forward are answered with the reader on `pane`: a pane with a document, the
+ * Annotations panel — or, in a tab with no files of its own, no pane at all: every panel folded,
+ * Back raises the one it comes to.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.canNavigate
+ */
+const canStandOn = (pane: PaneId): boolean =>
+  paneState(pane) !== undefined || notesAreUp() || !tabHoldsFiles();
 
 /** Whether the Annotations panel is the place the reader stands on. */
 const notesAreUp = (): boolean => notesPanelIsUp(workspaceStore.getSnapshot());
@@ -328,10 +339,7 @@ const placeNow = (pane: PaneId): NavigationPlace =>
 export function canNavigateForward(): boolean {
   if (focusedCodePane()?.canGoForward === true) return true;
   const pane = frontPaneId();
-  return (
-    (paneState(pane) !== undefined || notesAreUp()) &&
-    navigationHistory.canGoForward(placeNow(pane), isReachable)
-  );
+  return canStandOn(pane) && navigationHistory.canGoForward(placeNow(pane), isReachable);
 }
 
 /** Where the reader stands, with how it was come to. */

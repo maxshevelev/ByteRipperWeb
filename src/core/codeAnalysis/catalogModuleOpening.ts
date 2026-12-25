@@ -1,6 +1,6 @@
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import type { ContentStore } from "@/core/codeAnalysis/contentStore";
-import type { SHA256Digest } from "@/core/codeAnalysis/models";
+import { type AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 import type { StoreSignal } from "@/core/codeAnalysis/remoteStore";
 
 /**
@@ -20,6 +20,50 @@ export interface CatalogModuleState {
   readonly opens: CatalogModuleOpens;
   /** The module's description, Markdown; undefined when it has none. */
   readonly description?: string | undefined;
+}
+
+/**
+ * A module of the catalogue as its Code panel opens: its newest analysis, its code as the store
+ * hands it to a panel, and its bytes — or why it does not open. `unreadable` carries what failed.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.manifest
+ * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.artifact
+ * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.bytes
+ */
+export type CatalogModuleOpening =
+  | {
+      readonly ok: true;
+      readonly manifest: AnalysisManifest;
+      readonly artifact: Uint8Array;
+      readonly bytes: Uint8Array;
+    }
+  | { readonly ok: false; readonly failure: "noAnalysis" | "noBytes" }
+  | { readonly ok: false; readonly failure: "unreadable"; readonly error: unknown };
+
+/**
+ * Reads what a Code panel of `module` opens on, no dump needed: the server keeps a module's bytes
+ * under its SHA-256. Bytes that are not the module's are none.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.load
+ * @upstream-differs the artifact stays the text a page reads, which decodes it; the reason of a
+ *   failure is a kind, which the page words
+ */
+export async function openCatalogModule(
+  store: ContentStore | undefined,
+  module: SHA256Digest
+): Promise<CatalogModuleOpening> {
+  const manifest = (await CodeAnalysisIndex.load(store, module)).newest(module);
+  if (store === undefined || manifest === undefined) return { ok: false, failure: "noAnalysis" };
+  const bytes = await store.object(module).catch(() => undefined);
+  if (bytes === undefined || SHA256Digest.of(bytes).hex !== module.hex) {
+    return { ok: false, failure: "noBytes" };
+  }
+  try {
+    const artifact = await store.artifactDataToShow(manifest.artifact.sha256);
+    return { ok: true, manifest, artifact, bytes };
+  } catch (error) {
+    return { ok: false, failure: "unreadable", error };
+  }
 }
 
 /** The way to the server the check asks for the module's bytes. */

@@ -129,6 +129,8 @@ export interface NavigatorRowModel {
   /** How deep in its tree the row stands, 1 at the top, as a screen reader says it; by default 1. */
   readonly level?: number | undefined;
   readonly onChoose?: (() => void) | undefined;
+  /** What a double click opens. */
+  readonly onOpen?: (() => void) | undefined;
   readonly onContextMenu?: ((event: ReactMouseEvent) => void) | undefined;
 }
 
@@ -392,6 +394,7 @@ function NavigatorRow({
       style={top === undefined ? undefined : { top }}
       title={row.title}
       onClick={exiting === undefined && !row.inert ? row.onChoose : undefined}
+      onDoubleClick={exiting === undefined ? row.onOpen : undefined}
       onContextMenu={exiting === undefined ? row.onContextMenu : undefined}
     >
       {row.cells.map((cell, at) => (

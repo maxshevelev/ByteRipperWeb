@@ -5,7 +5,6 @@ import {
   installDesktopWorkspaceForTesting,
   resetWindowLaunchForTesting,
 } from "@/platform/desktop/desktopWindows";
-import { marksFor } from "@/state/bookmarksStore";
 import { confirmStore } from "@/state/confirmStore";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import type { PartId } from "@/state/paneId";
@@ -57,19 +56,10 @@ describe("the Analysis Server tab as a tab with a dock", () => {
     installDesktopOwnWindowsForTesting({ open: () => {}, onShow: () => () => {}, close: () => {} });
     const html = renderToStaticMarkup(<AppShell tab={ANALYSIS_SERVER_TAB} />);
     expect(html).toContain('class="analysis-server"');
-    for (const ofADump of ["empty-state", "hex-pane", "minimap", 'class="toolbar"']) {
+    for (const ofADump of ["empty-state", "hex-pane", "minimap"]) {
       expect(html).not.toContain(ofADump);
     }
     expect(renderToStaticMarkup(<AppShell />)).toContain("empty-state");
-  });
-
-  // @upstream-differs a panel's marks of its own come with the panels (11e); the tab has none
-  it("has no marks for a panel that is a part of nothing", () => {
-    const part = openPart(new Uint8Array(16), "module");
-    expect(marksFor(part)).toBeUndefined();
-    installDesktopWorkspaceForTesting();
-    resetWindowLaunchForTesting();
-    expect(marksFor(part)).toBeDefined();
   });
 
   describe("asked whether it may go", () => {

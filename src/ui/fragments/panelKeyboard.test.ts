@@ -12,6 +12,8 @@ class FakeElement {
   inert = false;
   previousElementSibling: FakeElement | null = null;
   blurred = false;
+  /** The part of it the dock lies over, when that is not the whole. */
+  dockArea: FakeElement | null = null;
   readonly classList: { contains: (name: string) => boolean };
   private readonly inPanel: boolean;
   constructor(name: string, inPanel = false) {
@@ -20,6 +22,9 @@ class FakeElement {
   }
   closest(selector: string): FakeElement | null {
     return selector === ".fragment-panel-host" && this.inPanel ? this : null;
+  }
+  querySelector(selector: string): FakeElement | null {
+    return selector === "[data-dock-over]" ? this.dockArea : null;
   }
   blur(): void {
     this.blurred = true;
@@ -64,6 +69,16 @@ describe("what a raised panel covers", () => {
     const covered = coveredBy(host as unknown as HTMLElement);
 
     expect(covered).toEqual([minimap, workspace, tool, findBar]);
+  });
+
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.loadView
+  it("is the tree and the card in the Analysis Server's tab, its state line left alone", async () => {
+    const { coveredBy } = await load();
+    const [, workspace, host] = shell("toolbar", "app-workspace", "fragment-panel-host");
+    const area = new FakeElement("analysis-server-body");
+    if (workspace !== undefined) workspace.dockArea = area;
+
+    expect(coveredBy(host as unknown as HTMLElement)).toEqual([area]);
   });
 
   // What another hand made inert is not this panel's to give back.

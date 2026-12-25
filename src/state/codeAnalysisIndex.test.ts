@@ -206,6 +206,40 @@ describe("the page's index of code analyses", () => {
     ).rejects.toThrow(/^The code of revision r2 on the server is damaged\.$/);
   });
 
+  /** @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.load */
+  it("reads a module of the catalogue as its panel opens, or tells why it does not", async () => {
+    const code = '{"script_version":2,"ghidra":"12.1.2","functions":[]}';
+    let told: unknown = {
+      ok: true,
+      manifest: encodeUtf8(swiftJSONString(AnalysisManifest.encode(manifest()))),
+      artifact: encodeUtf8(code),
+      bytes: MODULE,
+    };
+    const asked: unknown[] = [];
+    const bridge = {
+      request: (request: { readonly op: string }) => {
+        if (request.op !== "openCatalogModule") return Promise.resolve(encodeUtf8("[]"));
+        asked.push(request);
+        return Promise.resolve(told);
+      },
+    } as unknown as CodeAnalysisBridge;
+    says(true);
+    followCodeAnalysisIndex(bridge);
+    await settle();
+    const module = manifest().module.sha256.hex;
+    const open = () => codeAnalyses().catalogModule?.(module, "c1");
+    const read = await open();
+    expect(asked).toEqual([{ op: "openCatalogModule", module, call: "c1" }]);
+    if (read?.ok !== true) throw new Error("not opened");
+    expect(read.manifest.module.sha256.hex).toBe(module);
+    expect(read.artifact.functions).toEqual([]);
+    expect(read.bytes).toEqual(MODULE);
+    told = { ...(told as object), artifact: encodeUtf8("{ not json") };
+    expect(await open()).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+    told = { ok: false, failure: { kind: "noBytes" } };
+    expect(await open()).toEqual(told);
+  });
+
   it("asks for an artifact once, a refusal holding the panel's words and an agent's", async () => {
     // The panel's words in the interface's language, then the reason in English (`RefusalForms`).
     const asks: string[] = [];

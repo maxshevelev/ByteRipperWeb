@@ -1,6 +1,7 @@
 import type { CatalogModule, CatalogOverview } from "@/core/codeAnalysis/catalogClient";
 import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
 import type {
+  CatalogModuleRead,
   CatalogRead,
   CodeAnalysisSettingsAnswer,
   CodeAnalysisShownSettings,
@@ -170,6 +171,12 @@ export interface CodeAnalysisBridge {
     readonly module: string;
     readonly call: string;
   }): Promise<CatalogModuleState>;
+  /** What a Code panel of a module (hex) of the catalogue opens on, no dump needed. */
+  request(request: {
+    readonly op: "openCatalogModule";
+    readonly module: string;
+    readonly call: string;
+  }): Promise<CatalogModuleRead>;
   /** Ends this page's question named `call`, if it still waits. */
   request(request: { readonly op: "cancel"; readonly call: string }): Promise<void>;
   /** The page's language: the client's reasons are said in it from then on. */

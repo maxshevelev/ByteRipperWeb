@@ -117,7 +117,7 @@ export function ToolPanelPopoverAction({
  * Return: the key reaches the button the popover is for, unless the focus is on another control
  * that answers Return itself.
  */
-function pressDefault(event: KeyboardEvent<HTMLDivElement>): void {
+export function pressDefault(event: KeyboardEvent<HTMLDivElement>): void {
   if (event.key !== "Enter" || event.defaultPrevented) return;
   const target = event.target as HTMLElement;
   if (target.closest("button, a, input, textarea, select") !== null) return;

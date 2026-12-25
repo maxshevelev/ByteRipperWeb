@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { catalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
+import { catalogModuleState, openCatalogModule } from "@/core/codeAnalysis/catalogModuleOpening";
 import type { ContentStore } from "@/core/codeAnalysis/contentStore";
 import type { AnalysisRecipe, ModuleIdentity } from "@/core/codeAnalysis/models";
 import { digestOf, memoryStore, sortedJSON, writeAnalysis } from "@/core/codeAnalysis/storeTesting";
-import { encodeUtf8 } from "@/core/text/utf";
+import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 
 /**
  * What a module's card asks of the store: whether the code opens without a dump, and the module's
@@ -56,6 +56,49 @@ const keeper = (kept: boolean | Error) => ({
     if (kept instanceof Error) throw kept;
     return kept;
   },
+});
+
+describe("a module of the catalogue read to open with its code", () => {
+  /** @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.load */
+  it("is its newest analysis, the code of that analysis and the module's bytes", async () => {
+    const store = await memoryStore();
+    await publish(store, "older");
+    await publish(store, "newer", { version: 5, at: "2026-02-01T00:00:00Z" });
+    await store.putObject(encodeUtf8("the module's bytes"));
+    const read = await openCatalogModule(store, MODULE.sha256);
+    if (!read.ok) throw new Error(read.failure);
+    expect(read.manifest.recipe.id).toBe("code-v5-ghidra-12.1.2");
+    expect(decodeUtf8(read.artifact)).toContain("newer");
+    expect(decodeUtf8(read.bytes)).toBe("the module's bytes");
+  });
+
+  it("does not open without an analysis, without bytes, or with bytes not its own", async () => {
+    expect(await openCatalogModule(undefined, MODULE.sha256)).toEqual({
+      ok: false,
+      failure: "noAnalysis",
+    });
+    const store = await memoryStore();
+    expect(await openCatalogModule(store, MODULE.sha256)).toMatchObject({ failure: "noAnalysis" });
+    await publish(store, undefined);
+    expect(await openCatalogModule(store, MODULE.sha256)).toEqual({
+      ok: false,
+      failure: "noBytes",
+    });
+    store.object = async () => encodeUtf8("something else");
+    expect(await openCatalogModule(store, MODULE.sha256)).toMatchObject({ failure: "noBytes" });
+  });
+
+  it("says what failed where its code does not read", async () => {
+    const store = await memoryStore();
+    await publish(store, undefined);
+    await store.putObject(encodeUtf8("the module's bytes"));
+    store.artifactDataToShow = async () => {
+      throw new Error("a part of the code is gone");
+    };
+    const read = await openCatalogModule(store, MODULE.sha256);
+    expect(read).toMatchObject({ ok: false, failure: "unreadable" });
+    expect((read as { error?: unknown }).error).toBeInstanceOf(Error);
+  });
 });
 
 describe("a module of the catalogue", () => {

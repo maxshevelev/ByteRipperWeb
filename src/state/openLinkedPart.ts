@@ -282,5 +282,53 @@ export async function openCodePart(options: {
   }
 }
 
+/** The Code panel of `module` (hex) that is a part of nothing: one opened from the catalogue. */
+function catalogueCodePanel(module: string): PartId | undefined {
+  const open = Object.entries(workspaceStore.getSnapshot().parts).find(
+    ([, held]) =>
+      held !== undefined &&
+      held.origin === undefined &&
+      showsCode(held.code) &&
+      codeModuleOf(held.code) === module
+  );
+  return open?.[0] as PartId | undefined;
+}
+
+/**
+ * Raises the Code panel of `module` (hex) of the catalogue where the reader left it; false when
+ * none is open.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.codePanel
+ */
+export function raiseCatalogueCode(module: string): boolean {
+  const open = catalogueCodePanel(module);
+  if (open !== undefined) raisePart(open);
+  return open !== undefined;
+}
+
+/**
+ * A module's code with no dump behind it: its panel raised where the reader left it, or opened
+ * over the bytes the server keeps, which are read-only.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.openCode
+ * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.name
+ */
+export function openCatalogueCode(opening: {
+  readonly manifest: AnalysisManifest;
+  readonly artifact: CodeArtifact;
+  readonly bytes: Uint8Array;
+}): PartId {
+  const { manifest, artifact, bytes } = opening;
+  const { name, sha256 } = manifest.module;
+  const open = catalogueCodePanel(sha256.hex);
+  if (open !== undefined) {
+    raisePart(open);
+    return open;
+  }
+  const part = openPart(bytes, name === "" ? sha256.hex : name, undefined, true);
+  setPaneCode(part, { kind: "screen", screen: openedCodeScreen(manifest, artifact) });
+  return part;
+}
+
 /** The Code panels being opened, by parent and module: what a second asking waits for. */
 const openingCode = new Map<string, Promise<PartId | undefined>>();

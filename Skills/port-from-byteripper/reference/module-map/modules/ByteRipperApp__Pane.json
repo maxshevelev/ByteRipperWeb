@@ -69,7 +69,6 @@
     "ByteRipperApp/Pane/PaneUEFIState.swift#PaneUEFIState.openUEFIRows": "n/a — the UEFI panel keeps its own open rows, and they travel in its parked session state",
     "ByteRipperApp/Pane/PaneViewModel.swift#HexInputRegion.hex": "ported as the `\"hex\"` member of `InputRegion` (src/core/edit/typingController.ts) — a case of the union, so there is no declaration of its own; nothing renders it in either edition",
     "ByteRipperApp/Pane/PaneViewModel.swift#HexInputRegion.ascii": "ported as the `\"text\"` member of `InputRegion` (src/core/edit/typingController.ts) — a case of the union, so there is no declaration of its own; spelled `text` rather than `ascii` because the web's column header over it says \"Decoded text\", and nothing renders it in either edition",
-    "ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.isReadOnly": "n/a — the web has no read-only document: an edit goes to an overlay and a save asks the platform for permission at the save, so there is never a file the pane may not write",
     "ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.isUntitled": "n/a — the pane header's badge says a document was never saved (DocumentIcon)",
     "ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.canUndo": "n/a — the undo store's (src/state/undoRouter.ts), which the Edit menu reads",
     "ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.canRedo": "n/a — the undo store's (src/state/undoRouter.ts), which the Edit menu reads",

@@ -1,13 +1,18 @@
 import type { CatalogModule } from "@/core/codeAnalysis/catalogClient";
 import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
 import type { CatalogFailure, CatalogRead } from "@/core/codeAnalysis/codeAnalysisShell";
+import { L } from "@/core/localization/localization";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { desktopOwnWindows, ownWindowKind } from "@/platform/desktop/desktopWindows";
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
+import { openCatalogueCode, raiseCatalogueCode } from "@/state/openLinkedPart";
 import { createStore, type Store } from "@/state/store";
+import { reportAlert } from "@/state/workspaceStore";
+import { type CatalogModuleOpened, codeAnalyses } from "@/tools/codeAnalysisSource";
 import {
   type CatalogRow,
   CatalogTreeNode,
+  catalogModuleWords,
   catalogRoots,
   catalogRows,
 } from "@/ui/analysisServer/catalogTree";
@@ -47,6 +52,8 @@ export interface AnalysisServerSnapshot {
 export interface AnalysisServerDependencies {
   readonly bridge: () => Pick<CodeAnalysisBridge, "request" | "onCatalogue"> | undefined;
   readonly location: Pick<Store<CodeAnalysisSnapshot>, "getSnapshot" | "subscribe">;
+  /** A module read as its Code panel opens (`CodeAnalyses.catalogModule`). */
+  readonly read: (module: string, call: string) => Promise<CatalogModuleOpened>;
   /** Runs `work` after so many seconds, unless what it answers is called first. */
   readonly after: (seconds: number, work: () => void) => () => void;
 }
@@ -136,6 +143,12 @@ export class AnalysisServerController {
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.listedRead
    */
   private listedRead: Reading | undefined;
+  /**
+   * The module an Open with Code is reading; the last asked for opens.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openingTask
+   */
+  private opening: Reading | undefined;
   private heard: string | undefined;
   private readonly stop: () => void;
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.catalogueObserver */
@@ -163,8 +176,9 @@ export class AnalysisServerController {
     this.showState();
   }
 
-  /** The tab closed: its reads end, and nothing is read again. */
+  /** The tab closed: its reads end, and nothing is read again, or opened. */
   close(): void {
+    this.endOpening();
     this.stop();
     this.stopHearing?.();
     this.retry?.();
@@ -185,6 +199,45 @@ export class AnalysisServerController {
   refresh(): void {
     this.showState();
     if (!this.catalogueShown && this.loading === undefined) this.loadCatalogue();
+  }
+
+  // MARK: - A module's code
+
+  /**
+   * The module's code in a panel over the catalogue: its panel raised where it was left, or its
+   * code read and opened; a failure is said.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.open
+   */
+  openCode(module: string): void {
+    this.endOpening();
+    if (raiseCatalogueCode(module)) return;
+    const reading = this.begin();
+    this.opening = reading;
+    void this.deps
+      .read(module, reading.call)
+      .catch((error: unknown): CatalogModuleOpened => {
+        const message = error instanceof Error ? error.message : String(error);
+        return { ok: false, failure: { kind: "unreadable", message } };
+      })
+      .then((read) => {
+        if (reading.cancelled) return;
+        this.opening = undefined;
+        if (read.ok) openCatalogueCode(read);
+        // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.presentFailure
+        else {
+          reportAlert(
+            L("The module's code could not be opened"),
+            catalogModuleWords(read.failure),
+            "problem"
+          );
+        }
+      });
+  }
+
+  private endOpening(): void {
+    if (this.opening !== undefined) this.cancel(this.opening);
+    this.opening = undefined;
   }
 
   // MARK: - The connection
@@ -644,6 +697,9 @@ export function analysisServerController(): AnalysisServerController {
   shared ??= new AnalysisServerController({
     bridge: codeAnalysisBridge,
     location: codeAnalysisStore,
+    read: (module, call) =>
+      codeAnalyses().catalogModule?.(module, call) ??
+      Promise.resolve({ ok: false, failure: { kind: "noAnalysis" } }),
     after: (seconds, work) => {
       const timer = setTimeout(work, seconds * 1000);
       return () => clearTimeout(timer);

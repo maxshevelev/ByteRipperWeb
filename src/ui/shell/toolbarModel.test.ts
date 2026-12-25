@@ -15,6 +15,7 @@ const context = (overrides: Partial<ToolbarContext> = {}): ToolbarContext => ({
   activeOpen: false,
   comparison: false,
   minimapAllowed: true,
+  toolsAllowed: true,
   navigation: { previousDifference: false, nextDifference: false },
   history: { back: false, forward: false },
   ...overrides,
@@ -242,6 +243,24 @@ describe("the analysis server's cloud", () => {
     expect(
       appTabToolbarItems(false, false, true).find((one) => one.id === "analysisServer")?.enabled
     ).toBe(true);
+
+    // Over its dock the same bar acts on the panel in front, and Tools not on a code screen.
+    // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.validateToolbarItem
+    const acting = (pane: ToolbarContext) =>
+      appTabToolbarItems(false, true, true, pane)
+        .filter((one) => one.enabled && one.id !== "space" && one.id !== "flexibleSpace")
+        .map((one) => one.id);
+    const always = ["historyNavigation", "notes", "help", "analysisServer"];
+    expect(acting(context())).toEqual(always);
+    expect(acting(context({ activeOpen: true }))).toEqual([
+      "tools",
+      "historyNavigation",
+      "goTo",
+      "find",
+      "segments",
+      ...always.slice(1),
+    ]);
+    expect(acting(context({ activeOpen: true, toolsAllowed: false }))).not.toContain("tools");
 
     expect(toolbarItems(false, false)).not.toContain("analysisServer");
     const main = toolbarItems(false, false, false, false, true);

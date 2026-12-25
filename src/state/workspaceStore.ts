@@ -166,6 +166,15 @@ export interface PaneState {
    * where it is drawn
    */
   readonly code?: PanelCode | undefined;
+  /**
+   * A module opened from the analysis server's catalogue, with no dump behind it: the pane says it
+   * is read-only, which its bytes are, whatever is typed over them. Its marks are its own.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.fromCatalogue
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.isReadOnly
+   * @upstream-differs one flag for both: only such a module is opened read-only
+   */
+  readonly fromCatalogue?: true | undefined;
 }
 
 /**
@@ -1343,7 +1352,12 @@ export async function exportKeptEdits(pane: SlotId): Promise<OverlayEdits | unde
  * @upstream ByteRipperApp/Documents/DocumentOrigin.swift#DocumentOrigin.original
  * @upstream-differs a part's document is built over a Blob of the bytes it opened with, so those bytes are its own saved storage and the link keeps no second copy of them
  */
-export function openPart(bytes: Uint8Array, name: string, origin?: DocumentOrigin): PartId {
+export function openPart(
+  bytes: Uint8Array,
+  name: string,
+  origin?: DocumentOrigin,
+  fromCatalogue = false
+): PartId {
   const opened = openPanel(workspaceStore.getSnapshot().dock);
   const pane = partPane(opened.id);
   // The bytes become a Blob and the part reads them back out of it, exactly as
@@ -1380,6 +1394,7 @@ export function openPart(bytes: Uint8Array, name: string, origin?: DocumentOrigi
         untitled: true,
         writable: false,
         origin,
+        ...(fromCatalogue ? { fromCatalogue: true as const } : {}),
       },
     },
     dock: opened.dock,

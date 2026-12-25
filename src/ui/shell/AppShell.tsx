@@ -34,7 +34,7 @@ import {
 import { toggleBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarksStore, restoreBookmarks } from "@/state/bookmarksStore";
 import { closeIfPutBack } from "@/state/closingPanels";
-import { showsCode, tabCodeScreen } from "@/state/codeScreen";
+import { codeBadge, showsCode, tabCodeScreen } from "@/state/codeScreen";
 import { askConfirm, closingUnreturnedPart, closingUnsaved, replacing } from "@/state/confirmStore";
 import { diffStore, noteEdit, watchWorkspaceForComparison } from "@/state/diffStore";
 import { editStore } from "@/state/editStore";
@@ -231,7 +231,7 @@ import {
   type UpdateItem,
 } from "@/ui/shell/paneMenus";
 import { installPressFocus, selectableText } from "@/ui/shell/pressFocus";
-import { AppTabToolbar, Toolbar } from "@/ui/shell/Toolbar";
+import { Toolbar } from "@/ui/shell/Toolbar";
 import { TransientNotice } from "@/ui/shell/TransientNotice";
 import { UpdateDialogs } from "@/ui/shell/UpdateDialogs";
 import { ToolPanel } from "@/ui/toolPanel/ToolPanel";
@@ -2687,7 +2687,7 @@ export function AppShell({
       onRevert: doRevert,
       onDuplicate: doDuplicate,
       onOpenInNewWindow:
-        panePeer() === undefined
+        panePeer() === undefined || tab !== undefined
           ? undefined
           : inDesktopShell()
             ? (pane: PaneId) => paneToNewWindow({ from: undefined, slot: pane, copy: false })
@@ -2721,6 +2721,7 @@ export function AppShell({
       onMessage: showTransientMessage,
     }),
     [
+      tab,
       open,
       doSave,
       doRevert,
@@ -2997,8 +2998,10 @@ export function AppShell({
    *
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canMoveToNewTab
    */
+  // The catalogue's panels go to a tab of their own with 11f (G145): nothing keeps such a tab out
+  // of the session yet.
   const tearOffPart: ((pane: PartId) => void) | undefined =
-    panePeer() === undefined
+    panePeer() === undefined || tab !== undefined
       ? undefined
       : inDesktopShell()
         ? (pane) => paneToNewWindow({ from: undefined, slot: pane, copy: false })
@@ -3033,6 +3036,9 @@ export function AppShell({
         // this one, no button.
         // @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
         onOpenInTab={tearOffPart === undefined ? undefined : () => tearOffPart(pane)}
+        staysHere={tab !== undefined}
+        readOnly={part.fromCatalogue}
+        badge={showsCode(part.code) ? codeBadge() : undefined}
         onSelectionChanged={onSelection}
         revealRequest={reveal[pane]}
         matches={resultsFor(search, pane).matches}
@@ -3139,73 +3145,63 @@ export function AppShell({
 
   return (
     <div className="app-shell" data-dragging={dragging ? "" : undefined}>
-      {tab === undefined ? (
-        <Toolbar
-          onOpen={open}
-          onOpenRecent={openRecentFile}
-          onClearRecent={clearRecentFiles}
-          onNew={() => openEmptyInPane(slotForNewFile())}
-          onNavigate={navigate}
-          onSave={() => void doSave(false)}
-          onSaveAs={() => void doSave(true)}
-          onRevert={doRevert}
-          onFill={() => setFillOpen(true)}
-          onDeleteBytes={doDeleteBytes}
-          onSelectBlock={() => {
-            const inFront = paneInFront();
-            const slot = paneState(inFront);
-            // No preset: the form opens empty, in End mode, as upstream's does.
-            // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
-            if (slot !== undefined) setSelectBlock({ pane: inFront, start: undefined });
-          }}
-          onGoTo={() => setGoTo({ focus: "offset", pane: paneInFront() })}
-          onBookmarks={() => setGoTo({ focus: "bookmarks", pane: paneInFront() })}
-          // Joining a donor file into a pane is a pane's command: a panel has one
-          // pane and none beside it.
-          onJoin={(position) => void doJoin(activePane, position)}
-          // The partition is the document's, so these three mean the part while
-          // one is in front of the dump.
-          onSegments={() => setSegmentsPane({ pane: front })}
-          onSplitHere={() =>
-            setCutAt({
-              pane: front,
-              offset: paneState(front)?.document.caret ?? 0,
-              landsCaret: true,
-            })
-          }
-          onSaveAllSegments={() => void doSaveAllSegments(front)}
-          onToggleBookmark={() => {
-            const slot = paneState(front);
-            if (slot !== undefined) toggleBookmarkInPane(front, slot.document.selection.start);
-          }}
-          onDuplicate={doDuplicate}
-          onFind={openFind}
-          onToggleFind={showFindBar}
-          // Upstream's ⌘W with a panel up closes that panel, and the bar's Close
-          // is the same command: what is in front is what goes.
-          // @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeFront
-          onClose={() => void closeWithWarning(front)}
-          onSettings={() => {
-            setSettingsTab(undefined);
-            setSettingsOpen(true);
-          }}
-          navigation={navigation}
-        />
-      ) : (
-        <AppTabToolbar
-          kind={tab.kind}
-          onSettings={() => {
-            setSettingsTab(undefined);
-            setSettingsOpen(true);
-          }}
-          // The panel in front, then the tab.
-          // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.closeDocument
-          onClose={() => {
-            if (isSlot(front)) desktopOwnWindows()?.close();
-            else void closeWithWarning(front);
-          }}
-        />
-      )}
+      <Toolbar
+        onOpen={open}
+        onOpenRecent={openRecentFile}
+        onClearRecent={clearRecentFiles}
+        onNew={() => openEmptyInPane(slotForNewFile())}
+        onNavigate={navigate}
+        onSave={() => void doSave(false)}
+        onSaveAs={() => void doSave(true)}
+        onRevert={doRevert}
+        onFill={() => setFillOpen(true)}
+        onDeleteBytes={doDeleteBytes}
+        onSelectBlock={() => {
+          const inFront = paneInFront();
+          const slot = paneState(inFront);
+          // No preset: the form opens empty, in End mode, as upstream's does.
+          // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
+          if (slot !== undefined) setSelectBlock({ pane: inFront, start: undefined });
+        }}
+        onGoTo={() => setGoTo({ focus: "offset", pane: paneInFront() })}
+        onBookmarks={() => setGoTo({ focus: "bookmarks", pane: paneInFront() })}
+        // Joining a donor file into a pane is a pane's command: a panel has one
+        // pane and none beside it.
+        onJoin={(position) => void doJoin(activePane, position)}
+        // The partition is the document's, so these three mean the part while
+        // one is in front of the dump.
+        onSegments={() => setSegmentsPane({ pane: front })}
+        onSplitHere={() =>
+          setCutAt({
+            pane: front,
+            offset: paneState(front)?.document.caret ?? 0,
+            landsCaret: true,
+          })
+        }
+        onSaveAllSegments={() => void doSaveAllSegments(front)}
+        onToggleBookmark={() => {
+          const slot = paneState(front);
+          if (slot !== undefined) toggleBookmarkInPane(front, slot.document.selection.start);
+        }}
+        onDuplicate={doDuplicate}
+        onFind={openFind}
+        onToggleFind={showFindBar}
+        // Upstream's ⌘W with a panel up closes that panel, and the bar's Close
+        // is the same command: what is in front is what goes.
+        // @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.closeFront
+        // Over the catalogue: the panel in front, then the tab.
+        // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.closeDocument
+        onClose={() => {
+          if (tab !== undefined && isSlot(front)) desktopOwnWindows()?.close();
+          else void closeWithWarning(front);
+        }}
+        onSettings={() => {
+          setSettingsTab(undefined);
+          setSettingsOpen(true);
+        }}
+        navigation={navigation}
+        tab={tab?.kind}
+      />
       {searchOpen && panes.length > 0 ? (
         <FindBar
           surface={WORKSPACE_SURFACE}

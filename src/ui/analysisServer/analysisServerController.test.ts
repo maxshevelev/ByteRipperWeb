@@ -148,6 +148,7 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
       },
     }),
     location,
+    read: async () => ({ ok: false, failure: { kind: "noAnalysis" } }),
     after: (seconds, run) => {
       const pause = { seconds, run, stopped: false };
       (seconds < 1 ? cardPauses : pauses).push(pause);

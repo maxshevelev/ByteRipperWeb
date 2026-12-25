@@ -1,6 +1,7 @@
 import { BookmarkSpace } from "@/core/bookmarks/bookmarkSpace";
 import { type Bookmark, BookmarkStore } from "@/core/bookmarks/bookmarkStore";
 import { L } from "@/core/localization/localization";
+import type { SessionView } from "@/core/session/sessionView";
 import { hexAddress } from "@/core/text/hexText";
 import { tabHoldsFiles } from "@/platform/desktop/desktopWindows";
 import { openKeyValueStore } from "@/platform/storage/keyValueStore";
@@ -82,9 +83,13 @@ export function marksFor(pane: PaneId): BookmarkSpace | undefined {
   const origin = isSlot(pane) ? undefined : paneState(pane)?.origin;
   // Not a part of anything: it reads the workspace's list as the dump does, at
   // the dump's own offsets.
-  // A tab with no files of its own has no list to read.
+  // A tab with no files of its own has no list to read: the panel has its own.
   // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.panelBookmarks
-  if (origin === undefined) return tabHoldsFiles() ? new BookmarkSpace(bookmarks) : undefined;
+  if (origin === undefined) {
+    if (tabHoldsFiles()) return new BookmarkSpace(bookmarks);
+    const own = paneState(pane)?.document;
+    return own === undefined ? undefined : new BookmarkSpace(ownStore(own));
+  }
   if (!origin.codec.keepsOffsets) return undefined;
   // A parent shown in another window has that window's marks, which are not this one's.
   const parent = origin.parent === undefined ? undefined : marksFor(origin.parent);
@@ -92,11 +97,34 @@ export function marksFor(pane: PaneId): BookmarkSpace | undefined {
   return new BookmarkSpace(parent.store, parent.origin + origin.sourceRange[0]);
 }
 
+/** The lists of the panels that have their own, by the document shown: each goes with its panel. */
+const ownStores = new WeakMap<SessionView, BookmarkStore>();
+
+/** What each of those lists held when it last changed: an array a pane may keep. */
+const ownMarks = new WeakMap<BookmarkStore, readonly Bookmark[]>();
+
+/**
+ * The list of a panel in a tab that has none.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.ownStore
+ */
+function ownStore(document: SessionView): BookmarkStore {
+  const held = ownStores.get(document);
+  if (held !== undefined) return held;
+  const store = new BookmarkStore();
+  store.onChange = () => {
+    ownMarks.set(store, [...store.bookmarks]);
+    bookmarksStore.update((state) => ({ ...state }));
+  };
+  ownStores.set(document, store);
+  return store;
+}
+
 /**
  * The marks of one pane, out of a snapshot the caller already has — what a
  * component subscribed to the store draws.
  *
- * Derived from the one published list rather than from the live store, so the
+ * Derived from the published list rather than from the live store, so the
  * answer is a function of the snapshot: a caller that memoises on the snapshot
  * gets a stable array, and the panes redraw when the list changes rather than
  * on every render.
@@ -104,9 +132,11 @@ export function marksFor(pane: PaneId): BookmarkSpace | undefined {
 export const bookmarksIn = (state: BookmarksState, pane: PaneId): readonly Bookmark[] => {
   const space = marksFor(pane);
   if (space === undefined) return NO_MARKS;
-  if (!space.isShifted) return state.bookmarks;
+  const list =
+    space.store === bookmarks ? state.bookmarks : (ownMarks.get(space.store) ?? NO_MARKS);
+  if (!space.isShifted) return list;
   const rows: Bookmark[] = [];
-  for (const mark of state.bookmarks) {
+  for (const mark of list) {
     const local = space.localRowOf(mark.row);
     if (local !== undefined) rows.push({ row: local, name: mark.name });
   }

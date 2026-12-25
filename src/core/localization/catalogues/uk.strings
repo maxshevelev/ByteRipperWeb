@@ -2615,9 +2615,10 @@
 "Opens the module's code, read from the analysis server" = "Відкриває код модуля, прочитаний із сервера розборів";
 "The store holds no analysis of this module." = "У сховищі немає розбору цього модуля.";
 "The analysis server keeps no bytes of this module. Open it from a dump that holds it." = "На сервері розборів немає байтів цього модуля. Відкрийте модуль із дампу, який його містить.";
-
-/* M14 11c (G145), the web's own words (web-only): upstream's hint without its last sentence, on opening a module's code, which comes with 11e. */
-"Choose a board, a firmware or a module to see what it is." = "Виберіть плату, прошивку або модуль, щоб переглянути відомості про них.";
+"Read-Only" = "Лише читання";
+"The module's code could not be opened" = "Не вдалося відкрити код модуля";
+"The module's code could not be read: %1$@" = "Не вдалося прочитати код модуля: %1$@";
+"Choose a board, a firmware or a module to see what it is. Double-click a module to open its code." = "Виберіть плату, прошивку або модуль, щоб переглянути відомості про них. Щоб відкрити код модуля, двічі клацніть його.";
 
 /* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
 "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Незбережений вміст файлу «%2$@» не знайдено. Він належить до вкладки, яку ще не відкрито знову: %1$@.";

@@ -1,4 +1,4 @@
-@source-sha 99fd132505bbe11a972900d4a49a8505d671e58d261567736be7a04fba0f98de
+@source-sha 30c82e4c76c38883683b09f83ee5f59a52b89dc12ffad9c3f0354571461c13e1
 # Codeanalysen und der Analyseserver
 
 > Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines Embedded Controllers (EC) gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
@@ -11,6 +11,7 @@
 @covers window.analysis-server.settings
 @covers window.analysis-server.row-menu
 @covers window.analysis-server.card
+@covers window.analysis-server.card.open
 @covers agent.review-kit
 @covers settings.code-analysis.review-agents
 @covers settings.code-analysis.readiness
@@ -79,9 +80,9 @@ Solange ein Server verbunden ist, zeigt die Symbolleiste nach **?** den Zustand 
 
 Der Katalog ist ein Baum. Die oberste Ebene bilden die Platinen, mit ihrem Namen oder, wo sich die Firmware einer Platine zwischen den Modellen unterscheidet, mit Platine und Modell. Unter einer Platine stehen ihre Firmware-Images, nach ihrer Version benannt; ein Firmware-Image ohne bekannte Version heißt **BIOS-Dump** oder **EC-Dump**. Die Zahl hinter einem Firmware-Image ist die Anzahl seiner Module. **Unbekannt**, der letzte Knoten, enthält die veröffentlichten Module, die noch keiner Platine zugeordnet sind, und erscheint nur, solange es solche Module gibt.
 
-Rechts zeigt der Tab eine Karte zu dem im Baum ausgewählten Knoten. Die Karte einer Platine nennt die Platine, ihr Modell, wo sich die Firmware der Platine zwischen den Modellen unterscheidet, die Geräte, von denen ihre Dumps ausgelesen wurden, soweit sie bekannt sind, und ihre Firmware-Images. Die Karte eines Firmware-Images nennt seine Platine, Version und Art, bei einer EC-Firmware den Chip, und wie viele seiner Module vollständig analysiert, teilweise analysiert oder nur von Ghidra analysiert sind. Die Karte eines Moduls zeigt den Stand seiner Analyse, seine Art, Revision und SHA-256, die Firmware-Images, unter denen der Katalog es führt, und seine vollständige Beschreibung.
+Rechts zeigt der Tab eine Karte zu dem im Baum ausgewählten Knoten. Die Karte einer Platine nennt die Platine, ihr Modell, wo sich die Firmware der Platine zwischen den Modellen unterscheidet, die Geräte, von denen ihre Dumps ausgelesen wurden, soweit sie bekannt sind, und ihre Firmware-Images. Die Karte eines Firmware-Images nennt seine Platine, Version und Art, bei einer EC-Firmware den Chip, und wie viele seiner Module vollständig analysiert, teilweise analysiert oder nur von Ghidra analysiert sind. Die Karte eines Moduls zeigt den Stand seiner Analyse, seine Art, Revision und SHA-256, die Firmware-Images, unter denen der Katalog es führt, und seine vollständige Beschreibung; **Mit Code öffnen** auf der Karte öffnet seinen Code.
 
-Die Module eines Firmware-Images werden vom Server gelesen, wenn es aufgeklappt wird. Jedes Modul trägt hinter seinem Namen den Kreis des Analysestands. Das Kontextmenü einer Zeile bietet **Namen kopieren**. Der Baum folgt dem Server selbsttätig: Ein veröffentlichtes Modul oder eine in der Konsole des Servers geänderte Zuordnung oder Beschreibung erscheint binnen etwa einer Sekunde; aufgeklappte Zweige und der ausgewählte Knoten bleiben dabei erhalten. Ein Katalog, der sich nicht lesen ließ, wird selbsttätig erneut gelesen, solange die Verbindung besteht.
+Die Module eines Firmware-Images werden vom Server gelesen, wenn es aufgeklappt wird. Jedes Modul trägt hinter seinem Namen den Kreis des Analysestands. Ein Doppelklick auf ein Modul öffnet seinen Code in einem Bereich über dem Katalog, wie **Mit Code öffnen** auf seiner Karte. Dieser Bereich lässt sich wie ein [[topic:fragments|Fragment-Bereich]] ins Dock einklappen und schließen. Das Kontextmenü einer Zeile bietet **Namen kopieren**, das eines Moduls außerdem **Mit Code öffnen**. Ein Dump ist dafür nicht nötig: Code und Bytes des Moduls werden vom Server gelesen. Ein Modul, von dem der Server keine Bytes hat, weil es analysiert wurde, bevor der Server sie aufbewahrte, lässt sich nur aus einem Dump öffnen, der es enthält, wie oben beschrieben. Der Baum folgt dem Server selbsttätig: Ein veröffentlichtes Modul oder eine in der Konsole des Servers geänderte Zuordnung oder Beschreibung erscheint binnen etwa einer Sekunde; aufgeklappte Zweige und der ausgewählte Knoten bleiben dabei erhalten. Ein Katalog, der sich nicht lesen ließ, wird selbsttätig erneut gelesen, solange die Verbindung besteht.
 
 ## Durchsicht durch einen Agenten
 

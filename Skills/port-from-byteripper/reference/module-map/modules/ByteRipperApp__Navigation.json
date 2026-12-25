@@ -20,6 +20,6 @@
     "ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.Spot.paneID": "n/a — the web's spot holds the pane's id and the document itself, and is an object literal",
     "ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.Spot.init": "n/a — the web's spot holds the pane's id and the document itself, and is an object literal",
     "ByteRipperApp/Navigation/TabHistory.swift#TabHistory.init": "n/a — object plumbing: the web's history is one store of the page (navigationStore.ts), not an object a tab owns",
-    "ByteRipperApp/Navigation/TabHistory.swift#TabHistory.removeAll": "later — the Analysis Server tab, which empties its own history when its catalogue goes (G145)"
+    "ByteRipperApp/Navigation/TabHistory.swift#TabHistory.removeAll": "n/a — the Analysis Server tab closed takes its page with it, and the page's history"
   }
 }

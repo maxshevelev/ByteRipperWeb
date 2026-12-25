@@ -21,6 +21,7 @@ import { navigatorMarkSide, useCodeFonts } from "@/ui/code/codeFonts";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
 import { CodeBadgeIcon } from "@/ui/toolPanel/RowMarkIcon";
+import { pressDefault } from "@/ui/toolPanel/ToolPanelPopover";
 
 /**
  * The connection's state as the tab's top line says it, and as the message in the tree's place
@@ -116,14 +117,26 @@ export function catalogRowModel(
       },
     ],
     onChoose: () => controller.choose(row.key),
+    // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openClickedModule
+    onOpen: module === undefined ? undefined : () => controller.openCode(module.module),
     // help: window.analysis-server.row-menu
-    // A right click on a row: its name to copy.
+    // A right click on a row: its name to copy, and a module's code to open.
     // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.menuNeedsUpdate
     // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.copyNameFromMenu
     onContextMenu: node.isPlaceholder
       ? undefined
       : (event) =>
           openContextMenu(event, [
+            // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openChosenFromMenu
+            ...(module === undefined
+              ? []
+              : [
+                  {
+                    label: L("Open with Code"),
+                    onSelect: () => controller.openCode(module.module),
+                  },
+                  { kind: "separator" as const },
+                ]),
             { label: L("Copy Name"), onSelect: () => void writePlainText(node.name) },
           ]),
   };
@@ -185,9 +198,18 @@ export function AnalysisServerView({
         </button>
         <HelpButton link={topicLink(TOPIC.codeAnalyses)} shape="inline" />
       </header>
-      <div className="analysis-server-body">
+      {/* The dock lies over the tree and the card, or the message in their place; the state line
+        stays above it. */}
+      <div className="analysis-server-body" data-dock-over="">
         {/* Kept while a message stands in its place: the scroll is where it was. */}
-        <div className="analysis-server-split" data-hidden={message === undefined ? undefined : ""}>
+        {/* Return, in the tree or on the card, opens the module chosen: the card's button is the
+          default one. */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the button is the key's, and has it */}
+        <div
+          className="analysis-server-split"
+          data-hidden={message === undefined ? undefined : ""}
+          onKeyDown={pressDefault}
+        >
           <div className="code-navigator catalog-tree">
             <CodeNavigatorTable
               rows={rows}
@@ -198,7 +220,7 @@ export function AnalysisServerView({
               onSideArrow={(right) => controller.side(right)}
             />
           </div>
-          <CatalogNodeCard card={state.card} />
+          <CatalogNodeCard card={state.card} onOpenCode={(module) => controller.openCode(module)} />
         </div>
         {message === undefined ? null : (
           <p className="analysis-server-message">{messageText(message, words.message)}</p>

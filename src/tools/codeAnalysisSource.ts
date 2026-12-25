@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { CancelSignal } from "@/core/agent/agentTool";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
+import type { CatalogModuleFailure } from "@/core/codeAnalysis/codeAnalysisShell";
 import type { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
 import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import type { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
@@ -91,6 +92,17 @@ export interface CodeAnalyses {
   readonly restore: (
     saved: AnalysisManifest
   ) => Promise<{ readonly manifest: AnalysisManifest; readonly artifact: CodeArtifact }>;
+  /**
+   * A module (hex) of the server's catalogue as its Code panel opens, no dump needed, or why it
+   * does not. `call` names the question, for the page to end it. Nothing where the app has no
+   * server to ask.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.load
+   * @upstream-differs asked of the app, which asks the shell's main process
+   */
+  readonly catalogModule?:
+    | ((module: string, call: string) => Promise<CatalogModuleOpened>)
+    | undefined;
   /**
    * The GUID registry of the store the code comes from: the names every review gives a GUID.
    *
@@ -195,6 +207,20 @@ export interface CodeRegistries {
    */
   readonly object: (digest: SHA256Digest) => Promise<Uint8Array>;
 }
+
+/**
+ * A module read from the catalogue, or why it was not.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening
+ */
+export type CatalogModuleOpened =
+  | {
+      readonly ok: true;
+      readonly manifest: AnalysisManifest;
+      readonly artifact: CodeArtifact;
+      readonly bytes: Uint8Array;
+    }
+  | { readonly ok: false; readonly failure: CatalogModuleFailure };
 
 /** The index once read, or that it could not be (`failure`, in English, for a log). */
 export type IndexReading = { readonly index: CodeAnalysisIndex } | { readonly failure: string };

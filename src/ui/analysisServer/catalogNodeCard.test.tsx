@@ -149,9 +149,9 @@ describe("the card as it is drawn", () => {
 
   it("says what to do with nothing chosen", () => {
     const html = draw();
-    expect(html).toContain(">Choose a board, a firmware or a module to see what it is.<");
-    // What this build cannot do is not promised.
-    expect(html).not.toContain("Double-click");
+    expect(html).toContain(
+      ">Choose a board, a firmware or a module to see what it is. Double-click a module to open its code.<"
+    );
     expect(html).not.toContain("<button");
   });
 

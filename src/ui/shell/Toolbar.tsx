@@ -100,6 +100,7 @@ import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToO
 import { desktopBridge, publishNativeMenu, publishNativeMenuState } from "@/ui/shell/desktopMenu";
 import { helpMenuEntries } from "@/ui/shell/helpMenu";
 import { compactEntries, isMenuAction, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
+import type { PanelTab } from "@/ui/shell/panelTab";
 import { revertItem } from "@/ui/shell/paneMenus";
 import { publishMenuCommands, runKeyAction } from "@/ui/shell/shortcutDispatcher";
 import { ToolbarView } from "@/ui/shell/ToolbarView";
@@ -167,6 +168,7 @@ export function Toolbar({
   onClose,
   onSettings,
   navigation,
+  tab,
 }: {
   readonly onOpen: (into?: SlotId, placement?: OpenPanePlacement) => void;
   /** File ▸ Open Recent ▸ «file»: re-opens that recent file. The shell only. */
@@ -207,6 +209,11 @@ export function Toolbar({
   readonly onSettings: () => void;
   /** Where difference navigation has somewhere to go from the active caret. */
   readonly navigation: ToolbarContext["navigation"];
+  /**
+   * The app's own tab it stands over, where that has a dock and no files: the commands of a pane
+   * go to the panel in front, and those about a dump's tab are left greyed.
+   */
+  readonly tab?: PanelTab["kind"] | undefined;
 }) {
   const state = useStore(workspaceStore);
   // The analysis server's cloud, while the shell's client has a server to speak of.
@@ -487,7 +494,7 @@ export function Toolbar({
       disabled: active === undefined && !nativeMenuBar,
       onSelect: () => {
         const bridge = desktopBridge();
-        if (active !== undefined) onClose();
+        if (active !== undefined || tab !== undefined) onClose();
         else if (bridge?.closeTab !== undefined) bridge.closeTab();
         else bridge?.closeWindow();
       },
@@ -950,6 +957,7 @@ export function Toolbar({
     activeOpen: active !== undefined,
     comparison: bothOpen,
     minimapAllowed: !codeScreenInFront(),
+    toolsAllowed: toolSelectionAllowed(),
     navigation,
     history,
   };
@@ -997,11 +1005,59 @@ export function Toolbar({
     }),
   ]);
 
+  // The Window menu's rows of the app's own tabs.
+  const windowRows: MenuEntry[] = [
+    // help: menu.window.notes
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+    ...(desktopOwnWindows() === undefined
+      ? []
+      : [
+          {
+            label: L("Annotations"),
+            ...bound(MenuCommandID.notes),
+            onSelect: () => {
+              // @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.showNotesWindow
+              recordUsage({ kind: "noteAction", action: "window_opened" });
+              openNotesPanel();
+            },
+          },
+        ]),
+    // help: menu.window.agent
+    ...(agentService.isAvailable
+      ? ([
+          {
+            label: L("Agent"),
+            ...bound(MenuCommandID.agent),
+            checked: agentPanelIsUp(state),
+            onSelect: () => agentService.toggleWindow(),
+          },
+        ] satisfies MenuEntry[])
+      : []),
+    // help: menu.window.cpuid-lookup
+    {
+      label: L("Intel CPUID Lookup"),
+      ...bound(MenuCommandID.cpuidLookup),
+      onSelect: showCpuidLookup,
+    },
+    ...analysisServerItem(),
+  ];
+
+  // What a tab with a dock and no files can run of the menus: a pane's commands, sent to the panel
+  // in front and greyed with none up; Back and Forward; and what is the app's.
+  const tabRows =
+    tab === undefined
+      ? undefined
+      : [
+          ...panelTabEntries([...entries, ...toolEntries], active !== undefined),
+          ...windowRows,
+          ...helpMenuEntries(),
+        ];
+
   // The keyboard runs these rows as they are drawn now (`shortcutDispatcher`): a key the profile
   // gives a command does what its row does, and nothing while the row is greyed.
   // @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.apply
   useEffect(() => {
-    publishMenuCommands("page", [...entries, ...toolEntries]);
+    publishMenuCommands("page", tabRows ?? [...entries, ...toolEntries]);
   });
 
   // In the optional Windows shell the command menu is the window's menu bar,
@@ -1011,6 +1067,10 @@ export function Toolbar({
   // @web-only the desktop shell's native menu bar (D15)
   useEffect(() => {
     if (!nativeMenuBar) return;
+    if (tabRows !== undefined) {
+      publishNativeMenuState(tabRows);
+      return;
+    }
     // The ☰ menu's Window block gives way to the menu bar's own, which has the shell's windows.
     const windowHeading = entries.findIndex(
       (entry) =>
@@ -1120,39 +1180,7 @@ export function Toolbar({
         label: L("Window", { context: "menu" }),
         opensMenu: true,
       },
-      // help: menu.window.notes
-      // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-      ...(desktopOwnWindows() === undefined
-        ? []
-        : [
-            {
-              label: L("Annotations"),
-              ...bound(MenuCommandID.notes),
-              onSelect: () => {
-                // @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.showNotesWindow
-                recordUsage({ kind: "noteAction", action: "window_opened" });
-                openNotesPanel();
-              },
-            },
-          ]),
-      // help: menu.window.agent
-      ...(agentService.isAvailable
-        ? ([
-            {
-              label: L("Agent"),
-              ...bound(MenuCommandID.agent),
-              checked: agentPanelIsUp(state),
-              onSelect: () => agentService.toggleWindow(),
-            },
-          ] satisfies MenuEntry[])
-        : []),
-      // help: menu.window.cpuid-lookup
-      {
-        label: L("Intel CPUID Lookup"),
-        ...bound(MenuCommandID.cpuidLookup),
-        onSelect: showCpuidLookup,
-      },
-      ...analysisServerItem(),
+      ...windowRows,
       // The tabs' two, which AppKit's window tabbing puts in upstream's Window menu
       // (Design/DESKTOP_TABS.md, T3). The shell does nothing where there is nothing to move.
       // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
@@ -1184,16 +1212,21 @@ export function Toolbar({
   const seen = new Map<ToolbarItemId, number>();
   // @web-only a switched-on service that could not open its endpoint (another copy of the app holds
   // it) keeps its button, so the reason is one hover away rather than only in Settings
-  for (const id of toolbarItems(
-    bothOpen,
-    identical.current,
-    agent.running || agent.failure !== undefined,
-    desktopOwnWindows() !== undefined,
-    server !== undefined
-  )) {
+  const agentShown = agent.running || agent.failure !== undefined;
+  const shown =
+    tab === undefined
+      ? toolbarItems(
+          bothOpen,
+          identical.current,
+          agentShown,
+          desktopOwnWindows() !== undefined,
+          server !== undefined
+        ).map((id) => ({ id, enabled: toolbarItemEnabled(id, context) }))
+      : appTabToolbarItems(agentShown, true, server !== undefined, context);
+  for (const { id, enabled } of shown) {
     const count = seen.get(id) ?? 0;
     seen.set(id, count + 1);
-    items.push({ id, key: `${id}${count}`, disabled: !toolbarItemEnabled(id, context) });
+    items.push({ id, key: `${id}${count}`, disabled: !enabled });
   }
 
   // The toolbar as data, and what its controls do (`toolbarState.ts`): drawn here in a browser, by
@@ -1263,6 +1296,85 @@ export function Toolbar({
     />
   );
 }
+
+/** The commands a tab with a dock and no files answers itself, whatever its panels. */
+const PANEL_TAB_COMMANDS: ReadonlySet<string> = new Set([
+  MenuCommandID.close,
+  MenuCommandID.settings,
+  MenuCommandID.back,
+  MenuCommandID.forward,
+]);
+
+/**
+ * The commands of a pane, which go to the pane in front: a dump's, or a panel's over any tab.
+ *
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.actions
+ */
+const SURFACE_COMMANDS: ReadonlySet<string> = new Set([
+  MenuCommandID.undo,
+  MenuCommandID.redo,
+  MenuCommandID.selectAll,
+  MenuCommandID.cut,
+  MenuCommandID.copy,
+  MenuCommandID.paste,
+  MenuCommandID.pasteInsert,
+  MenuCommandID.fill,
+  MenuCommandID.deleteBytes,
+  MenuCommandID.insertMode,
+  MenuCommandID.save,
+  MenuCommandID.saveAs,
+  MenuCommandID.revert,
+  MenuCommandID.find,
+  MenuCommandID.findInFunctions,
+  MenuCommandID.findNext,
+  MenuCommandID.findPrevious,
+  MenuCommandID.noTool,
+  ...TOOLS.map((tool) => toolCommand(tool.id)),
+  MenuCommandID.minimap,
+  MenuCommandID.goTo,
+  MenuCommandID.selectBlock,
+  MenuCommandID.toggleBookmark,
+  MenuCommandID.editBookmark,
+  MenuCommandID.bookmarks,
+  MenuCommandID.segments,
+  MenuCommandID.addCut,
+  MenuCommandID.merge,
+]);
+
+/**
+ * Whether a tab with a dock and no files answers `command`; what is about a dump's tab, its two
+ * panes and its files, it does not.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.responds
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.forwardingTarget
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.validateMenuItem
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.validateToolbarItem
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.frontCommands
+ */
+export const answersInPanelTab = (command: string): boolean =>
+  SURFACE_COMMANDS.has(command) || PANEL_TAB_COMMANDS.has(command);
+
+/** What a text field, or the text of the card, answers with no panel up. */
+const TEXT_COMMANDS: ReadonlySet<string> = new Set([
+  MenuCommandID.cut,
+  MenuCommandID.copy,
+  MenuCommandID.paste,
+  MenuCommandID.selectAll,
+]);
+
+/**
+ * The rows of `entries` such a tab answers, a pane's greyed while no panel is up.
+ *
+ * @web-only a tab here hands the menu its rows, where upstream's validates the menu's own
+ */
+export const panelTabEntries = (entries: readonly MenuEntry[], panelUp: boolean): MenuEntry[] =>
+  entries.flatMap((entry) => {
+    if (!isMenuAction(entry) || entry.command === undefined) return [];
+    if (!answersInPanelTab(entry.command)) return [];
+    const greyed =
+      !panelUp && SURFACE_COMMANDS.has(entry.command) && !TEXT_COMMANDS.has(entry.command);
+    return [greyed ? { ...entry, disabled: true } : entry];
+  });
 
 /**
  * Window ▸ Analysis Server, the server's catalogue: the shell's alone, as the server is. Nothing
@@ -1343,8 +1455,7 @@ const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
 
 /**
  * The toolbar and the menu items of a tab of the app's own in the desktop shell — the Annotations,
- * the Agent, Intel CPUID Lookup, the Analysis Server — handed to the window's one toolbar as a
- * dump's is: the dumps' items, what acts on a dump disabled (`appTabToolbarItems`).
+ * the Agent, Intel CPUID Lookup — handed to the window's one toolbar as a dump's is: the dumps' items, what acts on a dump disabled (`appTabToolbarItems`).
  *
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.prepare
  * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController
@@ -1353,11 +1464,8 @@ const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
 export function AppTabToolbar({
   kind,
   onSettings,
-  onClose = () => desktopOwnWindows()?.close(),
 }: {
-  readonly kind: Exclude<OwnWindowKind, "help">;
-  /** File ▸ Close, where the tab has something before itself to close. */
-  readonly onClose?: (() => void) | undefined;
+  readonly kind: Exclude<OwnWindowKind, "help" | "analysisServer">;
   /** Settings…, which the page shows. */
   readonly onSettings: () => void;
 }) {
@@ -1383,7 +1491,7 @@ export function AppTabToolbar({
       {
         label: L("Close"),
         command: MenuCommandID.close,
-        onSelect: onClose,
+        onSelect: () => ownWindows?.close(),
       },
       {
         label: L("Settings…"),

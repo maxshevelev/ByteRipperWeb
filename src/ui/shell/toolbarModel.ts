@@ -77,13 +77,17 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
   "toggleMinimap",
 ];
 
+/** The items sent to the panel in front, in a tab with a dock. */
+const OF_A_PANE: readonly ToolbarItemId[] = ["goTo", "find", "segments", "tools"];
+
 /**
  * The toolbar of a tab of the app's own — the Annotations, the Agent, Intel CPUID Lookup, the
  * Analysis Server — in the desktop shell: the dumps' items, so the bar keeps its shape whichever tab is in front, with what
  * acts on a dump disabled — and without the difference arrows, the pane arrangement and the
  * minimap's switch, which have nothing to stand for there (upstream's 72be2c0e). The Annotations button, the help book and the Agent
  * button (while the service is on) work, and Back and Forward in the Annotations' tab, through its
- * own stops (`notesNavigation`); in a tab with no history they stay disabled.
+ * own stops (`notesNavigation`); in a tab with no history they stay disabled. In a tab with a dock
+ * — `pane` given — Tools, Go To, Find and Segments act on the panel in front.
  *
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.toolbarDefaultItemIdentifiers
@@ -95,7 +99,8 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
 export function appTabToolbarItems(
   agent = false,
   history = false,
-  server = false
+  server = false,
+  pane?: ToolbarContext
 ): { readonly id: ToolbarItemId; readonly enabled: boolean }[] {
   const working: readonly ToolbarItemId[] = [
     "notes",
@@ -108,7 +113,12 @@ export function appTabToolbarItems(
   const ids = toolbarItems(false, false, agent, true, server).filter((id) => !left.includes(id));
   // A space with nothing after it, where the dropped items stood, goes with them.
   while (ids.at(-1) === "space") ids.pop();
-  return ids.map((id) => ({ id, enabled: working.includes(id) }));
+  return ids.map((id) => ({
+    id,
+    enabled:
+      working.includes(id) ||
+      (pane !== undefined && OF_A_PANE.includes(id) && toolbarItemEnabled(id, pane)),
+  }));
 }
 
 /**
@@ -206,6 +216,13 @@ export interface ToolbarContext {
    * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.minimapAllowed
    */
   readonly minimapAllowed: boolean;
+  /**
+   * The surface in front may have a tool-module: not a code screen, whose function list is its
+   * structure.
+   *
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toolSelectionAllowed
+   */
+  readonly toolsAllowed: boolean;
   /** Where difference navigation has somewhere to go from the caret. */
   readonly navigation: { readonly previousDifference: boolean; readonly nextDifference: boolean };
   /** Whether Back and Forward have somewhere to go (§10.6). */
@@ -231,6 +248,8 @@ export function toolbarItemEnabled(
 ): boolean {
   switch (id) {
     case "tools":
+      // Over a code screen there is no choice of a tool: the screen is the tool.
+      return context.activeOpen && context.toolsAllowed;
     case "goTo":
     case "find":
     case "segments":

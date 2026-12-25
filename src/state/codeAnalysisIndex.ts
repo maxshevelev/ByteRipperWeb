@@ -19,6 +19,7 @@ import { AnalysisManifest, ReviewHistory, type SHA256Digest } from "@/core/codeA
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
+  type CatalogModuleOpened,
   type CodeIndexSource,
   type CodeRegistries,
   type IndexReading,
@@ -222,6 +223,20 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
     keep(manifest.artifact.sha256, Promise.resolve(opened));
     return { manifest, artifact: await throughRegistry(registry, opened) };
   };
+  const catalogModule = async (module: string, call: string): Promise<CatalogModuleOpened> => {
+    const told = await bridge.request({ op: "openCatalogModule", module, call });
+    if (!told.ok) return told;
+    try {
+      const manifest = AnalysisManifest.decode(readJSON(told.manifest), "$");
+      const opened = CodeArtifact.fromData(told.artifact);
+      keep(manifest.artifact.sha256, Promise.resolve(opened));
+      const artifact = await throughRegistry(registry, opened);
+      return { ok: true, manifest, artifact, bytes: told.bytes };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { ok: false, failure: { kind: "unreadable", message } };
+    }
+  };
   // A module's history and a revision's code, for a Code panel's comparison (G141).
   const reviewHistory = async (module: SHA256Digest): Promise<ReviewHistory | undefined> => {
     const told = readJSON(await bridge.request({ op: "reviewHistory", module: module.hex }));
@@ -389,6 +404,7 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       reviewHistory,
       revisionCode,
       restore,
+      catalogModule,
       guidRegistry,
       libraryIndex: registry.libraryIndex,
       registryChanges: () => registryChanges,

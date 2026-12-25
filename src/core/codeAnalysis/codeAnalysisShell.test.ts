@@ -12,6 +12,7 @@ import {
   type CodeAnalysisShownSettings,
   type CodeAnalysisStatus,
   codeAnalysisPaths,
+  codeAnalysisPublicError,
   codeAnalysisShell,
   restoredAnalysis,
   showsReviewAgents,
@@ -1142,6 +1143,48 @@ describe("the server's Ghidra, asked by a page", () => {
     ]) {
       await expect(shell.request(wrong)).rejects.toThrow("Not a SHA-256 digest.");
     }
+    shell.close();
+  });
+
+  // @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.load
+  it("reads a module to open it with no dump, or says why not, by kind", async () => {
+    let published: AnalysisManifest | undefined;
+    const { shell, server, logged } = await connected(
+      () => answer(200, "{}"),
+      async ({ store }) => {
+        published = await writeAnalysis(store, moduleOf("live"), recipe, artifact());
+      }
+    );
+    const open = (module: string) => shell.request({ op: "openCatalogModule", module, call: "c" });
+    expect(await open(MODULE)).toEqual({ ok: false, failure: { kind: "noBytes" } });
+    await server.store.putObject(encodeUtf8("live"));
+    const read = (await open(MODULE)) as {
+      ok: boolean;
+      manifest: Uint8Array;
+      artifact: Uint8Array;
+      bytes: Uint8Array;
+    };
+    expect(read.ok).toBe(true);
+    expect(readJSON(read.manifest)).toMatchObject({ module: { sha256: MODULE } });
+    // The code as a panel is shown it: a function's instructions are read as it is opened.
+    expect(readJSON(read.artifact)).toMatchObject({ functions: [{ entry: "0x0", name: "FUN_0" }] });
+    expect(read.bytes).toEqual(encodeUtf8("live"));
+    expect(await open(moduleOf("other").sha256.hex)).toEqual({
+      ok: false,
+      failure: { kind: "noAnalysis" },
+    });
+    // A disk's words name the mirror's folder: the log's, not the page's.
+    const body = vi.spyOn(ContentStore.prototype, "artifactDataToShow");
+    body.mockRejectedValueOnce(new Error("EACCES: /mirror/objects"));
+    expect(await open(MODULE)).toEqual({
+      ok: false,
+      failure: { kind: "unreadable", message: codeAnalysisPublicError(new Error("any")) },
+    });
+    body.mockRestore();
+    expect(logged.join("\n")).toContain("EACCES: /mirror/objects");
+    expect(published).toBeDefined();
+    expect(JSON.stringify([read, logged])).not.toContain(SECRET);
+    await expect(open("../x")).rejects.toThrow("Not a SHA-256 digest.");
     shell.close();
   });
 
