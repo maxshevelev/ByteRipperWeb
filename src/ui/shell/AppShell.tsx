@@ -2215,7 +2215,7 @@ export function AppShell({
     if (peer === undefined) return;
     const from = pane.from ?? peer.me;
     // The window it is in stays until the new one has asked for it.
-    peer.expect(from, pane.slot);
+    if (!peer.expect(from, pane.slot, pane.copy)) return;
     desktopBridge()?.newWindow({
       kind: "pane",
       from,

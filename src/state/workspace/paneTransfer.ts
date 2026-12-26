@@ -253,6 +253,8 @@ export function paneTransferPeer(channel: PaneChannel, holder: PaneHolder) {
   const asked = new Map<PaneId, string>();
   const flights = new Map<string, ReturnType<typeof setTimeout>>();
   const waiting = new Set<() => void>();
+  /** The panes moving out of this window, each with its flight: the window made for it, its ask. */
+  const moving = new Map<PaneId, string>();
   /** The asks behind what this window was handed. */
   const handed = new WeakMap<TakenPane, { readonly ask: string; readonly holder: string }>();
 
@@ -273,6 +275,7 @@ export function paneTransferPeer(channel: PaneChannel, holder: PaneHolder) {
     landed(slot);
     // Asked for again: the window that asked first has not shown it, and is not to have it.
     if (!copy) {
+      moving.set(slot, ask);
       asked.set(slot, ask);
       for (const [other, one] of given) if (one.slot === slot) given.delete(other);
     }
@@ -412,10 +415,25 @@ export function paneTransferPeer(channel: PaneChannel, holder: PaneHolder) {
       channel.postMessage({ kind: "arrived", ...of });
       landed(of.ask);
     },
-    /** A window is being made for `slot` of `from`, which is not to go before it was asked for it. */
-    expect(from: string, slot: PaneId): void {
-      if (from === me) takeOff(slot);
-      else channel.postMessage({ kind: "expected", holder: from, slot });
+    /**
+     * A window is to be made for `slot` of `from`, which is not to go before it was asked for it.
+     * False, and no window to be made, for a pane of this one that is moving to a window already:
+     * a second click on Open in New Tab finds it still there.
+     *
+     * @upstream-differs upstream's panel has left its dock by the time a second click comes
+     */
+    expect(from: string, slot: PaneId, copy = false): boolean {
+      if (from !== me) {
+        channel.postMessage({ kind: "expected", holder: from, slot });
+        return true;
+      }
+      if (!copy) {
+        const flight = moving.get(slot);
+        if (flight !== undefined && flights.has(flight)) return false;
+        moving.set(slot, slot);
+      }
+      takeOff(slot);
+      return true;
     },
     /** Waits until no pane is on its way from this window or into it, or `limit` has passed. */
     async settled(limit: number): Promise<void> {
@@ -972,7 +990,7 @@ export function paneToNewTab(slot: PaneId): void {
   const handover: Handover = { kind: "pane", from: peer.me, slot, copy: false };
   const url = new URL(location.href);
   url.hash = handoverHash(handover);
-  peer.expect(peer.me, slot);
+  if (!peer.expect(peer.me, slot)) return;
   window.open(url.href, "_blank", "noopener");
 }
 

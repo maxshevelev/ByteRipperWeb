@@ -2905,6 +2905,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           comparison={comparing.comparison}
           fileName={comparing.fileName}
           blockCount={comparing.update.entries.reduce((sum, entry) => sum + entry.blockCount, 0)}
+          canWrite={!context.isReadOnly}
           onWrite={(chosen) => void writeFromUpdate(chosen)}
           onCancel={closeUpdate}
           onSelectRow={showUpdatePart}
@@ -3182,6 +3183,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                         : {
                             // help: panel.uefi.fix-checksum
                             label: L("Fix Checksum"),
+                            disabled: context.isReadOnly,
                             onSelect: () => {
                               void fixFirmwareChecksum(context.pane, node.id).then((problem) => {
                                 if (problem !== undefined) context.report(problem);

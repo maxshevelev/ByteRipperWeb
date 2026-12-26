@@ -326,11 +326,12 @@ function CodeSymbolShape({ symbol }: { readonly symbol: string }) {
  */
 export function CodeBadgeIcon({
   symbol,
-  size = 11,
+  size = "0.846em",
   label,
 }: {
   readonly symbol: string;
-  readonly size?: number | undefined;
+  /** 11 pixels at the panels' 13, following their type (`ToolPanelTable.codeBadgePointSize`). */
+  readonly size?: number | string | undefined;
   readonly label: string;
 }) {
   return (

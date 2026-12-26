@@ -98,7 +98,6 @@
     "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.view": "n/a — AppKit host of the controls; a tool renders `ToolPatternQueryControls` and asks `toolPatternAttempts`",
     "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPatternQuery.swift#ToolPatternQuery.adoptFindPasteboard": "n/a — AppKit's find pasteboard and ⌘G (Find Next, Find Previous): the owner's decision, the web keeps its own find history",
-    "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isPart": "later — the code-analysis client, desktop shell only (G135–G144)",
-    "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isReadOnly": "later — a tool's controls greyed over a document open read-only (upstream's canWrite); what they write is refused already, applyTransaction (G145)"
+    "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isPart": "later — the code-analysis client, desktop shell only (G135–G144)"
   }
 }

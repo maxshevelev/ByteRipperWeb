@@ -3848,13 +3848,15 @@ button.uefi-title {
    CPUID's processors in the FIT table and the microcode form. In a link's
    colour, because it opens something, at the weight of the marks beside it;
    on a selected row the selected-row rule gives it the selection's text
-   colour. It keeps its size while the name before it is cut. */
+   colour. It keeps its size while the name before it is cut, and follows the
+   panel's type (`followZoom`), as the code badge beside it does: in `em`. */
 .tool-panel-info-button {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 14px;
-  height: 14px;
+  font-size: inherit;
+  width: 1.077em;
+  height: 1.077em;
   margin: 0 0 0 4px;
   padding: 0;
   border: 0;
@@ -3866,8 +3868,8 @@ button.uefi-title {
 }
 
 .tool-panel-info-button svg {
-  width: 13px;
-  height: 13px;
+  width: 1em;
+  height: 1em;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
@@ -4860,7 +4862,7 @@ button.uefi-title {
   vertical-align: top;
   /* The line's height, not a button's own: `lh` reads it off the mark. */
   line-height: inherit;
-  margin-top: calc((1lh - 14px) / 2);
+  margin-top: calc((1lh - 1.077em) / 2);
   margin-left: 5px;
 }
 

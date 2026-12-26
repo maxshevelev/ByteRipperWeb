@@ -972,7 +972,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
                     selected={line.id === selectedId}
                     marksOf={marksOf}
                     showsMarkings={showsMarkings}
-                    addDisabled={busy || display.rows.length === 0}
+                    addDisabled={busy || context.isReadOnly || display.rows.length === 0}
                     onAdd={() => {
                       // @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.addMicrocodeClicked
                       analytics.recordTool(FIT_TOOL_ID, "add_microcode");

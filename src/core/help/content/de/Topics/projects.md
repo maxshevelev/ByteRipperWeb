@@ -1,4 +1,4 @@
-@source-sha df4c36ce9b322cafa8f8afa135c4a2215b67ebd414693a0d5d2e672fa35f96b7
+@source-sha 9eb59b5e1a060f75dca1f96ff516f29db02b880fa62042696b2639a5cbe848fe
 # Projekte
 
 > Ein Projekt ist ein Arbeitsbereich in einem eigenen Ordner: alles, was für einen Auftrag geöffnet ist, wird als Ganzes wieder geöffnet, und zwischen Projekten lässt sich wechseln.
@@ -10,7 +10,7 @@
 
 [[edition:**Diese Seite handelt von der Windows-Anwendung.** Eine Seite im Browser kann die Dateien eines Projekts nicht von selbst wieder öffnen; die Browser-Ausgabe hat daher keine Projekte, und nichts hier Beschriebene gibt es dort.||]]
 
-Ein Projekt enthält dasselbe wie der [[topic:workspace|Arbeitsbereich]] — alle Fenster und in jedem die Dateien, die Position in jedem Bereich, die Lesezeichen, die Segmente, die Fragment-Bereiche, die Werkzeugbereiche und den Bereich **Anmerkungen** — einschließlich jeder noch nicht gesicherten Änderung: unbenannte Dokumente, Änderungen in Teilen, die noch nicht zurückgeschrieben sind, und die geänderten Bytes von Dateien, die rot zurückkehren, wie sie waren — sowie den Widerrufsverlauf jedes Dokuments. Anders als der Arbeitsbereich wird ein Projekt unabhängig von der Einstellung **Arbeitsbereich beim Start wiederherstellen** aufbewahrt.
+Ein Projekt enthält dasselbe wie der [[topic:workspace|Arbeitsbereich]] — alle Fenster und in jedem die Dateien, die Position in jedem Bereich, die Lesezeichen, die Segmente, die Fragment-Bereiche, die Werkzeugbereiche und das Anmerkungen-Fenster — einschließlich jeder noch nicht gesicherten Änderung: unbenannte Dokumente, Änderungen in Teilen, die noch nicht zurückgeschrieben sind, und die geänderten Bytes von Dateien, die rot zurückkehren, wie sie waren — sowie den Widerrufsverlauf jedes Dokuments. Anders als der Arbeitsbereich wird ein Projekt unabhängig von der Einstellung **Arbeitsbereich beim Start wiederherstellen** aufbewahrt.
 
 ## Ein Projekt anlegen
 

@@ -218,6 +218,32 @@ describe("a pane on its way between windows", () => {
     expect(waited).toHaveBeenCalledTimes(2);
   });
 
+  // Two quick clicks on Open in New Tab: upstream's second finds no panel, and makes no tab.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.moveToNewTab
+  it("has one window made for it, until it has gone or that window never came", async () => {
+    vi.useFakeTimers();
+    try {
+      const { source, from, to } = pair();
+      const next = () => vi.advanceTimersByTimeAsync(0);
+      expect(from.expect(from.me, "part:1")).toBe(true);
+      expect(from.expect(from.me, "part:1"), "before the new window asks").toBe(false);
+      expect(from.expect(from.me, "part:1", true), "a copy is another matter").toBe(true);
+      expect(from.expect(from.me, "part:2"), "and so is another pane").toBe(true);
+      const taking = to.take(from.me, "part:1", false);
+      await next();
+      const taken = await taking;
+      expect(from.expect(from.me, "part:1"), "handed over, not shown yet").toBe(false);
+      to.arrived(taken, vi.fn());
+      await next();
+      expect(source.left).toEqual(["part:1"]);
+      expect(from.expect(from.me, "part:1"), "gone, its place is free").toBe(true);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(from.expect(from.me, "part:1"), "a window that never came").toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("is copied for two windows at once, each its own", async () => {
     const { join, from, to } = pair();
     const late = paneTransferPeer(join(), holder().own);

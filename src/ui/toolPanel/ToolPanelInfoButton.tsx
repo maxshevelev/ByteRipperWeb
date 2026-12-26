@@ -12,6 +12,7 @@
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelInfoButton.color
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelInfoButton.backgroundStyle
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelInfoButton.paint
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelInfoButton.followZoom
  * @upstream-differs a component; its size and its colours are the stylesheet's
  * (`.tool-panel-info-button`), so nothing is repainted when a row is selected
  */

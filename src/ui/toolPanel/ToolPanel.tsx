@@ -204,6 +204,7 @@ export function ToolPanel({
   if (tool === undefined || boundPane === undefined || slot === undefined) return null;
   const context: ToolContext = {
     pane: boundPane,
+    isReadOnly: slot.readOnly === true,
     // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.makePatternQuery
     patternQuery: TOOL_PATTERN_QUERY,
     // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.annotateNode

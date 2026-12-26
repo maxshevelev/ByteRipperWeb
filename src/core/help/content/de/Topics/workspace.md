@@ -1,4 +1,4 @@
-@source-sha e0d3d3c528b4babc408172402f26fca64b2f9d0bf1def23e3071f048967170d1
+@source-sha 0e03d4271aa424dc3cc999598231db3f509f8fa6c46db48e316080644826e8fe
 # Der Arbeitsbereich
 
 > Bei eingeschalteter Einstellung öffnet ByteRipper beim Start, was beim Beenden geöffnet war.
@@ -16,11 +16,14 @@ Der Arbeitsbereich umfasst alle Fenster, die das Programm geöffnet hat. Ein ern
 
 ## Was wiederhergestellt wird
 
-- Datei A und Datei B, der aktive Bereich und die Lage der Trennlinie zwischen ihnen.
+- Die Fenster und ihre Tabs in ihrer Reihenfolge, Größe und Lage; vorn liegt derselbe Tab.
+- In jedem Tab File A und File B, der aktive Bereich und die Lage der Trennlinie zwischen ihnen.
 - In jedem Bereich die Adresse oben auf dem Bildschirm, Cursor und Auswahl, die Hex- oder Textspalte und der Einfügemodus.
 - Die [[topic:bookmarks|Lesezeichen]], die ohnehin mit dem Arbeitsbereich aufbewahrt werden.
 - Die [[topic:segments|Segmente]]: Schnitte, Namen und die Verknüpfungen von Segmenten mit den Dateien, aus denen sie zusammengefügt wurden; eine Verknüpfung, deren Datei sich nicht wieder erreichen lässt, kehrt als Segment ohne Verknüpfung zurück.
-- Der Bereich [[topic:notes|**Anmerkungen**]] — angehoben, wenn er angehoben war, und mit den Karten, die ausgewählt waren.
+- Das [[topic:notes|Anmerkungen-Fenster]] an seinem Platz zwischen den Tabs oder als eigenes Fenster, mit den Karten, die ausgewählt waren.
+- [[edition:||Die Tabs [[topic:agent|Agent]], [[topic:cpuid-lookup|Intel-CPUID-Suche]] und [[topic:code-analyses|Analyseserver]], jeder an seinem Platz zwischen den Tabs oder als eigenes Fenster.]]
+- [[edition:||Im [[topic:code-panel|Code-Bereich]] der Such-Tab, sofern er angezeigt war, mit Muster, den Einstellungen **Groß-/Kleinschreibung beachten** und **Ganzes Wort** sowie dem Suchbereich. Beim Öffnen des Bereichs wird die Suche erneut ausgeführt; das Ergebnis entspricht daher dem Code des Moduls zu diesem Zeitpunkt.]]
 - Die [[topic:minimap|Minimap]], die Suchleisten des Arbeitsbereichs und aller Fragment-Bereiche samt Muster und Einstellung zur Groß-/Kleinschreibung sowie der Werkzeugbereich mit dem darin gewählten Knoten oder der gewählten Zeile und den geöffneten Zweigen seines Baums.
 - Die [[topic:fragments|Fragment-Bereiche]] samt dem, der vorn lag. Ein Teil wird nicht als Bytes gespeichert, sondern erneut aus seiner Datei entnommen; er zeigt daher deren aktuellen Inhalt und lässt sich weiterhin zurückschreiben.
 - **Nie gesicherte Dokumente** — eine neue Datei, ein Zusammenfügen, ein Duplikat, auch wenn es einen Namen erhalten hat — mit ihren Bytes und weiterhin ungesichert, sowie Teile mit Änderungen, die noch nicht in ihre Datei zurückgeschrieben sind, samt diesen Änderungen. Sie werden während der Arbeit neben dem Arbeitsbereich aufbewahrt, gehen daher auch bei einem unplanmäßigen Ende nicht verloren, und beim Beenden fragt das Programm nicht nach ihnen.

@@ -12,9 +12,10 @@ import { textQuery } from "@/core/find/textFindContent";
 import { LocalizedText } from "@/core/localization/localization";
 import { ReadOnlyPartCodec } from "@/core/parts/partCodec";
 import { encodeUtf8 } from "@/core/text/utf";
-import type { Workspace } from "@/core/workspace/workspace";
+import type { CodeScreenState, Workspace } from "@/core/workspace/workspace";
 import {
   codeScreenInFront,
+  codeScreenOf,
   codeScreenRecord,
   openedCodeScreen,
   showsCode,
@@ -256,6 +257,54 @@ describe("a code screen coming back with the workspace", () => {
     expect(pane.selectedFunction?.name).toBe("entry");
     expect(toolSelectionAllowed(restored)).toBe(false);
     expect(codeScreenInFront(restored), "no map over it either").toBe(true);
+  });
+
+  // A record a hand or a fault has been in: what is wrong in it is passed over, the panel is not.
+  it.each([
+    ["place", null],
+    ["place", { function: 7, instruction: [] }],
+    ["topLines", null],
+    ["topLines", { "0x0": "twenty" }],
+    ["search", null],
+    ["search", 5],
+  ])("draws a Code panel whose record is damaged at %s: %j", async (field, value) => {
+    const data = oneFunction("0x0", "entry", "return 0;");
+    const manifest = manifestOf(data);
+    installCodeAnalyses(shell(data, manifest));
+    const part = await openPanel(data, manifest);
+    drawn(part).restore(undefined, 0, 0, true);
+    const { workspace } = await snapshotWorkspace();
+    const [fragment] = workspace.tab.fragments;
+    const code = { ...fragment?.code, [field]: value };
+    const damaged = {
+      ...workspace,
+      tab: { ...workspace.tab, fragments: [{ ...fragment, code }] },
+    } as unknown as Workspace;
+
+    expect(await relaunch(damaged, PARENT), "nothing to say").toBeUndefined();
+    const restored = thePanel();
+    if (restored === undefined) throw new Error("the panel should come back");
+    const pane = drawn(restored);
+    expect(pane.showsC, "the rest of the record holds").toBe(true);
+    expect(pane.selectedFunction?.name).toBe("entry");
+    expect(pane.topLinePositions).toEqual({});
+    expect(pane.showsSearchTab).toBe(false);
+  });
+
+  it("takes no function or instruction from a record that names none by number", async () => {
+    const data = oneFunction("0x0", "entry", "return 0;");
+    installCodeAnalyses(shell(data, manifestOf(data)));
+    const { code } = paneState(await openPanel(data, manifestOf(data))) ?? {};
+    if (!showsCode(code)) throw new Error("the panel is a code screen");
+    const record = {
+      manifest: "",
+      showsC: true,
+      selectedFunction: "first",
+      selectedInstruction: {},
+    };
+    const { kept } = codeScreenOf(record as unknown as CodeScreenState, code.screen);
+    expect(kept.selectedFunction).toBeUndefined();
+    expect(kept.selectedInstruction).toBeUndefined();
   });
 
   // A tab torn off from the dock is a code screen too, and comes back as one rather than as an

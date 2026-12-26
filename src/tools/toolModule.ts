@@ -81,6 +81,14 @@ export interface ToolContext {
   /** The pane this instance of the tool is about. */
   readonly pane: PaneId;
   /**
+   * The file is open read-only: what would write into it is greyed, and refused all the same
+   * (`applyTransaction`).
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.isReadOnly
+   * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isReadOnly
+   */
+  readonly isReadOnly: boolean;
+  /**
    * The Find bar's pattern controls, for a tool that searches bytes.
    *
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.makePatternQuery

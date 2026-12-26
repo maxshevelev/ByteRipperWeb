@@ -493,8 +493,40 @@ export function codeScreenOf(
   record: CodeScreenState,
   { manifest, artifact }: { readonly manifest: AnalysisManifest; readonly artifact: CodeArtifact }
 ): CodeScreen {
-  const { manifest: _written, ...kept } = record;
-  return { manifest, artifact, kept };
+  return { manifest, artifact, kept: keptOf(record) };
+}
+
+/**
+ * What the reader had chosen, out of a record read from a file: a field that is not what it should
+ * be is passed over, as one never written, so that a damaged record costs the place and not the
+ * panel. What this build does not know goes on with the record.
+ *
+ * @web-only JSON carries no types here, where upstream's `Codable` refuses such a record whole
+ */
+function keptOf({ manifest: _written, ...record }: CodeScreenState): CodeScreen["kept"] {
+  const { selectedFunction, selectedInstruction, place, showsC, topLines, search, ...unknown } =
+    record;
+  const index = (value: unknown) => (Number.isSafeInteger(value) ? (value as number) : undefined);
+  const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+  const isObject = (value: unknown) =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+  return {
+    ...unknown,
+    selectedFunction: index(selectedFunction),
+    selectedInstruction: index(selectedInstruction),
+    place:
+      place !== undefined && isObject(place)
+        ? { function: text(place.function), instruction: text(place.instruction) }
+        : undefined,
+    showsC: showsC === true,
+    topLines:
+      topLines !== undefined && isObject(topLines)
+        ? Object.fromEntries(
+            Object.entries(topLines).filter(([, line]) => index(line) !== undefined)
+          )
+        : undefined,
+    search: isObject(search) ? search : undefined,
+  };
 }
 
 /**

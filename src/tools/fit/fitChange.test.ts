@@ -15,12 +15,13 @@ import type { ToolWork } from "@/tools/toolModule";
  */
 
 /** A host that keeps the modals it was asked for, and what they were told. */
-function recordingHost() {
+function recordingHost(isReadOnly = false) {
   const log: string[] = [];
   const phases: string[] = [];
   const results: { title: string; message: string; isProblem: boolean }[] = [];
   let cancel: (() => void) | undefined;
   const host = {
+    isReadOnly,
     beginBlockingWork(title: string, onCancel: () => void): ToolWork {
       log.push(`begin ${title}`);
       cancel = onCancel;
@@ -44,6 +45,19 @@ const refused = (problem: string): MicrocodeChangeResult => ({
 });
 
 describe("a change to the microcodes", () => {
+  // @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.modify
+  it("is refused in a file open read-only before anything is worked out", async () => {
+    const { host, log, results } = recordingHost(true);
+    let asked = false;
+    await changeMicrocode(host, { kind: "remove" }, async () => {
+      asked = true;
+      return refused("not asked");
+    });
+    expect(asked).toBe(false);
+    expect(log).toEqual(["report Could not remove the microcode"]);
+    expect(results[0]).toMatchObject({ message: "This file is open read-only.", isProblem: true });
+  });
+
   it("is refused in a modal worded as a problem, after the progress modal is gone", async () => {
     // @upstream ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testARefusalIsASheetAndAudible
     // @upstream ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testRemovingARowThatIsNotMicrocodeIsRefused
