@@ -91,6 +91,37 @@ positions applied after layout, and one warning at the end listing files
 that are gone or changed (`RestoreIssue`). A file that changed since keeps
 its position only — upstream's `PaneRestore`.
 
+In the shell, a restore shows how far it has got in one window over the app (upstream's
+`RestoreProgressWindow`, `7f25ae06`): the steps — the files, the unsaved changes read back, the
+parts, panels and code, the windows — the document being opened and a bar, and no window of the app
+can be used meanwhile. Each tab's page restores its own record and tells the main process how it
+stands (`workspace:restore-progress`, `RestoreProgress` in `src/core/workspace/restoreProgress.ts`):
+the step it is at, how many things of it are done, and for the changes how many bytes it reads.
+The main process takes them together (`desktop/restoreProgress.cjs`): the step the last tab is at,
+never one the window has gone past, its things counted over every tab, its bytes weighed by each
+tab's. The window is the app's page in its restore part, in the app's language and theme, given
+how the restore stands and nothing else; it comes up at the first word of a tab whose record has
+anything in it — a workspace with nothing in it shows none — and every other window is held, its
+menus too, until it goes. It goes by itself once every tab is through, before any tab says what
+did not open (`workspace:restore-shown`), and it never stays: a tab whose page has gone, does not
+answer or is closed, and a restore that failed, count as through, a quit takes it down, and no word
+from any tab for a minute (`RESTORE_STALL_MS`) takes it down too, as does a page of its own that
+does not load or has not drawn itself in a few seconds. Once down it does not come back in the same
+restore: people may be at work in the other tabs by then. A quit asks every tab but those still
+running their restore, as upstream's asks nothing of the restore; a project opened meanwhile — Open
+Recent Project, the Finder — and files handed from outside wait until it is down and, for up to ten
+seconds more, until no tab still runs its restore. Once down, the tab the launch or the project
+brought to the front has the focus again, an app's own tab too. Upstream opens handed files at once, under its window;
+here the tab in front is still being filled. The system's gesture to close it, Alt+F4, quits, as a
+quit goes on past upstream's.
+
+In the shell, a restore is one for as long as any window runs one (`restoreEpisode` in
+`desktop/windows.cjs`): a launch's windows, a project's. The analysis server that failed to answer
+a Code panel's question in it is not asked again in it (upstream's `ServerSilence`, `7f25ae06`):
+the main process, where the store is, keeps the first failure's words on the restore, and every
+later panel reads what this machine holds and is refused the rest at once in those words. A page
+learns nothing more of the server than it did.
+
 ### What did not open (upstream `7470c646`)
 
 What a restore could not open — a file no longer at its path or refused, a document whose kept

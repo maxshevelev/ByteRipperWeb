@@ -79,8 +79,10 @@
   Project (greyed with no project open), About ByteRipper and Check for
   Update…. The rows are one list, a dump's menu and an app tab's alike
   (`src/ui/shell/appMenuRows.ts`), and so are the dialogs they put up
-  (`AppDialogs.tsx`). Open Recent, whose files open in a pane, stays greyed, as
-  upstream's. An app tab hands over the whole menus as a dump's does (G166), so
+  (`AppDialogs.tsx`). Open Recent opens its file in a new tab beside it, as a
+  file dropped on the tab does (upstream's `AppDelegate.openRecentFile`,
+  `7f25ae06`; `src/ui/shell/appTabRecent.ts`), and its Clear Menu clears the
+  list; a row the shell gave no path is greyed. An app tab hands over the whole menus as a dump's does (G166), so
   they follow the language and the recent projects with app tabs alone open; it
   learns the open project from the main process
   (`project:current`) and that it changed by `project:changed`. A session of

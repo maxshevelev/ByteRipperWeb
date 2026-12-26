@@ -9,6 +9,7 @@
 // which holds every window and is replaced whole (D3).
 
 const { ownStateOf, writtenOwnState } = require("./ownState.cjs");
+const { RESTORE_STALL_MS, STEPS, combine, standingOf, track } = require("./restoreProgress.cjs");
 
 /** How far a new window stands off the one in front of it, down and to the right. */
 const CASCADE = 26;
@@ -185,6 +186,11 @@ function groupedWindows(entries) {
  * @param deps.moveOwnTab moves a tab of the app's own kinds into the frame of the tab given
  * @param deps.firstOwnSize the size a window of one of those kinds opens at before it has one kept
  * @param deps.ownFrames reads and writes where each of those windows stood (`read()`, `write(value)`)
+ * @param deps.showRestore puts up the one window over the app while a restore runs, holding every
+ *   other out of reach (`restoreProgress.cjs`, `restoreWindow`): `{ update(state), close() }`; it
+ *   is given what to call when its page cannot be shown, which takes it down
+ * @param deps.onRestoreHeld hears that the window over the app comes up (`true`) or goes: the menus
+ *   are held meanwhile
  */
 function register({
   BrowserWindow,
@@ -204,6 +210,9 @@ function register({
   moveOwnTab = undefined,
   firstOwnSize = undefined,
   queryTimeoutMs = QUERY_TIMEOUT_MS,
+  showRestore = undefined,
+  onRestoreHeld = undefined,
+  restoreStallMs = RESTORE_STALL_MS,
 }) {
   /** Front to back. */
   const order = [];
@@ -851,7 +860,25 @@ function register({
   function setRestoring(window, on, waiting) {
     restoringNow.set(window, on === true);
     waitingNow.set(window, on === true && waiting === true);
+    if (!live().some(runsRestore)) episode = undefined;
     for (const heard of [...restoreHeard]) heard();
+  }
+
+  /**
+   * The restore running now — a launch's windows or a project's being put back — for as long as
+   * any of them runs its restore: what is the restore's and no one page's (`ServerSilence`) is
+   * kept on it. Once none runs, the next is another.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.isRestoring
+   */
+  let episode;
+  function restoreEpisode() {
+    if (!live().some(runsRestore)) {
+      episode = undefined;
+      return undefined;
+    }
+    episode ??= {};
+    return episode;
   }
 
   /** Whether a restore is running in `window` now: one that waits for a click is not. */
@@ -861,11 +888,186 @@ function register({
     restoringNow.get(window) === true &&
     waitingNow.get(window) !== true;
 
+  /** Each window's restore as its page has told it (`restoreProgress.cjs`, `track`). */
+  const restoreTracks = new WeakMap();
+  /** The windows whose page does not answer: their restore holds the window over the app no more. */
+  const hung = new WeakSet();
+  /** In which order the pages were heard, for the document the window names. */
+  let heardCount = 0;
+  /**
+   * The window over the app while a restore runs: its handle, the step it shows — never one it
+   * has gone past — what waits for it to go, and the timer that takes it down when no page has
+   * said anything for too long.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+   */
+  let restoreUp;
+  /**
+   * What the launch, or the opening of a project, brought to the front — an app's own tab among
+   * them: it has the focus again once the window over the app is down.
+   */
+  let restoreFront;
+
+  /**
+   * How `window`'s restore stands, as its page says: the first word of a restore with something to
+   * put back brings the window over the app up, at once.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+   * @upstream ByteRipperApp/Workspace/RestoreProgress.swift#RestoreProgressWindow.show
+   * @upstream-differs up at a page's first word, where upstream's comes up before the first window:
+   *   only a page knows whether its record has anything in it
+   */
+  function restoreProgress(window, given) {
+    const standing = standingOf(given);
+    if (standing === undefined || window.isDestroyed() || leaving || quitting) return;
+    heardCount += 1;
+    restoreTracks.set(window, track(restoreTracks.get(window), standing, heardCount));
+    if (restoreUp === undefined) {
+      // Once down — through, or taken down by the timer or for a page that does not answer — it
+      // is not raised again within this restore: the person may be at work in the other tabs.
+      if (standing.finished || showRestore === undefined || restoreEpisode()?.windowWent) return;
+      let handle;
+      try {
+        handle = showRestore(() => restoreDown());
+      } catch {
+        return;
+      }
+      if (handle === undefined) return;
+      restoreUp = {
+        handle,
+        floor: 0,
+        waiters: [],
+        stall: undefined,
+        project: projectInfo()?.name,
+      };
+      onRestoreHeld?.(true);
+    }
+    restoreMoved();
+  }
+
+  /**
+   * The restore of every window taken together: one that has not said anything yet counts as at
+   * its first step, one whose restore ended — done, failed, waiting for a click, its page gone or
+   * not answering — as through.
+   */
+  function restoresTold() {
+    return live().flatMap((window) => {
+      const runs = runsRestore(window) && !hung.has(window);
+      const told = restoreTracks.get(window);
+      if (told === undefined) {
+        return runs
+          ? [{ step: "files", item: "", finished: false, heard: 0, steps: { files: { done: 0, total: 1, fraction: 0 } } }]
+          : [];
+      }
+      return [runs ? told : { ...told, finished: true }];
+    });
+  }
+
+  /**
+   * The window over the app told how the restore stands, or — every window through — the windows
+   * arranged and the window taken down. A page that says nothing for `restoreStallMs` takes it down
+   * too: the window over the app never stays.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+   */
+  function restoreMoved() {
+    const up = restoreUp;
+    if (up === undefined) return;
+    clearTimeout(up.stall);
+    const standing = combine(restoresTold(), up.floor);
+    if (standing !== undefined) {
+      up.floor = STEPS.indexOf(standing.step);
+      up.handle.update({ ...standing, project: up.project });
+      up.stall = setTimeout(restoreDown, restoreStallMs);
+      // Nothing the process waits for.
+      up.stall.unref?.();
+      return;
+    }
+    // Every window arranged, one by one, and the one in front made the key window.
+    // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+    const all = live();
+    for (const [index] of all.entries()) {
+      up.handle.update({
+        step: "windows",
+        done: index + 1,
+        total: all.length,
+        fraction: (index + 1) / Math.max(all.length, 1),
+        item: "",
+        project: up.project,
+      });
+    }
+    restoreDown();
+    // The tab the launch brought to the front has the focus again — an app's own tab too; nothing
+    // else is selected over it.
+    const there = restoreFront !== undefined && !restoreFront.isDestroyed() ? restoreFront : front();
+    there?.focus();
+  }
+
+  /**
+   * The window over the app down, and every other free again; what waited for it goes on — the
+   * warnings among it, which come after it.
+   *
+   * @upstream ByteRipperApp/Workspace/RestoreProgress.swift#RestoreProgressWindow.close
+   */
+  function restoreDown() {
+    const up = restoreUp;
+    if (up === undefined) return;
+    restoreUp = undefined;
+    const running = restoreEpisode();
+    if (running !== undefined) running.windowWent = true;
+    clearTimeout(up.stall);
+    try {
+      up.handle.close();
+    } finally {
+      onRestoreHeld?.(false);
+      for (const resolve of up.waiters) resolve();
+    }
+  }
+
+  /** Settles once the window over the app is down: at once when there is none. */
+  function restoreShown() {
+    const up = restoreUp;
+    if (up === undefined) return Promise.resolve();
+    return new Promise((resolve) => up.waiters.push(resolve));
+  }
+
+  /**
+   * Whether a restore runs that holds the app: the window over it is up. A restore with nothing to
+   * put back puts none up, and ends before anything could wait for it.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.isRestoring
+   */
+  const restoreRuns = () => restoreUp !== undefined;
+
+  /**
+   * Settles once the window over the app is down and, after it, once no page runs its restore any
+   * more — bounded (`restoresEnded`): a window taken down by the timer leaves pages still being
+   * filled.
+   */
+  const restoreOver = () => restoreShown().then(() => restoresEnded(live()));
+
+  /** Whether what comes in waits for a restore: its window up, or taken down with pages still at it. */
+  const restoreHolds = () =>
+    restoreRuns() || (restoreEpisode()?.windowWent === true && live().some(runsRestore));
+
+  // Whatever a page says of its restore, and its going, moves the window over the app on.
+  restoreHeard.add(() => restoreMoved());
+
   /** A page whose process went answers nothing and runs no restore; loaded again, it is a page. */
   function watchPage(window) {
     window.webContents.on?.("render-process-gone", () => {
       pageGone.add(window);
       wakeGone(window);
+    });
+    // A page that does not answer holds the window over the app no longer; answering again, its
+    // restore counts as it stands.
+    window.webContents.on?.("unresponsive", () => {
+      hung.add(window);
+      restoreMoved();
+    });
+    window.webContents.on?.("responsive", () => {
+      hung.delete(window);
+      restoreMoved();
     });
     window.webContents.on?.("did-finish-load", () => {
       pageGone.delete(window);
@@ -897,6 +1099,7 @@ function register({
   function wakeGone(window) {
     for (const resolve of goneWaiters.get(window) ?? []) resolve();
     goneWaiters.delete(window);
+    if (!live().some(runsRestore)) episode = undefined;
     for (const heard of [...restoreHeard]) heard();
   }
 
@@ -1185,10 +1388,10 @@ function register({
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
    * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.recordFinal
    */
-  async function askToClose(ask) {
+  async function askToClose(ask, leftOut = () => false) {
     const agreed = new Set();
     for (;;) {
-      const windows = tabsWithPanels();
+      const windows = tabsWithPanels().filter((window) => !leftOut(window));
       const asks = await Promise.all(
         windows.map((window) => (agreed.has(window) && silent.has(window) ? false : query(window)))
       );
@@ -1320,6 +1523,13 @@ function register({
       quitWaits = false;
     }
     if (quitting || leaving || switching) return;
+    // Half a restore holds nothing of its own to ask about: the workspace written for it is the one
+    // it reads. Only the tabs running their restore are left out of the questions; every other is
+    // asked, and gives its last snapshot, as ever — the window over the app may have gone with
+    // people at work in them.
+    // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.applicationShouldTerminate
+    const restoring = new Set(live().filter(runsRestore));
+    restoreDown();
     writeNow();
     const frozen = structure();
     quitting = true;
@@ -1328,7 +1538,10 @@ function register({
     // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.quitAfterLastSnapshot
     let agreed = false;
     try {
-      agreed = await askToClose((window) => confirmClose(window, true));
+      agreed = await askToClose(
+        (window) => confirmClose(window, true),
+        (window) => restoring.has(window)
+      );
     } finally {
       // A question that failed is no word to go, and the next Exit asks again.
       if (!agreed) {
@@ -1402,7 +1615,8 @@ function register({
       projectKeys = new WeakMap();
       const shown = makeAll(windows.length === 0 ? [{}] : windows);
       switching = false;
-      (shown ?? front())?.focus();
+      restoreFront = shown ?? front();
+      restoreFront?.focus();
       writeNow();
     } catch (error) {
       project = undefined;
@@ -1611,6 +1825,13 @@ function register({
    * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.openRecentProject
    */
   function openProject(issuer, given, suggestedName) {
+    // One opened while another is being put back waits for it: its windows are still being filled.
+    // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.openProject
+    if (projectWork === undefined && !leaving && restoreHolds()) {
+      return restoreOver().then(() =>
+        leaving || quitting ? {} : openProject(issuer, given, suggestedName)
+      );
+    }
     return alone(() => openProjectNow(issuer, given, suggestedName), {});
   }
 
@@ -1920,7 +2141,8 @@ function register({
     // empty window.
     // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
     if (live().length === 0 && ownTabs().length === 0) atHand = makeWindow({ adopt: true });
-    (shown ?? front())?.focus();
+    restoreFront = shown ?? front();
+    restoreFront?.focus();
   }
 
   /** An app tab's entry as read back: its kind, its window's place, and what it showed. */
@@ -2047,7 +2269,13 @@ function register({
     openHanded: (handover, page) => outside(() => openHanded(handover, page)),
     closeEmptyNewTab,
     launch,
-    handFiles: (paths) => outside(() => handFiles(paths)),
+    // Files handed while a restore runs wait for it, as a project does: the page in front is
+    // still being filled.
+    // @upstream-differs upstream opens them at once, in windows its restore's window holds
+    handFiles: (paths) =>
+      restoreHolds()
+        ? void restoreOver().then(() => outside(() => handFiles(paths)))
+        : outside(() => handFiles(paths)),
     reopen: () => outside(reopen),
     windowForAgent: () => outside(windowForAgent),
     closeMadeForAgent,
@@ -2058,6 +2286,10 @@ function register({
     hold,
     setCarries,
     setRestoring,
+    restoreEpisode,
+    restoreProgress,
+    restoreShown,
+    restoreHeld: () => restoreUp !== undefined,
     openCarried,
     setMenu,
     quit,

@@ -173,7 +173,13 @@ export function waitingSaved(): void {
   held.copies.clear();
 }
 
-/** Whether a restore is putting the record back now. */
+/**
+ * Whether a restore is putting the record back now.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.isRestoring
+ * @upstream-differs each tab's page restores its own record and says so here; the shell takes them
+ *   together as one restore while any of them runs (`restoreEpisode` in `desktop/windows.cjs`)
+ */
 let restoreRunning = false;
 
 /** A restore begins or ends. */

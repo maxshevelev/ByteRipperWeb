@@ -1,4 +1,4 @@
-@source-sha 74071acae9abc97e4ae9770d6e1dbe45acc9fb348b36289951188097f8684750
+@source-sha 5d2f4f5ee30c16281921a92ead5a5f8abed3b058a0b9a92434d8be1342f5e79b
 # Dateien öffnen: ein Bereich oder zwei
 
 > Der Arbeitsbereich enthält zwei Dateibereiche. Eine Datei ist ein Editor; eine zweite bringt den Vergleich dazu. Bearbeiten lässt sich in beiden.
@@ -20,7 +20,7 @@ Der zweite Bereich ist freiwillig. Nichts außer dem Vergleich selbst braucht ei
 
 ## Wie lange [[edition:der Tab||das Fenster]] die Datei hält
 
-[[edition:Es wird nichts hochgeladen: eine geöffnete Datei wird in diesem Browser-Tab gelesen, und ihre Bytes bleiben auf diesem Rechner. Dafür hält der Tab einen *Verweis* auf die Datei, und der lebt nur, solange die Seite offen ist. Zwei Dinge ergeben sich daraus:||Das Fenster hält die offenen Dateien — nur, solange es offen ist. Schließen Sie es, oder starten Sie die Anwendung neu, und es beginnt wieder beim leeren Bildschirm. **Ablage ▸ Benutzte Dokumente** hält die zuletzt geöffneten zehn Dateien, die jüngsten zuerst, und eine Auswahl aus der Liste öffnet die Datei erneut.]]
+[[edition:Es wird nichts hochgeladen: eine geöffnete Datei wird in diesem Browser-Tab gelesen, und ihre Bytes bleiben auf diesem Rechner. Dafür hält der Tab einen *Verweis* auf die Datei, und der lebt nur, solange die Seite offen ist. Zwei Dinge ergeben sich daraus:||Das Fenster hält die offenen Dateien — nur, solange es offen ist. Schließen Sie es, oder starten Sie die Anwendung neu, und es beginnt wieder beim leeren Bildschirm. **Ablage ▸ Benutzte Dokumente** hält die zuletzt geöffneten zehn Dateien, die jüngsten zuerst, und eine Auswahl aus der Liste öffnet die Datei erneut. Ist ein Tab ohne Dump aktiv, wird die Datei in einem neuen Tab geöffnet.]]
 
 [[edition:- **Beim Neuladen sind alle Dateien weg.** Den Tab schließen, neu laden oder morgen wiederkommen — alles beginnt beim leeren Bildschirm, und die Dumps müssen erneut geöffnet werden.||]]
 [[edition:- **Die Erlaubnis wird einmal je Datei und Seite erfragt.** Solange die Seite offen ist, fragt der Browser nach dieser Datei nicht noch einmal. In einem Chromium-Browser kann ein Zurückschreiben ein zweites Mal nachfragen — das ist die Frage des Browsers, nicht die des Programms.||]]

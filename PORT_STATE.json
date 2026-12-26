@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "d547fb30288123ed343ed7f48f66bbc10aa104c1",
-  "baselineNote": "While a dock panel is up, a file dragged over the window has one New Tab zone over all of it (2026-12-26)"
+  "baseCommit": "7f25ae063c0184d26b9b775fc1a8529dbe0cba2b",
+  "baselineNote": "A restore shows its progress in one window over the app: the steps, the document, a bar; it goes by itself, and the warning follows. A silent analysis server is asked once per restore. Open Recent from a tab with no dump opens a new tab (2026-12-26)"
 }

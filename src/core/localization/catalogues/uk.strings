@@ -1758,8 +1758,12 @@
 "Each open document keeps an undo history of its own. The bytes of its changes are kept in a temporary file, not in memory, before and after alike: overwriting 1 GB keeps 2 GB. Past either limit the oldest changes can no longer be undone. A lower limit takes effect at the next change; a single change larger than the limit is still kept, so it can be undone." = "Кожен відкритий документ має власну історію скасування. Попередні й нові байти змін зберігаються в тимчасовому файлі, а не в пам’яті: після перезапису 1 ГБ він займає 2 ГБ. Коли перевищено будь-яке з обмежень, найстаріші зміни вже не можна скасувати. Зменшене обмеження діє з наступної зміни. Окрема зміна, більша за обмеження, усе одно зберігається, тому її можна скасувати.";
 
 /* Restoring a workspace: the check of the files kept changes are laid over */
-"Checking “%1$@”" = "Перевірка «%1$@»";
-"Reading the changes kept for “%1$@”" = "Читання змін, збережених для «%1$@»";
+"Opening the files" = "Відкриття файлів";
+"Reading back the unsaved changes" = "Завантаження незбережених змін";
+"Opening the parts, the panels and the code" = "Відкриття частин, панелей і коду";
+"Arranging the windows" = "Розміщення вікон";
+"Opening the project “%1$@”" = "Відкриття проєкту «%1$@»";
+"Restoring the workspace" = "Відновлення робочої сесії";
 "Their changes came back, but not the steps to undo them: the kept history no longer led back:" = "Зміни відновлено, але скасувати їх покроково неможливо: збережена історія не веде до попереднього стану:";
 "Their kept changes could not be read. Files were opened as they are on disk and parts as their file holds them; documents with no file were not opened:" = "Не вдалося прочитати збережені зміни. Файли відкрито такими, якими їх записано на диску, а частини — такими, якими їх містить вихідний файл; документи без файлу не відкрито:";
 

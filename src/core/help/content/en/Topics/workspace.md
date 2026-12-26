@@ -51,7 +51,9 @@ Each file is opened again by its full path.
 
 ## Files that changed or are missing
 
-Each file is compared with its size and modification date at the time the workspace was written. A file with unsaved changes kept over it is compared by its contents as well (SHA-256): a copy or a backup moves the date of a file without changing a byte, so a file whose date alone has moved keeps its changes, and a file whose bytes differ is a changed file even when its date is the same. Reading a file of several gigabytes takes a few seconds, and so does reading back a long history kept for it; meanwhile the pane's status line shows how far the work has got, and the changes are laid over the file only once it has been checked.
+Each file is compared with its size and modification date at the time the workspace was written. A file with unsaved changes kept over it is compared by its contents as well (SHA-256): a copy or a backup moves the date of a file without changing a byte, so a file whose date alone has moved keeps its changes, and a file whose bytes differ is a changed file even when its date is the same. Reading a file of several gigabytes takes a few seconds, and so does reading back a long history kept for it.
+
+Until everything is back, a window over the program shows the step, the document being opened and how far the work has got, and the program cannot be used. It closes by itself.
 
 - A file that is no longer there is not opened.
 - A file that has changed is opened. If it became shorter, the caret and the screen move to its last address. Its unsaved changes, its segments, its parts and what the tool panel had chosen in it are not restored: they were made on other bytes and would point to wrong places.

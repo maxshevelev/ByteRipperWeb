@@ -118,6 +118,10 @@ storage, a project in its folder through IPC.**
   from a worker, and every window of the app reads it, which is also what lets
   a pane carried into another window take its history along. Today it is whole
   values in IndexedDB.
+- **How a restore stands** is the main process's too (2026-12-26, upstream
+  `7f25ae06`): every window's page tells it its steps and documents, and it
+  shows the one window over the app until they are through
+  (`desktop/restoreProgress.cjs`, `Design/WORKSPACE.md`, "Restoring").
 - **The structure** — the windows front to back, each one's id and frame — is
   the main process's own, `userData/Workspace/Windows.json`, written by Node
   when it changes (D2). Nothing of the page's crosses to be written there.

@@ -107,6 +107,9 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
     // no free slot for.
     carries: (id, carrying) => ipcRenderer.send("workspace:carries", id, carrying),
     restoring: (id, on, waiting) => ipcRenderer.send("workspace:restoring", id, on, waiting),
+    // How its restore stands, for the window over the app; and once that window is down.
+    restoreProgress: (id, standing) => ipcRenderer.send("workspace:restore-progress", id, standing),
+    restoreShown: () => ipcRenderer.invoke("workspace:restore-shown"),
     openCarried: (id, workspace) => ipcRenderer.invoke("workspace:open-carried", id, workspace),
   },
   // Projects (D3): every window's, kept by the shell in the folder of the one open.

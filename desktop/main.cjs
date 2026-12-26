@@ -8,6 +8,7 @@
 // `file://` would give neither.
 const {
   app,
+  BaseWindow,
   BrowserWindow,
   dialog,
   ipcMain,
@@ -26,6 +27,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const agent = require("./agent.cjs");
 const codeAnalysis = require("./codeAnalysis.cjs");
+const restoreProgress = require("./restoreProgress.cjs");
 const updates = require("./update.cjs");
 const appWindows = require("./windows.cjs");
 const projects = require("./projects.cjs");
@@ -497,8 +499,9 @@ function showAppMenu(contents) {
           true
         )
         .catch(() => {}),
-    // A dialog up in the window's tab holds the menus as it holds the strip and the toolbar.
-    held: frames?.held(frames.pageOf(contents)) === true,
+    // A dialog up in the window's tab holds the menus as it holds the strip and the toolbar, and
+    // the window over the app while a restore runs holds every window's.
+    held: windows.restoreHeld() || frames?.held(frames.pageOf(contents)) === true,
   });
   const options = state.options;
   // The page's words for the keyless menu's items, in the reader's language; the system's
@@ -757,6 +760,25 @@ app.whenReady().then(() => {
     moveOwnTab: (tab, beside) => {
       if (beside.frame !== undefined && !frames.held(tab)) frames.moveTab(tab, beside.frame);
     },
+    // The one window over the app while a restore runs: the app's page in its restore part, in the
+    // app's language and theme, given nothing but how the restore stands.
+    // @upstream ByteRipperApp/Workspace/RestoreProgress.swift#RestoreProgressWindow
+    showRestore: (onFail) =>
+      restoreProgress.restoreWindow({
+        BrowserWindow,
+        BaseWindow,
+        app,
+        ipcMain,
+        url: `${SCHEME}://${HOST}${BASE}index.html?part=restore`,
+        preload: path.join(__dirname, "restore-preload.cjs"),
+        background: nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff",
+        onQuit: () => void windows.quit(),
+        onFail,
+      }),
+    // The menus held while it is up, as a dialog in a tab holds its window's.
+    onRestoreHeld: () => {
+      for (const contents of menuStates.keys()) showAppMenu(contents);
+    },
   });
   // Pages made while the windows were coming up get their menus now.
   for (const contents of menuStates.keys()) showAppMenu(contents);
@@ -940,6 +962,15 @@ app.whenReady().then(() => {
   ipcMain.on("workspace:restoring", (event, _id, on, waiting) => {
     const window = fromApp(event) ? holderOf(event.sender) : null;
     if (window) windows.setRestoring(window, on === true, waiting === true);
+  });
+  // How a window's restore stands, for the one window over the app (`restoreProgress.cjs`).
+  ipcMain.on("workspace:restore-progress", (event, _id, standing) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    if (window) windows.restoreProgress(window, standing);
+  });
+  ipcMain.handle("workspace:restore-shown", (event) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    return window ? windows.restoreShown() : undefined;
   });
   ipcMain.handle("workspace:open-carried", (event, id, workspace) => {
     const window = fromApp(event) ? holderOf(event.sender) : null;
@@ -1160,7 +1191,9 @@ app.whenReady().then(() => {
   // The code-analysis client is the app's too (Design/CODE_ANALYSIS_CLIENT.md): one connection
   // and one mirror for every window, the token kept here, never in a page. Made before the agent
   // service, which runs the client's tools itself (10f).
-  const codeAnalysisShell = codeAnalysis.register(ipcMain, fromApp, app);
+  const codeAnalysisShell = codeAnalysis.register(ipcMain, fromApp, app, {
+    restoreEpisode: () => windows.restoreEpisode(),
+  });
   // The agent service is the app's, and runs here, apart from every window and tab (the owner's
   // decision, 2026-12-09): a window turns it on, and it goes on whatever is closed. The tools the
   // pages last described are kept, so it answers before a window has come up.

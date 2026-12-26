@@ -43,7 +43,7 @@ test("with no window in front, the system places the new one", () => {
  * Windows whose pages answer the quit's question, each with an answer to the dialog over it, and a
  * structure kept in memory.
  */
-function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
+function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {}, restoreStallMs } = {}) {
   const app = Object.assign(new EventEmitter(), { quitCalled: 0, quit: () => app.quitCalled++ });
   const made = [];
   const asked = [];
@@ -53,7 +53,25 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
   let stayedHeard = 0;
   const displays = [{ workArea }];
   const framesWritten = [];
+  // The windows over the app a restore put up, each with what it was told, and the menus' hold.
+  const restores = [];
+  const menusHeld = [];
   const deps = {
+    // A test may put another in its place (`restoreMaker`).
+    showRestore: (onFail) => (deps.restoreMaker ? deps.restoreMaker(onFail) : restoreMade()),
+    onRestoreHeld: (on) => menusHeld.push(on),
+    ...(restoreStallMs === undefined ? {} : { restoreStallMs }),
+  };
+  function restoreMade() {
+    const one = { states: [], closed: false };
+    one.update = (state) => one.states.push(state);
+    one.close = () => {
+      one.closed = true;
+    };
+    restores.push(one);
+    return one;
+  }
+  Object.assign(deps, {
     // A page's time to answer, short here: what is under test is what is done once it is up.
     queryTimeoutMs: 300,
     BrowserWindow: { getFocusedWindow: () => undefined },
@@ -183,9 +201,9 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
       made.push(window);
       return window;
     },
-  };
+  });
   const windows = register(deps);
-  return { app, deps, going, made, asked, askedByShell, written, framesWritten, windows, stayed: () => stayedHeard };
+  return { app, deps, going, made, asked, askedByShell, written, framesWritten, windows, restores, menusHeld, stayed: () => stayedHeard };
 }
 
 const settle = async () => {
@@ -2159,6 +2177,8 @@ test("a quit asked while Close Project's question goes unanswered cancels the co
   made[0].answers.holdsAnything = false;
   await windows.openProject(made[0], undefined, "Project");
   const window = windows.windows()[0];
+  // Its page has put the project's tab back: a tab still restoring is not asked at a quit.
+  windows.setRestoring(window, false);
   window.asks = true;
   window.thinks = new Promise(() => undefined);
   const closing = windows.closeProject();
@@ -3191,4 +3211,262 @@ test("files the system hands an empty new tab as it goes are for the next one", 
     .filter((one) => !one.isDestroyed())
     .flatMap((one) => windows.takeHanded(one).flatMap(({ paths }) => paths));
   assert.deepEqual(taken, ["/bench/second.bin"]);
+});
+
+// @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testARestoreAsksASilentServerOnce
+// @upstream-differs the shell's half: one restore over every window, while any of them runs it
+test("a restore over several windows is one, until none of them runs it", async () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  assert.equal(windows.restoreEpisode(), undefined, "no restore runs");
+  windows.setRestoring(made[0], true);
+  windows.setRestoring(made[1], true);
+  const first = windows.restoreEpisode();
+  assert.ok(first !== undefined);
+  windows.setRestoring(made[0], false);
+  assert.equal(windows.restoreEpisode(), first, "the other window's restore is the same one");
+  made[1].close();
+  await settle();
+  assert.equal(windows.restoreEpisode(), undefined, "its last window gone, it ends");
+  windows.setRestoring(made[0], true);
+  assert.notEqual(windows.restoreEpisode(), first, "the next restore is another");
+});
+
+/** A page's word on its restore. */
+const standing = (step, done, total, more = {}) => ({
+  step,
+  done,
+  total,
+  fraction: total > 0 ? done / total : 0,
+  item: "",
+  finished: false,
+  ...more,
+});
+
+// @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testTheRestoreWindowHoldsTheAppAndLetsItGo
+// @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testARestoreReportsItsStepsAndWhatItOpens
+// @upstream-differs the shell's half: one window over every tab's restore, which each page tells
+test("a restore shows how it stands in one window over the app, which goes by itself first", async () => {
+  const { made, windows, restores, menusHeld } = harness();
+  windows.makeWindow();
+  windows.makeWindow();
+  const [one, two] = made;
+  windows.setRestoring(one, true);
+  windows.setRestoring(two, true);
+  windows.restoreProgress(one, standing("files", 0, 1, { item: "dump.bin" }));
+  assert.equal(restores.length, 1, "one window, at the first word");
+  assert.deepEqual(menusHeld, [true], "the menus held under it");
+  assert.deepEqual(
+    restores[0].states.at(-1),
+    { step: "files", done: 0, total: 2, fraction: 0, item: "dump.bin", project: undefined },
+    "the files of both tabs counted, the one heard from named"
+  );
+  windows.restoreProgress(one, standing("changes", 0, 0, { bytes: 100, item: "dump.bin" }));
+  assert.equal(restores[0].states.at(-1).step, "files", "the other tab is still opening its files");
+  assert.equal(restores[0].states.at(-1).done, 1);
+  windows.restoreProgress(two, standing("parts", 0, 3, { item: "Volume" }));
+  windows.restoreProgress(one, standing("changes", 0, 0, { bytes: 100, fraction: 0.5 }));
+  assert.equal(restores[0].states.at(-1).step, "changes");
+  assert.equal(restores[0].states.at(-1).fraction, 0.5);
+  windows.restoreProgress(one, standing("parts", 1, 2, { item: "part.bin" }));
+  assert.deepEqual(
+    restores[0].states.at(-1),
+    { step: "parts", done: 1, total: 5, fraction: 0.2, item: "part.bin", project: undefined }
+  );
+  // One tab through waits for the window to go before it warns.
+  let warned = false;
+  windows.restoreProgress(one, standing("parts", 2, 2, { finished: true }));
+  const shown = windows.restoreShown().then(() => {
+    warned = true;
+  });
+  await settle();
+  assert.equal(warned, false, "not while the other tab is still restoring");
+  assert.equal(restores[0].closed, false);
+  windows.restoreProgress(two, standing("parts", 3, 3, { finished: true }));
+  await shown;
+  assert.equal(restores[0].states.at(-1).step, "windows", "the windows arranged last");
+  assert.equal(restores[0].closed, true, "down by itself");
+  assert.deepEqual(menusHeld, [true, false], "and the menus free again");
+  assert.equal(warned, true);
+  assert.equal(restores.length, 1);
+});
+
+// @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testARestoreWindowClosedAtOnceHoldsNothing
+test("a restore with nothing to put back, or over at its first word, shows no window", () => {
+  const { made, windows, restores, menusHeld } = harness();
+  windows.makeWindow();
+  windows.setRestoring(made[0], true);
+  windows.setRestoring(made[0], false);
+  windows.restoreProgress(made[0], standing("parts", 1, 1, { finished: true }));
+  assert.equal(restores.length, 0);
+  assert.deepEqual(menusHeld, []);
+});
+
+test("the window over the app never stays: a page gone, not answering, closed or failed lets it go", async () => {
+  for (const end of ["crash", "hang", "close", "fail"]) {
+    const { made, windows, restores } = harness();
+    windows.makeWindow();
+    windows.makeWindow();
+    const [one, two] = made;
+    windows.setRestoring(one, true);
+    windows.setRestoring(two, true);
+    windows.restoreProgress(one, standing("files", 0, 1));
+    windows.restoreProgress(two, standing("parts", 1, 1, { finished: true }));
+    if (end === "crash") one.page.emit("render-process-gone");
+    if (end === "hang") one.page.emit("unresponsive");
+    if (end === "close") one.destroy();
+    // A restore that failed says it is over without having finished.
+    if (end === "fail") windows.setRestoring(one, false);
+    await settle();
+    assert.equal(restores[0].closed, true, end);
+  }
+});
+
+test("the window over the app goes when no page has said anything for too long", async () => {
+  const { made, windows, restores } = harness({ restoreStallMs: 20 });
+  windows.makeWindow();
+  windows.setRestoring(made[0], true);
+  windows.restoreProgress(made[0], standing("changes", 0, 0, { bytes: 10 }));
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(restores[0].closed, true);
+  await windows.restoreShown();
+});
+
+// @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnAlertOverTheRestoreWindowKeepsItsOwnAnswer
+// @upstream-differs no question is put over the window here: a quit in the middle asks nothing, as
+//   upstream's `applicationShouldTerminate` answers while restoring
+test("a quit in the middle of a restore asks nothing, and the window over the app goes", async () => {
+  const { app, made, asked, windows, restores } = harness();
+  windows.makeWindow();
+  made[0].asks = true;
+  windows.setRestoring(made[0], true);
+  windows.restoreProgress(made[0], standing("files", 0, 1));
+  // Down as the quit begins, before anything is written or any window closed.
+  const quitting = windows.quit();
+  assert.equal(restores[0].closed, true);
+  await quitting;
+  assert.deepEqual(asked, [], "no question");
+  assert.equal(app.quitCalled, 1);
+});
+
+test("a project opened while a restore runs waits for it", async () => {
+  let picked = 0;
+  const { made, windows, restores } = harness({
+    toOpen: () => {
+      picked += 1;
+      return undefined;
+    },
+  });
+  windows.makeWindow();
+  windows.setRestoring(made[0], true);
+  windows.restoreProgress(made[0], standing("files", 0, 1));
+  const opening = windows.openProject(made[0]);
+  await settle();
+  assert.equal(picked, 0, "not while the restore runs");
+  windows.restoreProgress(made[0], standing("parts", 1, 1, { finished: true }));
+  windows.setRestoring(made[0], false);
+  await opening;
+  assert.equal(restores[0].closed, true);
+  assert.equal(picked, 1, "once it is over");
+});
+
+test("taken down by the timer, the window over the app does not come back in that restore, and a quit asks the other tabs", async () => {
+  const { app, made, asked, windows, restores } = harness({ restoreStallMs: 20 });
+  windows.makeWindow();
+  windows.makeWindow();
+  const [restoring, working] = made;
+  working.asks = true;
+  windows.setRestoring(restoring, true);
+  windows.restoreProgress(restoring, standing("changes", 0, 0, { bytes: 10 }));
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(restores[0].closed, true);
+  // The page goes on with its restore: no second window over the tabs people are at work in.
+  windows.restoreProgress(restoring, standing("changes", 0, 0, { bytes: 10, fraction: 0.5 }));
+  assert.equal(restores.length, 1);
+  // A quit now asks the tab at work, and leaves out only the one still restoring.
+  working.leaves = false;
+  await windows.quit();
+  assert.deepEqual(asked, [working]);
+  assert.equal(app.quitCalled, 0, "staying was answered");
+});
+
+test("a page that stopped answering and answers again brings no second window over the app", async () => {
+  const { made, windows, restores } = harness();
+  windows.makeWindow();
+  windows.setRestoring(made[0], true);
+  windows.restoreProgress(made[0], standing("files", 0, 1));
+  made[0].page.emit("unresponsive");
+  assert.equal(restores[0].closed, true);
+  made[0].page.emit("responsive");
+  windows.restoreProgress(made[0], standing("parts", 0, 1));
+  assert.equal(restores.length, 1);
+  // The next restore is another, and has its window.
+  windows.setRestoring(made[0], false);
+  windows.setRestoring(made[0], true);
+  windows.restoreProgress(made[0], standing("files", 0, 1));
+  assert.equal(restores.length, 2);
+});
+
+test("files handed after the window went by the timer wait for the page still restoring", async () => {
+  const { made, windows } = harness({ restoreStallMs: 20 });
+  windows.makeWindow();
+  windows.setRestoring(made[0], true);
+  windows.restoreProgress(made[0], standing("changes", 0, 0, { bytes: 10 }));
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  windows.handFiles(["/bench/a.bin"]);
+  await settle();
+  assert.deepEqual(windows.takeHanded(made[0]), [], "not into the page still restoring");
+  windows.setRestoring(made[0], false);
+  await settle();
+  assert.deepEqual(windows.takeHanded(made[0]), [{ paths: ["/bench/a.bin"], atHand: false }]);
+});
+
+test("after a restore the tab the launch brought to the front has the focus, an app's tab too", async () => {
+  const saved = {
+    version: 1,
+    windows: [
+      { id: "t-one", window: 0 },
+      { own: "notes", window: 0, selected: true },
+    ],
+  };
+  const { made, windows } = harness({ saved });
+  windows.launch();
+  const notes = made.find((one) => one.launch.own === "notes");
+  const dump = made.find((one) => one.launch.id === "t-one");
+  assert.equal(notes.isSelectedTab(), true);
+  let focused = 0;
+  notes.on("focus", () => focused++);
+  windows.setRestoring(dump, true);
+  windows.restoreProgress(dump, standing("files", 0, 1));
+  windows.restoreProgress(dump, standing("parts", 1, 1, { finished: true }));
+  await settle();
+  assert.equal(notes.isSelectedTab(), true, "the dump's tab not selected over it");
+  assert.equal(focused, 1);
+});
+
+test("a window over the app that cannot be made, or whose page fails, holds nothing", async () => {
+  const { made, windows, deps, menusHeld } = harness();
+  windows.makeWindow();
+  deps.restoreMaker = () => {
+    throw new Error("no window");
+  };
+  windows.setRestoring(made[0], true);
+  windows.restoreProgress(made[0], standing("files", 0, 1));
+  assert.equal(windows.restoreHeld(), false);
+  assert.deepEqual(menusHeld, []);
+  // Its page failing takes it down.
+  let fail;
+  deps.restoreMaker = (onFail) => {
+    fail = onFail;
+    deps.restoreMaker = undefined;
+    return deps.showRestore();
+  };
+  windows.setRestoring(made[0], false);
+  windows.setRestoring(made[0], true);
+  windows.restoreProgress(made[0], standing("files", 0, 1));
+  assert.equal(windows.restoreHeld(), true);
+  fail();
+  assert.equal(windows.restoreHeld(), false);
+  await windows.restoreShown();
 });

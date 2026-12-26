@@ -813,6 +813,8 @@ function register(ipcMain, fromApp, app, options = {}) {
           options.net ?? electron().net,
           options.powerMonitor ?? electron().powerMonitor
         ));
+  /** Each restore's `ServerSilence`, by the restore (`windows.cjs`, `restoreEpisode`). */
+  const silences = new WeakMap();
   shell = host.codeAnalysisShell({
     settings: fileSettings(paths.settingsFile),
     token: safeTokenStore(
@@ -829,6 +831,17 @@ function register(ipcMain, fromApp, app, options = {}) {
     codec: nodeStoreCodec(),
     log,
     reviewKit: options.reviewKit ?? nodeReviewKitDisk(paths.reviewKitRoot),
+    // One for each restore, over all its windows: a server that did not answer is asked once.
+    restoreSilence: () => {
+      const episode = options.restoreEpisode?.();
+      if (episode === undefined) return undefined;
+      let silence = silences.get(episode);
+      if (silence === undefined) {
+        silence = new host.ServerSilence();
+        silences.set(episode, silence);
+      }
+      return silence;
+    },
   });
 
   /** The pages told what the client is doing. */

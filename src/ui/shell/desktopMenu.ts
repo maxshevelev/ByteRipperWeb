@@ -449,8 +449,12 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
 
 /** File ▸ Open Recent, as the shell's File menu carries it. */
 export interface NativeOpenRecent {
-  /** The recent files, most recent first; each opens itself. */
-  readonly rows: readonly { readonly name: string; readonly open: () => void }[];
+  /** The recent files, most recent first; each opens itself — greyed where `enabled` is false. */
+  readonly rows: readonly {
+    readonly name: string;
+    readonly open: () => void;
+    readonly enabled?: boolean | undefined;
+  }[];
   /** **Clear Menu**: forgets them all. */
   readonly clear: () => void;
 }
@@ -474,14 +478,23 @@ let sent = "";
 function injectOpenRecent(
   menus: readonly { readonly label: string; readonly items: readonly NativeMenuItem[] }[],
   commandMap: Map<string, () => void>,
-  openRecent: NativeOpenRecent
+  openRecent: NativeOpenRecent,
+  asState = false
 ): void {
-  const file = menus.find((menu) => menu.label === plain(L("File", { context: "menu" })));
+  // A page that says apart what it runs has one menu of its own ids, which takes the rows too.
+  const file = asState
+    ? menus[0]
+    : menus.find((menu) => menu.label === plain(L("File", { context: "menu" })));
   if (file === undefined) return;
   const rows: NativeMenuItem[] = openRecent.rows.map((row, index) => {
     const id = `recent.${index}`;
     commandMap.set(id, row.open);
-    return { type: "normal", id, label: plain(row.name) };
+    return {
+      type: "normal",
+      id,
+      label: plain(row.name),
+      ...(row.enabled === false ? { enabled: false } : {}),
+    };
   });
   if (openRecent.rows.length > 0) {
     // **Clear Menu**, only while there is anything to clear, set apart from the
@@ -520,9 +533,12 @@ export function publishNativeMenu(
  * it can run, and running them: `entries` are its own commands, by the ids the app's menus give
  * them — the command, or for a row that is none its words under its menu's heading. Every other item is greyed while it is in front; the menus stay.
  */
-export function publishNativeMenuState(entries: readonly MenuEntry[]): void {
+export function publishNativeMenuState(
+  entries: readonly MenuEntry[],
+  openRecent?: NativeOpenRecent
+): void {
   // One menu to hold them: only their ids and states cross.
-  publish([{ kind: "heading", label: "", opensMenu: true }, ...entries], undefined, false);
+  publish([{ kind: "heading", label: "", opensMenu: true }, ...entries], openRecent, false);
 }
 
 /**
@@ -573,7 +589,9 @@ function publish(
   };
   const built = nativeMenus(entries);
   commands = built.commands;
-  if (openRecent !== undefined) injectOpenRecent(built.menus, built.commands, openRecent);
+  if (openRecent !== undefined) {
+    injectOpenRecent(built.menus, built.commands, openRecent, !asShape);
+  }
   latest = built.menus;
   latestIsShape = asShape;
   send(bridge);

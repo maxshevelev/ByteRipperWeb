@@ -1,4 +1,4 @@
-@source-sha 0e03d4271aa424dc3cc999598231db3f509f8fa6c46db48e316080644826e8fe
+@source-sha a4734ebd67cec7446293a4c54958932e9c6fc12e9653814161f31b5d20dac437
 # Der Arbeitsbereich
 
 > Bei eingeschalteter Einstellung öffnet ByteRipper beim Start, was beim Beenden geöffnet war.
@@ -47,7 +47,9 @@ Jede Datei wird über ihren vollständigen Pfad wieder geöffnet.
 
 ## Geänderte und fehlende Dateien
 
-Jede Datei wird mit ihrer Größe und ihrem Änderungsdatum zum Zeitpunkt des Schreibens verglichen. Eine Datei, über der ungesicherte Änderungen aufbewahrt werden, wird zusätzlich nach ihrem Inhalt verglichen (SHA-256): Ein Kopieren oder eine Datensicherung ändert das Datum einer Datei, ohne ein Byte zu ändern. Eine Datei, bei der sich nur das Datum geändert hat, behält daher ihre Änderungen, und eine Datei mit anderen Bytes gilt als geändert, auch wenn ihr Datum gleich geblieben ist. Das Lesen einer Datei von mehreren Gigabyte dauert einige Sekunden, ebenso das Zurücklesen eines langen Verlaufs, der für sie aufbewahrt wird; währenddessen zeigt die Statuszeile des Bereichs den Fortschritt der Arbeit, und die Änderungen werden erst auf die Datei gelegt, wenn sie geprüft ist.
+Jede Datei wird mit ihrer Größe und ihrem Änderungsdatum zum Zeitpunkt des Schreibens verglichen. Eine Datei, über der ungesicherte Änderungen aufbewahrt werden, wird zusätzlich nach ihrem Inhalt verglichen (SHA-256): Ein Kopieren oder eine Datensicherung ändert das Datum einer Datei, ohne ein Byte zu ändern. Eine Datei, bei der sich nur das Datum geändert hat, behält daher ihre Änderungen, und eine Datei mit anderen Bytes gilt als geändert, auch wenn ihr Datum gleich geblieben ist. Das Lesen einer Datei von mehreren Gigabyte dauert einige Sekunden, ebenso das Zurücklesen eines langen Verlaufs, der für sie aufbewahrt wird.
+
+Bis alles wiederhergestellt ist, zeigt ein Fenster über dem Programm den aktuellen Schritt, das gerade geöffnete Dokument und den Fortschritt. Das Programm lässt sich so lange nicht bedienen. Das Fenster schließt sich von selbst.
 
 - Eine Datei, die nicht mehr da ist, wird nicht geöffnet.
 - Eine geänderte Datei wird geöffnet. Ist sie kürzer geworden, gehen Cursor und Bildschirm zu ihrer letzten Adresse. Ihre ungesicherten Änderungen, ihre Segmente, ihre Teile und die Auswahl im Werkzeugbereich werden nicht wiederhergestellt: Sie bezogen sich auf andere Bytes und zeigten an falsche Stellen.

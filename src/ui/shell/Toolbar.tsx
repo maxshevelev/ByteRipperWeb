@@ -86,6 +86,7 @@ import { showAnalysisServer } from "@/ui/analysisServer/analysisServerController
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
 import { activateTool } from "@/ui/shell/activateTool";
 import { aboutMenuEntries, appMenuEntries, projectMenuEntries } from "@/ui/shell/appMenuRows";
+import { appTabOpenRecent } from "@/ui/shell/appTabRecent";
 import { pasteFromClipboard, selectAllOfPane } from "@/ui/shell/clipboardCommands";
 import { codeServerToolbarState } from "@/ui/shell/codeServerIndicator";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
@@ -1008,7 +1009,8 @@ export function Toolbar({
   useEffect(() => {
     if (!nativeMenuBar) return;
     if (tabRows !== undefined && !menusOnly) {
-      publishNativeMenuState(tabRows);
+      // Open Recent opens its file in a new tab, as a file dropped here does.
+      publishNativeMenuState(tabRows, appTabOpenRecent(recent.rows));
       return;
     }
     // The ☰ menu's Window block gives way to the menu bar's own, which has the shell's windows.
@@ -1476,6 +1478,11 @@ export function AppTabToolbar({
   const projects = useStore(projectsStore);
   const unseenNotes = useStore(agentAnnotationStore).unseen.size;
   const typing = useStore(textFocusStore).field !== undefined;
+  const recent = useStore(recentFilesStore);
+  // The recent files as the other tabs change them, for Open Recent here.
+  useEffect(() => {
+    void followRecentFiles();
+  }, []);
   const notes = kind === "notes";
   // Back and Forward through the Annotations' own stops, which another page may change.
   const [, stopsChanged] = useReducer((count: number) => count + 1, 0);
@@ -1597,7 +1604,8 @@ export function AppTabToolbar({
       ...helpMenuEntries(),
       ...appMenuEntries(projects),
     ];
-    publishNativeMenuState(rows);
+    // Open Recent opens its file in a new tab, as a file dropped here does.
+    publishNativeMenuState(rows, appTabOpenRecent(recent.rows));
     // The keys of the same rows, which the page's dispatcher runs (`installShortcutKeys`).
     publishMenuCommands("page", rows);
   });

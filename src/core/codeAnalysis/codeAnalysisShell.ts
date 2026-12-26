@@ -164,6 +164,11 @@ export interface CodeAnalysisShellOptions {
    * kept and nothing is offered.
    */
   readonly reviewKit?: ReviewKitDisk | undefined;
+  /**
+   * The restore running now, if any, and whether the server has failed to answer in it
+   * (`ServerSilence`): asked once per restore, over every window.
+   */
+  readonly restoreSilence?: (() => ServerSilence | undefined) | undefined;
 }
 
 /**
@@ -521,26 +526,93 @@ function digestOf(given: unknown): SHA256Digest {
 }
 
 /**
+ * Whether the analysis server has failed to answer during one restore. Each panel would otherwise
+ * wait for it anew, with the app held meanwhile. The shell keeps one for each restore, whatever
+ * the windows it runs in (`windows.cjs`, `restoreEpisode`).
+ *
+ * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#ServerSilence
+ * @upstream-differs handed in by the restore's request rather than a task-local value: the restore
+ *   is spread over the pages, which ask the main process one panel at a time
+ */
+export class ServerSilence {
+  private why: string | undefined;
+
+  /**
+   * Why it did not answer, in the words of the first failure.
+   *
+   * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#ServerSilence.words
+   */
+  get words(): string | undefined {
+    return this.why;
+  }
+
+  set words(value: string | undefined) {
+    this.why ??= value;
+  }
+}
+
+/**
+ * `store` reads what it holds, and says of the rest what the server's silence said, at once.
+ *
+ * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#ContentStore.askNoServer
+ */
+function askNoServer(store: ContentStore, words: string): void {
+  const failure = (): never => {
+    throw new RemoteStoreFailure({ kind: "unreachable", text: words });
+  };
+  if (store.objectSource !== undefined) store.objectSource = async () => failure();
+  if (store.partSource !== undefined) {
+    store.partSource = {
+      root: async () => failure(),
+      files: async () => failure(),
+      index: async () => failure(),
+    };
+  }
+}
+
+/**
  * What a saved Code panel comes back with, read from `store` as it is now: the analysis under the
  * saved one's module and recipe, then the saved one itself, the first whose artifact reads; then,
  * when a later revision went out under another recipe, that one. The artifact is the text a page
  * reads (`artifactDataToShow`). Throws when neither analysis reads, with the reason of the last.
  *
+ * During a restore, a server that did not answer once is not waited for again (`silence`): what
+ * this machine holds still opens.
+ *
  * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.restoredCodeScreen
+ * @upstream ByteRipperApp/Workspace/CodeScreenState+Screen.swift#CodeScreenState.screen
  * @upstream-differs the store's half, run where the store is — the shell's main process — so that
  * a page restoring at launch does not hang on an index it has not been answered yet
  */
 export async function restoredAnalysis(
   store: ContentStore,
-  saved: AnalysisManifest
+  saved: AnalysisManifest,
+  silence?: ServerSilence | undefined
 ): Promise<{ readonly manifest: AnalysisManifest; readonly artifact: Uint8Array }> {
+  const said = silence?.words;
+  if (said !== undefined) askNoServer(store, said);
   const key = AnalysisManifest.key(saved);
   const current =
     key === undefined
       ? undefined
       : await store.analysis(key.module, key.recipe).catch(() => undefined);
+  const read = async (manifest: AnalysisManifest) => {
+    try {
+      return await store.artifactDataToShow(manifest.artifact.sha256);
+    } catch (error) {
+      if (
+        silence !== undefined &&
+        error instanceof RemoteStoreFailure &&
+        error.reason.kind === "unreachable"
+      ) {
+        silence.words = error.reason.text;
+        askNoServer(store, error.reason.text);
+      }
+      throw error;
+    }
+  };
   const shown = async (manifest: AnalysisManifest) => {
-    const artifact = await store.artifactDataToShow(manifest.artifact.sha256);
+    const artifact = await read(manifest);
     // Read as the page will: an unknown script version is refused here, not there.
     CodeArtifact.fromData(artifact);
     return { manifest, artifact };
@@ -1297,7 +1369,11 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         }
         const mirror = await store();
         if (mirror === undefined) throw noCopy();
-        const { manifest, artifact } = await restoredAnalysis(mirror, saved);
+        const { manifest, artifact } = await restoredAnalysis(
+          mirror,
+          saved,
+          options.restoreSilence?.()
+        );
         return {
           manifest: encodeUtf8(swiftJSONString(AnalysisManifest.encode(manifest))),
           artifact,

@@ -17,6 +17,7 @@ import {
   codeAnalysisPublicError,
   codeAnalysisShell,
   restoredAnalysis,
+  ServerSilence,
   showsReviewAgents,
   TokenNotKept,
 } from "@/core/codeAnalysis/codeAnalysisShell";
@@ -34,7 +35,11 @@ import {
   SHA256Digest,
 } from "@/core/codeAnalysis/models";
 import { PartedObject } from "@/core/codeAnalysis/partedObject";
-import type { StoreResponse, StoreSignal } from "@/core/codeAnalysis/remoteStore";
+import {
+  RemoteStoreFailure,
+  type StoreResponse,
+  type StoreSignal,
+} from "@/core/codeAnalysis/remoteStore";
 import { ReviewKit, type ReviewKitDisk } from "@/core/codeAnalysis/reviewKit";
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, PURE_STORE_CODEC } from "@/core/codeAnalysis/storeCodec";
@@ -972,6 +977,63 @@ describe("a saved Code panel read again from the store", () => {
       artifact: { ...saved.artifact, sha256: SHA256Digest.of(encodeUtf8("none")) },
     };
     await expect(restoredAnalysis(store, gone)).rejects.toThrow();
+  });
+
+  // A server that did not answer is asked once in a restore, for the analysis itself and for a
+  // later revision of one this machine holds.
+  // @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testARestoreAsksASilentServerOnce
+  // @upstream-differs the store's half alone, as the shell's main process answers `restoreCode`
+  it("asks a silent server once in a restore", async () => {
+    installStoreCodec(PURE_STORE_CODEC);
+    const files = new MemoryStoreFiles();
+    const root = "/silent";
+    const store = await ContentStore.open(files, root);
+    const module = moduleOf("CpuPei");
+    const named = (name: string) =>
+      sortedJSON({
+        script_version: 4,
+        ghidra: "12.1.2",
+        functions: [{ entry: "0x0", name, instructions: [{ address: "0x0", text: "NOP" }] }],
+        strings: [],
+        post_codes: [],
+        status_code_calls: [],
+      });
+    const first = await writeAnalysis(store, module, recipe, named("entry"), {
+      reading: { project: "p", rev: 1 },
+    });
+    let calls = 0;
+    ContentStore.registerObjectSource(async () => {
+      calls += 1;
+      throw new RemoteStoreFailure({ kind: "unreachable", text: "no answer" });
+    }, root);
+    try {
+      // A later revision the mirror lists and does not hold: the one it holds opens.
+      const newer = { ...recipe, id: "code-v5-ghidra-12.1.2", exporter: 5 };
+      const later = await writeAnalysis(store, module, newer, named("later"), {
+        reading: { project: "p", rev: 2 },
+      });
+      await files.remove(store.objectURL(later.artifact.sha256));
+      const silence = new ServerSilence();
+      for (let again = 0; again < 2; again++) {
+        const opened = await restoredAnalysis(await ContentStore.open(files, root), first, silence);
+        expect(CodeArtifact.fromData(opened.artifact).functions[0]?.name).toBe("entry");
+      }
+      expect(calls, "the second screen did not ask").toBe(1);
+
+      // Nothing here: refused, as a server that did not answer, and the panel may come back.
+      await files.remove(store.objectURL(first.artifact.sha256));
+      const second = new ServerSilence();
+      for (let again = 0; again < 2; again++) {
+        const failure = await restoredAnalysis(await ContentStore.open(files, root), first, second)
+          .then(() => undefined)
+          .catch((error: unknown) => error);
+        expect(failure).toBeInstanceOf(RemoteStoreFailure);
+        expect((failure as RemoteStoreFailure).reason.kind).toBe("unreachable");
+      }
+      expect(calls, "one more, for the whole of the second restore").toBe(2);
+    } finally {
+      ContentStore.registerObjectSource(undefined, root);
+    }
   });
 });
 

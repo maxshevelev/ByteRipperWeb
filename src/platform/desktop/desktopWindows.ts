@@ -1,3 +1,4 @@
+import type { RestoreStanding } from "@/core/workspace/restoreProgress";
 import type { CatalogPanelState, Workspace } from "@/core/workspace/workspace";
 import type { ProjectBridge } from "@/platform/files/projectFolder";
 
@@ -227,6 +228,22 @@ export interface DesktopWorkspaceBridge {
    *   before any window can close
    */
   restoring?(id: string, on: boolean, waiting: boolean): void;
+  /**
+   * How the window's restore stands, for the one window the shell shows over the app while a
+   * restore runs: told as it goes, from its first step to its end. Missing from a shell built
+   * before it.
+   *
+   * @upstream ByteRipperApp/Workspace/WorkspaceRestorer.swift#WorkspaceRestorer.progress
+   * @upstream-differs every tab's page tells its own, and the shell takes them together
+   */
+  restoreProgress?(id: string, standing: RestoreStanding): void;
+  /**
+   * Once the window over the app is down — at once when there is none — so that the warning about
+   * what did not open comes after it. Missing from a shell built before it.
+   *
+   * @upstream ByteRipperApp/Workspace/RestoreProgress.swift#RestoreProgressWindow.close
+   */
+  restoreShown?(): Promise<void>;
   /**
    * Opens a tab of its own, behind the others, for workspace `id`, which carries what a restore
    * had no free slot for — seeded with `workspace` in a project. Whether one was made. Missing

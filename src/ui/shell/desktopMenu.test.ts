@@ -270,6 +270,35 @@ describe("the menus and their state", () => {
       "menu.edit.undo": { enabled: false },
     });
   });
+
+  // @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testARecentFileOpensInANewTabFromATabWithNoDump
+  it("a tab with no dump runs Open Recent's rows and Clear Menu as its own", () => {
+    const opened: string[] = [];
+    let cleared = 0;
+    publishNativeMenuState(
+      [{ label: "Settings…", command: "menu.app.settings", onSelect: () => {} }],
+      {
+        rows: [
+          { name: "a.bin", open: () => opened.push("a.bin") },
+          { name: "b.bin", enabled: false, open: () => opened.push("b.bin") },
+        ],
+        clear: () => cleared++,
+      }
+    );
+    expect(states.at(-1)?.items).toEqual({
+      "menu.app.settings": { enabled: true },
+      "recent.0": { enabled: true },
+      "recent.1": { enabled: false },
+      "recent.clear": { enabled: true },
+    });
+    const run = (globalThis as Record<string, unknown>).__byteripperMenuCommand as (
+      id: string
+    ) => void;
+    run("recent.0");
+    run("recent.clear");
+    expect(opened).toEqual(["a.bin"]);
+    expect(cleared).toBe(1);
+  });
 });
 
 // The Open Recent submenu the page hangs on the shell's File menu. The bridge

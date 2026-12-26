@@ -3,9 +3,11 @@ import type { SearchEncoding } from "@/core/search/searchPattern";
 import { Segmentation, SegmentLink } from "@/core/segments/segmentation";
 import { partitionData } from "@/core/session/sessionCuts";
 import type { SessionView } from "@/core/session/sessionView";
+import { RestoreProgress, restoreReporter } from "@/core/workspace/restoreProgress";
 import {
   type CodeScreenState,
   type FileStamp,
+  type FragmentState,
   type KeptContent,
   type KeptJoin,
   type NotesState,
@@ -50,7 +52,6 @@ import { DocumentOrigin } from "@/state/documentOrigin";
 import { documentPartReader } from "@/state/documentPartReader";
 import { setMinimapMode, setMinimapVisible } from "@/state/minimapStore";
 import { openLinkedPart } from "@/state/openLinkedPart";
-import { BackgroundOperation, beginOperation } from "@/state/operationStore";
 import {
   PANE_IDS,
   type PaneId,
@@ -269,6 +270,18 @@ export function restoreWorkspace(): Promise<void> {
 
 let restoring: Promise<void> | undefined;
 
+/**
+ * Told what is being put back, for the window over the app: the restore running now, or the last.
+ *
+ * @upstream ByteRipperApp/Workspace/WorkspaceRestorer.swift#WorkspaceRestorer.progress
+ */
+let progress = new RestoreProgress();
+
+/** The progress of the restore running now, or of the last. */
+export function restoreProgressNow(): RestoreProgress {
+  return progress;
+}
+
 async function restoreOnce(): Promise<void> {
   // Nothing is recorded until the restore is through: a snapshot of the window still empty would
   // be written over what it is about to restore — and, in a project, would say the window keeps
@@ -401,6 +414,17 @@ export async function restoreFrom(
 ): Promise<void> {
   pauseWorkspaceRecorder(true);
   noteRestoreRunning(true);
+  // What is being put back, told to the window the shell shows over the app — for a record with
+  // something in it: an empty workspace shows no window.
+  progress = new RestoreProgress();
+  const tells = !workspaceIsEmpty(saved.workspace);
+  const told = progress;
+  if (tells) {
+    told.onChange = () => desktopWorkspace()?.restoreProgress?.(workspaceId(), told.standing());
+  }
+  // A tab of the files' step, which counts the tabs.
+  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+  progress.begin("files", 1);
   // A record that carries something is kept by the shell from the start: a tab closed before its
   // restore is over keeps what it carried. The end of the restore says how it stands then.
   if ((saved.workspace.unopened?.length ?? 0) > 0) {
@@ -452,6 +476,8 @@ export async function restoreFrom(
     // the first is open is refused.
     const reached: (Reached | undefined)[] = [];
     for (const pane of tab.panes) {
+      // @upstream ByteRipperApp/Workspace/WorkspaceRestorer.swift#WorkspaceRestorer.openFiles
+      if (pane?.document.kind === "file") progress.working(pane.document.file.name);
       reached.push(
         pane === undefined || pane.document.kind !== "file"
           ? undefined
@@ -467,6 +493,7 @@ export async function restoreFrom(
     }
     const links = new Map<string, Reached>();
     for (const [key, stamp] of linkStamps) links.set(key, await reachOne(stamp));
+    progress.advance();
     // Something is behind a click: the whole workspace waits for it, rather than coming back in
     // halves.
     if ([...reached, ...links.values()].some((one) => one?.kind === "asks")) {
@@ -486,6 +513,19 @@ export async function restoreFrom(
     const issues: RestoreIssue[] = [];
     const opened: { slot: SlotId; saved: PaneState; unchanged: boolean }[] = [];
     const partSlots: { slot: SlotId; saved: PaneState; origin: PartOrigin }[] = [];
+    // The kept changes read back and the files they are laid over checked, measured in bytes.
+    // @upstream ByteRipperApp/Workspace/WorkspaceRestorer.swift#WorkspaceRestorer.settleKeptContent
+    // @upstream-differs a page is not told how many bytes kept changes hold: reading a file's back
+    //   counts as much as the file
+    let bytes = 0;
+    for (const [index, saved] of tab.panes.entries()) {
+      const one = reached[index];
+      if (saved?.document.kind !== "file" || one?.kind !== "opened") continue;
+      if (readsTheFile(saved.document.file, saved.kept, one.file)) bytes += one.file.size;
+      if (saved.kept !== undefined && keeper !== undefined) bytes += one.file.size;
+    }
+    progress.begin("changes", 0, bytes);
+    const report = restoreReporter(progress, bytes);
     for (const [index, saved] of tab.panes.entries()) {
       const slot = PANE_IDS[index];
       if (saved === undefined || slot === undefined) continue;
@@ -499,14 +539,15 @@ export async function restoreFrom(
       if (saved.document.kind === "untitled") {
         const stamp = saved.document.untitled;
         const name = stamp.name ?? L("Untitled");
-        const bytes = await keeper?.bytesOf(stamp.content).catch(() => undefined);
-        if (bytes === undefined) {
+        progress.working(name);
+        const kept = await keeper?.bytesOf(stamp.content).catch(() => undefined);
+        if (kept === undefined) {
           issues.push({ kind: "keptUnreadable", name });
           continue;
         }
         await openKeptUntitledInPane(
           slot,
-          new Blob([bytes.slice()]),
+          new Blob([kept.slice()]),
           name,
           stamp.dirty,
           undefined,
@@ -528,7 +569,9 @@ export async function restoreFrom(
       // A file with kept changes is back once they are laid over it (or found unreadable): marked
       // earlier, a stop in between would lose them. Without any, it is back as it opens.
       if (saved.kept === undefined || keeper === undefined) markOpened(index, slot);
-      const unchanged = await isTheSameFile(slot, saved.document.file, saved.kept, one.file);
+      const unchanged = await isTheSameFile(saved.document.file, saved.kept, one.file, (count) =>
+        report(one.file.name, count)
+      );
       if (!unchanged) issues.push({ kind: "changed", name: one.file.path ?? one.file.name });
       // Its unsaved changes and the history that made them, laid over it only when it is the file
       // they were made on; kept changes that cannot be read leave it as it is on disk.
@@ -536,13 +579,7 @@ export async function restoreFrom(
       const kept = saved.kept;
       if (unchanged && kept !== undefined && keeper !== undefined) {
         const view = paneState(slot)?.document;
-        // help: workspace.restore-check
-        const reading = new BackgroundOperation(
-          L("Reading the changes kept for “%1$@”", one.file.name),
-          () => undefined,
-          true
-        );
-        beginOperation(slot, reading);
+        progress.working(one.file.name);
         try {
           if (view === undefined) throw new Error("No pane to lay it on.");
           await keeper.apply(view, kept);
@@ -553,21 +590,33 @@ export async function restoreFrom(
         } catch {
           issues.push({ kind: "keptUnreadable", name: one.file.path ?? one.file.name });
         } finally {
-          reading.finish();
+          report(one.file.name, one.file.size);
         }
       }
       markOpened(index, slot);
       opened.push({ slot, saved, unchanged });
     }
+    // The tab laid out, its parts and its panels opened, each once.
+    // @upstream ByteRipperApp/Workspace/WorkspaceRestorer.swift#WorkspaceRestorer.openParts
+    progress.begin("parts", 1 + partSlots.length + tab.fragments.length);
     for (const one of opened) noteRestored(one.saved.id, one.slot, one.unchanged);
     for (const { slot, saved, origin } of partSlots) {
-      const unchanged = await restorePartSlot(slot, origin, opened, issues, keeper, record, () =>
-        markOpened(PANE_IDS.indexOf(slot), slot)
-      );
+      progress.working(origin.name);
+      let unchanged: boolean | undefined;
+      try {
+        unchanged = await restorePartSlot(slot, origin, opened, issues, keeper, record, () =>
+          markOpened(PANE_IDS.indexOf(slot), slot)
+        );
+      } finally {
+        progress.advance();
+      }
       if (unchanged === undefined) continue;
       opened.push({ slot, saved, unchanged });
       noteRestored(saved.id, slot, unchanged);
     }
+    // @upstream ByteRipperApp/Workspace/WorkspaceRestorer.swift#WorkspaceRestorer.layOut
+    const first = opened[0] === undefined ? undefined : paneState(opened[0].slot)?.name;
+    if (first !== undefined) progress.working(first);
     const active = PANE_IDS[tab.activePane];
     if (active !== undefined && paneState(active) !== undefined) setActivePane(active);
     // The divider where it was, in a comparison that came back as one.
@@ -593,6 +642,7 @@ export async function restoreFrom(
     if (tab.code !== undefined && paneState("a") !== undefined) {
       await restoreCode("a", tab.code, issues);
     }
+    progress.advance();
     await restoreFragments(record, opened, issues, keeper, fragmentsOpened);
     await restoreNotes(record.workspace.notes);
     await keeper?.forgetReadBacks();
@@ -607,6 +657,13 @@ export async function restoreFrom(
     const apart = left.length > 0 && (await openCarriedApart(left, record.handles, keeper));
     pending = apart ? [] : left;
     carryWhatDidNotOpen(pending);
+    // Down before the warning.
+    // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+    progress.finish();
+    if (tells)
+      await desktopWorkspace()
+        ?.restoreShown?.()
+        .catch(() => undefined);
     reportRestoreIssues(
       issues,
       carrying,
@@ -619,6 +676,8 @@ export async function restoreFrom(
     carryWhatDidNotOpen(pending, true);
     throw error;
   } finally {
+    // A restore that stopped, or waits for a click, holds the window over the app no longer.
+    if (!progress.isFinished) progress.finish();
     pauseWorkspaceRecorder(false);
     noteRestoreRunning(false);
   }
@@ -954,7 +1013,21 @@ async function restoreFragments(
   }
   let expanded: PartId | undefined;
   for (const [index, fragment] of tab.fragments.entries()) {
+    try {
+      await restoreFragment(index, fragment);
+    } finally {
+      progress.advance();
+    }
+  }
+  if (expanded !== undefined) raisePart(expanded);
+  else foldParts();
+
+  /** One panel, after those before it. */
+  async function restoreFragment(index: number, fragment: FragmentState): Promise<void> {
     const source = fragment.pane.document;
+    // @upstream ByteRipperApp/Workspace/WorkspaceRestorer.swift#WorkspaceRestorer.openLooseFragment
+    if (source.kind === "part") progress.working(source.part.name);
+    else if (source.kind === "untitled") progress.working(source.untitled.name ?? L("Untitled"));
     let part: PartId | undefined;
     // Whether the part holds the bytes its tool chose in: one taken out of a changed parent does not.
     let unchanged = true;
@@ -1023,7 +1096,7 @@ async function restoreFragments(
         await adoptKept(part, source.untitled.content, name, source.untitled.dirty, keeper, record);
       } else issues.push({ kind: "keptUnreadable", name });
     }
-    if (part === undefined) continue;
+    if (part === undefined) return;
     if (fragment.pane.id !== undefined) {
       panes.set(fragment.pane.id, { pane: part, unchanged: true });
       noteRestored(fragment.pane.id, part, true);
@@ -1041,8 +1114,6 @@ async function restoreFragments(
     // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.finishWorkspaceFragment
     if (fragment.code !== undefined) await restoreCode(part, fragment.code, issues);
   }
-  if (expanded !== undefined) raisePart(expanded);
-  else foldParts();
 }
 
 /**
@@ -1071,34 +1142,39 @@ async function restoreCode(
 /**
  * Whether the file opened is the one written down: by its SHA-256 when the workspace has it — a
  * moved date alone does not make another file — and by its size and date when it has not. Reading
- * the whole of it shows in the pane's operation strip.
+ * the whole of it reports how many more bytes it has read (`progress`).
  *
  * @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#KeptFileCheck.isTheSameFile
  * @upstream ByteRipperApp/Workspace/WorkspaceRestorer.swift#WorkspaceRestorer.keptFiles
- * @upstream-differs in the pane's operation strip, not a sheet: the app shows no modal of its own
  */
 async function isTheSameFile(
-  slot: PaneId,
   stamp: FileStamp,
   kept: KeptContent | undefined,
-  file: OpenedFile
+  file: OpenedFile,
+  progress: (count: number) => void
 ): Promise<boolean> {
   const expected = stamp.sha256;
   if (kept === undefined || expected === undefined) {
     return stampIsUnchanged(stamp, { size: file.size, modified: file.lastModified });
   }
   if (file.size !== stamp.size) return false;
-  // help: workspace.restore-check
-  const operation = new BackgroundOperation(L("Checking “%1$@”", file.name), () => undefined);
-  beginOperation(slot, operation);
+  let read = 0;
   try {
-    return (await fileSha256(file, (fraction) => operation.report(fraction))) === expected;
+    return (
+      (await fileSha256(file, (fraction) => {
+        const now = Math.round(fraction * file.size);
+        progress(now - read);
+        read = now;
+      })) === expected
+    );
   } catch {
     return false;
-  } finally {
-    operation.finish();
   }
 }
+
+/** Whether `isTheSameFile` reads the whole of `file`. */
+const readsTheFile = (stamp: FileStamp, kept: KeptContent | undefined, file: OpenedFile) =>
+  kept !== undefined && stamp.sha256 !== undefined && file.size === stamp.size;
 
 /** A part's changes, kept as its whole content, laid over what its parent gives. */
 async function layOver(part: PaneId, added: Uint8Array): Promise<void> {

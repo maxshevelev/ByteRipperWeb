@@ -41,6 +41,8 @@
       "title-icon.png",
       "tabstrip-preload.cjs",
       "toolbar-preload.cjs",
+      "restore-preload.cjs",
+      "restoreProgress.cjs",
       "projects.cjs",
       "beforeRestore.cjs",
       "hostDisk.cjs",
