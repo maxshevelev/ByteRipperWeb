@@ -277,8 +277,10 @@ export function followScroll(
   const scrolled = (event: Event) => {
     if (!isInside(event.target)) follow();
   };
-  events.addEventListener("scroll", scrolled, true);
-  return () => events.removeEventListener("scroll", scrolled, true);
+  // Named, not a bare `true`: Node 24's own `EventTarget`, which the tests run on, does not take a
+  // listener off by one.
+  events.addEventListener("scroll", scrolled, { capture: true });
+  return () => events.removeEventListener("scroll", scrolled, { capture: true });
 }
 
 /** Which side of its button a popover opens on (`HelpPopover.edge`). */
