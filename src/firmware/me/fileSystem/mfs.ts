@@ -50,7 +50,7 @@ export const CHUNK_RAW_SIZE = 0x40;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.systemIndexSize */
 const SYSTEM_INDEX_SIZE = 2;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.dataIndexSize */
-const DATA_INDEX_SIZE = 1;
+export const DATA_INDEX_SIZE = 1;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.volumeHeaderSize */
 export const MFS_VOLUME_HEADER_SIZE = 0xe;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.pageTag */
@@ -377,6 +377,9 @@ export function parseMfs(
       return areaOffset + 2 > systemAreaSize ? 0 : readArea(areaOffset);
     };
     let intact = true;
+    // No chunk belongs to two files, so all chains together visit no more than there are: chains
+    // that share a cycle would otherwise multiply it.
+    let visited = 0;
     for (let record = 0; record < info.fileRecordCount; record++) {
       let value = fatValue(record);
       if (value === 0x0000 || value === 0xfffe || value === 0xffff) continue;
@@ -388,7 +391,12 @@ export function parseMfs(
         // A chain can never visit more distinct chunks than exist: a cyclic FAT
         // would spin on upstream, and this must not.
         steps++;
-        if (steps > reachableChunks + 1 || value < info.fileRecordCount) {
+        visited++;
+        if (
+          steps > reachableChunks + 1 ||
+          visited > reachableChunks ||
+          value < info.fileRecordCount
+        ) {
           fileIntact = false;
           break;
         }

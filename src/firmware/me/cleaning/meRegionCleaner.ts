@@ -1,10 +1,18 @@
-import { find, tagBytes, u16 } from "@/firmware/me/bytes";
+import type { ImageRange } from "@/firmware/imageReader";
+import { filledWith, find, tagBytes, u16 } from "@/firmware/me/bytes";
 import { emptiedEfs } from "@/firmware/me/cleaning/efsBuilder";
-import { buildMfsVolume, crc16, type MFSBuiltFile, put16 } from "@/firmware/me/cleaning/mfsBuilder";
+import {
+  buildMfsVolume,
+  crc16,
+  type MFSBuiltFile,
+  mfsVolumeSize,
+  put16,
+} from "@/firmware/me/cleaning/mfsBuilder";
 import { type CleaningRefusal, CleaningRefused, refused } from "@/firmware/me/cleaning/refusal";
 import { carriedSensorConfiguration } from "@/firmware/me/cleaning/sensorConfiguration";
 import { sha256, sha384 } from "@/firmware/me/crypto/digest";
 import type { FileTable } from "@/firmware/me/data/fileTable";
+import { parseEfs } from "@/firmware/me/fileSystem/efs";
 import { MFS_PAGE_SIZE, type MFSVolumeInfo, parseMfs } from "@/firmware/me/fileSystem/mfs";
 import { meRegion } from "@/firmware/me/layout/flashDescriptor";
 import { decodeFpt, type FPTPartition, findFptAnchor } from "@/firmware/me/layout/fpt";
@@ -87,7 +95,7 @@ export function cleanMeRegion(
   progress: (stage: CleaningStage) => void = () => {}
 ): CleaningOutcome {
   progress("checking");
-  const { live, mfs, volume, major, isNewVolume } = examine(region);
+  const { bounds, areas: changing, marks, live, mfs, volume, major, isNewVolume } = examine(region);
 
   let kept: MFSBuiltFile[] = [];
   if (!isNewVolume) {
@@ -97,7 +105,8 @@ export function cleanMeRegion(
     if (intel === undefined || intel.content.length === 0 || !intel.intact) {
       throw refused("damagedFileSystem");
     }
-    if (!isNamedByManifest(intel.content, region)) throw refused("foreignIntelConfiguration");
+    if (!isNamedByManifest(intel.content, region.subarray(bounds.start, bounds.end)))
+      throw refused("foreignIntelConfiguration");
     const oem = volume.files.find((file) => file.index === 7);
     if (oem === undefined || oem.content.length === 0) throw refused("noOEMConfiguration");
     if (!oem.intact) throw refused("damagedFileSystem");
@@ -112,24 +121,19 @@ export function cleanMeRegion(
 
   progress("erasing");
   const image = region.slice();
-  for (const { name, offset, size } of live) {
+  for (const partition of live) {
+    const { name, offset, size } = partition;
     if (name === "IVBP" || name === "FLOG" || name === "PSVN" || name === "FDCR") {
       image.fill(0xff, offset, offset + size);
-    } else if (name === "UEP" && size === 0x2000) {
-      resetUEP(image, offset, major);
+    } else if (name === "UEP") {
+      resetUEP(image, partition, major);
     }
   }
   progress("buildingMFS");
   const rebuilt = buildMfsVolume(mfs.size, volume, kept, major);
   if (rebuilt === undefined) throw refused("damagedFileSystem");
   image.set(rebuilt, mfs.offset);
-  const psvn = live.find((one) => one.name === "PSVN");
-  if (major === 11 && psvn !== undefined) {
-    for (const distance of [0x7d, 0x57]) {
-      if (psvn.offset < distance) continue;
-      image.fill(0xff, psvn.offset - distance, psvn.offset - distance + 5);
-    }
-  }
+  for (const mark of marks) image.fill(0xff, mark.start, mark.end);
   const efs = live.find((one) => one.name === "EFS");
   if (isNewVolume && efs !== undefined) {
     progress("buildingEFS");
@@ -145,6 +149,10 @@ export function cleanMeRegion(
   }
 
   progress("comparing");
+  // Whatever the rules above did, nothing outside their areas changes.
+  const outside = image.slice();
+  for (const { start, end } of changing) outside.set(region.subarray(start, end), start);
+  if (!outside.every((byte, at) => byte === region[at])) throw refused("damagedPartitionTable");
   const writes = changes(region, image);
   if (writes.length === 0) throw refused("alreadyClean");
   const areas = live
@@ -175,11 +183,46 @@ export function isMeRegionClean(region: Uint8Array): boolean {
 }
 
 /**
+ * Whether `region` holds state of a platform and could be read as such: no claim about one that
+ * cannot be judged.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.isUsed
+ */
+export function isMeRegionUsed(region: Uint8Array): boolean {
+  try {
+    examine(region);
+    return true;
+  } catch (error) {
+    if (error instanceof CleaningRefused) return false;
+    throw error;
+  }
+}
+
+/**
  * A region a platform has run on, of a kind the cleaning is known for.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Used
  */
 interface Used {
+  /**
+   * The ME region in the bytes given.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Used.bounds
+   */
+  readonly bounds: ImageRange;
+  /**
+   * Every stretch the cleaning may change: the partitions of `REWRITTEN` and the marks. Apart from
+   * each other and from every other partition.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Used.areas
+   */
+  readonly areas: readonly ImageRange[];
+  /**
+   * The two marks of CSME 11 (§3).
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Used.marks
+   */
+  readonly marks: readonly ImageRange[];
   readonly live: readonly FPTPartition[];
   readonly mfs: FPTPartition;
   readonly volume: MFSVolumeInfo;
@@ -189,11 +232,13 @@ interface Used {
 
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.examine */
 function examine(region: Uint8Array): Used {
-  const located = locate(region);
+  const located = locateMfs(region);
   if (located === undefined) throw refused("noFileSystem");
-  const { mfs, volume } = located;
+  const { mfs, volume, table } = located;
+  if (located.bounds === undefined && holdsBIOS(region)) throw refused("unknownBounds");
+  const bounds = located.bounds ?? { start: 0, end: region.length };
   if (!volume.volumeSignatureValid) throw refused("noFileSystem");
-  const major = majorVersion(region);
+  const major = majorVersion(region.subarray(bounds.start, bounds.end));
   const platforms = major === undefined ? undefined : PLATFORMS.get(major);
   if (major === undefined || platforms === undefined) {
     throw new CleaningRefused({ kind: "unsupported", major } satisfies CleaningRefusal);
@@ -202,11 +247,93 @@ function examine(region: Uint8Array): Used {
     throw new CleaningRefused({ kind: "unknownVariant", major });
   }
   const isNewVolume = major >= 15;
-  const live = located.all.filter(
-    (one) => one.offset > 0 && one.size > 0 && one.offset + one.size <= region.length
+  // An entry of FFs, in the offset or the size, is a partition that is not there.
+  const present = located.all.filter(
+    (one) => one.isPlaced && one.size > 0 && one.size < 0xffff_ffff
   );
-  if (!isInitialized(region, live, volume, !isNewVolume)) throw refused("alreadyClean");
-  return { live, mfs, volume, major, isNewVolume };
+  // The volume says its own size, so a wrong one in the table shows.
+  if (
+    volume.volumeSize !== mfsVolumeSize(mfs.size, volume.fileRecordCount) ||
+    (isNewVolume && !present.some((one) => one.name === "EFS"))
+  ) {
+    throw refused("damagedPartitionTable");
+  }
+  const marks =
+    major === 11
+      ? present
+          .filter((one) => one.name === "PSVN")
+          .flatMap((psvn) =>
+            [0x7d, 0x57].map((distance) => ({
+              start: psvn.offset - distance,
+              end: psvn.offset - distance + 5,
+            }))
+          )
+      : [];
+  const areas = [...present.filter((one) => REWRITTEN.has(one.name)).map(extent), ...marks];
+  const others = present
+    .filter((one) => !REWRITTEN.has(one.name))
+    .map((one): ImageRange => {
+      const range = extent(one);
+      // CSME 11 builds give DLMP, 0x2000 bytes before MFS, the size 0x3000.
+      const isShort =
+        major === 11 &&
+        one.name === "DLMP" &&
+        one.size === 0x3000 &&
+        mfs.offset - one.offset === 0x2000;
+      return isShort ? { start: range.start, end: mfs.offset } : range;
+    });
+  others.push(table);
+  areas.forEach((area, index) => {
+    if (
+      area.start < bounds.start ||
+      area.end > bounds.end ||
+      others.some((other) => overlap(other, area)) ||
+      areas.slice(index + 1).some((other) => overlap(other, area))
+    ) {
+      throw refused("damagedPartitionTable");
+    }
+  });
+
+  const live = present.filter((one) => one.offset + one.size <= region.length);
+  if (!isInitialized(region, live, { marks, volume, major })) throw refused("alreadyClean");
+  return { bounds, areas, marks, live, mfs, volume, major, isNewVolume };
+}
+
+/**
+ * The partitions the cleaning changes (§3).
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.rewritten
+ */
+const REWRITTEN: ReadonlySet<string> = new Set([
+  "MFS",
+  "EFS",
+  "IVBP",
+  "FLOG",
+  "PSVN",
+  "FDCR",
+  "UEP",
+]);
+
+/** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.extent */
+const extent = ({ offset, size }: FPTPartition): ImageRange => ({
+  start: offset,
+  end: offset + size,
+});
+
+const overlap = (one: ImageRange, two: ImageRange): boolean =>
+  one.start < two.end && two.start < one.end;
+
+/**
+ * A UEFI firmware volume's header begins a page: its signature is at 0x28.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.holdsBIOS
+ */
+function holdsBIOS(bytes: Uint8Array): boolean {
+  const signature = tagBytes("_FVH");
+  for (let at = 0x28; at < bytes.length - 4; at += 0x1000) {
+    if (signature.every((byte, index) => bytes[at + index] === byte)) return true;
+  }
+  return false;
 }
 
 /**
@@ -225,18 +352,31 @@ const PLATFORMS: ReadonlyMap<number, readonly number[]> = new Map([
   [19, [0x12]],
 ]);
 
-/** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.locate */
-function locate(
-  region: Uint8Array
-):
-  | { readonly all: readonly FPTPartition[]; readonly mfs: FPTPartition; volume: MFSVolumeInfo }
+/** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.supportedVersions */
+export const SUPPORTED_VERSIONS: ReadonlySet<number> = new Set(PLATFORMS.keys());
+
+/**
+ * The partitions, the MFS volume among them, the table's own bytes, and the ME region where a
+ * descriptor says it.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.locate
+ */
+export function locateMfs(region: Uint8Array):
+  | {
+      readonly all: readonly FPTPartition[];
+      readonly mfs: FPTPartition;
+      readonly volume: MFSVolumeInfo;
+      readonly table: ImageRange;
+      readonly bounds: ImageRange | undefined;
+    }
   | undefined {
-  const bounds = meRegion(region);
-  let from = bounds?.base ?? 0;
-  const end = Math.min(
-    bounds === undefined ? region.length : bounds.base + bounds.size,
-    region.length
-  );
+  const described = meRegion(region);
+  const bounds =
+    described === undefined
+      ? undefined
+      : { start: described.base, end: Math.min(described.base + described.size, region.length) };
+  let from = bounds?.start ?? 0;
+  const end = bounds?.end ?? region.length;
   while (from < end) {
     const anchor = findFptAnchor(region, { start: from, end });
     if (anchor === undefined) return undefined;
@@ -250,7 +390,10 @@ function locate(
       mfs.offset + mfs.size <= region.length
     ) {
       const volume = parseMfs(region, mfs.offset, mfs.size);
-      if (volume !== undefined) return { all: table.partitions, mfs, volume };
+      if (volume !== undefined) {
+        const rows = { start: anchor, end: anchor + 0x20 * (1 + table.partitions.length) };
+        return { all: table.partitions, mfs, volume, table: rows, bounds };
+      }
     }
     from = anchor + 4;
   }
@@ -263,7 +406,7 @@ function locate(
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.majorVersion
  */
-function majorVersion(bytes: Uint8Array): number | undefined {
+export function majorVersion(bytes: Uint8Array): number | undefined {
   return majorVersionOf("FTPR", bytes) ?? majorVersionOf("RBEP", bytes);
 }
 
@@ -287,19 +430,43 @@ function majorVersionOf(name: string, bytes: Uint8Array): number | undefined {
 function isInitialized(
   bytes: Uint8Array,
   live: readonly FPTPartition[],
-  volume: MFSVolumeInfo,
-  keepsConfiguration: boolean
+  options: {
+    readonly marks: readonly ImageRange[];
+    readonly volume: MFSVolumeInfo;
+    readonly major: number;
+  }
 ): boolean {
-  if (
-    volume.files.some((file) => !(keepsConfiguration && (file.index === 6 || file.index === 7)))
-  ) {
+  const { marks, volume, major } = options;
+  if (volume.files.some((file) => !(major < 15 && (file.index === 6 || file.index === 7)))) {
     return true;
   }
-  return live.some(({ name, offset, size }) => {
-    let start = offset;
-    if (name === "UEP" && size === 0x2000) start += 0x1000;
-    else if (name !== "IVBP" && name !== "FLOG" && name !== "FDCR") return false;
-    return bytes.subarray(start, offset + size).some((byte) => byte !== 0xff);
+  const isWritten = (range: ImageRange) =>
+    !filledWith(bytes, range.start, range.end - range.start, 0xff);
+  if (marks.some(isWritten)) return true;
+  return live.some((partition) => {
+    const range = extent(partition);
+    switch (partition.name) {
+      case "IVBP":
+      case "FLOG":
+      case "FDCR":
+      case "PSVN":
+        return isWritten(range);
+      case "EFS": {
+        if (major < 15) return false;
+        // The factory's System page is the first of its kind, in order.
+        const area = bytes.subarray(range.start, range.end);
+        const efs = parseEfs(area, 0, area.length, 0, volume.ftblDictionary);
+        // Nothing: cleaning it says that it is damaged.
+        if (efs === undefined) return true;
+        return efs.revision !== 1 || efs.dataPageOrder.some((page, at) => page !== at);
+      }
+      case "UEP":
+        // Factory tools may erase the second half and leave the bits (§7).
+        if (hasPlatformBits(bytes, partition, major)) return true;
+        return isWritten({ start: Math.min(range.start + 0x1000, range.end), end: range.end });
+      default:
+        return false;
+    }
   });
 }
 
@@ -355,17 +522,44 @@ function uepRule(major: number): UEPRule | undefined {
   }
 }
 
+const UEP_TAG = tagBytes("$UEP");
+
+/**
+ * Whether the first half carries a platform's bits. Under a wrong checksum they count as well, and
+ * cleaning refuses; another layout of CSME 13 does not.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.hasPlatformBits
+ */
+function hasPlatformBits(bytes: Uint8Array, partition: FPTPartition, major: number): boolean {
+  const base = partition.offset;
+  const rule = uepRule(major);
+  if (
+    rule === undefined ||
+    partition.size !== 0x2000 ||
+    find(bytes, UEP_TAG, base, base + 4) < 0 ||
+    (major === 13 && rule.bits.some((bit) => ((bytes[base + bit.offset] ?? 0) & ~bit.mask) !== 0))
+  ) {
+    return false;
+  }
+  return rule.bits.some((bit) => ((bytes[base + bit.offset] ?? 0) & bit.mask) !== 0);
+}
+
 /**
  * The platform's bits cleared and its second half erased (§3).
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.resetUEP
  */
-function resetUEP(image: Uint8Array, base: number, major: number): void {
+function resetUEP(image: Uint8Array, partition: FPTPartition, major: number): void {
+  const base = partition.offset;
+  if (filledWith(image, base, partition.size, 0xff)) return;
   const rule = uepRule(major);
+  if (rule === undefined || partition.size !== 0x2000 || find(image, UEP_TAG, base, base + 4) < 0) {
+    throw new CleaningRefused({ kind: "unknownVariant", major });
+  }
+  // Never written and without a platform's bits: the factory's.
   if (
-    rule === undefined ||
-    find(image, tagBytes("$UEP"), base, base + 4) < 0 ||
-    image.subarray(base + 0x1000, base + 0x2000).every((byte) => byte === 0xff)
+    filledWith(image, base + 0x1000, 0x1000, 0xff) &&
+    !rule.bits.some((bit) => ((image[base + bit.offset] ?? 0) & bit.mask) !== 0)
   ) {
     return;
   }

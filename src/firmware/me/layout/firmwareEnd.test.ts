@@ -15,6 +15,7 @@ const part = (name: string, offset: number, size: number, empty = false): FPTPar
   size,
   flags: 0,
   empty,
+  isPlaced: true,
 });
 
 const slot = (name: string, offset: number, size: number, empty = false): LayoutSlot => ({

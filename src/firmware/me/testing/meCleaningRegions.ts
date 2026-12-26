@@ -11,23 +11,70 @@ import { fptRegion } from "@/firmware/me/testing/testMe";
  */
 export const INTEL = Uint8Array.from({ length: 700 }, (_, at) => at * 7);
 export const OEM = Uint8Array.from({ length: 300 }, (_, at) => at * 3 + 1);
-const MFS = 0x4000;
+export const MFS = 0x4000;
 const MFS_SIZE = 0x18000;
 export const FLOG = 0x1c000;
-const IVBP = 0x1d000;
+export const IVBP = 0x1d000;
 export const PSVN = 0x1e000;
 export const UEP = 0x20000;
+export const EFS = 0x22000;
+export const EFS_SIZE = 0x14000;
+export const END = 0x36000;
 
 export const file = (index: number, content: Uint8Array | number[]): MFSBuiltFile => ({
   index,
   content: Uint8Array.from(content),
 });
 
-/** The bits a platform sets in `UEP`, and where its checksummed part ends. */
-const UEP_RULES = new Map([
-  [12, { bits: [0xc8, 0x158, 0x1e8], end: 0x208 }],
-  [13, { bits: [0x7c, 0x15c, 0x238], end: 0x308 }],
-  [14, { bits: [0xc8, 0x158, 0x1e8], end: 0x208 }],
+/** The bits a platform sets in `UEP`, by offset and mask, and where its checksummed part ends. */
+const UEP_RULES: ReadonlyMap<
+  number,
+  { readonly bits: readonly (readonly [number, number])[]; readonly end: number }
+> = new Map([
+  [
+    12,
+    {
+      bits: [
+        [0xc8, 3],
+        [0x158, 3],
+        [0x1e8, 3],
+      ],
+      end: 0x208,
+    },
+  ],
+  [
+    13,
+    {
+      bits: [
+        [0x7c, 3],
+        [0x15c, 3],
+        [0x238, 3],
+      ],
+      end: 0x308,
+    },
+  ],
+  [
+    14,
+    {
+      bits: [
+        [0xc8, 3],
+        [0x158, 3],
+        [0x1e8, 3],
+      ],
+      end: 0x208,
+    },
+  ],
+  [
+    18,
+    {
+      bits: [
+        [0x56, 0x20],
+        [0x58, 1],
+        [0x9c, 1],
+      ],
+      end: 0x208,
+    },
+  ],
 ]);
 
 function volume(major: number, platform: number, files: readonly MFSBuiltFile[]): Uint8Array {
@@ -51,16 +98,17 @@ export function factoryRegion(
   platform: number,
   options: { files?: readonly MFSBuiltFile[]; named?: Uint8Array | null } = {}
 ): Uint8Array {
-  const out = new Uint8Array(0x22000).fill(0xff);
+  const out = new Uint8Array(END).fill(0xff);
   out.set(
     fptRegion({
       entries: [
         { name: "FTPR", offset: 0x2000, size: 0x1000, flags: 0 },
         { name: "MFS", offset: MFS, size: MFS_SIZE, flags: 1 },
         { name: "FLOG", offset: FLOG, size: 0x1000, flags: 1 },
-        { name: "IVBP", offset: IVBP, size: 0x1000, flags: 1 },
+        { name: "IVBP", offset: IVBP, size: 0x800, flags: 1 },
         { name: "PSVN", offset: PSVN, size: 0x1000, flags: 1 },
         { name: "UEP", offset: UEP, size: 0x2000, flags: 1 },
+        ...(major >= 15 ? [{ name: "EFS", offset: EFS, size: EFS_SIZE, flags: 1 }] : []),
       ],
     })
   );
@@ -78,7 +126,7 @@ export function factoryRegion(
   return out;
 }
 
-function sealUEP(region: Uint8Array, end: number): void {
+export function sealUEP(region: Uint8Array, end: number): void {
   put16(region, UEP + 4, crc16(region.subarray(UEP + 6, UEP + end)));
 }
 
@@ -101,7 +149,7 @@ export function usedRegion(
   }
   const rule = UEP_RULES.get(major);
   if (rule !== undefined) {
-    for (const offset of rule.bits) out[UEP + offset] = (out[UEP + offset] ?? 0) | 3;
+    for (const [offset, mask] of rule.bits) out[UEP + offset] = (out[UEP + offset] ?? 0) | mask;
     sealUEP(out, rule.end);
     out.fill(0x33, UEP + 0x1000, UEP + 0x1100);
   }

@@ -1,5 +1,6 @@
 import { uepMapForME, uepReadings } from "@/firmware/me/configuration/uepMap";
 import type { FileTable } from "@/firmware/me/data/fileTable";
+import { isEomOrdered } from "@/firmware/me/fileSystem/eomSetting";
 import {
   decideManufacturing,
   ManufacturingFileID,
@@ -77,7 +78,7 @@ export function readBenchFacts(options: {
   const liveFileIDs = new Map<number, number>();
   let liveFilesResolved = false;
   // Only an FTBL volume's files carry File IDs: an older volume names its records the
-  // other way, and the switch does not exist there at all.
+  // other way, and its order is read from file 7 (`EOMSetting`).
   if (
     mfsInfo !== undefined &&
     fileTable !== undefined &&
@@ -117,13 +118,21 @@ export function readBenchFacts(options: {
     options.descriptorBytes === undefined ? undefined : biosMaster(options.descriptorBytes);
   const manufacturing = decideManufacturing({
     imageEOMConfig,
+    imageEOM:
+      identity.family === "csme" &&
+      identity.major >= 11 &&
+      identity.major <= 14 &&
+      mfsInfo !== undefined
+        ? isEomOrdered(mfsInfo, identity.major)
+        : undefined,
     liveEOMConfig: liveFileIDs.get(ManufacturingFileID.eomConfig),
     // The descriptor's BIOS master: all ones in both masks is a descriptor the host may
     // still rewrite. No descriptor (an extracted region) leaves the check out.
     descriptorOpen:
       master === undefined ? undefined : master.read === 0xfff && master.write === 0xfff,
     // CSME 11 and later decide this: their descriptors carry the v2 access rights the
-    // verdict is read from. An older family has neither, and answers `noSwitch`.
+    // verdict is read from, and the build may order it as well: file 7 of the volume to 14,
+    // FITC from 15. An older family has neither, and answers `noSwitch`.
     hasSwitch: identity.family === "csme" && identity.major >= 11,
     liveFilesResolved,
   });

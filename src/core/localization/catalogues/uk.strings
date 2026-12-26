@@ -2633,6 +2633,23 @@
 /* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
 "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Незбережений вміст файлу «%2$@» не знайдено. Він належить до вкладки, яку ще не відкрито знову: %1$@.";
 
+/* The ME Analyzer's Unlock FD (U19); copied word for word from upstream. */
+"Unlock FD" = "Unlock FD";
+"Unlock the flash descriptor?" = "Відкрити дескриптор флеш-пам’яті?";
+"The flash descriptor was not changed" = "Дескриптор флеш-пам’яті не змінено";
+"Flash Descriptor Unlocked" = "Дескриптор відкрито";
+"Open the region access rights in the flash descriptor and turn off EOM on First Boot" = "Відкрити права доступу до регіонів у дескрипторі та вимкнути закриття EOM під час першого ввімкнення";
+"All flash regions become readable and writable." = "Усі регіони флеш-пам’яті стануть доступними для читання й запису.";
+"EOM on First Boot is turned off in the ME configuration." = "Закриття EOM під час першого ввімкнення буде вимкнено в конфігурації ME.";
+"EOM on First Boot is already off in the ME configuration." = "Закриття EOM під час першого ввімкнення в конфігурації ME вже вимкнено.";
+"The EOM setting was not found in the ME configuration and is not changed." = "Налаштування EOM у конфігурації ME не знайдено, його не буде змінено.";
+"The ME region holds a board's data with its own copy of the EOM setting. For a new PCH, use Clear ME as well." = "У ME-регіоні є дані плати з власною копією налаштування EOM. Для нового PCH виконайте й Clear ME.";
+"Flash descriptor verification is on: the board may not accept a changed descriptor." = "Перевірку дескриптора ввімкнено: плата може не прийняти змінений дескриптор.";
+"The flash descriptor is damaged: its sections are not where they should be." = "Дескриптор флеш-пам’яті пошкоджено: його секції розташовані не на своїх місцях.";
+"The file does not begin with a flash descriptor." = "На початку файлу немає дескриптора флеш-пам’яті.";
+"Unlocking is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Для цієї прошивки (версія %1$@) відкриття дескриптора не підтримується. Воно доступне для CSME 11–16, 18 і 19.";
+"Access to all flash regions is already open, and the ME configuration does not set EOM on First Boot." = "Доступ до всіх регіонів уже відкрито, а закриття EOM під час першого ввімкнення в конфігурації ME не задано.";
+
 /* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
 "Clear ME" = "Clear ME";
 "Clear the ME region?" = "Очистити ME-регіон?";
@@ -2657,7 +2674,10 @@
 "No readable MFS file system was found in the ME region." = "У ME-регіоні не знайдено файлової системи MFS, яку можна прочитати.";
 "Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Очищення цієї прошивки (версія %1$@) не підтримується. Воно доступне для CSME 11–16, 18 і 19.";
 "The version of the ME firmware could not be read." = "Не вдалося прочитати версію прошивки ME.";
-"The region is already clean: it holds no data of a board." = "Регіон уже чистий: даних плати в ньому немає.";
+"The partition table of the ME region is damaged: its entries contradict the region. Use a clean ME region of the same version." = "Таблицю розділів ME-регіону пошкоджено: її записи суперечать вмісту регіону. Використайте чистий ME-регіон тієї самої версії.";
+"The bounds of the ME region are not known: the file has a BIOS and no readable flash descriptor." = "Межі ME-регіону невідомі: у файлі є BIOS, але немає дескриптора флеш-пам’яті, який можна прочитати.";
+"A cleaned region has not been tested on a board with another PCH. Keep the original dump." = "Запуск очищеного регіону на платі з іншим PCH не перевірявся. Збережіть початковий дамп.";
+"The region is already clean: it holds no data of a board." = "Регіон уже в заводському стані: даних плати в ньому немає.";
 "The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Файлову систему MFS пошкоджено: файли конфігурації не читаються повністю. Використайте чистий ME-регіон тієї самої версії.";
 "The OEM settings (file 7, fitc.cfg) are no longer in the file system. Cleaning would lose them. Use a clean ME region of the same version and Flash Image Tool." = "У файловій системі більше немає налаштувань OEM (файл 7, fitc.cfg), під час очищення їх було б втрачено. Використайте чистий ME-регіон тієї самої версії та Flash Image Tool.";
 "File 6 (intel.cfg) belongs to another version of the firmware, as it does after an ME update. Use a clean ME region of the same version and Flash Image Tool." = "Файл 6 (intel.cfg) належить до іншої версії прошивки, як буває після оновлення ME. Використайте чистий ME-регіон тієї самої версії та Flash Image Tool.";

@@ -3,7 +3,7 @@ import { AgentPage } from "@/core/agent/agentPage";
 import { AgentToolError, jsonAnswer } from "@/core/agent/agentTool";
 import { LocalizedText, withEnglish } from "@/core/localization/localization";
 import type { FirmwareAnalysis } from "@/firmware/me/models/firmwareAnalysis";
-import { planPaneMeCleaning } from "@/state/firmwareStore";
+import { planPaneDescriptorUnlock, planPaneMeCleaning } from "@/state/firmwareStore";
 import { type MeAgentReading, meAgentReading } from "@/state/meAgentReading";
 import {
   ME_SUMMARY,
@@ -14,6 +14,7 @@ import {
 import { filesAnswer, ME_FILES_COMPARE, volumeArgument } from "@/tools/me/agent/meAgentFiles";
 import { areasIn, locateRanges, placeOf } from "@/tools/me/agent/meAgentLocator";
 import { cleaningExplanation, cleaningReport } from "@/tools/me/meaCleaning";
+import { unlockExplanation, unlockReport } from "@/tools/me/meaDescriptorUnlock";
 import { type MEANode, presentMEA } from "@/tools/meaTree";
 import { compareMEFiles, type MEFileReader } from "@/tools/meFileComparison";
 import type {
@@ -145,13 +146,14 @@ export const meAgentComparisons: readonly ToolAgentComparison[] = [
 ];
 
 /**
- * The change the ME Analyzer works out for an agent: the panel's Clear ME, by the same code. The
- * module only computes the writes; the app applies them, if the person's edit switch allows it.
+ * The changes the ME Analyzer works out for an agent: the panel's Clear ME and Unlock FD, by the
+ * same code. The module only computes the writes; the app applies them, if the person's edit switch allows it.
  *
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolModule.agentEdits
  * @upstream Modules/MEATool/Sources/MEATool/MEAAgentEdits.swift#MEAAgentEdits
  * @upstream Modules/MEATool/Sources/MEATool/MEAAgentEdits.swift#MEAAgentEdits.all
  * @upstream Modules/MEATool/Sources/MEATool/MEAAgentEdits.swift#MEAAgentEdits.clear
+ * @upstream Modules/MEATool/Sources/MEATool/MEAAgentEdits.swift#MEAAgentEdits.unlock
  */
 export const meAgentEdits: readonly ToolAgentEdit[] = [
   {
@@ -193,6 +195,43 @@ export const meAgentEdits: readonly ToolAgentEdit[] = [
       return {
         transaction: { name: "Clear ME", writes: outcome.writes },
         report: withEnglish(() => cleaningReport(outcome, analysis.manufacturingState)),
+      };
+    },
+  },
+  {
+    name: "me_unlock_descriptor",
+    title: "Unlock the flash descriptor",
+    description:
+      "Opens the region access rights in the flash descriptor for every master it has, as Flash " +
+      "Image Tool's unlocked images have them, and turns EOM on first boot off in the ME " +
+      "configuration, as one undo step: the ME Analyzer's Unlock FD. For a whole image of CSME 11 " +
+      "to 16, 18 and 19. Use it only when the person asked for it: before the first boot on a new " +
+      "PCH, for example, so that End of Manufacturing stays open. The answer says whether the " +
+      "`rights` changed, what became of the setting (`eom`: `cleared`, `already_off`, " +
+      "`not_found`) and `warnings`: tell the person every one of them before the chip is " +
+      "programmed. Refused, with the reason and nothing written, when the file does not begin with " +
+      "a descriptor, when both are done already, for other generations, and without the person's " +
+      "permission to edit.",
+    undoName: LocalizedText.of("Unlock FD"),
+    run: async (host) => {
+      const { analysis } = await meAgentReading(host.pane);
+      const plan = await planPaneDescriptorUnlock(host.pane, true);
+      if (plan === undefined) {
+        throw new AgentToolError(
+          "The file changed while the change was being worked out. Nothing was written."
+        );
+      }
+      const { refusal, outcome } = plan;
+      if (refusal !== undefined) {
+        const reason = withEnglish(() => unlockExplanation(refusal));
+        throw new AgentToolError(`${reason} Nothing was written.`);
+      }
+      if (outcome === undefined) {
+        throw new AgentToolError(plan.problem ?? "This document has no ME region to read.");
+      }
+      return {
+        transaction: { name: "Unlock FD", writes: outcome.writes },
+        report: withEnglish(() => unlockReport(outcome, analysis)),
       };
     },
   },

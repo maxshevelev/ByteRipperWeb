@@ -8,6 +8,7 @@ import { writeImage, writeRichText } from "@/platform/clipboard/richClipboard";
 import { downloadBlob } from "@/platform/files/download";
 import { fileTableStore, loadFileTable } from "@/state/fileTableStore";
 import {
+  applyPaneDescriptorUnlock,
   applyPaneMeCleaning,
   checksumPaneMe,
   ensurePaneFirmware,
@@ -15,8 +16,11 @@ import {
   firmwareStore,
   isPaneMeClean,
   type MeCleaningPlan,
+  paneUnlockAvailability,
+  planPaneDescriptorUnlock,
   planPaneMeCleaning,
   readPaneMe,
+  type UnlockAvailability,
 } from "@/state/firmwareStore";
 import {
   cancelHuffmanDictionaries,
@@ -43,7 +47,12 @@ import {
   meAgentLocator,
   meAgentQueries,
 } from "@/tools/me/agent/meAgentModule";
-import { type CleaningDialogState, MeaCleaningDialog } from "@/tools/me/MeaCleaningDialog";
+import {
+  type CleaningDialogState,
+  cleanWords,
+  MeaCleaningDialog,
+  unlockWords,
+} from "@/tools/me/MeaCleaningDialog";
 import { cleaningConfirmation, cleaningExplanation, cleaningSteps } from "@/tools/me/meaCleaning";
 import {
   buildConfiguration,
@@ -51,6 +60,7 @@ import {
   type MEAConfigurationBlock,
   type MEAConfigurationRow,
 } from "@/tools/me/meaConfiguration";
+import { unlockConfirmation, unlockExplanation } from "@/tools/me/meaDescriptorUnlock";
 import {
   buildSummary,
   isEmphasized,
@@ -93,6 +103,7 @@ import { detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold"
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { roomTarget, rowTopIn, useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
 import { ToolBadge } from "@/ui/toolPanel/ToolBadge";
+import { ToolButtonRow } from "@/ui/toolPanel/ToolButtonRow";
 import {
   DetailFields,
   detailSelectionHandlers,
@@ -855,6 +866,15 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.regionIsClean
    */
   const [regionIsClean, setRegionIsClean] = useState<boolean | undefined>(undefined);
+  /**
+   * Whether the descriptor can be unlocked; undefined until it is known, and again when the bytes
+   * are others.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.unlockAvailability
+   */
+  const [unlockAvailability, setUnlockAvailability] = useState<UnlockAvailability | undefined>(
+    undefined
+  );
   /** @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.canBeCleaned */
   const canBeCleaned =
     analysis !== undefined && analysis.family === "csme" && analysis.version.major >= 11;
@@ -866,26 +886,33 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `roots` is what says the bytes are others
   useEffect(() => {
     setRegionIsClean(undefined);
+    setUnlockAvailability(undefined);
     if (!canBeCleaned) return;
     let cancelled = false;
-    void isPaneMeClean(pane).then((isClean) => {
-      if (!cancelled) setRegionIsClean(isClean);
-    });
+    void Promise.all([isPaneMeClean(pane), paneUnlockAvailability(pane)]).then(
+      ([isClean, availability]) => {
+        if (cancelled) return;
+        setRegionIsClean(isClean);
+        setUnlockAvailability(availability);
+      }
+    );
     return () => {
       cancelled = true;
     };
   }, [canBeCleaned, roots, pane]);
 
   /**
-   * A cleaning being worked out or confirmed.
+   * A cleaning or an unlocking being worked out or confirmed. An unlocking has no dialog until
+   * there is a question or a refusal to show.
    *
    * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.isCleaning
    * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.cleaningTask
    */
   const [cleaning, setCleaning] = useState<
     | {
+        readonly change: "clean" | "unlock";
         readonly major: number;
-        readonly dialog: CleaningDialogState;
+        readonly dialog?: CleaningDialogState;
         readonly plan?: MeCleaningPlan;
       }
     | undefined
@@ -909,7 +936,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     const job = ++cleaningJob.current;
     const show = (dialog: CleaningDialogState, plan?: MeCleaningPlan) => {
       if (job !== cleaningJob.current) return;
-      setCleaning({ major, dialog, ...(plan === undefined ? {} : { plan }) });
+      setCleaning({ change: "clean", major, dialog, ...(plan === undefined ? {} : { plan }) });
     };
     const plan = await planPaneMeCleaning(pane, major, (step) => show({ kind: "working", step }));
     if (plan === undefined) {
@@ -927,18 +954,56 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
   };
 
   /**
+   * Works out the open rights and the setting without the order for End of Manufacturing, and asks.
+   * Quick enough to need no steps: the dialog opens with the question.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.unlockDescriptor
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.unlockClicked
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.onUnlock
+   */
+  // help: panel.me.unlock
+  const unlockDescriptor = async () => {
+    analytics.recordTool(ME_TOOL_ID, "unlock");
+    if (cleaning !== undefined || context.isReadOnly || analysis === undefined) return;
+    const unlocking = { change: "unlock", major: analysis.version.major } as const;
+    const job = ++cleaningJob.current;
+    setCleaning(unlocking);
+    const show = (dialog: CleaningDialogState, plan?: MeCleaningPlan) => {
+      if (job !== cleaningJob.current) return;
+      setCleaning({ ...unlocking, dialog, ...(plan === undefined ? {} : { plan }) });
+    };
+    const plan = await planPaneDescriptorUnlock(pane);
+    if (plan === undefined) {
+      show({ kind: "refused", reason: L("The file was changed in the meantime. Try again.") });
+    } else if (plan.refusal !== undefined) {
+      show({ kind: "refused", reason: unlockExplanation(plan.refusal) });
+    } else if (plan.outcome === undefined) {
+      const problem = plan.problem ?? "";
+      show({ kind: "refused", reason: L("Could not read the file: %1$@", problem) });
+    } else {
+      const { outcome, over } = plan;
+      const lines = unlockConfirmation(outcome, analysis);
+      show({ kind: "asking", lines }, { writes: outcome.writes, over });
+    }
+  };
+
+  /**
    * The dialog was answered: the plan written as one step to undo.
    *
    * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.finishCleaning
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.finishUnlocking
    */
   const finishCleaning = async (agreed: boolean) => {
     const plan = agreed ? cleaning?.plan : undefined;
+    const unlocks = cleaning?.change === "unlock";
     cleaningJob.current += 1;
     setCleaning(undefined);
     if (plan === undefined) return;
-    const problem = await applyPaneMeCleaning(pane, plan);
+    const problem = await (unlocks ? applyPaneDescriptorUnlock : applyPaneMeCleaning)(pane, plan);
     if (problem !== undefined) {
-      context.reportResult(L("The ME region was not changed"), problem, true);
+      context.reportResult((unlocks ? unlockWords() : cleanWords()).refusal, problem, true);
+    } else if (unlocks) {
+      showNotice("unlocked", [L("Flash Descriptor Unlocked"), L("Undo takes it back.")]);
     } else showNotice("cleaned", [L("ME Region Cleaned"), L("Undo takes it back.")]);
   };
 
@@ -966,59 +1031,119 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
             {L("Full Info")}
           </TabButton>
         </div>
-        <div className="me-actions">
-          {/* Returns the region to its factory state. In the same row, before the two copies, and
-              on every tab; not there on a firmware it is not for. */}
-          {/* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.cleanButton */}
-          {/* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showClean */}
-          {/* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.showClean */}
-          {canBeCleaned ? (
-            <button
-              type="button"
-              className="me-clean"
-              title={
-                regionIsClean === true
-                  ? L("The region is already clean: it holds no data of a board.")
-                  : L("Return the ME region to its factory state")
-              }
-              aria-label={L("Clear ME")}
-              disabled={regionIsClean !== false || context.isReadOnly || cleaning !== undefined}
-              onClick={() => void cleanRegion()}
-            >
-              <ToolBadge title={L("Clear ME")} />
-            </button>
-          ) : null}
-          {tab === "summary" && hasContent ? (
-            <>
-              <button
-                type="button"
-                className="me-action"
-                title={L("Copy Summary")}
-                aria-label={L("Copy Summary")}
-                onClick={copySummary}
-              >
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <CopyDocumentShapes />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="me-action"
-                title={L("Copy Screenshot")}
-                aria-label={L("Copy Screenshot")}
-                onClick={copyScreenshot}
-              >
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <CameraShapes />
-                </svg>
-              </button>
-            </>
-          ) : null}
-        </div>
+        {/* On every tab the descriptor's unlocking and the region's cleaning, badges with the words,
+            left of the summary's two copies; neither there on a firmware it is not for. */}
+        {/* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.summaryActions */}
+        <ToolButtonRow
+          spacing={8}
+          entries={[
+            /* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.unlockButton */
+            /* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showUnlock */
+            ...(canBeCleaned && unlockAvailability !== undefined && unlockAvailability !== "none"
+              ? [
+                  {
+                    key: "unlock",
+                    badge: true,
+                    node: (
+                      <button
+                        type="button"
+                        className="me-clean"
+                        title={
+                          unlockAvailability === "alreadyUnlocked"
+                            ? L(
+                                "Access to all flash regions is already open, and the ME configuration does not set EOM on First Boot."
+                              )
+                            : L(
+                                "Open the region access rights in the flash descriptor and turn off EOM on First Boot"
+                              )
+                        }
+                        aria-label={L("Unlock FD")}
+                        disabled={
+                          unlockAvailability !== "available" ||
+                          context.isReadOnly ||
+                          cleaning !== undefined
+                        }
+                        onClick={() => void unlockDescriptor()}
+                      >
+                        <ToolBadge title={L("Unlock FD")} />
+                      </button>
+                    ),
+                  },
+                ]
+              : []),
+            /* Returns the region to its factory state. */
+            /* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.cleanButton */
+            /* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showClean */
+            /* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.showClean */
+            ...(canBeCleaned
+              ? [
+                  {
+                    key: "clean",
+                    badge: true,
+                    node: (
+                      <button
+                        type="button"
+                        className="me-clean"
+                        title={
+                          regionIsClean === true
+                            ? L("The region is already clean: it holds no data of a board.")
+                            : L("Return the ME region to its factory state")
+                        }
+                        aria-label={L("Clear ME")}
+                        disabled={
+                          regionIsClean !== false || context.isReadOnly || cleaning !== undefined
+                        }
+                        onClick={() => void cleanRegion()}
+                      >
+                        <ToolBadge title={L("Clear ME")} />
+                      </button>
+                    ),
+                  },
+                ]
+              : []),
+            ...(tab === "summary" && hasContent
+              ? [
+                  {
+                    key: "copySummary",
+                    node: (
+                      <button
+                        type="button"
+                        className="me-action"
+                        title={L("Copy Summary")}
+                        aria-label={L("Copy Summary")}
+                        onClick={copySummary}
+                      >
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <CopyDocumentShapes />
+                        </svg>
+                      </button>
+                    ),
+                  },
+                  {
+                    key: "copyScreenshot",
+                    node: (
+                      <button
+                        type="button"
+                        className="me-action"
+                        title={L("Copy Screenshot")}
+                        aria-label={L("Copy Screenshot")}
+                        onClick={copyScreenshot}
+                      >
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <CameraShapes />
+                        </svg>
+                      </button>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
-      {cleaning === undefined ? null : (
+      {cleaning?.dialog === undefined ? null : (
         <MeaCleaningDialog
-          steps={cleaningSteps(cleaning.major)}
+          words={cleaning.change === "unlock" ? unlockWords() : cleanWords()}
+          {...(cleaning.change === "clean" ? { steps: cleaningSteps(cleaning.major) } : {})}
           state={cleaning.dialog}
           onAnswer={(agreed) => void finishCleaning(agreed)}
         />

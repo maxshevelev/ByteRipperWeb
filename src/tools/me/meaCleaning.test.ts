@@ -25,9 +25,9 @@ describe("Clear ME", () => {
   it("tells an agent every warning", () => {
     const quiet = cleaningReport(outcome(16), "willNotClose");
     expect(quiet.areas).toEqual(["MFS", "UEP"]);
-    // The fTPM keys.
-    expect(quiet.warnings).toHaveLength(1);
-    // End of Manufacturing, the keys, no factory image.
-    expect(cleaningReport(outcome(13), "willClose").warnings).toHaveLength(3);
+    // The fTPM keys, and no trial on another PCH.
+    expect(quiet.warnings).toHaveLength(2);
+    // End of Manufacturing, the keys, no trial on another PCH, no factory image.
+    expect(cleaningReport(outcome(13), "willClose").warnings).toHaveLength(4);
   });
 });

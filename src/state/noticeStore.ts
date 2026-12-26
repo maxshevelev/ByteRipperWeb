@@ -39,6 +39,8 @@ export type NoticeGlyph =
   | "copyScreenshot"
   /** The ME region was returned to its factory state: Clear ME's. */
   | "cleaned"
+  /** The flash descriptor's rights were opened: Unlock FD's. */
+  | "unlocked"
   /** A help page's address went to the clipboard: a link's sign (G65). */
   | "linkCopied"
   /**

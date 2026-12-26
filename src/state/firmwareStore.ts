@@ -56,6 +56,8 @@ import type {
   MeFileNamesResponse,
   MeIsCleanRequest,
   MeIsCleanResponse,
+  MeUnlockRequest,
+  MeUnlockResponse,
   MeWorkerRequest,
   MeWorkerResponse,
   WireDiagnostic,
@@ -264,7 +266,8 @@ function askMeWorker(
     | Omit<MeChecksumsRequest, "id">
     | Omit<MeFileNamesRequest, "id">
     | Omit<MeCleanRequest, "id">
-    | Omit<MeIsCleanRequest, "id">,
+    | Omit<MeIsCleanRequest, "id">
+    | Omit<MeUnlockRequest, "id">,
   hold: (job: number) => void
 ): void {
   const held = ensureMeWorker(pane);
@@ -287,7 +290,11 @@ function meAnswered(pane: PaneId, held: PaneMeWorker, response: MeWorkerResponse
     cleaningStages.get(response.id)?.(response.stage);
     return;
   }
-  if (response.kind === "meClean" || response.kind === "meIsClean") {
+  if (
+    response.kind === "meClean" ||
+    response.kind === "meIsClean" ||
+    response.kind === "meUnlock"
+  ) {
     cleaningAsks.answer(pane, response.id, response);
     return;
   }
@@ -1998,24 +2005,27 @@ export function fileNamesPaneMe(
   return promise;
 }
 
+/** What the ME worker answers about the changes it works out to the region and the descriptor. */
+type MeChangeResponse = MeCleanResponse | MeIsCleanResponse | MeUnlockResponse;
+
 /**
- * The asks about the region's factory state: the panel and an agent can ask at once, and each is
- * answered.
+ * The asks about the region's factory state and the descriptor's rights: the panel and an agent can
+ * ask at once, and each is answered.
  */
-const cleaningAsks = new PaneAsks<MeCleanResponse | MeIsCleanResponse>("meClean", { of: "me" });
+const cleaningAsks = new PaneAsks<MeChangeResponse>("meClean", { of: "me" });
 
 /** Who hears how far a cleaning has got, by its job. */
 const cleaningStages = new Map<number, (stage: CleaningStage) => void>();
 
 /**
- * One ask about the region's factory state, over the pane's bytes as they are now: an edit still
- * waiting out its delay is handed over first.
+ * One ask about the region's factory state or the descriptor's rights, over the pane's bytes as they
+ * are now: an edit still waiting out its delay is handed over first.
  */
 async function askAboutCleaning(
   pane: PaneId,
-  request: Omit<MeCleanRequest, "id"> | Omit<MeIsCleanRequest, "id">,
+  request: Omit<MeCleanRequest, "id"> | Omit<MeIsCleanRequest, "id"> | Omit<MeUnlockRequest, "id">,
   stage: (stage: CleaningStage) => void = () => {}
-): Promise<MeCleanResponse | MeIsCleanResponse | AskEnd> {
+): Promise<MeChangeResponse | AskEnd> {
   await settleFirmwareChanges(pane);
   if (workers[pane]?.content === undefined) return { kind: "closed" };
   if (isBehind(pane)) return { kind: "replaced" };
@@ -2055,18 +2065,21 @@ export async function planPaneMeCleaning(
     fileTableText = (await settled(fileTableStore, () => loadFileTable())).body?.text;
   }
   const response = await askAboutCleaning(pane, { kind: "meClean", fileTableText }, progress);
-  if (response.kind === "failed" || (response.kind === "closed" && english)) {
-    const problem =
-      response.kind === "failed"
-        ? response.problem
-        : "The file was closed while the change was being worked out. Nothing was written.";
-    return { kind: "meClean", id: 0 as JobId, problem, over };
-  }
+  const problem = problemOfEnd(response, english);
+  if (problem !== undefined) return { kind: "meClean", id: 0 as JobId, problem, over };
   if (response.kind !== "meClean" || !contentIsStill(pane, over)) return undefined;
   return { ...response, over };
 }
 
-/** A cleaning's writes and the content they were worked out for. */
+/** What a change that was not worked out is told as, where it is not told as a changed file. */
+function problemOfEnd(answer: MeChangeResponse | AskEnd, english: boolean): string | undefined {
+  if (answer.kind === "failed") return answer.problem;
+  return answer.kind === "closed" && english
+    ? "The file was closed while the change was being worked out. Nothing was written."
+    : undefined;
+}
+
+/** The writes of a cleaning or an unlocking, and the content they were worked out for. */
 export interface MeCleaningPlan {
   readonly writes: ToolTransaction["writes"];
   readonly over: ContentStamp;
@@ -2084,9 +2097,16 @@ export async function applyPaneMeCleaning(
   pane: PaneId,
   plan: MeCleaningPlan
 ): Promise<string | undefined> {
+  return applyPaneMeWrites(pane, L("Clear ME"), plan);
+}
+
+async function applyPaneMeWrites(
+  pane: PaneId,
+  name: string,
+  plan: MeCleaningPlan
+): Promise<string | undefined> {
   if (!contentIsStill(pane, plan.over)) return changedMeanwhile();
-  const transaction = { name: L("Clear ME"), writes: plan.writes };
-  const problem = await applyTransaction(pane, transaction, plan.over);
+  const problem = await applyTransaction(pane, { name, writes: plan.writes }, plan.over);
   // The count can change on the way to the host: the plain sentence then too.
   if (problem === undefined || problem === changedMeanwhile()) return problem;
   return L("Could not write: %1$@", problem);
@@ -2101,6 +2121,63 @@ export async function applyPaneMeCleaning(
 export async function isPaneMeClean(pane: PaneId): Promise<boolean | undefined> {
   const response = await askAboutCleaning(pane, { kind: "meIsClean" });
   return response.kind === "meIsClean" ? response.isClean : undefined;
+}
+
+/**
+ * The pane's flash descriptor with every right open and the ME configuration without the order for
+ * End of Manufacturing, as the writes that bring them there: nothing is written. Nothing when the
+ * file changed meanwhile or the panel closed; `english` is an agent's call, which is told of the
+ * close.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEADescriptorUnlock.swift#MEADescriptorUnlock.plan
+ */
+export async function planPaneDescriptorUnlock(
+  pane: PaneId,
+  english = false
+): Promise<(MeUnlockResponse & { readonly over: ContentStamp }) | undefined> {
+  const over = contentStamp(pane);
+  if (over === undefined) return undefined;
+  const response = await askAboutCleaning(pane, { kind: "meUnlock" });
+  const problem = problemOfEnd(response, english);
+  if (problem !== undefined) return { kind: "meUnlock", id: 0 as JobId, problem, over };
+  if (response.kind !== "meUnlock" || !contentIsStill(pane, over)) return undefined;
+  return { ...response, over };
+}
+
+/**
+ * Writes a planned unlocking as one step to undo. Answers why nothing was written, or nothing.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.finishUnlocking
+ */
+export function applyPaneDescriptorUnlock(
+  pane: PaneId,
+  plan: MeCleaningPlan
+): Promise<string | undefined> {
+  return applyPaneMeWrites(pane, L("Unlock FD"), plan);
+}
+
+/**
+ * What the button is to look like for the file; `none` for no descriptor in it, or a generation it
+ * is not for.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEADescriptorUnlock.swift#MEADescriptorUnlock.Availability
+ */
+export type UnlockAvailability = "available" | "alreadyUnlocked" | "none";
+
+/**
+ * Whether the pane's descriptor can be unlocked. Nothing when the image was replaced before the
+ * answer.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEADescriptorUnlock.swift#MEADescriptorUnlock.availability
+ */
+export async function paneUnlockAvailability(
+  pane: PaneId
+): Promise<UnlockAvailability | undefined> {
+  const response = await askAboutCleaning(pane, { kind: "meUnlock" });
+  if (response.kind === "failed") return "none";
+  if (response.kind !== "meUnlock") return undefined;
+  if (response.outcome !== undefined) return "available";
+  return response.refusal?.kind === "alreadyUnlocked" ? "alreadyUnlocked" : "none";
 }
 
 /** Who is waiting for an analysis's names. */

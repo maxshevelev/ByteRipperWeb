@@ -1,0 +1,21 @@
+{
+  "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+  },
+  "description": "Opens the region access rights in the flash descriptor for every master it has, as Flash Image Tool's unlocked images have them, and turns EOM on first boot off in the ME configuration, as one undo step: the ME Analyzer's Unlock FD. For a whole image of CSME 11 to 16, 18 and 19. Use it only when the person asked for it: before the first boot on a new PCH, for example, so that End of Manufacturing stays open. The answer says whether the `rights` changed, what became of the setting (`eom`: `cleared`, `already_off`, `not_found`) and `warnings`: tell the person every one of them before the chip is programmed. Refused, with the reason and nothing written, when the file does not begin with a descriptor, when both are done already, for other generations, and without the person's permission to edit.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "document": {
+        "description": "The document's id from `documents`. Default: the focused one.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "name": "me_unlock_descriptor",
+  "title": "Unlock the flash descriptor"
+}

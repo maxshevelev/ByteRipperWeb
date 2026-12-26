@@ -143,6 +143,7 @@ describe("iupPresence", () => {
     size: 0x1000,
     flags: 0,
     empty,
+    isPlaced: true,
   });
 
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/FWUpdateSupportTests.swift#FWUpdateSupportTests.testThePresenceFlagsReadTheFPTInventory

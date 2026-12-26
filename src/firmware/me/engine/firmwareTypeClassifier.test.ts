@@ -13,7 +13,7 @@ import type { FPTPartition, FPTResult } from "@/firmware/me/layout/fpt";
  */
 
 function partition(name: string, offset: number, size: number, empty = false): FPTPartition {
-  return { name, offset, size, flags: 0, empty };
+  return { name, offset, size, flags: 0, empty, isPlaced: true };
 }
 
 function fpt(

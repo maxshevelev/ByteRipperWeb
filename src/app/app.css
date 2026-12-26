@@ -5037,6 +5037,8 @@ button.uefi-title {
  */
 .me-tool {
   display: grid;
+  /* No wider than the panel: the buttons at the top give way instead. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 6px;
   box-sizing: border-box;
@@ -5044,22 +5046,25 @@ button.uefi-title {
   padding: 8px;
 }
 
-/* The tabs from the panel's edge, the buttons at the other end and clear of them.
+/* The tabs from the panel's edge, the buttons at the other end and clear of them: in a narrow
+   panel the badges shrink, then buttons leave from the right end (`ToolButtonRow`).
 
-   @upstream-differs where there is no room for both — a longer language, a narrow panel — the
-   buttons go under the tabs; upstream's give way under the switch */
+   @upstream-differs as much room under the row as above it (the owner's word), 8 and 8 where
+   upstream has 8 and 6 */
 .me-head {
   display: flex;
+  margin-bottom: 2px;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 8px;
   min-height: 24px;
 }
 
+/* The switch keeps its own width whatever else is in the row, in the size of the badges beside it. */
 .me-tabs {
   display: inline-flex;
   flex: none;
+  font-size: 11px;
   padding: 2px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -5068,7 +5073,7 @@ button.uefi-title {
 }
 
 .me-tab {
-  padding: 1px 14px;
+  padding: 1px 7px;
   border: 0;
   border-radius: 4px;
   background: none;
@@ -5086,13 +5091,6 @@ button.uefi-title {
 .me-tab:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
-}
-
-.me-actions {
-  display: flex;
-  flex: none;
-  margin-left: auto;
-  gap: 2px;
 }
 
 .me-action {
@@ -5123,12 +5121,12 @@ button.uefi-title {
   stroke-linejoin: round;
 }
 
-/* Clear ME, before the two copies and on every tab: a badge with the word, fainter
+/* Unlock FD and Clear ME, before the two copies and on every tab: badges with the words, fainter
    when it cannot be pressed. */
 .me-clean {
   display: flex;
   align-items: center;
-  padding: 0 4px;
+  padding: 0;
   border: 0;
   border-radius: 4px;
   background: none;

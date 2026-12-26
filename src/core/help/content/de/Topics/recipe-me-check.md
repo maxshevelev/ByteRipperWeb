@@ -1,4 +1,4 @@
-@source-sha db259612336c7c5d6580a208f29a5a5b6ab685993359df9f3055eb473de9f7f5
+@source-sha 31b5a261059e683f68718ae1aa04cb0df547debb03502de32e35e8b017703282
 # Den ME-Bericht lesen
 
 > Was die Registerkarten des ME Analyzer enthalten und wie die einzelnen Zeilen der Übersicht zu lesen sind.
@@ -57,15 +57,15 @@ Konnte ein Kriterium, das den Zustand hätte anheben können, nicht geprüft wer
 
 Vier weitere Zeilen beantworten allein aus dem Dump, was vor dem Schreiben eines Images auf eine Platine gefragt wird. Keine davon stammt aus dem Ursprungsprojekt. Wie alle Zeilen der Registerkarte **Übersicht** tragen sie in jeder Sprache der Oberfläche englische Bezeichnungen, und auch ihre Werte sind englisch.
 
-**EOM on First Boot** — ob die Plattform Manufacturing beim ersten Start einer Platine mit diesem Image abschließt. Zwei Angaben entscheiden das, und die Hersteller verlassen sich normalerweise auf die erste:
+**EOM on First Boot** — ob die Plattform Manufacturing beim ersten Start einer Platine mit diesem Image abschließt. Zwei Angaben entscheiden das:
 
 - die **Zugriffsrechte im Flash-Descriptor**. Ein Serien-Image lässt dem Master „Host-CPU / BIOS“ die Werksrechte statt der lauter Einsen eines Service-Images, das dem Host das Überschreiben aller Bereiche erlaubt, und die Plattform schließt Manufacturing beim ersten Start ab. So wurde End of Manufacturing gehandhabt, bevor das Flash Image Tool die Einstellung unten erhielt, und so werden Serien-Images ohne jede Einstellung noch heute gebaut;
-- die **Einstellung `EOM on first boot`** — `CsePlugin:EomNvar`, Bit 0 der MFS-Datei `/home/mca/eom_config` — eine ausdrückliche Anweisung darüber hinaus. Hersteller setzen sie nicht; sie wird bewusst im Flash Image Tool gesetzt.
+- die **Einstellung `EOM on first boot`** — eine ausdrückliche Anweisung darüber hinaus: ab CSME 15 Bit 0 der Datei `/home/mca/eom_config`, in CSME 11 bis 14 die Datei `/home/mca/eom`. In Werks-Images ist sie häufig zusammen mit den Werksrechten gesetzt.
 
 Eine nicht gesetzte Einstellung heißt also nicht, dass Manufacturing offen bleibt: sie heißt, dass der Descriptor maßgeblich ist. Die Zeile nimmt diese Werte:
 
 - **Will close on the EOM flag** — Manufacturing wird über das EOM-Flag abgeschlossen. Die Einstellung ist gesetzt: Das Flash Image Tool wurde angewiesen, Manufacturing beim ersten Start nach dem Schreiben dieses Images abzuschließen, und was dabei gesperrt wird, bestimmt die unten beschriebene Einstellung `FlexibleEomSettings`.
-- **Will close on the descriptor's rights** — Manufacturing wird aufgrund der Zugriffsrechte im Descriptor abgeschlossen. Die Einstellung ist nicht gesetzt oder fehlt, und der Descriptor enthält die Werksrechte: Die Plattform schließt Manufacturing beim ersten Start von selbst ab. Das ist das Serien-Image, und das, was ein Hersteller-Dump enthält.
+- **Will close on the descriptor's rights** — Manufacturing wird aufgrund der Zugriffsrechte im Descriptor abgeschlossen. Die Einstellung ist nicht gesetzt oder fehlt, und der Descriptor enthält die Werksrechte: Die Plattform schließt Manufacturing beim ersten Start von selbst ab. Viele Werks-Images sind so aufgebaut.
 - **Will not close** — Manufacturing bleibt offen. Die Einstellung ist nicht gesetzt und die Zugriffsrechte im Descriptor sind offen. Das ist das Image, das eine Werkstatt sich selbst bereitet, wenn die Platine starten und bearbeitbar bleiben soll.
 - **Will close on the EOM flag, with the descriptor open** — Manufacturing wird über das EOM-Flag abgeschlossen, obwohl die Zugriffsrechte im Descriptor offen sind. Die Einstellung ist gesetzt, während die Zugriffsrechte offen sind. Das Flash Image Tool lehnt es ab, ein solches Image zu bauen; beides wurde also von einem anderen Werkzeug oder von Hand gesetzt.
 - **Not readable from this image** — nicht bestimmbar. Die Einstellung ist nicht gesetzt oder fehlt, und es wurde kein Flash-Descriptor mit der Region gelesen: so sieht eine einzeln herausgelöste ME-Region aus. Was ihre Zugriffsrechte ergeben würden, ist dann unbekannt.

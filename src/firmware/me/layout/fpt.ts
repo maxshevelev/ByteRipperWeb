@@ -34,6 +34,12 @@ export interface FPTPartition {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Layout/FPT.swift#FPTParser.Partition.empty
    */
   readonly empty: boolean;
+  /**
+   * Whether the entry's own offset field names a place: neither 0 nor FFs.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Layout/FPT.swift#FPTParser.Partition.isPlaced
+   */
+  readonly isPlaced: boolean;
 }
 
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Layout/FPT.swift#FPTParser.Result */
@@ -153,12 +159,11 @@ export function decodeFpt(bytes: Uint8Array, anchor: number): FPTResult | undefi
     const rawOffset = u32(bytes, entry + 0x08);
     const rawSize = u32(bytes, entry + 0x0c);
     const offset = start + rawOffset;
+    const isPlaced = rawOffset !== 0 && rawOffset !== 0xffff_ffff;
     const empty =
-      rawOffset === 0 ||
-      rawOffset === 0xffff_ffff ||
-      rawSize === 0 ||
-      (rawSize !== 0xffff_ffff && erased(bytes, offset, rawSize));
-    partitions.push({ name, offset, size: rawSize, flags: u32(bytes, entry + 0x1c), empty });
+      !isPlaced || rawSize === 0 || (rawSize !== 0xffff_ffff && erased(bytes, offset, rawSize));
+    const flags = u32(bytes, entry + 0x1c);
+    partitions.push({ name, offset, size: rawSize, flags, empty, isPlaced });
   }
 
   return {

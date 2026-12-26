@@ -34,6 +34,7 @@ class FakeWorker {
 
 const {
   analyzePaneMe,
+  heldPaneMe,
   closeFirmware,
   fileNamesPaneMe,
   noteFirmwareContentChange,
@@ -159,6 +160,24 @@ describe("the pane's ME analysis", () => {
 
     void analyzePaneMe("a", "MEA.dat", undefined, undefined);
     expect(sent("meAnalyze")).toHaveLength(2);
+  });
+
+  // The analysis reads the descriptor as well, which End of Manufacturing depends on, and with no
+  // region known it read the whole file: here any edit drops it, wherever it is.
+  // @upstream ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testAnEditOfTheDescriptorDropsTheCachedAnalysis
+  // @upstream ByteRipperTests/UEFIToolFlowTests.swift#UEFIToolFlowTests.testAnyEditDropsAnAnalysisOfTheWholeFile
+  // @upstream-differs an edit outside both the descriptor and the region drops it too: the key is
+  //   the content's generation, not the ranges that were read
+  it.each([
+    ["the descriptor", 0x18],
+    ["the end of the file", 0x3f],
+  ])("is read again once %s is edited", async (_, at) => {
+    const first = analyzePaneMe("a", "MEA.dat", undefined, undefined);
+    answerAnalysis();
+    await first;
+    expect(heldPaneMe("a", "MEA.dat", undefined, undefined)).toBeDefined();
+    await workspaceStore.getSnapshot().panes.a?.document.overwrite(at, new Uint8Array([1]));
+    expect(heldPaneMe("a", "MEA.dat", undefined, undefined)).toBeUndefined();
   });
 
   // The key counts a document's changes, and a document that has just been

@@ -91,7 +91,8 @@ Each ends with the checks green and a commit.
   `me_tree`, `me_files_compare` with `MEFileComparison`; the ME locator.
 - [x] **A8 — Edits.** `write`, the edit switch, `uefi_fix_checksum`,
   `fit_fix_checksum`, `fit_add_microcode`, `fit_replace_microcode`,
-  `fit_remove_microcode`; `me_clear` since `211ef042` (G167).
+  `fit_remove_microcode`; `me_clear` since `211ef042` (G167),
+  `me_unlock_descriptor` since `3b70d20e` (G168).
 - [x] **A9 — Byte comparison and search.** `diff`, `compare`, `reveal_diff`,
   `find_bytes` (`MaskedSearch`), `open_part`.
 - [x] **A10 — Help and release.** The help page in en, de and ru with its

@@ -2633,6 +2633,23 @@
 /* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
 "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Несохранённое содержимое файла «%2$@» не найдено. Оно относится к вкладке, которая ещё не открыта снова: %1$@.";
 
+/* The ME Analyzer's Unlock FD (U19); copied word for word from upstream. */
+"Unlock FD" = "Unlock FD";
+"Unlock the flash descriptor?" = "Открыть дескриптор флеш-памяти?";
+"The flash descriptor was not changed" = "Дескриптор флеш-памяти не изменён";
+"Flash Descriptor Unlocked" = "Дескриптор открыт";
+"Open the region access rights in the flash descriptor and turn off EOM on First Boot" = "Открыть права доступа к регионам в дескрипторе и отключить закрытие EOM при первом включении";
+"All flash regions become readable and writable." = "Все регионы флеш-памяти станут доступны для чтения и записи.";
+"EOM on First Boot is turned off in the ME configuration." = "Закрытие EOM при первом включении будет отключено в конфигурации ME.";
+"EOM on First Boot is already off in the ME configuration." = "Закрытие EOM при первом включении в конфигурации ME уже отключено.";
+"The EOM setting was not found in the ME configuration and is not changed." = "Настройка EOM в конфигурации ME не найдена и не изменяется.";
+"The ME region holds a board's data with its own copy of the EOM setting. For a new PCH, use Clear ME as well." = "В ME-регионе есть данные платы со своей копией настройки EOM. Для нового PCH выполните и Clear ME.";
+"Flash descriptor verification is on: the board may not accept a changed descriptor." = "Включена проверка дескриптора: плата может не принять изменённый дескриптор.";
+"The flash descriptor is damaged: its sections are not where they should be." = "Дескриптор флеш-памяти повреждён: его секции находятся не на своих местах.";
+"The file does not begin with a flash descriptor." = "В начале файла нет дескриптора флеш-памяти.";
+"Unlocking is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Для этой прошивки (версия %1$@) открытие дескриптора не поддерживается. Оно доступно для CSME 11–16, 18 и 19.";
+"Access to all flash regions is already open, and the ME configuration does not set EOM on First Boot." = "Доступ ко всем регионам уже открыт, а закрытие EOM при первом включении в конфигурации ME не задано.";
+
 /* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
 "Clear ME" = "Clear ME";
 "Clear the ME region?" = "Очистить ME-регион?";
@@ -2657,7 +2674,10 @@
 "No readable MFS file system was found in the ME region." = "В ME-регионе не найдена читаемая файловая система MFS.";
 "Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Очистка этой прошивки (версия %1$@) не поддерживается. Она доступна для CSME 11–16, 18 и 19.";
 "The version of the ME firmware could not be read." = "Не удалось прочитать версию прошивки ME.";
-"The region is already clean: it holds no data of a board." = "Регион уже чистый: данных платы в нём нет.";
+"The partition table of the ME region is damaged: its entries contradict the region. Use a clean ME region of the same version." = "Таблица разделов ME-региона повреждена: её записи противоречат содержимому региона. Используйте чистый ME-регион той же версии.";
+"The bounds of the ME region are not known: the file has a BIOS and no readable flash descriptor." = "Границы ME-региона неизвестны: в файле есть BIOS, но нет читаемого дескриптора флеш-памяти.";
+"A cleaned region has not been tested on a board with another PCH. Keep the original dump." = "Запуск очищенного региона на плате с другим PCH не проверялся. Сохраните исходный дамп.";
+"The region is already clean: it holds no data of a board." = "Регион уже в заводском состоянии: данных платы в нём нет.";
 "The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Файловая система MFS повреждена: файлы конфигурации не читаются целиком. Используйте чистый ME-регион той же версии.";
 "The OEM settings (file 7, fitc.cfg) are no longer in the file system. Cleaning would lose them. Use a clean ME region of the same version and Flash Image Tool." = "В файловой системе больше нет настроек OEM (файл 7, fitc.cfg), при очистке они были бы потеряны. Используйте чистый ME-регион той же версии и Flash Image Tool.";
 "File 6 (intel.cfg) belongs to another version of the firmware, as it does after an ME update. Use a clean ME region of the same version and Flash Image Tool." = "Файл 6 (intel.cfg) относится к другой версии прошивки, как бывает после обновления ME. Используйте чистый ME-регион той же версии и Flash Image Tool.";

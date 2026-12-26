@@ -7,19 +7,31 @@ import {
   isMeRegionClean,
   isUnproven,
 } from "@/firmware/me/cleaning/meRegionCleaner";
-import { crc16, put16, put32 } from "@/firmware/me/cleaning/mfsBuilder";
+import { buildMfsVolume, crc16, put16, put32 } from "@/firmware/me/cleaning/mfsBuilder";
 import { type CleaningRefusal, CleaningRefused } from "@/firmware/me/cleaning/refusal";
+import { crc16_14 } from "@/firmware/me/crypto/checksum";
+import { sha256 } from "@/firmware/me/crypto/digest";
+import { parseEfs } from "@/firmware/me/fileSystem/efs";
+import { parseMfs } from "@/firmware/me/fileSystem/mfs";
+import { findFptAnchor } from "@/firmware/me/layout/fpt";
 import {
   configurationStreamFiles,
   type MFSConfigRecord,
 } from "@/firmware/me/models/fileSystemFacts";
+import { concat, csme18Volume } from "@/firmware/me/testing/efsVolumes";
 import {
+  EFS,
+  EFS_SIZE,
+  END,
   FLOG,
   factoryRegion,
   file,
   INTEL,
+  IVBP,
+  MFS,
   OEM,
   PSVN,
+  sealUEP,
   UEP,
   usedRegion,
 } from "@/firmware/me/testing/meCleaningRegions";
@@ -262,12 +274,258 @@ describe("Clean ME Region", () => {
     put16(other, UEP + 4, crc16(other.subarray(UEP + 6, UEP + 0x308)));
     expect(refusal(other)).toEqual({ kind: "unknownVariant", major: 13 });
   });
+});
 
-  // CSME 15 and later keep no configuration in the volume, so the empty one is the factory's.
-  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testANewerVolumeIsLeftEmpty
-  it("leaves a newer volume empty", () => {
-    const factory = factoryRegion(15, 4, { files: [] });
-    const used = usedRegion(factory, 15, 4, [file(9, [1, 2, 3])]);
-    expect(same(applied(cleanMeRegion(used, undefined), used), factory)).toBe(true);
+/**
+ * Row `row` of the partition table with other values: 1 is MFS, 2 FLOG, 3 IVBP, 4 PSVN, 5 UEP, 6 EFS.
+ *
+ * @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.patched
+ */
+function patched(
+  region: Uint8Array,
+  row: number,
+  values: { name?: string; offset?: number; size?: number }
+): Uint8Array {
+  const out = region.slice();
+  const entry = (findFptAnchor(region) ?? Number.NaN) + 0x20 * (row + 1);
+  if (values.name !== undefined) out.set(tagBytes(values.name), entry);
+  if (values.offset !== undefined) put32(out, entry + 8, values.offset);
+  if (values.size !== undefined) put32(out, entry + 12, values.size);
+  return out;
+}
+
+const used = (major: number, platform: number) =>
+  usedRegion(factoryRegion(major, platform), major, platform);
+const DAMAGED: CleaningRefusal = { kind: "damagedPartitionTable" };
+
+describe("a damaged partition table", () => {
+  // A larger MFS would lay the new volume over what follows it; one of megabytes would run a chunk's
+  // index past 16 bits.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAnMFSSizeTheVolumeDoesNotDeclareIsRefused
+  it("refuses an MFS size the volume does not declare", () => {
+    const region = concat(used(14, 2), new Uint8Array(0x600000).fill(0xff));
+    for (const size of [0x1a000, 0x40000, 0x600000]) {
+      expect(refusal(patched(region, 1, { size })), size.toString(16)).toEqual(DAMAGED);
+    }
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testTheBuilderRefusesAVolumeItsIndexesCannotAddress
+  it("builds no volume its indexes cannot address", () => {
+    const model = { fileRecordCount: 512, ftblDictionary: 0x0a, ftblPlatform: 2, ftblReserved: 0 };
+    expect(buildMfsVolume(0x600000, model, [file(6, [1])], 14)).toBeUndefined();
+    expect(buildMfsVolume(0x100000, model, [file(6, [1])], 14)).toBeDefined();
+  });
+
+  // @web-only upstream's tests leave this limit without a case of their own
+  it("ends chains that share a cycle once every chunk has been visited", () => {
+    const model = { fileRecordCount: 512, ftblDictionary: 0x0a, ftblPlatform: 2, ftblReserved: 0 };
+    const names = [1, 2, 3, 4, 5].map((index) => file(index, new Uint8Array(200).fill(index)));
+    const volume = buildMfsVolume(0x18000, model, names, 11) ?? new Uint8Array(0);
+    const chunks = 10 * 122;
+    const read = () => parseMfs(volume, 0, volume.length);
+    expect(read()?.fileChainsIntact).toBe(true);
+    // Every file's second chunk goes to the first one's first, and that to its own second.
+    for (let at = 0x12, last = 0, slot = 0; slot < 120; slot++, at += 2) {
+      const value = (volume[at] ?? 0) | ((volume[at + 1] ?? 0) << 8);
+      if ((value & 0xc000) !== 0) break;
+      last = crc16_14(last) ^ value;
+      const chunk = 0x12 + 2 * 121 + 0x42 * slot;
+      for (let place = 0; place < 20; place++) {
+        const entry = 0x0e + 2 * (512 + place);
+        if (Math.floor(entry / 0x40) !== last || place % 4 !== 1) continue;
+        put16(volume, chunk + (entry % 0x40), 512);
+      }
+    }
+    const files = read()?.files ?? [];
+    expect(files.map((one) => one.intact)).toEqual([false, false, false, false, false]);
+    const visited = files.reduce((sum, one) => sum + (one.extents?.length ?? 0), 0);
+    expect(visited).toBeGreaterThan(1000);
+    expect(visited).toBeLessThanOrEqual(chunks);
+  });
+
+  // @web-only the limits one at a time: many chunks, and many file records
+  it("builds no volume past either of the two limits alone", () => {
+    const model = { ftblDictionary: 0x0a, ftblPlatform: 2, ftblReserved: 0 };
+    const built = (pages: number, fileRecordCount: number) =>
+      buildMfsVolume(pages * 0x2000, { ...model, fileRecordCount }, [file(6, [1])], 14);
+    expect(built(574, 512)).toBeUndefined();
+    expect(built(516, 8000)).toBeUndefined();
+    expect(built(516, 512)).toBeDefined();
+  });
+
+  // @web-only guards that another one stands before in upstream's cases
+  it("refuses by the volume's size and by the table, each on its own", () => {
+    // Nothing follows the MFS where it would grow.
+    const alone = patched(patched(used(14, 2), 2, { offset: 0 }), 3, { offset: 0 });
+    expect(refusal(alone)).toBeUndefined();
+    expect(refusal(patched(alone, 1, { size: 0x1a000 }))).toEqual(DAMAGED);
+    expect(refusal(patched(used(12, 0), 2, { offset: 0x40, size: 0x40 }))).toEqual(DAMAGED);
+  });
+
+  // @web-only a digest in the BIOS is not the ME's manifest
+  it("looks for the manifest's digest inside the region alone", () => {
+    const page = new Uint8Array(0x1000).fill(0xff);
+    page.set([0x5a, 0xa5, 0xf0, 0x0f, 3, 0, 4, 0], 0x10);
+    page.set([1, 0, END / 0x1000, 0], 0x48);
+    const updated = usedRegion(factoryRegion(14, 2, { named: null }), 14, 2);
+    expect(refusal(concat(page, updated, sha256(INTEL)))).toEqual({
+      kind: "foreignIntelConfiguration",
+    });
+  });
+
+  // An area over the code, over the table, over another area, or past the end.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAnAreaOverAnythingElseIsRefused
+  it("refuses an area over anything else", () => {
+    const region = used(12, 0);
+    for (const [offset, size] of [
+      [0x2000, 0x1000],
+      [0x1800, 0x1000],
+      [0, 0x1000],
+      [MFS, 0x1000],
+      [IVBP - 0x800, 0x1000],
+      [END - 0x800, 0x1000],
+      [FLOG, 0x10_0000],
+    ] as const) {
+      // At offset 0 the row says that there is no such partition.
+      expect(refusal(patched(region, 2, { offset, size })), offset.toString(16)).toEqual(
+        offset === 0 ? undefined : DAMAGED
+      );
+    }
+  });
+
+  // The marks of CSME 11 lie before PSVN, outside every partition.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testMarksInsideAPartitionAreRefused
+  it("refuses marks inside a partition", () => {
+    expect(refusal(used(11, 0))).toBeUndefined();
+    expect(refusal(patched(used(11, 0), 3, { size: 0x1000 }))).toEqual(DAMAGED);
+  });
+
+  // The table of a CSME 11 build has DLMP reach 0x1000 bytes into MFS.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testTheDLMPOfCSME11IsNotADamagedTable
+  it("does not take the DLMP of CSME 11 for damage", () => {
+    const named = (name: string, size: number, major = 11) =>
+      refusal(patched(used(major, 0), 0, { name, offset: MFS - 0x2000, size }));
+    expect(named("DLMP", 0x3000)).toBeUndefined();
+    expect(named("DLMP", 0x4000)).toEqual(DAMAGED);
+    expect(named("FTPR", 0x3000)).toEqual(DAMAGED);
+    expect(named("DLMP", 0x3000, 12)).toEqual(DAMAGED);
+  });
+
+  // A descriptor names the ME region: an area outside it is the BIOS's.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAnAreaOutsideTheDescriptorsRegionIsRefused
+  it("refuses an area outside the descriptor's region", () => {
+    const page = new Uint8Array(0x1000).fill(0xff);
+    page.set([0x5a, 0xa5, 0xf0, 0x0f, 3, 0, 4, 0], 0x10);
+    page.set([1, 0, END / 0x1000, 0], 0x48);
+    const image = concat(page, used(14, 2), new Uint8Array(0x10000).fill(0x5a));
+    expect(refusal(image)).toBeUndefined();
+    expect(refusal(patched(image, 2, { offset: END + 0x4000 }))).toEqual(DAMAGED);
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testABIOSWithoutADescriptorIsRefused
+  it("refuses a BIOS without a descriptor", () => {
+    const bios = new Uint8Array(0x2000).fill(0xff);
+    bios.set(tagBytes("_FVH"), 0x28);
+    expect(refusal(concat(used(14, 2), bios))).toEqual({ kind: "unknownBounds" });
+  });
+
+  // What cannot be reset is not left behind in silence.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAnAreaThatCannotBeResetIsRefused
+  it("refuses an area that cannot be reset", () => {
+    const region = used(14, 2);
+    const unknown = { kind: "unknownVariant", major: 14 };
+    expect(refusal(patched(region, 5, { size: 0x1000 }))).toEqual(unknown);
+    const untagged = region.slice();
+    untagged[UEP] = 0;
+    expect(refusal(untagged)).toEqual(unknown);
+    const newer = usedRegion(factoryRegion(15, 4, { files: [] }), 15, 4, [file(9, [1])]);
+    expect(refusal(patched(newer, 6, { offset: 0 })), "no EFS").toEqual(DAMAGED);
+    expect(refusal(patched(newer, 6, { size: 0x20_0000 }))).toEqual(DAMAGED);
+    expect(refusal(newer), "an EFS without a volume").toEqual({ kind: "damagedEFS" });
+  });
+});
+
+describe("what makes a region used", () => {
+  // A tool that erased the second half of `UEP` and left the platform's bits.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAPlatformsBitsAloneMakeARegionUsed
+  it("takes a platform's bits alone for use", () => {
+    const factory = factoryRegion(14, 2);
+    const region = factory.slice();
+    region[UEP + 0xc8] = (region[UEP + 0xc8] ?? 0) | 1;
+    sealUEP(region, 0x208);
+    expect(isMeRegionClean(region)).toBe(false);
+    const outcome = cleanMeRegion(region, undefined);
+    expect(outcome.areas).toEqual(["UEP"]);
+    expect(same(applied(outcome, region), factory)).toBe(true);
+  });
+
+  // What cannot be judged is not called clean.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testADamagedEFSAndASealThatDoesNotHoldAreNotClean
+  it("does not call a damaged EFS, or a seal that does not hold, clean", () => {
+    expect(refusal(factoryRegion(15, 4, { files: [] }))).toEqual({ kind: "damagedEFS" });
+    const region = factoryRegion(14, 2);
+    region[UEP + 0xc8] = (region[UEP + 0xc8] ?? 0) | 1;
+    expect(isMeRegionClean(region)).toBe(false);
+    expect(refusal(region)).toEqual({ kind: "unknownVariant", major: 14 });
+  });
+
+  // @web-only a layout of CSME 13 the rule was not read from holds something else at its offsets
+  it("does not take another layout of CSME 13 for use", () => {
+    const region = factoryRegion(13, 1);
+    region[UEP + 0x7c] = 0x13;
+    expect(isMeRegionClean(region)).toBe(true);
+    region[UEP + 0x7c] = 0x03;
+    expect(isMeRegionClean(region)).toBe(false);
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testPSVNAndTheMarksMakeARegionUsed
+  it("takes PSVN and the marks for use", () => {
+    const region = factoryRegion(12, 0);
+    region[PSVN] = 0;
+    expect(isMeRegionClean(region)).toBe(false);
+    const marked = factoryRegion(11, 0);
+    expect(isMeRegionClean(marked)).toBe(true);
+    marked[PSVN - 0x7d] = 0;
+    expect(isMeRegionClean(marked)).toBe(false);
+  });
+});
+
+describe("CSME 15 and later", () => {
+  /**
+   * A region of 18 whose EFS volume has `efs` in it, and a platform's `UEP` bits, `FLOG` and the rest
+   * as well where it `isUsed`.
+   *
+   * @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.region18
+   */
+  const region18 = (efs: Uint8Array, isUsed: boolean) => {
+    const factory = factoryRegion(18, 0x12, { files: [] });
+    const out = isUsed ? usedRegion(factory, 18, 0x12, [file(9, [1, 2, 3])]) : factory;
+    out.fill(0xff, EFS);
+    out.set(efs, EFS);
+    return out;
+  };
+
+  // The volume of 18 loses its files and its history, `UEP` the platform's bits, and the result is
+  // what cleaning takes for a factory's.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAUsed18LosesItsEFSFiles
+  it("takes the files out of the EFS of a used 18", () => {
+    const region = region18(csme18Volume([{ offset: 0x3878, size: 60 }], 9), true);
+    const outcome = cleanMeRegion(region, undefined);
+    expect(outcome.areas).toEqual(["MFS", "FLOG", "IVBP", "PSVN", "UEP", "EFS"]);
+    const clean = applied(outcome, region);
+    expect(isMeRegionClean(clean)).toBe(true);
+    const factory = factoryRegion(18, 0x12, { files: [] });
+    expect(same(clean.subarray(0, EFS), factory.subarray(0, EFS))).toBe(true);
+    expect(find(clean, new Uint8Array(8).fill(0x5a), EFS, clean.length)).toBe(-1);
+    const volume = parseEfs(clean, EFS, EFS_SIZE, 0, 0x0b);
+    expect(volume?.revision).toBe(1);
+    expect(volume?.systemHeaderCRCValid && volume.indexesCRCValid).toBe(true);
+  });
+
+  // An EFS volume that was written again since the factory, beside an empty MFS.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAnEFSOfALaterRevisionMakesARegionUsed
+  it("takes an EFS of a later revision for use", () => {
+    expect(isMeRegionClean(region18(csme18Volume(), false))).toBe(true);
+    expect(isMeRegionClean(region18(csme18Volume([], 2), false))).toBe(false);
   });
 });

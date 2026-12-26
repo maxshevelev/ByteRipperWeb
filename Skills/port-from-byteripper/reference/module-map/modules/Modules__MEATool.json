@@ -48,7 +48,11 @@
       "src/workers/protocol.ts"
     ],
     "Sources/MEAToolUI/MEACleaningAlert.swift": "src/tools/me/MeaCleaningDialog.tsx",
-    "Tests/MEAToolTests/MEACleaningTests.swift": "src/tools/me/meaCleaning.test.ts"
+    "Tests/MEAToolTests/MEACleaningTests.swift": [
+      "src/tools/me/meaCleaning.test.ts",
+      "src/tools/me/meaDescriptorUnlock.test.ts"
+    ],
+    "Sources/MEATool/MEADescriptorUnlock.swift": "src/tools/me/meaDescriptorUnlock.ts"
   },
   "unported": {
     "Modules/MEATool/Sources/MEATool/MEASummary.swift#MEASummaryRow.init": "n/a — an object literal",

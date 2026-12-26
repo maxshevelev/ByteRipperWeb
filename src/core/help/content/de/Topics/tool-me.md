@@ -1,4 +1,4 @@
-@source-sha 5c668182e7278b2062672d48f7f08f2509daf0e33c4a990d2b0affa0ca679005
+@source-sha 532a26261dcd221c807d75eeeb7bb498adca0461fa2831c8844f08237b32b7c7
 # ME Analyzer
 
 > Welche Intel-Management-Engine-Firmware das Image enthält und aus welchen Strukturen sie besteht.
@@ -38,6 +38,14 @@ Die Schaltfläche **Clear ME** in der Registerkartenzeile setzt die ME-Region in
 Bei CSME 11 bis 14 liegen die OEM-Einstellungen im Dateisystem selbst. Fehlen sie dort oder ist nach einem Firmware-Update eine frühere `intel.cfg` in der Region verblieben, bleibt die Region unverändert, und die Meldung nennt, was fehlt: Für einen solchen Dump ist eine saubere ME-Region derselben Version nötig.
 
 ! Das Bereinigen ändert weder die Fuses des PCH noch die Einstellungen für End of Manufacturing oder den Flash-Descriptor. Prüfen Sie vor dem Schreiben des Flash-Chips die Zeile **EOM on First Boot**: Auf einem neuen PCH ist das Schließen von Manufacturing unumkehrbar. Die bereinigten Regionen wurden mit Werksimages verglichen; ein Start auf einer Platine mit anderem PCH wurde nicht erprobt. Bewahren Sie den ursprünglichen Dump auf.
+
+## Flash-Descriptor entsperren
+
+Die Schaltfläche **Unlock FD** neben **Clear ME** öffnet im [[term:flash-descriptor|Flash-Descriptor]] die Zugriffsrechte auf alle Regionen und schaltet in der ME-Konfiguration **EOM on First Boot** aus. Danach schließt der erste Start auf einem neuen PCH Manufacturing nicht. Die Funktion ist für ein vollständiges Image mit CSME 11 bis 16, 18 und 19 verfügbar, das mit einem Descriptor beginnt, und lässt sich in einem Schritt widerrufen.
+
+In einer initialisierten Region enthält das Dateisystem eine eigene Kopie dieser Einstellung, die **Unlock FD** nicht ändert. Führen Sie für einen neuen PCH auch **Clear ME** aus.
+
+! Ein offener Descriptor ist nur für die Reparatur vorgesehen. Stellen Sie nach der Prüfung der Platine die werkseitigen Zugriffsrechte aus dem ursprünglichen Dump wieder her.
 
 ## Was das Werkzeug meldet
 

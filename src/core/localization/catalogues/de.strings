@@ -2634,6 +2634,23 @@
 /* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
 "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Der ungesicherte Inhalt von „%2$@“ fehlt. Er gehört zu dem Tab, der noch nicht wieder geöffnet ist: %1$@.";
 
+/* The ME Analyzer's Unlock FD (U19); copied word for word from upstream. */
+"Unlock FD" = "Unlock FD";
+"Unlock the flash descriptor?" = "Flash-Descriptor entsperren?";
+"The flash descriptor was not changed" = "Der Flash-Descriptor wurde nicht geändert";
+"Flash Descriptor Unlocked" = "Flash-Descriptor entsperrt";
+"Open the region access rights in the flash descriptor and turn off EOM on First Boot" = "Zugriffsrechte auf die Regionen im Flash-Descriptor öffnen und EOM beim ersten Start ausschalten";
+"All flash regions become readable and writable." = "Alle Flash-Regionen werden les- und schreibbar.";
+"EOM on First Boot is turned off in the ME configuration." = "EOM beim ersten Start wird in der ME-Konfiguration ausgeschaltet.";
+"EOM on First Boot is already off in the ME configuration." = "EOM beim ersten Start ist in der ME-Konfiguration bereits ausgeschaltet.";
+"The EOM setting was not found in the ME configuration and is not changed." = "Die EOM-Einstellung wurde in der ME-Konfiguration nicht gefunden und wird nicht geändert.";
+"The ME region holds a board's data with its own copy of the EOM setting. For a new PCH, use Clear ME as well." = "Die ME-Region enthält Daten einer Platine mit einer eigenen Kopie der EOM-Einstellung. Für einen neuen PCH auch Clear ME ausführen.";
+"Flash descriptor verification is on: the board may not accept a changed descriptor." = "Die Prüfung des Flash-Descriptors ist eingeschaltet: Die Platine akzeptiert einen geänderten Descriptor möglicherweise nicht.";
+"The flash descriptor is damaged: its sections are not where they should be." = "Der Flash-Descriptor ist beschädigt: Seine Abschnitte befinden sich nicht an den vorgesehenen Stellen.";
+"The file does not begin with a flash descriptor." = "Die Datei beginnt nicht mit einem Flash-Descriptor.";
+"Unlocking is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Für diese Firmware (Version %1$@) wird das Entsperren nicht unterstützt. Verfügbar ist es für CSME 11 bis 16, 18 und 19.";
+"Access to all flash regions is already open, and the ME configuration does not set EOM on First Boot." = "Der Zugriff auf alle Flash-Regionen ist bereits offen, und die ME-Konfiguration enthält keine Vorgabe für EOM beim ersten Start.";
+
 /* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
 "Clear ME" = "Clear ME";
 "Clear the ME region?" = "ME-Region bereinigen?";
@@ -2658,7 +2675,10 @@
 "No readable MFS file system was found in the ME region." = "In der ME-Region wurde kein lesbares MFS-Dateisystem gefunden.";
 "Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Das Bereinigen dieser Firmware (Version %1$@) wird nicht unterstützt. Es ist für CSME 11 bis 16, 18 und 19 verfügbar.";
 "The version of the ME firmware could not be read." = "Die Version der ME-Firmware ließ sich nicht lesen.";
-"The region is already clean: it holds no data of a board." = "Die Region ist bereits sauber: Sie enthält keine Daten einer Platine.";
+"The partition table of the ME region is damaged: its entries contradict the region. Use a clean ME region of the same version." = "Die Partitionstabelle der ME-Region ist beschädigt: Ihre Einträge widersprechen dem Inhalt der Region. Verwenden Sie eine saubere ME-Region derselben Version.";
+"The bounds of the ME region are not known: the file has a BIOS and no readable flash descriptor." = "Die Grenzen der ME-Region sind nicht bekannt: Die Datei enthält ein BIOS, aber keinen lesbaren Flash-Descriptor.";
+"A cleaned region has not been tested on a board with another PCH. Keep the original dump." = "Eine bereinigte Region wurde nicht auf einer Platine mit anderem PCH erprobt. Bewahren Sie den ursprünglichen Dump auf.";
+"The region is already clean: it holds no data of a board." = "Die Region ist bereits im Werkszustand: Sie enthält keine Daten einer Platine.";
 "The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Das MFS-Dateisystem ist beschädigt: Die Konfigurationsdateien sind nicht vollständig lesbar. Verwenden Sie eine saubere ME-Region derselben Version.";
 "The OEM settings (file 7, fitc.cfg) are no longer in the file system. Cleaning would lose them. Use a clean ME region of the same version and Flash Image Tool." = "Die OEM-Einstellungen (Datei 7, fitc.cfg) sind im Dateisystem nicht mehr vorhanden und gingen beim Bereinigen verloren. Verwenden Sie eine saubere ME-Region derselben Version und Flash Image Tool.";
 "File 6 (intel.cfg) belongs to another version of the firmware, as it does after an ME update. Use a clean ME region of the same version and Flash Image Tool." = "Datei 6 (intel.cfg) gehört zu einer anderen Firmware-Version, wie es nach einem ME-Update vorkommt. Verwenden Sie eine saubere ME-Region derselben Version und Flash Image Tool.";
