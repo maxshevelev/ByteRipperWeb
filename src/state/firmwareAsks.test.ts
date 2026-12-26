@@ -65,9 +65,11 @@ const {
   askFirmwarePart,
   askUefiAgent,
   closeFirmware,
+  editPaneFit,
   expandFirmwareNode,
   expandFirmwareNodeAndWait,
   firmwareStore,
+  fixPaneFitChecksum,
   heldPaneFit,
   noteFirmwareOperations,
   openFirmware,
@@ -77,6 +79,7 @@ const {
   readSpaceBytes,
 } = await import("@/state/firmwareStore");
 const { editingHooks, openInPane, workspaceStore } = await import("@/state/workspaceStore");
+const { contentStamp } = await import("@/state/toolEdits");
 
 const reply = (response: unknown) => {
   for (const listener of listeners) listener({ data: response });
@@ -529,5 +532,105 @@ describe("branches reached for", () => {
     closeFirmware("a");
     await tick();
     expect(closed.done).toBe(true);
+  });
+});
+
+/** What was worked out for one content is written over that content alone. */
+describe("a change to the FIT", () => {
+  const CHANGED = "The file was changed in the meantime. Try again.";
+  const document = () => {
+    const held = workspaceStore.getSnapshot().panes.a?.document;
+    if (held === undefined) throw new Error("the pane did not open");
+    return held;
+  };
+  /** Another file of the same size: its count is from zero, as the last one's was. */
+  const openAnother = () =>
+    openInPane("a", {
+      name: "other.bin",
+      size: 0x100,
+      lastModified: 0,
+      source: new Blob([new Uint8Array(0x100)]),
+    });
+  const fix = { name: "Fix FIT Checksum", writes: [{ offset: 0x20, bytes: Uint8Array.of(0xaa) }] };
+  const byte = async () => (await document().read(0x20, 1))[0];
+
+  const planned = async (meanwhile: () => void) => {
+    const editing = editPaneFit("a", { kind: "remove", index: 1 });
+    await vi.waitFor(() => expect(sent("fitEdit")).toHaveLength(1));
+    reply({
+      kind: "fitEdit",
+      id: sent("fitEdit")[0]?.id,
+      name: "Remove Microcode",
+      writes: fix.writes,
+      problem: undefined,
+      summary: "Removed.",
+      outcomeKind: "removed",
+      landed: undefined,
+    });
+    meanwhile();
+    return editing;
+  };
+
+  it("is written over the file it was planned for", async () => {
+    expect((await planned(() => {})).kind).toBe("removed");
+    expect(await byte()).toBe(0xaa);
+  });
+
+  it("is not written into another file opened meanwhile", async () => {
+    expect((await planned(openAnother)).problem).toBe(
+      "It changed while the update was being worked out. Nothing was written."
+    );
+    expect(await byte()).toBe(0);
+  });
+
+  it("is not written over an edit on its way", async () => {
+    const done = await planned(() => void document().overwrite(1, Uint8Array.of(1)));
+    expect(done.problem).toBe(CHANGED);
+    expect(await byte()).toBe(0);
+  });
+
+  it("is not planned for a row chosen in another file", async () => {
+    const asked = { document: document() };
+    openAnother();
+    const done = await editPaneFit("a", { kind: "remove", index: 1 }, () => false, asked);
+    expect(done.problem).toBe(CHANGED);
+    expect(sent("fitEdit")).toEqual([]);
+  });
+
+  const read = async () => {
+    const report = { rows: [] } as unknown as FITReport;
+    const reading = readPaneFit("a");
+    reply({ kind: "fitReport", id: sent("fitRead").at(-1)?.id, report });
+    await reading;
+    return report;
+  };
+
+  it("puts the checksum right only over the bytes the table was read of", async () => {
+    const first = await read();
+    openAnother();
+    expect(contentStamp("a")?.generation).toBe(0);
+    expect(await fixPaneFitChecksum("a", first, fix)).toBe(CHANGED);
+    expect(await byte()).toBe(0);
+
+    const second = await read();
+    await document().overwrite(0, Uint8Array.of(1));
+    expect(await fixPaneFitChecksum("a", second, fix)).toBe(CHANGED);
+    expect(await byte()).toBe(0);
+
+    expect(await fixPaneFitChecksum("a", await read(), fix)).toBeUndefined();
+    expect(await byte()).toBe(0xaa);
+  });
+
+  it("puts no checksum right from a table read behind an edit", async () => {
+    editingHooks.onContentChange = noteFirmwareOperations;
+    try {
+      await document().overwrite(0, Uint8Array.of(1));
+      // The change waits out its delay: the worker answers of the bytes before it.
+      const behind = await read();
+      expect(await fixPaneFitChecksum("a", behind, fix)).toBe(CHANGED);
+      expect(await byte()).toBe(0);
+    } finally {
+      editingHooks.onContentChange = undefined;
+    }
   });
 });

@@ -227,6 +227,21 @@ test("writes the sums a repair found, as one step", async () => {
   }
 });
 
+// The window's look at the count cannot see an edit on its way to the host: the host compares it.
+test("writes no sum over an edit on its way", async () => {
+  const fixing = fixFirmwareChecksum("a", [0]);
+  await vi.waitFor(() => expect(posted.some((one) => one.kind === "firmwareRepair")).toBe(true));
+  const { id } = posted.find((one) => one.kind === "firmwareRepair") as Posted;
+  const document = workspaceStore.getSnapshot().panes.a?.document;
+  const writes = [{ offset: 0x20, bytes: Uint8Array.of(0xaa) }];
+  for (const answer of answerings) {
+    answer({ data: { kind: "firmwareRepair", id, node: [0], writes } });
+  }
+  void document?.overwrite(0x21, Uint8Array.of(0xcc));
+  expect(await fixing).toBe("The file was changed in the meantime. Try again.");
+  expect(await document?.read(0x20, 2)).toEqual(Uint8Array.of(0, 0xcc));
+});
+
 // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.fixChecksum
 test("puts no checksum right in a file open read-only, and says so", async () => {
   workspaceStore.update((state) => {

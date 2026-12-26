@@ -103,6 +103,16 @@ describe("Copy to Other Pane", () => {
     expect(heard).toEqual([{ pane: "b", edit: { kind: "overwrite", start: 16, end: 24 } }]);
   });
 
+  it("goes into the file it was asked for, not one opened there meanwhile", async () => {
+    comparison(filled(0xaa, 64), filled(0x00, 64));
+    await select("a", 16, 24);
+    const copying = copySelectionToOtherPane("a");
+    open("b", filled(0x11, 64));
+    await copying;
+    expect(await bytes("b")).toEqual([...filled(0x11, 64)]);
+    expect(workspaceStore.getSnapshot().alert).toBeDefined();
+  });
+
   // @upstream ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.testItGoesFromTheActivePaneWhicheverThatIs
   it("goes from whichever pane it is asked of", async () => {
     comparison(filled(0x00, 16), filled(0xbb, 16));

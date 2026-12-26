@@ -122,7 +122,10 @@ export class AgentEditTools {
         `${bytes.length} bytes is more than one write carries (${WRITE_LIMIT}).`
       );
     }
+    // With `expect`, only over the content those bytes were read of: the read is a wait.
+    let over: ContentStamp | undefined;
     if (args.has("expect")) {
+      over = { document: place.document, generation: place.document.contentGeneration };
       const expected = parseHexBytes(args.string("expect"), "expect");
       const size = place.document.size;
       if (offset + expected.length > size) {
@@ -138,7 +141,7 @@ export class AgentEditTools {
     }
     // The undo step is named in the app's own language: the person reads it in their Edit menu.
     const name = LIn("Agent: %1$@", appLanguage(), label);
-    return this.apply({ name, writes: [{ offset, bytes }] }, place);
+    return this.apply({ name, writes: [{ offset, bytes }] }, place, over);
   }
 
   // MARK: - copy_to_other_pane

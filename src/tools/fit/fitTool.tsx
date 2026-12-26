@@ -11,6 +11,7 @@ import {
   editPaneFit,
   ensurePaneFirmware,
   firmwareStore,
+  fixPaneFitChecksum,
   heldPaneFit,
   readPaneFit,
 } from "@/state/firmwareStore";
@@ -25,8 +26,9 @@ import {
 } from "@/state/microcodeCatalogueStore";
 import type { ToolSessionState } from "@/state/parkedToolState";
 import { processorTablesStore, refreshProcessorTables } from "@/state/processorTablesStore";
-import { applyTransaction } from "@/state/toolEdits";
+import type { ContentStamp } from "@/state/toolEdits";
 import { useStore } from "@/state/useStore";
+import { paneState } from "@/state/workspaceStore";
 import { clearZones, publishZones } from "@/state/zoneStore";
 import { fitAgentEdits, fitAgentQueries } from "@/tools/fit/agent/fitAgentModule";
 import { FitProcessorsPopover, ProcessorsInfoMark } from "@/tools/fit/FitProcessorsPopover";
@@ -305,6 +307,17 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
   const [showsMarkings, setShowsMarkings] = useShowsMarkings(FIT_PANEL);
   /** The microcode form, and what it was opened for — or nothing when it is shut. */
   const [form, setForm] = useState<MicrocodeFormMode | undefined>(undefined);
+  /**
+   * The file the form was opened over: a row's number is of that file, and the microcode takes a
+   * while to arrive. The document alone, since the change is planned over the file as it is then.
+   *
+   * @web-only upstream's form is a sheet on the document's window, which no other file can come into
+   */
+  const formFile = useRef<ContentStamp | undefined>(undefined);
+  const noteFormFile = useCallback(() => {
+    const document = paneState(pane)?.document;
+    formFile.current = document === undefined ? undefined : { document };
+  }, [pane]);
   /** What the form's line says about a fetch the panel is making for it. */
   const [formStatus, setFormStatus] = useState<MicrocodeFormStatus | undefined>(undefined);
   /**
@@ -488,10 +501,10 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
    * what was done is said where the work was waited for.
    */
   const runEdit = useCallback(
-    async (edit: FitEdit) => {
+    async (edit: FitEdit, asked?: ContentStamp) => {
       setBusy(true);
       await changeMicrocode(context, { kind: edit.kind }, (cancelled) =>
-        editPaneFit(pane, edit, cancelled)
+        editPaneFit(pane, edit, cancelled, asked)
       );
       setBusy(false);
     },
@@ -508,10 +521,11 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.onAddMicrocode
    */
   const openAdd = useCallback(() => {
+    noteFormFile();
     setFormStatus(undefined);
     setForm({ kind: "add", cpuidsInTheImage: cpuidsOf(display.rows) });
     loadMicrocodeCatalogue();
-  }, [display.rows]);
+  }, [display.rows, noteFormFile]);
 
   /**
    * The row's "Replace Microcode": the same form, named for replacing, its
@@ -523,6 +537,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
    */
   const openReplace = useCallback(
     (index: number) => {
+      noteFormFile();
       const row = display.rows.find((one) => one.index === index && !one.isBackup);
       setFormStatus(undefined);
       setForm({
@@ -534,7 +549,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
       });
       loadMicrocodeCatalogue();
     },
-    [display.rows]
+    [display.rows, noteFormFile]
   );
 
   /** @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.onCancel */
@@ -570,7 +585,10 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
         .then((component) => {
           if (download.current !== controller) return;
           closeForm();
-          void runEdit(editFor(mode, component, L("CPUID %1$@", entry.cpuidText)));
+          void runEdit(
+            editFor(mode, component, L("CPUID %1$@", entry.cpuidText)),
+            formFile.current
+          );
         })
         .catch((error: unknown) => {
           if (download.current !== controller || controller.signal.aborted) return;
@@ -595,7 +613,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
     void context.requestFile(["bin", "mcu", "dat"]).then((file) => {
       if (file === undefined) return;
       closeForm();
-      void runEdit(editFor(mode, file.bytes, file.name));
+      void runEdit(editFor(mode, file.bytes, file.name), formFile.current);
     });
   }, [form, closeForm, runEdit, context]);
 
@@ -631,8 +649,8 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
         }
         case "fixChecksum": {
           const fix = display.checksumFix;
-          if (fix === undefined) return;
-          void applyTransaction(pane, fix).then((problem) => {
+          if (fix === undefined || report === undefined) return;
+          void fixPaneFitChecksum(pane, report, fix).then((problem) => {
             if (problem !== undefined) {
               say(problem, true);
               return;
@@ -658,7 +676,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
           return;
       }
     },
-    [display, context, pane, runEdit, openReplace, say]
+    [display, report, context, pane, runEdit, openReplace, say]
   );
 
   /**

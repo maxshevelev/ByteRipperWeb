@@ -133,6 +133,17 @@ describe("the plan of a cleaning", () => {
     expect(same(await bytesNow(), factory)).toBe(true);
   });
 
+  it("says the plain sentence too when an edit was on its way to the host", async () => {
+    agent.open(used);
+    await readyFirmware("a");
+    const plan = await planned();
+    const typed = paneState("a")?.document.overwrite(0, Uint8Array.of(1));
+    expect(await applyPaneMeCleaning("a", plan)).toBe(
+      "The file was changed in the meantime. Try again."
+    );
+    await typed;
+  });
+
   it("is none when another file was opened while it was worked out", async () => {
     agent.open(used);
     await readyFirmware("a");

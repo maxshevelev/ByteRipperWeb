@@ -90,7 +90,8 @@ export async function applyTransaction(
   return undefined;
 }
 
-const changedMeanwhile = () => L("The file was changed in the meantime. Try again.");
+/** Why nothing was written over content that is no longer the one asked about. @web-only see {@link ContentStamp} */
+export const changedMeanwhile = (): string => L("The file was changed in the meantime. Try again.");
 
 /**
  * Applies a transaction to a document no pane of this window shows — a part's parent shown in

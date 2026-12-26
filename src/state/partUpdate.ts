@@ -318,10 +318,12 @@ async function landUpdate(
     const here = origin.parent;
     const problem =
       here !== undefined
-        ? await applyTransaction(here, transaction)
-        : await applyDocumentTransaction(asked.document, transaction);
+        ? await applyTransaction(here, transaction, asked)
+        : await applyDocumentTransaction(asked.document, transaction, asked.generation);
     if (problem !== undefined) {
       origin.restore(snapshot);
+      // An edit that reached the host first: its news came before the refusal.
+      if (!stillAsAsked(origin, asked)) return { kind: "parentChanged" };
       return { kind: "failed", problem };
     }
     if (here === undefined) {

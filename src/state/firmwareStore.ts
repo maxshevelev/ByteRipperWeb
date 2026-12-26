@@ -16,6 +16,7 @@ import { createStore } from "@/state/store";
 import {
   applyTransaction,
   type ContentStamp,
+  changedMeanwhile,
   contentIsStill,
   contentStamp,
 } from "@/state/toolEdits";
@@ -1336,7 +1337,8 @@ export async function fixFirmwareChecksum(
   // of the body as it was. Upstream reads the pane's bytes where they are; here
   // the change goes through first, as it does before a change to the FIT.
   await settleFirmwareChanges(pane);
-  const generation = contentGenerationOf(pane);
+  const over = contentStamp(pane);
+  if (over?.document !== slot.document) return nothing();
 
   const writes = await new Promise<readonly { offset: number; bytes: Uint8Array }[]>((resolve) => {
     repairWaiters.set(pathKey(path), resolve);
@@ -1348,9 +1350,9 @@ export async function fixFirmwareChecksum(
   });
   if (writes.length === 0) return nothing();
   // An edit made while the sum was worked out leaves it a sum of other bytes.
-  if (generation !== contentGenerationOf(pane) || paneState(pane) !== slot) return nothing();
+  if (!contentIsStill(pane, over)) return nothing();
 
-  const problem = await applyTransaction(pane, { name: L("Fix Checksum"), writes });
+  const problem = await applyTransaction(pane, { name: L("Fix Checksum"), writes }, over);
   if (problem !== undefined) return problem;
   await parsePaneFirmware(pane);
   return undefined;
@@ -1381,6 +1383,7 @@ export function readPaneFit(pane: PaneId): Promise<FITReport | undefined> {
   const current = firmwareFor(pane);
   if (current === undefined || current.status !== "ready") return Promise.resolve(undefined);
   const generation = contentGenerationOf(pane);
+  const over = contentStamp(pane);
   // A change still waiting out its delay has bumped the generation and has not
   // reached the worker: what it answers now is of the bytes before it, and is
   // not kept as a reading of these.
@@ -1389,6 +1392,7 @@ export function readPaneFit(pane: PaneId): Promise<FITReport | undefined> {
     // A second ask supersedes the first, which is then told no table was read.
     fitWaiters.get(pane)?.(undefined);
     fitWaiters.set(pane, (report) => {
+      if (report !== undefined && !behind && over !== undefined) fitReportContent.set(report, over);
       if (report !== undefined && !behind && generation === contentGenerationOf(pane)) {
         fitTableCache.set(pane, { report, generation });
       }
@@ -1419,6 +1423,27 @@ interface CachedFitTable {
 
 /** The last FIT table of each pane. */
 const fitTableCache = new Map<PaneId, CachedFitTable>();
+
+/** The content each table was read of; none for one read of bytes an edit had already left. */
+const fitReportContent = new WeakMap<FITReport, ContentStamp>();
+
+/**
+ * Writes the checksum `report` found wrong — `fix`, worked out from it — as one step to undo, only
+ * over the content that report was read of. Answers why nothing was written, or nothing.
+ *
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.fixChecksum
+ * @upstream-differs the reading comes from a worker, so another file or an edit can be in the pane
+ *   by the time the row is asked to be put right; upstream reads the table where it stands
+ */
+export async function fixPaneFitChecksum(
+  pane: PaneId,
+  report: FITReport,
+  fix: ToolTransaction
+): Promise<string | undefined> {
+  const over = fitReportContent.get(report);
+  if (over === undefined) return changedMeanwhile();
+  return applyTransaction(pane, fix, over);
+}
 
 /**
  * The table the pane holds of its bytes as they are, or nothing — asked when a
@@ -1455,12 +1480,20 @@ function forgetFitTable(pane: PaneId): void {
  *
  * `cancelled` is asked once the plan is in hand and before anything is written:
  * a plan that was abandoned is dropped, and nothing about it is said.
+ *
+ * `asked` is the document the change was chosen for, where choosing took a while — a microcode
+ * downloaded for a row: a row's number means nothing in another file. An edit to the same file
+ * does not stop it: the plan is made over the file as it is.
  */
 export async function editPaneFit(
   pane: PaneId,
   edit: FitEditRequest["edit"],
-  cancelled: () => boolean = () => false
+  cancelled: () => boolean = () => false,
+  asked?: ContentStamp
 ): Promise<FitEditResult> {
+  if (asked !== undefined && !contentIsStill(pane, asked)) {
+    return { problem: changedMeanwhile(), summary: undefined, kind: undefined };
+  }
   const current = firmwareFor(pane);
   if (current === undefined || current.status !== "ready") {
     return { problem: L("That image has not been read yet."), summary: undefined, kind: undefined };
@@ -1473,10 +1506,8 @@ export async function editPaneFit(
     return { problem: planned.problem, summary: undefined, kind: undefined };
   }
 
-  const problem = await applyTransaction(pane, {
-    name: planned.name ?? L("Edit FIT Table"),
-    writes: planned.writes,
-  });
+  const transaction = { name: planned.name ?? L("Edit FIT Table"), writes: planned.writes };
+  const problem = await applyTransaction(pane, transaction, planned.over);
   return problem === undefined
     ? { problem: undefined, summary: planned.summary, kind: planned.outcomeKind }
     : { problem, summary: undefined, kind: undefined };
@@ -1496,7 +1527,7 @@ export async function planPaneFit(
   pane: PaneId,
   edit: FitEditRequest["edit"],
   english = false
-): Promise<FitEditResponse | undefined> {
+): Promise<(FitEditResponse & { readonly over: ContentStamp }) | undefined> {
   // The worker plans against the bytes it was last handed, and a change still
   // waiting out its delay has not been handed over: a plan made now would be of
   // the file as it was — its writes cut to what differs from bytes that are no
@@ -1506,7 +1537,8 @@ export async function planPaneFit(
   // @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.prepareAdd
   // @upstream-differs the tree's reader is a worker's copy of the content, so what is waiting is delivered before the plan is asked for
   await settleFirmwareChanges(pane);
-  const generation = contentGenerationOf(pane);
+  const over = contentStamp(pane);
+  if (over === undefined) return undefined;
   const planned = await new Promise<FitEditResponse | undefined>((resolve) => {
     // A second edit supersedes the first, which is then told it did not happen:
     // the newer one is the one that counts, and its plan is the one applied.
@@ -1517,8 +1549,9 @@ export async function planPaneFit(
   // And an edit made while the plan was being worked out leaves it a plan of
   // other bytes: it is refused whole rather than written over them.
   if (planned !== undefined && planned.problem === undefined) {
-    if (generation !== contentGenerationOf(pane)) {
+    if (!contentIsStill(pane, over)) {
       return {
+        over,
         kind: "fitEdit",
         id: planned.id,
         name: undefined,
@@ -1532,7 +1565,7 @@ export async function planPaneFit(
       };
     }
   }
-  return planned;
+  return planned === undefined ? undefined : { ...planned, over };
 }
 
 /**
@@ -2063,12 +2096,12 @@ export async function applyPaneMeCleaning(
   pane: PaneId,
   plan: MeCleaningPlan
 ): Promise<string | undefined> {
-  if (!contentIsStill(pane, plan.over)) {
-    return L("The file was changed in the meantime. Try again.");
-  }
+  if (!contentIsStill(pane, plan.over)) return changedMeanwhile();
   const transaction = { name: L("Clear ME"), writes: plan.writes };
   const problem = await applyTransaction(pane, transaction, plan.over);
-  return problem === undefined ? undefined : L("Could not write: %1$@", problem);
+  // The count can change on the way to the host: the plain sentence then too.
+  if (problem === undefined || problem === changedMeanwhile()) return problem;
+  return L("Could not write: %1$@", problem);
 }
 
 /**

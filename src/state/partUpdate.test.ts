@@ -51,6 +51,8 @@ class GatedCopy extends CopyPartCodec {
   });
   /** How many encodes have been asked for. */
   asked = 0;
+  /** Whether one has been worked out. */
+  done = false;
 
   release(): void {
     this.open();
@@ -59,7 +61,9 @@ class GatedCopy extends CopyPartCodec {
   override async encode(part: Uint8Array, parent: PartParent): Promise<PartUpdate> {
     this.asked += 1;
     await this.gate;
-    return super.encode(part, parent);
+    const update = await super.encode(part, parent);
+    this.done = true;
+    return update;
   }
 }
 
@@ -174,6 +178,36 @@ describe("a parent that changes while the update is worked out", () => {
     expect((await updateInParentQuietly(part, false)).kind).toBe("updated");
     expect(await parentBytes(0x10, 0x12)).toEqual([0xaa, 0xbb]);
   });
+
+  // The last look is this window's, and an edit on its way to the host is not in its count yet:
+  // the host compares it. The same where another window shows the parent.
+  it.each([true, false])(
+    "is not written over by an edit on its way (shown here: %s)",
+    async (here) => {
+      const codec = new GatedCopy();
+      codec.release();
+      const part = await editedPart(codec);
+      const parent = paneState("a")?.document;
+      if (parent === undefined) throw new Error("pane A should be open");
+      const origin = paneState(part)?.origin;
+      // Shown in another window alone: no pane of this one has it, and its session goes on.
+      if (!here && origin !== undefined)
+        Object.defineProperty(origin, "parent", { value: undefined });
+      const read = parent.read.bind(parent);
+      let typed: Promise<void> | undefined;
+      parent.read = async (at, length) => {
+        const bytes = await read(at, length);
+        // Once the update is worked out: the read of the source, right before the write.
+        if (codec.asked === 1 && codec.done) typed ??= parent.overwrite(0x30, Uint8Array.of(0x99));
+        return bytes;
+      };
+      expect((await updateInParentQuietly(part, false)).kind).toBe("parentChanged");
+      expect(typed).toBeDefined();
+      await typed;
+      expect([...(await read(0x10, 2))]).toEqual([0x10, 0x11]);
+      expect([...(await read(0x30, 1))]).toEqual([0x99]);
+    }
+  );
 });
 
 describe("a dialog in the way", () => {

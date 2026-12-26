@@ -12,7 +12,6 @@ import { ecFirmwareOf } from "@/firmware/ecImage/ecFirmware";
 import { LenovoDMIBlockCodec } from "@/firmware/lenovoDmi/lenovoDmiValue";
 import { LENVBlock } from "@/firmware/lenovoDmi/lenvBlock";
 import { unpackedOverrides } from "@/firmware/uefi/appleOverrides";
-import type { BIOSGuardUpdate } from "@/firmware/uefi/biosGuardUpdate";
 import { IMAGE_LAYOUT } from "@/firmware/uefi/rootLayout";
 import type { TopSwapCopy } from "@/firmware/uefi/topSwap";
 import { writePlainText } from "@/platform/clipboard/richClipboard";
@@ -43,7 +42,6 @@ import { useLargeDetailOf, useLargeDetailReturningTo } from "@/state/largeDetail
 import { showItemWishes, takeOpensTopLevelRows, takeShowItemAt } from "@/state/opensTopLevelRows";
 import type { ToolSessionState } from "@/state/parkedToolState";
 import { setDumpActions } from "@/state/toolDumpActions";
-import { applyTransaction } from "@/state/toolEdits";
 import { registerUefiPanelLink } from "@/state/uefiPanelLinks";
 import { UEFIPartCodec } from "@/state/uefiPartCodec";
 import {
@@ -146,11 +144,10 @@ import { moduleFileMarks, uefiLegendMarks, uefiTreeMarks } from "@/tools/uefi/ue
 import { countsAsNewSearch, type UEFITreeQuery } from "@/tools/uefi/uefiTreeSearch";
 import {
   compareFile,
-  type UEFIUpdateComparison,
   problemMessage as updateProblemMessage,
-  updateTransaction,
   updateZones,
 } from "@/tools/uefi/uefiUpdateComparison";
+import { type ComparedUpdate, readForUpdate, writeUpdate } from "@/tools/uefi/uefiUpdateWriting";
 import { topSwapCopyOf, wireNodeName } from "@/tools/uefi/uefiWireName";
 import { fileRangeOfPath, useContentSearch } from "@/tools/uefi/useContentSearch";
 import { useTreeSearch } from "@/tools/uefi/useTreeSearch";
@@ -1378,12 +1375,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.updateSheet
    */
   const [comparing, setComparing] = useState<
-    | {
-        readonly comparison: UEFIUpdateComparison;
-        readonly update: BIOSGuardUpdate;
-        readonly fileName: string;
-      }
-    | undefined
+    (ComparedUpdate & { readonly fileName: string }) | undefined
   >(undefined);
 
   /**
@@ -1400,23 +1392,28 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       if (!isBIOSRegion(node)) return;
       const refuse = (message: string) =>
         context.reportResult(L("Could not compare with the update file"), message, true);
+      const asked = paneState(context.pane)?.document;
       // Any file: vendors name these after the BIOS version, not the kind.
       const file = await context.requestFile([]);
       if (file === undefined) return;
       const start = node.header[0];
       const end = Math.max(node.header[1], node.body[1], node.tail[1]);
-      const document = paneState(context.pane)?.document;
-      const dump = document === undefined ? undefined : await document.read(start, end - start);
-      if (dump === undefined || dump.length !== end - start) {
-        refuse(L("Could not read the file."));
+      const read = await readForUpdate(context.pane, asked, start, end);
+      if (typeof read === "string") {
+        refuse(read);
         return;
       }
-      const result = compareFile(file.bytes, dump, start);
+      const result = compareFile(file.bytes, read.dump, start);
       if (!result.ok) {
         refuse(updateProblemMessage(result.problem));
         return;
       }
-      setComparing({ comparison: result.comparison, update: result.update, fileName: file.name });
+      setComparing({
+        comparison: result.comparison,
+        update: result.update,
+        fileName: file.name,
+        over: read.over,
+      });
       publishZones(context.pane, updateZones(result.comparison, undefined));
     },
     [context]
@@ -1463,13 +1460,9 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       const open = comparing;
       closeUpdate();
       if (open === undefined) return;
-      const transaction = updateTransaction(open.comparison, chosen, open.update);
-      if (transaction === undefined) return;
-      // The bytes that differed, as the dialog counted them — not the length of the writes,
-      // which take a short gap between two differences along.
-      let bytes = 0;
-      for (const index of chosen) bytes += open.comparison.rows[index]?.differingBytes ?? 0;
-      const problem = await applyTransaction(context.pane, transaction);
+      const written = await writeUpdate(context.pane, open, chosen);
+      if (written === undefined) return;
+      const { bytes, problem } = written;
       if (problem === undefined) {
         context.reportResult(
           L("Written from the update file"),

@@ -91,7 +91,9 @@ export async function copySelectionToOtherPane(source: PaneId): Promise<void> {
   let problem: string | undefined;
   try {
     const bytes = await from.document.read(start, end - start);
-    problem = await applyTransaction(target, { name, writes: [{ offset: start, bytes }] });
+    // Into the file it was asked for: another may have been opened there while the bytes were read.
+    const over = { document: into.document };
+    problem = await applyTransaction(target, { name, writes: [{ offset: start, bytes }] }, over);
   } catch (error) {
     problem = error instanceof Error ? error.message : String(error);
   }
