@@ -395,6 +395,20 @@ describe("a window whose restore is running", () => {
       expect(heard.at(-1)).toMatchObject({ restoring: true });
       over();
       await vi.waitFor(() => expect(heard.at(-1)).not.toHaveProperty("restoring"));
+      // A second restore once the window has said itself — the server tab's panels coming back
+      // beside a workspace's: said at once, and over only when both are.
+      let first = () => {};
+      let second = () => {};
+      const before = heard.length;
+      restoringHere(new Promise<void>((resolve) => (first = resolve)));
+      expect(heard.length, "said at once").toBe(before + 1);
+      expect(heard.at(-1)).toMatchObject({ restoring: true });
+      restoringHere(new Promise<void>((resolve) => (second = resolve)));
+      first();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(heard.at(-1)).toMatchObject({ restoring: true });
+      second();
+      await vi.waitFor(() => expect(heard.at(-1)).not.toHaveProperty("restoring"));
     } finally {
       delete host.byteripperDesktop;
       if (!hadWindow) delete host.window;

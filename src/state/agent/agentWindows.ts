@@ -83,8 +83,8 @@ function open(receive: (message: Message) => void): boolean {
 const running = new Map<number, CancelSource>();
 let focusedAt = 0;
 let lastRunner = "";
-/** Whether this window's restore is running (`restoringHere`). */
-let restoring = false;
+/** How many of this window's restores are running (`restoringHere`). */
+let restores = 0;
 
 /**
  * This window's restore of its workspace, from its start: until it settles, the service holds a
@@ -96,11 +96,13 @@ let restoring = false;
  *   the one turn of its main thread the endpoint's calls wait behind
  */
 export function restoringHere(done: Promise<void>): void {
-  restoring = true;
+  restores += 1;
+  // Said at once by a window that has said itself already.
+  if (lastRunner !== "") sendRunner(false);
   void done
     .catch(() => undefined)
     .then(() => {
-      restoring = false;
+      restores -= 1;
       if (lastRunner !== "") sendRunner(false);
     });
 }
@@ -121,7 +123,7 @@ function sendRunner(always: boolean): void {
     ids: places.map((place) => place.id),
     focusedAt,
     holdsReader: holdsReader(),
-    ...(restoring ? { restoring: true } : {}),
+    ...(restores > 0 ? { restoring: true } : {}),
     documents: places.map(describe),
   };
   const text = JSON.stringify(runner);
@@ -134,7 +136,7 @@ function sendRunner(always: boolean): void {
     ids: runner.ids,
     focusedAt,
     holdsReader: runner.holdsReader,
-    ...(restoring ? { restoring: true } : {}),
+    ...(restores > 0 ? { restoring: true } : {}),
   });
 }
 

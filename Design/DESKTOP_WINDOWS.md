@@ -230,6 +230,10 @@ the module map moved.
     windows' files; a call naming a document already open does not wait, and
     past `WINDOW_ARRIVAL_MS` a call is answered with what there is. A restore
     waiting for a person's click is over for this.
+    The Analysis Server's tab says so too while its Code panels come back
+    (`startAnalysisServerWindow`): their first reading, which begins once the
+    shell has said how the server stands; a panel left waiting for the server
+    is over for this.
 
 Then persistent undo (P3–P8 of the port window) lands on top of D2's writer,
 and a moved pane carries its history.

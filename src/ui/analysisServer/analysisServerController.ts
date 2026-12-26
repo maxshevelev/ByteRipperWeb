@@ -5,6 +5,7 @@ import { L } from "@/core/localization/localization";
 import type { CatalogPanelState } from "@/core/workspace/workspace";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { desktopOwnWindows, ownWindowKind, windowLaunch } from "@/platform/desktop/desktopWindows";
+import { restoringHere } from "@/state/agent/agentWindows";
 import {
   SessionPanels,
   type SessionPanelsDependencies,
@@ -799,7 +800,12 @@ export function startAnalysisServerWindow(): () => void {
       | undefined;
     const kept = shown?.codePanels ?? [];
     toldPanels = JSON.stringify(kept);
-    analysisServerController().session.restorePanels(kept);
+    const { session } = analysisServerController();
+    session.restorePanels(kept);
+    // An agent's call waits for the panels coming back (`Runner.restoring`) — once the shell has
+    // said how the server stands, their first reading through. One left waiting for the server
+    // is over for this: no call is held for a server that does not answer.
+    restoringHere(session.panelsReading ?? Promise.resolve());
   }
   const timer = setInterval(() => {
     void recordServerPanels().catch(() => undefined);
