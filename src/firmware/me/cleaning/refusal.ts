@@ -7,6 +7,13 @@ export type CleaningRefusal =
   | {
       readonly kind:
         | /** No partition table with a readable MFS volume. */ "noFileSystem"
+        /**
+         * The table contradicts the region: an area to be written lies outside the ME region or over
+         * another one, is missing, or the MFS volume declares another size.
+         */
+        | "damagedPartitionTable"
+        /** The bytes hold a BIOS and no descriptor that says where the ME region ends. */
+        | "unknownBounds"
         | /** The region holds no state of a platform: nothing to clean. */ "alreadyClean"
         | /** A file to be carried over cannot be read whole. */ "damagedFileSystem"
         | /** The OEM settings, file 7, are gone from the volume (§6). */ "noOEMConfiguration"

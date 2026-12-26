@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "7f25ae063c0184d26b9b775fc1a8529dbe0cba2b",
-  "baselineNote": "A restore shows its progress in one window over the app: the steps, the document, a bar; it goes by itself, and the warning follows. A silent analysis server is asked once per restore. Open Recent from a tab with no dump opens a new tab (2026-12-26)"
+  "baseCommit": "3b70d20e4a186dec31abe78ef3173bbe66c48ee8",
+  "baselineNote": "Unlock FD: the ME Analyzer opens the flash descriptor's access rights and takes EOM on First Boot out of the ME configuration, for CSME 11-16, 18 and 19; me_unlock_descriptor for agents. Clear ME refuses a damaged partition table, unknown bounds and areas it cannot reset, changes nothing outside its areas, and no longer calls a region with traces of a board clean (2026-12-26)"
 }

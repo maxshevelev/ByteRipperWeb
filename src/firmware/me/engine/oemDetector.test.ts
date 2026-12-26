@@ -27,6 +27,7 @@ const partition = (name: string, offset: number, size: number): FPTPartition => 
   size,
   flags: 0,
   empty: false,
+  isPlaced: true,
 });
 
 const boot = (entries: BootPartition["entries"]): BootPartition => ({

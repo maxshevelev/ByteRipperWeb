@@ -45,8 +45,9 @@ export const ManufacturingFileID = {
    */
   eomConfig: 0x1001_ee00,
   /**
-   * `/home/mca/eom` — 1 byte, the board's own record that Manufacturing has been
-   * closed. Read only to tell that the file system was read at all.
+   * `/home/mca/eom` — 1 byte. In the build's configuration the order to close Manufacturing on the
+   * first boot (`EOMSetting`). In the live file system the board's own record that it has been
+   * closed: read only to tell that the file system was read, no part of the verdict.
    *
    * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/Manufacturing.swift#ManufacturingDecoder.FileID.eom
    */
@@ -73,6 +74,13 @@ export interface ManufacturingInputs {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/Manufacturing.swift#ManufacturingDecoder.Inputs.imageEOMConfig
    */
   readonly imageEOMConfig?: number | undefined;
+  /**
+   * The same order on CSME 11 to 14, whose build writes it as the one byte of `/home/mca/eom` in file
+   * 7 of the volume.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/Manufacturing.swift#ManufacturingDecoder.Inputs.imageEOM
+   */
+  readonly imageEOM?: boolean | undefined;
   /** The live `/home/mca/eom_config` record of the MFS volume. @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/Manufacturing.swift#ManufacturingDecoder.Inputs.liveEOMConfig */
   readonly liveEOMConfig?: number | undefined;
   /** Whether the descriptor's BIOS master is open; `undefined` with no descriptor. @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/Manufacturing.swift#ManufacturingDecoder.Inputs.descriptorOpen */
@@ -105,18 +113,14 @@ export function decideManufacturing(inputs: ManufacturingInputs): {
   readonly basis: ManufacturingBasis;
 } {
   // The flag: the image's own record first (the page the platform applies at End of
-  // Manufacturing), the live one as the fallback for a region handed over without its
-  // OEM Configuration.
-  const flagWord = inputs.imageEOMConfig ?? inputs.liveEOMConfig;
+  // Manufacturing), in either form, the live one as the fallback for a region handed over
+  // without its OEM Configuration. The word is the one of the page the flag is from.
+  const isImages = inputs.imageEOMConfig !== undefined || inputs.imageEOM !== undefined;
+  const flagWord = isImages ? inputs.imageEOMConfig : inputs.liveEOMConfig;
   const basis: ManufacturingBasis = {
-    flag: flagWord === undefined ? undefined : (flagWord & 1) !== 0,
+    flag: flagWord === undefined ? inputs.imageEOM : (flagWord & 1) !== 0,
     flexible: flagWord === undefined ? undefined : (flagWord >> 1) & 0x3,
-    page:
-      flagWord === undefined
-        ? undefined
-        : inputs.imageEOMConfig !== undefined
-          ? "imageConfiguration"
-          : "liveMFS",
+    page: isImages ? "imageConfiguration" : flagWord === undefined ? undefined : "liveMFS",
     descriptorOpen: inputs.descriptorOpen,
     liveFilesResolved: inputs.liveFilesResolved,
   };

@@ -1,6 +1,6 @@
 import { u32 } from "@/firmware/me/bytes";
 import { crc16, put16, put32 } from "@/firmware/me/cleaning/mfsBuilder";
-import { refused } from "@/firmware/me/cleaning/refusal";
+import { CleaningRefused, refused } from "@/firmware/me/cleaning/refusal";
 import { crc32FromZero } from "@/firmware/me/crypto/checksum";
 import type { FileTable } from "@/firmware/me/data/fileTable";
 import {
@@ -179,7 +179,7 @@ function placesOf(
       const written = mfitWrittenFiles(table, area);
       return written === undefined ? [] : [{ table, count: written.length }];
     });
-    if (fitting.length === 0) throw refused("noFileTable");
+    if (fitting.length === 0) throw new CleaningRefused({ kind: "unknownVariant", major });
     const most = Math.max(...fitting.map((one) => one.count));
     return new Set(
       fitting

@@ -22,6 +22,23 @@ const CHUNKS_PER_DATA_PAGE = 122;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MFSBuilder.swift#MFSBuilder.chunksPerSystemPage */
 const CHUNKS_PER_SYSTEM_PAGE = 120;
 
+/**
+ * The size a volume in a partition of `size` bytes declares in its header.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MFSBuilder.swift#MFSBuilder.volumeSize
+ */
+export function mfsVolumeSize(size: number, records: number): number {
+  const pages = Math.floor(size / MFS_PAGE_SIZE);
+  const dataChunks = Math.max(0, pages - Math.floor(pages / 12) - 1) * CHUNKS_PER_DATA_PAGE;
+  return (systemChunksFor(records, dataChunks) + dataChunks) * CHUNK_RAW_SIZE;
+}
+
+/** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MFSBuilder.swift#MFSBuilder.systemChunks */
+const systemChunksFor = (records: number, dataChunks: number): number =>
+  Math.floor(
+    (MFS_VOLUME_HEADER_SIZE + 2 * (records + dataChunks) + CHUNK_RAW_SIZE - 1) / CHUNK_RAW_SIZE
+  );
+
 /** A file to be written into the volume. */
 export interface MFSBuiltFile {
   readonly index: number;
@@ -53,9 +70,16 @@ export function buildMfsVolume(
   const records = model.fileRecordCount;
   if (systemPages < 1 || dataPages <= files.length) return undefined;
   const dataChunks = dataPages * CHUNKS_PER_DATA_PAGE;
-  const systemChunks = Math.floor(
-    (MFS_VOLUME_HEADER_SIZE + 2 * (records + dataChunks) + chunk - 1) / chunk
-  );
+  const systemChunks = systemChunksFor(records, dataChunks);
+  // The format's own limits: a chunk's index is 16 bits, 14 in the log, and so is an entry of the
+  // allocation table.
+  if (
+    systemChunks > 0x3fff ||
+    systemChunks + dataChunks > 0xffff ||
+    records + dataChunks >= 0xfffe
+  ) {
+    return undefined;
+  }
 
   const area = new Uint8Array(systemChunks * chunk);
   put32(area, 0, MFS_VOLUME_TAG);

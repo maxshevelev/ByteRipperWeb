@@ -2,6 +2,11 @@
 
 import { installCatalogue, L } from "@/core/localization/localization";
 import { ImageReader } from "@/firmware/imageReader";
+import {
+  DESCRIPTOR_LENGTH,
+  UnlockRefused,
+  unlockDescriptor,
+} from "@/firmware/me/cleaning/descriptorUnlocker";
 import { cleanMeRegion, isMeRegionClean } from "@/firmware/me/cleaning/meRegionCleaner";
 import { CleaningRefused } from "@/firmware/me/cleaning/refusal";
 import { FileTable } from "@/firmware/me/data/fileTable";
@@ -242,6 +247,38 @@ function answer(request: MeWorkerRequest): void {
       const region = meRegionBytes();
       const isClean = region !== undefined && isMeRegionClean(region.bytes);
       post({ kind: "meIsClean", id: request.id, isClean });
+      return;
+    }
+
+    // The descriptor's writes are at offsets of the file as they are; the region's are moved to
+    // where the region begins.
+    case "meUnlock": {
+      const region = meRegionBytes();
+      const end = Math.min(DESCRIPTOR_LENGTH, reader?.count ?? 0);
+      const descriptor = reader?.bytes({ start: 0, end });
+      if (region === undefined || descriptor === undefined) {
+        post({ kind: "meUnlock", id: request.id, problem: L("That image could not be read.") });
+        return;
+      }
+      try {
+        const { opensRights, eom, isInitialized, descriptorWrites, regionWrites } =
+          unlockDescriptor(descriptor, region.bytes);
+        const writes = [
+          ...descriptorWrites,
+          ...regionWrites.map(({ offset, bytes }) => ({
+            offset: region.regionOffset + offset,
+            bytes,
+          })),
+        ];
+        const outcome = { opensRights, eom, isInitialized, writes };
+        post({ kind: "meUnlock", id: request.id, outcome });
+      } catch (error) {
+        post(
+          error instanceof UnlockRefused
+            ? { kind: "meUnlock", id: request.id, refusal: error.refusal }
+            : { kind: "meUnlock", id: request.id, problem: String(error) }
+        );
+      }
       return;
     }
 

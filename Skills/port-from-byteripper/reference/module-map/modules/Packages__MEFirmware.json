@@ -71,7 +71,10 @@
     "Packages/MEFirmware/Tests/MEFirmwareTests/ChecksumTests.swift": "src/firmware/me/crypto/checksum.test.ts",
     "Packages/MEFirmware/Tests/MEFirmwareTests/CPDTests.swift": "src/firmware/me/partition/cpd.test.ts",
     "Packages/MEFirmware/Tests/MEFirmwareTests/CSEPlatformTests.swift": "src/firmware/me/identify/csePlatform.test.ts",
-    "Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift": "src/firmware/me/fileSystem/efs.test.ts",
+    "Packages/MEFirmware/Tests/MEFirmwareTests/EFSTests.swift": [
+      "src/firmware/me/fileSystem/efs.test.ts",
+      "src/firmware/me/testing/efsVolumes.ts"
+    ],
     "Packages/MEFirmware/Tests/MEFirmwareTests/ExtensionTests.swift": "src/firmware/me/partition/extensions.test.ts",
     "Packages/MEFirmware/Tests/MEFirmwareTests/FirmwareAnalysisTests.swift": [
       "src/firmware/me/engine/analyzer.test.ts",
@@ -173,7 +176,10 @@
       "src/firmware/me/cleaning/meRegionCleaner.test.ts",
       "src/firmware/me/testing/meCleaningRegions.ts"
     ],
-    "Sources/MEFirmware/Cleaning/SensorConfiguration.swift": "src/firmware/me/cleaning/sensorConfiguration.ts"
+    "Sources/MEFirmware/Cleaning/SensorConfiguration.swift": "src/firmware/me/cleaning/sensorConfiguration.ts",
+    "Sources/MEFirmware/Cleaning/DescriptorUnlocker.swift": "src/firmware/me/cleaning/descriptorUnlocker.ts",
+    "Sources/MEFirmware/FileSystem/EOMSetting.swift": "src/firmware/me/fileSystem/eomSetting.ts",
+    "Tests/MEFirmwareTests/DescriptorUnlockerTests.swift": "src/firmware/me/cleaning/descriptorUnlocker.test.ts"
   },
   "unported": {
     "Packages/MEFirmware/Sources/MEFirmware/Crypto/RSA.swift#BigInt.trim": "n/a — JavaScript's bigint carries the limb arithmetic (see powerMod)",
@@ -307,6 +313,7 @@
     "Packages/MEFirmware/Sources/MEFirmware/Configuration/SphyNvarMap.swift#SphyNvarMap.Field.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
     "Packages/MEFirmware/Sources/MEFirmware/Configuration/SphyNvarMap.swift#SphyNvarMap.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
     "Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Outcome.init": "n/a — an object literal",
-    "Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.pageSize": "n/a — the parser's MFS_PAGE_SIZE is used"
+    "Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.pageSize": "n/a — the parser's MFS_PAGE_SIZE is used",
+    "Packages/MEFirmware/Sources/MEFirmware/Cleaning/DescriptorUnlocker.swift#DescriptorUnlocker.Outcome.init": "n/a — an object literal"
   }
 }

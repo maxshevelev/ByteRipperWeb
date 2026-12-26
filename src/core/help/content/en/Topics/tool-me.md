@@ -5,6 +5,7 @@
 @covers panel.me
 @covers panel.me.open
 @covers panel.me.clean
+@covers panel.me.unlock
 @covers panel.me.configuration
 
 **Tools ▸ ME Analyzer** analyses the [[term:me-region|ME region]] of the file in its pane and reports the result on three tabs.
@@ -42,6 +43,14 @@ Selecting a row scrolls the dump to those bytes and outlines them. A file of the
 On CSME 11 to 14 the OEM settings are in the file system itself. Where they are no longer there, or the firmware has been updated and an earlier `intel.cfg` is left in the region, the region is not changed, and the message says what is missing: such a dump needs a clean ME region of the same version.
 
 ! Cleaning does not change the fuses of the PCH, the settings for End of Manufacturing or the flash descriptor. Check **EOM on First Boot** before programming the chip: on a new PCH, closing Manufacturing cannot be undone. The cleaned regions were compared with factory images; a boot on a board with another PCH has not been tested. Keep the original dump.
+
+## Unlocking the flash descriptor
+
+**Unlock FD**, beside **Clear ME**, opens the access rights to all regions in the [[term:flash-descriptor|flash descriptor]] and turns off **EOM on First Boot** in the ME configuration. With both done, the first boot on a new PCH does not close Manufacturing. It is available for a whole image of CSME 11 to 16, 18 and 19 that begins with a descriptor, and it can be undone in one step.
+
+On an initialized region the file system holds a copy of the setting that this does not change: for a new PCH, use **Clear ME** as well.
+
+! An open descriptor is a state for repair. When the board has been checked, restore the factory rights from the original dump.
 
 ## What the tool reports
 

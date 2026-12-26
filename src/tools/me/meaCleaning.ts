@@ -103,6 +103,11 @@ export function cleaningConfirmation(
       break;
   }
   lines.push(warning(L("The fTPM keys are lost: BitLocker will ask for its recovery key.")));
+  lines.push(
+    warning(
+      L("A cleaned region has not been tested on a board with another PCH. Keep the original dump.")
+    )
+  );
   if (isUnproven(outcome)) {
     lines.push(warning(L("CSME %1$@: not compared with a factory image.", String(outcome.major))));
   }
@@ -118,6 +123,14 @@ export function cleaningExplanation(refusal: CleaningRefusal): string {
   switch (refusal.kind) {
     case "noFileSystem":
       return L("No readable MFS file system was found in the ME region.");
+    case "damagedPartitionTable":
+      return L(
+        "The partition table of the ME region is damaged: its entries contradict the region. Use a clean ME region of the same version."
+      );
+    case "unknownBounds":
+      return L(
+        "The bounds of the ME region are not known: the file has a BIOS and no readable flash descriptor."
+      );
     case "unsupported":
       return refusal.major === undefined
         ? L("The version of the ME firmware could not be read.")

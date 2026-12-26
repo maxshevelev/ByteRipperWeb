@@ -39,6 +39,20 @@ export function EraserShapes() {
   );
 }
 
+/**
+ * `lock.open`: what Unlock FD's confirmation wears.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.unlockGlyph
+ */
+export function OpenLockShapes() {
+  return (
+    <>
+      <rect x="1.8" y="7.2" width="8.8" height="7" rx="1.3" />
+      <path d="M8.2 7.2V4.6a2.8 2.8 0 0 1 5.6 0v1.5" />
+    </>
+  );
+}
+
 /** `camera`. */
 export function CameraShapes() {
   return (

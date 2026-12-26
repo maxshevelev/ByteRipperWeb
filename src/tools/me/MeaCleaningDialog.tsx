@@ -1,11 +1,11 @@
-import { L } from "@/core/localization/localization";
+import { L, localized } from "@/core/localization/localization";
 import { type CleaningLine, type CleaningStep, cleaningStepTitle } from "@/tools/me/meaCleaning";
 import { SeverityIcon } from "@/ui/dialogs/AlertDialog";
 import { Dialog } from "@/ui/dialogs/Dialog";
 import { TintedSymbol } from "@/ui/theme/TintedSymbol";
 
 /**
- * What the dialog of Clear ME is showing: a step running, the question, or why not.
+ * What the dialog is showing: a step running, the question, or why not.
  *
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.isWorking
  */
@@ -14,11 +14,40 @@ export type CleaningDialogState =
   | { readonly kind: "asking"; readonly lines: readonly CleaningLine[] }
   | { readonly kind: "refused"; readonly reason: string };
 
+/** @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.Words */
+export interface CleaningWords {
+  /** @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.Words.action */
+  readonly action: string;
+  /** @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.Words.question */
+  readonly question: string;
+  /** @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.Words.refusal */
+  readonly refusal: string;
+}
+
+/** @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.Words.clean */
+export const cleanWords = localized(
+  (): CleaningWords => ({
+    action: L("Clear ME"),
+    question: L("Clear the ME region?"),
+    refusal: L("The ME region was not changed"),
+  })
+);
+
+/** @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.Words.unlock */
+export const unlockWords = localized(
+  (): CleaningWords => ({
+    action: L("Unlock FD"),
+    question: L("Unlock the flash descriptor?"),
+    refusal: L("The flash descriptor was not changed"),
+  })
+);
+
 /**
- * The one dialog of Clear ME: the steps while the changes are worked out, then the question in the
- * same place, or why the region is left as it is. Nothing is written while it is up.
+ * The dialog of Clear ME and of Unlock FD: the steps while the changes are worked out, where there
+ * are any to show, then the question in the same place, or why nothing is changed. Nothing is
+ * written while it is up.
  *
- * Clear ME is there from the start and cannot be pressed until there is a question.
+ * The action is there from the start and cannot be pressed until there is a question.
  *
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.init
@@ -29,19 +58,21 @@ export type CleaningDialogState =
  * and Cancel first, where upstream's is an `NSAlert` with the app's icon
  */
 export function MeaCleaningDialog({
-  steps,
+  words,
+  steps = [],
   state,
   onAnswer,
 }: {
-  readonly steps: readonly CleaningStep[];
+  readonly words: CleaningWords;
+  readonly steps?: readonly CleaningStep[];
   readonly state: CleaningDialogState;
   /** Called once: whether the reader agreed. */
   readonly onAnswer: (agreed: boolean) => void;
 }) {
   const title = {
     working: L("Working out the changes…"),
-    asking: L("Clear the ME region?"),
-    refused: L("The ME region was not changed"),
+    asking: words.question,
+    refused: words.refusal,
   }[state.kind];
   return (
     <Dialog open title={title} onClose={() => onAnswer(false)}>
@@ -71,7 +102,7 @@ export function MeaCleaningDialog({
               disabled={state.kind !== "asking"}
               onClick={() => onAnswer(true)}
             >
-              {L("Clear ME")}
+              {words.action}
             </button>
           )}
         </div>

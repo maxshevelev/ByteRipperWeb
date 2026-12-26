@@ -22,7 +22,12 @@ import type { SearchDirection } from "@/core/find/findContent";
 import type { Catalogue, LocalizedTextData } from "@/core/localization/localization";
 import type { ByteQuery } from "@/core/search/byteFindContent";
 import type { FITReport } from "@/firmware/fit/fitTable";
-import type { CleaningOutcome, CleaningStage } from "@/firmware/me/cleaning/meRegionCleaner";
+import type { UnlockOutcome, UnlockRefusal } from "@/firmware/me/cleaning/descriptorUnlocker";
+import type {
+  CleaningOutcome,
+  CleaningStage,
+  CleaningWrite,
+} from "@/firmware/me/cleaning/meRegionCleaner";
 import type { CleaningRefusal } from "@/firmware/me/cleaning/refusal";
 import type { EFSVolume, MFSVolume } from "@/firmware/me/models/fileSystemFacts";
 import type { FirmwareAnalysis } from "@/firmware/me/models/firmwareAnalysis";
@@ -683,6 +688,16 @@ export interface MeIsCleanRequest {
 }
 
 /**
+ * The flash descriptor's rights opened and the order for End of Manufacturing taken out.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEADescriptorUnlock.swift#MEADescriptorUnlock.plan
+ */
+export interface MeUnlockRequest {
+  readonly kind: "meUnlock";
+  readonly id: JobId;
+}
+
+/**
  * The image the ME worker reads its region from: the blob the pane's tree is read from, handed
  * over again whenever that one is replaced.
  *
@@ -701,7 +716,8 @@ export type MeWorkerRequest =
   | MeChecksumsRequest
   | MeFileNamesRequest
   | MeCleanRequest
-  | MeIsCleanRequest;
+  | MeIsCleanRequest
+  | MeUnlockRequest;
 
 /** What the ME worker answers. @web-only see {@link MeOpenRequest} */
 export type MeWorkerResponse =
@@ -711,6 +727,7 @@ export type MeWorkerResponse =
   | MeCleanStageResponse
   | MeCleanResponse
   | MeIsCleanResponse
+  | MeUnlockResponse
   | MeFailedResponse;
 
 /**
@@ -1393,6 +1410,23 @@ export interface MeFailedResponse {
   readonly kind: "meFailed";
   readonly id: JobId;
   readonly problem: string;
+}
+
+/**
+ * The changes, at offsets of the file; or why nothing is changed; or what went wrong reading it.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEADescriptorUnlock.swift#MEADescriptorUnlock.Plan
+ */
+export interface MeUnlockResponse {
+  readonly kind: "meUnlock";
+  readonly id: JobId;
+  /** @upstream Modules/MEATool/Sources/MEATool/MEADescriptorUnlock.swift#MEADescriptorUnlock.Plan.outcome */
+  readonly outcome?: Pick<UnlockOutcome, "opensRights" | "eom" | "isInitialized"> & {
+    /** @upstream Modules/MEATool/Sources/MEATool/MEADescriptorUnlock.swift#MEADescriptorUnlock.Plan.writes */
+    readonly writes: readonly CleaningWrite[];
+  };
+  readonly refusal?: UnlockRefusal;
+  readonly problem?: string;
 }
 
 /** False as well when the region cannot be read, so that the button is there to say why. */

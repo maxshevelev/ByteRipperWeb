@@ -79,6 +79,10 @@ Two sources, kept apart in each catalogue:
   from its `Localizable.strings` word for word. Where the web's English had
   drifted from upstream's, upstream's key is taken; where upstream leaves a
   string English (a field label, an engine diagnostic), so does the web.
+  One exception, the owner's (2026-12-26): ME Analyzer's third tab, "Full Info",
+  has a shorter name in Russian, German and Ukrainian than upstream's, in the
+  catalogue and in the help, so that Unlock FD and Clear ME stand whole beside
+  the tabs at the panel's usual width.
 - **A string only this edition says** — because upstream does not have the
   thing: Save against Download, a browser's refusal, the library folder in a
   browser, a part where upstream has a tab — is translated here (G66). It goes

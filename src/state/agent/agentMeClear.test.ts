@@ -72,6 +72,7 @@ describe("me_clear", () => {
     expect(member(json, "warnings")).toEqual([
       "The first boot closes End of Manufacturing. This cannot be undone.",
       "The fTPM keys are lost: BitLocker will ask for its recovery key.",
+      "A cleaned region has not been tested on a board with another PCH. Keep the original dump.",
     ]);
     expect(member(json, "saved")).toBe(false);
     expect(await isPaneMeClean("a")).toBe(true);
