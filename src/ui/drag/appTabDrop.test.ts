@@ -1,5 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appTabZoneHandlers, droppedFilePaths, openDroppedFiles } from "@/ui/drag/appTabDrop";
+import { EMPTY_DOCK } from "@/state/fragmentDock";
+import { beginFileDrag, beginPaneDrag, endDrag, paneDragStore } from "@/state/paneDragStore";
+import {
+  closePart,
+  foldParts,
+  openEmptyInPane,
+  openPart,
+  paneState,
+  raisePart,
+  workspaceStore,
+} from "@/state/workspaceStore";
+import {
+  appTabZoneHandlers,
+  dockZoneTakesFiles,
+  droppedFilePaths,
+  openDroppedFiles,
+  zoneTakesOverFileDrag,
+} from "@/ui/drag/appTabDrop";
 import { PANE_DRAG_TYPE } from "@/ui/drag/dragDrop";
 
 /**
@@ -129,5 +146,62 @@ describe("the drop zone of a tab that holds no dump", () => {
     expect(handed).toEqual([
       { kind: "paths", from: "", paths: ["/bench/a.bin", "/bench/b.bin"], dropped: true },
     ]);
+  });
+});
+
+describe("the zone of a dump's tab", () => {
+  afterEach(() => {
+    foldParts();
+    workspaceStore.update((state) => ({
+      ...state,
+      panes: { a: undefined, b: undefined },
+      parts: {},
+      dock: EMPTY_DOCK,
+    }));
+  });
+
+  it("takes the panes' zones down when it comes up under a file already over them", () => {
+    beginFileDrag();
+    expect(zoneTakesOverFileDrag()).toBe(true);
+    expect(paneDragStore.getSnapshot().inFlight).toBeUndefined();
+
+    beginPaneDrag("a");
+    expect(zoneTakesOverFileDrag(), "a pane's drag goes on").toBe(false);
+    expect(paneDragStore.getSnapshot().inFlight).toBe("pane");
+    endDrag();
+  });
+
+  /**
+   * Over a dump the zone is there only while a panel is up, over all of the tab, and the panes'
+   * own zones have the file again once it folds.
+   *
+   * @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testADumpTabHasTheZoneWhileAPanelIsUp
+   */
+  it("is there only while a panel is up, and hands the file to a new tab", () => {
+    openEmptyInPane("a", "dump.bin");
+    const dump = paneState("a");
+    const dock = () => workspaceStore.getSnapshot().dock;
+    expect(dockZoneTakesFiles(dock())).toBe(false);
+
+    const id = openPart(Uint8Array.from([1, 2, 3]), "part");
+    expect(dockZoneTakesFiles(dock())).toBe(true);
+    const { handlers, shown, opened } = zone();
+    const pane = drag(transfer([], [PANE_DRAG_TYPE, "Files"]));
+    handlers.over(pane);
+    expect(pane.prevented, "a pane goes to its own zones").toBe(false);
+    const file = drag(transfer([{ name: "dropped.bin" }]));
+    handlers.over(file);
+    expect(file.dataTransfer.dropEffect).toBe("copy");
+    expect(shown()).toBe(true);
+    handlers.drop(drag(transfer([{ name: "dropped.bin" }])));
+    expect(opened).toEqual([["/bench/dropped.bin"]]);
+    expect(paneState("a"), "the tab is left as it was").toBe(dump);
+
+    foldParts();
+    expect(dockZoneTakesFiles(dock())).toBe(false);
+    raisePart(id);
+    expect(dockZoneTakesFiles(dock())).toBe(true);
+    closePart(id);
+    expect(dockZoneTakesFiles(dock())).toBe(false);
   });
 });

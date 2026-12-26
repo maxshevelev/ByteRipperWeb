@@ -255,6 +255,10 @@ driven through what the phase changed.
   that ends with nothing in it — the file was open elsewhere and shown there, or could not be
   read — goes again (`tab:left-empty`, `closeEmptyNewTab`), and the tab the files fell on
   comes back to the front, unless the window the file was shown in has the keyboard now.
+  A dump's tab has the same zone while a dock panel is up over it (upstream's
+  `FragmentPanels.fileZone`, `d547fb30`): the panes under the panel are out of reach, so the
+  file opens in a new tab and this one is left as it was; with every panel folded the panes'
+  own bands have it again. In the browser a raised panel goes on refusing a file.
   **File ▸ Close** over such a tab closes it, **File ▸ Close Window** its window with every tab
   in it, each asked as its ✕ asks (upstream's `closeDocument`, `AppTabWindow.closeEveryTab`).
   Tested in `src/ui/drag/appTabDrop.test.ts`, `desktop/test/windows.test.cjs`, `tabs.test.cjs`.

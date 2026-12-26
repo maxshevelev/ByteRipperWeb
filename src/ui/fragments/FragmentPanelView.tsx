@@ -74,7 +74,9 @@ export function releaseKeyboardFromPanels(): void {
  * different words: the shell listens for the drop at the window, which is above
  * this box and hears it whatever it lands on. So the host answers the drag
  * itself and says no — the gesture stops here rather than opening a file into a
- * pane nobody can see.
+ * pane nobody can see. In the desktop shell the dock's New Tab zone stands before this one for
+ * files while a panel is up (`dockZoneTakesFiles`); this one still refuses them until a folding
+ * panel has landed, and panes throughout — and in a browser, files throughout.
  *
  * The panel's height is set here rather than in the stylesheet because the rule
  * is arithmetic with a minimum in it, and because that arithmetic is the thing

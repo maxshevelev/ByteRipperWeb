@@ -1,6 +1,8 @@
 import { pathOfFile } from "@/platform/desktop/desktopFiles";
 import { takeDropFocus } from "@/platform/desktop/desktopWindows";
 import { dragCarriesFiles } from "@/platform/files/dragDrop";
+import type { FragmentDock } from "@/state/fragmentDock";
+import { endDrag, paneDragStore } from "@/state/paneDragStore";
 import type { Handover } from "@/state/workspace/paneTransfer";
 import { dragCarriesPane } from "@/ui/drag/dragDrop";
 import { desktopBridge } from "@/ui/shell/desktopMenu";
@@ -16,6 +18,34 @@ import { desktopBridge } from "@/ui/shell/desktopMenu";
  */
 export function appTabZoneTakes(transfer: DataTransfer | null): boolean {
   return transfer !== null && !dragCarriesPane(transfer) && dragCarriesFiles(transfer);
+}
+
+/**
+ * Whether a dump's tab has the zone: only while a dock panel is up, over all of the tab. The panes
+ * under the panel are out of reach, so a file has nowhere else to go; with every panel folded the
+ * panes' own zones have it again, and so does the panel folding, which refuses it until it has
+ * landed (`FragmentPanelHost`).
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.fileZone
+ * @upstream ByteRipperApp/DragDrop/AppTabDropZone.swift#AppTabDropZone.takesFiles
+ * @upstream-differs mounted or not, rather than registered for files or not: a zone that is not
+ *   there hears no drag
+ */
+export function dockZoneTakesFiles(dock: Pick<FragmentDock, "expanded">): boolean {
+  return dock.expanded !== undefined;
+}
+
+/**
+ * A panel came up with a file already over the panes: the zone hears the drag from now on, and its
+ * end too, so the panes' own zones go down at once. Whether a file was over them.
+ *
+ * @web-only upstream's panes are told of the end by the window's own drag watcher; here the zone
+ *   keeps the drop from the window's listener
+ */
+export function zoneTakesOverFileDrag(): boolean {
+  if (paneDragStore.getSnapshot().inFlight !== "file") return false;
+  endDrag();
+  return true;
 }
 
 /**

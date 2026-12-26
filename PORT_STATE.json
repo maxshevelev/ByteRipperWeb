@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "08a9877a3b9afb0332befb9abb2359d3ae728f80",
-  "baselineNote": "Files opened together: one way for the empty tab, the New Tab zones and the app's icon, two side by side; a file that stays elsewhere does not keep the other from opening (2026-12-26)"
+  "baseCommit": "d547fb30288123ed343ed7f48f66bbc10aa104c1",
+  "baselineNote": "While a dock panel is up, a file dragged over the window has one New Tab zone over all of it (2026-12-26)"
 }

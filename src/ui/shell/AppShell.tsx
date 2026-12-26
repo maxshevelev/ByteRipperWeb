@@ -182,6 +182,7 @@ import { SegmentsDialog } from "@/ui/dialogs/SegmentsDialog";
 import { SelectBlockDialog } from "@/ui/dialogs/SelectBlockDialog";
 import { selectBlockIn } from "@/ui/dialogs/selectBlockCommand";
 import { AppTabDropZone } from "@/ui/drag/AppTabDropZone";
+import { dockZoneTakesFiles, zoneTakesOverFileDrag } from "@/ui/drag/appTabDrop";
 import {
   dragCarriesPane,
   fragmentDropOutcome,
@@ -1031,6 +1032,11 @@ export function AppShell({
    * that scrolled one side would be asking the user to find the other.
    */
   const activePane = state.activePane;
+
+  const dockZone = inDesktopShell() && dockZoneTakesFiles(state.dock);
+  useEffect(() => {
+    if (dockZone && zoneTakesOverFileDrag()) setDragging(false);
+  }, [dockZone]);
 
   /**
    * The pane the document commands mean — the part in the panel that is up, or
@@ -3412,8 +3418,13 @@ export function AppShell({
       <AppDialogs />
       {/* The menus of the app, which a dump's tab makes with its toolbar. */}
       {tab === undefined ? null : <AppMenus kind={tab.kind} />}
-      {/* A tab that holds no dump takes a dropped file into a new tab (desktop shell). */}
-      {tab === undefined ? null : <AppTabDropZone />}
+      {/* A tab that holds no dump takes a dropped file into a new tab (desktop shell), and so
+          does a dump's while a dock panel is up over it. */}
+      {/* @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.fileZone */}
+      {/* @upstream-differs the shell's alone over a dump: a browser opens a tab only inside a
+          click, and a drop is not one, so there the raised panel goes on refusing the file
+          (`FragmentPanelHost`) */}
+      {tab !== undefined || dockZone ? <AppTabDropZone /> : null}
       {/* A long update holds the window while it is worked out, as upstream's
           sheet does — and says what it is doing where it cannot be missed. */}
       <OperationDialog />
