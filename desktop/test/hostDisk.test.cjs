@@ -51,7 +51,13 @@ test("a project being left is read while a Save as Project moves into the new on
   const open = path.join(profile(), "New.brw");
   // Written while it was the one open.
   hostDisk.answer(
-    { folder: { kind: "project", project: left }, op: "write", name: "d-3.bin", at: 0, bytes: Uint8Array.of(7) },
+    {
+      folder: { kind: "project", project: left },
+      op: "write",
+      name: "d-3.bin",
+      at: 0,
+      bytes: Uint8Array.of(7),
+    },
     userData,
     () => left
   );

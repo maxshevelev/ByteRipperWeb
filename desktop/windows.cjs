@@ -830,8 +830,7 @@ function register({
     if (anchor == null && !live().some((one) => one !== page)) return false;
     // No window has it while a drop from another app is still bringing the app forward.
     const wasInFront =
-      !shownElsewhere &&
-      (BrowserWindow.getFocusedWindow() == null || page.isFocused?.() === true);
+      !shownElsewhere && (BrowserWindow.getFocusedWindow() == null || page.isFocused?.() === true);
     goingEmpty.add(page);
     void Promise.resolve(page.close()).then((closed) => {
       goingEmpty.delete(page);
@@ -956,7 +955,15 @@ function register({
       const told = restoreTracks.get(window);
       if (told === undefined) {
         return runs
-          ? [{ step: "files", item: "", finished: false, heard: 0, steps: { files: { done: 0, total: 1, fraction: 0 } } }]
+          ? [
+              {
+                step: "files",
+                item: "",
+                finished: false,
+                heard: 0,
+                steps: { files: { done: 0, total: 1, fraction: 0 } },
+              },
+            ]
           : [];
       }
       return [runs ? told : { ...told, finished: true }];
@@ -999,7 +1006,8 @@ function register({
     restoreDown();
     // The tab the launch brought to the front has the focus again — an app's own tab too; nothing
     // else is selected over it.
-    const there = restoreFront !== undefined && !restoreFront.isDestroyed() ? restoreFront : front();
+    const there =
+      restoreFront !== undefined && !restoreFront.isDestroyed() ? restoreFront : front();
     there?.focus();
   }
 
@@ -1197,9 +1205,7 @@ function register({
    * as Cancel, when none is to come (`putToPerson`) or a quit has cancelled the command.
    */
   async function question(window, name) {
-    return cancellable(
-      async (cancelled) => (await putToPerson(window, name, [], cancelled)).value
-    );
+    return cancellable(async (cancelled) => (await putToPerson(window, name, [], cancelled)).value);
   }
 
   /**
@@ -1625,7 +1631,13 @@ function register({
     } finally {
       switching = false;
       const untaken = tabs.flatMap((tab) => handed.get(tab) ?? []);
-      heldBack.unshift(...untaken.map(({ paths }) => () => handFiles(paths)));
+      heldBack.unshift(
+        ...untaken.map(
+          ({ paths }) =>
+            () =>
+              handFiles(paths)
+        )
+      );
       runHeldBack();
       // A project of app tabs alone is opened as it is, with no empty window beside them.
       // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild

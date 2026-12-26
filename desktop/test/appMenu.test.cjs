@@ -2,12 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {
-  checkedShape,
-  checkedState,
-  firstShape,
-  menuTemplate,
-} = require("../appMenu.cjs");
+const { checkedShape, checkedState, firstShape, menuTemplate } = require("../appMenu.cjs");
 
 const shape = checkedShape([
   {
