@@ -26,7 +26,7 @@ import { restoreAnnotations } from "@/state/agent/agentAnnotationStore";
 import { showHandedRange } from "@/state/agent/agentDumpTools";
 import { agentService } from "@/state/agent/agentService";
 import { agentShell } from "@/state/agent/agentShell";
-import { runAgentCallsForHost } from "@/state/agent/agentWindows";
+import { restoringHere, runAgentCallsForHost } from "@/state/agent/agentWindows";
 import {
   shareAnnotationsAcrossWindows,
   showHandedAnnotation,
@@ -1275,7 +1275,10 @@ export function AppShell({
         for (const batch of (await desktopHanded()?.take()) ?? []) await placeHandedPaths(batch);
       });
     };
-    void restoreWorkspace()
+    const restored = restoreWorkspace();
+    // The agent's calls wait for what it brings back (`Runner.restoring`).
+    restoringHere(restored);
+    void restored
       .then(() => {
         // The settings, with the workspace back to count its project.
         void sendSettingsState(true);

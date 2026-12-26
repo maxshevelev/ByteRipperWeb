@@ -83,6 +83,27 @@ function open(receive: (message: Message) => void): boolean {
 const running = new Map<number, CancelSource>();
 let focusedAt = 0;
 let lastRunner = "";
+/** Whether this window's restore is running (`restoringHere`). */
+let restoring = false;
+
+/**
+ * This window's restore of its workspace, from its start: until it settles, the service holds a
+ * call that may be about what it brings back (`Runner.restoring`), as upstream serves no call
+ * while its launch restores. One waiting for the person — a file to be allowed — has settled.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreWorkspace
+ * @upstream-differs the restore and the endpoint run apart, where upstream's launch restores in
+ *   the one turn of its main thread the endpoint's calls wait behind
+ */
+export function restoringHere(done: Promise<void>): void {
+  restoring = true;
+  void done
+    .catch(() => undefined)
+    .then(() => {
+      restoring = false;
+      if (lastRunner !== "") sendRunner(false);
+    });
+}
 
 /**
  * Whether the reader can be in this window: a dump's window always; the Analysis Server's tab,
@@ -100,6 +121,7 @@ function sendRunner(always: boolean): void {
     ids: places.map((place) => place.id),
     focusedAt,
     holdsReader: holdsReader(),
+    ...(restoring ? { restoring: true } : {}),
     documents: places.map(describe),
   };
   const text = JSON.stringify(runner);
@@ -108,7 +130,12 @@ function sendRunner(always: boolean): void {
   post({ type: "runner", from: me, runner });
   // The service hears which documents are here, when the window was in front, and whether the
   // reader can be in it: what it sends a call here by.
-  agentBridge()?.service?.runner({ ids: runner.ids, focusedAt, holdsReader: runner.holdsReader });
+  agentBridge()?.service?.runner({
+    ids: runner.ids,
+    focusedAt,
+    holdsReader: runner.holdsReader,
+    ...(restoring ? { restoring: true } : {}),
+  });
 }
 
 /** A call the service sent this window, run against its documents, and answered. */

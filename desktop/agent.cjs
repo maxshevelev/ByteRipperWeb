@@ -357,6 +357,8 @@ function register(
       focusedAt: runner.focusedAt,
       // The Analysis Server's tab with no panel up is no window the reader is in (`Runner`).
       ...(typeof runner.holdsReader === "boolean" ? { holdsReader: runner.holdsReader } : {}),
+      // Its restore is running: a call that may be about what it brings back waits.
+      ...(runner.restoring === true ? { restoring: true } : {}),
     });
   });
   ipcMain.on("agent:answer", (event, id, answer) => {

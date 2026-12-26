@@ -223,7 +223,13 @@ the module map moved.
     are refused. The service tells every page what it is doing
     (`agent:status`) and the Agent tab its log (`agent:log`); the Agent tab is a
     view of it, titled with the connections, and closing it leaves the service
-    running. A place shown brings its window forward.
+    running. A place shown brings its window forward. A window says itself to
+    the service before its restore is over — at a launch, after a reload —
+    and says that it is restoring (`Runner.restoring`): a call waits for it, as
+    upstream's endpoint serves nothing until its launch has reopened the
+    windows' files; a call naming a document already open does not wait, and
+    past `WINDOW_ARRIVAL_MS` a call is answered with what there is. A restore
+    waiting for a person's click is over for this.
 
 Then persistent undo (P3–P8 of the port window) lands on top of D2's writer,
 and a moved pane carries its history.

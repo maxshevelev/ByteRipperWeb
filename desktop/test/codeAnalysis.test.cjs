@@ -794,7 +794,8 @@ test("the kept address and token are applied at once, whatever the sweep of half
       }),
   });
   try {
-    await settle();
+    // Until it is connected to, however busy the machine is.
+    for (let i = 0; i < 100 && shell.status().state.kind === "local"; i++) await settle();
     assert.equal(swept, true);
     assert.notEqual(shell.status().state.kind, "local", "the server was connected to");
   } finally {

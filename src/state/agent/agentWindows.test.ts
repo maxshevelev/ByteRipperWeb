@@ -14,7 +14,7 @@ import {
 import { AgentCancelled, AgentToolError, jsonAnswer } from "@/core/agent/agentTool";
 import type { AgentServiceBridge } from "@/platform/desktop/agentBridge";
 import { AgentDesk } from "@/state/agent/agentDesk";
-import { runCall, windowTabs } from "@/state/agent/agentWindows";
+import { restoringHere, runCall, windowTabs } from "@/state/agent/agentWindows";
 import { openEmptyInPane, workspaceStore } from "@/state/workspaceStore";
 
 const windows: [string, Runner][] = [
@@ -349,6 +349,175 @@ describe("a window running what the service sends (10j-2)", () => {
     said.length = 0;
     await runCall(service, message("documents", true));
     expect(said).toEqual([["failed", 4, "other", "Unknown call: documents"]]);
+  });
+});
+
+// A page says itself before its restore has brought its documents back — after a reload, at a
+// launch: its word says so, and a call waits for it (`Runner.restoring`).
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreWorkspace
+describe("a window whose restore is running", () => {
+  const call = (
+    tool: string,
+    values: { [key: string]: string } = {},
+    signal = { aborted: false }
+  ) => ({
+    tool,
+    arguments: new AgentArguments(values),
+    progress: () => undefined,
+    signal,
+  });
+  const routerWith = (more: Partial<RunnerTransport> = {}) => {
+    const sent: [string, string, number][] = [];
+    const router = new AgentRouter({
+      call: (runner, one) => sent.push([runner, one.tool, one.id]),
+      cancel: () => undefined,
+      ...more,
+    });
+    return { router, sent };
+  };
+
+  it("says so in its word to the service, and says it no more once the restore is over", async () => {
+    const heard: unknown[] = [];
+    const service = {
+      answer: () => undefined,
+      failed: () => undefined,
+      progress: () => undefined,
+      runner: (runner: unknown) => heard.push(runner),
+    } as unknown as AgentServiceBridge;
+    const host = globalThis as { window?: unknown; byteripperDesktop?: unknown };
+    const hadWindow = "window" in host;
+    if (!hadWindow) host.window = host;
+    host.byteripperDesktop = { agent: { service } };
+    try {
+      let over = () => {};
+      restoringHere(new Promise<void>((resolve) => (over = resolve)));
+      await runCall(service, { id: 1, tool: "documents", values: {}, answerBound: 1000 });
+      expect(heard.at(-1)).toMatchObject({ restoring: true });
+      over();
+      await vi.waitFor(() => expect(heard.at(-1)).not.toHaveProperty("restoring"));
+    } finally {
+      delete host.byteripperDesktop;
+      if (!hadWindow) delete host.window;
+    }
+  });
+
+  it("holds `documents` and `focus` until it is over, and runs them on what it brought back", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, sent } = routerWith();
+      router.said("restoring", { ids: [], focusedAt: 5, restoring: true });
+      router.said("other", { ids: ["d9"], focusedAt: 1 });
+      const listed = router.route("documents", call("documents"));
+      const focused = router.route("focus", call("focus"));
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(sent).toEqual([]);
+      router.said("restoring", { ids: ["d1"], focusedAt: 5 });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sent.map(([to, tool]) => [to, tool])).toEqual([
+        ["restoring", "documents"],
+        ["other", "documents"],
+        ["restoring", "focus"],
+      ]);
+      for (const [to, tool, id] of sent) {
+        router.answered(to, id, jsonAnswer(tool === "documents" ? { documents: [] } : {}));
+      }
+      await listed;
+      await focused;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not hold a call naming a document already open", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, sent } = routerWith();
+      router.said("restoring", { ids: [], focusedAt: 5, restoring: true });
+      router.said("other", { ids: ["d9"], focusedAt: 1 });
+      const read = router.route("read", call("read", { document: "d9" }));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sent.map(([to, tool]) => [to, tool])).toEqual([["other", "read"]]);
+      router.answered("other", sent[0]?.[2] ?? 0, jsonAnswer({}));
+      await read;
+      // One not open yet may be one the restore brings back.
+      void router.route("read", call("read", { document: "d1" }));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sent.length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a registry, and a module read from the store, wait for no restore", async () => {
+    const { router, sent } = routerWith();
+    router.said("restoring", { ids: [], focusedAt: 5, restoring: true });
+    const read = [
+      router.route("guid_registry", call("guid_registry")),
+      router.route("code_query", call("code_query", { module: "ab" })),
+    ];
+    await vi.waitFor(() =>
+      expect(sent.map(([, tool]) => tool)).toEqual(["guid_registry", "code_query"])
+    );
+    for (const [to, , id] of sent) router.answered(to, id, jsonAnswer({}));
+    await Promise.all(read);
+  });
+
+  it("a page slow to come up and its restore share one bound", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, sent } = routerWith({ coming: () => true });
+      const listed = router.route("documents", call("documents"));
+      await vi.advanceTimersByTimeAsync(WINDOW_ARRIVAL_MS - 1000);
+      router.said("restoring", { ids: [], focusedAt: 5, restoring: true });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(sent).toEqual([]);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(sent.map(([to, tool]) => [to, tool])).toEqual([["restoring", "documents"]]);
+      router.answered("restoring", sent[0]?.[2] ?? 0, jsonAnswer({ documents: [] }));
+      await listed;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("past the bound, answers with what there is; withdrawn, is over", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, sent } = routerWith();
+      router.said("restoring", { ids: [], focusedAt: 5, restoring: true });
+      const listed = router.route("documents", call("documents"));
+      await vi.advanceTimersByTimeAsync(WINDOW_ARRIVAL_MS);
+      expect(sent.map(([to, tool]) => [to, tool])).toEqual([["restoring", "documents"]]);
+      router.answered("restoring", sent[0]?.[2] ?? 0, jsonAnswer({ documents: [] }));
+      await listed;
+      // The restore has had its time: the next call is not held for it again.
+      const next = router.route("focus", call("focus"));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sent.at(-1)?.slice(0, 2)).toEqual(["restoring", "focus"]);
+      router.answered("restoring", sent.at(-1)?.[2] ?? 0, jsonAnswer({}));
+      await next;
+
+      const other = routerWith();
+      other.router.said("restoring", { ids: [], focusedAt: 5, restoring: true });
+      const signal = { aborted: false };
+      const withdrawn = expect(
+        other.router.route("focus", call("focus", {}, signal))
+      ).rejects.toBeInstanceOf(AgentCancelled);
+      signal.aborted = true;
+      await vi.advanceTimersByTimeAsync(400);
+      await withdrawn;
+      // Gone while restoring: the call waits no more, and is refused as with no window.
+      const gone = routerWith();
+      gone.router.said("restoring", { ids: [], focusedAt: 5, restoring: true });
+      const after = gone.router.route("focus", call("focus"));
+      const refused = expect(after).rejects.toThrow("No window of ByteRipper is open.");
+      await vi.advanceTimersByTimeAsync(10);
+      gone.router.gone("restoring");
+      await vi.advanceTimersByTimeAsync(10);
+      await refused;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

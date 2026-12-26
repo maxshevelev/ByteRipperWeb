@@ -1174,3 +1174,61 @@ test("a document's id comes from one counter for every window", () => {
   }
   assert.deepEqual(minted, [1, 2, 3]);
 });
+
+// A page reloaded, or read at a launch, says itself before its restore is over: its word says so,
+// and a call waits for it rather than hear nothing is open (`Runner.restoring`).
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreWorkspace
+test("a call waits for a window whose restore is running, and runs once it is over", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  process.env.BYTERIPPER_AGENT_SOCKET = where;
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  const post = (sender, channel, ...args) => ipc.emit(channel, { sender }, ...args);
+  const page = fakePage(1);
+  const sent = [];
+  let restored = false;
+  register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }), {
+    catalogue: { read: () => undefined, write: () => undefined },
+  });
+  page.on("sent:agent:call", (call) => {
+    sent.push(restored ? "after the restore" : "during it");
+    post(page, "agent:answer", call.id, { kind: "json", value: { documents: [{ id: "d1" }] } });
+  });
+  try {
+    post(page, "agent:catalogue", {
+      info: { name: "byteripper", version: "test" },
+      instructions: "Test.",
+      tools: [
+        {
+          name: "documents",
+          description: "A tool.",
+          inputSchema: { type: "object" },
+          annotations: { readOnly: true, destructive: false, idempotent: true },
+        },
+      ],
+    });
+    await handlers.get("agent:enable")({ sender: page }, true);
+    post(page, "agent:runner", { ids: [], focusedAt: 5, restoring: true });
+    // Its restore is over a moment later, with what it brought back.
+    setTimeout(() => {
+      restored = true;
+      post(page, "agent:runner", { ids: ["d1"], focusedAt: 5 });
+    }, 300);
+    const listed = await throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "documents", arguments: {} } },
+      ],
+      2
+    );
+    assert.deepEqual(sent, ["after the restore"]);
+    assert.equal(JSON.parse(listed.result.content[0].text).documents.length, 1);
+  } finally {
+    await handlers.get("agent:enable")({ sender: page }, false);
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});

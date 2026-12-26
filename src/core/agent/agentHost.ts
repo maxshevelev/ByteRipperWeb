@@ -473,6 +473,16 @@ export interface Runner {
    * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.focused
    */
   readonly holdsReader?: boolean | undefined;
+  /**
+   * The window's restore of its workspace is running: the documents it brings back are not all
+   * there yet. A call waits for it, bounded, unless it names a document already open; past the
+   * bound it is answered with what there is.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreWorkspace
+   * @upstream-differs upstream serves no call until its launch's restore has opened the windows'
+   *   files, the two being one turn of its main thread; here they run apart, and the window says
+   */
+  readonly restoring?: boolean | undefined;
 }
 
 /** Whether `runner` may be the window in front (`Runner.holdsReader`). */
@@ -566,6 +576,13 @@ export const TOOLS_WITHOUT_A_FILE: ReadonlySet<string> = new Set([
   "microcode_catalogue",
 ]);
 
+/** Those of them that read a registry alone, whatever file is open: no restore is waited for. */
+const REGISTRY_TOOLS: ReadonlySet<string> = new Set([
+  "library_registry",
+  "guid_registry",
+  "register_registry",
+]);
+
 /** What a call that needs an open document is told with no window open: upstream's words. */
 export const NO_FILE_OPEN = "No file is open in ByteRipper.";
 
@@ -609,6 +626,8 @@ export class AgentRouter {
    * shell closes only the one it made (`close`).
    */
   private late = false;
+  /** When each window first said its restore runs: it is waited for no longer than the bound. */
+  private readonly restoringSince = new Map<string, number>();
   /** The windows the shell would not close when asked (`close`): not asked about again. */
   private readonly kept = new Set<string>();
 
@@ -631,7 +650,10 @@ export class AgentRouter {
       ids: [...said.ids],
       focusedAt: said.focusedAt,
       ...(said.holdsReader === undefined ? {} : { holdsReader: said.holdsReader === true }),
+      ...(said.restoring === true ? { restoring: true } : {}),
     });
+    if (said.restoring !== true) this.restoringSince.delete(runner);
+    else if (!this.restoringSince.has(runner)) this.restoringSince.set(runner, Date.now());
     for (const arrived of [...this.arrivals]) arrived();
   }
 
@@ -659,7 +681,10 @@ export class AgentRouter {
     this.runners.delete(runner);
     this.made.delete(runner);
     this.kept.delete(runner);
+    this.restoringSince.delete(runner);
     this.leaving.delete(runner);
+    // A call waiting for its restore waits no more.
+    for (const over of [...this.arrivals]) over();
     for (const [id, one] of this.pending) {
       if (one.runner !== runner) continue;
       this.settle(id);
@@ -683,6 +708,8 @@ export class AgentRouter {
   }
 
   async route(tool: string, call: AgentCall): Promise<AgentAnswer> {
+    // One bound for all a call waits for, a page coming up and its restore after it.
+    const by = Date.now() + WINDOW_ARRIVAL_MS;
     let windows = this.frontToBack();
     if (windows.length === 0) {
       // Only an app tab open: nothing is open to list, as upstream's desk with no tab lists none,
@@ -708,6 +735,7 @@ export class AgentRouter {
         if (arrived !== undefined) this.made.add(arrived);
       }
     }
+    if (this.holdsFor(tool, call)) windows = await this.restoresOver(call, by);
     if (tool === "documents" && windows.length > 0) {
       const answers = await Promise.all(
         windows.map(([runner]) => this.runIn(runner, "documents", call).catch(() => undefined))
@@ -747,6 +775,62 @@ export class AgentRouter {
       this.kept.add(runner);
       this.stays(runner);
     }, LEFT_EMPTY_MS);
+  }
+
+  /**
+   * Whether a window's restore is running and still waited for: one that has taken the bound
+   * already — a file on a drive that does not answer — holds no further call.
+   */
+  private restoring(): boolean {
+    const from = Date.now() - WINDOW_ARRIVAL_MS;
+    return [...this.runners].some(
+      ([id, one]) => one.restoring === true && (this.restoringSince.get(id) ?? from) > from
+    );
+  }
+
+  /**
+   * Whether `call` waits for a window's restore (`Runner.restoring`): one is running, and the call
+   * names no document, or one no window holds yet. What asks for no open file does not wait.
+   */
+  private holdsFor(tool: string, call: AgentCall): boolean {
+    if (!this.restoring() || REGISTRY_TOOLS.has(tool)) return false;
+    if (tool === "code_query" && call.arguments.get("module") !== undefined) return false;
+    const windows = [...this.runners.values()];
+    const named = ["document", "against"].flatMap((name) => {
+      const value = call.arguments.get(name);
+      return typeof value === "string" ? [value] : [];
+    });
+    const open = (id: string) => windows.some((one) => one.ids.includes(id));
+    return named.length === 0 || !named.every(open);
+  }
+
+  /**
+   * The windows once no restore is waited for (`restoring`), or the call's own bound, `by`, has
+   * passed — then as they are.
+   */
+  private restoresOver(call: AgentCall, by: number): Promise<[string, Runner][]> {
+    return new Promise((resolve, reject) => {
+      const done = () => {
+        clearTimeout(late);
+        clearInterval(watch);
+        this.arrivals.delete(over);
+      };
+      const over = () => {
+        if (this.restoring()) return;
+        done();
+        resolve(this.frontToBack());
+      };
+      const late = setTimeout(() => {
+        done();
+        resolve(this.frontToBack());
+      }, by - Date.now());
+      const watch = setInterval(() => {
+        if (!call.signal.aborted) return over();
+        done();
+        reject(new AgentCancelled());
+      }, 200);
+      this.arrivals.add(over);
+    });
   }
 
   /**
