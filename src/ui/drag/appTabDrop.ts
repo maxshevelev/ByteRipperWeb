@@ -41,9 +41,9 @@ export function droppedFilePaths(
 }
 
 /**
- * Files dropped on a tab that holds no dump: one new tab beside it, in front, which opens them as a
- * drop on an empty tab places them — the first two side by side, the rest not opened. That tab
- * goes again if nothing came of them (`AppShell`'s `takeUpHanded`, `droppedTabEmpty`).
+ * Files dropped on a tab that holds no dump: one new tab beside it, in front, which opens them
+ * together, as every New Tab zone does — the first two side by side, the rest not opened. That tab
+ * goes again if nothing came of them (`AppShell`'s `takeUpHanded`, `newTabLeftEmpty`).
  *
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openDroppedFiles
  * @upstream-differs a tab is a page of its own: this one hands the paths on, and the tab made of

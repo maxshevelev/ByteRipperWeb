@@ -184,7 +184,8 @@ export type Handover =
       readonly paths: readonly string[];
       /**
        * Dropped on a tab that holds no dump (`AppTabDropZone`): the tab made of them goes again
-       * when it ends with nothing in it.
+       * when it ends with nothing in it, even as the only dump tab, and the tab they fell on comes
+       * back. The system's own paths go only beside another dump tab.
        */
       readonly dropped?: true | undefined;
     };
@@ -943,8 +944,11 @@ export interface Handed {
   readonly place?: HandedPlace | undefined;
   /** Files the system handed the app, to be read by their paths (`Handover` "paths"). */
   readonly paths?: readonly string[] | undefined;
-  /** Those paths were dropped on a tab that holds no dump (`Handover` "paths"). */
-  readonly dropped?: true | undefined;
+  /**
+   * The tab was made for these files or paths: one in which nothing opens is not left behind
+   * (`MainViewController.openInNewTab`).
+   */
+  readonly newTab?: true | undefined;
 }
 
 /**
@@ -976,15 +980,11 @@ export async function receiveHandover(): Promise<Handed> {
     return { files: [] };
   }
   if (handover.kind === "paths") {
-    return {
-      files: [],
-      paths: handover.paths,
-      ...(handover.dropped === true ? { dropped: true as const } : {}),
-    };
+    return { files: [], paths: handover.paths, newTab: true };
   }
   const { files, marks } = await peer.collect(handover.from, handover.ask);
   adoptBookmarks(marks);
-  return { files, place: handover.place };
+  return { files, place: handover.place, newTab: true };
 }
 
 /** The address fragment a tab opened for a pane carries its handover in. */

@@ -1010,11 +1010,11 @@ app.whenReady().then(() => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
     if (page !== undefined) void page.close();
   });
-  // A tab made of files dropped on a tab that holds no dump, left with nothing in it.
-  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openDroppedFiles
-  ipcMain.on("tab:dropped-empty", (event, shownElsewhere) => {
+  // A tab made of files, left with nothing in it.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openInNewTab
+  ipcMain.on("tab:left-empty", (event, shownElsewhere) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
-    if (page !== undefined) windows.closeDroppedEmpty(page, shownElsewhere === true);
+    if (page !== undefined) windows.closeEmptyNewTab(page, shownElsewhere === true);
   });
   // The app's own windows (D7): Help ▸ …, Window ▸ Annotations and Agent open the one window of
   // the kind, or bring it forward, at what the page names.

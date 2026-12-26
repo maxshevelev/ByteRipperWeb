@@ -49,6 +49,7 @@ import { focusDump, noteCaretIfOnScreen, recordJump } from "@/state/navigationSt
 import {
   type OpenPanePlacement,
   type OpenPlan,
+  openTogether,
   planFor,
   planHandedFiles,
 } from "@/state/openPlacement";
@@ -397,6 +398,56 @@ export interface RevealRequest {
  */
 const CONTENT_FIT_SLACK = 16;
 
+/**
+ * One file into `slot`: open in another window of the desktop shell, it is shown there or brought
+ * here rather than opened twice (`Design/DESKTOP_WINDOWS.md`, D4). Whether it is open in `slot` —
+ * read, or its pane moved here.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openIntoPane
+ */
+async function openIntoPane(slot: SlotId, file: OpenedFile): Promise<boolean> {
+  const before = workspaceStore.getSnapshot().panes[slot];
+  // Not to be opened here: shown where it is open, or not at all — or brought here, its pane now
+  // this slot's, which is a file opened as surely as one read.
+  if (!(await openOnce(slot, file))) {
+    const after = workspaceStore.getSnapshot().panes[slot];
+    return after !== undefined && after !== before;
+  }
+  // A report about the file this pane is losing — "Downloaded bios.bin."
+  // — would stand over the name of the file arriving in its place.
+  forgetTransientMessage(slot);
+  openInPane(slot, file);
+  const opened = workspaceStore.getSnapshot().panes;
+  if (opened[slot]?.file !== file) return false;
+  // Its size class only — never its name (`Design/ANALYTICS.md` upstream).
+  recordUsage({
+    kind: "fileOpened",
+    size: fileSizeBucket(file.source.size),
+    comparing: opened.a !== undefined && opened.b !== undefined,
+  });
+  // A handle is what makes this file re-openable from File ▸ Open Recent
+  // without a picker, so it is recorded where a file actually opened — the
+  // one place every open path, Open… and a drop, runs through.
+  if (file.handle !== undefined && inDesktopShell()) {
+    recordRecentFile(file.handle, file.name, file.path);
+  }
+  return true;
+}
+
+/** An empty tab of this page, for `openTogether`: `open` opens one file into a slot. */
+function togetherHere<File>(open: (slot: SlotId, file: File) => Promise<boolean>) {
+  return {
+    open,
+    // After what a file that could not be read said, as upstream's alerts follow one another.
+    ignored: async (count: number) => {
+      await until(workspaceStore, (state) => state.alert === undefined);
+      const ignored = ignoredFilesAlert(count, "open");
+      reportAlert(ignored.title, ignored.message);
+    },
+    activate: setActivePane,
+  };
+}
+
 /** The closing of a pane or a panel itself, once every question is answered. */
 function closePaneNow(pane: PaneId): void {
   // §3.5 promotion: closing the first pane while the second holds a file keeps
@@ -581,12 +632,16 @@ export function AppShell({
       // Files open in a tab that holds them, and in no other.
       // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.openFiles
       if (tab !== undefined) return;
-      // Two files chosen at once fill both slots, which is how a comparison is
-      // opened in one gesture — but only into an empty workspace: with a file
-      // already open, a second one would land on top of it. Where the file goes
-      // is `placement`'s to say, or a pane's own, when one was named; the ones
-      // left over are said, rather than silently dropped.
       const { panes, activePane } = workspaceStore.getSnapshot();
+      // An empty tab takes files together, whatever brought them.
+      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openFiles
+      if (into === undefined && panes.a === undefined && panes.b === undefined) {
+        await openTogether(files, togetherHere(openIntoPane));
+        return;
+      }
+      // With a file already open, a second one would land on top of it: where the file goes is
+      // `placement`'s to say, or a pane's own, when one was named; the ones left over are said,
+      // rather than silently dropped.
       const plan: OpenPlan =
         into === undefined
           ? planFor(
@@ -612,28 +667,7 @@ export function AppShell({
             return;
           }
         }
-        // Open in another window of the desktop shell: shown there, or brought here, rather than
-        // opened twice (`Design/DESKTOP_WINDOWS.md`, D4).
-        if (!(await openOnce(slot, file))) continue;
-        // A report about the file this pane is losing — "Downloaded bios.bin."
-        // — would stand over the name of the file arriving in its place.
-        forgetTransientMessage(slot);
-        openInPane(slot, file);
-        // Its size class only — never its name (`Design/ANALYTICS.md` upstream).
-        const opened = workspaceStore.getSnapshot().panes;
-        if (opened[slot]?.file === file) {
-          recordUsage({
-            kind: "fileOpened",
-            size: fileSizeBucket(file.source.size),
-            comparing: opened.a !== undefined && opened.b !== undefined,
-          });
-        }
-        // A handle is what makes this file re-openable from File ▸ Open Recent
-        // without a picker, so it is recorded where a file actually opened — the
-        // one place every open path, Open… and a drop, runs through.
-        if (file.handle !== undefined && inDesktopShell()) {
-          recordRecentFile(file.handle, file.name, file.path);
-        }
+        await openIntoPane(slot, file);
       }
       if (plan.ignoredCount > 0) {
         const ignored = ignoredFilesAlert(plan.ignoredCount, "open");
@@ -731,26 +765,23 @@ export function AppShell({
   );
 
   /**
-   * What a window opened by another takes up as it comes up: the files handed to it, opened, and
-   * the place they were opened for gone to once they are — an annotation's, or a range an agent's
-   * `show` asked for.
-   *
-   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openInNewTab
-   */
-  /**
    * Files handed over by their paths, read through the shell and opened as files dropped on an
    * empty window are: two compared, a third not opened. One that cannot be read is said, in Open
-   * Recent's words.
+   * Recent's words. Into an empty tab only the first two are read, as `openTogether` opens no more,
+   * and one of them that cannot be read leaves its place to no third.
    *
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openHandedFiles
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openTogether
    */
   const openHandedPaths = useCallback(
     async (paths: readonly string[]) => {
-      const files: OpenedFile[] = [];
-      for (const path of paths) {
+      // Read one by one, a path that cannot be read said, in Open Recent's words.
+      const read = async (path: string): Promise<OpenedFile | undefined> => {
         const read = await openFileAtPath(path);
-        if (read.kind === "opened") files.push(read.file);
-        else if (read.kind === "gone") {
+        if (read.kind === "opened") return read.file;
+        // After what the file before it said, as upstream's alerts follow one another.
+        await until(workspaceStore, (state) => state.alert === undefined);
+        if (read.kind === "gone") {
           const name = path.split(/[\\/]/).pop() ?? path;
           reportAlert(L("File not found"), L("“%1$@” is no longer there.", name), "problem");
         } else {
@@ -762,10 +793,28 @@ export function AppShell({
             "problem"
           );
         }
+        return undefined;
+      };
+      const { panes } = workspaceStore.getSnapshot();
+      if (tab === undefined && panes.a === undefined && panes.b === undefined) {
+        // Each read as it opens, as `openIntoPane` reads it.
+        await openTogether(
+          paths,
+          togetherHere(async (slot, path) => {
+            const file = await read(path);
+            return file !== undefined && (await openIntoPane(slot, file));
+          })
+        );
+        return;
+      }
+      const files: OpenedFile[] = [];
+      for (const path of paths) {
+        const file = await read(path);
+        if (file !== undefined) files.push(file);
       }
       if (files.length > 0) await accept(files);
     },
-    [accept]
+    [accept, tab]
   );
 
   /**
@@ -803,29 +852,37 @@ export function AppShell({
     [openHandedPaths]
   );
 
+  /**
+   * What a window opened by another takes up as it comes up: the files handed to it, opened, and
+   * the place they were opened for gone to once they are — an annotation's, or a range an agent's
+   * `show` asked for. A tab made for them in which nothing opened goes again.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openInNewTab
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openInNewTab
+   */
   const takeUpHanded = useCallback(
     async (handed: Handed) => {
-      if (handed.paths !== undefined) {
-        const shownBefore = filesShownElsewhere();
-        await openHandedPaths(handed.paths);
-        if (handed.dropped !== true) return;
-        // What could not be opened is said here, and read before the tab goes with it.
-        await until(workspaceStore, (state) => state.alert === undefined);
-        // Dropped on a tab that holds no dump, and nothing came of them — the file is open
-        // elsewhere and was shown there, or could not be read: this tab goes again.
-        // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openDroppedFiles
-        const { panes } = workspaceStore.getSnapshot();
-        if (panes.a === undefined && panes.b === undefined) {
-          desktopBridge()?.droppedTabEmpty?.(filesShownElsewhere() > shownBefore);
-        }
-        return;
-      }
+      const shownBefore = filesShownElsewhere();
       const [first] = handed.files;
-      if (first === undefined) return;
-      await accept([...handed.files]);
-      const place = handed.place;
-      if (place?.kind === "annotation") await showHandedAnnotation(place.id);
-      else if (place?.kind === "range") await showHandedRange(first, place.start, place.end);
+      if (handed.paths !== undefined) await openHandedPaths(handed.paths);
+      else if (first !== undefined) {
+        await accept([...handed.files]);
+        const place = handed.place;
+        if (place?.kind === "annotation") await showHandedAnnotation(place.id);
+        else if (place?.kind === "range") await showHandedRange(first, place.start, place.end);
+      }
+      if (handed.newTab !== true) return;
+      // What could not be opened is said here, and read before the tab goes with it.
+      await until(workspaceStore, (state) => state.alert === undefined);
+      // A tab made of files in which nothing opened — a file is open elsewhere and stays there or
+      // was shown there, or could not be read — is not left behind.
+      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openInNewTab
+      const { panes } = workspaceStore.getSnapshot();
+      if (panes.a !== undefined || panes.b !== undefined) return;
+      const bridge = desktopBridge();
+      if (bridge !== undefined) bridge.newTabLeftEmpty?.(filesShownElsewhere() > shownBefore);
+      // A browser's tab this app opened for them, which it may close again.
+      else window.close();
     },
     [accept, openHandedPaths]
   );
@@ -875,7 +932,7 @@ export function AppShell({
    * @upstream ByteRipperApp/DragDrop/DragDrop.swift#FileDragBackstopView.draggingEnded
    * @upstream-differs the window's listeners rather than a view under the content: an event a
    * region does not stop bubbles up to them, which is the backstop's reach without a view of its
-   * own; and a file let go in a gap opens, as `handleEmptyDrop` below says
+   * own; and a file let go in a gap opens, as the window's own drop below says
    */
   useEffect(() => {
     const onDragOver = (event: DragEvent) => {
@@ -926,7 +983,10 @@ export function AppShell({
      * A pane in flight is not this handler's business: it is let go over a pane
      * or nowhere, and the browser refuses the rest for us.
      *
-     * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.handleEmptyDrop
+     * On an empty workspace the files open together (`openTogether`), as upstream's empty state
+     * hands them to `openFiles`.
+     *
+     * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openFiles
      * @upstream-differs upstream registers no drop target on the window at all, and a file let go
      * where no band lies is simply not accepted; the web has opened a file there since before there
      * were bands, and a drop that silently did nothing would be a regression rather than a port

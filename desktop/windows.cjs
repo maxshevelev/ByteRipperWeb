@@ -790,34 +790,51 @@ function register({
       page = front();
     }
     const made = makeWindow({ handover }, page);
-    // Files dropped on a tab that holds no dump: the tab made of them knows the one they fell on.
-    if (handover.kind === "paths" && handover.dropped === true && page !== undefined) {
-      droppedOn.set(made, page);
+    // Files in a tab of their own: the tab made of them knows the one they were let go on — the
+    // strip's, the zone's — and the system's have none (`closeEmptyNewTab`).
+    if (handover.kind === "files" || handover.kind === "paths") {
+      madeForFiles.set(made, handover.kind === "files" || handover.dropped === true ? page : null);
     }
     if (page !== undefined) made.focus();
   }
 
-  /** The tabs made of files dropped on a tab that holds no dump, by that tab (`openHanded`). */
-  const droppedOn = new WeakMap();
+  /**
+   * The tabs made of files, by the tab they were let go on, or null for none (`openHanded`).
+   */
+  const madeForFiles = new WeakMap();
+  /** Those of them being closed as empty, which take no more files (`takeHanded`). */
+  const goingEmpty = new WeakSet();
 
   /**
-   * A tab made of dropped files that ended with nothing in it — the file is open elsewhere and was
-   * shown there, or could not be read — goes again, and the tab the files fell on comes back to
-   * the front: unless the file was shown where it is open, or another window has the keyboard now.
-   * `shownElsewhere` is the page's word for the first, as the tab that shows the file may come
-   * forward only after this one has gone. Whether it goes.
+   * A tab made of files in which nothing opened — a file is open elsewhere and stays there or was
+   * shown there, or could not be read — is not left behind: it goes, unless no tab was let go on
+   * and it is the only dump tab. The tab the files were let go on comes back to the front, unless a
+   * file was shown where it is open, or another window has the keyboard now. `shownElsewhere` is
+   * the page's word for the first, as the tab that shows the file may come forward only after this
+   * one has gone. Whether it goes.
    *
-   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openDroppedFiles
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openInNewTab
    */
-  function closeDroppedEmpty(page, shownElsewhere = false) {
-    const anchor = droppedOn.get(page);
-    if (anchor === undefined || page.isDestroyed()) return false;
+  function closeEmptyNewTab(page, shownElsewhere = false) {
+    if (!madeForFiles.has(page) || page.isDestroyed()) return false;
+    const anchor = madeForFiles.get(page);
+    if (anchor == null && !live().some((one) => one !== page)) return false;
     // No window has it while a drop from another app is still bringing the app forward.
     const wasInFront =
       !shownElsewhere &&
       (BrowserWindow.getFocusedWindow() == null || page.isFocused?.() === true);
+    goingEmpty.add(page);
     void Promise.resolve(page.close()).then((closed) => {
-      if (closed !== false && wasInFront && !anchor.isDestroyed()) anchor.focus();
+      goingEmpty.delete(page);
+      const untaken = handed.get(page) ?? [];
+      if (closed === false) {
+        if (untaken.length > 0) page.webContents.send("files:handed");
+        return;
+      }
+      if (wasInFront && anchor != null && !anchor.isDestroyed()) anchor.focus();
+      // Handed to it meanwhile, while it said what could not be opened: they do not go with it.
+      handed.delete(page);
+      for (const { paths } of untaken) outside(() => handFiles(paths));
     });
     return true;
   }
@@ -1954,7 +1971,7 @@ function register({
   /** What was handed to `window`, taken by its page once it is up. */
   function takeHanded(window) {
     // It is going, and would open them only to close: they are for the window that comes.
-    if (switching || leaving) return [];
+    if (switching || leaving || goingEmpty.has(window)) return [];
     const list = handed.get(window) ?? [];
     handed.delete(window);
     return list;
@@ -2028,7 +2045,7 @@ function register({
     // The tab it was asked beside may have gone in a switch: beside the project's in front, then.
     makeTab: (beside) => outside(() => makeTab(beside?.isDestroyed() ? front() : beside)),
     openHanded: (handover, page) => outside(() => openHanded(handover, page)),
-    closeDroppedEmpty,
+    closeEmptyNewTab,
     launch,
     handFiles: (paths) => outside(() => handFiles(paths)),
     reopen: () => outside(reopen),

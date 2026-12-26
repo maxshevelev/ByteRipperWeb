@@ -6,8 +6,8 @@ import { DropTargetView } from "@/ui/drag/DropTargetView";
 /**
  * The one drop zone of a tab that holds no dump — Agent, Annotations, Intel CPUID Lookup, Analysis
  * Server: while a file is over the tab the zone covers all of it, and the drop opens the file in a
- * new tab, which becomes the active one. Several files open as they do on an empty dump tab: the
- * first two side by side, the rest not opened (§4.3).
+ * new tab, which becomes the active one. Two files open side by side, as on every New Tab zone
+ * (`openInNewTab`, §4.3).
  *
  * It lies over the tab's whole content and takes files alone: a pane being dragged goes past it,
  * and so does the mouse, always.

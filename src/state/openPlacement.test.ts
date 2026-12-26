@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { planCompare, planFill, planHandedFiles, planOpen } from "@/state/openPlacement";
+import {
+  openTogether,
+  planCompare,
+  planFill,
+  planHandedFiles,
+  planOpen,
+} from "@/state/openPlacement";
+import type { SlotId } from "@/state/paneId";
 
 /**
  * Ported from upstream's `OpenPlacementTests` and `OpenIntoActivePaneTests`: ⌘O
@@ -100,5 +107,59 @@ describe("files handed to the app", () => {
    */
   it("are placed in their window as in any empty one: two compared, a third not opened", () => {
     expect(planFill("a", false, false, 3)).toEqual({ slots: ["a", "b"], ignoredCount: 1 });
+  });
+});
+
+describe("files opened together into an empty tab", () => {
+  /** A tab that opens what `opens` lets it, and keeps what it was told. */
+  function emptyTab(opens: (file: string) => boolean = () => true) {
+    const panes: Partial<Record<SlotId, string>> = {};
+    const told = { ignored: 0, active: undefined as SlotId | undefined };
+    const tab = {
+      open: async (slot: SlotId, file: string) => {
+        if (!opens(file)) return false;
+        panes[slot] = file;
+        return true;
+      },
+      ignored: (count: number) => {
+        told.ignored = count;
+      },
+      activate: (slot: SlotId) => {
+        told.active = slot;
+      },
+    };
+    return { panes, told, tab };
+  }
+
+  /**
+   * The empty tab, the strip over a dump and the zone place files alike: two side by side, a
+   * third left out, File A active.
+   *
+   * @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testEveryWayInPlacesFilesAlike
+   */
+  it("places two side by side, leaves the third out and makes File A active", async () => {
+    const { panes, told, tab } = emptyTab();
+    await openTogether(["one", "two", "three"], tab);
+    expect(panes).toEqual({ a: "one", b: "two" });
+    expect(told).toEqual({ ignored: 1, active: "a" });
+  });
+
+  /**
+   * A file that stays where it is open does not keep the other from opening.
+   *
+   * @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testTheSecondFileOpensWhenTheFirstStaysElsewhere
+   */
+  it("opens the second file in File A when the first stays elsewhere", async () => {
+    const { panes, told, tab } = emptyTab((file) => file !== "held");
+    await openTogether(["held", "other"], tab);
+    expect(panes).toEqual({ a: "other" });
+    expect(told).toEqual({ ignored: 0, active: "a" });
+  });
+
+  it("makes no pane active when nothing opened, and still says what was left out", async () => {
+    const { panes, told, tab } = emptyTab(() => false);
+    await openTogether(["gone", "held", "third"], tab);
+    expect(panes).toEqual({});
+    expect(told).toEqual({ ignored: 1, active: undefined });
   });
 });

@@ -3084,7 +3084,7 @@ test("the server's tab closed as the last of all keeps its panels as its page sa
 // Files dropped on a tab that holds no dump open in one new tab beside it; a tab that ended with
 // nothing in it goes again, and the tab the files fell on comes back — unless the file was shown
 // where it is open and that window has the keyboard now.
-// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openDroppedFiles
+// @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openInNewTab
 // @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAFileThatIsGoneLeavesNoEmptyTab
 // @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAFileOpenInAnotherTabIsShownThereOrMoved
 test("a tab made of files dropped on an app tab goes again when it ends empty", async () => {
@@ -3101,18 +3101,18 @@ test("a tab made of files dropped on an app tab goes again when it ends empty", 
   agent.on("focus", () => focused++);
   // Nobody has the keyboard while the drop brings the app forward: the agent's tab comes back.
   deps.BrowserWindow.getFocusedWindow = () => null;
-  assert.equal(windows.closeDroppedEmpty(tab), true);
+  assert.equal(windows.closeEmptyNewTab(tab), true);
   await settle();
   assert.equal(tab.isDestroyed(), true);
   assert.equal(focused, 1);
-  assert.equal(windows.closeDroppedEmpty(tab), false, "gone already");
+  assert.equal(windows.closeEmptyNewTab(tab), false, "gone already");
 
   // Shown where it is open, in a window that has the keyboard now: that window keeps it.
   windows.openHanded(handover, agent);
   const shown = made.at(-1);
   deps.BrowserWindow.getFocusedWindow = () => made[0];
   shown.isFocused = () => false;
-  assert.equal(windows.closeDroppedEmpty(shown), true);
+  assert.equal(windows.closeEmptyNewTab(shown), true);
   await settle();
   assert.equal(shown.isDestroyed(), true);
   assert.equal(focused, 1);
@@ -3121,13 +3121,74 @@ test("a tab made of files dropped on an app tab goes again when it ends empty", 
   windows.openHanded(handover, agent);
   const early = made.at(-1);
   deps.BrowserWindow.getFocusedWindow = () => null;
-  assert.equal(windows.closeDroppedEmpty(early, true), true);
+  assert.equal(windows.closeEmptyNewTab(early, true), true);
   await settle();
   assert.equal(early.isDestroyed(), true);
   assert.equal(focused, 1);
 
-  // A tab handed paths by the system, or one opened from a dump's tab, is no dropped tab.
-  windows.openHanded({ kind: "paths", from: "", paths: ["/bench/a.bin"] }, agent);
-  assert.equal(windows.closeDroppedEmpty(made.at(-1)), false);
+  // A tab made for a pane, or none made for anything, is not one of these.
+  windows.openHanded({ kind: "pane", from: "x", slot: "a", copy: false }, made[0]);
+  assert.equal(windows.closeEmptyNewTab(made.at(-1)), false);
   assert.equal(made.at(-1).isDestroyed(), false);
+  assert.equal(windows.closeEmptyNewTab(made[0]), false);
+  assert.equal(made[0].isDestroyed(), false);
+});
+
+// The files of the New Tab strip, and the system's, are opened in a new tab as the zone's are: one
+// in which nothing opened goes, the strip's tab coming back to the front — unless it is the only
+// dump tab.
+// @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openInNewTab
+// @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAnEmptyNewWindowStaysOnlyWhenItIsTheLast
+test("an empty new tab of files goes beside another dump tab and stays when it is the only one", async () => {
+  const { deps, made, windows } = harness();
+  windows.makeWindow();
+  const source = made[0];
+  let focused = 0;
+  source.on("focus", () => focused++);
+  deps.BrowserWindow.getFocusedWindow = () => null;
+
+  // Let go on the strip of a dump's tab: it goes, and that tab comes back.
+  windows.openHanded({ kind: "files", from: "x", ask: "1" }, source);
+  const strip = made.at(-1);
+  assert.equal(windows.closeEmptyNewTab(strip), true);
+  await settle();
+  assert.equal(strip.isDestroyed(), true);
+  assert.equal(focused, 1);
+
+  // Handed by the system, beside another dump tab: it goes.
+  windows.openHanded({ kind: "paths", from: "x", paths: ["/bench/gone.bin"] }, source);
+  const handed = made.at(-1);
+  assert.equal(windows.closeEmptyNewTab(handed), true);
+  await settle();
+  assert.equal(handed.isDestroyed(), true);
+
+  // The only dump tab: it stays.
+  const alone = harness();
+  alone.windows.openHanded({ kind: "paths", from: "x", paths: ["/bench/gone.bin"] }, undefined);
+  const last = alone.made.at(-1);
+  assert.equal(alone.made.length, 1);
+  assert.equal(alone.windows.closeEmptyNewTab(last), false);
+  assert.equal(last.isDestroyed(), false);
+});
+
+test("files the system hands an empty new tab as it goes are for the next one", async () => {
+  const { deps, made, windows } = harness();
+  windows.makeWindow();
+  const source = made[0];
+  deps.BrowserWindow.getFocusedWindow = () => null;
+  windows.openHanded({ kind: "paths", from: "x", paths: ["/bench/gone.bin"] }, source);
+  const empty = made.at(-1);
+  empty.focus();
+  // Dropped on the app's icon while the tab still says what it could not open.
+  windows.handFiles(["/bench/second.bin"]);
+
+  assert.equal(windows.closeEmptyNewTab(empty), true);
+  // Its page asks once more before it is gone: nothing is given to it.
+  assert.deepEqual(windows.takeHanded(empty), []);
+  await settle();
+  assert.equal(empty.isDestroyed(), true);
+  const taken = made
+    .filter((one) => !one.isDestroyed())
+    .flatMap((one) => windows.takeHanded(one).flatMap(({ paths }) => paths));
+  assert.deepEqual(taken, ["/bench/second.bin"]);
 });

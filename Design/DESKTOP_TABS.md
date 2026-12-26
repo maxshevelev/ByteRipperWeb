@@ -253,11 +253,22 @@ driven through what the phase changed.
   its panels too; a pane carried there goes past it. Let go, the files open in one new tab beside
   it, in front, placed as a drop on an empty tab places them — the first two side by side. A tab
   that ends with nothing in it — the file was open elsewhere and shown there, or could not be
-  read — goes again (`tab:dropped-empty`, `closeDroppedEmpty`), and the tab the files fell on
+  read — goes again (`tab:left-empty`, `closeEmptyNewTab`), and the tab the files fell on
   comes back to the front, unless the window the file was shown in has the keyboard now.
   **File ▸ Close** over such a tab closes it, **File ▸ Close Window** its window with every tab
   in it, each asked as its ✕ asks (upstream's `closeDocument`, `AppTabWindow.closeEveryTab`).
   Tested in `src/ui/drag/appTabDrop.test.ts`, `desktop/test/windows.test.cjs`, `tabs.test.cjs`.
+- **Files opened together** (upstream's `MainViewController.openTogether` and `openInNewTab`,
+  `08a9877a`). However files reach an empty tab — a drop on it, **Open…**, the files the system
+  hands over — the first two open side by side, File A active, the rest not opened with a word
+  why; a file that stays open elsewhere, or cannot be read, does not keep the other from opening.
+  Every New Tab zone — the strip over a dump, the zone of an app tab — and the files the system
+  hands to a tab of their own place them so in one new tab, in front; a new tab in which nothing
+  opened is not left behind (`tab:left-empty`, `closeEmptyNewTab`), unless it is the only dump
+  tab. When a file is shown where it is open, at the person's answer, that tab stays in front and
+  the other file waits in the new one: the page says so as it asks the tab to go, as the tab
+  showing the file may come forward only after. Tested in `src/state/openPlacement.test.ts`,
+  `desktop/test/windows.test.cjs`.
 - **A tab springs forward under a drag** (the owner's request, 2026-12-09): a pane,
   a part's pill or files held over another tab of the strip for 0.7 s bring that
   tab forward, and the drag goes on into its page, onto its drop zones. The page
