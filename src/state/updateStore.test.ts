@@ -55,6 +55,8 @@ describe("the update checks of the app's tabs", () => {
       setItem: (key: string, value: string) => void kept.set(key, value),
       removeItem: (key: string) => void kept.delete(key),
     };
+    // The page's own name for it too: Node 24 has none, and a store hearing `storage` asks for it.
+    vi.stubGlobal("localStorage", localStorage);
     vi.stubGlobal(
       "window",
       Object.assign(page, { localStorage, setInterval: () => 0, clearInterval: () => {} })
