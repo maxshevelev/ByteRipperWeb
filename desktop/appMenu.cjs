@@ -33,8 +33,6 @@ const APP_COMMANDS = new Set([
 ]);
 
 const ROLES = new Set(["cut", "copy", "paste"]);
-/** The stretch of File a tab that builds no menus may hand over by itself (`withProjectRows`). */
-const PROJECTS = "projects";
 const TYPES = new Set(["normal", "separator", "checkbox", "radio", "submenu"]);
 const text = (value, most = 400) => typeof value === "string" && value.length <= most;
 
@@ -56,7 +54,6 @@ function shapeItem(one, depth) {
     item.accelerator = one.accelerator;
   }
   if (one.registerAccelerator === true) item.registerAccelerator = true;
-  if (one.group === PROJECTS) item.group = PROJECTS;
   if (one.role !== undefined) {
     if (!ROLES.has(one.role)) return undefined;
     item.role = one.role;
@@ -86,31 +83,6 @@ function checkedShape(given) {
     menus.push({ label: menu.label, items });
   }
   return menus;
-}
-
-/**
- * `shape` with the projects' rows as `given`, from a tab of the app's own: they take the place of
- * those there, which open and close with an item of the group. Nothing for rows that are none, or
- * a shape that has no such stretch.
- */
-function withProjectRows(shape, given) {
-  const rows = checkedShape([{ label: "", items: given }])?.[0].items;
-  const ends = (items) => [
-    items.findIndex((one) => one.group === PROJECTS),
-    items.findLastIndex((one) => one.group === PROJECTS),
-  ];
-  if (rows === undefined || rows.length === 0) return undefined;
-  const [first, last] = ends(rows);
-  // The rows given are the whole stretch, so the next to be given finds its ends again.
-  if (first !== 0 || last !== rows.length - 1) return undefined;
-  const at = shape.findIndex((menu) => ends(menu.items)[0] >= 0);
-  if (at < 0) return undefined;
-  const { items } = shape[at];
-  const [from, to] = ends(items);
-  return shape.with(at, {
-    ...shape[at],
-    items: [...items.slice(0, from), ...rows, ...items.slice(to + 1)],
-  });
 }
 
 /** A page's word on its items, checked: what can be chosen, what is ticked, what an item says. */
@@ -244,4 +216,4 @@ function menuTemplate(shape, state, run) {
   return shape.map((menu) => ({ label: menu.label, submenu: items(menu.items) }));
 }
 
-module.exports = { APP_COMMANDS, checkedShape, checkedState, firstShape, menuTemplate, withProjectRows };
+module.exports = { APP_COMMANDS, checkedShape, checkedState, firstShape, menuTemplate };

@@ -228,6 +228,20 @@ export async function pruneMissingRecentFiles(): Promise<void> {
 }
 
 /**
+ * Reads the origin's recents back and follows them as the other windows change them, for a page
+ * that opens none: it sweeps nothing, so it writes nothing.
+ *
+ * @web-only upstream's windows read one `UserDefaults` list
+ */
+export async function followRecentFiles(): Promise<void> {
+  listenToOtherWindows();
+  const stored = await values().get<RecentFileEntry[]>(KEY);
+  if (stored !== undefined && Array.isArray(stored)) {
+    recentFilesStore.update(() => ({ rows: stored }));
+  }
+}
+
+/**
  * Reads the origin's recents back, then sweeps the files that are gone. Called
  * once by the shell.
  *
@@ -235,10 +249,6 @@ export async function pruneMissingRecentFiles(): Promise<void> {
  * reads it from IndexedDB and prunes afterwards
  */
 export async function restoreRecentFiles(): Promise<void> {
-  listenToOtherWindows();
-  const stored = await values().get<RecentFileEntry[]>(KEY);
-  if (stored !== undefined && Array.isArray(stored)) {
-    recentFilesStore.update(() => ({ rows: stored }));
-  }
+  await followRecentFiles();
   await pruneMissingRecentFiles();
 }

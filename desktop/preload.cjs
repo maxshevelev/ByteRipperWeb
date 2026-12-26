@@ -69,7 +69,6 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
     file: (request) => ipcRenderer.invoke("file:read", request),
   },
   setMenuShape: (menus) => ipcRenderer.send("menu:shape", menus),
-  setProjectRows: (items) => ipcRenderer.send("menu:projects", items),
   setMenuState: (state) => ipcRenderer.send("menu:state", state),
   setFieldMenu: (labels) => ipcRenderer.send("menu:field", labels),
   setTabColors: (colors) => ipcRenderer.send("tabs:colors", colors),

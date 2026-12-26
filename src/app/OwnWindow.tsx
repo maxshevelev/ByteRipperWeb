@@ -12,6 +12,7 @@ import { shareAnnotationsAcrossWindows, startNotesWindow } from "@/state/agent/a
 import { startCpuidLookupWindow } from "@/state/cpuidLookupStore";
 import { startHelpWindow } from "@/state/helpStore";
 import { languageStore } from "@/state/settingsStore";
+import { startUpdateChecks } from "@/state/updateStore";
 import { useStore } from "@/state/useStore";
 import { followProjects } from "@/state/workspace/projectRecords";
 import { startShellAppTab } from "@/state/workspace/shellWorkspace";
@@ -54,6 +55,12 @@ export function OwnWindow({ kind }: { readonly kind: Exclude<OwnWindowKind, "ana
   useEffect(() => (tab && kind !== "help" ? startShellAppTab() : undefined), [tab, kind]);
   // The project the app has open and the recent ones, for File's commands over it.
   useEffect(() => (tab && kind !== "help" ? followProjects(true) : undefined), [tab, kind]);
+
+  // The app's daily check for a newer version, which any of its tabs may ask and offer.
+  useEffect(
+    () => (tab && kind !== "help" ? startUpdateChecks(Promise.resolve()) : undefined),
+    [tab, kind]
+  );
 
   useEffect(() => {
     if (kind === "help") return startHelpWindow(windowLaunch()?.show);

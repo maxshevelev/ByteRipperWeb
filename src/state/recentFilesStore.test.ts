@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { type KeyValueStore, memoryKeyValueStore } from "@/platform/storage/keyValueStore";
 import {
   clearRecentFiles,
+  followRecentFiles,
   pruneMissingRecentFiles,
   RECENT_FILE_LIMIT,
   recentFilesStore,
@@ -154,5 +155,15 @@ describe("restoring the list", () => {
     await restoreRecentFiles();
 
     expect(names()).toEqual(["a.bin"]);
+  });
+
+  // A tab of the app's own only shows the list: what it swept could be a list it read too early.
+  it("reads the rows for a page that opens none, and sweeps nothing", async () => {
+    const gone = new DOMException("gone", "NotFoundError");
+    recordRecentFile(handle({ name: "gone.bin", getFileError: gone }), "gone.bin");
+    await Promise.resolve();
+    recentFilesStore.update(() => ({ rows: [] }));
+    await followRecentFiles();
+    expect(names()).toEqual(["gone.bin"]);
   });
 });

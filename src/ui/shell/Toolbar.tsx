@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { agentStatusText } from "@/core/agent/agentStatus";
 import { MenuCommandID, toolCommand } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
@@ -39,7 +39,7 @@ import {
   onNotesStopsChanged,
 } from "@/state/notesNavigation";
 import type { OpenPanePlacement } from "@/state/openPlacement";
-import { recentFilesStore } from "@/state/recentFilesStore";
+import { followRecentFiles, recentFilesStore } from "@/state/recentFilesStore";
 import {
   barFor,
   closeSearch,
@@ -66,7 +66,7 @@ import {
 import { nextRedo, nextUndo, redoLast, undoLast } from "@/state/undoRouter";
 import { recordUsage } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
-import { projectsStore } from "@/state/workspace/projectRecords";
+import { loadRecentProjects, projectsStore } from "@/state/workspace/projectRecords";
 import {
   agentPanelIsUp,
   frontPane,
@@ -91,9 +91,9 @@ import { codeServerToolbarState } from "@/ui/shell/codeServerIndicator";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
 import {
   desktopBridge,
+  publishMenuShape,
   publishNativeMenu,
   publishNativeMenuState,
-  publishProjectRows,
 } from "@/ui/shell/desktopMenu";
 import { helpMenuEntries } from "@/ui/shell/helpMenu";
 import { compactEntries, isMenuAction, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
@@ -166,6 +166,7 @@ export function Toolbar({
   onSettings,
   navigation,
   tab,
+  menusOnly = false,
 }: {
   readonly onOpen: (into?: SlotId, placement?: OpenPanePlacement) => void;
   /** File ▸ Open Recent ▸ «file»: re-opens that recent file. The shell only. */
@@ -211,6 +212,8 @@ export function Toolbar({
    * go to the panel in front, and those about a dump's tab are left greyed.
    */
   readonly tab?: PanelTab["kind"] | undefined;
+  /** Only the app's menus are wanted of it, from a tab that says apart what it can run of them (`AppMenus`). */
+  readonly menusOnly?: boolean;
 }) {
   const state = useStore(workspaceStore);
   // The analysis server's cloud, while the shell's client has a server to speak of.
@@ -694,6 +697,7 @@ export function Toolbar({
         active !== undefined && bookmarkAt(front, active.document.caret) !== undefined
           ? L("Delete Bookmark")
           : L("Add Bookmark"),
+      restingLabel: L("Add Bookmark"),
       ...bound(MenuCommandID.toggleBookmark),
       disabled: active === undefined || marksFor(front) === undefined,
       onSelect: onToggleBookmark,
@@ -764,6 +768,7 @@ export function Toolbar({
       label:
         // help: menu.view.pane-layout
         state.layout === "sideBySide" ? L("Stack the Panes") : L("Put the Panes Side by Side"),
+      restingLabel: L("Stack the Panes"),
       ...bound(MenuCommandID.paneLayout),
       disabled: !bothOpen || !panesReachable,
       onSelect: () => setLayout(state.layout === "sideBySide" ? "stacked" : "sideBySide"),
@@ -781,6 +786,7 @@ export function Toolbar({
     {
       // help: menu.view.minimap
       label: minimap.visible ? L("Hide Minimap") : L("Show Minimap"),
+      restingLabel: L("Show Minimap"),
       ...bound(MenuCommandID.minimap),
       // No file in front, no map to show: the empty window's panel is hidden and
       // the item has nothing to switch. Nor over a code screen, which has no map.
@@ -991,7 +997,7 @@ export function Toolbar({
   // gives a command does what its row does, and nothing while the row is greyed.
   // @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.apply
   useEffect(() => {
-    publishMenuCommands("page", tabRows ?? [...entries, ...toolEntries]);
+    if (!menusOnly) publishMenuCommands("page", tabRows ?? [...entries, ...toolEntries]);
   });
 
   // In the optional Windows shell the command menu is the window's menu bar,
@@ -1001,9 +1007,8 @@ export function Toolbar({
   // @web-only the desktop shell's native menu bar (D15)
   useEffect(() => {
     if (!nativeMenuBar) return;
-    if (tabRows !== undefined) {
+    if (tabRows !== undefined && !menusOnly) {
       publishNativeMenuState(tabRows);
-      publishProjectRows(projectMenuEntries(projects));
       return;
     }
     // The ☰ menu's Window block gives way to the menu bar's own, which has the shell's windows.
@@ -1139,6 +1144,10 @@ export function Toolbar({
           ] satisfies MenuEntry[])),
       ...barEntries.slice(at),
     ];
+    if (menusOnly) {
+      publishMenuShape(bar, openRecent);
+      return;
+    }
     publishMenuCommands("shell", bar);
     publishNativeMenu(bar, openRecent);
   });
@@ -1221,8 +1230,8 @@ export function Toolbar({
         return actions.get(arg ?? "")?.();
     }
   };
-  const shellToolbar = useShellToolbar(toolbar, run);
-  if (shellToolbar) return null;
+  const shellToolbar = useShellToolbar(toolbar, run, !menusOnly);
+  if (shellToolbar || menusOnly) return null;
   return (
     <ToolbarView
       state={toolbar}
@@ -1364,9 +1373,9 @@ export function agentToolbarState(
  *
  * @web-only a browser tab draws its own toolbar
  */
-export function useShellToolbar(toolbar: ToolbarState, run: RunToolbar): boolean {
+export function useShellToolbar(toolbar: ToolbarState, run: RunToolbar, handed = true): boolean {
   const bridge = desktopBridge();
-  const shell = bridge?.setToolbarState !== undefined;
+  const shell = handed && bridge?.setToolbarState !== undefined;
   const latest = useRef(run);
   latest.current = run;
   const json = JSON.stringify(toolbar);
@@ -1389,6 +1398,61 @@ export function useShellToolbar(toolbar: ToolbarState, run: RunToolbar): boolean
 
 /** What the shell calls, as a user gesture, to run a toolbar command in the selected tab. */
 const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
+
+const nothing = () => {};
+
+/**
+ * The app's menus from a tab of the app's own, as a dump's tab makes them (`Toolbar`): with no
+ * dump's tab open it is the one page left to say them again in the language, the shortcut profile
+ * and with the recent files and projects as they are now. The same menus from every page, so
+ * the shell hears of nothing new while a dump's tab is there as well.
+ *
+ * @web-only upstream's menu bar is the application's; a new language there waits for a relaunch
+ */
+export function AppMenus({ kind }: { readonly kind: PanelTab["kind"] }) {
+  // Not before the recent files and projects are read: the menus would go out with none.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    void Promise.allSettled([followRecentFiles(), loadRecentProjects()]).then(() => {
+      if (!gone) setReady(true);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  if (!ready || desktopBridge() === undefined) return null;
+  return (
+    <Toolbar
+      menusOnly
+      tab={kind}
+      navigation={{ previousDifference: false, nextDifference: false }}
+      onOpen={nothing}
+      onOpenRecent={nothing}
+      onClearRecent={nothing}
+      onNew={nothing}
+      onNavigate={nothing}
+      onSave={nothing}
+      onSaveAs={nothing}
+      onRevert={nothing}
+      onFill={nothing}
+      onDeleteBytes={nothing}
+      onSelectBlock={nothing}
+      onGoTo={nothing}
+      onBookmarks={nothing}
+      onToggleBookmark={nothing}
+      onJoin={nothing}
+      onSegments={nothing}
+      onSplitHere={nothing}
+      onSaveAllSegments={nothing}
+      onDuplicate={nothing}
+      onFind={nothing}
+      onToggleFind={nothing}
+      onClose={nothing}
+      onSettings={nothing}
+    />
+  );
+}
 
 /**
  * The toolbar and the menu items of a tab of the app's own in the desktop shell — the Annotations,
@@ -1530,7 +1594,6 @@ export function AppTabToolbar({
       ...appMenuEntries(projects),
     ];
     publishNativeMenuState(rows);
-    publishProjectRows(projectMenuEntries(projects));
     // The keys of the same rows, which the page's dispatcher runs (`installShortcutKeys`).
     publishMenuCommands("page", rows);
   });
@@ -1568,5 +1631,5 @@ export function AppTabToolbar({
     else if (command === "menu") actions.get(arg ?? "")?.();
   };
   useShellToolbar(toolbar, run);
-  return null;
+  return <AppMenus kind={kind} />;
 }

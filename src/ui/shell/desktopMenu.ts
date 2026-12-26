@@ -37,8 +37,6 @@ export interface NativeMenuItem {
   readonly submenu?: readonly NativeMenuItem[];
   /** One of the app's commands, which the shell runs itself and never greys (`appMenu.cjs`). */
   readonly app?: AppMenuCommand;
-  /** Which stretch of the menus the item opens or closes (`MenuAction.group`). */
-  readonly group?: "projects";
   /** What the item says in the app's menus; `label` is what it says in this page now. */
   readonly restingLabel?: string;
 }
@@ -93,11 +91,6 @@ export interface DesktopBridge {
    * a Mac's application menu, its Hide and Quit too — while a shortcut is being recorded.
    */
   setMenuState(state: NativeMenuState): void;
-  /**
-   * The rows of the projects in the app's menus, from a tab that does not build them: the shell
-   * puts them in place of those it has, for every window and tab.
-   */
-  setProjectRows?(items: readonly NativeMenuItem[]): void;
   /** The words of a text field's right-click menu, which the shell builds and shows. */
   setFieldMenu(labels: FieldMenuLabels): void;
   /**
@@ -429,7 +422,6 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
       ...(entry.shellKey === true ? { registerAccelerator: true } : {}),
       ...(role === undefined ? {} : { role: role.role }),
       ...(entry.app === undefined ? {} : { app: entry.app }),
-      ...(entry.group === undefined ? {} : { group: entry.group }),
       ...(entry.restingLabel === undefined ? {} : { restingLabel: plain(entry.restingLabel) }),
     });
   }
@@ -517,7 +509,7 @@ export function publishNativeMenu(
 }
 
 /**
- * A page that does not build the app's menus — the annotations' tab — saying which of their items
+ * A page whose menus are said apart (`publishMenuShape`) — the annotations' tab — saying which of their items
  * it can run, and running them: `entries` are its own commands, by the ids the app's menus give
  * them — the command, or for a row that is none its words under its menu's heading. Every other item is greyed while it is in front; the menus stay.
  */
@@ -526,27 +518,19 @@ export function publishNativeMenuState(entries: readonly MenuEntry[]): void {
   publish([{ kind: "heading", label: "", opensMenu: true }, ...entries], undefined, false);
 }
 
-let sentProjectRows = "";
-
 /**
- * The projects' rows of the File menu as a tab of the app's own has them: the recent projects are
- * rows of the menus themselves, and with no dump's tab open no page builds those.
- *
- * @web-only upstream's submenu is filled by its delegate as it is shown, whatever is in front
+ * The app's menus from a page that says apart what it can run of them (`publishNativeMenuState`):
+ * what they are made of, and nothing of how they stand here.
  */
-export function publishProjectRows(entries: readonly MenuEntry[]): void {
+export function publishMenuShape(
+  entries: readonly MenuEntry[],
+  openRecent?: NativeOpenRecent
+): void {
   const bridge = desktopBridge();
-  if (bridge?.setProjectRows === undefined) return;
-  const file: MenuEntry = {
-    kind: "heading",
-    label: L("File", { context: "menu" }),
-    opensMenu: true,
-  };
-  const items = shapeOf(nativeMenus([file, ...entries]).menus)[0]?.items ?? [];
-  const text = JSON.stringify(items);
-  if (text === sentProjectRows) return;
-  sentProjectRows = text;
-  bridge.setProjectRows(items);
+  if (bridge === undefined) return;
+  const built = nativeMenus(entries);
+  if (openRecent !== undefined) injectOpenRecent(built.menus, built.commands, openRecent);
+  sendShape(bridge, built.menus);
 }
 
 let latestIsShape = false;
@@ -639,16 +623,17 @@ let latest: readonly NativeMenu[] | undefined;
 let keysPaused = false;
 let sentShape = "";
 
+function sendShape(bridge: DesktopBridge, menus: readonly NativeMenu[]): void {
+  const shape = shapeOf(menus);
+  const text = JSON.stringify(shape);
+  if (text === sentShape) return;
+  sentShape = text;
+  bridge.setMenuShape(shape);
+}
+
 function send(bridge: DesktopBridge): void {
   if (latest === undefined) return;
-  if (latestIsShape) {
-    const shape = shapeOf(latest);
-    const text = JSON.stringify(shape);
-    if (text !== sentShape) {
-      sentShape = text;
-      bridge.setMenuShape(shape);
-    }
-  }
+  if (latestIsShape) sendShape(bridge, latest);
   const state: NativeMenuState = keysPaused
     ? {
         items: stateOf(latest),

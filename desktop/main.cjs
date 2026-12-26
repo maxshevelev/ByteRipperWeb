@@ -35,7 +35,6 @@ const {
   checkedState,
   firstShape,
   menuTemplate,
-  withProjectRows,
 } = require("./appMenu.cjs");
 const hostDisk = require("./hostDisk.cjs");
 const { pathsOfCommandLine, handedFilesBatch } = require("./handedFiles.cjs");
@@ -828,10 +827,6 @@ app.whenReady().then(() => {
   ipcMain.on("menu:shape", (event, given) => {
     if (!fromApp(event)) return;
     setMenuShape(checkedShape(given));
-  });
-  // The projects' rows of it, from a tab of the app's own, which builds no menus.
-  ipcMain.on("menu:projects", (event, given) => {
-    if (fromApp(event)) setMenuShape(withProjectRows(menuShape, given));
   });
   function setMenuShape(shape) {
     if (shape === undefined) return;

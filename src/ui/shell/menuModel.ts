@@ -62,12 +62,6 @@ export interface MenuAction {
    * this page says Undo Typing. The label itself when not given.
    */
   readonly restingLabel?: string | undefined;
-  /**
-   * The first and the last row of a stretch of the shell's menus that a tab of the app's own may
-   * hand over by itself, its rows having changed while no dump's page is there to build the menus:
-   * the projects (`desktopMenu.publishProjectRows`).
-   */
-  readonly group?: "projects" | undefined;
   /** What a pause over the row says — the phrase upstream's `ControlHelp.describe` sets on an item. */
   readonly tooltip?: string | undefined;
   readonly onSelect: () => void;

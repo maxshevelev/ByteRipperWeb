@@ -228,7 +228,7 @@ import {
   type UpdateItem,
 } from "@/ui/shell/paneMenus";
 import { installPressFocus, selectableText } from "@/ui/shell/pressFocus";
-import { Toolbar } from "@/ui/shell/Toolbar";
+import { AppMenus, Toolbar } from "@/ui/shell/Toolbar";
 import { TransientNotice } from "@/ui/shell/TransientNotice";
 import { ToolPanel } from "@/ui/toolPanel/ToolPanel";
 
@@ -528,7 +528,8 @@ export function AppShell({
   // The address names the help page that is up, and a link to one opens it (G65).
   useEffect(() => startHelpAddress(), []);
   // A newer version is offered at launch, once the session is back, and then on a daily check.
-  useEffect(() => (tab === undefined ? startUpdateChecks(whenRestored()) : undefined), [tab]);
+  // A tab with no files has no restore to wait for.
+  useEffect(() => startUpdateChecks(tab === undefined ? whenRestored() : Promise.resolve()), [tab]);
   // A crash or a killed tab leaves scratch files nothing will ever read again.
   useEffect(() => {
     void sweepOrphanedScratch();
@@ -3332,6 +3333,8 @@ export function AppShell({
           `NSAlert` (§4.1: a file that will not open, a save that failed). */}
       <NoteFormDialog />
       <AppDialogs />
+      {/* The menus of the app, which a dump's tab makes with its toolbar. */}
+      {tab === undefined ? null : <AppMenus kind={tab.kind} />}
       {/* A long update holds the window while it is worked out, as upstream's
           sheet does — and says what it is doing where it cannot be missed. */}
       <OperationDialog />

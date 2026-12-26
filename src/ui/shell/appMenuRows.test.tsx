@@ -14,10 +14,10 @@ import { AppDialogs } from "@/ui/shell/AppDialogs";
 import { appMenuEntries, projectMenuEntries } from "@/ui/shell/appMenuRows";
 import {
   type DesktopBridge,
-  type NativeMenuItem,
+  type NativeMenu,
   type NativeMenuState,
+  publishMenuShape,
   publishNativeMenuState,
-  publishProjectRows,
 } from "@/ui/shell/desktopMenu";
 import type { MenuEntry } from "@/ui/shell/menuModel";
 
@@ -125,24 +125,27 @@ describe("the app's commands over a tab of its own", () => {
     stop();
   });
 
-  it("hands the shell its rows once for each change, known by the ids they stand under", () => {
+  it("stand in the app's menus by the ids a tab of the app's own says them by", () => {
     shell(null, []);
-    const rows: (readonly NativeMenuItem[])[] = [];
+    const shapes: (readonly NativeMenu[])[] = [];
     const states: NativeMenuState[] = [];
     (globalThis as { byteripperDesktop?: unknown }).byteripperDesktop = {
-      setProjectRows: (items: readonly NativeMenuItem[]) => rows.push(items),
+      setMenuShape: (menus: readonly NativeMenu[]) => shapes.push(menus),
       setMenuState: (state: NativeMenuState) => states.push(state),
     } as Partial<DesktopBridge>;
     const projects = { current: undefined, recent: [{ id: OTHER.path, name: "Other" }] };
-    const file = projectMenuEntries(projects);
-    publishProjectRows(file);
-    publishProjectRows(file);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.at(0)).toMatchObject({ label: "Open Project…", group: "projects" });
-    expect(rows[0]?.at(-1)).toMatchObject({ label: "Close Project", group: "projects" });
+    const file: MenuEntry[] = [
+      { kind: "heading", label: "File", opensMenu: true },
+      ...projectMenuEntries(projects),
+    ];
+    publishMenuShape(file);
+    publishMenuShape(file);
+    expect(shapes).toHaveLength(1);
+    expect(states).toHaveLength(0);
     publishNativeMenuState(appMenuEntries(projects));
+    expect(shapes).toHaveLength(1);
     const stands = states.at(-1)?.items ?? {};
-    for (const item of rows[0] ?? [])
+    for (const item of shapes[0]?.[0]?.items ?? [])
       if (item.id !== undefined) expect(stands).toHaveProperty([item.id]);
     expect(stands["m:File:Other"]).toEqual({ enabled: true, checked: false });
     expect(stands[MenuCommandID.closeProject]?.enabled).toBe(false);

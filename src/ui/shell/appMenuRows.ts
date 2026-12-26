@@ -45,7 +45,7 @@ export function projectMenuEntries(
   if (!canKeepProjects()) return [];
   return [
     // help: menu.file.open-project
-    { label: L("Open Project…"), group: "projects", onSelect: () => void openProjectFromPicker() },
+    { label: L("Open Project…"), onSelect: () => void openProjectFromPicker() },
     ...(projects.recent.length === 0
       ? []
       : ([
@@ -69,7 +69,6 @@ export function projectMenuEntries(
     {
       label: L("Close Project"),
       ...bound(MenuCommandID.closeProject),
-      group: "projects",
       disabled: projects.current === undefined,
       onSelect: () => void closeProject(),
     },

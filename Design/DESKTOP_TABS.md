@@ -65,12 +65,13 @@
   Window, New Tab, Close Window, Exit, the zoom, Move Tab to New Window, Merge
   All Windows — are run by the shell and can always be chosen. The menus' make
   is the app's definition (`Toolbar.tsx` → `desktopMenu.ts`, `shapeOf`): the
-  pages that build it hand it over when the language or the shortcut profile
-  changes it, the shell keeps one for the whole app and on disk
-  (`menu-shape.json`), and the first start before any page has spoken shows
-  the shell's own commands. The annotations' tab runs what applies to it —
-  Close, Settings…, Undo and Redo of a removal, Select All, the projects'
-  commands, the Window and Help menus — and greys the rest.
+  page of every tab builds the same one (`Toolbar`, and `AppMenus` over the
+  app's own tabs) and hands it over when the language, the shortcut profile, the
+  recent files or the recent projects change it, the shell keeps one for the
+  whole app and on disk (`menu-shape.json`), and the first start before any page
+  has spoken shows the shell's own commands. The annotations' tab runs what
+  applies to it — Close, Settings…, Undo and Redo of a removal, Select All, the
+  projects' commands, the Window and Help menus — and greys the rest.
 - **The app's commands over the app's tabs** (2026-12-26, G164). What upstream's
   `AppDelegate` answers whatever window is in front is answered over the
   Annotations, the Agent, Intel CPUID Lookup and the Analysis Server too: Open
@@ -79,12 +80,17 @@
   Update…. The rows are one list, a dump's menu and an app tab's alike
   (`src/ui/shell/appMenuRows.ts`), and so are the dialogs they put up
   (`AppDialogs.tsx`). Open Recent, whose files open in a pane, stays greyed, as
-  upstream's. An app tab has no menus of its own to hand over, so it hands only
-  the projects' rows (`menu:projects`), which take the place of those in the
-  shape (`withProjectRows`); it learns the open project from the main process
+  upstream's. An app tab hands over the whole menus as a dump's does (G166), so
+  they follow the language and the recent projects with app tabs alone open; it
+  learns the open project from the main process
   (`project:current`) and that it changed by `project:changed`. A session of
   app tabs alone is saved, opened and closed as a project, and the question
   whether to save it is asked in the tab the command was given in.
+- **The scheduled check for a newer version** (2026-12-26, G166) runs in every tab,
+  a dump's and the app's own, as upstream's one updater runs whatever tabs there
+  are. The tabs ask in turn, under one lock, and share the day, so one question is
+  asked for all of them; what one finds, the tab in front offers
+  (`updateStore.ts`, `inTurnInApp`).
 - It takes **Ctrl+Tab** and **Ctrl+Shift+Tab**, and Windows' **Ctrl+Page Down**
   and **Ctrl+Page Up**, in `before-input-event`, before the page sees them.
   **Ctrl+1…9 do not choose a tab:** they are the tools' (Tools ▸ …) in every

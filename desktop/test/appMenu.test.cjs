@@ -7,7 +7,6 @@ const {
   checkedState,
   firstShape,
   menuTemplate,
-  withProjectRows,
 } = require("../appMenu.cjs");
 
 const shape = checkedShape([
@@ -137,47 +136,4 @@ test("before any page has spoken, the first menus carry the shell's own commands
     assert.equal(item.enabled, true, item.label);
     assert.match(item.click, /^app:/);
   }
-});
-
-// A tab of the app's own builds no menus: its projects' rows take the place of those there.
-test("the projects' rows from an app tab take the place of those in File, and nothing else", () => {
-  const row = (label, group) => ({
-    type: "normal",
-    id: `m:File:${label}`,
-    label,
-    ...(group ? { group } : {}),
-  });
-  const before = checkedShape([
-    { label: "Edit", items: [row("Undo")] },
-    {
-      label: "File",
-      items: [row("New"), row("Open Project…", "projects"), row("Close Project", "projects"), row("Save")],
-    },
-  ]);
-  const given = [
-    row("Open Project…", "projects"),
-    row("Bench"),
-    { type: "separator" },
-    row("Close Project", "projects"),
-  ];
-  const labels = (shape) => shape[1].items.map((one) => one.label ?? one.type);
-  const after = withProjectRows(before, given);
-  assert.deepEqual(labels(after), [
-    "New",
-    "Open Project…",
-    "Bench",
-    "separator",
-    "Close Project",
-    "Save",
-  ]);
-  assert.deepEqual(after[0], before[0]);
-  // The next to be given finds its place again.
-  assert.deepEqual(withProjectRows(after, [given[0], given[3]]), before);
-  // Nothing that is not the whole stretch, that is no menu's rows, or that has nowhere to go.
-  assert.equal(withProjectRows(before, [row("Bench")]), undefined);
-  assert.equal(withProjectRows(before, given.slice(1)), undefined);
-  assert.equal(withProjectRows(before, given.slice(0, 2)), undefined);
-  assert.equal(withProjectRows(before, []), undefined);
-  assert.equal(withProjectRows(before, "rows"), undefined);
-  assert.equal(withProjectRows(firstShape(), given), undefined);
 });
