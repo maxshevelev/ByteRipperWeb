@@ -1805,7 +1805,8 @@ test("Save as Project… that fails leaves the project being left as it was reco
   windows.setRestoring(one, false, false);
   windows.projectRecorded(one, tab("one, recorded"));
   windows.projectKeeps(one, []);
-  const notes = windows.openOwn("notes");
+  one.frame = one.tabFrame;
+  const notes = windows.openOwn("notes", undefined, true, one);
   const told = () => notes.sent.filter(([channel]) => channel === "project:changed").length;
   const before = told();
   assert.equal((await windows.saveAsProject(one, "Bad")).ok, false);
@@ -1813,8 +1814,11 @@ test("Save as Project… that fails leaves the project being left as it was reco
   assert.equal(told(), before + 1, "an app tab reads again which project is open");
   await windows.closeProject();
   assert.deepEqual(
-    projects.read(folder).map((entry) => [entry.id, entry.workspace.tab.name]),
-    [["w-one", "one, recorded"]]
+    projects.read(folder).map((entry) => [entry.id ?? entry.own, entry.workspace?.tab.name]),
+    [
+      ["w-one", "one, recorded"],
+      ["notes", undefined],
+    ]
   );
 });
 
