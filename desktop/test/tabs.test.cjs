@@ -442,19 +442,39 @@ test("closing the last frame is the quit", async () => {
   assert.equal(frame.window.isDestroyed(), false);
 });
 
-test("closing the last frame of dumps is the quit, though a frame of the app's own tabs stays", async () => {
+// With an app tab open in another window, the last dump's window closes tab by tab, each asking
+// about its own work, and the app runs on with the app tab; that window closed then is the quit.
+// @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing
+// @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.shouldClose
+test("the last frame of dumps closes tab by tab while a frame of an app tab stays", async () => {
   const { frames, page, quits, electron } = setUp();
   // The annotations moved to a window of their own: no dump in it.
   const notesFrame = frames.newFrame();
   frames.attach(notesFrame, new electron.WebContentsView(), undefined, "notes");
   const frame = frames.newFrame();
   const dump = page(frame);
+  dump.mayClose = Promise.resolve(true);
+  frame.window.close();
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(quits(), 0, "not the quit: the app tab keeps the app running");
+  assert.equal(dump.isDestroyed(), true, "asked, and gone");
+  assert.equal(notesFrame.window.isDestroyed(), false);
+  // The app tab's window is the last of all now: closing it is the quit, which keeps it.
+  notesFrame.window.close();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(quits(), 1);
+  assert.equal(notesFrame.window.isDestroyed(), false);
+});
+
+test("a frame of a dump and an app tab, the last of all, is the quit that keeps both", async () => {
+  const { frames, page, quits, electron } = setUp();
+  const frame = frames.newFrame();
+  const dump = page(frame);
+  frames.attach(frame, new electron.WebContentsView(), dump, "agent");
   frame.window.close();
   await new Promise((resolve) => setImmediate(resolve));
-  // The workspace's last window: kept whole, every tab of it, rather than closed tab by tab.
   assert.equal(quits(), 1);
   assert.equal(dump.isDestroyed(), false);
-  assert.equal(frame.window.isDestroyed(), false);
 });
 
 test("two frames closed together: the second's close is the quit once the first has gone", async () => {

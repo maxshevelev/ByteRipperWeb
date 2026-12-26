@@ -512,7 +512,62 @@ export type RunnerFailure = "tool" | "cancelled" | "other";
 export interface RunnerTransport {
   call(runner: string, call: RunnerCall): void;
   cancel(runner: string, id: number): void;
+  /**
+   * No window runs calls — only an app tab is open, the dumps' tabs closed: a dump's tab is to be
+   * made beside it, which says itself (`said`) once its page is up. Nothing while one is coming
+   * up already. Left out, a call with no window is refused.
+   *
+   * @upstream ByteRipperApp/Agent/AgentDumpTools.swift#AgentDumpTools.openInNewTab
+   */
+  open?(): void;
+  /**
+   * The dump's tab made for a call (`open`) holds no document once a call has run in it — the
+   * call failed, or what it opened was shown in a tab of its own: it goes, rather than stay empty.
+   * Whether it goes: the shell keeps one the person has taken, or the last tab of all, which then
+   * runs calls again.
+   */
+  close?(runner: string): boolean;
+  /**
+   * Whether a dump's tab is open whose page has not said itself yet — at a launch, a restore, a
+   * reload: a call with no window waits for it rather than be told nothing is open.
+   */
+  coming?(): boolean;
 }
+
+/** How long a call with no window waits for the one made for it (`RunnerTransport.open`). */
+export const WINDOW_ARRIVAL_MS = 30_000;
+
+/**
+ * How long after a call the tab made for it is looked at: what the call opened or closed there is
+ * said after its answer (`sendRunner` in `agentWindows.ts`).
+ */
+export const LEFT_EMPTY_MS = 1_500;
+
+/**
+ * The tools that do something with no file open, which a window is made for when there is none
+ * (`RunnerTransport.open`): those that open a file or read files by path, the annotations — the
+ * app's, whatever is open — and the code store's and catalogues' reading tools that run in a page.
+ * Any other call, and one of these naming a `document`, needs an open document, and with no window
+ * is answered at once, as upstream's desk with nothing open answers it.
+ *
+ * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.focused
+ */
+export const TOOLS_WITHOUT_A_FILE: ReadonlySet<string> = new Set([
+  "open_dump",
+  "survey",
+  "annotate",
+  "annotations",
+  "remove_annotations",
+  "code_query",
+  "code_modules",
+  "library_registry",
+  "guid_registry",
+  "register_registry",
+  "microcode_catalogue",
+]);
+
+/** What a call that needs an open document is told with no window open: upstream's words. */
+export const NO_FILE_OPEN = "No file is open in ByteRipper.";
 
 /**
  * Where the service's calls run (`Design/DESKTOP_WINDOWS.md`, D7d): in the window of the workspace
@@ -544,6 +599,18 @@ export class AgentRouter {
   private readonly leaving = new Map<string, { said: Runner | undefined; told: (() => void)[] }>();
 
   private readonly transport: RunnerTransport;
+  /** The calls waiting for a window to run them (`RunnerTransport.open`), told when one says. */
+  private readonly arrivals = new Set<() => void>();
+  /** The windows made for a call (`RunnerTransport.open`), which go when a call leaves them empty. */
+  private readonly made = new Set<string>();
+  /**
+   * A window was asked for (`RunnerTransport.open`) and its calls gave up before it came: each
+   * window saying itself from then on is looked at as one made for a call, until one goes — the
+   * shell closes only the one it made (`close`).
+   */
+  private late = false;
+  /** The windows the shell would not close when asked (`close`): not asked about again. */
+  private readonly kept = new Set<string>();
 
   constructor(transport: RunnerTransport) {
     this.transport = transport;
@@ -556,11 +623,16 @@ export class AgentRouter {
       leaving.said = said;
       return;
     }
+    if (!this.runners.has(runner) && this.late && !this.kept.has(runner)) {
+      this.made.add(runner);
+      this.lookAtMade(runner);
+    }
     this.runners.set(runner, {
       ids: [...said.ids],
       focusedAt: said.focusedAt,
       ...(said.holdsReader === undefined ? {} : { holdsReader: said.holdsReader === true }),
     });
+    for (const arrived of [...this.arrivals]) arrived();
   }
 
   /**
@@ -585,6 +657,8 @@ export class AgentRouter {
   /** A window has gone: the calls it was running fail. */
   gone(runner: string): void {
     this.runners.delete(runner);
+    this.made.delete(runner);
+    this.kept.delete(runner);
     this.leaving.delete(runner);
     for (const [id, one] of this.pending) {
       if (one.runner !== runner) continue;
@@ -609,7 +683,31 @@ export class AgentRouter {
   }
 
   async route(tool: string, call: AgentCall): Promise<AgentAnswer> {
-    const windows = this.frontToBack();
+    let windows = this.frontToBack();
+    if (windows.length === 0) {
+      // Only an app tab open: nothing is open to list, as upstream's desk with no tab lists none,
+      // and a call that needs an open document is told so; one that does something with no file
+      // open is run in a dump's tab made beside the app tab, as upstream's `show` opens one.
+      // @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.places
+      // @upstream-differs a tab for `open_dump`, the annotations' and the code store's tools too,
+      //   where upstream runs them with none: its background documents and its tools are the
+      //   app's, here they are a page's, and a page is a tab
+      // A dump's tab whose page is not up yet is waited for, as one made is: it may hold
+      // what the call is about.
+      if (this.transport.coming?.() === true) {
+        // None in time: refused below as with no window (`windowToRun`).
+        windows = await this.windowArrived(call, false);
+      } else {
+        if (tool === "documents") return jsonAnswer({ documents: [] });
+        const named = ["document", "against"].some(
+          (name) => call.arguments.get(name) !== undefined
+        );
+        if (!TOOLS_WITHOUT_A_FILE.has(tool) || named) throw new AgentToolError(NO_FILE_OPEN);
+        windows = await this.windowArrived(call, true);
+        const arrived = windows[0]?.[0];
+        if (arrived !== undefined) this.made.add(arrived);
+      }
+    }
     if (tool === "documents" && windows.length > 0) {
       const answers = await Promise.all(
         windows.map(([runner]) => this.runIn(runner, "documents", call).catch(() => undefined))
@@ -621,7 +719,69 @@ export class AgentRouter {
         ),
       });
     }
-    return this.runIn(windowToRun(windows, call.arguments), tool, call);
+    const runner = windowToRun(windows, call.arguments);
+    if (!this.made.has(runner)) return this.runIn(runner, tool, call);
+    try {
+      return await this.runIn(runner, tool, call);
+    } finally {
+      this.lookAtMade(runner);
+    }
+  }
+
+  /**
+   * The window made for a call goes once a call has left it with no document (`close`) — not
+   * while a call runs there: that one's end looks again. It is sent no
+   * call from the moment it is closed; kept by the shell, it runs them again.
+   */
+  private lookAtMade(runner: string): void {
+    setTimeout(() => {
+      if (!this.made.has(runner) || this.runners.get(runner)?.ids.length !== 0) return;
+      if ([...this.pending.values()].some((one) => one.runner === runner)) return;
+      this.leaves(runner);
+      if (this.transport.close?.(runner) === true) {
+        this.made.delete(runner);
+        this.late = false;
+        return;
+      }
+      this.made.delete(runner);
+      this.kept.add(runner);
+      this.stays(runner);
+    }, LEFT_EMPTY_MS);
+  }
+
+  /**
+   * The windows once one has come for `call` (`RunnerTransport.open`): none, when the shell makes
+   * none, or none comes within `WINDOW_ARRIVAL_MS` — the call is then refused as before — or the
+   * call is withdrawn meanwhile.
+   */
+  private windowArrived(call: AgentCall, ask: boolean): Promise<[string, Runner][]> {
+    if (ask && this.transport.open === undefined) return Promise.resolve([]);
+    return new Promise((resolve, reject) => {
+      const done = () => {
+        clearTimeout(late);
+        clearInterval(watch);
+        this.arrivals.delete(arrived);
+      };
+      const arrived = () => {
+        if (this.runners.size === 0) return;
+        done();
+        resolve(this.frontToBack());
+      };
+      const late = setTimeout(() => {
+        done();
+        // The tab asked for comes after all, and is to go if it stays empty (`said`).
+        if (ask) this.late = true;
+        resolve([]);
+      }, WINDOW_ARRIVAL_MS);
+      const watch = setInterval(() => {
+        if (!call.signal.aborted) return;
+        done();
+        if (ask) this.late = true;
+        reject(new AgentCancelled());
+      }, 200);
+      this.arrivals.add(arrived);
+      if (ask) this.transport.open?.();
+    });
   }
 
   /**

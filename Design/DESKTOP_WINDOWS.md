@@ -56,7 +56,7 @@ From upstream's `TABS_PLAN.md`, `PANE_DRAG_PLAN.md`, `WORKSPACE_PLAN.md` and
 | Quit with several windows: each asked about unsaved work in turn, then the last snapshot | File ▸ Exit asks every window, each in its own page and panel by panel (`src/state/closingWindow.ts`), about what the workspace does not hold; the first Cancel keeps them all; the shell's own question is for a page that hangs or has gone | D1 (asking), D2 (snapshot) |
 | The workspace: `windows[]` front to back, each with its frame and its tab | Same, version up; each window records its own `TabState`, the main process the structure | D2 |
 | Restore at launch: every window, the front one last and key, frames | Same: the main process opens one window per recorded window, hands each its id | D2 |
-| Closing the last window quits, keeping it in the workspace | Same | D2 |
+| Closing the last window quits, keeping it in the workspace | Same; with an app tab open, the last dump's tab closes and the app runs on with it (`DESKTOP_TABS.md`) | D2 |
 | Closing a window that is not the last removes it from the workspace | Same | D2 |
 | A project is every window; opening one replaces them all | Same; Save as Project… writes all windows | D3 |
 | A file already open elsewhere: Show in Its Window / Move to This Window / Cancel | Same, through the main registry | D4 |
@@ -184,7 +184,8 @@ the module map moved.
     the kind handed to its page by the launch (`WindowLaunch.own`), keeps
     where each stood (`Workspace/OwnWindows.json`), and leaves them out of the
     workspace's windows, its structure and a project; they do not hold the app
-    open once the last window of the workspace has gone. A Mac's menu bar over
+    open once the last window of the workspace has gone — since the app tabs (2026-12-09) the help
+    alone, an app tab keeping the app running as upstream's does (`DESKTOP_TABS.md`). A Mac's menu bar over
     one of them stays the workspace window's in front. The help book moved into
     its window: every `?` and Help ▸ … asks the shell to open or raise it at
     the page named (`showHelp`), and the window keeps the reader's place;

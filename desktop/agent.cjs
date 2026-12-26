@@ -78,12 +78,26 @@ function checkedCatalogue(given) {
  *   document for a part of its work (`AgentRouter.internal`), and gives the tools.
  * @param options.content the prompts and resources the service offers (`AgentServer.content`):
  *   the review kit of the analysis server (`ReviewKitContent`); none when left out.
+ * @param options.openWindow makes a dump's tab for a call no window is there to run
+ *   (`RunnerTransport.open`): with the dumps' tabs closed, beside the app tab in front
+ * @param options.closeWindow closes such a tab, given its page, once a call has left it with no
+ *   document (`RunnerTransport.close`); whether it goes
+ * @param options.pagesComing whether a dump's tab is open whose page may not have said itself yet
+ *   (`RunnerTransport.coming`)
  */
 function register(
   ipcMain,
   fromApp,
   app,
-  { service = undefined, catalogue = undefined, ownTools = [], content = undefined } = {}
+  {
+    service = undefined,
+    catalogue = undefined,
+    ownTools = [],
+    content = undefined,
+    openWindow = undefined,
+    closeWindow = undefined,
+    pagesComing = undefined,
+  } = {}
 ) {
   let server;
   let address;
@@ -128,6 +142,19 @@ function register(
         const page = runners.get(runner);
         if (page !== undefined && !page.isDestroyed()) page.send("agent:cancel", id);
       },
+      // No window runs calls, the dumps' tabs closed and an app tab open: the shell makes one.
+      ...(openWindow === undefined ? {} : { open: () => openWindow() }),
+      // That tab left with nothing in it after a call goes again.
+      ...(closeWindow === undefined
+        ? {}
+        : {
+            close: (runner) => {
+              const page = runners.get(runner);
+              return page !== undefined && !page.isDestroyed() && closeWindow(page) === true;
+            },
+          }),
+      // A dump's tab whose page is not up yet: a call waits for it.
+      ...(pagesComing === undefined ? {} : { coming: () => pagesComing() }),
     },
     changed,
     typeof ownTools === "function"

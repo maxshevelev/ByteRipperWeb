@@ -201,6 +201,32 @@ driven through what the phase changed.
   open, an app tab — the Annotations, the Agent, Intel CPUID Lookup, the Analysis Server — joins
   the app tab open, or else stands alone in a window of its own, where it last stood, which the
   next one joins (upstream's `AppDelegate.appTabAnchor`; G130, closed 2026-12-25).
+- **An app tab keeps the app running** (upstream's `quitsInsteadOfClosing` and
+  `AppTabWindow.shouldClose`, 2026-12-26). With an app tab open, the last dump's tab closed — by
+  its ✕, Close Window, the window's ✕ — asks about its own work and goes; the app runs on with the
+  app tab, whose panels, if it is the Analysis Server's, are not asked about. The last tab of all
+  closing is the quit, as the last window's was: it asks every tab and keeps them, the app tab
+  among them, for the next launch, which brings back the app tabs alone, with no empty window
+  beside them (`restoreOwnTab`, `launch`); a project of app tabs alone opens so too. The help is a
+  window apart and keeps nothing running. With no dump's tab open: New Tab and New Window work from
+  the menu, the dumps' commands are greyed as over any app tab; a file from the system opens in a
+  window of its own (upstream's `openHandedFiles`); the Dock icon and a second launch bring the app
+  tab forward; the record of the last dump's tab is forgotten, or emptied and kept for what it
+  carries, by the app tab's page (`startShellAppTab`). An agent's `documents` lists nothing, and a
+  call that needs an open document is told "No file is open in ByteRipper." at once, as upstream's;
+  only the tools that do something with no file open (`TOOLS_WITHOUT_A_FILE`: `open_dump`,
+  `survey`, the annotations' tools, the code store's and catalogues' reading tools that run in a
+  page) run in a dump's tab made beside the app tab for them (`windowForAgent`, upstream's
+  `openInNewTab`) — behind the tab selected, which keeps the selection and the keyboard; `show`
+  brings forward the tab it shows the file in. That tab goes again once a call leaves it empty and
+  no other call runs there or waits — a failed call, or a `show` that put the file in a tab of its
+  own (`closeMadeForAgent`); a call coming as it closes has a tab made afresh; one that comes after
+  its call gave up goes too; the person's first action in it — selecting it, files given to it —
+  makes it theirs, and it stays. While a dump's tab is open whose page has not said itself yet (a
+  launch, a restore, a reload), a call waits for it (`RunnerTransport.coming`), and past that is
+  refused as with no window. Upstream's `open_dump` needs no tab; here the documents are a page's,
+  and a page is a tab. Tested in `desktop/test/windows.test.cjs`,
+  `tabs.test.cjs`, `agent.test.cjs`, `src/state/agent/agentWindows.test.ts`.
 - **A tab springs forward under a drag** (the owner's request, 2026-12-09): a pane,
   a part's pill or files held over another tab of the strip for 0.7 s bring that
   tab forward, and the drag goes on into its page, onto its drop zones. The page

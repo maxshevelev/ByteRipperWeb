@@ -414,6 +414,89 @@ test("a call is run by the window holding its document, and logged by the servic
   }
 });
 
+// Every dump's tab closed and an app tab open, the app runs on: a call is run in a dump's tab the
+// shell makes for it beside the app tab, once that tab's page says itself; `documents` lists none.
+// @upstream ByteRipperApp/Agent/AgentDumpTools.swift#AgentDumpTools.openInNewTab
+test("with no window of the workspace a call runs in the dump's tab made for it", async () => {
+  const folder = temporary();
+  const where = addressIn(folder);
+  process.env.BYTERIPPER_AGENT_SOCKET = where;
+  const ipc = new EventEmitter();
+  const handlers = new Map();
+  ipc.handle = (channel, handler) => handlers.set(channel, handler);
+  const post = (sender, channel, ...args) => ipc.emit(channel, { sender }, ...args);
+  const appTab = fakePage(1);
+  const made = fakePage(2);
+  let opened = 0;
+  const closed = [];
+  register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }), {
+    catalogue: { read: () => undefined, write: () => undefined },
+    closeWindow: (page) => {
+      closed.push(page);
+      return true;
+    },
+    openWindow: () => {
+      opened++;
+      // Its page comes up, says itself, and runs what it is sent.
+      setTimeout(() => post(made, "agent:runner", { ids: [], focusedAt: 40 }), 20);
+    },
+  });
+  made.on("sent:agent:call", (call) =>
+    post(made, "agent:answer", call.id, { kind: "json", value: { ran: call.tool } })
+  );
+  try {
+    post(appTab, "agent:catalogue", {
+      info: { name: "byteripper", version: "test" },
+      instructions: "Test.",
+      tools: ["documents", "focus", "open_dump"].map((name) => ({
+        name,
+        description: "A tool.",
+        inputSchema: { type: "object" },
+        annotations: { readOnly: true, destructive: false, idempotent: true },
+      })),
+    });
+    await handlers.get("agent:enable")({ sender: appTab }, true);
+    const listed = await throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "documents", arguments: {} } },
+      ],
+      2
+    );
+    assert.deepEqual(JSON.parse(listed.result.content[0].text), { documents: [] });
+    assert.equal(opened, 0, "nothing to list makes no tab");
+    const focused = await throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "focus", arguments: {} } },
+      ],
+      4
+    );
+    assert.equal(focused.result.isError, true);
+    assert.equal(focused.result.content[0].text, "No file is open in ByteRipper.");
+    assert.equal(opened, 0, "a call that needs a file makes no tab");
+    const called = await throughRelay(
+      [
+        INITIALIZE,
+        INITIALIZED,
+        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "open_dump", arguments: {} } },
+      ],
+      3
+    );
+    assert.equal(opened, 1);
+    assert.deepEqual(JSON.parse(called.result.content[0].text), { ran: "open_dump" });
+    // What it opened is in the background: the tab holds nothing, and goes.
+    await new Promise((resolve) => setTimeout(resolve, 1_800));
+    assert.deepEqual(closed, [made]);
+  } finally {
+    await handlers.get("agent:enable")({ sender: appTab }, false);
+    delete process.env.BYTERIPPER_AGENT_SOCKET;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 // 10f: the service's own tools — the code-analysis client's — are listed and run with no window
 // open, never sent to a page; the pages' tools join them in one list, no name twice.
 test("the service's own tools run here with no window, and join the pages' in one list", async () => {

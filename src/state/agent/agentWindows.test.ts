@@ -3,8 +3,12 @@ import { AgentArguments } from "@/core/agent/agentArguments";
 import {
   AgentRouter,
   documentsFrontToBack,
+  LEFT_EMPTY_MS,
   type Runner,
   type RunnerCall,
+  type RunnerTransport,
+  TOOLS_WITHOUT_A_FILE,
+  WINDOW_ARRIVAL_MS,
   windowToRun,
 } from "@/core/agent/agentHost";
 import { AgentCancelled, AgentToolError, jsonAnswer } from "@/core/agent/agentTool";
@@ -345,5 +349,316 @@ describe("a window running what the service sends (10j-2)", () => {
     said.length = 0;
     await runCall(service, message("documents", true));
     expect(said).toEqual([["failed", 4, "other", "Unknown call: documents"]]);
+  });
+});
+
+// Every dump's tab closed and an app tab open: the app runs on (upstream's
+// `AppTabWindow.shouldClose`), and an agent's calls have no window to run in.
+// @upstream ByteRipperApp/Agent/AgentDumpTools.swift#AgentDumpTools.openInNewTab
+// @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.focused
+describe("a call with no window to run it", () => {
+  const call = (
+    tool: string,
+    values: { [key: string]: string } = {},
+    signal = { aborted: false }
+  ) => ({
+    tool,
+    arguments: new AgentArguments(values),
+    progress: () => undefined,
+    signal,
+  });
+  const routerWith = (more: Partial<RunnerTransport> = {}) => {
+    const sent: [string, string, number][] = [];
+    const seen = { opened: 0, closed: [] as string[], keeps: false };
+    const router = new AgentRouter({
+      call: (runner, one) => sent.push([runner, one.tool, one.id]),
+      cancel: () => undefined,
+      open: () => {
+        seen.opened++;
+      },
+      close: (runner) => {
+        if (seen.keeps) return false;
+        seen.closed.push(runner);
+        return true;
+      },
+      ...more,
+    });
+    return { router, sent, seen };
+  };
+  /** A call routed with no window, run in the tab made for it ("made"), and answered. */
+  const intoMade = async (
+    router: AgentRouter,
+    sent: [string, string, number][],
+    tool: string,
+    values: { [key: string]: string } = {}
+  ) => {
+    const routed = router.route(tool, call(tool, values));
+    await vi.advanceTimersByTimeAsync(10);
+    router.said("made", { ids: [], focusedAt: 5 });
+    await vi.advanceTimersByTimeAsync(10);
+    return { routed, id: sent.at(-1)?.[2] ?? 0 };
+  };
+
+  it("lists no document, and makes no window for it", async () => {
+    const { router, seen } = routerWith();
+    expect(await router.route("documents", call("documents"))).toEqual(
+      jsonAnswer({ documents: [] })
+    );
+    expect(seen.opened).toBe(0);
+  });
+
+  it("needing an open document, is told there is none at once, and no tab is made", async () => {
+    const { router, seen } = routerWith();
+    for (const tool of ["focus", "read", "show", "write", "uefi_tree"]) {
+      await expect(router.route(tool, call(tool))).rejects.toThrow(
+        "No file is open in ByteRipper."
+      );
+    }
+    await expect(router.route("annotate", call("annotate", { document: "d1" }))).rejects.toThrow(
+      "No file is open in ByteRipper."
+    );
+    expect(seen.opened).toBe(0);
+    expect([...TOOLS_WITHOUT_A_FILE].sort()).toEqual([
+      "annotate",
+      "annotations",
+      "code_modules",
+      "code_query",
+      "guid_registry",
+      "library_registry",
+      "microcode_catalogue",
+      "open_dump",
+      "register_registry",
+      "remove_annotations",
+      "survey",
+    ]);
+  });
+
+  it("runs in the dump's tab the shell makes for it, once that tab says itself", async () => {
+    const { router, sent, seen } = routerWith();
+    const routed = router.route("open_dump", call("open_dump", { path: "/bench/a.bin" }));
+    await Promise.resolve();
+    expect(seen.opened).toBe(1);
+    expect(sent).toEqual([]);
+    router.said("made", { ids: [], focusedAt: 5 });
+    await vi.waitFor(() =>
+      expect(sent.map(([to, tool]) => [to, tool])).toEqual([["made", "open_dump"]])
+    );
+    router.answered("made", 1, jsonAnswer({ document: "d1" }));
+    expect(await routed).toEqual(jsonAnswer({ document: "d1" }));
+  });
+
+  it("the tab made for it goes once a call leaves it empty, and stays while it holds one", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, seen } = routerWith();
+      const opened = router.route("open_dump", call("open_dump", { path: "/bench/a.bin" }));
+      await vi.advanceTimersByTimeAsync(10);
+      router.said("made", { ids: [], focusedAt: 5 });
+      await vi.advanceTimersByTimeAsync(10);
+      router.answered("made", 1, jsonAnswer({ document: "d1" }));
+      await opened;
+      router.said("made", { ids: ["d1"], focusedAt: 5 });
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS);
+      expect(seen.closed, "it holds what it opened").toEqual([]);
+      // `show` puts it on screen in a tab of its own: the one made for it is left empty.
+      const shown = router.route("show", call("show", { document: "d1" }));
+      await vi.advanceTimersByTimeAsync(10);
+      router.answered("made", 2, jsonAnswer({ document: "d2" }));
+      await shown;
+      router.said("made", { ids: [], focusedAt: 5 });
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS);
+      expect(seen.closed).toEqual(["made"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the tab made for a call that failed goes", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, seen } = routerWith();
+      const failed = router.route("open_dump", call("open_dump", { path: "/bench/none.bin" }));
+      const refused = expect(failed).rejects.toThrow("not there");
+      await vi.advanceTimersByTimeAsync(10);
+      router.said("made", { ids: [], focusedAt: 5 });
+      await vi.advanceTimersByTimeAsync(10);
+      router.failed("made", 1, "tool", "not there");
+      await refused;
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS);
+      expect(seen.closed).toEqual(["made"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the tab made for it stays while another call runs there, and goes at that one's end", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, sent, seen } = routerWith();
+      const first = await intoMade(router, sent, "annotations");
+      const second = router.route("open_dump", call("open_dump", { path: "/bench/big.bin" }));
+      await vi.advanceTimersByTimeAsync(10);
+      const secondId = sent.at(-1)?.[2] ?? 0;
+      router.answered("made", first.id, jsonAnswer({ annotations: [] }));
+      await first.routed;
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS * 2);
+      expect(seen.closed, "open_dump still runs there").toEqual([]);
+      router.failed("made", secondId, "tool", "not there");
+      await expect(second).rejects.toThrow("not there");
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS);
+      expect(seen.closed).toEqual(["made"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a call coming while the made tab closes is not sent there: a tab is made for it", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, sent, seen } = routerWith();
+      const first = await intoMade(router, sent, "annotations");
+      router.answered("made", first.id, jsonAnswer({ annotations: [] }));
+      await first.routed;
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS);
+      expect(seen.closed).toEqual(["made"]);
+      // Closed, not gone yet.
+      const later = router.route("survey", call("survey"));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sent.length, "nothing sent into the tab going").toBe(1);
+      expect(seen.opened).toBe(2);
+      router.gone("made");
+      router.said("again", { ids: [], focusedAt: 6 });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sent.at(-1)?.slice(0, 2)).toEqual(["again", "survey"]);
+      router.answered("again", sent.at(-1)?.[2] ?? 0, jsonAnswer({ groups: [] }));
+      await later;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a made tab the shell keeps runs calls again", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, sent, seen } = routerWith();
+      seen.keeps = true;
+      const first = await intoMade(router, sent, "annotations");
+      router.answered("made", first.id, jsonAnswer({ annotations: [] }));
+      await first.routed;
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS);
+      expect(seen.closed).toEqual([]);
+      const next = router.route("annotations", call("annotations"));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sent.at(-1)?.slice(0, 2)).toEqual(["made", "annotations"]);
+      expect(seen.opened).toBe(1);
+      router.answered("made", sent.at(-1)?.[2] ?? 0, jsonAnswer({ annotations: [] }));
+      await next;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a tab that comes after its call gave up is looked at as the others, and goes empty", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, seen } = routerWith();
+      const routed = router.route("survey", call("survey"));
+      const refused = expect(routed).rejects.toThrow("No window of ByteRipper is open.");
+      await vi.advanceTimersByTimeAsync(WINDOW_ARRIVAL_MS);
+      await refused;
+      router.said("made", { ids: [], focusedAt: 5 });
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS);
+      expect(seen.closed).toEqual(["made"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a tab that comes after its call was withdrawn goes; one the shell keeps is asked about once", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, seen } = routerWith();
+      const withdrawn = new AbortController();
+      const routed = router.route("survey", { ...call("survey"), signal: withdrawn.signal });
+      const refused = expect(routed).rejects.toThrow();
+      withdrawn.abort();
+      await vi.advanceTimersByTimeAsync(300);
+      await refused;
+      const asked = vi.spyOn(router, "leaves");
+      seen.keeps = true;
+      router.said("person", { ids: [], focusedAt: 5 });
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS * 10);
+      expect(asked).toHaveBeenCalledTimes(1);
+      seen.keeps = false;
+      router.said("made", { ids: [], focusedAt: 6 });
+      await vi.advanceTimersByTimeAsync(LEFT_EMPTY_MS);
+      expect(seen.closed).toEqual(["made"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("with a dump's tab whose page is not up yet, waits for it, and past that is refused", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router, sent, seen } = routerWith({ coming: () => true });
+      const listed = router.route("documents", call("documents"));
+      const focused = router.route("focus", call("focus"));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sent).toEqual([]);
+      router.said("restored", { ids: ["d1"], focusedAt: 5 });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(sent.map(([to, tool]) => [to, tool])).toEqual([
+        ["restored", "documents"],
+        ["restored", "focus"],
+      ]);
+      for (const [, tool, id] of sent) {
+        router.answered("restored", id, jsonAnswer(tool === "documents" ? { documents: [] } : {}));
+      }
+      await listed;
+      await focused;
+      expect(seen.opened, "no tab made for these").toBe(0);
+
+      const none = routerWith({ coming: () => true });
+      const late = none.router.route("documents", call("documents"));
+      const refused = expect(late).rejects.toThrow("No window of ByteRipper is open.");
+      await vi.advanceTimersByTimeAsync(WINDOW_ARRIVAL_MS);
+      await refused;
+      expect(none.seen.opened).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is refused as before when the shell makes none, or none comes in time", async () => {
+    const none = new AgentRouter({ call: () => undefined, cancel: () => undefined });
+    await expect(none.route("open_dump", call("open_dump"))).rejects.toThrow(
+      "No window of ByteRipper is open."
+    );
+    vi.useFakeTimers();
+    try {
+      const { router } = routerWith({ open: () => undefined });
+      const routed = router.route("survey", call("survey"));
+      const refused = expect(routed).rejects.toThrow("No window of ByteRipper is open.");
+      await vi.advanceTimersByTimeAsync(WINDOW_ARRIVAL_MS);
+      await refused;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is withdrawn while it waits", async () => {
+    vi.useFakeTimers();
+    try {
+      const { router } = routerWith({ open: () => undefined });
+      const signal = { aborted: false };
+      const routed = router.route("annotations", call("annotations", {}, signal));
+      const withdrawn = expect(routed).rejects.toBeInstanceOf(AgentCancelled);
+      signal.aborted = true;
+      await vi.advanceTimersByTimeAsync(400);
+      await withdrawn;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

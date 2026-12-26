@@ -153,7 +153,6 @@
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.onEmptyStateHeightChange": "n/a — the browser owns the window's size; nothing is sized to fit the landing screen",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.goToForTesting": "n/a — a test hook; the web's tests reach the same behaviour through the stores",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.hasOtherTabs": "n/a — one workspace per browser tab; the app has no sibling tabs for an emptied one to close into",
-    "ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing": "n/a — a tab has no quit: leaving it is recorded as it goes, whatever closes it",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.contentSplit": "n/a — AppKit split furniture: the web lays the surface out in CSS",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.paneHost": "n/a — AppKit split furniture: the web lays the surface out in CSS",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.panesPaneIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS",
@@ -167,7 +166,8 @@
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.forwardingTarget": "n/a — the AppKit responder chain; the toolbar and the menus call the front surface's command directly",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.responds": "n/a — the AppKit responder chain; the toolbar and the menus call the front surface's command directly",
     "ByteRipperApp/Window/MainViewController.swift#MainViewController.ownContentSlack": "n/a — AppKit window width; CSS shares the width",
-    "ByteRipperApp/Window/MainViewController.swift#MainViewController.placeWasPutBack": "n/a — the difference arrows are derived from the stores on every render; nothing to refresh"
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.placeWasPutBack": "n/a — the difference arrows are derived from the stores on every render; nothing to refresh",
+    "ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing": "n/a — in a browser a tab has no quit: leaving it is recorded as it goes, whatever closes it; the desktop shell's main process quits instead of closing the last dump's tab unless an app tab is open (desktop/windows.cjs, a dump tab's \"close\"), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs"
   },
   "files": {
     "ByteRipperApp/Window/MainViewController.swift": [

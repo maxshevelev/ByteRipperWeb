@@ -13,6 +13,7 @@ import { startCpuidLookupWindow } from "@/state/cpuidLookupStore";
 import { startHelpWindow } from "@/state/helpStore";
 import { languageStore } from "@/state/settingsStore";
 import { useStore } from "@/state/useStore";
+import { startShellAppTab } from "@/state/workspace/shellWorkspace";
 import { AgentWindow } from "@/ui/agent/AgentWindow";
 import { CpuidLookupPanel } from "@/ui/cpuidLookup/CpuidLookupPanel";
 import { HelpPanel } from "@/ui/help/HelpPanel";
@@ -45,6 +46,10 @@ export function OwnWindow({ kind }: { readonly kind: Exclude<OwnWindowKind, "ana
   useEffect(() => {
     agentService.follow(kind === "agent");
   }, [kind]);
+
+  // A tab beside the dumps keeps the app running once their tabs have closed, and tidies the
+  // records the last of them leaves (`startShellAppTab`). The help is a window apart, which does not.
+  useEffect(() => (tab && kind !== "help" ? startShellAppTab() : undefined), [tab, kind]);
 
   useEffect(() => {
     if (kind === "help") return startHelpWindow(windowLaunch()?.show);

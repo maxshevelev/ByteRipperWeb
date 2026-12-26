@@ -99,7 +99,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
       write: (value) => framesWritten.push(JSON.parse(JSON.stringify(value))),
     },
     // A tab, in a frame of its own or beside another (tabs.cjs): the frame shares its bounds.
-    create: (bounds, launch, _shown, beside) => {
+    create: (bounds, launch, _shown, beside, behind = false) => {
       let destroyed = false;
       const frame = beside?.tabFrame ?? { tabs: [], selected: undefined };
       const window = Object.assign(new EventEmitter(), {
@@ -175,10 +175,11 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {} } = {}) {
           },
         },
       });
-      // As tabs.cjs: after the tab it is made beside, and selected.
+      // As tabs.cjs: after the tab it is made beside, and selected — unless made behind the one
+      // selected.
       const at = beside === undefined ? -1 : frame.tabs.indexOf(beside);
       frame.tabs.splice(at < 0 ? frame.tabs.length : at + 1, 0, window);
-      frame.selected = window;
+      if (!behind || frame.selected === undefined) frame.selected = window;
       made.push(window);
       return window;
     },
@@ -706,19 +707,42 @@ test("a quit asks the Analysis Server's tab too, last, and its Cancel keeps ever
   assert.equal(made[1].isDestroyed(), true);
 });
 
-test("the last dump's close asks the Analysis Server's tab, as the quit it is", async () => {
-  const { app, made, asked, windows } = harness();
+// With the Analysis Server's tab open the last dump's close is no quit: the dump goes, its panels
+// are not asked about, and the app runs on with the tab — whose own close, the last of all, is the
+// quit that asks about them.
+// @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing
+// @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowShouldClose
+test("the last dump's close leaves the Analysis Server's tab, whose own close is the quit", async () => {
+  const { app, made, asked, written, windows } = harness();
   windows.makeWindow();
   made[0].frame = made[0].tabFrame;
-  windows.openOwn("analysisServer", {}, true, made[0]);
-  made[1].asks = true;
-  made[1].leaves = false;
+  const server = windows.openOwn("analysisServer", {}, true, made[0]);
+  server.asks = true;
+  server.leaves = false;
   made[0].close();
   await settle();
-  await settle();
-  assert.deepEqual(asked, [made[1]]);
+  assert.equal(made[0].isDestroyed(), true, "the dump went");
+  assert.deepEqual(asked, [], "the server's panels are not its to ask about");
   assert.equal(app.quitCalled, 0);
-  assert.equal(made[0].isDestroyed(), false);
+  assert.equal(made[0].lastSnapshot, 0, "no quit's snapshot");
+  let prevented = false;
+  const event = { preventDefault: () => (prevented = true) };
+  server.emit("close", event);
+  assert.equal(prevented, true, "the last of all quits instead of closing");
+  await event.quit;
+  assert.deepEqual(asked, [server], "the quit asks about its panels");
+  assert.equal(app.quitCalled, 0, "and its Cancel keeps it");
+  assert.equal(server.isDestroyed(), false);
+  server.leaves = true;
+  server.close();
+  await settle();
+  await settle();
+  assert.equal(app.quitCalled, 1);
+  assert.deepEqual(
+    written.at(-1).windows.map((one) => one.own),
+    ["analysisServer"],
+    "kept for the next launch"
+  );
 });
 
 // Upstream: AnalysisServerDockTests.testAnEditedPanelIsAskedAboutBeforeTheTabCloses, and
@@ -2302,7 +2326,7 @@ for (const kind of ["notes", "agent", "cpuid", "analysisServer"]) {
     assert.deepEqual([made[1].launch.own, made[1].launch.tab], [kind, true]);
     // Alone, it stands where it stood.
     made[0].close();
-    made[1].close();
+    made[1].destroy();
     windows.openOwn(kind);
     assert.deepEqual(made[2].bounds, { x: 300, y: 200, width: 700, height: 600 });
     assert.notEqual(made[2].frame, made[0].frame, "a window of its own");
@@ -2329,13 +2353,15 @@ test("closing the last window of the workspace quits, taking the app's own windo
 // Upstream: AgentUITests (the Agent window, a tab of its own, closes as a tab).
 test("the Agent window is one for the app, and closing it closes it", () => {
   const { made, windows } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
   windows.openOwn("agent");
   windows.openOwn("agent");
-  assert.equal(made.length, 1, "asked for again, the one there is comes forward");
-  made[0].close();
-  assert.equal(made[0].isDestroyed(), true);
+  assert.equal(made.length, 2, "asked for again, the one there is comes forward");
+  made[1].close();
+  assert.equal(made[1].isDestroyed(), true);
   windows.openOwn("agent");
-  assert.equal(made.length, 2, "made again once closed");
+  assert.equal(made.length, 3, "made again once closed");
 });
 
 // The Annotations, the Agent and Intel CPUID Lookup are kept with the workspace at their places
@@ -2677,4 +2703,278 @@ test("a page's record with no project open is not taken, and the page is told th
     notOpen: true,
     open: null,
   });
+});
+
+// The last dump's tab closed with an app tab open (upstream's `quitsInsteadOfClosing` and
+// `AppTabWindow.shouldClose`): the app runs on with the app tab, and what follows from no window
+// of the workspace being open.
+// @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing
+// @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.shouldClose
+for (const kind of ["notes", "agent", "cpuid", "analysisServer"]) {
+  test(`with ${kind} open, the last dump's tab goes and the app runs on`, async () => {
+    const { app, made, windows } = harness();
+    windows.makeWindow();
+    made[0].frame = made[0].tabFrame;
+    windows.hold(made[0], "w-dump", true);
+    const tab = windows.openOwn(kind, undefined, true, made[0]);
+    made[0].close();
+    await settle();
+    assert.equal(made[0].isDestroyed(), true);
+    assert.equal(made[0].lastSnapshot, 0, "no quit");
+    assert.equal(app.quitCalled, 0);
+    assert.deepEqual(tab.forgot, ["w-dump"], "its record forgotten by the app tab's page");
+    assert.deepEqual(
+      windows.structure().windows.map((one) => [one.id, one.own]),
+      [[undefined, kind]],
+      "the workspace is the app tab"
+    );
+  });
+}
+
+test("an app tab closed while a dump's tab stays only closes", async () => {
+  const { app, made, windows } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  const notes = windows.openOwn("notes", undefined, true, made[0]);
+  notes.close();
+  await settle();
+  assert.equal(notes.isDestroyed(), true);
+  assert.equal(app.quitCalled, 0);
+  assert.equal(made[0].lastSnapshot, 0);
+});
+
+test("of two app tabs and no dump, the first closed only closes, the last is the quit", async () => {
+  const { app, made, written, windows } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  const notes = windows.openOwn("notes", undefined, true, made[0]);
+  const agent = windows.openOwn("agent", undefined, true, made[0]);
+  made[0].close();
+  notes.close();
+  await settle();
+  assert.equal(notes.isDestroyed(), true);
+  assert.equal(app.quitCalled, 0);
+  agent.close();
+  await settle();
+  await settle();
+  assert.equal(app.quitCalled, 1);
+  assert.deepEqual(
+    written.at(-1).windows.map((one) => one.own),
+    ["agent"],
+    "the app tab kept, for the next launch"
+  );
+});
+
+test("a dump closed carrying, with only an app tab left, is kept by the app tab's page", async () => {
+  const { made, windows } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  windows.hold(made[0], "w-carrying", true);
+  windows.setCarries(made[0], true);
+  const agent = windows.openOwn("agent", undefined, true, made[0]);
+  made[0].close();
+  await settle();
+  assert.deepEqual(
+    agent.calls.filter(([name]) => name === "keepCarried"),
+    [["keepCarried", "w-carrying"]],
+    "its record emptied of what was open, not left whole to come back"
+  );
+  assert.deepEqual(windows.structure().carried, ["w-carrying"]);
+});
+
+test("a launch of app tabs alone puts them back with no empty window beside them", () => {
+  const saved = {
+    version: 1,
+    windows: [{ own: "agent", frame: { x: 0, y: 25, width: 900, height: 600 }, window: 0 }],
+  };
+  const { made, windows } = harness({ saved });
+  windows.launch();
+  assert.deepEqual(
+    made.map((one) => one.launch.own),
+    ["agent"]
+  );
+});
+
+test("a launch whose app tabs this build does not know is one empty window", () => {
+  const saved = { version: 1, windows: [{ own: "telescope", window: 0 }] };
+  const { made, windows } = harness({ saved });
+  windows.launch();
+  assert.equal(made.length, 1);
+  assert.equal(made[0].launch.own, undefined);
+});
+
+test("a project of app tabs alone is opened with no empty window beside them", async () => {
+  const folder = projectFolder([{ own: "notes", window: 0, selected: true }]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers = { holdsAnything: false };
+  await windows.openProject(made[0], undefined, "Project");
+  assert.equal(windows.currentProject(), folder);
+  assert.deepEqual(windows.windows(), [], "no window of the workspace");
+  assert.deepEqual(
+    made.filter((one) => !one.isDestroyed()).map((one) => one.launch.own),
+    ["notes"]
+  );
+});
+
+test("with only an app tab, the Dock and a second launch bring it, and make no window", () => {
+  const { made, windows } = harness();
+  windows.openOwn("cpuid");
+  windows.reopen();
+  assert.equal(made.length, 1);
+  made[0].visible = false;
+  windows.bringForward();
+  assert.equal(made.length, 1);
+  assert.equal(made[0].visible, true);
+});
+
+test("files handed with only an app tab open go to a window of their own", () => {
+  const { made, windows } = harness();
+  const notes = windows.openOwn("notes");
+  windows.handFiles(["/bench/one.bin"]);
+  assert.equal(made.length, 2);
+  assert.equal(made[1].launch.own, undefined);
+  assert.notEqual(made[1].tabFrame, notes.tabFrame, "not beside the app tab");
+});
+
+// @upstream ByteRipperApp/Agent/AgentDumpTools.swift#AgentDumpTools.openInNewTab
+test("an agent's call with only an app tab open makes a dump's tab beside it, once", () => {
+  const { made, windows } = harness();
+  const agent = windows.openOwn("agent");
+  windows.windowForAgent();
+  assert.equal(made.length, 2);
+  assert.equal(made[1].launch.own, undefined);
+  assert.equal(made[1].tabFrame, agent.tabFrame, "beside the app tab, as upstream's");
+  windows.windowForAgent();
+  assert.equal(made.length, 2, "one coming up already: none more");
+});
+
+// A tab made for an agent's call and left empty by it goes; a dump's tab the person opened, or the
+// made one as the last tab of all, stays.
+// Made behind: the tab selected keeps the selection and the keyboard — the person may be typing
+// an annotation — as a tab opened in the background does.
+test("the tab made for an agent's call is made behind the tab selected, which keeps the focus", () => {
+  const { made, windows } = harness();
+  const notes = windows.openOwn("notes");
+  let focused = 0;
+  notes.on("focus", () => focused++);
+  windows.windowForAgent();
+  const forAgent = made.at(-1);
+  assert.equal(forAgent.tabFrame, notes.tabFrame);
+  assert.equal(notes.tabFrame.selected, notes, "the selection untouched");
+  assert.equal(focused, 0, "nor the keyboard taken and given back");
+  assert.equal(windows.dumpTabOpen(), true);
+});
+
+// The person's at their first action there: selected, or a file given to it.
+test("a tab made for an agent's call that the person has used is theirs, and stays", async () => {
+  const { made, windows } = harness();
+  windows.openOwn("notes");
+  windows.windowForAgent();
+  const selected = made.at(-1);
+  selected.emit("focus");
+  assert.equal(windows.closeMadeForAgent(selected.webContents), false);
+  assert.equal(selected.isDestroyed(), false);
+
+  const other = harness();
+  other.windows.openOwn("agent");
+  other.windows.windowForAgent();
+  const given = other.made.at(-1);
+  other.windows.handFiles(["/bench/one.bin"]);
+  assert.deepEqual(other.made.length, 2, "the files went to it, in front of the dumps");
+  assert.equal(other.windows.closeMadeForAgent(given.webContents), false);
+});
+
+// Closing, it is open no more to the agent: a call then has a tab made for it afresh.
+test("while the made tab closes, an agent's call has another made, and is not waiting for it", async () => {
+  const { made, windows } = harness();
+  windows.openOwn("notes");
+  windows.windowForAgent();
+  const forAgent = made.at(-1);
+  forAgent.close = () => new Promise(() => undefined);
+  assert.equal(windows.closeMadeForAgent(forAgent.webContents), true);
+  assert.equal(windows.dumpTabOpen(), false, "the one going is not waited for");
+  windows.windowForAgent();
+  assert.equal(made.length, 3);
+});
+
+// Its close waits its turn behind a question put in another tab (`tabs.cjs`, `inTurn`).
+test("the made tab taken by the person before its turn to close stays, and runs calls again", async () => {
+  /** The made tab asked to close, `meanwhile` done before its turn comes. */
+  const closedAfter = async (meanwhile) => {
+    const { app, made, windows, going } = harness();
+    const notes = windows.openOwn("notes");
+    windows.windowForAgent();
+    const forAgent = made.at(-1);
+    const close = forAgent.close;
+    let turn;
+    forAgent.close = () =>
+      new Promise((resolve) => {
+        turn = () => resolve(close());
+      });
+    assert.equal(windows.closeMadeForAgent(forAgent.webContents), true);
+    meanwhile(forAgent, notes);
+    turn();
+    for (let i = 0; i < 3; i++) await settle();
+    assert.equal(app.quitCalled ?? 0, 0);
+    return { gone: forAgent.isDestroyed(), told: going.filter(([one]) => one === forAgent) };
+  };
+  assert.equal((await closedAfter(() => undefined)).gone, true);
+  const taken = await closedAfter((tab) => tab.emit("focus"));
+  assert.equal(taken.gone, false);
+  assert.deepEqual(taken.told.map(([, on]) => on), [false], "the agent's calls run there again");
+  const last = await closedAfter((_, notes) => notes.close());
+  assert.equal(last.gone, false, "the last tab of all by then: closing it would be the quit");
+  assert.deepEqual(last.told.map(([, on]) => on), [false]);
+});
+
+test("the dump's tab made for an agent's call goes once it is left empty, and only that one", async () => {
+  const { app, made, windows } = harness();
+  const notes = windows.openOwn("notes");
+  windows.windowForAgent();
+  const forAgent = made[1];
+  const person = windows.makeWindow();
+  windows.closeMadeForAgent(person.webContents);
+  await settle();
+  assert.equal(person.isDestroyed(), false, "not one made for a call");
+  windows.closeMadeForAgent(forAgent.webContents);
+  for (let i = 0; i < 3; i++) await settle();
+  assert.equal(forAgent.isDestroyed(), true);
+  assert.equal(notes.isDestroyed(), false);
+  assert.equal(app.quitCalled ?? 0, 0);
+
+  const alone = harness();
+  const last = alone.windows.openOwn("agent");
+  alone.windows.windowForAgent();
+  last.close();
+  for (let i = 0; i < 3; i++) await settle();
+  alone.windows.closeMadeForAgent(alone.made[1].webContents);
+  for (let i = 0; i < 3; i++) await settle();
+  assert.equal(alone.made[1].isDestroyed(), false, "the last tab of all stays");
+  assert.equal(alone.app.quitCalled ?? 0, 0);
+});
+
+// The Analysis Server's tab, the last of all, closed: the quit it is keeps its panels as its page
+// said them answering the quit, as the quit from the menu does (11g's `writeLastPanels`).
+// @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.shouldClose
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.quitAfterLastSnapshot
+test("the server's tab closed as the last of all keeps its panels as its page said them last", async () => {
+  const { app, made, windows, written } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  const server = windows.openOwn("analysisServer", undefined, true, made[0]);
+  windows.setOwnState(server, { codePanels: [codePanel("ab")] });
+  made[0].close();
+  await settle();
+  const told = [codePanel("ab"), codePanel("cd", true)];
+  tellingPanels(windows, server, told);
+  server.close();
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal(app.quitCalled, 1);
+  const last = written.at(-1).windows;
+  assert.deepEqual(
+    last.map((one) => one.own),
+    ["analysisServer"]
+  );
+  assert.deepEqual(last[0].codePanels, told);
 });

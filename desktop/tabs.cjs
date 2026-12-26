@@ -862,8 +862,11 @@ function makeFrames({
     if (keyboardTo(page.frame, page.webContents)) page.emit("focus");
   }
 
-  /** The page in `view`, the frame's tab after `after` — or its last — and selected. */
-  function attach(frame, view, after, own = undefined) {
+  /**
+   * The page in `view`, the frame's tab after `after` — or its last — and selected; `behind`, the
+   * one selected stays so, its focus with it, as a tab opened in the background does.
+   */
+  function attach(frame, view, after, own = undefined, behind = false) {
     const page = Object.assign(new EventEmitter(), {
       id: view.webContents.id,
       view,
@@ -957,7 +960,8 @@ function makeFrames({
     const at = after === undefined ? -1 : frame.tabs.indexOf(after);
     frame.tabs.splice(at < 0 ? frame.tabs.length : at + 1, 0, page);
     pages.set(view.webContents, page);
-    select(page);
+    if (behind && frame.selected !== undefined && !frame.selected.destroyed) refresh(frame);
+    else select(page);
     counted(frame);
     return page;
   }
@@ -1545,16 +1549,18 @@ function makeFrames({
 
   /**
    * Close Window and the frame's ✕: its tabs close one after another, each asking about its own
-   * work; one whose reader stays keeps the frame open with it. The last frame holding a dump quits
-   * instead, as the last window did — a frame of the app's own tabs alone (the annotations, the
-   * agent, the CPUID lookup) is not the workspace going on, and quitting keeps it with the rest.
+   * work; one whose reader stays keeps the frame open with it. The last frame quits instead, as the
+   * last window did, and quitting keeps it with the rest. Another frame holding a tab — a dump's,
+   * or only an app tab (the annotations, the agent, the CPUID lookup, the analysis server) — keeps
+   * the app running: the tabs of this one close, its dumps' among them, and the app tab stays.
+   *
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.shouldClose
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing
    */
   async function closeFrameNow(frame) {
     // Gone already, or closed with the frame before it.
     if (!frames.has(frame) || frame.window.isDestroyed()) return;
-    const others = [...frames].some(
-      (one) => one !== frame && one.tabs.some((page) => page.own === undefined)
-    );
+    const others = [...frames].some((one) => one !== frame && one.tabs.length > 0);
     if (!others) {
       // The next close waits for the quit's questions: a reader staying leaves the app as it was.
       await quit();

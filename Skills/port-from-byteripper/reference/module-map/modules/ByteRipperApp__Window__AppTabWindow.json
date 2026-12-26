@@ -11,5 +11,8 @@
   "status": "in-progress",
   "note": [
     "The app's tabs — Annotations, Agent, Intel CPUID Lookup — beside the dumps in the desktop shell (the owner's decisions, 2026-12-09): one of each, the dumps' toolbar with what acts on a dump disabled (AppTabToolbar), their pictures on the strip. In a browser they are panels of the dock. Their places in the workspace, and the title in the toolbar while one stands alone, are G130."
-  ]
+  ],
+  "unported": {
+    "ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.shouldClose": "n/a — the desktop shell's main process (desktop/windows.cjs `keepOwnTab`, desktop/tabs.cjs `closeFrameNow`), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs and tabs.test.cjs"
+  }
 }

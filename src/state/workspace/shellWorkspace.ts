@@ -70,12 +70,20 @@ interface ClosingAnswers {
   confirmDiscard(): Promise<boolean>;
 }
 
-/** And of a page of the workspace. */
-interface ShellAnswers extends ClosingAnswers {
-  /** The tab is closing, or stays after all: it records nothing on its way out. */
-  leaves(on: boolean): Promise<void>;
+/**
+ * What any page of the app's may be asked of the records another tab left: a dump's tab closed
+ * for good forgotten, or emptied of what was open and kept for what it carries — asked of the tab
+ * in front, or, with every dump's tab closed, of the app tab that keeps the app running.
+ */
+interface RecordAnswers {
   forget(id: string): Promise<void>;
   keepCarried(id: string): Promise<void>;
+}
+
+/** And of a page of the workspace. */
+interface ShellAnswers extends ClosingAnswers, RecordAnswers {
+  /** The tab is closing, or stays after all: it records nothing on its way out. */
+  leaves(on: boolean): Promise<void>;
   holdsAnything(): boolean;
   askSaveSession(): Promise<"save" | "discard" | "cancel">;
   discard(): Promise<void>;
@@ -189,8 +197,10 @@ export async function forgetWorkspacesExcept(
  * @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowShouldClose
  */
 export function startShellTab(record: () => Promise<void> = async () => {}): () => void {
-  const hooks = window as typeof window & { __byteripperShell?: ClosingAnswers };
+  const hooks = window as typeof window & { __byteripperShell?: ClosingAnswers & RecordAnswers };
   hooks.__byteripperShell = {
+    forget: forgetWorkspace,
+    keepCarried,
     quit: async () => {
       await panesLanded();
       await record().catch(() => undefined);
@@ -202,6 +212,22 @@ export function startShellTab(record: () => Promise<void> = async () => {}): () 
     isThere: () => true,
     confirmDiscard: () => confirmClose(),
   };
+  return () => {
+    delete hooks.__byteripperShell;
+  };
+}
+
+/**
+ * An app tab without a dock (the annotations, the agent, Intel CPUID Lookup) joins the shell only
+ * for the records the dumps' tabs leave: with every one of them closed, the app runs on in it, and
+ * the last to close is forgotten, or kept for what it carries, by this page (`RecordAnswers`).
+ *
+ * @web-only each tab here writes a record of its own, which another tab's page rewrites; upstream's
+ *   one recorder writes the whole session
+ */
+export function startShellAppTab(): () => void {
+  const hooks = window as typeof window & { __byteripperShell?: RecordAnswers };
+  hooks.__byteripperShell = { forget: forgetWorkspace, keepCarried };
   return () => {
     delete hooks.__byteripperShell;
   };

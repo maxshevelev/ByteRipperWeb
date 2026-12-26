@@ -658,14 +658,14 @@ function createWindow(bounds, launch, shown = true) {
  * `beside` handed over (Open in New Tab, a pane or panel dragged into a new tab) is its child and
  * goes right after it (the owner's decisions, 2026-12-09 and 2026-12-10).
  */
-function createPage(bounds, launch, shown = true, beside = undefined) {
+function createPage(bounds, launch, shown = true, beside = undefined, behind = false) {
   const view = new WebContentsView({ webPreferences: PAGE_PREFERENCES });
   // The theme's ground until the page paints its own, so a new tab does not flash white in a dark one.
   view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff");
   const frame =
     beside !== undefined && !beside.isDestroyed() ? beside.frame : frames.newFrame(bounds, shown);
   const child = launch?.handover !== undefined && beside?.frame === frame;
-  const page = frames.attach(frame, view, child ? beside : frame.tabs.at(-1), launch?.own);
+  const page = frames.attach(frame, view, child ? beside : frame.tabs.at(-1), launch?.own, behind);
   preparePage(view.webContents, () => page, launch);
   return page;
 }
@@ -1156,6 +1156,10 @@ app.whenReady().then(() => {
     // The review kit of the analysis server, as prompts and resources (10k); its roles sign
     // with this computer's name, and nothing else is told it.
     content: codeAnalysisShell.agentContent(() => codeAnalysis.reviewKitMachineName()),
+    // A call with every dump's tab closed, an app tab open, runs in a dump's tab made beside it.
+    openWindow: () => windows.windowForAgent(),
+    closeWindow: (contents) => windows.closeMadeForAgent(contents),
+    pagesComing: () => windows.dumpTabOpen(),
   });
 
   // Files handed to the app (`handedFiles.cjs`): what came before the windows were up, and

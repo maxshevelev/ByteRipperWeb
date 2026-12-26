@@ -465,7 +465,7 @@ function register({
    *
    * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.makeWindow
    */
-  function makeWindow(restored, beside) {
+  function makeWindow(restored, beside, behind = false) {
     const anchor = front();
     const bounds =
       beside !== undefined
@@ -491,7 +491,9 @@ function register({
       ...(restored?.handover === undefined ? {} : { handover: restored.handover }),
     };
     const window =
-      beside === undefined ? create(bounds, launch) : create(undefined, launch, true, beside);
+      beside === undefined
+        ? create(bounds, launch)
+        : create(undefined, launch, true, beside, behind);
     // A tab with a record to restore is restoring from the start, before its page has said
     // anything: closed meanwhile — its page loading, reading the record — it is kept whole. Its
     // page says when the restore is over, or that there was none. An empty new tab has nothing to
@@ -504,7 +506,9 @@ function register({
       // are not known yet, so nothing of the project's is cleaned meanwhile.
       if (project !== undefined) projectTabs.set(window, restored.seed);
     }
-    order.unshift(window);
+    // One made behind the selected tab is not the one in front until it is brought there.
+    if (behind) order.push(window);
+    else order.unshift(window);
     window.on("focus", () => {
       toFront(window);
       // A Mac has one menu bar, the key window's.
@@ -514,10 +518,17 @@ function register({
     window.on("move", record);
     window.on("resize", record);
     // The last window closing is the app quitting, kept in the workspace as it stands — the same
-    // walk as Exit, so its last snapshot is written before the page goes.
+    // walk as Exit, so its last snapshot is written before the page goes. Not while an app tab is
+    // open: the dump's tab then asks about its own work and goes, and the app runs on with the app
+    // tab (`ownTabs`), whose own close is the quit once it is the last (`keepOwnTab`).
     // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.applicationShouldTerminateAfterLastWindowClosed
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.windowShouldClose
     window.on("close", (event) => {
-      if (leaving || quitting || switching || live().length > 1) return;
+      // An agent's empty tab, its turn to close come: the person may have taken it meanwhile, or
+      // the last app tab gone and this one be the last of all (`closeMadeForAgent`).
+      if (goingForAgent.has(window) && !mayGoForAgent(window)) return event.preventDefault();
+      if (leaving || quitting || switching || live().length > 1 || ownTabs().length > 0) return;
       event.preventDefault();
       // Handed back to a tab's close (`tabs.cjs`), whose queue waits for the quit's questions.
       event.quit = quit();
@@ -533,7 +544,8 @@ function register({
       // unless it carries what its restore could not open: then its record stays, with nothing
       // open, and the next launch opens it again. A page that does not answer keeps it as it is.
       const hold = holds.get(window);
-      const next = front();
+      // With no window of the workspace left, an app tab's page does it: the app runs on.
+      const next = front() ?? appTabAlone();
       // Its id is the one it was made for until its page has said which it is.
       const id = hold?.id ?? restored?.id;
       if (id !== undefined && restoringNow.get(window) === true) keepWhole(window, id);
@@ -548,8 +560,10 @@ function register({
   /**
    * The app's own windows — the help, the annotations, the agent, the CPUID lookup, the
    * analysis server's catalogue — one of each kind at most, made the first time it is asked for.
-   * They belong to the app and not to the workspace: no project holds them, the structure does
-   * not list them, and they do not keep the app running once the last window of the workspace has closed.
+   * The help belongs to the app and not to the workspace: no project holds it, the structure does
+   * not list it, and it does not keep the app running once the last tab has closed. The app tabs
+   * (`OWN_TABS`) are the workspace's as upstream's are: kept with it, and one open keeps the app
+   * running when the last dump's tab closes (`ownTabs`).
    *
    * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.instance
    * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController
@@ -1312,8 +1326,8 @@ function register({
     event.preventDefault();
     void quit();
   });
-  // The app's own windows do not hold it open: the last window of the workspace closing is the
-  // quit, which takes them with it (`quit`).
+  // The help does not hold the app open: the last tab closing is the quit, which takes it with it
+  // (`quit`).
   app.on("window-all-closed", () => {
     if (switching) return;
     leaving = true;
@@ -1351,7 +1365,9 @@ function register({
       const untaken = tabs.flatMap((tab) => handed.get(tab) ?? []);
       heldBack.unshift(...untaken.map(({ paths }) => () => handFiles(paths)));
       runHeldBack();
-      if (live().length === 0) makeWindow();
+      // A project of app tabs alone is opened as it is, with no empty window beside them.
+      // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+      if (live().length === 0 && ownTabs().length === 0) makeWindow();
     }
   }
 
@@ -1423,10 +1439,23 @@ function register({
     return tab;
   }
 
-  /** `tab` the app's one of `kind`, recorded where it stands as it opens, moves and closes. */
+  /**
+   * `tab` the app's one of `kind`, recorded where it stands as it opens, moves and closes. The
+   * last tab of the app closing is the quit, which keeps it with the rest: what it holds is asked
+   * there (`quit`), as upstream's app tab terminates the app rather than close.
+   *
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.shouldClose
+   */
   function keepOwnTab(kind, tab) {
     own.set(kind, tab);
     watchPage(tab);
+    tab.on("close", (event) => {
+      if (leaving || quitting || switching || live().length > 0) return;
+      if (ownTabs().some((one) => one !== tab)) return;
+      event.preventDefault();
+      // Handed back to a tab's close (`tabs.cjs`), whose queue waits for the quit's questions.
+      event.quit = quit();
+    });
     tab.on("closed", () => {
       wakeGone(tab);
       if (own.get(kind) === tab) own.delete(kind);
@@ -1818,6 +1847,10 @@ function register({
       // of its own — what a restore opens apart — before the cleaning reaches it.
       { keep, keptBefore: Date.now() }
     );
+    // App tabs alone come back alone; kinds this build does not know, or none at all, are one
+    // empty window.
+    // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+    if (live().length === 0 && ownTabs().length === 0) atHand = makeWindow({ adopt: true });
     (shown ?? front())?.focus();
   }
 
@@ -1860,6 +1893,8 @@ function register({
     }
     const list = handed.get(target) ?? [];
     list.push({ paths, atHand: made });
+    // Files given to a tab made for an agent's call make it the person's.
+    madeForAgent.delete(target);
     handed.set(target, list);
     if (!target.webContents.isLoading()) target.webContents.send("files:handed");
   }
@@ -1873,9 +1908,9 @@ function register({
     return list;
   }
 
-  /** A second launch hands itself over: the window in front comes forward. */
+  /** A second launch hands itself over: the window in front comes forward, or the app tab. */
   function bringForward() {
-    const window = front();
+    const window = front() ?? appTabAlone();
     if (window === undefined) {
       makeWindow();
       return;
@@ -1885,9 +1920,54 @@ function register({
     window.focus();
   }
 
-  /** A Mac's Dock icon clicked: a window, where there is none. */
+  /** A Mac's Dock icon clicked: a window, where there is none — an app tab is one. */
   function reopen() {
-    if (live().length === 0) makeWindow();
+    if (live().length === 0 && ownTabs().length === 0) makeWindow();
+  }
+
+  /**
+   * An agent's call with no window of the workspace to run it: a dump's tab beside the app tab in
+   * front, whose page runs it once it is up. Nothing while one is there, or still coming up.
+   *
+   * @upstream ByteRipperApp/Agent/AgentDumpTools.swift#AgentDumpTools.openInNewTab
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openInNewTab
+   */
+  function windowForAgent() {
+    if (quitting || leaving || live().some((one) => !goingForAgent.has(one))) return;
+    // Behind the tab selected, its focus untouched — the person may be typing in it — as a tab
+    // opened in the background is; `show` brings forward the tab it shows a file in.
+    const tab = makeWindow(undefined, appTabAlone(), true);
+    madeForAgent.add(tab);
+    // The person's once they do anything in it.
+    tab.once("focus", () => madeForAgent.delete(tab));
+  }
+
+  /** The tabs `windowForAgent` made, while they are the agent's. */
+  const madeForAgent = new WeakSet();
+  /** Those of them closing: a call coming meanwhile has a tab made for it afresh. */
+  const goingForAgent = new WeakSet();
+
+  /**
+   * The tab made for an agent's call, whose page is `contents`, left with nothing in it: it goes,
+   * as an empty tab closes, unless it is the last of all — then it stays, rather than quit the app
+   * — or the person has taken it (`windowForAgent`). Whether it goes.
+   */
+  function closeMadeForAgent(contents) {
+    const tab = live().find((one) => one.webContents === contents);
+    if (tab === undefined || quitting || leaving || switching || !mayGoForAgent(tab)) return false;
+    goingForAgent.add(tab);
+    // Its close waits its turn behind a question put in another tab, and may be refused then: a
+    // tab that stays runs calls again.
+    void Promise.resolve(tab.close()).finally(() => {
+      goingForAgent.delete(tab);
+      if (!tab.isDestroyed() && !leaving && !switching) onGoing?.(tab, false);
+    });
+    return true;
+  }
+
+  /** Whether `tab` is still the agent's, and not the last of all. */
+  function mayGoForAgent(tab) {
+    return madeForAgent.has(tab) && (live().length > 1 || ownTabs().length > 0);
   }
 
   return {
@@ -1899,6 +1979,11 @@ function register({
     launch,
     handFiles: (paths) => outside(() => handFiles(paths)),
     reopen: () => outside(reopen),
+    windowForAgent: () => outside(windowForAgent),
+    closeMadeForAgent,
+    // A dump's tab is open, one made for an agent's call and closing aside: with no page of the
+    // workspace said yet, a call waits for it (`RunnerTransport.coming`).
+    dumpTabOpen: () => live().some((one) => !goingForAgent.has(one)),
     takeHanded,
     hold,
     setCarries,
