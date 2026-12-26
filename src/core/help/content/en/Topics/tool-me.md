@@ -4,6 +4,7 @@
 
 @covers panel.me
 @covers panel.me.open
+@covers panel.me.configuration
 
 **Tools ▸ ME Analyzer** analyses the [[term:me-region|ME region]] of the file in its pane and reports the result on three tabs.
 
@@ -19,9 +20,13 @@ The two buttons in the tab row copy the tab as text or as an image of the panel.
 
 ## Configuration
 
-The settings of the configuration files the image carries, read on CSME 11 to 18 by the layouts Intel's Flash Image Tool works with. Each file is a block of its own, headed by the tool's name for it, where it lives and how long it is. Every setting is a row with the tool's name for it and its value. An image keeps a file in up to two copies — the one the build wrote (**FITC**) and the one in the [[term:mfs|ME file system]] (**MFS**) — and where it keeps both, the two values stand side by side and a value that differs from the other copy is drawn in bold. **auto** marks a setting the tool fills in itself. A setting whose place depends on another setting's value names that value, marked as assumed where the image does not hold it; a setting the tool switches off under another setting's value is drawn grey and names that value. The **?** beside a setting opens what Flash Image Tool says about it.
+The settings held in the firmware's configuration files, laid out as Intel's Flash Image Tool lays them out for the generation. Each file is a block of its own, headed by the file's name and, after it, its path and its length in bytes. A setting is listed under the name Flash Image Tool's own panel gives it; **auto** after a name marks a setting the tool fills in itself.
 
-Where the generation is not one of these, or the image carries none of the files, the tab says that no configuration was read.
+An image can carry each file in two copies, and the tab shows them side by side. **FITC** is the record in the [[term:oem-config|OEM configuration]] partition: what the build wrote. **MFS** is the file in the ME [[term:mfs|file system]]: what the platform holds now. A region in which the engine has never run has no file system copy, and the tab then has one value column. Where the two copies disagree, the **MFS** value is drawn in bold, because it is the one in force. A disagreement is not a fault in itself: the platform may have changed the setting on its own. A dash means that copy does not carry the setting at all.
+
+The **?** beside a setting shows what Flash Image Tool says about it, under the identifier the setting is recorded by. Where the tool places a setting only for a given value of another setting, the same popover names that condition; **assumed** after it means the condition's own value is not in the image, and the branch was told from the files the image carries. A setting the tool switches off in this image is drawn dimmed: its value is present but does not apply.
+
+The settings are read on CSME 11 to 16 and on CSME 18. On other generations, and for an image that carries no configuration file, the tab reads **No configuration read**.
 
 ## Full Info
 

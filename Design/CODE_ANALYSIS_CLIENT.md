@@ -592,7 +592,10 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   `ghidra_type_library` are listed as writes, as upstream lists them since
   `69dc0ad3` (`GAPS.md` G153, closed). From `69dc0ad3` too, with
   `9c562c5b`'s words on switches in `ghidra_ec_reapply` (its words on gp
-  references are `f2eaac86`'s): the texts of
+  references are `f2eaac86`'s), and with `6400e27f`'s on agreed proposals in
+  `ghidra_type_propose`, `ghidra_take` and `ghidra_done` (`kept`,
+  `fields_gone` and `proposals_waiting` come through as the server sends
+  them): the texts of
   `ghidra_function_create`, `ghidra_ec_reapply` and `ghidra_type`'s `size`
   and `display`; a raw value of `display`'s `none` past 2^53 given as hex text
   (an integer there this app cannot carry is refused with that advice); and

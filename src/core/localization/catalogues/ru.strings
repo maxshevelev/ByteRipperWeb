@@ -1817,7 +1817,7 @@
 "Reading the configuration…" = "Чтение конфигурации…";
 "The settings appear when the analysis finishes." = "Настройки появятся, когда анализ закончится.";
 "No configuration read" = "Конфигурация не прочитана";
-"The settings are read on CSME 11 to 18, from the configuration files the image carries." = "Настройки читаются для CSME 11–18, из файлов конфигурации, которые есть в образе.";
+"The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries." = "Настройки читаются для CSME 11–16 и 18 из файлов конфигурации, которые есть в образе.";
 "Setting help" = "Справка о настройке";
 "Show what Flash Image Tool says about this setting" = "Показать описание этой настройки из Flash Image Tool";
 
@@ -2001,7 +2001,7 @@
 
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Отправлять анонимную статистику использования";
-"Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Какие команды и инструменты используются, примерный размер открытых файлов, страна и отчёты о сбоях. Имена файлов, их содержимое, адреса и введённый текст не отправляются никогда.";
+"Which commands and tools are used, the approximate size of opened files, the location by network address, and crash reports. File names, contents, addresses in files and anything typed are never sent." = "Какие команды и инструменты используются, примерный размер открытых файлов, местоположение по сетевому адресу и отчёты о сбоях. Имена файлов, их содержимое, адреса в файлах и введённый текст не отправляются никогда.";
 "What did not open stays in the saved workspace, and the next launch tries again." = "То, что не открылось, остаётся в сохранённой рабочей сессии, и при следующем запуске выполняется новая попытка.";
 "The workspace as it was saved before this launch is copied to:" = "Рабочая сессия в том виде, в каком она была сохранена до этого запуска, скопирована сюда:";
 "Forget What Did Not Open" = "Забыть неоткрывшееся";

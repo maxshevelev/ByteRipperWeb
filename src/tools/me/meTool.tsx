@@ -946,10 +946,8 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
             <Placeholder
               symbol="list"
               title={L("No configuration read")}
-              // @upstream-differs upstream's caption still says CSME 13 to 16, the generations
-              // it read when the sentence was written; the maps now read 11 to 18
               detail={L(
-                "The settings are read on CSME 11 to 18, from the configuration files the image carries."
+                "The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries."
               )}
             />
           )
@@ -1450,6 +1448,7 @@ export function ConfigurationView({
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEASettingHelpPopover.swift#MEASettingHelpPopover.show
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEASettingHelpPopover.swift#MEASettingHelpPopover.makeContent
  */
+// help: panel.me.configuration
 function SettingHelpPopover({
   help,
   anchor,

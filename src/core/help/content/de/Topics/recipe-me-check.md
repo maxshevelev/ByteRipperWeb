@@ -1,4 +1,4 @@
-@source-sha 8c286bfa5242e77f8e1d98ab85d7bf8fa4c06826589f593dfc1a7ae67f961228
+@source-sha d853de155b1eac7dc7daf38cb455ee9a5e08e38ba27d65923755f9fc4caae783
 # Den ME-Bericht lesen
 
 > Was die Registerkarten des ME Analyzer enthalten und wie die einzelnen Zeilen der Übersicht zu lesen sind.
@@ -27,7 +27,7 @@ Die Meldung, dass nichts in der Datei sich als Intel-ME-Firmware lesen lässt, d
 - **Size** — wie weit die Firmware von ihrer `$FPT`-Tabelle aus reicht. Das ist eine Eigenschaft der Firmware, nicht die Länge der Region oder der Datei.
 - **Flash Image Tool** — die Version von Intels Flash Image Tool, mit dem das Image gebaut wurde, soweit das Image sie festhält.
 - **File System State** — siehe den nächsten Abschnitt.
-- **EOM on First Boot** — das Ergebnis und, in Klammern dahinter, die zwei Angaben, auf denen es beruht; siehe den Abschnitt „Manufacturing, Boot Guard und der öffentliche OEM-Schlüssel“. Dort stehen auch **Manufacturing Lock**, **Boot Guard**, **RPMC Hardware Binding** und **OEM Public Key Hash**.
+- **EOM on First Boot** — das Ergebnis und, in Klammern dahinter, die zwei Angaben, auf denen es beruht; siehe den Abschnitt „Manufacturing, Boot Guard und der öffentliche OEM-Schlüssel“. Dort stehen auch **Manufacturing Lock**, **Boot Guard** und **OEM Public Key Hash**. **RPMC Hardware Binding** hat einen eigenen Abschnitt.
 
 Zeilen, die für die jeweilige Familie nicht beantwortet werden konnten, bleiben grau, statt mit einer Vermutung gefüllt zu werden.
 
@@ -55,7 +55,7 @@ Konnte ein Kriterium, das den Zustand hätte anheben können, nicht geprüft wer
 
 ## Manufacturing, Boot Guard und der öffentliche OEM-Schlüssel
 
-Fünf weitere Zeilen beantworten allein aus dem Dump, was vor dem Schreiben eines Images auf eine Platine gefragt wird. Keine davon stammt aus dem Ursprungsprojekt. Wie alle Zeilen der Registerkarte **Übersicht** tragen sie in jeder Sprache der Oberfläche englische Bezeichnungen, und auch ihre Werte sind englisch.
+Vier weitere Zeilen beantworten allein aus dem Dump, was vor dem Schreiben eines Images auf eine Platine gefragt wird. Keine davon stammt aus dem Ursprungsprojekt. Wie alle Zeilen der Registerkarte **Übersicht** tragen sie in jeder Sprache der Oberfläche englische Bezeichnungen, und auch ihre Werte sind englisch.
 
 **EOM on First Boot** — ob die Plattform Manufacturing beim ersten Start einer Platine mit diesem Image abschließt. Zwei Angaben entscheiden das, und die Hersteller verlassen sich normalerweise auf die erste:
 
@@ -81,8 +81,6 @@ Die Ergebnisse sind farbig dargestellt. Eine Platine, die Manufacturing **nicht*
 
 **Boot Guard** — das Profil, für das das Image gebaut ist, so wie es das Flash Image Tool, MEInfo und die Reparaturwerkzeuge ausgeben: `0 - No_FVME`, `3 - VM`, `4 - FVE` oder `5 - FVME`; die Kürzel stehen für verifizierten und gemessenen Start. Das Profil brennt die Plattform beim Abschluss von Manufacturing in die Fuses des Chipsatzes, und Fuses lassen sich nicht zurücknehmen; deshalb lohnt es sich, es vor dem Schreiben eines Images zu lesen. Die Zeile meldet das Profil, das das Image enthält. Gespeichert ist es an einer von zwei Stellen, und beide werden gelesen: ein mit MFIT gebautes Image führt einen Eintrag darüber in der Konfiguration der CDMD-Partition, ein mit dem älteren Flash Image Tool gebautes führt die vier Einstellungen selbst als Bits in seinem UEP-Bereich — im Eintrag des Bereichs bei CSME 12, 13 und 14, dessen Offset innerhalb des Eintrags je Generation anders liegt, und im ersten Bit-Array bei CSME 15 und 16. Für eine Generation, deren Bereich anders aufgebaut ist, wird gemeldet, dass kein Profil-Eintrag vorliegt, statt zu raten. (Ein CSME-16-Image führt beides, und beides stimmt überein.) Trägt ein Image keines von beiden, steht in der Übersicht **No profile record in this image** (auf der Registerkarte **Vollständige Angaben**: **Kein Profil-Eintrag in diesem Image**), und das Profil ist mit MEInfo von der Platine selbst zu nehmen. Keine Zeile gibt an, was eine Platine bei einem Widerspruch zwischen Image und Fuses tut, denn was in den Fuses steht, geht aus dem Dump nicht hervor.
 
-**RPMC Hardware Binding** — ab CSME 13: ob die Plattform den Flash-Baustein an den Chipsatz bindet. Das ist die Einstellung *Hardware Binding* des Flash Image Tool, wie das Dateisystem des Images sie verwahrt. **Disabled** — die Platine nimmt einen neuen Flash-Baustein an — erscheint grün, **Enabled** im Ton eines festgelegten Zustands. Verwahrt ein Image keinen solchen Eintrag, steht dort **Not recorded in this image**.
-
 **OEM Public Key Hash** — der Hash des öffentlichen Schlüssels, mit dem das Schlüsselmanifest des Herstellers signiert ist, in der ME-Region: ein SHA-384 bei CSME 15 und neuer (96 Hexadezimalzeichen) und ein SHA-256 bei CSME 12–14 (64 Zeichen), jeweils aus dem Eintrag, den die Generation dafür führt. Er ist der Wert der Einstellung *OEM Public Key Hash* des Flash Image Tool und die Zeile, die die Reparaturwerkzeuge ausgeben; zwei Dumps derselben Platine enthalten denselben Hash, und gegen ihn wird ein Schlüsselmanifest geprüft. Ein Schlüssel gehört einem Hersteller, ein Wert also, den zwei Hersteller zu teilen scheinen, ist per Definition falsch gelesen; die Zeile liest das Feld des Eintrags, statt die Region nach passenden Bytes zu durchsuchen.
 
 Enthält dieses Feld keinen Schlüssel, gibt die Zeile an, welcher der drei Befunde es ist — drei verschiedene Zustände einer Startkette:
@@ -90,6 +88,17 @@ Enthält dieses Feld keinen Schlüssel, gibt die Zeile an, welcher der drei Befu
 - **Not set (all zeros)** — der Hash ist nicht gesetzt. Die Einstellung ist da und ist die Null-Einstellung: das „OEM signing is disabled when this hash is set to all 0s" des Flash Image Tool. Die Signatur des Schlüsselmanifests ist abgeschaltet.
 - **Not set (the area is erased)** — der Hash ist nicht gesetzt, der Bereich ist gelöscht. Das Feld ist `FF`: dorthin wurde nie geschrieben. So sieht eine Region aus, die nie eingerichtet wurde.
 - **Layout not recognized** — der Aufbau wurde nicht erkannt. Das Feld enthält etwas anderes, oder der Bereich hat dort keinen Eintrag: Der Aufbau des Images ist keiner, den dieses Werkzeug liest, und über seinen Schlüssel wird nichts behauptet. Das ist bei einer älteren Generation mit anders aufgebautem Bereich der Fall, ebenso bei einer Region ohne einen solchen Bereich.
+
+## Die Zeile RPMC Hardware Binding
+
+Die Zeile gibt an, ob die Plattform den Flash-Chip an den Chipsatz bindet. Es ist die Einstellung, die Flash Image Tool *Hardware Binding Enabled* nennt: eine Bindung über den gegen Wiedereinspielen geschützten monotonen Zähler des Chips (RPMC). Sie wird ab CSME 13 aus der Konfiguration des Images gelesen und hat folgende Werte:
+
+- **Disabled** — der Chip ist nicht an den Chipsatz gebunden; in diesem Zustand lässt er sich tauschen. Grün dargestellt.
+- **Enabled** — der Chip ist an den Chipsatz gebunden, und die Platine setzt diese Bindung voraus; das Binden eines neuen Chips zählt Flash Image Tool zu den Fertigungsschritten. In derselben Farbe dargestellt wie **Initialized**.
+- **Unexpected value 0x…** — die Datei enthält ein Byte, für das Flash Image Tool keinen Namen hat; über die Bindung wird nichts ausgesagt.
+- **Not recorded in this image** — das Image enthält die Datei nicht, in der diese Einstellung steht.
+
+Solange die Dateitabelle, über die diese Datei gefunden wird, nicht geladen ist, steht in der Zeile **Loading…**.
 
 ## Eine Region auf eine andere Platine übertragen
 

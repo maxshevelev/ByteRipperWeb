@@ -1818,7 +1818,7 @@
 "Reading the configuration…" = "Konfiguration wird gelesen…";
 "The settings appear when the analysis finishes." = "Die Einstellungen erscheinen, sobald die Analyse abgeschlossen ist.";
 "No configuration read" = "Keine Konfiguration gelesen";
-"The settings are read on CSME 11 to 18, from the configuration files the image carries." = "Die Einstellungen werden für CSME 11 bis 18 aus den Konfigurationsdateien des Abbilds gelesen.";
+"The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries." = "Die Einstellungen werden für CSME 11 bis 16 und 18 aus den Konfigurationsdateien des Images gelesen.";
 "Setting help" = "Hilfe zur Einstellung";
 "Show what Flash Image Tool says about this setting" = "Zeigt die Beschreibung dieser Einstellung aus Flash Image Tool";
 
@@ -2002,7 +2002,7 @@
 
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Anonyme Nutzungsstatistik senden";
-"Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Welche Befehle und Werkzeuge verwendet werden, die ungefähre Größe geöffneter Dateien, das Land und Absturzberichte. Dateinamen, Inhalte, Adressen und Eingaben werden nie gesendet.";
+"Which commands and tools are used, the approximate size of opened files, the location by network address, and crash reports. File names, contents, addresses in files and anything typed are never sent." = "Welche Befehle und Werkzeuge verwendet werden, die ungefähre Größe geöffneter Dateien, der Standort nach Netzwerkadresse und Absturzberichte. Dateinamen, Inhalte, Adressen in Dateien und Eingaben werden nie gesendet.";
 "What did not open stays in the saved workspace, and the next launch tries again." = "Was sich nicht öffnen ließ, bleibt im gespeicherten Arbeitsbereich, und beim nächsten Start wird es erneut versucht.";
 "The workspace as it was saved before this launch is copied to:" = "Der Arbeitsbereich, wie er vor diesem Start gespeichert war, ist kopiert nach:";
 "Forget What Did Not Open" = "Nicht Geöffnetes vergessen";

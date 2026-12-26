@@ -293,7 +293,7 @@ function UsageStatisticsSection() {
       </div>
       <p className="settings-caption">
         {L(
-          "Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent."
+          "Which commands and tools are used, the approximate size of opened files, the location by network address, and crash reports. File names, contents, addresses in files and anything typed are never sent."
         )}
       </p>
     </section>

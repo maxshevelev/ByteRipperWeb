@@ -1817,7 +1817,7 @@
 "Reading the configuration…" = "Читання конфігурації…";
 "The settings appear when the analysis finishes." = "Налаштування з’являться після завершення аналізу.";
 "No configuration read" = "Конфігурацію не прочитано";
-"The settings are read on CSME 11 to 18, from the configuration files the image carries." = "Налаштування читаються для CSME 11–18 з файлів конфігурації, що містяться в образі.";
+"The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries." = "Налаштування читаються для CSME 11–16 і 18 із файлів конфігурації, які містить образ.";
 "Setting help" = "Довідка про налаштування";
 "Show what Flash Image Tool says about this setting" = "Показати опис цього налаштування з Flash Image Tool";
 
@@ -2001,7 +2001,7 @@
 
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Надсилати анонімну статистику використання";
-"Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Використані команди та інструменти, приблизний розмір відкритих файлів, країна та звіти про збої. Імена файлів, їхній вміст, адреси та введений текст ніколи не надсилаються.";
+"Which commands and tools are used, the approximate size of opened files, the location by network address, and crash reports. File names, contents, addresses in files and anything typed are never sent." = "Використані команди та інструменти, приблизний розмір відкритих файлів, місцезнаходження за мережевою адресою та звіти про збої. Імена файлів, їхній вміст, адреси у файлах і введений текст ніколи не надсилаються.";
 "What did not open stays in the saved workspace, and the next launch tries again." = "Те, що не відкрилося, залишається в збереженій робочій сесії, і під час наступного запуску спроба повторюється.";
 "The workspace as it was saved before this launch is copied to:" = "Робочу сесію в тому вигляді, у якому її було збережено до цього запуску, скопійовано сюди:";
 "Forget What Did Not Open" = "Забути невідкрите";
