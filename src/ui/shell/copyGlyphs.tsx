@@ -26,15 +26,19 @@ export function CopyDocumentShapes() {
 }
 
 /**
- * `eraser`: what Clear ME's confirmation wears.
+ * `eraser`: what Clear ME's confirmation wears. Taken off the system symbol's own outline, its
+ * line and its place in the box included, so the plate has upstream's picture.
  *
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.cleanGlyph
  */
 export function EraserShapes() {
   return (
     <>
-      <path d="M6.2 13.5 2.1 9.4a1.3 1.3 0 0 1 0-1.8l5.5-5.5a1.3 1.3 0 0 1 1.8 0l4 4a1.3 1.3 0 0 1 0 1.8L7.8 13.5z" />
-      <path d="M4.9 4.8l5.8 5.8M5.5 13.5h8.5" />
+      <path
+        strokeWidth="1.27"
+        d="M8.94 1.22A1.17 1.17 0 0 1 10.59 1.22L14.81 5.44A1.17 1.17 0 0 1 14.81 7.09L7.27 14.63A1.80 1.80 0 0 1 4.73 14.63L1.41 11.31A1.80 1.80 0 0 1 1.41 8.76z"
+      />
+      <path strokeWidth="1.08" strokeLinecap="butt" d="M2.65 7.52L8.52 13.38" />
     </>
   );
 }
