@@ -218,6 +218,17 @@ export function installOpenOnceForTesting(stand?: ReturnType<typeof openOnceBrok
   broker = stand;
 }
 
+let shownElsewhere = 0;
+
+/**
+ * How many files this window has had shown where they are open instead of opening them. The window
+ * that shows one comes forward on its own, later than this one goes on: whoever closes this one
+ * after it cannot tell by what has the keyboard, and asks this.
+ *
+ * @web-only upstream shows the file before the question returns
+ */
+export const filesShownElsewhere = (): number => shownElsewhere;
+
 /**
  * Before `file` opens into `slot`: when another window has it open, the question — show it there,
  * bring it here, or neither. Answers whether the caller is to open it itself: false when it was
@@ -234,6 +245,7 @@ export async function openOnce(slot: SlotId, file: OpenedFile): Promise<boolean>
   if (holder === undefined) return true;
   const choice = (await openOnceHooks.ask?.(file.name)) ?? "cancel";
   if (choice === "show") {
+    shownElsewhere += 1;
     broker.show(holder, ref);
     return false;
   }

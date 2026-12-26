@@ -3080,3 +3080,54 @@ test("the server's tab closed as the last of all keeps its panels as its page sa
   );
   assert.deepEqual(last[0].codePanels, told);
 });
+
+// Files dropped on a tab that holds no dump open in one new tab beside it; a tab that ended with
+// nothing in it goes again, and the tab the files fell on comes back — unless the file was shown
+// where it is open and that window has the keyboard now.
+// @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openDroppedFiles
+// @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAFileThatIsGoneLeavesNoEmptyTab
+// @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAFileOpenInAnotherTabIsShownThereOrMoved
+test("a tab made of files dropped on an app tab goes again when it ends empty", async () => {
+  const { deps, made, windows } = harness();
+  windows.makeWindow();
+  made[0].frame = made[0].tabFrame;
+  const agent = windows.openOwn("agent", undefined, true, made[0]);
+  const handover = { kind: "paths", from: "", paths: ["/bench/gone.bin"], dropped: true };
+  windows.openHanded(handover, agent);
+  const tab = made.at(-1);
+  assert.equal(tab.launch.handover, handover, "handed the paths as they were dropped");
+  assert.equal(tab.tabFrame, agent.tabFrame, "beside the tab they fell on");
+  let focused = 0;
+  agent.on("focus", () => focused++);
+  // Nobody has the keyboard while the drop brings the app forward: the agent's tab comes back.
+  deps.BrowserWindow.getFocusedWindow = () => null;
+  assert.equal(windows.closeDroppedEmpty(tab), true);
+  await settle();
+  assert.equal(tab.isDestroyed(), true);
+  assert.equal(focused, 1);
+  assert.equal(windows.closeDroppedEmpty(tab), false, "gone already");
+
+  // Shown where it is open, in a window that has the keyboard now: that window keeps it.
+  windows.openHanded(handover, agent);
+  const shown = made.at(-1);
+  deps.BrowserWindow.getFocusedWindow = () => made[0];
+  shown.isFocused = () => false;
+  assert.equal(windows.closeDroppedEmpty(shown), true);
+  await settle();
+  assert.equal(shown.isDestroyed(), true);
+  assert.equal(focused, 1);
+
+  // Shown in a tab that has not come forward yet: the agent's does not step in its way.
+  windows.openHanded(handover, agent);
+  const early = made.at(-1);
+  deps.BrowserWindow.getFocusedWindow = () => null;
+  assert.equal(windows.closeDroppedEmpty(early, true), true);
+  await settle();
+  assert.equal(early.isDestroyed(), true);
+  assert.equal(focused, 1);
+
+  // A tab handed paths by the system, or one opened from a dump's tab, is no dropped tab.
+  windows.openHanded({ kind: "paths", from: "", paths: ["/bench/a.bin"] }, agent);
+  assert.equal(windows.closeDroppedEmpty(made.at(-1)), false);
+  assert.equal(made.at(-1).isDestroyed(), false);
+});

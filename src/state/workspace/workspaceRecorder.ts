@@ -379,6 +379,8 @@ async function fragmentsSnapshot(
           name: part.name,
           size: document.size,
           dirty: document.isDirty,
+          // @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.stamp
+          ...(part.readOnly === true ? { readOnly: true as const } : {}),
         },
       };
     }
@@ -431,7 +433,16 @@ async function partOriginOf(
     size: held.document.size,
     ...(content === undefined
       ? {}
-      : { edits: { content, name: held.name, size: held.document.size, dirty: true } }),
+      : {
+          edits: {
+            content,
+            name: held.name,
+            size: held.document.size,
+            dirty: true,
+            // @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.stamp
+            ...(held.readOnly === true ? { readOnly: true as const } : {}),
+          },
+        }),
     ...(origin.wasPutBack ? { putBack: true } : {}),
   };
 }
@@ -618,6 +629,8 @@ async function paneSnapshot(
             name: pane.name,
             size: document.size,
             dirty: document.isDirty,
+            // Bytes nobody is to change come back the same (G162).
+            ...(pane.readOnly === true ? { readOnly: true as const } : {}),
           },
         }
       : {

@@ -1490,6 +1490,10 @@ export function AppTabToolbar({
   useEffect(() => {
     const ownWindows = desktopOwnWindows();
     const rows: MenuEntry[] = [
+      // File ▸ Close over the tab: the tab goes, asked as its ✕ asks. File ▸ Close Window is the
+      // shell's own command over every tab: this window and every tab beside it.
+      // @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.closeDocument
+      // @upstream ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.closeDocument
       {
         label: L("Close"),
         command: MenuCommandID.close,

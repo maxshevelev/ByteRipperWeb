@@ -18,6 +18,7 @@ import { followProjects } from "@/state/workspace/projectRecords";
 import { startShellAppTab } from "@/state/workspace/shellWorkspace";
 import { AgentWindow } from "@/ui/agent/AgentWindow";
 import { CpuidLookupPanel } from "@/ui/cpuidLookup/CpuidLookupPanel";
+import { AppTabDropZone } from "@/ui/drag/AppTabDropZone";
 import { HelpPanel } from "@/ui/help/HelpPanel";
 import { NoteFormDialog } from "@/ui/notes/NoteFormDialog";
 import { NotesPanel } from "@/ui/notes/NotesPanel";
@@ -134,6 +135,8 @@ export function OwnWindow({ kind }: { readonly kind: Exclude<OwnWindowKind, "ana
       />
       {/* What the app's own commands show, given in this tab. */}
       {tab && kind !== "help" ? <AppDialogs /> : null}
+      {/* A dropped file opens in a new tab beside this one. */}
+      {tab && kind !== "help" ? <AppTabDropZone /> : null}
     </div>
   );
 }

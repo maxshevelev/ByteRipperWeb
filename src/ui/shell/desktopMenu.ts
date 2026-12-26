@@ -156,6 +156,13 @@ export interface DesktopBridge {
    */
   closeTab?(): void;
   /**
+   * This tab, made of files dropped on a tab that holds no dump, was left with nothing in it: it
+   * goes, and the tab they fell on comes back (`AppDelegate.openDroppedFiles`). Absent from a
+   * shell built before it. `shownElsewhere`: a file of them was shown where it is open instead, so
+   * the tab showing it is the one to come forward.
+   */
+  droppedTabEmpty?(shownElsewhere: boolean): void;
+  /**
    * A dialog of the page's is up, or the last one went: the shell holds the window's tab strip and
    * its tab keys meanwhile, so the dialog is modal to the window. Missing before tabs.
    */

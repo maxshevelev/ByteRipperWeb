@@ -70,6 +70,9 @@ export interface AnalysisServerDependencies {
 interface Reading {
   readonly call: string;
   cancelled: boolean;
+  /** Settled once the read is over, answered or cancelled: what waiting for it waits on. */
+  readonly ended: Promise<void>;
+  readonly end: () => void;
 }
 
 let calls = 0;
@@ -145,8 +148,15 @@ export class AnalysisServerController {
    */
   private cardReads: Reading[] = [];
   private cardPause: (() => void) | undefined;
-  /** The chosen module's listing was read again after `cardReads` began: theirs is the older. */
-  private listedLater = false;
+  /**
+   * The reads of "Listed under", counted as they are asked, and the latest whose answer the card
+   * shows: an answer asked before that one says less.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.listedAsked
+   */
+  private listedAsked = 0;
+  /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.listedShown */
+  private listedShown = 0;
   /**
    * A read again of where the chosen module is listed, after a swap.
    *
@@ -332,23 +342,41 @@ export class AnalysisServerController {
    *
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.catalogueMayHaveChanged
    */
-  private catalogueMayHaveChanged(): void {
-    if (!this.catalogueShown && !(this.isConnected && this.loading === undefined)) return;
-    this.feedRead?.();
-    this.feedRead = this.deps.after(1, () => {
-      if (this.catalogueShown || this.isConnected) this.loadCatalogue();
+  catalogueMayHaveChanged(): void {
+    if (!this.catalogueShown && !this.isConnected) return;
+    // A read already on its way starts after this change, so it shows it: put off instead, it
+    // would never start under a feed that does not rest.
+    if (this.feedRead !== undefined) return;
+    let stopped = false;
+    const pause = this.deps.after(1, () => {
+      void (async () => {
+        // Nor is a read under way cut short: it is let end, then read again.
+        while (this.loading !== undefined && !stopped) await this.loading.ended;
+        if (stopped) return;
+        this.feedRead = undefined;
+        if (this.catalogueShown || this.isConnected) this.loadCatalogue();
+      })();
     });
+    this.feedRead = () => {
+      stopped = true;
+      pause();
+    };
   }
 
   // MARK: - The catalogue
 
   private begin(): Reading {
     calls += 1;
-    return { call: `catalogue-${calls}`, cancelled: false };
+    let end = () => {};
+    const ended = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    return { call: `catalogue-${calls}`, cancelled: false, ended, end };
   }
 
   private cancel(reading: Reading): void {
     reading.cancelled = true;
+    reading.end();
     this.branches.delete(reading);
     void this.deps
       .bridge()
@@ -389,13 +417,15 @@ export class AnalysisServerController {
     if (this.roots.length === 0) this.showMessage({ kind: "reading" });
     const reading = this.begin();
     this.loading = reading;
-    void this.read(bridge, reading).catch((error: unknown) => {
-      // An answer that could not be drawn is a failed read, not one that never ends.
-      if (reading.cancelled) return;
-      this.loading = undefined;
-      const message = error instanceof Error ? error.message : String(error);
-      this.failed({ kind: "other", message });
-    });
+    void this.read(bridge, reading)
+      .catch((error: unknown) => {
+        // An answer that could not be drawn is a failed read, not one that never ends.
+        if (reading.cancelled) return;
+        this.loading = undefined;
+        const message = error instanceof Error ? error.message : String(error);
+        this.failed({ kind: "other", message });
+      })
+      .finally(reading.end);
   }
 
   private async read(bridge: Pick<CodeAnalysisBridge, "request">, reading: Reading): Promise<void> {
@@ -624,6 +654,8 @@ export class AnalysisServerController {
     this.draw();
     if (row?.node.kind.kind !== "module") return;
     const { module } = row.node.kind.module;
+    this.listedAsked += 1;
+    const asked = this.listedAsked;
     // A moment's pause first: a run of arrow keys through a firmware's modules reads only the one
     // it stops at.
     this.cardPause = this.deps.after(0.15, () => {
@@ -636,7 +668,6 @@ export class AnalysisServerController {
         // Nobody said it cannot be opened.
         .catch(() => ({ opens: "ready" }));
       const listing = this.isConnected ? this.begin() : undefined;
-      this.listedLater = false;
       this.cardReads = listing === undefined ? [reading] : [reading, listing];
       const listed = listing === undefined ? undefined : this.firmwareIDs(bridge, module, listing);
       void Promise.all([listed, state]).then(([ids, read]) => {
@@ -645,7 +676,7 @@ export class AnalysisServerController {
         this.card = {
           ...this.card,
           read,
-          listed: ids === undefined || this.listedLater ? this.card.listed : { ids, roots },
+          listed: ids !== undefined && this.showsListed(asked) ? { ids, roots } : this.card.listed,
         };
         this.draw();
       });
@@ -661,6 +692,8 @@ export class AnalysisServerController {
   private listAgain({ module }: CatalogModule): void {
     if (this.listedRead !== undefined) this.cancel(this.listedRead);
     this.listedRead = undefined;
+    this.listedAsked += 1;
+    const asked = this.listedAsked;
     const bridge = this.deps.bridge();
     if (bridge === undefined || !this.isConnected) return;
     const { roots } = this;
@@ -669,11 +702,22 @@ export class AnalysisServerController {
     void this.firmwareIDs(bridge, module, reading).then((ids) => {
       if (reading.cancelled) return;
       this.listedRead = undefined;
-      if (ids === undefined || this.card === undefined) return;
-      this.listedLater = true;
+      if (ids === undefined || this.card === undefined || !this.showsListed(asked)) return;
       this.card = { ...this.card, listed: { ids, roots } };
       this.draw();
     });
+  }
+
+  /**
+   * Whether the answer to the read of "Listed under" counted `asked` is to be shown: none asked
+   * after it has been. It is then the one shown.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showListed
+   */
+  private showsListed(asked: number): boolean {
+    if (asked <= this.listedShown) return false;
+    this.listedShown = asked;
+    return true;
   }
 
   /** The ids of the firmware a module is listed under; undefined when that could not be read. */

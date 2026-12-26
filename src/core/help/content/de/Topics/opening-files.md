@@ -1,4 +1,4 @@
-@source-sha c6443f9339f48344ae734d8cba47b966c88e4fe87309f9a8d3417fa50337cdfb
+@source-sha 5caf6b38bc167e4ae18de8fac718781e0377d697bccc0a36d3e6c40a613f994c
 # Dateien öffnen: ein Bereich oder zwei
 
 > Der Arbeitsbereich enthält zwei Dateibereiche. Eine Datei ist ein Editor; eine zweite bringt den Vergleich dazu. Bearbeiten lässt sich in beiden.
@@ -13,7 +13,7 @@ Der zweite Bereich ist freiwillig. Nichts außer dem Vergleich selbst braucht ei
 ## Wege, einen Dump zu öffnen
 
 - **Die Öffnen-Taste** auf dem leeren Bildschirm, oder **Ablage ▸ Öffnen…** [[edition:im Menü der Symbolleiste||im Menü]]. Die Datei ersetzt den **aktiven** Bereich; einen zweiten Bereich legt der Befehl nicht von selbst an. Nur wenn beide Bereiche leer sind, füllen die ersten beiden gewählten Dateien sie. Was darüber hinaus gewählt ist, wird nicht geöffnet.
-- **Ziehen und Ablegen.** Ziehen Sie eine Datei auf den Arbeitsbereich; die Bänder zeigen, wo sie abgelegt werden kann — diesen Bereich ersetzen, am Anfang oder am Ende anfügen oder zum Vergleich öffnen. Solange sich die Datei über dem Arbeitsbereich befindet, sind alle Bänder halbtransparent sichtbar; das Band unter dem Zeiger ist hervorgehoben, und dort wird die Datei beim Loslassen abgelegt. Zwei Dateien auf einmal: die zweite öffnet im anderen Bereich, sofern dieser frei ist.
+- **Ziehen und Ablegen.** Ziehen Sie eine Datei auf den Arbeitsbereich; die Bänder zeigen, wo sie abgelegt werden kann — diesen Bereich ersetzen, am Anfang oder am Ende anfügen oder zum Vergleich öffnen. Solange sich die Datei über dem Arbeitsbereich befindet, sind alle Bänder halbtransparent sichtbar; das Band unter dem Zeiger ist hervorgehoben, und dort wird die Datei beim Loslassen abgelegt. Zwei Dateien auf einmal: die zweite wird im anderen Bereich geöffnet, sofern dieser frei ist.[[edition:|| Über einem Tab ohne Dump — **Agent**, **Anmerkungen**, **Intel-CPUID-Suche**, **Analyseserver** — gibt es nur eine Ablagefläche: Die Datei wird in einem neuen Tab geöffnet, zwei Dateien in dessen beiden Bereichen zum Vergleich.]]
 - **Ablage ▸ Vergleichen mit…** öffnet die Datei im anderen Bereich: im freien, sonst im nicht aktiven. So kommt die zweite Datei für den Vergleich hinzu. Der Befehl ist verfügbar, solange eine Datei offen ist.
 [[edition:||- **Aus dem Explorer** — Dateien, die auf die Verknüpfung des Programms gezogen oder im Explorer mit **Öffnen mit** geöffnet werden. Eine Datei öffnet sich in einem neuen Fenster; ist sie bereits geöffnet, wird stattdessen ihr Fenster nach vorn geholt. Zwei Dateien öffnen sich in einem neuen Fenster nebeneinander, zum Vergleich. Von drei oder mehr Dateien werden die ersten zwei verglichen, die übrigen werden nicht geöffnet.]]
 - **Ablage ▸ Neue Datei** legt eine leere, unbenannte Datei an — ein Ort, um Bytes hineinzusetzen.

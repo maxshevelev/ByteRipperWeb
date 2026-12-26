@@ -504,7 +504,14 @@ export async function restoreFrom(
           issues.push({ kind: "keptUnreadable", name });
           continue;
         }
-        await openKeptUntitledInPane(slot, new Blob([bytes.slice()]), name, stamp.dirty);
+        await openKeptUntitledInPane(
+          slot,
+          new Blob([bytes.slice()]),
+          name,
+          stamp.dirty,
+          undefined,
+          stamp.readOnly === true ? true : undefined
+        );
         markOpened(index, slot);
         await adoptKept(slot, stamp.content, name, stamp.dirty, keeper, record);
         opened.push({ slot, saved, unchanged: true });
@@ -741,7 +748,14 @@ async function restorePartSlot(
     issues.push({ kind: "missing", name: origin.name });
     return undefined;
   }
-  await openKeptUntitledInPane(slot, new Blob([bytes.slice()]), origin.name, true);
+  await openKeptUntitledInPane(
+    slot,
+    new Blob([bytes.slice()]),
+    origin.name,
+    true,
+    undefined,
+    edits.readOnly === true ? true : undefined
+  );
   markOpened();
   await adoptKept(slot, edits.content, origin.name, true, keeper, record);
   return parent?.unchanged ?? true;
@@ -984,7 +998,14 @@ async function restoreFragments(
         const bytes =
           content === undefined ? undefined : await keeper?.bytesOf(content).catch(() => undefined);
         if (bytes !== undefined && content !== undefined) {
-          part = openPart(bytes, origin.name);
+          part = openPart(
+            bytes,
+            origin.name,
+            undefined,
+            false,
+            true,
+            origin.edits?.readOnly === true
+          );
           back.add(index);
           await adoptKept(part, content, origin.name, true, keeper, record);
           unchanged = parent?.unchanged ?? true;
@@ -996,7 +1017,7 @@ async function restoreFragments(
       const name = source.untitled.name ?? L("Untitled");
       const bytes = await keeper?.bytesOf(source.untitled.content).catch(() => undefined);
       if (bytes !== undefined) {
-        part = openPart(bytes, name);
+        part = openPart(bytes, name, undefined, false, true, source.untitled.readOnly === true);
         back.add(index);
         if (source.untitled.dirty) await paneState(part)?.document.clearKeepingDirty();
         await adoptKept(part, source.untitled.content, name, source.untitled.dirty, keeper, record);

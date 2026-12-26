@@ -247,6 +247,17 @@ driven through what the phase changed.
   refused as with no window. Upstream's `open_dump` needs no tab; here the documents are a page's,
   and a page is a tab. Tested in `desktop/test/windows.test.cjs`,
   `tabs.test.cjs`, `agent.test.cjs`, `src/state/agent/agentWindows.test.ts`.
+- **An app tab takes a dropped file into a new tab** (upstream's `AppTabDropZone` and
+  `AppDelegate.openDroppedFiles`, `043865db`). While files are over the Annotations, the Agent,
+  Intel CPUID Lookup or the Analysis Server, one zone, **Open in New Tab**, covers the whole tab,
+  its panels too; a pane carried there goes past it. Let go, the files open in one new tab beside
+  it, in front, placed as a drop on an empty tab places them — the first two side by side. A tab
+  that ends with nothing in it — the file was open elsewhere and shown there, or could not be
+  read — goes again (`tab:dropped-empty`, `closeDroppedEmpty`), and the tab the files fell on
+  comes back to the front, unless the window the file was shown in has the keyboard now.
+  **File ▸ Close** over such a tab closes it, **File ▸ Close Window** its window with every tab
+  in it, each asked as its ✕ asks (upstream's `closeDocument`, `AppTabWindow.closeEveryTab`).
+  Tested in `src/ui/drag/appTabDrop.test.ts`, `desktop/test/windows.test.cjs`, `tabs.test.cjs`.
 - **A tab springs forward under a drag** (the owner's request, 2026-12-09): a pane,
   a part's pill or files held over another tab of the strip for 0.7 s bring that
   tab forward, and the drag goes on into its page, onto its drop zones. The page

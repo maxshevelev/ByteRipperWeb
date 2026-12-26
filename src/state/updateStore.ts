@@ -178,7 +178,7 @@ async function informOnce(title: string, text: string, outcome?: "problem"): Pro
 }
 
 /** Settles once `done` holds of the store's state. */
-function until<T>(store: Store<T>, done: (state: T) => boolean): Promise<void> {
+export function until<T>(store: Store<T>, done: (state: T) => boolean): Promise<void> {
   return new Promise((resolve) => {
     if (done(store.getSnapshot())) {
       resolve();

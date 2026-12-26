@@ -543,6 +543,37 @@ test("a frame of the app's own tabs closes alone while a frame of dumps stays", 
   assert.equal(notesFrame.window.isDestroyed(), true);
 });
 
+// File ▸ Close Window over a tab that holds no dump — the Agent, Intel CPUID Lookup, the Analysis
+// Server, the Annotations — is the shell's own command over every tab (`runAppCommand`): the
+// window and every tab beside it, each asked in the ordinary way.
+// @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.closeEveryTab
+// @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testCloseAndCloseWindowWorkOverEachTab
+test("Close Window over an app tab closes every tab beside it, each asked", async () => {
+  const { frames, page, quits, electron } = setUp();
+  page(frames.newFrame());
+  for (const kind of ["agent", "cpuid", "analysisServer", "notes"]) {
+    const frame = frames.newFrame();
+    const own = frames.attach(frame, new electron.WebContentsView(), undefined, kind);
+    const dump = page(frame);
+    dump.mayClose = Promise.resolve(true);
+    frames.closeFrameOf(own);
+    for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(own.isDestroyed(), true, kind);
+    assert.equal(dump.isDestroyed(), true, `${kind}: the dump beside it, asked`);
+    assert.equal(frame.window.isDestroyed(), true, kind);
+  }
+  // A tab whose reader stays keeps the window, as a dump's Close Window does.
+  const frame = frames.newFrame();
+  const own = frames.attach(frame, new electron.WebContentsView(), undefined, "agent");
+  const dump = page(frame);
+  dump.webContents.asks = true;
+  frames.closeFrameOf(own);
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(dump.isDestroyed(), false);
+  assert.equal(frame.window.isDestroyed(), false);
+  assert.equal(quits(), 0);
+});
+
 test("a tab's close asks first whether the app goes with it", async () => {
   const { frames, page } = setUp();
   const frame = frames.newFrame();

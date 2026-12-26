@@ -309,10 +309,8 @@ describe("the analysis server's tree as the server's feed speaks", () => {
     feed();
     await settle();
     expect(server.asked.length).toBe(before);
-    expect(pauses.map(({ seconds, stopped }) => [seconds, stopped])).toEqual([
-      [1, true],
-      [1, false],
-    ]);
+    // The second change puts nothing off: the read already on its way shows it.
+    expect(pauses.map(({ seconds, stopped }) => [seconds, stopped])).toEqual([[1, false]]);
     pauses.at(-1)?.run();
     await settle();
     expect(server.asked.slice(before).map((one) => one.ask)).toEqual(["overview", "firmware"]);
@@ -322,20 +320,67 @@ describe("the analysis server's tree as the server's feed speaks", () => {
     expect(tab.store.getSnapshot().reveal).toBeUndefined();
   });
 
-  it("tries a failed read again now, and leaves a first read under way alone", async () => {
+  it("lets a read under way end, then reads again; tries a failed read again", async () => {
     const { server, tab, feed, pauses, names, message } = setUp();
     server.refusal = { ok: false, failure: { kind: "other", message: "down" } };
     tab.refresh();
     feed();
-    expect(pauses).toEqual([]);
+    expect(pauses.map((pause) => pause.seconds)).toEqual([1]);
+    pauses.at(-1)?.run();
+    // Not cut short, and nothing asked again before it ends.
+    expect(server.cancelled).toEqual([]);
+    expect(server.asked.length).toBe(1);
     await settle();
+    expect(server.asked.map((one) => one.ask)).toEqual(["overview", "overview"]);
     expect(message()).toMatchObject({ kind: "failure" });
     server.refusal = undefined;
     feed();
-    expect(pauses.map((pause) => pause.seconds)).toEqual([2, 1]);
+    expect(pauses.at(-1)?.seconds).toBe(1);
     pauses.at(-1)?.run();
     await settle();
     expect(names()).toEqual(["NM-D711"]);
+  });
+
+  // Changes that come faster than the tab waits before a read do not put the read off for as
+  // long as they last: a change every 0.4 s, the wait a second.
+  // @upstream ByteRipperTests/AnalysisServerTreeTests.swift#AnalysisServerTreeTests.testAFeedThatDoesNotRestIsStillRead
+  it("is still read under a feed that does not rest", async () => {
+    const { server, feed, pauses, names } = await opened();
+    server.modules = 2;
+    const due = new Map<(typeof pauses)[number], number>();
+    const ran = new Set<(typeof pauses)[number]>();
+    let now = 0;
+    for (let turn = 0; turn < 8 && names().length < 4; turn++) {
+      feed();
+      for (const pause of pauses) if (!due.has(pause)) due.set(pause, now + pause.seconds);
+      now += 0.4;
+      for (const [pause, at] of due) {
+        if (at > now || pause.stopped || ran.has(pause)) continue;
+        ran.add(pause);
+        pause.run();
+      }
+      await settle();
+    }
+    expect(names(), "read while the changes still came").toEqual([
+      "NM-D711",
+      "H1CN56WW",
+      "M0",
+      "M1",
+    ]);
+  });
+
+  it("reads nothing again once the tab is closed while a read it waits for is under way", async () => {
+    const { server, tab, feed, pauses } = await opened();
+    server.held = true;
+    tab.loadCatalogue();
+    feed();
+    pauses.at(-1)?.run();
+    await settle();
+    const before = server.asked.length;
+    tab.close();
+    server.release();
+    await settle();
+    expect(server.asked.length).toBe(before);
   });
 
   it("reads nothing out of reach of the server, nor once the tab is closed", async () => {
@@ -862,7 +907,7 @@ describe("the card of the node chosen", () => {
     expect(card()?.read?.description).toBe("# What it is");
   });
 
-  // @web-only upstream's older answer can land last
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showListed
   it("keeps the later word on where the module is listed, the first answer coming last", async () => {
     const { server, tab, row, card, cardPause, listedUnder } = await opened();
     server.cardHeld = true;

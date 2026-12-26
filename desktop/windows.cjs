@@ -790,7 +790,36 @@ function register({
       page = front();
     }
     const made = makeWindow({ handover }, page);
+    // Files dropped on a tab that holds no dump: the tab made of them knows the one they fell on.
+    if (handover.kind === "paths" && handover.dropped === true && page !== undefined) {
+      droppedOn.set(made, page);
+    }
     if (page !== undefined) made.focus();
+  }
+
+  /** The tabs made of files dropped on a tab that holds no dump, by that tab (`openHanded`). */
+  const droppedOn = new WeakMap();
+
+  /**
+   * A tab made of dropped files that ended with nothing in it — the file is open elsewhere and was
+   * shown there, or could not be read — goes again, and the tab the files fell on comes back to
+   * the front: unless the file was shown where it is open, or another window has the keyboard now.
+   * `shownElsewhere` is the page's word for the first, as the tab that shows the file may come
+   * forward only after this one has gone. Whether it goes.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openDroppedFiles
+   */
+  function closeDroppedEmpty(page, shownElsewhere = false) {
+    const anchor = droppedOn.get(page);
+    if (anchor === undefined || page.isDestroyed()) return false;
+    // No window has it while a drop from another app is still bringing the app forward.
+    const wasInFront =
+      !shownElsewhere &&
+      (BrowserWindow.getFocusedWindow() == null || page.isFocused?.() === true);
+    void Promise.resolve(page.close()).then((closed) => {
+      if (closed !== false && wasInFront && !anchor.isDestroyed()) anchor.focus();
+    });
+    return true;
   }
 
   /** The window's page says whether it carries what its restore could not open. */
@@ -1999,6 +2028,7 @@ function register({
     // The tab it was asked beside may have gone in a switch: beside the project's in front, then.
     makeTab: (beside) => outside(() => makeTab(beside?.isDestroyed() ? front() : beside)),
     openHanded: (handover, page) => outside(() => openHanded(handover, page)),
+    closeDroppedEmpty,
     launch,
     handFiles: (paths) => outside(() => handFiles(paths)),
     reopen: () => outside(reopen),

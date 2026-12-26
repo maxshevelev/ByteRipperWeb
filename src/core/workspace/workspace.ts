@@ -516,6 +516,14 @@ export interface UntitledStamp {
   readonly size: number;
   /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#UntitledStamp.dirty */
   readonly dirty: boolean;
+  /**
+   * True for bytes nobody is to change — a module read from the analysis server's catalogue —
+   * which come back the same. Absent for any other document, and in a record an earlier build
+   * wrote.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#UntitledStamp.readOnly
+   */
+  readonly readOnly?: true | undefined;
 }
 
 /**

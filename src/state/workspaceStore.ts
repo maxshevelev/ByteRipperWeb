@@ -1264,7 +1264,8 @@ export async function openKeptUntitledInPane(
   bytes: Blob,
   name: string,
   dirty: boolean,
-  fromCatalogue?: true
+  fromCatalogue?: true,
+  readOnly?: true
 ): Promise<void> {
   const { document, typing } = makeDocument({ kind: "file", source: bytes, scratch: false }, pane);
   endCodeScreen(pane);
@@ -1283,6 +1284,8 @@ export async function openKeptUntitledInPane(
         untitled: true,
         writable: false,
         ...(fromCatalogue === true ? { fromCatalogue } : {}),
+        // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.openWorkspaceDocument
+        ...(readOnly === true ? { readOnly } : {}),
       },
     },
   }));
@@ -1390,7 +1393,8 @@ export function openPart(
   name: string,
   origin?: DocumentOrigin,
   fromCatalogue = false,
-  raising = true
+  raising = true,
+  readOnly = false
 ): PartId {
   const opened = openPanel(workspaceStore.getSnapshot().dock, raising);
   const pane = partPane(opened.id);
@@ -1429,6 +1433,9 @@ export function openPart(
         writable: false,
         origin,
         ...(fromCatalogue ? { readOnly: true as const, fromCatalogue: true as const } : {}),
+        // Bytes nobody is to change, brought back so by a restore.
+        // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+        ...(readOnly ? { readOnly: true as const } : {}),
       },
     },
     dock: opened.dock,

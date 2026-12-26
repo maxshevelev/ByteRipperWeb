@@ -105,11 +105,16 @@ import { forgetTransientMessage, showTransientMessage } from "@/state/transientM
 import { keyboardIsInTreePanel, openTreeSearch } from "@/state/uefiSearchSettings";
 import { undoHooks } from "@/state/undoRouter";
 import { watchForUnsavedWork } from "@/state/unsavedWork";
-import { startUpdateChecks } from "@/state/updateStore";
+import { startUpdateChecks, until } from "@/state/updateStore";
 import { sendSettingsState, startAgentCallSummary } from "@/state/usageReports";
 import { recordUsage } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
-import { openOnce, openOnceHooks, revealOpenFile } from "@/state/workspace/openOnce";
+import {
+  filesShownElsewhere,
+  openOnce,
+  openOnceHooks,
+  revealOpenFile,
+} from "@/state/workspace/openOnce";
 import {
   bringPane,
   filesToNewTab,
@@ -175,6 +180,7 @@ import { OperationDialog } from "@/ui/dialogs/OperationDialog";
 import { SegmentsDialog } from "@/ui/dialogs/SegmentsDialog";
 import { SelectBlockDialog } from "@/ui/dialogs/SelectBlockDialog";
 import { selectBlockIn } from "@/ui/dialogs/selectBlockCommand";
+import { AppTabDropZone } from "@/ui/drag/AppTabDropZone";
 import {
   dragCarriesPane,
   fragmentDropOutcome,
@@ -800,7 +806,18 @@ export function AppShell({
   const takeUpHanded = useCallback(
     async (handed: Handed) => {
       if (handed.paths !== undefined) {
+        const shownBefore = filesShownElsewhere();
         await openHandedPaths(handed.paths);
+        if (handed.dropped !== true) return;
+        // What could not be opened is said here, and read before the tab goes with it.
+        await until(workspaceStore, (state) => state.alert === undefined);
+        // Dropped on a tab that holds no dump, and nothing came of them — the file is open
+        // elsewhere and was shown there, or could not be read: this tab goes again.
+        // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.openDroppedFiles
+        const { panes } = workspaceStore.getSnapshot();
+        if (panes.a === undefined && panes.b === undefined) {
+          desktopBridge()?.droppedTabEmpty?.(filesShownElsewhere() > shownBefore);
+        }
         return;
       }
       const [first] = handed.files;
@@ -3335,6 +3352,8 @@ export function AppShell({
       <AppDialogs />
       {/* The menus of the app, which a dump's tab makes with its toolbar. */}
       {tab === undefined ? null : <AppMenus kind={tab.kind} />}
+      {/* A tab that holds no dump takes a dropped file into a new tab (desktop shell). */}
+      {tab === undefined ? null : <AppTabDropZone />}
       {/* A long update holds the window while it is worked out, as upstream's
           sheet does — and says what it is doing where it cannot be missed. */}
       <OperationDialog />

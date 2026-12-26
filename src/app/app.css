@@ -1882,6 +1882,17 @@ textarea,
 }
 
 /*
+ * The one drop zone of a tab that holds no dump (`AppTabDropZone`): over all the tab shows —
+ * its panels too — while a file is over it, and never in the mouse's way.
+ */
+.app-tab-drop-zone {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+
+/*
  * Single-file mode's content view (§4.3): the pane, and the two halves a drag
  * divides it into.
  *

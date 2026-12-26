@@ -156,7 +156,8 @@
       "src/state/agent/ghidraNodeImageHere.test.ts"
     ],
     "AnalysisServerTreeTests.swift": "src/ui/analysisServer/analysisServerController.test.ts",
-    "AnalysisServerSessionTests.swift": "src/state/analysisServer/sessionPanels.test.ts"
+    "AnalysisServerSessionTests.swift": "src/state/analysisServer/sessionPanels.test.ts",
+    "AppTabDropZoneTests.swift": "src/ui/drag/appTabDrop.test.ts"
   },
   "unported": {
     "ByteRipperTests/UEFIToolFlowTests.swift#UEFITestImage.nested": "n/a — test scaffolding",
@@ -2358,6 +2359,10 @@
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testATabIsLabelledByItsWindowsTitle": "n/a — the desktop shell's: desktop/test/tabs.test.cjs (a tab is labelled by its page's title, shown or not)",
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testNewTabAsksTheWindowItCameFrom": "n/a — the desktop shell's: desktop/test/windows.test.cjs (New Tab makes its tab in the window it was chosen in)",
     "ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testTheTabBarsPlusButtonReachesTheWindowController": "n/a — the desktop shell's: desktop/test/tabs.test.cjs (the strip's + asks its own window for a tab)",
-    "ByteRipperTests/AnalysisServerSessionTests.swift#AnalysisServerSessionTests.testTheClosedAnalysisServerTabIsNoTabToAnAgent": "n/a — the desktop shell's: a closed tab's page is destroyed, and the service forgets its runner (`desktop/agent.cjs`, `forget`; desktop/test/agent.test.cjs)"
+    "ByteRipperTests/AnalysisServerSessionTests.swift#AnalysisServerSessionTests.testTheClosedAnalysisServerTabIsNoTabToAnAgent": "n/a — the desktop shell's: a closed tab's page is destroyed, and the service forgets its runner (`desktop/agent.cjs`, `forget`; desktop/test/agent.test.cjs)",
+    "ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAFileOpenInAnotherTabIsShownThereOrMoved": "n/a — the tab made of the drop going again is the shell's (desktop/windows.cjs `closeDroppedEmpty`), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
+    "ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAFileThatIsGoneLeavesNoEmptyTab": "n/a — the tab made of the drop going again is the shell's (desktop/windows.cjs `closeDroppedEmpty`), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
+    "ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testCloseAndCloseWindowWorkOverEachTab": "n/a — File ▸ Close Window over every tab is the shell's own command (desktop/main.cjs `runAppCommand`, desktop/tabs.cjs `closeFrameOf`), outside src/; tested in desktop/test/tabs.test.cjs",
+    "ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testEachTabWithNoDumpHasTheZoneOverAllOfIt": "n/a — a view's frame in a window; the suite renders no DOM. The zone is mounted by OwnWindow (Agent, Annotations, Intel CPUID Lookup) and by AppShell's tab (Analysis Server), and covers the page by its CSS (`.app-tab-drop-zone`)"
   }
 }

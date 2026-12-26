@@ -178,7 +178,16 @@ export type Handover =
    * @web-only a page is handed no files by the system, and a window torn off carries files
    *   collected from the window it left
    */
-  | { readonly kind: "paths"; readonly from: string; readonly paths: readonly string[] };
+  | {
+      readonly kind: "paths";
+      readonly from: string;
+      readonly paths: readonly string[];
+      /**
+       * Dropped on a tab that holds no dump (`AppTabDropZone`): the tab made of them goes again
+       * when it ends with nothing in it.
+       */
+      readonly dropped?: true | undefined;
+    };
 
 type Message =
   | { readonly kind: "drag"; readonly pane: RemotePane }
@@ -934,6 +943,8 @@ export interface Handed {
   readonly place?: HandedPlace | undefined;
   /** Files the system handed the app, to be read by their paths (`Handover` "paths"). */
   readonly paths?: readonly string[] | undefined;
+  /** Those paths were dropped on a tab that holds no dump (`Handover` "paths"). */
+  readonly dropped?: true | undefined;
 }
 
 /**
@@ -964,7 +975,13 @@ export async function receiveHandover(): Promise<Handed> {
     if (taken.kind === "pane" && taken.tool !== undefined) activate(taken.tool, WORKSPACE_SURFACE);
     return { files: [] };
   }
-  if (handover.kind === "paths") return { files: [], paths: handover.paths };
+  if (handover.kind === "paths") {
+    return {
+      files: [],
+      paths: handover.paths,
+      ...(handover.dropped === true ? { dropped: true as const } : {}),
+    };
+  }
   const { files, marks } = await peer.collect(handover.from, handover.ask);
   adoptBookmarks(marks);
   return { files, place: handover.place };

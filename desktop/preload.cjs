@@ -81,6 +81,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   // Tabs (Design/DESKTOP_TABS.md): File ▸ New Tab, and Close on a tab with nothing left in it.
   newTab: () => ipcRenderer.send("tab:new"),
   closeTab: () => ipcRenderer.send("tab:close"),
+  droppedTabEmpty: (shownElsewhere) => ipcRenderer.send("tab:dropped-empty", shownElsewhere),
   setModal: (up) => ipcRenderer.send("tab:modal", up === true),
   moveTabToNewWindow: () => ipcRenderer.send("tab:move-to-new-window"),
   mergeAllWindows: () => ipcRenderer.send("tab:merge-all"),
