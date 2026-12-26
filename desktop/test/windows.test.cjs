@@ -1805,8 +1805,12 @@ test("Save as Project… that fails leaves the project being left as it was reco
   windows.setRestoring(one, false, false);
   windows.projectRecorded(one, tab("one, recorded"));
   windows.projectKeeps(one, []);
+  const notes = windows.openOwn("notes");
+  const told = () => notes.sent.filter(([channel]) => channel === "project:changed").length;
+  const before = told();
   assert.equal((await windows.saveAsProject(one, "Bad")).ok, false);
   assert.equal(windows.currentProject(), folder);
+  assert.equal(told(), before + 1, "an app tab reads again which project is open");
   await windows.closeProject();
   assert.deepEqual(
     projects.read(folder).map((entry) => [entry.id, entry.workspace.tab.name]),
@@ -2815,6 +2819,100 @@ test("a project of app tabs alone is opened with no empty window beside them", a
     made.filter((one) => !one.isDestroyed()).map((one) => one.launch.own),
     ["notes"]
   );
+});
+
+// Upstream: AppDelegate.saveAsProject and closeProject, which any window in front may be given.
+test("app tabs alone are saved as a project from one of them, and closed with it", async () => {
+  const folder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-project-")), "T.brw");
+  const { made, windows } = harness({ toSave: folder });
+  const notes = windows.openOwn("notes");
+  const agent = windows.openOwn("agent", undefined, true, notes);
+  assert.deepEqual(await windows.saveAsProject(agent, "Project"), { ok: true });
+  assert.equal(windows.currentProject(), folder);
+  assert.deepEqual(windows.projectInfo(), { path: folder, name: "T" });
+  assert.deepEqual(
+    projects.read(folder).map((one) => one.own),
+    ["notes", "agent"]
+  );
+  for (const tab of [notes, agent]) {
+    assert.deepEqual(
+      tab.sent.filter(([channel]) => channel === "project:changed").length,
+      1,
+      "told that the project is another"
+    );
+  }
+  await windows.closeProject();
+  assert.equal(windows.currentProject(), undefined);
+  const left = made.filter((one) => !one.isDestroyed());
+  assert.deepEqual(
+    left.map((one) => one.launch.own),
+    [undefined],
+    "one empty window, the app's tabs gone with the project"
+  );
+  assert.deepEqual(
+    projects.read(folder).map((one) => one.own),
+    ["notes", "agent"],
+    "and the project as it stood"
+  );
+});
+
+test("with no tab left, a Save as Project whose panel was up does nothing", async () => {
+  const folder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "byteripper-project-")), "T.brw");
+  const { deps, made } = harness();
+  let choose;
+  deps.pickProjectToSave = () => new Promise((resolve) => (choose = () => resolve(folder)));
+  const windows = register(deps);
+  windows.openOwn("notes");
+  const saving = windows.saveAsProject(made[0], "Project");
+  await settle();
+  made[0].destroy();
+  choose();
+  assert.deepEqual(await saving, { ok: false });
+  assert.equal(fs.existsSync(folder), false);
+});
+
+test("a project asked for from an app tab alone asks in that tab about the session", async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { windows } = harness({ toOpen: folder });
+  const notes = windows.openOwn("notes");
+  notes.answers.askSaveSession = "cancel";
+  await windows.openProject(notes, undefined, "Project");
+  assert.equal(windows.currentProject(), undefined);
+  assert.equal(notes.isDestroyed(), false);
+  notes.answers.askSaveSession = "discard";
+  await windows.openProject(notes, undefined, "Project");
+  assert.equal(windows.currentProject(), folder);
+  assert.equal(notes.isDestroyed(), true);
+});
+
+// Upstream: AppDelegate.openProject, whose first guard brings the last window forward.
+test("the project open already, asked for from an app tab, brings a window of it forward", async () => {
+  const folder = projectFolder([{ workspace: tab("one") }]);
+  const { made, windows } = harness({ toOpen: folder });
+  windows.makeWindow();
+  made[0].answers.holdsAnything = false;
+  await windows.openProject(made[0], undefined, "Project");
+  const dump = windows.windows()[0];
+  dump.frame = dump.tabFrame;
+  const notes = windows.openOwn("notes", undefined, true, dump);
+  assert.equal(dump.isSelectedTab(), false);
+  assert.deepEqual(await windows.openProject(notes, undefined, "Project"), {});
+  assert.equal(dump.isSelectedTab(), true);
+  assert.equal(notes.isDestroyed(), false);
+});
+
+test("the system's quit with app tabs alone is the quit, which writes them", async () => {
+  const { app, written, windows } = harness();
+  windows.openOwn("notes");
+  let prevented = false;
+  app.emit("before-quit", { preventDefault: () => (prevented = true) });
+  assert.equal(prevented, true);
+  await settle();
+  assert.deepEqual(
+    written.at(-1).windows.map((one) => one.own),
+    ["notes"]
+  );
+  assert.equal(app.quitCalled, 1);
 });
 
 test("with only an app tab, the Dock and a second launch bring it, and make no window", () => {

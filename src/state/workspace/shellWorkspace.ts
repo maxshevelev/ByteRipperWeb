@@ -80,12 +80,20 @@ interface RecordAnswers {
   keepCarried(id: string): Promise<void>;
 }
 
+/** What any tab is asked that a project command was given in: whether to keep the session. */
+interface ProjectAnswers {
+  askSaveSession(): Promise<"save" | "discard" | "cancel">;
+  /** No answer to a question of the shell's is waited for any more. */
+  stopConfirming(): void;
+  /** Asked while a question waits for the person: the page is there. */
+  isThere(): boolean;
+}
+
 /** And of a page of the workspace. */
-interface ShellAnswers extends ClosingAnswers, RecordAnswers {
+interface ShellAnswers extends ClosingAnswers, RecordAnswers, ProjectAnswers {
   /** The tab is closing, or stays after all: it records nothing on its way out. */
   leaves(on: boolean): Promise<void>;
   holdsAnything(): boolean;
-  askSaveSession(): Promise<"save" | "discard" | "cancel">;
   discard(): Promise<void>;
   projectChanged(
     project: ShellProject | null,
@@ -197,7 +205,9 @@ export async function forgetWorkspacesExcept(
  * @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowShouldClose
  */
 export function startShellTab(record: () => Promise<void> = async () => {}): () => void {
-  const hooks = window as typeof window & { __byteripperShell?: ClosingAnswers & RecordAnswers };
+  const hooks = window as typeof window & {
+    __byteripperShell?: ClosingAnswers & RecordAnswers & ProjectAnswers;
+  };
   hooks.__byteripperShell = {
     forget: forgetWorkspace,
     keepCarried,
@@ -208,8 +218,9 @@ export function startShellTab(record: () => Promise<void> = async () => {}): () 
     },
     unsaved: unsavedOnceLanded,
     confirmClose,
-    stopConfirming: stopConfirmingClose,
+    stopConfirming: stopWorkspaceQuestions,
     isThere: () => true,
+    askSaveSession: askToSaveSession,
     confirmDiscard: () => confirmClose(),
   };
   return () => {
@@ -218,16 +229,25 @@ export function startShellTab(record: () => Promise<void> = async () => {}): () 
 }
 
 /**
- * An app tab without a dock (the annotations, the agent, Intel CPUID Lookup) joins the shell only
- * for the records the dumps' tabs leave: with every one of them closed, the app runs on in it, and
- * the last to close is forgotten, or kept for what it carries, by this page (`RecordAnswers`).
+ * An app tab without a dock (the annotations, the agent, Intel CPUID Lookup) joins the shell for
+ * the records the dumps' tabs leave: with every one of them closed, the app runs on in it, and
+ * the last to close is forgotten, or kept for what it carries, by this page (`RecordAnswers`). And
+ * for the question of a project command given in it (`ProjectAnswers`).
  *
  * @web-only each tab here writes a record of its own, which another tab's page rewrites; upstream's
  *   one recorder writes the whole session
  */
 export function startShellAppTab(): () => void {
-  const hooks = window as typeof window & { __byteripperShell?: RecordAnswers };
-  hooks.__byteripperShell = { forget: forgetWorkspace, keepCarried };
+  const hooks = window as typeof window & {
+    __byteripperShell?: RecordAnswers & ProjectAnswers;
+  };
+  hooks.__byteripperShell = {
+    forget: forgetWorkspace,
+    keepCarried,
+    askSaveSession: askToSaveSession,
+    stopConfirming: stopAskingToSaveSession,
+    isThere: () => true,
+  };
   return () => {
     delete hooks.__byteripperShell;
   };

@@ -69,8 +69,22 @@
   changes it, the shell keeps one for the whole app and on disk
   (`menu-shape.json`), and the first start before any page has spoken shows
   the shell's own commands. The annotations' tab runs what applies to it —
-  Close, Settings…, Undo and Redo of a removal, Select All, the Window and Help
-  menus — and greys the rest.
+  Close, Settings…, Undo and Redo of a removal, Select All, the projects'
+  commands, the Window and Help menus — and greys the rest.
+- **The app's commands over the app's tabs** (2026-12-26, G164). What upstream's
+  `AppDelegate` answers whatever window is in front is answered over the
+  Annotations, the Agent, Intel CPUID Lookup and the Analysis Server too: Open
+  Project…, Open Recent Project with its Clear Menu, Save as Project…, Close
+  Project (greyed with no project open), About ByteRipper and Check for
+  Update…. The rows are one list, a dump's menu and an app tab's alike
+  (`src/ui/shell/appMenuRows.ts`), and so are the dialogs they put up
+  (`AppDialogs.tsx`). Open Recent, whose files open in a pane, stays greyed, as
+  upstream's. An app tab has no menus of its own to hand over, so it hands only
+  the projects' rows (`menu:projects`), which take the place of those in the
+  shape (`withProjectRows`); it learns the open project from the main process
+  (`project:current`) and that it changed by `project:changed`. A session of
+  app tabs alone is saved, opened and closed as a project, and the question
+  whether to save it is asked in the tab the command was given in.
 - It takes **Ctrl+Tab** and **Ctrl+Shift+Tab**, and Windows' **Ctrl+Page Down**
   and **Ctrl+Page Up**, in `before-input-event`, before the page sees them.
   **Ctrl+1…9 do not choose a tab:** they are the tools' (Tools ▸ …) in every

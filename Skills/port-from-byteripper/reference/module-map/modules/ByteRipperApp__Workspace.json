@@ -17,9 +17,16 @@
     "A click may be needed to reach a file through its handle, which the empty window asks for."
   ],
   "unported": {
-    "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.removeOldBundle": "n/a — removes the Analyses.bundle earlier macOS builds kept in a project; the web never wrote one"
+    "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.removeOldBundle": "n/a — removes the Analyses.bundle earlier macOS builds kept in a project; the web never wrote one",
+    "ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.refreshProjectName": "n/a — the desktop shell's main process (desktop/windows.cjs, projectsChanged), outside src/, which the anchor check reads; the page's half is followProjects (src/state/workspace/projectRecords.ts); tested in desktop/test/windows.test.cjs and src/ui/shell/appMenuRows.test.tsx"
   },
   "files": {
-    "WorkspaceCarry.swift": "src/state/workspace/workspaceCarry.ts"
+    "WorkspaceCarry.swift": "src/state/workspace/workspaceCarry.ts",
+    "AppDelegate+Projects.swift": [
+      "src/state/workspace/projects.ts",
+      "src/state/workspace/projectRecords.ts",
+      "src/ui/shell/appMenuRows.ts",
+      "src/ui/shell/AppDialogs.tsx"
+    ]
   }
 }

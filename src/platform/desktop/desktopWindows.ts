@@ -137,6 +137,10 @@ export interface DesktopProjectBridge extends ProjectBridge {
   close(): Promise<void>;
   recent(): Promise<readonly ShellProject[]>;
   clearRecent(): Promise<void>;
+  /** The project the app has open now, or nothing: what a tab of the app's own is told by. */
+  current?(): Promise<ShellProject | null>;
+  /** Hears that the project open, or the list of recent ones, is another now. */
+  onChanged?(callback: () => void): () => void;
 }
 
 let installedProject: { readonly bridge: DesktopProjectBridge | undefined } | undefined;

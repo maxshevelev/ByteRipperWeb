@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
     file: (request) => ipcRenderer.invoke("file:read", request),
   },
   setMenuShape: (menus) => ipcRenderer.send("menu:shape", menus),
+  setProjectRows: (items) => ipcRenderer.send("menu:projects", items),
   setMenuState: (state) => ipcRenderer.send("menu:state", state),
   setFieldMenu: (labels) => ipcRenderer.send("menu:field", labels),
   setTabColors: (colors) => ipcRenderer.send("tabs:colors", colors),
@@ -120,6 +121,8 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
     close: () => ipcRenderer.invoke("project:close"),
     recent: () => ipcRenderer.invoke("project:recent"),
     clearRecent: () => ipcRenderer.invoke("project:clear-recent"),
+    current: () => ipcRenderer.invoke("project:current"),
+    onChanged: (callback) => listen("project:changed", () => callback()),
   },
   // The session host's disk (Design/FILE_SESSIONS.md, S7): a port to the shell, handed to the
   // page as a message, which the page hands on to the host in its worker.

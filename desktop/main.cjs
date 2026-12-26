@@ -30,7 +30,13 @@ const updates = require("./update.cjs");
 const appWindows = require("./windows.cjs");
 const projects = require("./projects.cjs");
 const { makeFrames } = require("./tabs.cjs");
-const { checkedShape, checkedState, firstShape, menuTemplate } = require("./appMenu.cjs");
+const {
+  checkedShape,
+  checkedState,
+  firstShape,
+  menuTemplate,
+  withProjectRows,
+} = require("./appMenu.cjs");
 const hostDisk = require("./hostDisk.cjs");
 const { pathsOfCommandLine, handedFilesBatch } = require("./handedFiles.cjs");
 const { restrictedPathAnswer } = require("./fileAccess.cjs");
@@ -821,7 +827,13 @@ app.whenReady().then(() => {
   // picker — Open…, Save As… — only to code handling one, and a message over IPC carries none.
   ipcMain.on("menu:shape", (event, given) => {
     if (!fromApp(event)) return;
-    const shape = checkedShape(given);
+    setMenuShape(checkedShape(given));
+  });
+  // The projects' rows of it, from a tab of the app's own, which builds no menus.
+  ipcMain.on("menu:projects", (event, given) => {
+    if (fromApp(event)) setMenuShape(withProjectRows(menuShape, given));
+  });
+  function setMenuShape(shape) {
     if (shape === undefined) return;
     const text = JSON.stringify(shape);
     if (text === JSON.stringify(menuShape)) return;
@@ -832,7 +844,7 @@ app.whenReady().then(() => {
       // Kept for this run only: the next start shows the first menus until a page speaks.
     }
     for (const contents of menuStates.keys()) showAppMenu(contents);
-  });
+  }
   ipcMain.on("menu:state", (event, given) => {
     if (!fromApp(event)) return;
     menuStates.set(event.sender, checkedState(given));
@@ -1108,8 +1120,13 @@ app.whenReady().then(() => {
   });
   ipcMain.handle("project:recent", (event) => (sender(event) ? recentProjects.list() : []));
   ipcMain.handle("project:clear-recent", (event) => {
-    if (sender(event)) recentProjects.clear();
+    if (!sender(event)) return;
+    recentProjects.clear();
+    windows.projectsChanged();
   });
+  ipcMain.handle("project:current", (event) =>
+    sender(event) ? (windows.projectInfo() ?? null) : null
+  );
 
   // Show in Its Window (D4): the window holding a file brings itself forward. A page cannot raise
   // its own window; the windows find the file among themselves (`openOnce.ts`).

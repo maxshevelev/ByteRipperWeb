@@ -122,8 +122,7 @@ import {
   startPaneTransfer,
 } from "@/state/workspace/paneTransfer";
 import { parentLinkHost, revealElsewhere } from "@/state/workspace/parentLinks";
-import { loadRecentProjects, projectsStore } from "@/state/workspace/projectRecords";
-import { projectQuestionStore } from "@/state/workspace/projects";
+import { followProjects, projectsStore } from "@/state/workspace/projectRecords";
 import { startShellTab, startShellWorkspace } from "@/state/workspace/shellWorkspace";
 import { startWorkspaceRecorder } from "@/state/workspace/workspaceRecorder";
 import { restoreWorkspace, whenRestored } from "@/state/workspace/workspaceRestorer";
@@ -131,7 +130,6 @@ import {
   canRevertToOriginal,
   closePane,
   closePart,
-  dismissAlert,
   duplicatePane,
   editingHooks,
   foldParts,
@@ -167,7 +165,6 @@ import { zoneHooks } from "@/state/zoneStore";
 import { zoneStretchContaining, zoneStretches } from "@/tools/zone";
 import { CodeScreenTab } from "@/ui/code/CodeScreenTab";
 import { CodeScreenView } from "@/ui/code/CodeScreenView";
-import { AlertDialog } from "@/ui/dialogs/AlertDialog";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
 import { ConfirmHost } from "@/ui/dialogs/ConfirmHost";
 import { CutDialog } from "@/ui/dialogs/CutDialog";
@@ -210,7 +207,7 @@ import { scrollLink } from "@/ui/pane/scrollLink";
 import { FindBar, focusFindInput } from "@/ui/search/FindBar";
 import { addCut, saveAllPieces, segmentAsks } from "@/ui/segments/segmentCommands";
 import { SettingsDialog, type SettingsTab } from "@/ui/settings/SettingsDialog";
-import { AboutDialog } from "@/ui/shell/AboutDialog";
+import { AppDialogs } from "@/ui/shell/AppDialogs";
 import { ContextMenuHost, openContextMenu } from "@/ui/shell/ContextMenu";
 import { desktopBridge } from "@/ui/shell/desktopMenu";
 import { duplicateWithNote } from "@/ui/shell/duplicateNote";
@@ -233,7 +230,6 @@ import {
 import { installPressFocus, selectableText } from "@/ui/shell/pressFocus";
 import { Toolbar } from "@/ui/shell/Toolbar";
 import { TransientNotice } from "@/ui/shell/TransientNotice";
-import { UpdateDialogs } from "@/ui/shell/UpdateDialogs";
 import { ToolPanel } from "@/ui/toolPanel/ToolPanel";
 
 /**
@@ -1095,7 +1091,6 @@ export function AppShell({
     document.title =
       projectName === undefined || tabTitle !== undefined ? title : `${title} — ${projectName}`;
   }, [tabTitle, nameA, nameB, bookmarkCount, projectName]);
-  const projectQuestion = useStore(projectQuestionStore).ask;
   /** Go To, and which half of it the keyboard starts in. */
   // Go To is asked for in a pane, and goes there: a panel that comes up over the form is not what
   // it was asked about.
@@ -1239,10 +1234,12 @@ export function AppShell({
     if (inDesktopShell()) {
       // The files opened most recently, back for File ▸ Open Recent.
       void restoreRecentFiles();
-      // The projects opened lately, for File ▸ Open Recent Project.
-      void loadRecentProjects();
     } else void forgetReopeningInBrowser();
   }, [tab]);
+
+  // The projects opened lately, for File ▸ Open Recent Project; and for a tab with no workspace,
+  // which no project moves, the one the app has open.
+  useEffect(() => followProjects(tab !== undefined), [tab]);
 
   // The usage statistics' own reports: the settings, once — in the shell after the restore, below
   // — and the agent's tool calls, summed up as they come.
@@ -3330,10 +3327,8 @@ export function AppShell({
       />
       {/* The window's own answer to what just went wrong, where upstream puts an
           `NSAlert` (§4.1: a file that will not open, a save that failed). */}
-      <AlertDialog alert={state.alert} onDismiss={dismissAlert} />
       <NoteFormDialog />
-      <UpdateDialogs />
-      <AboutDialog />
+      <AppDialogs />
       {/* A long update holds the window while it is worked out, as upstream's
           sheet does — and says what it is doing where it cannot be missed. */}
       <OperationDialog />
@@ -3410,19 +3405,6 @@ export function AppShell({
           revealIn(pane, piece.start, false);
         }}
         onClose={() => setSegmentsPane(undefined)}
-      />
-      {/* @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.askToSaveSessionAsProject */}
-      <ConfirmDialog
-        open={projectQuestion !== undefined}
-        title={L("Save the current session as a project?")}
-        message={L(
-          "Opening a project closes what is open now. Saved as a project, it can be opened again as it is."
-        )}
-        confirmLabel={L("Save…")}
-        otherLabel={L("Don't Save")}
-        onOther={() => projectQuestion?.("discard")}
-        onConfirm={() => projectQuestion?.("save")}
-        onCancel={() => projectQuestion?.("cancel")}
       />
       <ConfirmDialog
         open={closeAsk !== undefined}

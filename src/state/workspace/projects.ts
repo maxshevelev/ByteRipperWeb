@@ -137,7 +137,7 @@ export async function openRecentProject(path: string): Promise<void> {
  */
 // help: menu.file.close-project
 export async function closeProject(): Promise<void> {
-  if (currentProject() === undefined) return;
+  if (projectsStore.getSnapshot().current === undefined) return;
   await desktopProject()?.close();
 }
 

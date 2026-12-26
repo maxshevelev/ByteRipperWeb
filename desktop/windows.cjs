@@ -284,6 +284,8 @@ function register({
 
   const live = () => order.filter((window) => !window.isDestroyed());
   const front = () => live()[0];
+  /** Whether there is a tab at all, a window's or the app's own: a session a project can hold. */
+  const anyTab = () => live().length > 0 || ownTabs().length > 0;
   const projectInfo = () =>
     project === undefined ? undefined : { path: project, name: projects.projectName(project) };
 
@@ -1322,7 +1324,7 @@ function register({
   // ⌘Q from a Mac's application menu, and the system's own quit: the same walk as Exit.
   app.on("before-quit", (event) => {
     // Between a switch's windows there may be none: the quit waits for the project's (`quit`).
-    if (leaving || (!switching && tabsWithPanels().length === 0)) return;
+    if (leaving || (!switching && !anyTab())) return;
     event.preventDefault();
     void quit();
   });
@@ -1578,7 +1580,13 @@ function register({
     if (windows === undefined) {
       return { error: loaded.failure.kind, name: projects.projectName(chosen) };
     }
-    if (folder === project) return {};
+    // Open already: a window of it comes forward, over the app's tab it may have been asked from.
+    if (folder === project) {
+      const there = front();
+      there?.show();
+      there?.focus();
+      return {};
+    }
     const left = await leaveCurrent(issuer, suggestedName);
     if (left !== true) return left === false ? {} : left;
     projects.recent.record(folder);
@@ -1622,7 +1630,7 @@ function register({
     }
     // The app may have moved on meanwhile — a quit, another project — and nothing at the chosen
     // folder is touched then.
-    if (quitting || leaving || switching || project !== before || live().length === 0) {
+    if (quitting || leaving || switching || project !== before || !anyTab()) {
       return { ok: false };
     }
     const was = project;
@@ -1693,6 +1701,8 @@ function register({
       await Promise.all(
         windows.map((window) => answerOf(window, "projectChanged", back, false, true))
       );
+      // An app tab that read which project is open meanwhile reads it again.
+      projectsChanged();
       return {
         ok: false,
         error: "unwritable",
@@ -1704,6 +1714,7 @@ function register({
     // opens the project, not a session of empty tabs.
     projects.recent.record(folder);
     writeNow();
+    projectsChanged();
     // The project holds them now: the session each window kept before goes, as upstream
     // discards it once the project is on disk.
     await Promise.all(windows.map((window) => answerOf(window, "projectSaved")));
@@ -1734,6 +1745,18 @@ function register({
       async (window) =>
         (await cancellable((cancelled) => confirmClose(window, true, cancelled))) === true
     );
+  }
+
+  /**
+   * Every page told that the project open, or the list of recent ones, is another now: a window's
+   * page is moved to a project by the commands themselves, an app tab's shows the app's.
+   *
+   * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.refreshProjectName
+   */
+  function projectsChanged() {
+    for (const tab of [...live(), ...ownTabs()]) {
+      if (!pageGone.has(tab)) tab.webContents.send("project:changed");
+    }
   }
 
   /**
@@ -2003,6 +2026,8 @@ function register({
     projectKeeps,
     projectStanding,
     currentProject: () => project,
+    projectInfo,
+    projectsChanged,
     windows: live,
     structure,
     openOwn: (...asked) => outside(() => openOwn(...asked)),

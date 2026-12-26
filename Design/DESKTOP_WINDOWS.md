@@ -156,7 +156,9 @@ the module map moved.
   path. The windows replaced are closed as at a quit, each page hearing
   `pagehide`, one second for all of them; a window, a tab or a file asked for
   from outside meanwhile waits for the project's windows (`outside` in
-  `windows.cjs`), and at a quit is not made.
+  `windows.cjs`), and at a quit is not made. The commands are given from the
+  app's own tabs as from a dump's, with or without a dump open (G164,
+  `Design/DESKTOP_TABS.md`).
 - [x] **D4 — a file open once in the app.** The registry in the main process,
   Show in Its Window / Move to This Window.
 - [x] **D5 — a pane carried between windows.** The parcel; pane drop on

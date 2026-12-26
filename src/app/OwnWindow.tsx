@@ -13,6 +13,7 @@ import { startCpuidLookupWindow } from "@/state/cpuidLookupStore";
 import { startHelpWindow } from "@/state/helpStore";
 import { languageStore } from "@/state/settingsStore";
 import { useStore } from "@/state/useStore";
+import { followProjects } from "@/state/workspace/projectRecords";
 import { startShellAppTab } from "@/state/workspace/shellWorkspace";
 import { AgentWindow } from "@/ui/agent/AgentWindow";
 import { CpuidLookupPanel } from "@/ui/cpuidLookup/CpuidLookupPanel";
@@ -20,6 +21,7 @@ import { HelpPanel } from "@/ui/help/HelpPanel";
 import { NoteFormDialog } from "@/ui/notes/NoteFormDialog";
 import { NotesPanel } from "@/ui/notes/NotesPanel";
 import { SettingsDialog, type SettingsTab } from "@/ui/settings/SettingsDialog";
+import { AppDialogs } from "@/ui/shell/AppDialogs";
 import { ContextMenuHost } from "@/ui/shell/ContextMenu";
 import { AppTabToolbar } from "@/ui/shell/Toolbar";
 
@@ -50,6 +52,8 @@ export function OwnWindow({ kind }: { readonly kind: Exclude<OwnWindowKind, "ana
   // A tab beside the dumps keeps the app running once their tabs have closed, and tidies the
   // records the last of them leaves (`startShellAppTab`). The help is a window apart, which does not.
   useEffect(() => (tab && kind !== "help" ? startShellAppTab() : undefined), [tab, kind]);
+  // The project the app has open and the recent ones, for File's commands over it.
+  useEffect(() => (tab && kind !== "help" ? followProjects(true) : undefined), [tab, kind]);
 
   useEffect(() => {
     if (kind === "help") return startHelpWindow(windowLaunch()?.show);
@@ -121,6 +125,8 @@ export function OwnWindow({ kind }: { readonly kind: Exclude<OwnWindowKind, "ana
         tab={settings === "closed" ? undefined : settings}
         onClose={() => setSettings("closed")}
       />
+      {/* What the app's own commands show, given in this tab. */}
+      {tab && kind !== "help" ? <AppDialogs /> : null}
     </div>
   );
 }

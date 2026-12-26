@@ -4,7 +4,6 @@ import { MenuCommandID, toolCommand } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
 import { desktopOwnWindows, type OwnWindowKind } from "@/platform/desktop/desktopWindows";
 import { saveVerb } from "@/platform/files/capabilities";
-import { showAbout } from "@/state/aboutStore";
 import {
   agentAnnotationStore,
   canRedoRemoval,
@@ -65,17 +64,9 @@ import {
   toolSelectionAllowed,
 } from "@/state/toolController";
 import { nextRedo, nextUndo, redoLast, undoLast } from "@/state/undoRouter";
-import { checkForUpdate, updatesOffered } from "@/state/updateStore";
 import { recordUsage } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
-import { clearRecentProjects, projectsStore } from "@/state/workspace/projectRecords";
-import {
-  canKeepProjects,
-  closeProject,
-  openProjectFromPicker,
-  openRecentProject,
-  saveAsProject,
-} from "@/state/workspace/projects";
+import { projectsStore } from "@/state/workspace/projectRecords";
 import {
   agentPanelIsUp,
   frontPane,
@@ -94,10 +85,16 @@ import { TOOLS } from "@/tools/registry";
 import { showAnalysisServer } from "@/ui/analysisServer/analysisServerController";
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
 import { activateTool } from "@/ui/shell/activateTool";
+import { aboutMenuEntries, appMenuEntries, projectMenuEntries } from "@/ui/shell/appMenuRows";
 import { pasteFromClipboard, selectAllOfPane } from "@/ui/shell/clipboardCommands";
 import { codeServerToolbarState } from "@/ui/shell/codeServerIndicator";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
-import { desktopBridge, publishNativeMenu, publishNativeMenuState } from "@/ui/shell/desktopMenu";
+import {
+  desktopBridge,
+  publishNativeMenu,
+  publishNativeMenuState,
+  publishProjectRows,
+} from "@/ui/shell/desktopMenu";
 import { helpMenuEntries } from "@/ui/shell/helpMenu";
 import { compactEntries, isMenuAction, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
 import type { PanelTab } from "@/ui/shell/panelTab";
@@ -389,49 +386,9 @@ export function Toolbar({
       disabled: !panesReachable || state.panes[state.activePane] === undefined,
       onSelect: () => onOpen(undefined, "otherPane"),
     },
-    // The projects (`Design/WORKSPACE.md`, "Projects"), where a page can keep a folder.
-    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeFileMenu
-    // @upstream-differs Open Project… is a command of its own, and the recent projects a group of
-    // rows under their heading, a menu here having no submenus
-    ...(canKeepProjects()
-      ? ([
-          { kind: "separator" },
-          // help: menu.file.open-project
-          {
-            label: L("Open Project…"),
-            onSelect: () => void openProjectFromPicker(),
-          },
-          ...(projects.recent.length === 0
-            ? []
-            : ([
-                // help: menu.file.open-recent-project
-                { kind: "heading", label: L("Open Recent Project") },
-                ...projects.recent.map((one) => ({
-                  label: one.name,
-                  checked: one.id === projects.current?.id,
-                  onSelect: () => void openRecentProject(one.id),
-                })),
-                {
-                  label: L("Clear Menu"),
-                  onSelect: () => void clearRecentProjects(),
-                },
-                { kind: "separator" },
-              ] satisfies MenuEntry[])),
-          // help: menu.file.save-as-project
-          {
-            label: L("Save as Project…"),
-            ...bound(MenuCommandID.saveAsProject),
-            onSelect: () => void saveAsProject(),
-          },
-          // help: menu.file.close-project
-          {
-            label: L("Close Project"),
-            ...bound(MenuCommandID.closeProject),
-            disabled: projects.current === undefined,
-            onSelect: () => void closeProject(),
-          },
-        ] satisfies MenuEntry[])
-      : []),
+    // The projects, the app's and not this tab's.
+    { kind: "separator" },
+    ...projectMenuEntries(projects),
     { kind: "separator" },
     {
       // help: menu.file.save
@@ -917,32 +874,8 @@ export function Toolbar({
         ? { ...entry, shortcut: shortcutLabel(entry.command) }
         : entry
     ),
-    // Where upstream's is the application menu's first item, and a page has no
-    // application menu.
-    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-    // @upstream-differs at the foot of Help
     { kind: "separator" },
-    {
-      label: L("About ByteRipper"),
-      ...bound(MenuCommandID.about),
-      onSelect: showAbout,
-    },
-    // Only where an update is offered at all: the desktop build and a page kept on disk. A hosted
-    // page is always the newest release — loading it again is the update.
-    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-    // @upstream-differs at the foot of Help, where a Windows application keeps it; upstream's is
-    // under About, where a Mac application does
-    ...(updatesOffered()
-      ? ([
-          { kind: "separator" },
-          // help: menu.help.check-for-update
-          {
-            label: L("Check for Update…"),
-            ...bound(MenuCommandID.checkForUpdate),
-            onSelect: () => void checkForUpdate(),
-          },
-        ] satisfies MenuEntry[])
-      : []),
+    ...aboutMenuEntries(),
   ]);
 
   // The plaque's last determined answer, held through a rebuild.
@@ -1051,6 +984,7 @@ export function Toolbar({
           ...panelTabEntries([...entries, ...toolEntries], active !== undefined),
           ...windowRows,
           ...helpMenuEntries(),
+          ...appMenuEntries(projects),
         ];
 
   // The keyboard runs these rows as they are drawn now (`shortcutDispatcher`): a key the profile
@@ -1069,6 +1003,7 @@ export function Toolbar({
     if (!nativeMenuBar) return;
     if (tabRows !== undefined) {
       publishNativeMenuState(tabRows);
+      publishProjectRows(projectMenuEntries(projects));
       return;
     }
     // The ☰ menu's Window block gives way to the menu bar's own, which has the shell's windows.
@@ -1474,6 +1409,7 @@ export function AppTabToolbar({
   const agent = useStore(agentService.store);
   const server = codeServerToolbarState(useStore(codeAnalysisStore));
   useStore(settingsStore);
+  const projects = useStore(projectsStore);
   const unseenNotes = useStore(agentAnnotationStore).unseen.size;
   const typing = useStore(textFocusStore).field !== undefined;
   const notes = kind === "notes";
@@ -1591,8 +1527,10 @@ export function AppTabToolbar({
         onSelect: showAnalysisServer,
       },
       ...helpMenuEntries(),
+      ...appMenuEntries(projects),
     ];
     publishNativeMenuState(rows);
+    publishProjectRows(projectMenuEntries(projects));
     // The keys of the same rows, which the page's dispatcher runs (`installShortcutKeys`).
     publishMenuCommands("page", rows);
   });
