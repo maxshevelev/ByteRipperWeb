@@ -203,7 +203,20 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {}, restoreS
     },
   });
   const windows = register(deps);
-  return { app, deps, going, made, asked, askedByShell, written, framesWritten, windows, restores, menusHeld, stayed: () => stayedHeard };
+  return {
+    app,
+    deps,
+    going,
+    made,
+    asked,
+    askedByShell,
+    written,
+    framesWritten,
+    windows,
+    restores,
+    menusHeld,
+    stayed: () => stayedHeard,
+  };
 }
 
 const settle = async () => {
@@ -320,7 +333,9 @@ test("a window that comes to hold something while another is asked is asked too,
   assert.equal(app.quitCalled, 0);
 });
 
-test("a quit asks over a window whose page hangs, once its time is up", { timeout: 15000 }, async () => {
+test("a quit asks over a window whose page hangs, once its time is up", {
+  timeout: 15000,
+}, async () => {
   const { app, made, asked, windows } = harness();
   windows.makeWindow();
   made[0].hangs = true;
@@ -584,7 +599,10 @@ test("a tab opened during a switch waits for the project's window, and is in the
   assert.equal(windows.projectRecorded(made[2], tab("late"), folder), undefined);
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.deepEqual(
-    projects.read(folder).map((one) => one.id).sort(),
+    projects
+      .read(folder)
+      .map((one) => one.id)
+      .sort(),
     ["w-late", "w-one"]
   );
 });
@@ -2458,7 +2476,11 @@ test("the analysis server's panels are kept with its tab, and handed to its page
   again.windows.launch();
   const back = again.made.find((one) => one.launch.own === "analysisServer");
   assert.deepEqual(back.launch.show, { codePanels });
-  again.windows.hold(again.made.find((one) => one !== back), "t-one", true);
+  again.windows.hold(
+    again.made.find((one) => one !== back),
+    "t-one",
+    true
+  );
   // Kept as read until the page says otherwise, whatever closes before it is up.
   const entry = () => again.windows.structure().windows.find((one) => one.own !== undefined);
   assert.deepEqual(entry().codePanels, codePanels);
@@ -3044,10 +3066,17 @@ test("the made tab taken by the person before its turn to close stays, and runs 
   assert.equal((await closedAfter(() => undefined)).gone, true);
   const taken = await closedAfter((tab) => tab.emit("focus"));
   assert.equal(taken.gone, false);
-  assert.deepEqual(taken.told.map(([, on]) => on), [false], "the agent's calls run there again");
+  assert.deepEqual(
+    taken.told.map(([, on]) => on),
+    [false],
+    "the agent's calls run there again"
+  );
   const last = await closedAfter((_, notes) => notes.close());
   assert.equal(last.gone, false, "the last tab of all by then: closing it would be the quit");
-  assert.deepEqual(last.told.map(([, on]) => on), [false]);
+  assert.deepEqual(
+    last.told.map(([, on]) => on),
+    [false]
+  );
 });
 
 test("the dump's tab made for an agent's call goes once it is left empty, and only that one", async () => {
@@ -3270,10 +3299,14 @@ test("a restore shows how it stands in one window over the app, which goes by it
   assert.equal(restores[0].states.at(-1).step, "changes");
   assert.equal(restores[0].states.at(-1).fraction, 0.5);
   windows.restoreProgress(one, standing("parts", 1, 2, { item: "part.bin" }));
-  assert.deepEqual(
-    restores[0].states.at(-1),
-    { step: "parts", done: 1, total: 5, fraction: 0.2, item: "part.bin", project: undefined }
-  );
+  assert.deepEqual(restores[0].states.at(-1), {
+    step: "parts",
+    done: 1,
+    total: 5,
+    fraction: 0.2,
+    item: "part.bin",
+    project: undefined,
+  });
   // One tab through waits for the window to go before it warns.
   let warned = false;
   windows.restoreProgress(one, standing("parts", 2, 2, { finished: true }));

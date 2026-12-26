@@ -35,7 +35,10 @@ test("the copy before a restore that failed stays until a restore opens everythi
   // After one that opened everything, the next copy.
   const third = restoreCopies(folder);
   third.copy("w1", { tab: {} });
-  assert.ok(!fs.readFileSync(copy, "utf8").includes("first.bin"), "after one that opened everything");
+  assert.ok(
+    !fs.readFileSync(copy, "utf8").includes("first.bin"),
+    "after one that opened everything"
+  );
 });
 
 test("a window that opened everything does not let go of another one's failed copy", () => {

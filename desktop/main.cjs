@@ -32,12 +32,7 @@ const updates = require("./update.cjs");
 const appWindows = require("./windows.cjs");
 const projects = require("./projects.cjs");
 const { makeFrames } = require("./tabs.cjs");
-const {
-  checkedShape,
-  checkedState,
-  firstShape,
-  menuTemplate,
-} = require("./appMenu.cjs");
+const { checkedShape, checkedState, firstShape, menuTemplate } = require("./appMenu.cjs");
 const hostDisk = require("./hostDisk.cjs");
 const { pathsOfCommandLine, handedFilesBatch } = require("./handedFiles.cjs");
 const { restrictedPathAnswer } = require("./fileAccess.cjs");

@@ -85,7 +85,13 @@ test("a page's word on its tab is taken by its kind, what is no panel left out",
     ]),
     [panel]
   );
-  const marks = [{ row: -16, name: "" }, { row: 1.5, name: "" }, { row: 0 }, null, ...panel.bookmarks];
+  const marks = [
+    { row: -16, name: "" },
+    { row: 1.5, name: "" },
+    { row: 0 },
+    null,
+    ...panel.bookmarks,
+  ];
   assert.deepEqual(taken([{ ...panel, bookmarks: marks }]), [panel]);
   assert.deepEqual(taken([{ ...panel, bookmarks: undefined, isRaised: 1 }]), [
     { ...panel, bookmarks: [], isRaised: false },

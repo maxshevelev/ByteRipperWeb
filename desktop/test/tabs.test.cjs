@@ -290,7 +290,11 @@ test("the strip's + asks its own window for a tab, beside the one selected there
   const elsewhere = page(other);
   electron.handlers.get("strip:new")({ sender: one.strip.webContents });
   assert.deepEqual(asked, [first]);
-  electron.handlers.get("strip:tabcommand")({ sender: other.strip.webContents }, elsewhere.id, "new");
+  electron.handlers.get("strip:tabcommand")(
+    { sender: other.strip.webContents },
+    elsewhere.id,
+    "new"
+  );
   assert.deepEqual(asked, [first, elsewhere]);
 });
 

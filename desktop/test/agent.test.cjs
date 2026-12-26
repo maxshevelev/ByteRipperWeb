@@ -460,7 +460,12 @@ test("with no window of the workspace a call runs in the dump's tab made for it"
       [
         INITIALIZE,
         INITIALIZED,
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "documents", arguments: {} } },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "documents", arguments: {} },
+        },
       ],
       2
     );
@@ -481,7 +486,12 @@ test("with no window of the workspace a call runs in the dump's tab made for it"
       [
         INITIALIZE,
         INITIALIZED,
-        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "open_dump", arguments: {} } },
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "open_dump", arguments: {} },
+        },
       ],
       3
     );
@@ -1081,9 +1091,14 @@ test("a page that is going is sent no call, and what it answers counts only if i
   const ipc = new EventEmitter();
   const handlers = new Map();
   ipc.handle = (channel, handler) => handlers.set(channel, handler);
-  const service = register(ipc, () => true, Object.assign(new EventEmitter(), { isPackaged: false }), {
-    catalogue: { read: () => undefined, write: () => undefined },
-  });
+  const service = register(
+    ipc,
+    () => true,
+    Object.assign(new EventEmitter(), { isPackaged: false }),
+    {
+      catalogue: { read: () => undefined, write: () => undefined },
+    }
+  );
   const going = fakePage(1);
   const behind = fakePage(2);
   const post = (sender, channel, ...args) => ipc.emit(channel, { sender }, ...args);
@@ -1220,7 +1235,12 @@ test("a call waits for a window whose restore is running, and runs once it is ov
       [
         INITIALIZE,
         INITIALIZED,
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "documents", arguments: {} } },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "documents", arguments: {} },
+        },
       ],
       2
     );

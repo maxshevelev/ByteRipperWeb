@@ -4,7 +4,15 @@ const test = require("node:test");
 const { combine, standingOf, track } = require("../restoreProgress.cjs");
 
 const told = (step, done, total, more = {}) =>
-  standingOf({ step, done, total, fraction: total > 0 ? done / total : 0, item: "", finished: false, ...more });
+  standingOf({
+    step,
+    done,
+    total,
+    fraction: total > 0 ? done / total : 0,
+    item: "",
+    finished: false,
+    ...more,
+  });
 
 test("a page's word is taken only as a restore's", () => {
   assert.equal(standingOf(null), undefined);
@@ -36,7 +44,11 @@ test("the step is the last tab's, counted over every tab, and never goes back", 
     item: "part.bin",
   });
   one = track(one, told("parts", 2, 2, { finished: true }), 4);
-  assert.equal(combine([one, { ...two, finished: true }]), undefined, "the windows' step is the shell's");
+  assert.equal(
+    combine([one, { ...two, finished: true }]),
+    undefined,
+    "the windows' step is the shell's"
+  );
 });
 
 test("bytes are weighed by each tab's", () => {
@@ -176,7 +188,15 @@ test("a window whose page does not load, goes or does not draw itself is given u
   // Drawn in time, it is not given up.
   const { Win, app, ipcMain } = fakeElectron();
   let failed = 0;
-  restoreWindow({ BrowserWindow: Win, app, ipcMain, url: "u", preload: "p", onFail: () => failed++, readyMs: 20 });
+  restoreWindow({
+    BrowserWindow: Win,
+    app,
+    ipcMain,
+    url: "u",
+    preload: "p",
+    onFail: () => failed++,
+    readyMs: 20,
+  });
   ipcMain.emit("restore:ready", { sender: Win.getAllWindows().at(-1).webContents });
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(failed, 0);

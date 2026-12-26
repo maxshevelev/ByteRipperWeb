@@ -164,7 +164,8 @@ function restoreWindow({
   app.on("browser-window-created", made);
   let state;
   const tell = () => {
-    if (state !== undefined && !window.isDestroyed()) window.webContents.send("restore:state", state);
+    if (state !== undefined && !window.isDestroyed())
+      window.webContents.send("restore:state", state);
   };
   // Shown once its page has drawn itself and asks how the restore stands — before, the window would
   // be an empty plate for as long as the page takes to load.
@@ -210,4 +211,12 @@ function restoreWindow({
   };
 }
 
-module.exports = { STEPS, RESTORE_STALL_MS, RESTORE_READY_MS, standingOf, track, combine, restoreWindow };
+module.exports = {
+  STEPS,
+  RESTORE_STALL_MS,
+  RESTORE_READY_MS,
+  standingOf,
+  track,
+  combine,
+  restoreWindow,
+};
