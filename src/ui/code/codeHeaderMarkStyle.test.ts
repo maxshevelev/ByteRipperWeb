@@ -216,3 +216,12 @@ describe("the ASM/C switch over a node", () => {
     }
   });
 });
+
+// A Code panel takes the keyboard while it still rises from below the window's edge: a frame the
+// browser may scroll, `hidden` included, jumps up to it and back.
+// @web-only a view that takes the keyboard scrolls nothing in AppKit
+describe("the window's frame", () => {
+  it("never scrolls to what takes the keyboard below its edge", () => {
+    expect(ruleBody(".app-shell")).toContain("overflow: clip;");
+  });
+});

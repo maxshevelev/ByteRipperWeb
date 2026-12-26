@@ -73,6 +73,10 @@ textarea,
      workspace keeps its height with no dock and no find bar. */
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100%;
+  /* The window's frame never scrolls, by nobody's hand or the browser's own: a panel rises from
+     below its bottom edge, and what takes the keyboard in it meanwhile would have the browser
+     scroll the whole page down to it and back. `hidden` would still let it. */
+  overflow: clip;
 }
 
 .app-shell > * {
