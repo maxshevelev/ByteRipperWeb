@@ -591,7 +591,8 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   nothing else differs from the golden. `ghidra_guid_add` and
   `ghidra_type_library` are listed as writes, as upstream lists them since
   `69dc0ad3` (`GAPS.md` G153, closed). From `69dc0ad3` too, with
-  `9c562c5b`'s words on switches in `ghidra_ec_reapply`: the texts of
+  `9c562c5b`'s words on switches in `ghidra_ec_reapply` (its words on gp
+  references are `f2eaac86`'s): the texts of
   `ghidra_function_create`, `ghidra_ec_reapply` and `ghidra_type`'s `size`
   and `display`; a raw value of `display`'s `none` past 2^53 given as hex text
   (an integer there this app cannot carry is refused with that advice); and
