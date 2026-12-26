@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { L } from "@/core/localization/localization";
-import { CopyDocumentShapes } from "@/ui/shell/copyGlyphs";
+import { SystemSymbol } from "@/ui/shell/SystemSymbol";
 
 /** How long the check mark says it was copied before the copy sign comes back. */
 const COPIED_FOR_MS = 1500;
@@ -62,19 +62,23 @@ export function CopyableText({
             .catch(() => {});
         }}
       >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          {copied ? <path d="M3 8.5l3.2 3.2L13 4.5" /> : <CopyDocumentShapes />}
-        </svg>
+        {copied ? (
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 8.5l3.2 3.2L13 4.5" />
+          </svg>
+        ) : (
+          <SystemSymbol name="doc.on.doc" pointSize={12} />
+        )}
       </button>
     </fieldset>
   );

@@ -94,8 +94,8 @@ import type { ToolValueTone } from "@/tools/toolValueTone";
 import { useZoneSelection } from "@/tools/toolZoneSelection";
 import { HelpPopover } from "@/ui/help/HelpPopover";
 import { HelpPopoverLayout, HelpPopoverProse } from "@/ui/help/HelpPopoverLayout";
-import { CameraShapes, CopyDocumentShapes } from "@/ui/shell/copyGlyphs";
 import { PaneDivider } from "@/ui/shell/PaneDivider";
+import { SystemSymbol } from "@/ui/shell/SystemSymbol";
 import { ColumnResizer } from "@/ui/toolPanel/ColumnResizer";
 import { columnTemplate, type TableColumn, useColumnWidths } from "@/ui/toolPanel/columnWidths";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
@@ -1113,9 +1113,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
                         aria-label={L("Copy Summary")}
                         onClick={copySummary}
                       >
-                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                          <CopyDocumentShapes />
-                        </svg>
+                        <SystemSymbol name="doc.on.doc" pointSize={11} />
                       </button>
                     ),
                   },
@@ -1129,9 +1127,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
                         aria-label={L("Copy Screenshot")}
                         onClick={copyScreenshot}
                       >
-                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                          <CameraShapes />
-                        </svg>
+                        <SystemSymbol name="camera" pointSize={11} />
                       </button>
                     ),
                   },

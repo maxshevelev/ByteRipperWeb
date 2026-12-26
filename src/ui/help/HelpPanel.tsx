@@ -54,7 +54,7 @@ import { DockPanelHeader, HelpGlyph } from "@/ui/fragments/DockPanelHeader";
 import { HelpBlocks, HelpKey } from "@/ui/help/HelpBlocks";
 import { helpNameOf, plainHelpName } from "@/ui/help/helpNames";
 import { detectKeyboardPlatform } from "@/ui/pane/hexKeys";
-import { LinkShapes } from "@/ui/pane/linkGlyphs";
+import { SystemSymbol } from "@/ui/shell/SystemSymbol";
 
 /**
  * The chord a reader on this keyboard types — what a search over the book
@@ -148,19 +148,7 @@ export function HelpPanel() {
             aria-label={L("Copy Link to This Page")}
             title={L("Copy Link to This Page")}
           >
-            <svg
-              viewBox="0 0 12 12"
-              width="13"
-              height="13"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <LinkShapes />
-            </svg>
+            <SystemSymbol name="link" pointSize={11} />
           </button>
         ) : null}
       </DockPanelHeader>

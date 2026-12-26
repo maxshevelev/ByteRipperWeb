@@ -5111,16 +5111,6 @@ button.uefi-title {
   color: var(--text);
 }
 
-.me-action svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Unlock FD and Clear ME, before the two copies and on every tab: badges with the words, fainter
    when it cannot be pressed. */
 .me-clean {
